@@ -180,7 +180,7 @@ class RecordingBoundaries(custody.RecordlessBoundaries):
                 )
         if tree is not None:
             try: guarded = private_path(self.home, tree); no_symlinks(self.home, tree); tree = guarded
-            except AssertionError:
+            except Exception:
                 self.recorder.journal.record("worktree.guard", arguments=args, target=tree); raise
         call = self.recorder.before(args, cwd)
         result = super().run(runner, args, allow_dry, cwd, check)
@@ -751,19 +751,20 @@ class RetentionRecorderTests(custody.StoreTestBase):
     def test_swallowed_worktree_guard_rejection_fails_finalization(self):
         """Fails if: a swallowed worktree guard rejection passes finalization."""
         runner = self.runner(custody.FakeGitHub([]))
+        def argv(path):
+            return ("git", "worktree", "remove", "--force", str(path))
         owned = self.home / "remove-control"; owned.mkdir()
-        control_args = ["git", "worktree", "remove", "--force", str(owned)]
         control = RecordingBoundaries(self.home)
-        result = control.run(runner, control_args)
+        result = control.run(runner, argv(owned))
         self.assertEqual((result.returncode, owned.exists()), (0, False))
         control.recorder.assert_complete()
-        with tempfile.TemporaryDirectory(prefix="hass-triage-test-") as outside_name:
-            outside = Path(outside_name) / "tree"; outside.mkdir()
-            rejected_args = control_args[:-1] + [str(outside)]
-            rejected = RecordingBoundaries(self.home)
-            try:
-                rejected.run(runner, rejected_args)
-            except Exception:
-                pass
-            with self.assertRaisesRegex(AssertionError, r"worktree\.guard"): rejected.recorder.assert_complete()
-            event = rejected.recorder.journal.events[0]; self.assertEqual((outside.exists(), event.arguments, event.target), (True, tuple(rejected_args), str(outside)))
+        loop = self.home / "loop"; loop.symlink_to(loop.name)
+        with tempfile.TemporaryDirectory(prefix="hass-triage-test-") as outside:
+            for path in (Path(outside), loop):
+                rejected = RecordingBoundaries(self.home)
+                with contextlib.suppress(Exception):
+                    rejected.run(runner, argv(path))
+                with self.assertRaisesRegex(AssertionError, r"worktree\.guard"):
+                    rejected.recorder.assert_complete()
+                self.assertEqual(rejected.recorder.journal.events, [JournalEvent("worktree.guard", argv(path), str(path))])
+                self.assertTrue(path.is_symlink() if path == loop else path.is_dir())
