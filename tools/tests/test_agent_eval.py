@@ -711,6 +711,377 @@ class Tier1Tests(unittest.TestCase):
         self.assertEqual(code, 2, err)
 
 
+class RankedTier1Tests(unittest.TestCase):
+    """Tier 1 for a ranked ``noul-set`` question (``context.patterns``): the base's and the lane's wording measured on the same
+    trusted held-out rows, mocked transport only."""
+
+    N = 12
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp(prefix="eval-ranked-"))
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        derived = self.root / "contracts" / "jev" / "derived"
+        (derived / "labels").mkdir(parents=True)
+        (derived / "results").mkdir()
+        (self.root / "contracts" / "jev" / "questions").mkdir()
+        self.ids = [f"p{i:02d}" for i in range(self.N)]
+        (self.root / "contracts" / "patterns.json").write_text(json.dumps({"patterns": [{"id": i} for i in self.ids]}))
+        self.question = {"id": "r.q", "version": 1, "type": "noul-set", "mode": "active",
+                         "instructions": "BASE: does it involve {option}?",
+                         "criteria": {i: f"the pattern {i}" for i in self.ids}, "state": {"fields": ["title", "body"]},
+                         "accept": {"min_confidence": 0.5}, "target": {"precision": 0.8}}
+        (derived / "probes.json").write_text(json.dumps({"probes": [
+            {"id": "r.q", "type": "noul-set", "kind": "ranked", "state_fields": ["title", "body"], "labels": "labels/r.q.jsonl"}]}))
+        (derived / "candidates.json").write_text(json.dumps({"candidates": []}))
+        self.labels = [{"id": f"row{i}", "title": f"t{i}", "body": f"b{i}", "label": [self.ids[i]], "split": "test"}
+                       for i in range(self.N)]
+        self.write_labels(self.labels)
+        self.write_question(self.question)
+        self.git = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run([*self.git, "add", "-A"], check=True)
+        subprocess.run([*self.git, "commit", "-qm", "base"], check=True)
+        subprocess.run([*self.git, "tag", "base"], check=True)
+
+    def write_labels(self, rows, root=None):
+        path = (root or self.root) / "contracts/jev/derived/labels/r.q.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+
+    def write_question(self, doc, root=None):
+        (root or self.root).joinpath("contracts/jev/questions/r.q.json").write_text(json.dumps(doc))
+
+    def row(self, i, true_p=0.9, other=0.05):
+        return {"id": f"row{i}", "probabilities": {k: (true_p if k == self.ids[i] else other) for k in self.ids}}
+
+    def good(self):
+        return [self.row(i) for i in range(self.N)]
+
+    def half_missed(self):
+        """Half the rows ranked right; the rest rank their pattern last under a best answer too low to print."""
+        return [self.row(i) if i % 2 else self.row(i, true_p=0.01, other=0.1) for i in range(self.N)]
+
+    def double_hint(self):
+        """Every row's true pattern plus one wrong pattern printed: recall 1, displayed precision 0.5."""
+        rows = self.good()
+        for i, r in enumerate(rows):
+            r["probabilities"][self.ids[(i + 1) % self.N]] = 0.9
+        return rows
+
+    def measure(self, base_rows, lane_rows, code=0):
+        """A fake transport: the base's wording starts with ``BASE``, any other is the lane's."""
+        seen = []
+
+        def fake(trusted, spec, items):
+            seen.append((spec, items))
+            base = spec["question"]["instructions"].startswith("BASE")
+            return code, (base_rows if base else lane_rows)
+        fake.seen = seen
+        return fake
+
+    def run_lane(self, fake, change=None):
+        self.write_question({**self.question, "instructions": "LANE: does it involve {option}?", **(change or {})})
+        return ae.run_jev_suite(self.root, ["r.q"], fake, base="base")
+
+    def problems(self, suite):
+        return [p for _, ps in suite["failures"] for p in ps]
+
+    def test_an_improved_ranking_passes_and_both_wordings_see_the_same_trusted_rows(self):
+        fake = self.measure(self.half_missed(), self.good())
+        suite = self.run_lane(fake)
+        self.assertEqual((suite["cases"], suite["passed"], suite["failures"]), (1, 1, []))
+        (base_spec, base_items), (lane_spec, lane_items) = fake.seen
+        self.assertTrue(base_spec["ranked"] and lane_spec["ranked"])
+        self.assertTrue(base_spec["question"]["instructions"].startswith("BASE"))
+        self.assertTrue(lane_spec["question"]["instructions"].startswith("LANE"))
+        self.assertIs(base_items, lane_items)
+        self.assertEqual([it["id"] for it in lane_items], [f"row{i}" for i in range(self.N)])
+
+    def test_a_recall_regression_fails_even_when_displayed_precision_holds(self):
+        suite = self.run_lane(self.measure(self.good(), self.half_missed()))
+        self.assertEqual(suite["passed"], 0)
+        self.assertEqual(len(self.problems(suite)), 1)
+        self.assertIn("recall@8 0.500 is below the base's 1.000", self.problems(suite)[0])
+
+    def test_equal_recall_is_not_a_regression(self):
+        self.assertEqual(self.run_lane(self.measure(self.good(), self.good()))["passed"], 1)
+
+    def test_displayed_precision_below_the_target_fails_without_a_recall_change(self):
+        suite = self.run_lane(self.measure(self.good(), self.double_hint()))
+        self.assertEqual(suite["passed"], 0)
+        self.assertEqual(len(self.problems(suite)), 1)
+        self.assertIn("displayed precision is 0.500 (24 hints), below the target 0.8", self.problems(suite)[0])
+
+    def test_a_lower_target_is_met_by_the_same_answers(self):
+        suite = self.run_lane(self.measure(self.good(), self.double_hint()), {"target": {"precision": 0.5}})
+        self.assertEqual(suite["passed"], 1)
+
+    def test_a_question_that_prints_nothing_cannot_show_precision(self):
+        silent = [self.row(i, true_p=0.4, other=0.1) for i in range(self.N)]  # best 0.4 is under the 0.5 floor
+        suite = self.run_lane(self.measure(self.good(), silent))
+        self.assertTrue(any("prints no hint" in p for p in self.problems(suite)))
+
+    def test_the_hints_follow_the_pre_read_ties_floor_and_top_eight(self):
+        probs = {k: 0.9 for k in self.ids}  # a twelve-way tie: ids decide, so p08..p11 fall out of the top eight
+        self.assertEqual(ae.shown_hints(probs, 0.5), self.ids[:8])
+        self.assertEqual([k for k, _ in ae.hint_order(probs)], self.ids)
+        self.assertEqual(ae.shown_hints({"a": 0.45, "b": 0.44}, 0.5), [])  # best under the floor: nothing prints
+        self.assertEqual(ae.shown_hints({"a": 0.6, "b": 0.2, "c": 0.19}, 0.5), ["a", "b"])  # 0.2 prints, 0.19 does not
+        tie = {"label": {self.ids[11]}, "id": "row0", "title": "", "body": ""}
+        self.assertEqual(ae.score_ranked([{"id": "row0", "probabilities": probs}], [tie], self.question)["recall"], 0.0)
+
+    def test_the_constants_match_the_pre_read(self):
+        spec = importlib.util.spec_from_file_location("jev_hints_for_constants", TOOLS / "jev_hints.py")
+        hints = importlib.util.module_from_spec(spec)
+        sys.modules["jev_hints_for_constants"] = hints
+        sys.path.insert(0, str(TOOLS))
+        try:
+            spec.loader.exec_module(hints)
+        finally:
+            sys.path.remove(str(TOOLS))
+        self.assertEqual((ae.RANK_K, ae.MIN_HINT_P), (hints.TOP_PATTERNS, hints.MIN_PATTERN_P))
+
+    def test_unavailable_credential_and_failed_runs_fail_closed(self):
+        for code, expect in ((ae.EXIT_UNAVAILABLE, "Jev is unavailable"), (1, "failed (exit 1)")):
+            with self.subTest(code=code):
+                suite = self.run_lane(self.measure(self.good(), self.good(), code=code))
+                self.assertEqual(suite["passed"], 0)
+                self.assertIn(expect, self.problems(suite)[0])
+        self.assertEqual(self.run_lane(self.measure([], []))["passed"], 0)  # exit 0 with no rows
+
+    def test_malformed_or_incomplete_answers_fail(self):
+        def with_probs(index, **changes):
+            rows = self.good()
+            rows[index] = {"id": rows[index]["id"], "probabilities": {**rows[index]["probabilities"], **changes}}
+            return rows
+        short = self.good()
+        del short[3]["probabilities"][self.ids[0]]
+        cases = {
+            "missing rows": self.good()[:-1],
+            "duplicate row": self.good()[:-1] + [self.row(0)],
+            "unknown row": self.good()[:3] + [{**self.row(3), "id": "elsewhere"}] + self.good()[4:],
+            "missing option": short,
+            "extra option": with_probs(3, unknown=0.5),
+            "no probabilities": self.good()[:3] + [{"id": "row3", "probabilities": None}] + self.good()[4:],
+            "string probability": with_probs(3, **{self.ids[0]: "0.9"}),
+            "bool probability": with_probs(3, **{self.ids[0]: True}),
+            "above one": with_probs(3, **{self.ids[0]: 1.5}),
+            "negative": with_probs(3, **{self.ids[0]: -0.1}),
+            "nan": with_probs(3, **{self.ids[0]: float("nan")}),
+            "not a row": self.good()[:-1] + ["row11"],
+        }
+        for name, rows in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.run_lane(self.measure(self.good(), rows))["passed"], 0)
+                self.assertEqual(self.run_lane(self.measure(rows, self.good()))["passed"], 0)  # the base's answers too
+
+    def test_a_question_missing_from_the_base_fails_without_measuring(self):
+        (self.root / "contracts/jev/questions/new.q.json").write_text(json.dumps({**self.question, "id": "new.q"}))
+        (self.root / "contracts/jev/questions/r.q.json").write_text(json.dumps(self.question))
+        (self.root / "contracts/jev/derived/probes.json").write_text(json.dumps({"probes": [
+            {"id": "new.q", "kind": "ranked", "labels": "labels/r.q.jsonl", "state_fields": ["title"]}]}))
+        fake = self.measure(self.good(), self.good())
+        suite = ae.run_jev_suite(self.root, ["new.q"], fake, base="base")
+        self.assertTrue(any("no version of this question" in p for p in self.problems(suite)), suite)
+        self.assertEqual(fake.seen, [])
+
+    def test_a_malformed_base_question_cannot_be_asked(self):
+        self.write_question({**self.question, "instructions": "no placeholder"})
+        subprocess.run([*self.git, "commit", "-qam", "bad base"], check=True)
+        subprocess.run([*self.git, "tag", "-f", "bad", "HEAD"], check=True)
+        self.write_question(self.question)
+        fake = self.measure(self.good(), self.good())
+        suite = ae.run_jev_suite(self.root, ["r.q"], fake, base="bad")
+        self.assertTrue(any("base question has no instructions" in p for p in self.problems(suite)), suite)
+        self.assertEqual(fake.seen, [])
+
+    def test_missing_target_precision_or_bad_lane_question_fails(self):
+        self.assertTrue(any("no target.precision" in p for p in self.problems(
+            self.run_lane(self.measure(self.good(), self.good()), {"target": {}}))))
+        for precision in (float("nan"), -0.01):
+            with self.subTest(precision=precision):
+                fake = self.measure(self.good(), self.good())
+                suite = self.run_lane(fake, {"target": {"precision": precision}})
+                self.assertEqual(suite["passed"], 0)
+                self.assertEqual(fake.seen, [])
+        for change in ({"instructions": "no placeholder"}, {"criteria": {"only": "one"}}, {"criteria": None},
+                       {"accept": "x"}, {"state": []}):
+            with self.subTest(change=change):
+                fake = self.measure(self.good(), self.good())
+                self.assertEqual(self.run_lane(fake, change)["passed"], 0)
+                self.assertEqual(fake.seen, [])
+
+    def test_unsupported_types_fail_active_and_are_noted_in_shadow(self):
+        for mode, failed in (("active", 1), ("shadow", 0)):
+            with self.subTest(mode):
+                fake = self.measure(self.good(), self.good())
+                suite = self.run_lane(fake, {"type": "noul", "mode": mode})
+                self.assertEqual(len(suite["failures"]), failed, suite)
+                self.assertEqual(fake.seen, [])
+
+    def test_invalid_labels_fail_and_are_never_skipped(self):
+        bad = {
+            "unknown pattern": [{**self.labels[0], "label": ["nope"]}],
+            "empty label": [{**self.labels[0], "label": []}],
+            "label not a list": [{**self.labels[0], "label": "p00"}],
+            "duplicate id": [self.labels[1]],
+            "body missing": [{k: v for k, v in self.labels[0].items() if k != "body"}],
+            "title not text": [{**self.labels[0], "title": 5}],
+            "no id": [{**self.labels[0], "id": ""}],
+        }
+        for name, replacement in bad.items():
+            with self.subTest(name):
+                self.write_labels(replacement + self.labels[1:])
+                fake = self.measure(self.good(), self.good())
+                self.assertEqual(self.run_lane(fake)["passed"], 0)
+                self.assertEqual(fake.seen, [])
+        self.write_labels(self.labels[:5])
+        self.assertTrue(any("only 5 held-out rows" in p for p in self.problems(self.run_lane(self.measure([], [])))))
+        (self.root / "contracts/jev/derived/labels/r.q.jsonl").write_text("not json\n")
+        self.assertEqual(self.run_lane(self.measure([], []))["passed"], 0)
+        self.write_labels(self.labels)
+        (self.root / "contracts/patterns.json").write_text("{}")  # an unreadable registry cannot vouch for labels
+        self.assertTrue(any("registry" in p for p in self.problems(self.run_lane(self.measure([], [])))))
+
+    def test_only_the_test_split_is_measured_and_control_characters_are_removed(self):
+        self.write_labels([{**r, "split": "dev"} for r in self.labels[:2]] + [{**r, "body": "a\x00b\x1bc"} for r in self.labels[2:]])
+        fake = self.measure(self.good()[2:], self.good()[2:])
+        self.assertEqual(self.run_lane(fake)["passed"], 1)
+        items = fake.seen[0][1]
+        self.assertEqual(len(items), self.N - 2)
+        self.assertEqual(items[0]["body"], "a b c")
+
+    def test_a_lanes_own_labels_probe_and_results_never_replace_the_trusted_ones(self):
+        lane = Path(tempfile.mkdtemp(prefix="eval-lane-"))
+        shutil.rmtree(lane)
+        self.addCleanup(shutil.rmtree, lane, ignore_errors=True)
+        subprocess.run(["git", "clone", "-q", str(self.root), str(lane)], check=True)
+        self.write_question({**self.question, "instructions": "LANE {option}"}, lane)
+        self.write_labels([{**r, "label": [self.ids[0]]} for r in self.labels], root=lane)  # a convenient relabelling
+        (lane / "contracts/jev/derived/probes.json").write_text(json.dumps({"probes": []}))
+        lane_git = ["git", "-C", str(lane), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        subprocess.run([*lane_git, "commit", "-qam", "lane"], check=True)
+        fake = self.measure(self.good(), self.good())
+        suite = ae.run_jev_suite(self.root, ["r.q"], fake, base="base", target=lane, head="HEAD")
+        self.assertEqual(suite["passed"], 1, suite)
+        self.assertEqual([sorted(it["label"])[0] for it in fake.seen[0][1]], self.ids)  # the trusted labels, not the lane's
+
+    def test_a_noul_set_without_a_ranked_probe_stays_unmeasurable(self):
+        (self.root / "contracts/jev/derived/probes.json").write_text(json.dumps({"probes": [
+            {"id": "r.q", "type": "noul-set", "labels": "labels/r.q.jsonl", "state_fields": ["title"]}]}))
+        suite = self.run_lane(self.measure(self.good(), self.good()))
+        self.assertEqual(suite["passed"], 0)
+        self.assertIn("single yes/no", self.problems(suite)[0])
+
+    def load_shim(self, name):
+        shim_spec = importlib.util.spec_from_file_location(name, TOOLS / "agent_eval_measure.py")
+        shim = importlib.util.module_from_spec(shim_spec)
+        shim_spec.loader.exec_module(shim)
+        sys.path.insert(0, str(TOOLS))
+        try:
+            import jev_ask
+        finally:
+            sys.path.remove(str(TOOLS))
+        return shim, jev_ask
+
+    def test_the_measure_request_carries_text_only(self):
+        sent = {}
+
+        def fake_run(argv, **kwargs):
+            sent.update(json.loads(kwargs["input"]))
+            Path(argv[argv.index("--out") + 1]).write_text(json.dumps({"id": "row0", "probabilities": {}}) + "\n")
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        items = [{"id": "row0", "title": "t", "body": "b", "label": {"p00"}}]
+        with mock.patch.object(ae.subprocess, "run", fake_run):
+            code, rows = ae.default_measure(self.root, {"id": "r.q", "ranked": True, "question": self.question}, items)
+        self.assertEqual((code, len(rows)), (0, 1))
+        self.assertEqual(sent["items"], [{"id": "row0", "title": "t", "body": "b"}])  # never the label
+        self.assertTrue(sent["ranked"])
+
+    def test_active_ranked_questions_reach_the_measurement_shim(self):
+        shim, jev_ask = self.load_shim("agent_eval_measure_active")
+        observed = []
+
+        def fake_child(argv, **kwargs):
+            request = json.loads(kwargs["input"])
+            observed.append(request["question"]["instructions"].split(":")[0])
+            out = Path(argv[argv.index("--out") + 1])
+
+            def answer(questions, state, **_):
+                correct = f"r_q:{self.ids[int(state['title'][1:])]}"
+                return {name: jev_ask.parse_answer({"type": "noul", "noul": 0.9 if name == correct else 0.01})
+                        for name in questions}
+
+            with mock.patch.object(jev_ask, "ask", answer):
+                code = shim.ranked(jev_ask, request, out)
+            return subprocess.CompletedProcess(argv, code, "", "")
+
+        self.write_question({**self.question, "instructions": "LANE: does it involve {option}?"})
+        prepared = ae.prepare_tier1(self.root, self.root, "base", "", ["r.q"])
+        with mock.patch.object(ae.subprocess, "run", fake_child):
+            suite = ae.run_jev_suite(self.root, ["r.q"], prepared=prepared)
+        self.assertEqual((suite["passed"], suite["failures"]), (1, []))
+        self.assertEqual(observed, ["BASE", "LANE"])
+
+    def test_the_shim_exits_three_without_an_answer_and_four_for_an_invalid_question(self):
+        shim, jev_ask = self.load_shim("agent_eval_measure_exit")
+        request = {"question": self.question, "tag": "t", "items": [{"id": "row0", "title": "t", "body": "b"}]}
+        out = self.root / "rows.jsonl"
+        with mock.patch.object(jev_ask, "ask", return_value=None):
+            self.assertEqual(shim.ranked(jev_ask, request, out), shim.EXIT_UNAVAILABLE)
+            self.assertEqual(shim.ranked(jev_ask, {**request, "question": {**self.question, "type": "noul"}}, out),
+                             shim.EXIT_INVALID)
+        self.assertFalse(out.exists())
+
+    def test_the_shim_expands_one_noul_per_option_with_the_questions_own_state(self):
+        shim, jev_ask = self.load_shim("agent_eval_measure_expand")
+        calls = []
+
+        def answer(questions, state, **kwargs):
+            calls.append((sorted(questions), state))
+            return {name: jev_ask.Answer("noul", True, 0.9, {"true": 0.9, "false": 0.1}) for name in questions}
+
+        question = {**self.question, "state": {"fields": ["title"], "max_chars": 3}}
+        request = {"question": question, "tag": "t", "items": [{"id": "row0", "title": "abcdef", "body": "hidden"}]}
+        out = self.root / "rows.jsonl"
+        with mock.patch.object(jev_ask, "ask", answer):
+            self.assertEqual(shim.ranked(jev_ask, request, out), 0)
+        self.assertEqual(calls[0][0], sorted(f"r_q:{i}" for i in self.ids))
+        self.assertEqual(calls[0][1], {"title": "abc"})  # the question's fields and max_chars, never the body
+        self.assertEqual(sorted(json.loads(out.read_text())["probabilities"]), self.ids)
+
+    def test_the_committed_context_patterns_holdout_is_valid_and_independently_provable(self):
+        guard_spec = importlib.util.spec_from_file_location("pattern_guard_for_labels", TOOLS / "pattern_guard.py")
+        guard = importlib.util.module_from_spec(guard_spec)
+        sys.modules["pattern_guard_for_labels"] = guard
+        guard_spec.loader.exec_module(guard)
+        rows = ae.read_rows(REPO / "contracts/jev/derived/labels/context.patterns.jsonl")
+        items, problem = ae.ranked_items([r for r in rows if r.get("split") == "test"], ae.registry_ids(REPO))
+        self.assertEqual(problem, "")
+        self.assertEqual(len(items), len(rows))
+        data = guard.load()
+        for row in rows:
+            self.assertRegex(row["source"], r"^merged PR #\d+ [0-9a-f]{8}$")
+            self.assertEqual(sorted(row["evidence"]), sorted(row["label"]))
+            for pid, path in row["evidence"].items():
+                owned = {p for p, role in guard.owners(data, path) if role in ("canonical", "owns")}
+                self.assertTrue(pid in owned or path == f".agents/patterns/{pid}.md", (row["id"], pid, path))
+
+    def test_the_real_question_is_wired_to_the_ranked_probe(self):
+        question = json.loads((REPO / "contracts/jev/questions/context.patterns.json").read_text())
+        self.assertEqual(ae.probe_id(REPO, question), ("context.patterns", "labels/context.patterns.jsonl"))
+        prepared = ae.prepare_tier1(REPO, REPO, "HEAD", "", ["context.patterns"])
+        self.assertTrue(prepared["entries"]["context.patterns"]["ranked"])
+        options = list(question["criteria"])
+
+        def fake(trusted, spec, items):
+            truth = {it["id"]: it["label"] for it in items}
+            return 0, [{"id": i, "probabilities": {o: 0.9 if o in truth[i] else 0.05 for o in options}} for i in truth]
+        suite = ae.run_jev_suite(REPO, ["context.patterns"], fake, prepared=prepared)
+        self.assertEqual((suite["cases"], suite["failures"]), (1, []))
+
+
 class Tier2Tests(unittest.TestCase):
     def make_root(self, cases, config=None):
         root = Path(tempfile.mkdtemp(prefix="eval-t2-"))

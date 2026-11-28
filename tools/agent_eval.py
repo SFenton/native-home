@@ -38,7 +38,13 @@ Tiers (``.agents/workflow/eval-gate.md``):
   is written to a tracked results file. Pass needs precision at the lane's ``accept.yes_above`` >= its ``target.precision``
   (the lander's threshold check already forbids loosening either) and AUC >= the base's recorded AUC - 0.02. Jev unavailable
   (exit 3) fails closed: no landing without a measurement. An *active* question that cannot be measured (no probe or held-out
-  set) fails closed too, unless the lane sets it to ``shadow`` or only tightens its bands.
+  set) fails closed too, unless the lane sets it to ``shadow`` or only tightens its bands. **A ranked question** (a
+  ``noul-set`` whose probe has ``"kind": "ranked"``, ``context.patterns``) is measured by asking the **base's** wording and
+  the **lane's** wording about the same trusted held-out rows (title and body, the question's own expansion and state
+  spec): recall@8 may not fall below the base's (the ``tools/jev_measure.py recall`` metric, ties broken by id), and the
+  precision of the hints the pre-read would print (top 8, at least ``MIN_HINT_P``, only when the best clears
+  ``accept.min_confidence``; ``tools/jev_hints.py render``) must meet ``target.precision``. A missing base, credential or
+  label, a malformed or incomplete answer, or an unsupported question fails.
 * **Tier 2, weekly only** (``--tier 2``, run by the Steward's weekly job; the lander never runs it): a budgeted ``claude -p``
   replay (no tools, temp cwd) of the **trusted** ``evals/agents/agent-behaviour/cases`` (only cases with ``"enabled": true``;
   ``config.json`` caps cases and cost). A case a lane added is reported as "lane case not run" and never run.
@@ -76,6 +82,12 @@ OBSERVATIONS_MAX_BYTES = 8 * 1024 * 1024
 #: Tier 1: the AUC may fall at most this far below the recorded one.
 AUC_SLACK = 0.02
 EXIT_UNAVAILABLE = 3
+#: Ranked tier 1 mirrors the pre-read (``tools/jev_hints.py``: ``TOP_PATTERNS``, ``MIN_PATTERN_P``; a test keeps them equal).
+RANK_K = 8
+MIN_HINT_P = 0.2
+MIN_RANKED_ROWS = 10
+RECALL_SLACK = 1e-9
+RANKED_TEXT_MAX = 3000
 
 Result = Tuple[bool, List[str]]
 LoadedCase = Tuple[Optional[Dict[str, Any]], str]
@@ -464,8 +476,12 @@ def default_measure(trusted: Path, spec: Dict[str, Any], items: Sequence[Dict[st
         jev_home = Path(name) / "jev-home"
         jev_home.mkdir()
         env.update({"PYTHONDONTWRITEBYTECODE": "1", "JEV_HOME": str(jev_home)})
-        request = {"question": spec["question"], "field": spec["field"], "tag": "derive." + spec["id"],
-                   "items": [{"id": it["id"], "text": it["text"], "label": it["label"]} for it in items]}
+        if spec.get("ranked"):
+            request = {"ranked": True, "question": spec["question"], "tag": "derive." + spec["id"],
+                       "items": [{"id": it["id"], "title": it["title"], "body": it["body"]} for it in items]}
+        else:
+            request = {"question": spec["question"], "field": spec["field"], "tag": "derive." + spec["id"],
+                       "items": [{"id": it["id"], "text": it["text"], "label": it["label"]} for it in items]}
         try:
             proc = subprocess.run([sys.executable, "-I", str(MEASURE_SHIM), "--trusted", str(trusted), "--out", str(out)],
                                   input=json.dumps(request), capture_output=True, text=True, timeout=MEASURE_TIMEOUT,
@@ -473,6 +489,152 @@ def default_measure(trusted: Path, spec: Dict[str, Any], items: Sequence[Dict[st
         except subprocess.TimeoutExpired:
             return 1, []
         return proc.returncode, (read_rows(out) if proc.returncode == 0 else [])
+
+
+# MARK: - Tier 1: ranked questions (context.patterns)
+
+UNAVAILABLE = "jev unavailable"
+RANKED_QUESTION_KEYS = ("id", "version", "type", "mode", "instructions", "criteria", "state", "accept", "target")
+
+
+def registry_ids(trusted: Path) -> set:
+    """The pattern ids of the trusted checkout's ``contracts/patterns.json`` (empty when unreadable)."""
+    try:
+        doc = json.loads((trusted / "contracts" / "patterns.json").read_text(encoding="utf-8"))
+        return {str(p["id"]) for p in doc["patterns"]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def _plain_text(value: Any) -> str:
+    """``value`` without control characters, cut to :data:`RANKED_TEXT_MAX`."""
+    return re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", value)[:RANKED_TEXT_MAX]
+
+
+def ranked_items(rows: Sequence[Dict[str, Any]], registry: set) -> Tuple[List[Dict[str, Any]], str]:
+    """``(items, problem)``: the held-out rows of a ranked probe as ``{id, title, body, label: set}``. Every row needs a
+    unique string ``id``, string ``title`` and ``body``, and a non-empty ``label`` list of registered pattern ids; any other
+    row (or fewer than :data:`MIN_RANKED_ROWS` of them) is a problem, never skipped."""
+    if not registry:
+        return [], "the pattern registry is unreadable"
+    items: List[Dict[str, Any]] = []
+    seen = set()
+    for row in rows:
+        label = row.get("label") if isinstance(row, dict) else None
+        if not (isinstance(row, dict) and isinstance(row.get("id"), str) and row["id"] and row["id"] not in seen
+                and isinstance(row.get("title"), str) and isinstance(row.get("body"), str)
+                and isinstance(label, list) and label and all(isinstance(x, str) and x in registry for x in label)):
+            return [], f"invalid label row {row.get('id') if isinstance(row, dict) else row!r}"
+        seen.add(row["id"])
+        items.append({"id": row["id"], "title": _plain_text(row["title"]), "body": _plain_text(row["body"]),
+                      "label": set(label)})
+    if len(items) < MIN_RANKED_ROWS:
+        return [], f"only {len(items)} held-out rows, need {MIN_RANKED_ROWS}"
+    return items, ""
+
+
+def ranked_question_problem(question: Any, what: str) -> str:
+    """Why ``question`` (data) cannot be asked as a ranked ``noul-set``, else ``""``."""
+    if not isinstance(question, dict) or question.get("type") != "noul-set":
+        return f"the {what} question is not a noul-set"
+    criteria = question.get("criteria")
+    if not isinstance(question.get("instructions"), str) or "{option}" not in question["instructions"]:
+        return f"the {what} question has no instructions with an {{option}} placeholder"
+    if not (isinstance(criteria, dict) and len(criteria) >= 2 and all(isinstance(k, str) and isinstance(v, str)
+                                                                      for k, v in criteria.items())):
+        return f"the {what} question has no criteria"
+    if any(question.get(k) is not None and not isinstance(question[k], dict) for k in ("accept", "state", "target")):
+        return f"the {what} question has a malformed accept, state or target"
+    return ""
+
+
+def ranked_rows_problem(rows: Sequence[Dict[str, Any]], items: Sequence[Dict[str, Any]], question: Dict[str, Any]) -> str:
+    """Why measured ``rows`` are not a complete, well-formed answer for ``items`` and ``question``, else ``""``: one row per
+    item, no duplicates, and every criteria option answered with a finite probability in [0, 1]."""
+    wanted = {it["id"] for it in items}
+    got = [r.get("id") if isinstance(r, dict) else None for r in rows]
+    if len(got) != len(wanted) or any(not isinstance(key, str) for key in got) or set(got) != wanted:
+        return "the answers do not cover exactly the held-out rows"
+    options = set(question["criteria"])
+    for row in rows:
+        probs = row.get("probabilities")
+        if not isinstance(probs, dict) or set(probs) != options:
+            return f"row {row['id']} does not answer every option"
+        for p in probs.values():
+            if isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p <= 1:
+                return f"row {row['id']} has a malformed probability"
+    return ""
+
+
+def hint_order(probabilities: Dict[str, float]) -> List[Tuple[str, float]]:
+    """Options by probability, highest first, ties by id (``jev_hints.render``)."""
+    return sorted(probabilities.items(), key=lambda kv: (-kv[1], kv[0]))
+
+
+def shown_hints(probabilities: Dict[str, float], floor: float) -> List[str]:
+    """The patterns the pre-read prints: the top :data:`RANK_K` at least :data:`MIN_HINT_P`, and none unless the best clears
+    the question's ``accept.min_confidence`` ``floor``."""
+    ordered = hint_order(probabilities)[:RANK_K]
+    return [k for k, p in ordered if p >= MIN_HINT_P] if ordered and ordered[0][1] >= floor else []
+
+
+def score_ranked(rows: Sequence[Dict[str, Any]], items: Sequence[Dict[str, Any]], question: Dict[str, Any]) -> Dict[str, Any]:
+    """``recall@8`` (mean fraction of each row's true patterns in its top 8, ``tools/jev_measure.py recall_at``), the displayed
+    ``precision`` (true hints over printed hints, ``None`` when nothing prints) and ``shown`` hints, over ``items``."""
+    truth = {it["id"]: it["label"] for it in items}
+    floor = float((question.get("accept") or {}).get("min_confidence", 0.9))
+    recall, hit, shown = 0.0, 0, 0
+    for row in rows:
+        expected = truth[row["id"]]
+        probs = {k: float(v) for k, v in row["probabilities"].items()}
+        recall += len(expected & {k for k, _ in hint_order(probs)[:RANK_K]}) / len(expected)
+        printed = shown_hints(probs, floor)
+        shown += len(printed)
+        hit += sum(1 for k in printed if k in expected)
+    return {"recall": recall / len(rows), "precision": hit / shown if shown else None, "shown": shown}
+
+
+def measure_ranked(trusted: Path, measure_id: str, question: Dict[str, Any], old: Optional[Dict[str, Any]],
+                   held_out: Sequence[Dict[str, Any]], registry: set,
+                   measure: Callable[[Path, Dict[str, Any], Sequence[Dict[str, Any]]], Tuple[int, List[Dict[str, Any]]]]
+                   ) -> List[str]:
+    """Problems (empty = pass) with a changed ranked question: the base's and the lane's wording are asked about the **same**
+    trusted held-out items; the lane's displayed precision must meet its ``target.precision`` and its recall@8 must not fall
+    below the base's. Fails closed on a missing base, invalid labels or questions, no answer (``[UNAVAILABLE]``), and
+    malformed or incomplete answers. Spends two Jev passes."""
+    items, problem = ranked_items(held_out, registry)
+    if problem:
+        return [problem]
+    if old is None:
+        return ["the base has no version of this question to compare with"]
+    for what, doc in (("base", old), ("lane", question)):
+        problem = ranked_question_problem(doc, what)
+        if problem:
+            return [problem]
+    want = (question.get("target") or {}).get("precision")
+    if isinstance(want, bool) or not isinstance(want, (int, float)) or not 0 < want <= 1:
+        return ["the question has no target.precision in (0, 1] to enforce"]
+    scored = {}
+    for what, doc in (("base", old), ("lane", question)):
+        spec = {"id": measure_id, "ranked": True, "question": {k: doc[k] for k in RANKED_QUESTION_KEYS if k in doc}}
+        code, rows = measure(trusted, spec, items)
+        if code == EXIT_UNAVAILABLE:
+            return [UNAVAILABLE]
+        if code != 0 or not isinstance(rows, list) or not rows:
+            return [f"measuring the {what} question on the held-out rows failed (exit {code})"]
+        problem = ranked_rows_problem(rows, items, doc)
+        if problem:
+            return [f"{what}: {problem}"]
+        scored[what] = score_ranked(rows, items, doc)
+    problems = []
+    got = scored["lane"]
+    if got["precision"] is None:
+        problems.append("the question prints no hint on the held-out rows, so its precision cannot be measured")
+    elif got["precision"] < want:
+        problems.append(f"displayed precision is {got['precision']:.3f} ({got['shown']} hints), below the target {want}")
+    if got["recall"] < scored["base"]["recall"] - RECALL_SLACK:
+        problems.append(f"recall@{RANK_K} {got['recall']:.3f} is below the base's {scored['base']['recall']:.3f}")
+    return problems
 
 
 THRESHOLD_KEYS = (("accept.yes_above", "up"), ("accept.min_confidence", "up"), ("target.precision", "up"),
@@ -544,7 +706,7 @@ def prepare_tier1(trusted: Path, target: Path, base: str, head: str, ids: Option
     entries: Dict[str, Dict[str, Any]] = {}
     for qid in ids:
         entry: Dict[str, Any] = {"question": None, "old": None, "found": None, "held_out": [], "field": None,
-                                 "recorded": [], "problem": ""}
+                                 "recorded": [], "problem": "", "ranked": False, "registry": set()}
         entries[qid] = entry
         if head_sha:
             question = question_at(target, head_sha, qid)
@@ -571,9 +733,13 @@ def prepare_tier1(trusted: Path, target: Path, base: str, head: str, ids: Option
                 for item in json.loads((derived / file).read_text(encoding="utf-8"))[key]:
                     if item.get("id") == measure_id and item.get("state_fields"):
                         entry["field"] = str(item["state_fields"][0])
+                    if item.get("id") == measure_id and item.get("kind") == "ranked":
+                        entry["ranked"] = True
             except (OSError, ValueError, KeyError, TypeError):
                 continue
         entry["recorded"] = read_rows(derived / "results" / f"{measure_id}.test.jsonl")
+        if entry["ranked"]:
+            entry["registry"] = registry_ids(trusted)
     return {"base": base_sha, "head": head_sha, "ids": list(ids), "entries": entries}
 
 
@@ -626,6 +792,17 @@ def run_jev_suite(trusted: Path, ids: Sequence[str], measure: Callable[[Path, Di
             continue
         measure_id = entry["found"][0]
         held_out = entry["held_out"]
+        if entry["ranked"]:
+            if question.get("type") != "noul-set":
+                unmeasurable(qid, entry, "its ranked probe needs a noul-set question")
+                continue
+            cases += 1
+            problems = measure_ranked(trusted, measure_id, question, entry["old"], held_out, entry["registry"], measure)
+            if problems == [UNAVAILABLE]:
+                failures.append((f"tier1:{qid}", ["Jev is unavailable: a changed question cannot land without a measurement"]))
+            elif problems:
+                failures.append((f"tier1:{qid}", problems))
+            continue
         if question.get("type") != "noul" or not held_out:
             unmeasurable(qid, entry, "not a single yes/no question" if question.get("type") != "noul"
                          else "no held-out items")

@@ -7,7 +7,8 @@
 the trusted checkout's ``tools`` and the standard library, nothing from the lane, so a lane file named like a standard library
 module cannot run here, and no lane ``measure.py`` runs at all: the question (the lane's wording, read as data) and the held-out
 items (the base's) come in on stdin, ``tools/jev_ask.py`` is the trusted one. One ``jev_ask.ask`` per item; the result rows go to
-``--out`` (a temp dir, never a tracked results file). Exit 3 when Jev is unavailable.
+``--out`` (a temp dir, never a tracked results file). Exit 3 when Jev is unavailable. A request with ``"ranked": true`` asks
+a ``noul-set`` question (the trusted ``jev_ask.Question`` expansion) about each item's ``title`` and ``body``.
 
 This file is in the fixed set (``tools/agent_eval*.py``).
 """
@@ -22,6 +23,39 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 EXIT_UNAVAILABLE = 3
+EXIT_INVALID = 4
+
+
+def ranked(jev_ask, request, out: Path) -> int:
+    """Ask a ``noul-set`` question about each item's ``title`` and ``body`` the way the pre-read does: the trusted
+    ``Question`` expands one noul per option, builds the state from its own ``state`` spec and folds the answers. Writes one row
+    per item with every option's probability. Exit 3 when Jev gives no answer (including no key), 4 when the question is
+    invalid or an answer cannot be folded."""
+    question = jev_ask.Question(request["question"])
+    if jev_ask.validate(question.data) or question.data.get("type") != "noul-set":
+        print("invalid ranked question", file=sys.stderr)
+        return EXIT_INVALID
+    tag = str(request.get("tag", "derive.eval"))
+    items = request["items"]
+
+    def one(item):
+        state = question.state({"title": item["title"], "body": item["body"]})
+        answers = jev_ask.ask(question.api_questions(), state, tag=tag)
+        if answers is None:
+            return None
+        try:
+            return question.combine(answers).probabilities
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return {}
+
+    with ThreadPoolExecutor(6) as pool:
+        answers = list(pool.map(one, items))
+    if any(a is None for a in answers):
+        print("jev unavailable", file=sys.stderr)
+        return EXIT_UNAVAILABLE
+    rows = [{"id": it["id"], "probabilities": a} for it, a in zip(items, answers)]
+    out.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    return 0
 
 
 def main(argv=None) -> int:
@@ -35,6 +69,8 @@ def main(argv=None) -> int:
     os.environ.setdefault("JEV_HOME", str(trusted / "build" / "jev"))
     import jev_ask  # the trusted one: only the trusted tools directory is ahead of the standard library
 
+    if request.get("ranked"):
+        return ranked(jev_ask, request, Path(args.out))
     question, field, tag = request["question"], request["field"], str(request.get("tag", "derive.eval"))
     items = request["items"]
 
