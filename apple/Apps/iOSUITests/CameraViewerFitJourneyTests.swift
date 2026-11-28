@@ -1,8 +1,8 @@
 import XCTest
 
-/// The camera viewer's sheet is content-fitted (owner, 2026-10-23; `.agents/patterns/modal-sheet.md`, Camera viewer):
-/// it opens only as tall as the video and its controls, and never resizes while open. Runs on the `camera-viewer`
-/// gallery (fixture cameras, no stream) on iPhone, iPhone Duo and iPad.
+/// The camera viewer's sheet fits its content except where the Duo policy requires full height, and never resizes
+/// while the pose is unchanged (`.agents/patterns/modal-sheet.md`). Runs on the `camera-viewer` gallery on iPhone,
+/// iPhone Duo and iPad with fixture cameras and no stream.
 @MainActor
 final class CameraViewerFitJourneyTests: JourneyTestCase {
     /// Launches (or resets) the camera viewer gallery with the viewer open on `stream`. The stream is `FENTON_GALLERY_CAMERA_VIEWER_OPEN`
@@ -25,38 +25,54 @@ final class CameraViewerFitJourneyTests: JourneyTestCase {
         return app
     }
 
-    /// The sheet is as tall as the video and controls, not the large detent: the large detent would put the video in the
-    /// top sixth with a screenful of empty ground under the controls. Where the content is taller than the large detent
-    /// (the folded Duo's is about 430 pt) the sheet is at large instead and the controls are a scroll away.
+    /// XCUITest cannot read the hinge. The Duo simulator's outer window is under 600 pt wide; the inner window
+    /// keeps the full-height rule in landscape, not in unfolded portrait.
+    private func expectsFullHeight(in window: CGRect) -> Bool {
+        FentonHomeApp.family == .iPhoneDuo && (window.width < 600 || window.width > window.height)
+    }
+
+    /// A fitted sheet ends just below the controls. A full-height Duo sheet fills the window instead, with the
+    /// controls still reachable. In either case it stays put once open.
     func testViewerOpensAtContentHeight() {
         let app = open("front_door")
         let window = app.windows.firstMatch.frame
-        let video = app.descendants(matching: .any)["camera.viewer.video"].firstMatch.frame
+        let sheet = sheetFrame(app)
+        let video = app.descendants(matching: .any)["camera.viewer.video"].firstMatch
         let snapshot = app.buttons["camera.control.snapshot"]
         keepScreenshot(app, "camera-viewer-fit-\(layout)")
-        if window.contains(snapshot.frame) {
-            // The controls end one page padding above the home-indicator area (`SheetBottomGapJourneyTests`): about 56 pt on an iPhone, 58 on the folded Duo.
-            XCTAssertLessThan(window.maxY - snapshot.frame.maxY, 75, "Empty ground under the controls: \(window.maxY - snapshot.frame.maxY) pt")
+        XCTAssertFalse(sheet.isEmpty, "The viewer has no sheet viewport")
+        if expectsFullHeight(in: window) {
+            // The system can inset the sheet by 8 pt. Allow up to 16 pt at each edge, not a shorter detent.
+            XCTAssertEqual(sheet.minY, window.minY, accuracy: 16, "The Duo sheet does not reach the top")
+            XCTAssertEqual(sheet.maxY, window.maxY, accuracy: 16, "The Duo sheet does not reach the bottom")
+        } else if sheet.contains(snapshot.frame) {
+            XCTAssertLessThan(sheet.maxY - snapshot.frame.maxY, 75, "Empty ground under the controls: \(sheet.maxY - snapshot.frame.maxY) pt")
             if FentonHomeApp.family == .iPhone {
-                XCTAssertGreaterThan(video.minY, window.height * 0.3, "The viewer opened at full height: video at \(video.minY) of \(window.height)")
+                XCTAssertGreaterThan(video.frame.minY, window.height * 0.3, "The viewer opened at full height: video at \(video.frame.minY) of \(window.height)")
             }
-        } else {
-            for _ in 0..<4 where !snapshot.isHittable { app.swipeUp() }
-            XCTAssertTrue(snapshot.isHittable, "The controls are neither shown nor reachable by scrolling")
         }
-        let first = video
+        for _ in 0..<4 where !snapshot.isHittable { app.swipeUp() }
+        XCTAssertTrue(snapshot.isHittable, "The controls are neither shown nor reachable by scrolling")
         sleep(2) // Asserts that nothing happens: the sheet must not resize while open.
-        XCTAssertEqual(app.descendants(matching: .any)["camera.viewer.video"].firstMatch.frame.minY, first.minY, accuracy: 1,
-                       "The sheet resized while open")
+        let settled = sheetFrame(app)
+        XCTAssertEqual(settled.minY, sheet.minY, accuracy: 1, "The sheet moved while open")
+        XCTAssertEqual(settled.height, sheet.height, accuracy: 1, "The sheet resized while open")
     }
 
-    /// A wide camera makes a shorter sheet than a 4:3 one: the camera's own aspect sets the height.
+    /// A wide camera makes a shorter fitted sheet than a 4:3 one. In a full-height sheet only the video gets shorter.
     func testWideCameraOpensShorter() {
         let tall = open("front_door")
-        let tallTop = tall.descendants(matching: .any)["camera.viewer.video"].firstMatch.frame.minY
+        let fullHeight = expectsFullHeight(in: tall.windows.firstMatch.frame)
+        let tallSheet = sheetFrame(tall)
+        let tallVideo = tall.descendants(matching: .any)["camera.viewer.video"].firstMatch.frame
         let wide = open("garage_camera")
-        let wideTop = wide.descendants(matching: .any)["camera.viewer.video"].firstMatch.frame.minY
-        XCTAssertGreaterThan(wideTop, tallTop, "A 10:3 camera should open a shorter sheet than a 4:3 one")
+        let wideVideo = wide.descendants(matching: .any)["camera.viewer.video"].firstMatch.frame
+        if fullHeight {
+            XCTAssertEqual(sheetFrame(wide).height, tallSheet.height, accuracy: 1, "Camera aspect should not change the Duo's full-height detent")
+            XCTAssertLessThan(wideVideo.height, tallVideo.height, "The 10:3 video should be shorter than the 4:3 video")
+        } else {
+            XCTAssertGreaterThan(wideVideo.minY, tallVideo.minY, "A 10:3 camera should open a shorter sheet than a 4:3 one")
+        }
     }
 
     /// At AX5 the controls stack and the sheet may reach large; everything is still reachable by scrolling.
@@ -105,7 +121,8 @@ final class CameraViewerFitJourneyTests: JourneyTestCase {
 
     /// The viewer's page scroller, which fills the sheet: its frame is the sheet's.
     private func sheetFrame(_ app: XCUIApplication) -> CGRect {
-        app.scrollViews.containing(.other, identifier: "camera.layout.stacked").firstMatch.frame
+        let stacked = app.scrollViews.containing(.other, identifier: "camera.layout.stacked").firstMatch
+        return stacked.exists ? stacked.frame : app.scrollViews.containing(.other, identifier: "camera.layout.split").firstMatch.frame
     }
 
     /// Where the sheet's width is not known before it opens (a regular-width page sheet) only a camera opened before has its height.
