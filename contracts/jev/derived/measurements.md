@@ -182,6 +182,7 @@ These two questions decide L2 autonomy. Owner rules, 2026-11-03:
 ## Ranked held-out set: `context.patterns` (2026-11-28)
 
 A ranked probe has `"kind": "ranked"` in `probes.json` and no wording of its own: tier 1 of `tools/agent_eval.py` asks the base's and the lane's question file about the same `test` rows (`labels/context.patterns.jsonl`) and compares recall@8 (ties by id) and the precision of the hints the pre-read prints. Ranked rows are `{id, title, body, label: [pattern ids], split, source, evidence: {pattern: touched file}}`, not `{text, label}`.
+The scorer requires a `noul` answer for every requested option; a wrong answer type does not count as a probability.
 
 - **Provenance:** every first-parent merge on `main` after dd7ad1fd (the commit of the question's last registry change) up to 1b7e0478, so none was in the 50-PR benchmark. A row is the PR title and the message body with checklist lines, trailers, paths and pattern doc names removed (`tools/jev_measure.py sanitize`). The label is the registry's own answer (`tools/pattern_guard.py owners`: a canonical or owned file, or the pattern's doc, touched), kept when it names one to three patterns; `evidence` names one touched file per pattern. One comment-only PR is left out. No label was read against a model answer, and none comes from a candidate.
 - **Holdout only:** all 17 rows are `test`. They are for measuring, never for wording the question.

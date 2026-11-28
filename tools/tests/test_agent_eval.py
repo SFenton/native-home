@@ -1034,6 +1034,24 @@ class RankedTier1Tests(unittest.TestCase):
                              shim.EXIT_INVALID)
         self.assertFalse(out.exists())
 
+    def test_the_shim_rejects_mismatched_ranked_answers(self):
+        """Fails if: a wrong-type, missing or extra model answer reaches the rank scorer."""
+        shim, jev_ask = self.load_shim("agent_eval_measure_mismatch")
+        request = {"question": self.question, "tag": "t", "items": [{"id": "row0", "title": "t", "body": "b"}]}
+        out = self.root / "rows.jsonl"
+        keys = list(jev_ask.Question(self.question).api_questions())
+        noul = jev_ask.parse_answer({"type": "noul", "noul": 0.9})
+        choice = jev_ask.parse_answer({"type": "choice", "choice": "true", "probabilities": {"true": 0.9}})
+        valid = dict.fromkeys(keys, noul)
+        for case, answers in (
+            ("wrong type", {**valid, keys[0]: choice}),
+            ("missing option", {key: noul for key in keys[1:]}),
+            ("unrelated option", {**valid, "other:option": noul}),
+        ):
+            with self.subTest(case=case), mock.patch.object(jev_ask, "ask", return_value=answers):
+                self.assertEqual(shim.ranked(jev_ask, request, out), shim.EXIT_INVALID)
+                self.assertFalse(out.exists())
+
     def test_the_shim_expands_one_noul_per_option_with_the_questions_own_state(self):
         shim, jev_ask = self.load_shim("agent_eval_measure_expand")
         calls = []

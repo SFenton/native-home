@@ -37,23 +37,24 @@ def ranked(jev_ask, request, out: Path) -> int:
         return EXIT_INVALID
     tag = str(request.get("tag", "derive.eval"))
     items = request["items"]
+    questions = question.api_questions()
 
     def one(item):
         state = question.state({"title": item["title"], "body": item["body"]})
-        answers = jev_ask.ask(question.api_questions(), state, tag=tag)
-        if answers is None:
-            return None
-        try:
-            return question.combine(answers).probabilities
-        except (KeyError, TypeError, ValueError, AttributeError):
-            return {}
+        return jev_ask.ask(questions, state, tag=tag)
 
     with ThreadPoolExecutor(6) as pool:
-        answers = list(pool.map(one, items))
-    if any(a is None for a in answers):
-        print("jev unavailable", file=sys.stderr)
-        return EXIT_UNAVAILABLE
-    rows = [{"id": it["id"], "probabilities": a} for it, a in zip(items, answers)]
+        replies = list(pool.map(one, items))
+    rows = []
+    for item, answers in zip(items, replies):
+        if answers is None:
+            print("jev unavailable", file=sys.stderr)
+            return EXIT_UNAVAILABLE
+        if answers.keys() != questions.keys() or any(
+                answer.type != "noul" or "true" not in answer.probabilities for answer in answers.values()):
+            print("invalid ranked answer", file=sys.stderr)
+            return EXIT_INVALID
+        rows.append({"id": item["id"], "probabilities": question.combine(answers).probabilities})
     out.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     return 0
 
