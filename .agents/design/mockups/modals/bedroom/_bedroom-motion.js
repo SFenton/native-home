@@ -259,7 +259,8 @@
     return w;
   };
   B.wakeTile = function (w) {
-    return K.GlassTile({ title: w.title, subtitle: w.subtitle(false), symbol: 'sunrise', family: 'lights', isActive: w.available && w.alarms.some(function (a) { return a.enabled; }), kind: 'navigate' });
+    var active = w.available && ['ramping', 'holding', 'snoozed'].indexOf(w.phase) !== -1;
+    return K.GlassTile({ title: w.title, subtitle: w.subtitle(false), symbol: 'sunrise', family: 'lights', isActive: active, kind: 'navigate' });
   };
   B.rampLabel = function (n) { return n === 0 ? 'None' : n + ' min'; };
   B.durationLabel = function (n) { return n === 0 ? 'None' : n + ' Minutes'; };
@@ -439,12 +440,39 @@
     kids.push(h('div.bd-stack', B.primary(o.saving ? 'Saving…' : 'Save', { disabled: o.saving || (!isNew && o.pristine) || problems.length > 0 }), isNew ? null : B.danger('Delete', o.saving)));
     return h('div.bd-col.wide', { style: o.saving ? { opacity: .98 } : null }, kids);
   };
-  /** The tonight/all-nights sheet (BedTemperatureScopeSheet). */
-  B.scopeContent = function (m, phase, target) {
-    return h('div.bd-col', { style: { gap: '16px' } }, h('p', { style: { margin: 0, font: '600 var(--fs-sub)/1.3 var(--font)', color: 'var(--ink-sheet-2)' } }, m.title + ' • ' + phase + ' • ' + target),
-      h('p', { style: { margin: 0, font: 'var(--fs-body)/1.3 var(--font)', color: 'var(--ink)' } }, 'Choose whether this target applies only to the current night or also becomes the ' + phase + ' setting for future nights.'),
-      B.row({ symbol: 'moon.stars', title: 'Tonight', lines: ['Change the current Pod target only.'], trailing: B.chev() }),
-      B.row({ symbol: 'calendar', title: 'All Nights', lines: ["Update this schedule stage and tonight's target."], trailing: B.chev() }));
+  /** The native action sheet is not a second page sheet. */
+  B.scopeDialog = function (ctx, m, phase) {
+    var ax = ctx.ts === 'ax5';
+    var byHandle = !ax && ctx.h < 750;
+    var anchor = ax ? (ctx.w < 500 && ctx.h < 750 ? { top: 8, left: 0 } : null)
+      : byHandle ? { top: 42 } : { bottom: 28, left: 'calc(50% - 120px)' };
+    if (byHandle) anchor[m.shownTarget < 0 ? 'right' : 'left'] = 36;
+    var buttons = [{ title: 'Tonight' }, { title: 'All Nights' }];
+    if (ax) buttons.push({ title: 'Cancel' });
+    var dialog = K.ConfirmationDialog({
+      ctx: ctx, variant: 'popover', anchor: anchor, title: 'Set Bed Temperature',
+      message: m.title + ' • ' + phase + ' • ' + B.level(m.shownTarget) + '\n'
+        + 'Tonight changes the current Pod target only. All Nights also becomes the ' + phase
+        + ' setting for future nights. Cancel keeps the new target for tonight only.',
+      buttons: buttons,
+    });
+    var pop = dialog.querySelector('.ui-pop');
+    pop.querySelector('.ms').style.whiteSpace = 'pre-line';
+    if (ax) {
+      var card = pop.querySelector('.card'), actions = h('div');
+      card.querySelectorAll('button').forEach(function (button) { actions.appendChild(button); });
+      card.appendChild(actions);
+      pop.style.width = 'min(392px, calc(100% - 36px))';
+      pop.style.height = 'min(724px, calc(100% - 50px))';
+      Object.assign(card.style, { display: 'grid', gridTemplateRows: 'repeat(2, minmax(0, 1fr))', height: '100%' });
+      card.querySelector('.hd').style.overflowY = 'auto';
+      actions.style.overflowY = 'auto';
+    } else {
+      pop.style.width = 'min(240px, 86%)';
+      pop.style.maxHeight = 'calc(100% - 84px)';
+      pop.style.overflowY = 'auto';
+    }
+    return dialog;
   };
 
   /* ------------------------------------------------------------------ chrome: the room page behind, sheets, dialogs */

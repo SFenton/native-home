@@ -11,6 +11,28 @@ enum ServerUIModelReads {
     static let homeStatusCounts = "home-status-counts"
     /// The count fields of `home-status@1`, which need `sh.home-status-counts@1`.
     static let homeStatusCountFields = ["count", "total", "unavailableCount"]
+    static let weatherCurrentReads = "weather-current-reads"
+    static let weatherForecastReads = "weather-forecast-reads"
+    static let weatherBriefingReads = "weather-briefing-reads"
+    static let weatherHourlyRecords = "weather-hourly-records"
+    static let weatherSummaryReads = "weather-summary-reads"
+    private static let forecastFields: [String: D.ScalarKind] = [
+        "todayHigh": .number, "todayLow": .number, "todayRangeText": .string, "forecastStatus": .string
+    ]
+    private static let briefingFields: [String: D.ScalarKind] = [
+        "briefingHeadline": .string, "briefingSymbol": .string, "briefingSymbolRole": .string
+    ]
+    private static let summaryForecastFields: [String: D.ScalarKind] = [
+        "summaryTodayRange": .string, "summaryTodaySpoken": .string, "summaryBriefingLine": .string
+    ]
+    private static let summaryFields = summaryForecastFields.merging([
+        "summaryCurrentSymbol": .string, "summaryTemperatureText": .string
+    ]) { first, _ in first }
+    private static let climateDialFields: [String: D.ScalarKind] = [
+        "dialSetpoint": .number, "dialHigh": .number, "dialReading": .number,
+        "dialAction": .string, "dialThermal": .string,
+        "dialDimmed": .boolean, "dialRange": .boolean
+    ]
 
     /// What a read of a model found.
     enum Outcome: Equatable {
@@ -30,10 +52,16 @@ enum ServerUIModelReads {
         case .homeStatus:
             ["stateText": .string, "phase": .string, "state": .string, "isActive": .boolean,
              "count": .number, "total": .number, "unavailableCount": .number]
+        case .homeWeather:
+            ["conditionText": .string, "degreeText": .string, "temperature": .number, "phase": .string]
+                .merging(forecastFields) { current, _ in current }
+                .merging(briefingFields) { current, _ in current }
+                .merging(summaryFields) { current, _ in current }
         case .climate(_, let configuration):
-            configuration.tracking == nil ? ["phase": .string] : [
+            (configuration.tracking == nil ? ["phase": .string] : [
                 "phase": .string, "selectedCount": .number, "criticalCount": .number, "occupiedOnlyCount": .number,
-                "totalRooms": .number, "selectedEnabled": .boolean, "criticalEnabled": .boolean]
+                "totalRooms": .number, "selectedEnabled": .boolean, "criticalEnabled": .boolean])
+                .merging(configuration.entityId.hasPrefix("climate.") ? climateDialFields : [:]) { first, _ in first }
         case .sprinklerState:
             ["status": .string, "mode": .string, "phase": .string, "batteryPercent": .number, "batteryLow": .boolean,
              "fault": .boolean, "hubConnected": .boolean, "watering": .boolean, "available": .boolean, "rainDelay": .boolean,
@@ -59,6 +87,18 @@ enum ServerUIModelReads {
         guard path.count == 1, let found = fields[path[0]] else { return .issue(.invalidReference, suffix: at) }
         if let kind, found != kind { return .issue(.bindingType, suffix: "/as") }
         if case .homeStatus = source, homeStatusCountFields.contains(path[0]) { return .needs(homeStatusCounts) }
+        if case .homeWeather = source {
+            if summaryFields[path[0]] != nil { return .needs(weatherSummaryReads) }
+            if briefingFields[path[0]] != nil { return .needs(weatherBriefingReads) }
+            return .needs(forecastFields[path[0]] == nil ? weatherCurrentReads : weatherForecastReads)
+        }
+        if case .climate = source, climateDialFields[path[0]] != nil { return .needs("dial-temperature-command") }
         return nil
+    }
+
+    /// The current-condition fields never acquire a forecast lease on their own.
+    static func readsForecast(_ capability: String, path: [String]) -> Bool {
+        capability == weatherForecastReads || ServerUIRepeat.RecordSet.allCases.contains { $0.capability == capability }
+            || (capability == weatherSummaryReads && path.first.map { summaryForecastFields[$0] != nil } == true)
     }
 }

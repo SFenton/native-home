@@ -153,6 +153,10 @@ public struct RouteCatalogStore: Sendable {
     /// A store in the app group; nil where the group is unavailable.
     public static var shared: Self? { ExtensionPresentationStore.shared.map(Self.init(base:)) }
 
+    /// Whether a catalog was saved, without reading it on the launch path.
+    /// A leftover file still warrants a shortcut refresh; only ``read()`` checks which routes may be returned.
+    public var hasSavedCatalog: Bool { FileManager.default.fileExists(atPath: base.routesURL.path) }
+
     /// Replaces the catalog. Throws when `catalog` belongs to another account than the active one.
     public func write(_ catalog: RouteCatalog) throws {
         guard try base.activeSession() == catalog.sessionID else { throw ExtensionJSON.Failure.unavailable }
@@ -163,7 +167,7 @@ public struct RouteCatalogStore: Sendable {
 
     /// The active account's catalog, or nil when there is none, the account changed, or the file is not valid.
     public func read() -> RouteCatalog? {
-        guard let session = try? base.activeSession(), FileManager.default.fileExists(atPath: base.routesURL.path),
+        guard let session = try? base.activeSession(), hasSavedCatalog,
               let bytes = try? base.boundedRead(base.routesURL, maximum: RouteCatalog.maximumBytes),
               let catalog = try? RouteCatalog.decode(bytes), catalog.sessionID == session else { return nil }
         return catalog
@@ -171,6 +175,6 @@ public struct RouteCatalogStore: Sendable {
 
     /// Removes the file (the account marker stays).
     public func clear() throws {
-        if FileManager.default.fileExists(atPath: base.routesURL.path) { try FileManager.default.removeItem(at: base.routesURL) }
+        if hasSavedCatalog { try FileManager.default.removeItem(at: base.routesURL) }
     }
 }

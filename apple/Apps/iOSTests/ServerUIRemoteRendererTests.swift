@@ -7,9 +7,9 @@ import XCTest
 
 @MainActor
 private enum RemoteRendererFixture {
-    static func json() throws -> JSONValue {
+    static func json(_ file: String = "ServerUIRemoteFixture.json") throws -> JSONValue {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ServerUIRemoteFixture.json")))
+        return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/\(file)")))
     }
 
     static func config() -> MediaRemoteConfig {
@@ -23,11 +23,13 @@ private enum RemoteRendererFixture {
                      keyboard: .init("Text", icon: "", action: .command(.textPrompt(targetEntityId: "media_player.demo_unit"))),
                      pause: key, play: key, volumeTitle: "Speaker", volumeEntityId: "media_player.demo_speaker",
                      volumeDown: key, volumeMute: key, volumeUp: key,
-                     apps: [.init("Demo app", action: .service("script", "demo_app"))],
+                     apps: [.init("Demo app", action: .service("script", "demo_app"),
+                                  stateEntityId: "media_player.demo_unit", activeStates: ["playing"])],
                      devices: [.init("Demo player", entityId: "media_player.demo_unit", icon: "", semantics: .state)], lightSync: hue)
     }
 
-    static func host(size: CGSize, caller: any HassServiceCalling, value: JSONValue? = nil) throws -> (UKServerUIRenderer, UKServerUIPage, ServerUIRemoteSession, UIWindow) {
+    static func host(size: CGSize, caller: any HassServiceCalling, value: JSONValue? = nil,
+                     exactWidth: Bool = false) throws -> (UKServerUIRenderer, UKServerUIPage, ServerUIRemoteSession, UIWindow) {
         let store = EntityStore()
         store.replaceAll([.init(entityId: "media_player.demo_unit", state: "playing"),
                           .init(entityId: "media_player.demo_speaker", state: "on", attributes: ["volume_level": .number(0.2)])])
@@ -36,9 +38,9 @@ private enum RemoteRendererFixture {
         let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: store, caller: caller),
                                           backdrop: ServerUIRendererFixture.backdrop(), remoteProviders: ["demo-provider": session],
                                           roomResidentId: { "demo-resident" })
-        let window = HostedPage.show(host, size: HostedPage.inScene(size))
+        let window = HostedPage.show(host, size: exactWidth ? size : HostedPage.inScene(size))
         HostedPage.wait(0.1)
-        let page = try XCTUnwrap(host.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        let page = try XCTUnwrap(host.stacks[host.navigation.snapshot.selection]?.viewControllers.first as? UKServerUIPage)
         page.loadViewIfNeeded()
         return (host, page, session, window)
     }
@@ -109,6 +111,57 @@ final class ServerUIRemoteRendererTests: XCTestCase {
         XCTAssertThrowsError(try UKServerUIRenderer.preflight(ServerUIRendererFixture.publication(wrong),
                                                              remoteProviders: ["demo-provider": session], store: store)) {
             XCTAssertEqual(($0 as? UKServerUIRendererError)?.pointer, "/document/pages/0/components/4/props")
+        }
+    }
+
+    func testGenericAppActionTileRetainsItsFaceAndUsesTheTypedProviderAtFamilyWidths() async throws {
+        let value = try RemoteRendererFixture.json("ContractCorpus/reject/pending-app-launch-tile.json")
+        for width: CGFloat in [390, 466, 951, 1024] {
+            let caller = HostedCaller()
+            let (host, page, session, window) = try RemoteRendererFixture.host(
+                size: CGSize(width: width, height: 900), caller: caller, value: value, exactWidth: true
+            )
+            defer { window.isHidden = true }
+            XCTAssertEqual(window.bounds.width, width)
+            page.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            HostedPage.layoutTracked()
+            let wrapper = try XCTUnwrap(page.nodes["demo-app"]?.view)
+            let tile = try XCTUnwrap(HostedPage.descendants(of: wrapper).compactMap { $0 as? UKAppTileView }.first)
+            XCTAssertEqual(tile.accessibilityIdentifier, "demo-app.control")
+            XCTAssertEqual(tile.accessibilityLabel, "Demo app")
+            XCTAssertEqual(tile.accessibilityValue, "On screen")
+            XCTAssertTrue(tile.accessibilityTraits.contains(.button))
+            XCTAssertGreaterThanOrEqual(tile.bounds.width, 44)
+            XCTAssertGreaterThanOrEqual(tile.bounds.height, 44)
+            let tap = tile.convert(CGPoint(x: tile.bounds.midX, y: tile.bounds.midY), to: window)
+            XCTAssertTrue(window.hitTest(tap, with: nil) === tile)
+
+            let wrong = try ServerUIRendererFixture.changing(value,
+                path: "/document/pages/0/components/0/props/appFace/key", to: .string("Missing demo app"))
+            XCTAssertThrowsError(try UKServerUIRenderer.preflight(ServerUIRendererFixture.publication(wrong),
+                remoteProviders: ["demo-provider": session], store: host.pageContext.store)) {
+                XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .unavailableSource)
+            }
+            let alert = try XCTUnwrap(HostedPage.descendants(of: wrapper).compactMap { $0 as? UKInlineAlertView }.first)
+            XCTAssertTrue(alert.isHidden)
+            caller.fails = true
+            tile.sendActions(for: .touchUpInside)
+            let failed = await HostedPage.settle { !alert.isHidden && caller.calls.count == 1 }
+            XCTAssertTrue(failed)
+            XCTAssertTrue(HostedPage.descendants(of: alert).compactMap { $0 as? UILabel }.contains { $0.text == "Command rejected" })
+            XCTAssertEqual(caller.calls, ["script.demo_app"])
+            XCTAssertEqual(caller.data.first?.count, 0)
+
+            host.pageContext.store.apply([.init(entityId: "media_player.demo_unit", state: "unavailable")])
+            let unavailable = await HostedPage.settle { !tile.isEnabled }
+            XCTAssertTrue(unavailable)
+            XCTAssertTrue(tile.accessibilityTraits.contains(.notEnabled))
+            tile.sendActions(for: .touchUpInside)
+            XCTAssertEqual(caller.calls, ["script.demo_app"])
+            let next = try ServerUIRendererFixture.changing(value, path: "/revision", to: .number(26))
+            try host.apply(publication: ServerUIRendererFixture.publication(next), backdrop: ServerUIRendererFixture.backdrop())
+            XCTAssertTrue(page.nodes["demo-app"]?.view === wrapper)
+            XCTAssertTrue(HostedPage.descendants(of: wrapper).contains { $0 === tile })
         }
     }
 

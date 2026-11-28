@@ -1,4 +1,5 @@
 import HassCore
+import HassDesign
 import UIKit
 import XCTest
 @testable import HassUI
@@ -14,6 +15,94 @@ final class UKHostedSharedWeatherViewsTests: XCTestCase {
         let window = HostedPage.show(host, size: size)
         host.view.layoutIfNeeded()
         return window
+    }
+
+    func testTheAtmosphereIsAXHiddenNoninteractiveAndUpdatesItsLayerInPlace() throws {
+        let atmosphere = UKWeatherAtmosphereView(scene: .sunny)
+        let gradient = try XCTUnwrap(atmosphere.layer.sublayers?.first as? CAGradientLayer)
+        let window = hosted(atmosphere, size: CGSize(width: 320, height: 640))
+        defer { window.isHidden = true }
+
+        XCTAssertFalse(atmosphere.isAccessibilityElement)
+        XCTAssertTrue(atmosphere.accessibilityElementsHidden)
+        XCTAssertFalse(atmosphere.isUserInteractionEnabled)
+        XCTAssertNil(atmosphere.hitTest(CGPoint(x: 160, y: 320), with: nil))
+        XCTAssertEqual(atmosphere.baseColor, UIColor(WeatherAtmosphereStyle.palette(for: .sunny).bottom))
+        XCTAssertEqual((gradient.colors as? [CGColor])?.first, UIColor(WeatherAtmosphereStyle.palette(for: .sunny).top).cgColor)
+
+        atmosphere.configure(scene: .night)
+        XCTAssertEqual(atmosphere.scene, .night)
+        XCTAssertTrue(atmosphere.layer.sublayers?.first === gradient)
+        XCTAssertEqual(atmosphere.baseColor, UIColor(WeatherAtmosphereStyle.palette(for: .night).bottom))
+        XCTAssertEqual((gradient.colors as? [CGColor])?.first, UIColor(WeatherAtmosphereStyle.palette(for: .night).top).cgColor)
+    }
+
+    /// The authored glow remains visible, fades toward its radius, and stays inside the stock ellipse instead of painting the
+    /// rectangular corner of a `CAGradientLayer`.
+    func testSunnyAtmosphereGlowHasAVisibleFalloffAndAnEllipticalEdge() throws {
+        let size = CGSize(width: 320, height: 640)
+        let atmosphere = UKWeatherAtmosphereView(scene: .sunny)
+        let window = hosted(atmosphere, size: size)
+        defer { window.isHidden = true }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let base = try luminance(in: image, at: CGPoint(x: 20, y: 20))
+        let core = try luminance(in: image, at: CGPoint(x: 310, y: 20)) - base
+        let falloff = try luminance(in: image, at: CGPoint(x: 270, y: 20)) - base
+
+        XCTAssertGreaterThan(core, 12, "the glow is present rather than merely avoiding the seam")
+        XCTAssertGreaterThan(falloff, 4, "the inner part of the glow still lightens the sky")
+        XCTAssertGreaterThan(core, falloff, "the glow fades away from its center")
+
+        let seamPoints = [CGPoint(x: 178, y: 5), CGPoint(x: 178, y: 10), CGPoint(x: 178, y: 16)]
+        let seam = try seamPoints.map { try luminance(in: image, at: $0) }.reduce(0, +) / Double(seamPoints.count)
+        let seamReference = try seamPoints.map { try luminance(in: image, at: CGPoint(x: 20, y: $0.y)) }
+            .reduce(0, +) / Double(seamPoints.count)
+        XCTAssertLessThan(abs(seam - seamReference), 1, "the elliptical clip leaves its rectangular corner at the base color")
+    }
+
+    func testRainWithPausedContinuousMotionKeepsFiveStaticCompositorPaths() throws {
+        let previous = UKDesign.animationsPaused
+        UKDesign.animationsPaused = true
+        defer { UKDesign.animationsPaused = previous }
+
+        let atmosphere = UKWeatherAtmosphereView(scene: .rain)
+        let window = hosted(atmosphere, size: CGSize(width: 320, height: 640))
+        defer { window.isHidden = true }
+        let decoration = try XCTUnwrap(atmosphere.subviews.first)
+
+        XCTAssertFalse(decoration.isHidden)
+        let falls = decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+        XCTAssertEqual(falls.count, 5)
+        XCTAssertTrue(falls.allSatisfy { $0.path != nil && $0.animation(forKey: "fall") == nil })
+    }
+
+    private func luminance(in image: UIImage, at point: CGPoint) throws -> Double {
+        let cgImage = try XCTUnwrap(image.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &pixel,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(
+            cgImage,
+            in: CGRect(
+                x: -point.x,
+                y: point.y - CGFloat(cgImage.height),
+                width: CGFloat(cgImage.width),
+                height: CGFloat(cgImage.height)
+            )
+        )
+        return 0.2126 * Double(pixel[0]) + 0.7152 * Double(pixel[1]) + 0.0722 * Double(pixel[2])
     }
 
     func testTheRailMovesItsMarkerWhenTheRangeChangesAndSnapsWhenMotionIsReduced() {

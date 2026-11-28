@@ -1,4 +1,6 @@
 import Foundation
+@preconcurrency import HAKit
+@preconcurrency import HAKit_Mocks
 @testable import HassCore
 import HassTestSupport
 import Testing
@@ -123,6 +125,15 @@ struct HumidifierScheduleTests {
         #expect(HassSchedule(json: .object(["name": .string("no id")])) == nil)
     }
 
+    @Test func extremeNumericProfileValuesStayWithinTheirSupportedRanges() throws {
+        let block = HassScheduleBlock(from: "06:00", to: "07:00", data: [
+            "rule_id": "morning", "mist_level": .number(1e100), "target_humidity": "-1e100", "warm_level": .number(-1e100)
+        ])
+        let schedule = HassSchedule(id: "example", name: "Synthetic Schedule", days: [.monday: [block]])
+        let rule = try #require(HumidifierSchedule.rules(from: schedule).first)
+        #expect(rule.mistLevel == 9 && rule.targetHumidity == 40 && rule.warmLevel == 0)
+    }
+
     @Test func timesAndFormatting() {
         #expect(HumidifierSchedule.normalizedTime("7:05", fallback: "x") == "07:05")
         #expect(HumidifierSchedule.normalizedTime("25:99", fallback: "x") == "24:59")
@@ -157,12 +168,16 @@ final class MemoryScheduleStore: HassScheduleStoring {
     var admin: Bool? = true
     var failList = false
     var failUpdate = false
+    var beforeRoleRead: (@MainActor () async -> Void)?
+    var updateReply: ((HassSchedule) throws -> HassSchedule)?
     var updates: [[String: JSONValue]] = []
+    private(set) var listCalls = 0
     struct Failure: Error {}
 
     init(_ schedules: [HassSchedule]) { self.schedules = schedules }
 
     func listSchedules() async throws -> [HassSchedule] {
+        listCalls += 1
         if failList { throw Failure() }
         return schedules
     }
@@ -174,10 +189,11 @@ final class MemoryScheduleStore: HassScheduleStoring {
         json["id"] = message["schedule_id"]
         let saved = HassSchedule(json: .object(json))!
         schedules = [saved]
-        return saved
+        return try updateReply?(saved) ?? saved
     }
 
     func userIsAdmin() async throws -> Bool {
+        await beforeRoleRead?()
         guard let admin else { throw Failure() }
         return admin
     }
@@ -224,7 +240,7 @@ struct HumidifierScheduleControllerTests {
         storage.admin = nil
         await schedules.load()
         #expect(schedules.error == "The humidifier schedule helper was not found.")
-        #expect(schedules.canEdit, "An unknown role may edit, as on the web")
+        #expect(!schedules.roleVerified, "An unknown role must not authorize edits")
         storage.failList = true
         await schedules.load()
         #expect(schedules.error == "Could not load scheduled activities.")
@@ -260,6 +276,27 @@ struct HumidifierScheduleControllerTests {
         await schedules.waitForCalls()
         #expect(caller.calls == [.init(domain: "input_boolean", service: "turn_off",
                                        data: ["entity_id": "input_boolean.demo_bedroom_1_schedule_1"])])
+    }
+
+    @Test func aRefreshCanPublishTheHelperWhileTheNewRoleIsStillPending() async {
+        let (schedules, storage, _, _) = controller(rules: [night])
+        await schedules.load()
+        #expect(schedules.roleVerified && schedules.canEdit)
+
+        let (roleGate, releaseRole) = AsyncStream<Void>.makeStream()
+        storage.beforeRoleRead = {
+            for await _ in roleGate { break }
+        }
+        storage.admin = false
+        let morning = HumidifierScheduleRule.new(id: "morning").with(start: "08:00", end: "09:00")
+        storage.schedules = [.init(id: h.scheduleId, name: "Synthetic", days: HumidifierSchedule.days(from: [morning]))]
+        async let reload: Void = schedules.load()
+        #expect(await eventually(timeout: .seconds(2)) { schedules.rules == [morning] && !schedules.loading })
+        #expect(!schedules.toggleDisabled, "A loaded helper can be toggled without an administrator role")
+        #expect(!schedules.roleVerified, "Do not grant editing with a prior role while its refresh is pending")
+        releaseRole.finish()
+        await reload
+        #expect(schedules.roleVerified && !schedules.canEdit)
     }
 
     @Test func theFirstActivityEnablesSchedulingAndTheLastDisablesIt() async {
@@ -302,6 +339,101 @@ struct HumidifierScheduleControllerTests {
         #expect(schedules.error == "Could not save scheduled activities.")
         #expect(schedules.rules == [night])
         #expect(!schedules.saving)
+    }
+
+    @Test(arguments: [false, true])
+    func anIncompleteUpdateReplyCannotConfirmADeletionOrDisableTheMaster(preservingUnrelatedBlock: Bool) async {
+        let (schedules, storage, caller, _) = controller(rules: [night], enabled: "on")
+        let unrelated = HassScheduleBlock(from: "12:00:00", to: "13:00:00", data: ["custom": "keep"])
+        var saved = storage.schedules[1]
+        if preservingUnrelatedBlock { saved.days[.sunday] = [unrelated] }
+        storage.schedules = [saved]
+        await schedules.load()
+
+        storage.updateReply = { .init(id: $0.id, name: $0.name, icon: $0.icon,
+                                     days: preservingUnrelatedBlock ? HumidifierSchedule.days(from: []) : [:]) }
+        #expect(await !schedules.delete(night.id))
+        #expect(schedules.rules == [night], "Only a confirmed response replaces the last-good rules")
+        #expect(schedules.enabled && schedules.toggleDisabled)
+        #expect(schedules.readFailure == .unconfirmedUpdate)
+        await schedules.waitForCalls()
+        #expect(caller.calls.isEmpty, "Do not turn scheduling off after an unconfirmed deletion")
+        #expect(storage.updates.count == 1, "Do not resend the update")
+        #expect(storage.schedules.first?.days[.sunday] == (preservingUnrelatedBlock ? [unrelated] : []))
+
+        await schedules.load()
+        #expect(schedules.rules.isEmpty && schedules.readFailure == nil)
+        #expect(schedules.enabled)
+    }
+
+    @Test func acceptsAnUpdateReplyWithServerFormattedClockTimes() async {
+        let (schedules, storage, caller, _) = controller()
+        await schedules.load()
+        storage.updateReply = { saved in
+            var formatted = saved
+            formatted.days = saved.days.mapValues { blocks in
+                blocks.map { original in
+                    var block = original
+                    block.from += ":00"
+                    block.to += ":00"
+                    return block
+                }
+            }
+            return formatted
+        }
+        #expect(await schedules.save(night))
+        #expect(schedules.rules == [night])
+        await schedules.waitForCalls()
+        #expect(caller.calls.map(\.service) == ["turn_on"])
+    }
+}
+
+@MainActor
+struct HumidifierScheduleTransportTests {
+    private func connection() -> (HassConnection, HAMockConnection) {
+        let mock = HAMockConnection()
+        let cache = EntitySnapshotCache(fileURL: FileManager.default.temporaryDirectory.appending(path: "schedule-\(UUID()).json"))
+        return (HassConnection(server: .example, store: EntityStore(), snapshotCache: cache, connection: mock), mock)
+    }
+
+    @Test(arguments: [
+        JSONValue.object(["result": .array([])]),
+        .array([.object(["name": "Missing an identifier"])]),
+        .array([.object(["id": "missing-name"])]),
+        .array([.object(["id": "duplicated", "name": "One"]), .object(["id": "duplicated", "name": "Two"])]),
+    ])
+    func aMalformedListIsNotAValidEmptyOrAmbiguousList(_ response: JSONValue) async throws {
+        let (connection, mock) = connection()
+        let read = Task { try await connection.listSchedules() }
+        try #require(await eventually { !mock.pendingRequests.isEmpty })
+        let request = try #require(mock.pendingRequests.first)
+        #expect(request.request.type == .webSocket("schedule/list"))
+        request.completion(.success(HAData(value: response.foundationValue)))
+        await #expect(throws: HassConnection.UnexpectedSchedule.self) { try await read.value }
+    }
+
+    @Test(arguments: ["schedule/list", "schedule/update", "auth/current_user"])
+    func unansweredScheduleRequestsEndWithoutARetry(_ command: String) async throws {
+        let (connection, mock) = connection()
+        var waits: [Duration] = []
+        connection.commandSleeper = { waits.append($0) }
+        let pending = Task {
+            switch command {
+            case "schedule/list": _ = try await connection.listSchedules()
+            case "schedule/update": _ = try await connection.updateSchedule(["schedule_id": "example"])
+            default: _ = try await connection.userIsAdmin()
+            }
+        }
+        try #require(await eventually { !mock.pendingRequests.isEmpty })
+        let request = try #require(mock.pendingRequests.first)
+        #expect(request.request.type == .webSocket(command))
+        #expect(!request.request.shouldRetry)
+        let ended = await eventually { mock.cancelledRequests.count == 1 }
+        if !ended { request.completion(.failure(.internal(debugDescription: "Test cleanup: no timeout"))) }
+        #expect(ended)
+        await #expect(throws: CommandTimeout(command: command)) { try await pending.value }
+        #expect(waits == [.seconds(10)])
+        #expect(mock.pendingRequests.count == 1)
     }
 }
 

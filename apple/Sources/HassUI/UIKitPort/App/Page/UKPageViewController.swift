@@ -344,12 +344,12 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
     /// Names the scroll view that drives the large title, the header fade and scroll-to-top (call after the view is loaded). It
     /// is made transparent (`scrollContentBackground(.hidden)`) and scrolls only when its content outgrows it.
     func setPageScrollView(_ scrollView: UIScrollView?) {
+        if let previous = contentScrollView, previous !== scrollView {
+            setBodyInsetAdjustment(for: previous, inColumn: false)
+        }
         contentScrollView = scrollView
         if let scrollView {
             scrollView.backgroundColor = .clear
-            // One rule for every page body: the system adds the bar, the large title and the pinned bar's inset (the safe area, which
-            // ``UKPagePinnedBar`` raises). The centred message lays out in the whole frame under the fade, so it is the one exception.
-            if !(scrollView is UKCenteredStateMessageView) { scrollView.contentInsetAdjustmentBehavior = .automatic }
             UKScrollFit.apply(to: scrollView)
             setContentScrollView(scrollView, for: .top)
             UKHeaderEdgeFade.applySoftEdge(to: scrollView)
@@ -368,8 +368,10 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
     /// and sets no bar title: the section's bar above both columns is the header. Elsewhere (a push on the stack) the bar title is used.
     private func syncColumnTitle() {
         // A form that is a sheet elsewhere has its title as content too while it is a column (the todo form beside its list).
-        guard isViewLoaded, !isSheet || parent is UKColumnsViewController else { return }
-        if parent is UKColumnsViewController, let scroll = contentScrollView {
+        guard isViewLoaded else { return }
+        let inColumn = parent is UKColumnsViewController
+        if let scroll = contentScrollView { setBodyInsetAdjustment(for: scroll, inColumn: inColumn) }
+        if inColumn, let scroll = contentScrollView {
             let header = columnTitle ?? UKColumnTitleHeader()
             columnTitle = header
             header.attach(to: scroll, in: self, host: contentView, title: title)
@@ -377,6 +379,13 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
             header.detach()
             columnTitle = nil
         }
+    }
+
+    private func setBodyInsetAdjustment(for scroll: UIScrollView, inColumn: Bool) {
+        guard !(scroll is UKCenteredStateMessageView) else { return }
+        // A column doesn't drive the shared bar. Automatic adjustment can omit the vertical safe area when its body fits.
+        let behavior: UIScrollView.ContentInsetAdjustmentBehavior = inColumn ? .always : .automatic
+        if scroll.contentInsetAdjustmentBehavior != behavior { scroll.contentInsetAdjustmentBehavior = behavior }
     }
 
     override func didMove(toParent parent: UIViewController?) {

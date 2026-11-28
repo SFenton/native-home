@@ -33,7 +33,10 @@ All sixteen rooms ranked by `counter.demo_media_room_<room>` (ties keep config o
 
 ## Configured composition
 
-Schema 2 has narrow negotiated room primitives: `room-card`, `room-chip`, `room-section` and `room-navigation-grid`.
+Author the room picker as a Tile Grid bound to `room-navigation@1` through `navigation-items@1`.
+The grid owns geometry and fold policy; the source owns destinations, ranking, visibility and visit intent.
+Keep the Dynamic Type grid and [HIG button](https://developer.apple.com/design/human-interface-guidelines/buttons) semantics.
+Schema 2 still reads `room-card`, `room-chip`, `room-section` and `room-navigation-grid`.
 Cards read explicit entity sources, ordered subtitle sources, authored state labels and active/disabled states; navigation bodies and optional canonical power discs remain separate.
 Sections reuse the production header and grid/lead-row/two-column-fill arrangement. Destination labels, SF Symbols, fills, visibility gates, counters, actions and visit keys are authored, not inferred from a page ID.
 The `room-navigation@1` model samples descending visit rank once per presentation, with configured ties; live visibility never changes that retained order. Visits use the same explicit script intent as the production grid, over an injected script/key, and survive sheet dismissal.

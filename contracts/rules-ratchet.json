@@ -411,7 +411,7 @@
    "links": 1
   },
   ".agents/design/mockups/modals/README.md": {
-   "over_words": 191
+   "over_words": 189
   },
   ".agents/design/mockups/modals/bedroom/bed-alarm-day-page/README.md": {
    "forbidden": 1
@@ -425,9 +425,6 @@
   ".agents/design/mockups/modals/bedroom/bed-side-sheet/README.md": {
    "forbidden": 2,
    "links": 4
-  },
-  ".agents/design/mockups/modals/bedroom/bed-temperature-scope-sheet/README.md": {
-   "forbidden": 1
   },
   ".agents/design/mockups/modals/bedroom/schedule-delete-dialog/README.md": {
    "forbidden": 1,
@@ -821,8 +818,8 @@
   },
   ".agents/pages/chores/ios.md": {
    "forbidden": 33,
-   "long_lines": 10,
-   "over_words": 157
+   "long_lines": 9,
+   "over_words": 147
   },
   ".agents/pages/chores/spec.md": {
    "forbidden": 3,
@@ -918,7 +915,7 @@
   },
   ".agents/patterns/camera-streams.md": {
    "long_lines": 2,
-   "over_words": 381
+   "over_words": 303
   },
   ".agents/patterns/check-row.md": {
    "forbidden": 7,
@@ -936,9 +933,9 @@
    "long_lines": 9
   },
   ".agents/patterns/entity-tile.md": {
-   "forbidden": 24,
-   "long_lines": 18,
-   "over_words": 1191
+   "forbidden": 23,
+   "long_lines": 17,
+   "over_words": 1150
   },
   ".agents/patterns/floating-actions.md": {
    "forbidden": 7,
@@ -967,9 +964,9 @@
    "long_lines": 5
   },
   ".agents/patterns/modal-sheet.md": {
-   "forbidden": 30,
-   "long_lines": 22,
-   "over_words": 4866
+   "forbidden": 28,
+   "long_lines": 21,
+   "over_words": 4756
   },
   ".agents/patterns/module-list.md": {
    "forbidden": 4,
@@ -999,7 +996,7 @@
    "long_lines": 3
   },
   ".agents/patterns/room-device-sheets.md": {
-   "forbidden": 5,
+   "forbidden": 3,
    "long_lines": 1
   },
   ".agents/patterns/room-overview-sheet.md": {
@@ -1067,7 +1064,7 @@
   },
   ".agents/patterns/weather.md": {
    "forbidden": 1,
-   "long_lines": 6
+   "long_lines": 4
   },
   ".agents/platforms/apple/README.md": {
    "forbidden": 3,
@@ -1080,7 +1077,7 @@
   ".agents/platforms/apple/auth.md": {
    "forbidden": 10,
    "long_lines": 9,
-   "over_words": 527
+   "over_words": 506
   },
   ".agents/platforms/apple/badge.md": {
    "forbidden": 2,

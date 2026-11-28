@@ -2,21 +2,79 @@ import Foundation
 
 // MARK: - Repeat (`sh.repeat@1`)
 
-/// A list drawn from a flow: one copy of its first child for every record the `records` flow ``providerId`` gives, up to ``limit``
+/// A list drawn from a flow or typed model: one copy of its first child for every record ``providerId`` gives, up to ``limit``
 /// (`sh.repeat@1`).
 ///
-/// Inside that child `item` reads a field of the record and `index` its position, checked against the flow's `schema` when the document
+/// Inside that child `item` reads a field of the record and `index` its position, checked against the provider's shape when the document
 /// compiles. The optional second child is drawn ``placeholderCount`` times while the flow has not answered; it has no record, so only `index`
 /// is allowed in it. The five ``Words`` say what shows with no list. The draw is in the app (`UKRepeatView`); this type is what the document says.
 public struct ServerUIRepeat: Equatable, Sendable {
     /// The direction the cells run.
     public enum Axis: String, CaseIterable, Sendable { case horizontal, vertical }
 
+    /// A closed, typed list from a model that already owns its state.
+    public enum RecordSet: String, CaseIterable, Sendable {
+        /// The ordered sentences of the frozen local-day briefing from `home-weather@1`.
+        case weatherBriefing = "weather-briefing"
+        /// The hourly condition readings from the same forecast store.
+        case weatherHourly = "weather-hourly"
+
+        var capability: String {
+            switch self {
+            case .weatherBriefing: ServerUIModelReads.weatherBriefingReads
+            case .weatherHourly: ServerUIModelReads.weatherHourlyRecords
+            }
+        }
+
+        var itemShape: ServerUIFlowShape {
+            switch self {
+            case .weatherBriefing: .record(["text": .text])
+            case .weatherHourly: .record(["time": .text, "symbol": .text, "temperature": .text, "spoken": .text])
+            }
+        }
+    }
+
     /// Whether previous and next buttons show on a horizontal paged repeat.
     public enum Buttons: String, CaseIterable, Sendable {
         case never
         /// Only in a window of regular width (an iPad or a wide landscape window).
         case regularWidth = "regular-width"
+    }
+
+    /// Opts into the containing window's size class and UIKit's Dynamic Type categories.
+    public enum PagingSizing: String, CaseIterable, Sendable { case windowClass = "window-class" }
+
+    /// Places the buttons on the edges of the strip instead of next to the indicator.
+    public enum ButtonPlacement: String, CaseIterable, Sendable { case edges }
+
+    /// Optional presentation choices for an authored Repeat, independent of its record source.
+    public struct Presentation: Equatable, Sendable {
+        /// Present the loading templates as decoration, with one spoken loading label.
+        public enum Placeholder: String, CaseIterable, Sendable { case decorative }
+        /// A leading-aligned, wrapping footnote instead of the default centered body label.
+        public enum MessageStyle: String, CaseIterable, Sendable { case leadingFootnote = "leading-footnote" }
+        /// Leave retained records visible without adding an out-of-date footnote.
+        public enum Stale: String, CaseIterable, Sendable { case hidden }
+
+        /// The placeholder's presentation; `nil` shows the loading caption and exposes the list normally.
+        public var placeholder: Placeholder?
+        /// The minimum height in points of each cell, centering its content vertically.
+        public var cellMinHeight: Int?
+        /// The minimum height in points of a message in place of the list.
+        public var messageMinHeight: Int?
+        /// The style of a message in place of the list.
+        public var messageStyle: MessageStyle?
+        /// The retained-data footnote's presentation; `nil` shows the footnote.
+        public var stale: Stale?
+
+        public init(placeholder: Placeholder? = nil, cellMinHeight: Int? = nil, messageMinHeight: Int? = nil,
+                    messageStyle: MessageStyle? = nil, stale: Stale? = nil) {
+            self.placeholder = placeholder
+            self.cellMinHeight = cellMinHeight
+            self.messageMinHeight = messageMinHeight
+            self.messageStyle = messageStyle
+            self.stale = stale
+        }
     }
 
     /// How a horizontal repeat is cut into pages: how many cells a page holds in a compact and in a regular-width window (at most 12), the factor
@@ -38,10 +96,18 @@ public struct ServerUIRepeat: Equatable, Sendable {
         public var buttons: Buttons
         /// The name VoiceOver gives the pager; the node's title when absent.
         public var label: String?
+        /// Absent: use the available width and the original Repeat text scale.
+        public var sizing: PagingSizing?
+        /// Absent: place buttons in the footer.
+        public var buttonPlacement: ButtonPlacement?
+        /// Authored accessibility names for the buttons; defaults name their direction.
+        public var previousLabel: String?
+        public var nextLabel: String?
 
         /// Creates a paging.
         public init(compact: Int, regular: Int, scaleByTextSize: [Double]? = nil, minimum: Int? = nil, indicator: Bool = false,
-                    buttons: Buttons = .never, label: String? = nil) {
+                    buttons: Buttons = .never, label: String? = nil, sizing: PagingSizing? = nil, buttonPlacement: ButtonPlacement? = nil,
+                    previousLabel: String? = nil, nextLabel: String? = nil) {
             self.compact = compact
             self.regular = regular
             self.scaleByTextSize = scaleByTextSize
@@ -49,10 +115,14 @@ public struct ServerUIRepeat: Equatable, Sendable {
             self.indicator = indicator
             self.buttons = buttons
             self.label = label
+            self.sizing = sizing
+            self.buttonPlacement = buttonPlacement
+            self.previousLabel = previousLabel
+            self.nextLabel = nextLabel
         }
 
-        /// How many cells one page holds: the compact or regular count, times the factor of the text size, rounded down, never below
-        /// ``minimum`` (one when absent) and never above the count itself.
+        /// The compact or regular count times the text-size factor, rounded down by default or to the nearest cell for window-class sizing.
+        /// The result stays between ``minimum`` (one when absent) and the unscaled count.
         ///
         /// - Parameters:
         ///   - isRegular: Whether the window is regular width.
@@ -60,7 +130,8 @@ public struct ServerUIRepeat: Equatable, Sendable {
         public func pageSize(isRegular: Bool, textStep: Int) -> Int {
             let base = isRegular ? regular : compact
             let factor = scaleByTextSize.flatMap { $0.indices.contains(textStep) ? $0[textStep] : nil } ?? 1
-            let scaled = Int((Double(base) * factor + 1e-9).rounded(.down))
+            let value = Double(base) * factor
+            let scaled = sizing == .windowClass ? Int(value.rounded()) : Int((value + 1e-9).rounded(.down))
             return max(minimum ?? 1, min(base, scaled))
         }
     }
@@ -90,11 +161,15 @@ public struct ServerUIRepeat: Equatable, Sendable {
 
     /// The most cells a repeat draws, and the most a placeholder draws.
     public static let maximumCells = 100, maximumPlaceholders = 24
+    /// The upper bound of an authored minimum height. Content may grow beyond it.
+    public static let maximumMinimumHeight = 320
 
     /// The node's id, title and layout.
     public let node: ServerUICompositionDocument.Node
-    /// The records flow it draws (a `pipeline@1` source whose output is `records`).
+    /// The source: a records pipeline, or the model named by `recordSet`.
     public var providerId: String
+    /// The model record set, or `nil` for a records pipeline.
+    public var recordSet: RecordSet?
     /// The direction the cells run.
     public var axis: Axis
     /// The points between cells.
@@ -107,6 +182,8 @@ public struct ServerUIRepeat: Equatable, Sendable {
     public var placeholderCount: Int?
     /// The words for loading, empty, unavailable, failed and stale.
     public var words: Words
+    /// Optional display settings for cells and feedback.
+    public var presentation: Presentation
     /// The template (the first child) and, when ``placeholderCount`` is set, the placeholder (the second).
     public var children: [ServerUICompositionDocument.Component]
 
@@ -117,15 +194,18 @@ public struct ServerUIRepeat: Equatable, Sendable {
 
     /// Creates a repeat.
     public init(node: ServerUICompositionDocument.Node, providerId: String, axis: Axis, spacing: ServerUICompositionDocument.Space, limit: Int = maximumCells,
-                paging: Paging? = nil, placeholderCount: Int? = nil, words: Words, children: [ServerUICompositionDocument.Component]) {
+                paging: Paging? = nil, placeholderCount: Int? = nil, words: Words, children: [ServerUICompositionDocument.Component],
+                recordSet: RecordSet? = nil, presentation: Presentation = .init()) {
         self.node = node
         self.providerId = providerId
+        self.recordSet = recordSet
         self.axis = axis
         self.spacing = spacing
         self.limit = limit
         self.paging = paging
         self.placeholderCount = placeholderCount
         self.words = words
+        self.presentation = presentation
         self.children = children
     }
 

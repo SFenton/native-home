@@ -38,6 +38,47 @@ private extension JSONValue {
         return root
     }
 
+    func bedSideDialFixture(provider: ServerUIBedroomControl.ProviderKind = .bed,
+                            dynamicScope: Bool = true) throws -> JSONValue {
+        let value = try replacingNode(fixture(.target, provider: provider)) { node in
+            var scope: [String: JSONValue] = [
+                "title": "Set Bed Temperature",
+                "message": .string(dynamicScope
+                    ? "{bed} • {phase} • {target}\nTonight and All Nights stay explicit."
+                    : "Tonight changes only this target."),
+                "tonightLabel": "Tonight",
+                "allNightsLabel": "All Nights",
+                "cancelLabel": "Cancel",
+            ]
+            if dynamicScope { scope["messageFormat"] = "bed-scope" }
+            node["type"] = "dial-control"
+            node["binding"] = .object([
+                "projection": "bed-side-target@1",
+                "sourceId": "bedroom-source",
+            ])
+            node["props"] = .object([
+                "size": "modal",
+                "stoppers": .array([.object([
+                    "id": "target",
+                    "label": .object(["type": "literal", "value": "Bed target"]),
+                ])]),
+                "scope": .object(scope),
+                "unavailableText": "Bed unavailable",
+                "failureText": "Bed target {value} did not respond.",
+            ])
+            node["a11y"] = .object([
+                "label": .object(["type": "literal", "value": "Alex's Bed target level"]),
+            ])
+        }
+        var root = try #require(value.object)
+        var capabilities = P.firstSliceCapabilities + [
+            "sh.bindings@1", "sh.bedroom-sources@1", "sh.dial-control@1", "sh.dial-bed-side-target@1",
+        ]
+        if dynamicScope { capabilities.append("sh.bed-scope-context@1") }
+        root["capabilities"] = .array(Set(capabilities).sorted().map(JSONValue.string))
+        return .object(root)
+    }
+
     func props(_ kind: K) -> [String: JSONValue] {
         var result: [String: JSONValue] = ["control": .string(kind.rawValue), "sourceId": "bedroom-source",
                                          "label": "Synthetic control", "unavailableText": "Unavailable"]
@@ -76,19 +117,215 @@ private extension JSONValue {
     }
 
     func replacingProps(_ root: JSONValue, _ transform: (inout [String: JSONValue]) -> Void) throws -> JSONValue {
+        try replacingNode(root) { node in
+            var props = try #require(node["props"]?.object)
+            transform(&props)
+            node["props"] = .object(props)
+        }
+    }
+
+    private func replacingNode(_ root: JSONValue, _ transform: (inout [String: JSONValue]) throws -> Void) throws -> JSONValue {
         var root = try #require(root.object)
         var document = try #require(root["document"]?.object)
         var pages = try #require(document["pages"]?.array)
         var page = try #require(pages[0].object)
         var components = try #require(page["components"]?.array)
         var node = try #require(components.last?.object)
-        var props = try #require(node["props"]?.object)
-        transform(&props)
-        node["props"] = .object(props)
+        try transform(&node)
         components[components.count - 1] = .object(node)
         page["components"] = .array(components); pages[0] = .object(page)
         document["pages"] = .array(pages); root["document"] = .object(document)
         return .object(root)
+    }
+
+    private func wakeFaceFixture(provider: ServerUIBedroomControl.ProviderKind = .wake) throws -> JSONValue {
+        let value = try replacingNode(fixture(.wakeTile, provider: provider)) { node in
+            node["type"] = "state-tile"
+            node["icon"] = .object(["type": "sf-symbol", "name": "sunrise", "rendering": "canonical", "unavailable": "reject"])
+            node["binding"] = .object(["sourceId": "bedroom-source", "projection": "wake-tile-face@1"])
+            node["action"] = try #require(node["props"]?["action"])
+            node["props"] = .object(["providerFeedback": .object(["label": "Wake status", "unavailableText": "Wake offline"])])
+        }
+        var root = try #require(value.object)
+        root["capabilities"] = .array((P.firstSliceCapabilities + ["sh.bedroom-sources@1", "sh.tile-parts@1", serverUIWakeTileFaceCapability])
+            .sorted().map(JSONValue.string))
+        return .object(root)
+    }
+
+    @Test func bedSideDialDecodesAClosedProviderProjectionWithoutTheLegacyCapability() throws {
+        let publication = try P.decode(JSONEncoder().encode(bedSideDialFixture()))
+        guard case .dialBedSideTarget(let control) = publication.document.pages[0].surface.components.last else {
+            Issue.record("Expected the bed-side dial projection")
+            return
+        }
+        #expect(control.sourceId == "bedroom-source")
+        #expect(control.node.id == "bedroom-atom")
+        #expect(control.stoppers == [.init(id: "target", label: "Bed target")])
+        #expect(control.scope.messageFormat == .bedScope)
+        #expect(publication.capabilities.contains("sh.dial-control@1"))
+        #expect(publication.capabilities.contains("sh.dial-bed-side-target@1"))
+        #expect(!publication.capabilities.contains("sh.bed-target@1"))
+        #expect(Set(publication.capabilities) == Set(P.firstSliceCapabilities + [
+            "sh.bindings@1", "sh.bedroom-sources@1", "sh.dial-control@1",
+            "sh.dial-bed-side-target@1", "sh.bed-scope-context@1",
+        ]))
+    }
+
+    @Test func bedSideDialRejectsWrongAndMissingSourcesAtTheBinding() throws {
+        let node = "/document/pages/0/components/1"
+        #expect(throws: ServerUICompositionError(.bindingType, node + "/binding/sourceId")) {
+            try P.decode(JSONEncoder().encode(bedSideDialFixture(provider: .wake)))
+        }
+        let missing = try replacingNode(bedSideDialFixture()) {
+            $0["binding"] = .object(["projection": "bed-side-target@1", "sourceId": "absent"])
+        }
+        #expect(throws: ServerUICompositionError(.invalidReference, node + "/binding/sourceId")) {
+            try P.decode(JSONEncoder().encode(missing))
+        }
+    }
+
+    @Test func bedSideDialRejectsGenericAndLegacyFieldsAtTheirExactPaths() throws {
+        let node = "/document/pages/0/components/1"
+        let cases: [(String, JSONValue, ServerUICompositionError.Code, String)] = try [
+            ("props/range", replacingProps(bedSideDialFixture()) {
+                $0["range"] = .object(["min": .number(-10), "max": .number(10), "step": .number(1)])
+            }, .unknownField, node + "/props/range"),
+            ("props/temperatureCommand", replacingProps(bedSideDialFixture()) {
+                $0["temperatureCommand"] = .object(["sourceId": "bedroom-source"])
+            }, .unknownField, node + "/props/temperatureCommand"),
+            ("props/center", replacingProps(bedSideDialFixture()) {
+                $0["center"] = .object(["value": .object(["shows": "target", "fractionDigits": .number(0), "unit": ""])])
+            }, .unknownField, node + "/props/center"),
+            ("stopper value", replacingProps(bedSideDialFixture()) {
+                $0["stoppers"] = .array([.object([
+                    "id": "target",
+                    "label": .object(["type": "literal", "value": "Bed target"]),
+                    "value": .number(3),
+                ])])
+            }, .unknownField, node + "/props/stoppers/0/value"),
+            ("stopper ink", replacingProps(bedSideDialFixture()) {
+                $0["stoppers"] = .array([.object([
+                    "id": "target",
+                    "label": .object(["type": "literal", "value": "Bed target"]),
+                    "ink": .object(["type": "system-ink", "role": "secondary"]),
+                ])])
+            }, .unknownField, node + "/props/stoppers/0/ink"),
+            ("a11y/value", replacingNode(bedSideDialFixture()) {
+                $0["a11y"] = .object([
+                    "label": .object(["type": "literal", "value": "Bed"]),
+                    "value": .object(["type": "literal", "value": "+3"]),
+                ])
+            }, .unknownField, node + "/a11y/value"),
+            ("a11y nonliteral label", replacingNode(bedSideDialFixture()) {
+                $0["a11y"] = .object([
+                    "label": .object([
+                        "type": "read", "from": .object([
+                            "type": "source", "sourceId": "bedroom-source", "path": .array(["stateText"]),
+                        ]), "as": "string", "missing": "unavailable",
+                    ]),
+                ])
+            }, .unknownVariant, node + "/a11y/label/type"),
+            ("action", replacingNode(bedSideDialFixture()) {
+                $0["action"] = .object(["type": "dismiss", "scope": "current-modal"])
+            }, .unknownField, node + "/action"),
+            ("enabledWhen", replacingNode(bedSideDialFixture()) {
+                $0["enabledWhen"] = .object([
+                    "condition": .object(["type": "literal", "value": .bool(true)]),
+                    "whenUnknown": "off",
+                ])
+            }, .unknownField, node + "/enabledWhen"),
+            ("binding projection", replacingNode(bedSideDialFixture()) {
+                $0["binding"] = .object([
+                    "projection": "bed-target@1",
+                    "sourceId": "bedroom-source",
+                ])
+            }, .unknownVariant, node + "/binding/projection"),
+            ("nonliteral label", replacingProps(bedSideDialFixture()) {
+                $0["stoppers"] = .array([.object([
+                    "id": "target",
+                    "label": .object([
+                        "type": "read", "from": .object([
+                            "type": "source", "sourceId": "bedroom-source", "path": .array(["stateText"]),
+                        ]), "as": "string", "missing": "unavailable",
+                    ]),
+                ])])
+            }, .unknownVariant, node + "/props/stoppers/0/label/type"),
+        ]
+        for (_, root, code, pointer) in cases {
+            let error = #expect(throws: ServerUICompositionError.self) {
+                try P.decode(JSONEncoder().encode(root))
+            }
+            #expect(error?.code == code)
+            #expect(error?.pointer == pointer)
+        }
+    }
+
+    @Test func bedSideDialScopeAndFailureTextKeepExistingDialValidation() throws {
+        let invalidScope = try replacingProps(bedSideDialFixture()) {
+            var scope = $0["scope"]?.object ?? [:]
+            scope["message"] = "{bed} • {phase}"
+            $0["scope"] = .object(scope)
+        }
+        #expect(throws: ServerUICompositionError(.invalidCombination,
+                "/document/pages/0/components/1/props/scope/message")) {
+            try P.decode(JSONEncoder().encode(invalidScope))
+        }
+        let invalidFailure = try replacingProps(bedSideDialFixture()) {
+            $0["failureText"] = "Failed for {target}."
+        }
+        #expect(throws: ServerUICompositionError(.invalidReference,
+                "/document/pages/0/components/1/props/failureText")) {
+            try P.decode(JSONEncoder().encode(invalidFailure))
+        }
+        var missingCapability = try #require(bedSideDialFixture().object)
+        missingCapability["capabilities"] = .array(try #require(missingCapability["capabilities"]?.array)
+            .filter { $0.string != "sh.bed-scope-context@1" })
+        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) {
+            try P.decode(JSONEncoder().encode(JSONValue.object(missingCapability)))
+        }
+    }
+
+    @Test func wakeFaceDecodesWithoutAddingStyleOrWritingActions() throws {
+        let legacy = try P.decode(JSONEncoder().encode(fixture(.wakeTile)))
+        let projected = try P.decode(JSONEncoder().encode(wakeFaceFixture()))
+        let old = try #require(legacy.document.pages[0].surface.components.last)
+        let new = try #require(projected.document.pages[0].surface.components.last)
+        guard case .bedroom(let previous) = old, case .stateTile(let tile) = new,
+              case .wakeFace(let sourceID, let feedback) = tile.binding else {
+            Issue.record("Expected a closed Wake projection alongside the original Wake atom")
+            return
+        }
+        #expect(sourceID == previous.sourceId && tile.action == previous.action)
+        #expect(feedback.label == "Wake status" && feedback.unavailableText == "Wake offline")
+        #expect(tile.binding.stateStyle == nil && tile.parts.discs.isEmpty && tile.swipe == nil)
+    }
+
+    @Test func wakeFaceRequiresItsProviderAndRejectsMixedTileParts() throws {
+        let node = "/document/pages/0/components/1"
+        #expect(throws: ServerUICompositionError(.bindingType, node + "/binding/sourceId")) {
+            try P.decode(JSONEncoder().encode(wakeFaceFixture(provider: .bed)))
+        }
+        #expect(throws: ServerUICompositionError(.invalidReference, node + "/binding/sourceId")) {
+            try P.decode(JSONEncoder().encode(replacingNode(wakeFaceFixture()) {
+                $0["binding"] = .object(["sourceId": "absent", "projection": "wake-tile-face@1"])
+            }))
+        }
+        #expect(throws: ServerUICompositionError(.unknownVariant, node + "/binding/projection")) {
+            try P.decode(JSONEncoder().encode(replacingNode(wakeFaceFixture()) {
+                $0["binding"] = .object(["sourceId": "bedroom-source", "projection": "wake-something-else@1"])
+            }))
+        }
+        #expect(throws: ServerUICompositionError(.missingRequired, node + "/action")) {
+            try P.decode(JSONEncoder().encode(replacingNode(wakeFaceFixture()) { $0.removeValue(forKey: "action") }))
+        }
+        #expect(throws: ServerUICompositionError(.missingRequired, node + "/props/providerFeedback/unavailableText")) {
+            try P.decode(JSONEncoder().encode(replacingProps(wakeFaceFixture()) {
+                $0["providerFeedback"] = .object(["label": "Wake status"])
+            }))
+        }
+        #expect(throws: ServerUICompositionError(.unknownField, node + "/props/discs")) {
+            try P.decode(JSONEncoder().encode(replacingProps(wakeFaceFixture()) { $0["discs"] = .array([]) }))
+        }
     }
 
     @Test(arguments: K.allCases)
@@ -180,6 +417,37 @@ private extension JSONValue {
         let power = try replacingProps(fixture(.power)) { $0["confirmation"] = confirmation }
         #expect(throws: ServerUICompositionError(.unknownField, "/document/pages/0/components/1/props/confirmation/messageFormat")) {
             try P.decode(JSONEncoder().encode(power))
+        }
+    }
+
+    @Test func bedScopeContextNegotiatesClosedSnapshotFieldsAndKeepsLiteralMessagesCompatible() throws {
+        let message = "{bed} • {phase} • {target}\nTonight changes the current Pod target only. "
+            + "All Nights also becomes the {phase} setting for future nights. "
+            + "Cancel keeps the new target for tonight only."
+        let scope: JSONValue = .object([
+            "title": "Set Bed Temperature", "message": .string(message), "tonightLabel": "Tonight",
+            "allNightsLabel": "All Nights", "cancelLabel": "Cancel", "messageFormat": "bed-scope",
+        ])
+        let extended = try replacingProps(fixture(.target)) { $0["scope"] = scope }
+        #expect(throws: ServerUICompositionError.self) { try P.decode(JSONEncoder().encode(extended)) }
+        var root = try #require(extended.object)
+        root["capabilities"] = .array((try #require(root["capabilities"]?.array).compactMap(\.string)
+            + ["sh.bed-scope-context@1"]).sorted().map(JSONValue.string))
+        let publication = try P.decode(JSONEncoder().encode(JSONValue.object(root)))
+        guard case .bedroom(let control) = publication.document.pages[0].surface.components.last else {
+            Issue.record("Missing target control"); return
+        }
+        #expect(control.scope?.messageFormat == .bedScope)
+        #expect(control.scope?.message == message)
+
+        for invalid in ["{bed} • {target}", "{bed} • {phase} • {target} • {unknown}", "{bed} • {phase"] {
+            var fields = try #require(scope.object)
+            fields["message"] = .string(invalid)
+            let changed = try replacingProps(.object(root)) { $0["scope"] = .object(fields) }
+            #expect(throws: ServerUICompositionError(.invalidCombination,
+                "/document/pages/0/components/1/props/scope/message")) {
+                try P.decode(JSONEncoder().encode(changed))
+            }
         }
     }
 

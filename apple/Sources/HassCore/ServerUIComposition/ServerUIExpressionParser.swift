@@ -53,6 +53,8 @@ struct ServerUIExpressionParser {
     /// Nodes left for the condition being walked; `nil` for a document predicate, whose limits are the operand ones.
     private var conditionBudget: Int?
     private let allowControl: Bool
+    /// The stopper ids a dial's own call may name; `nil` means a plain control action, whose `control` has no stopper.
+    private let controlStoppers: [String]?
     /// True inside a Data Flow, where `item` and `param` may stand and `control` may not.
     private let flow: Bool
 
@@ -70,8 +72,9 @@ struct ServerUIExpressionParser {
     }
     private let scope: Scope?
 
-    init(allowControl: Bool = false, flow: Bool = false, evaluationOnly: Bool = false, scope: Scope? = nil) {
+    init(allowControl: Bool = false, controlStoppers: [String]? = nil, flow: Bool = false, evaluationOnly: Bool = false, scope: Scope? = nil) {
         self.allowControl = allowControl
+        self.controlStoppers = controlStoppers
         self.flow = flow
         self.evaluationOnly = evaluationOnly
         self.scope = scope
@@ -165,10 +168,18 @@ struct ServerUIExpressionParser {
             references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind))
             return .read(sourceId: sourceId, path: path, as: kind)
         case "control":
-            guard fields(json, pointer, ["type"]) != nil else { return nil }
+            guard let object = fields(json, pointer, ["type"], ["stopper"]) else { return nil }
             if !allowControl || flow { add(.invalidCombination, pointer) }
+            let stopper = object["stopper"].flatMap { identifier($0, pointer + "/stopper") }
+            if let controlStoppers {
+                if let stopper {
+                    if !controlStoppers.contains(stopper) { add(.invalidReference, pointer + "/stopper") }
+                } else { add(.invalidCombination, pointer) }
+            } else if object["stopper"] != nil {
+                add(.invalidCombination, pointer + "/stopper")
+            }
             usesControl = true
-            return .control
+            return stopper.map { .controlStopper($0) } ?? .control
         case "viewer":
             guard let object = fields(json, pointer, ["type", "field"]) else { return nil }
             guard case .string(let raw)? = object["field"], let field = ServerUIOperand.ViewerField(rawValue: raw) else {
@@ -534,7 +545,7 @@ struct ServerUIExpressionParser {
         case .listIncludes: .boolean
         case .object, .list: .structure
         case .map(_, _, let otherwise), .choose(_, let otherwise): kind(otherwise)
-        case .control, .item, .param: nil
+        case .control, .controlStopper, .item, .param: nil
         }
     }
 

@@ -31,7 +31,7 @@
 - **Every surface uses the pool.** Home's tiles, Security's tiles and the viewer all go through `CameraGrid` / `CameraLiveView` / `CameraStreamPool.shared`, keyed by `HomeConfig.Camera.id` (the entity id). There is no second pool, key or config; do not add one. Moving between pages opens one stream per camera (`testSecurityTilesShowTheStreamsHomeAlreadyHas`). `CameraGrid(idPrefix:)` gives Security's tiles `security.camera.<stream>` so journeys can tell the pages apart.
 - **Cards are nearly square.** `CameraTile.aspectRatio` is 1 : 0.78 as the web's tile, fill-cropped and centred; the name label starts with one indicator that cross-fades in place (`CameraTile.indicator(for:isOffline:)`, 0.2 s `quick`):
   the red live dot while the stream shows frames, the inline `ArcSpinner` while it connects, and `icloud.slash` when the app has no network or every mode failed.
-  VoiceOver reads the tile's value (`Live` / `Snapshot`); the indicator is decorative. The viewer keeps each camera's own `aspectRatio` and fits.
+  [VoiceOver](https://developer.apple.com/design/human-interface-guidelines/voiceover#Descriptions) reads `<title> camera`, the status and the configured hint. The indicator is decorative; the viewer fits the camera's `aspectRatio`.
 - **Signalling sockets are released with their stream.** Each WebRTC peer owns a `SignallingSocket` with its own ephemeral `URLSession`, invalidated on `cancel()` and on deinit.
   `Camera.signallingSockets` in the `ResourceCensus` counts sockets whose session has not ended; `SignallingSocketTests` and `ResumeCyclesJourneyTests` bound it.
 - **Restart rules** (the pool's `startStalled`): when the socket becomes ready again (`HassConnection.didBecomeReadyNotification`) or the app returns, start each wanted stream that is not running or has failed. Streams that are live or still connecting are left alone, so a healthy stream is never rebuilt and launch does not start twice. Nothing starts behind a backgrounded app or ahead of the connection check.
@@ -44,14 +44,10 @@
 
 ## Configured composition cameras
 
-Schema 2.0 adds the negotiated `sh.camera-stream@1`, `sh.camera-tile@1`,
-`sh.camera-video@1`, `sh.camera-controls@1` and `sh.camera-viewer@1` capabilities;
-the frozen first slice stays unchanged. `ServerUICameraDescriptor` carries
-literal camera/snapshot entity IDs, the go2rtc stream ID, aspect ratio, explicit
-recording support and authored status/permission copy. It never contains a URL,
-token, arbitrary service or HouseConfig lookup. Both compilers reject duplicate
-camera entity identities and mismatched tile/viewer attachments. A pooled
-entity cannot be rebound to a different RTC stream ID during the session.
+`ServerUICameraDescriptor` holds entity/stream IDs, aspect, recording support
+and copy, never URLs, tokens or arbitrary services. Compilers reject duplicate
+camera entities and mismatched tile/viewer attachments; a pooled entity keeps
+its stream ID for the session.
 
 | Component | Ownership |
 |---|---|
@@ -60,23 +56,20 @@ entity cannot be rebound to a different RTC stream ID during the session.
 | `UKServerUICameraSource` | Injected context, EntityBoxes, existing pool, recording/snapshot intent lifetimes |
 | `UKServerUICameraView` | Keyed tile, video, controls or viewer-content primitive; never a feature controller |
 
-`camera-tile` works inside the existing `tile-grid`; it is not a second camera
-grid implementation. It presents an authored modal containing a matching
-`camera-video` or `camera-viewer`. The configured viewer requires page width,
-full height and dark appearance, using the ordinary native modal path. It
-adds **no zoom**. The atlas ID `zoom-transition` is historical, not permission
-to add motion. Existing nonconfigured viewer callers retain their own fitted
-sheet/conditional-transition policy; extraction does not change it.
+Author a `camera-preview@1` State Tile and a `camera-live@1` Video on the
+same `camera-stream@1` source. Both use the legacy faces and permission
+policy; optional typed controls share the video session. The matching viewer
+sheet is dark, full height and not zoomable. Legacy camera nodes remain readable.
 
-Configured controls have 1–3 ordered, unique `snapshot`, `sound`, or `record`
-intents. Every control supplies idle/active/busy/failure titles, idle/active/
-failure symbols, and an `action` or `danger` tint token. No target, copy, control
-order or state glyph is inferred from a page ID. Record requires the descriptor's
-`input_boolean.*` state and `script.*` target; the adapter uses the canonical
-`script.turn_on` toggle and `OptimisticActions` six-second confirmation overlay.
-The actual call stays pinned even if that overlay confirms or expires early.
-Sources and control attachments cannot be removed, retargeted, reparented or
-changed while an intent or Photos-denied recovery is pending.
+Author 1–3 unique ordered intents (`snapshot`, `sound`, `record`), state titles
+and symbols, and `action`/`danger` tint. Page IDs imply nothing. Record uses
+descriptor state (`input_boolean.*`), `script.turn_on` and six-second optimism.
+Controls and sources stay pinned through the actual call or Photos recovery.
+
+VoiceOver names are `Snapshot`, `Sound`, `Record`; authored titles stay visible
+and are Voice Control aliases. Values report save progress/result, mute state
+or recording progress/state; idle Snapshot has no value. Privacy, loading and
+offline reasons override stale values; Photos denial uses the authored title.
 
 Only visible video surfaces acquire pool presence through `OnScreenMonitor`.
 Isolated composition hosts may supply `UKCameraReadProvider`: an explicit

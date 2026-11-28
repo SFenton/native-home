@@ -112,6 +112,16 @@ struct ServerUIStackLayoutTests {
         input.width = 1
         #expect(!ServerUIStackLayout.overflows(input), "every named width is 0, so there is nothing that must fit")
     }
+
+    @Test func theSpaceBesideAHiddenGroupDoesNotForceACollapse() {
+        var input = ServerUIStackLayout.Input(axis: .horizontal, spacing: .points(12),
+            groups: [.init(children: ["a"]), .init(children: ["conditional"]), .init(children: ["b"])],
+            collapse: .init(when: [.overflow]), children: [.init(id: "a", width: 50), .init(id: "b", width: 238)],
+            width: 300, accessibilitySize: false)
+        #expect(!ServerUIStackLayout.arrange(input).collapsed)
+        input.children.append(.init(id: "conditional", width: 12))
+        #expect(ServerUIStackLayout.arrange(input).collapsed)
+    }
 }
 
 // MARK: - Stack placement
@@ -152,6 +162,14 @@ struct ServerUIStackPlacementTests {
         #expect(placed.frames["a"]?.width == 140)
     }
 
+    @Test func aGrowingGroupWrapsBeforeALeadingGlyphLosesItsWidth() {
+        let layout = arrange([.init(children: ["glyph"]), .init(children: ["text"], grow: true)])
+        let placed = ServerUIStackPlacement.place(layout, items: [.init(id: "glyph", width: 40), .init(id: "text", width: 500, fillsWidth: true)],
+                                                  align: .start, distribution: .natural, dividerWidth: nil, width: 200) { id, _ in id == "text" ? 50 : 40 }
+        #expect(placed.frames["glyph"] == .init(x: 0, y: 0, width: 40, height: 40))
+        #expect(placed.frames["text"] == .init(x: 50, y: 0, width: 150, height: 50))
+    }
+
     @Test func spreadGroupsPutTheRoomBetweenThem() {
         let layout = arrange([.init(children: ["a"]), .init(children: ["b"])])
         let placed = ServerUIStackPlacement.place(layout, items: [.init(id: "a", width: 40), .init(id: "b", width: 40)],
@@ -169,6 +187,18 @@ struct ServerUIStackPlacementTests {
         #expect(placed.frames["b"] == .init(x: 240, y: 5, width: 60, height: 10))
         #expect(placed.frames["c"]?.y == 42.0)
         #expect(placed.dividers == [.init(x: 0, y: 30, width: 300, height: 2)])
+    }
+
+    @Test func growingRowsUseTheAvailableWidthWithoutStretchingFixedMembers() {
+        let layout = arrange([.init(children: ["glyph", "condition"], grow: true), .init(children: ["range"])], axis: .vertical)
+        let placed = ServerUIStackPlacement.place(layout, items: [
+            .init(id: "glyph", width: 40), .init(id: "condition", width: 75, fillsWidth: true), .init(id: "range", width: 100, fillsWidth: true),
+        ], align: .center, distribution: .natural, dividerWidth: nil, width: 300) { id, width in
+            id == "condition" && width < 200 ? 40 : 20
+        }
+        #expect(placed.frames["glyph"] == .init(x: 0, y: 0, width: 40, height: 20))
+        #expect(placed.frames["condition"] == .init(x: 50, y: 0, width: 250, height: 20))
+        #expect(placed.frames["range"] == .init(x: 100, y: 30, width: 100, height: 20))
     }
 
     @Test func nothingShownPlacesNothing() {

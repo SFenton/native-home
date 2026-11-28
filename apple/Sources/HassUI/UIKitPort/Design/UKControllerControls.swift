@@ -73,11 +73,19 @@ public final class UKActionToggle: UISwitch {
 public final class UKControllerStepper: UIView {
     public let range: ClosedRange<Int>
     public let step: Int
+    /// Whether either direction can submit an intent, independent of the current value.
+    public var isEnabled = true { didSet { updateButtons() } }
+
     private let send: (Int) -> Void
-    private let stepper = UIStepper()
+    private let decrement = UIButton(type: .system)
+    private let increment = UIButton(type: .system)
     private let label = UILabel()
+    private let row = UIStackView()
+    private let actions = UIView()
+    private let title: String?
     private let format: (Int) -> String
     private var shown: Int
+    private lazy var fullLabelWidth = label.widthAnchor.constraint(equalTo: row.widthAnchor)
 
     public init(value: Int, in range: ClosedRange<Int>, step: Int, title: String? = nil, format: @escaping (Int) -> String = { "\($0)" },
                 send: @escaping (Int) -> Void) {
@@ -85,44 +93,91 @@ public final class UKControllerStepper: UIView {
         self.step = step
         self.send = send
         self.format = format
-        shown = value
+        self.title = title
+        shown = min(max(value, range.lowerBound), range.upperBound)
         super.init(frame: .zero)
         label.font = UKFont.preferred(.body)
         label.adjustsFontForContentSizeCategory = true
         label.textColor = UIColor(HassTokens.RGB.Ink.primary)
         label.numberOfLines = 0
-        stepper.minimumValue = Double(range.lowerBound)
-        stepper.maximumValue = Double(range.upperBound)
-        stepper.stepValue = Double(step)
-        stepper.value = Double(value)
-        stepper.accessibilityLabel = title
-        stepper.accessibilityValue = format(value)
-        stepper.addAction(UIAction { [weak self] _ in self?.changed() }, for: .valueChanged)
-        let row = UIStackView(arrangedSubviews: [label, stepper])
-        row.axis = .horizontal
-        row.alignment = .center
+        label.isAccessibilityElement = false
+        configure(decrement, increases: false)
+        configure(increment, increases: true)
+        actions.addSubview(decrement)
+        actions.addSubview(increment)
+        NSLayoutConstraint.activate([
+            decrement.leadingAnchor.constraint(equalTo: actions.leadingAnchor),
+            increment.leadingAnchor.constraint(equalTo: decrement.trailingAnchor, constant: HassTokens.Spacing.xs),
+            increment.trailingAnchor.constraint(equalTo: actions.trailingAnchor),
+            decrement.topAnchor.constraint(equalTo: actions.topAnchor),
+            increment.topAnchor.constraint(equalTo: actions.topAnchor),
+            decrement.bottomAnchor.constraint(equalTo: actions.bottomAnchor),
+        ])
+        row.addArrangedSubview(label)
+        row.addArrangedSubview(actions)
         row.spacing = HassTokens.Spacing.m
         addSubview(row)
         row.ukPin(to: self)
-        label.text = title.map { "\($0), \(format(value))" } ?? format(value)
-        self.title = title
+        show(value)
+        ukOnContentSizeChange { [weak self] in self?.updateLayout() }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    private var title: String?
+    /// Both directions speak the shared value, including any unavailable copy supplied by the containing row.
+    public override var accessibilityValue: String? {
+        get { super.accessibilityValue }
+        set {
+            super.accessibilityValue = newValue
+            decrement.accessibilityValue = newValue
+            increment.accessibilityValue = newValue
+        }
+    }
 
     /// The value the controller reports.
     public func show(_ value: Int) {
-        shown = value
-        stepper.value = Double(value)
-        stepper.accessibilityValue = format(value)
-        label.text = title.map { "\($0), \(format(value))" } ?? format(value)
+        shown = min(max(value, range.lowerBound), range.upperBound)
+        let text = format(value)
+        accessibilityValue = text
+        label.text = title.map { "\($0), \(text)" } ?? text
+        updateButtons()
     }
 
-    private func changed() {
-        send(Int(stepper.value))
-        stepper.value = Double(shown)
+    private func configure(_ button: UIButton, increases: Bool) {
+        var configuration = UIButton.Configuration.gray()
+        configuration.image = UIImage(systemName: increases ? "plus" : "minus")
+        configuration.baseForegroundColor = .label
+        button.configuration = configuration
+        let action = increases ? String(localized: "Increment") : String(localized: "Decrement")
+        button.accessibilityLabel = title.map { "\($0), \(action)" } ?? action
+        button.accessibilityIdentifier = increases ? "Increment" : "Decrement"
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: HassTokens.minTarget),
+            button.heightAnchor.constraint(equalToConstant: HassTokens.minTarget),
+        ])
+        button.addAction(UIAction { [weak self] _ in self?.adjust(increases: increases) }, for: .primaryActionTriggered)
+    }
+
+    private func updateButtons() {
+        decrement.isEnabled = isEnabled && shown > range.lowerBound
+        increment.isEnabled = isEnabled && shown < range.upperBound
+    }
+
+    private func updateLayout() {
+        let stacked = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
+        if !stacked { fullLabelWidth.isActive = false }
+        row.axis = stacked ? .vertical : .horizontal
+        row.alignment = stacked ? .trailing : .center
+        if stacked { fullLabelWidth.isActive = true }
+        ukRemeasureContainers()
+    }
+
+    private func adjust(increases: Bool) {
+        guard increases ? increment.isEnabled : decrement.isEnabled else { return }
+        let (next, overflow) = increases ? shown.addingReportingOverflow(step) : shown.subtractingReportingOverflow(step)
+        let limit = increases ? range.upperBound : range.lowerBound
+        send(overflow ? limit : min(max(next, range.lowerBound), range.upperBound))
     }
 }
 

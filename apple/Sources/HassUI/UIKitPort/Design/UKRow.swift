@@ -556,8 +556,12 @@ class UKRowView: UIView, UKSurfaceStyled {
             }
         }
         if rowContent.value != nil, !valueStacked, !accessibilityStacked { reserved += max(valueLabel.intrinsicContentSize.width, 0) + style.gap }
-        if UKWrapWidth.set([titleLabel, subtitleLabel], in: self, reserving: reserved) { textStack.invalidateIntrinsicContentSize() }
-        if valueStacked || accessibilityStacked { UKWrapWidth.set(valueLabel, in: self, reserving: textReserved) }
+        let textWidthChanged = UKWrapWidth.set([titleLabel, subtitleLabel], in: self, reserving: reserved)
+        if textWidthChanged { textStack.invalidateIntrinsicContentSize() }
+        let valueWidthChanged = (valueStacked || accessibilityStacked)
+            && UKWrapWidth.set(valueLabel, in: self, reserving: textReserved)
+        // A fitting list may have cached its height before the stacked text acquired a wrap width.
+        if accessibilityStacked, textWidthChanged || valueWidthChanged { ukRemeasureContainers() }
     }
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {

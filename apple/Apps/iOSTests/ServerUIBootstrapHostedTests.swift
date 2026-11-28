@@ -378,8 +378,8 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
             snapshotCache: EntitySnapshotCache(fileURL: directory.appendingPathComponent("entities")),
             houseConfigCache: HouseConfigCache(fileURL: directory.appendingPathComponent("house")),
             buildDefault: nil, launchArguments: [], extensionStore: store)
-        var refreshes = 0
-        session.routeCatalogDidChange = { refreshes += 1 }
+        var refreshedPaths: [[String]] = []
+        session.routeCatalogDidChange = { refreshedPaths.append(routesStore.read()?.suggested.map(\.path) ?? []) }
         try session.didSignIn(server: HassServer(baseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:1"))),
             tokens: .init(accessToken: "synthetic", expiresAt: .distantFuture, refreshToken: "synthetic"))
         defer { session.signOut() }
@@ -391,13 +391,14 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         try session.deliverExtensions(routed.publication)
         XCTAssertEqual(session.push.linkPrefixes, ["my-dash"])
         XCTAssertNil(session.push.pendingRequest, "the pending link is read again: its slug is now an ordinary Home Assistant page")
-        XCTAssertEqual(refreshes, 1)
+        XCTAssertEqual(refreshedPaths, [["home"]])
         XCTAssertEqual(routesStore.read()?.routes.map(\.path), ["home"])
         XCTAssertEqual(routesStore.read()?.routes.first?.aliases, ["overview"])
         // The same routes again change nothing visible: no second write or shortcut refresh.
         try session.deliverExtensions(routed.publication)
-        XCTAssertEqual(refreshes, 1)
+        XCTAssertEqual(refreshedPaths, [["home"]])
         session.signOut()
+        XCTAssertEqual(refreshedPaths, [["home"], []], "the system refresh sees no named routes after sign-out")
         XCTAssertNil(routesStore.read())
         XCTAssertNil(session.routeCatalog)
         XCTAssertNil(session.push.linkPrefixes)

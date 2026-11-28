@@ -4,7 +4,7 @@
 
 ## Flow (`HassLoginFlow`)
 
-Uses Home Assistant's login flow API, the same path the HA web login uses, so the user types username and password into a native form:
+Uses Home Assistant's web login flow API with a native username and password form:
 
 1. `POST /auth/login_flow` `{client_id, handler: ["homeassistant", null], redirect_uri}` → `flow_id`, `step_id: "init"`.
 2. `POST /auth/login_flow/{flow_id}` `{client_id, username, password}` → either `type: "create_entry"` with `result` (the authorization code), or `type: "form"` with `step_id: "mfa"`, or `errors.base` (`invalid_auth`). **The app does not do the second step** (owner, 2026-10-17: never used): `HassLoginFlow.submitMFACode` stays in HassCore, but the screen has no code field, and an `mfa` step shows "Two-step sign-in isn't supported. Turn it off for this account in Home Assistant."
@@ -12,7 +12,7 @@ Uses Home Assistant's login flow API, the same path the HA web login uses, so th
 4. Refresh: `grant_type=refresh_token&refresh_token=…&client_id=…`.
 5. Sign out: `POST /auth/token` `action=revoke&token=<refresh_token>`, then clear the Keychain.
 
-`client_id` is `HassServer.clientID` and `redirect_uri` shares its host, which Home Assistant accepts without fetching the client page. TODO(orchestrator): verify against the live server and confirm how the refresh token shows in the HA profile page.
+Home Assistant accepts `HassServer.clientID` and a same-host `redirect_uri` without fetching the client page. TODO(orchestrator): Verify on the live server and check the refresh token's profile entry.
 
 ## Sign-in screen (owner design, 2026-10-17)
 
@@ -40,9 +40,11 @@ Uses Home Assistant's login flow API, the same path the HA web login uses, so th
   | Anything else | The same card: "Sign-in didn't work" with Details |
   | Two-step account | The red line: "Two-step sign-in isn't supported. Turn it off for this account in Home Assistant." |
 - **Working.** Pressing Sign In scales the capsule to 0.96; the label becomes "Signing In…" with a white `ArcSpinner` inside the button (VoiceOver value "Signing In"); the fields dim to 50% and are off.
-- **Session expired.** A rejected token (`HassConnection.Status.rejected`) keeps who it was (`RememberedAccount`: the last username and the person's name, never the password).
-  The screen shows **Welcome back, <first name>** with the person's monogram, the username read-only, only the password field, Sign In, and a **Use a Different Account** text button that forgets the account (`AppSession.forgetExpiredAccount()`).
-  A phone that never remembered a username shows the plain form. A deliberate sign-out keeps the username to fill the next form, not the welcome back.
+- **Session expired.** The current socket's `auth_invalid` or refresh HTTP 400 `invalid_grant` ends the session. Refused refreshes are not retried; other HTTP, malformed response and transport failures allow reconnect.
+  `HassConnection.Status.rejected` keeps the account, not the password. The verified user supplies the name; changing username or server clears it.
+  **Welcome back, <first name>** shows the monogram, read-only account, Password and Sign In.
+  **Use a Different Account** clears username (`AppSession.forgetExpiredAccount()`).
+  The plain form prefills username on deliberate sign-out and serves new sign-ins.
 - **Debug switches (Debug builds).** `FENTON_SIGNIN_STUB=wrong|slow|success|unreachable|failed|twostep|nothomeassistant` answers the login flow from a canned `URLProtocol` (`DebugSignInStub`), so a journey sees every error without a failed sign-in on the real server; `FENTON_EXPIRED_ACCOUNT=<username>|<name>` starts as if that session had ended; `FENTON_SKIP_INTRO=1` skips the intro; `FENTON_AUTOSIGNIN=1` (with `FENTON_HASS_USERNAME` / `_PASSWORD`) presses Sign In after `FENTON_AUTOSIGNIN_DELAY` seconds.
 
 ## Default server (`HASS_DEFAULT_SERVER`)

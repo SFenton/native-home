@@ -43,6 +43,8 @@ public struct HassSchedule: Hashable, Sendable {
     public var name: String
     public var icon: String?
     public var days: [Weekday: [HassScheduleBlock]]
+    /// A passive read may retain known blocks even when the original cannot safely be rewritten.
+    private(set) var hasUnsupportedBlocks = false
 
     /// Creates a schedule.
     public init(id: String, name: String, icon: String? = nil, days: [Weekday: [HassScheduleBlock]] = [:]) {
@@ -54,20 +56,47 @@ public struct HassSchedule: Hashable, Sendable {
 
     /// Parses one `schedule/list` item.
     public init?(json: JSONValue) {
-        guard let id = json["id"]?.string else { return nil }
+        guard let id = json["id"]?.string, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let name = json["name"]?.string, !name.isEmpty else { return nil }
         self.id = id
-        name = json["name"]?.string ?? id
-        icon = json["icon"]?.string
-        var days: [Weekday: [HassScheduleBlock]] = [:]
+        self.name = name
+        switch json["icon"] {
+        case .string(let value): icon = value
+        case .null, nil: icon = nil
+        default: return nil
+        }
+        days = [:]
         for day in Weekday.allCases {
-            days[day] = (json[day.rawValue]?.array ?? []).compactMap { block in
-                guard let from = block["from"]?.string, let to = block["to"]?.string else { return nil }
-                if case let .object(data)? = block["data"] { return HassScheduleBlock(from: from, to: to, data: data) }
-                return HassScheduleBlock(from: from, to: to)
+            guard let raw = json[day.rawValue] else { continue }
+            guard let blocks = raw.array else { hasUnsupportedBlocks = true; continue }
+            days[day] = []
+            for block in blocks {
+                guard case let .object(fields) = block, let from = fields["from"]?.string, let to = fields["to"]?.string else {
+                    hasUnsupportedBlocks = true
+                    continue
+                }
+                if fields.keys.contains(where: { $0 != "from" && $0 != "to" && $0 != "data" }) {
+                    hasUnsupportedBlocks = true
+                }
+                let data: [String: JSONValue]
+                switch fields["data"] {
+                case .object(let values): data = values
+                case nil: data = [:]
+                default: data = [:]; hasUnsupportedBlocks = true
+                }
+                days[day, default: []].append(HassScheduleBlock(from: from, to: to, data: data))
             }
         }
-        self.days = days
     }
+
+    func activityBlocks(_ id: String) -> [Weekday: [HassScheduleBlock]] {
+        days.compactMapValues { blocks in
+            let selected = blocks.filter { $0.data["rule_id"]?.string == id }
+            return selected.isEmpty ? nil : selected
+        }
+    }
+
+    var hasBlocks: Bool { days.values.contains { !$0.isEmpty } }
 }
 
 /// One recurring humidifier activity: a profile applied on some days between two times
@@ -132,6 +161,12 @@ public struct HumidifierScheduleRule: Hashable, Sendable, Identifiable {
     public var isComplete: Bool {
         !days.isEmpty && !label.trimmingCharacters(in: .whitespaces).isEmpty
             && HumidifierSchedule.isValidTime(start) && HumidifierSchedule.isValidTime(end)
+    }
+
+    var isValidForSave: Bool {
+        !id.isEmpty && isComplete && label.count <= 40 && Set(days).count == days.count
+            && (1...9).contains(mistLevel) && (40...80).contains(targetHumidity)
+            && targetHumidity % 5 == 0 && (0...3).contains(warmLevel)
     }
 }
 
@@ -198,7 +233,7 @@ public enum HumidifierSchedule {
     private static func clamp(_ value: JSONValue?, _ low: Int, _ high: Int, fallback: Int) -> Int {
         let number = value?.number ?? value?.string.flatMap(Double.init)
         guard let number, number.isFinite else { return fallback }
-        return min(high, max(low, Int(number)))
+        return Int(min(Double(high), max(Double(low), number)))
     }
 
     /// Blocks for every day the rules cover, sorted within each day (web `scheduleDaysFromRules`).
@@ -241,14 +276,88 @@ public enum HumidifierSchedule {
 
     /// The `schedule/update` message saving `rules` into `schedule` (web `scheduleUpdateMessage`).
     public static func updateMessage(_ schedule: HassSchedule, rules: [HumidifierScheduleRule]) -> [String: JSONValue] {
+        var message = updateMessage(schedule, blocks: days(from: rules))
+        if schedule.icon == nil { message["icon"] = .string("mdi:calendar-clock") }
+        return message
+    }
+
+    static func updateMessage(_ schedule: HassSchedule, blocks: [Weekday: [HassScheduleBlock]]) -> [String: JSONValue] {
         var message: [String: JSONValue] = [
             "type": .string("schedule/update"),
             "schedule_id": .string(schedule.id),
             "name": .string(schedule.name),
-            "icon": .string(schedule.icon ?? "mdi:calendar-clock"),
         ]
-        for (day, blocks) in days(from: rules) { message[day.rawValue] = .array(blocks.map(\.json)) }
+        message["icon"] = schedule.icon.map(JSONValue.string)
+        for day in Weekday.allCases { message[day.rawValue] = .array((blocks[day] ?? []).map(\.json)) }
         return message
+    }
+
+    /// Compares the complete saved week, allowing the server's `HH:mm:ss` formatting.
+    static func confirmsUpdate(_ saved: HassSchedule, to original: HassSchedule, blocks: [Weekday: [HassScheduleBlock]]) -> Bool {
+        guard saved.id == original.id, saved.name == original.name, saved.icon == original.icon,
+              !saved.hasUnsupportedBlocks else { return false }
+        return Weekday.allCases.allSatisfy { day in
+            guard let actual = saved.days[day], let expected = blocks[day], actual.count == expected.count else { return false }
+            return zip(actual, expected).allSatisfy { matchesBlock($0.0, $0.1) }
+        }
+    }
+
+    // MARK: - Single activity edits
+
+    enum BlockEditFailure: Error {
+        case unsupported, overlap(Weekday)
+    }
+
+    /// Rebuilds only the named activity's blocks, leaving the rest of the week intact.
+    static func replacingActivity(in schedule: HassSchedule, id: String, with rule: HumidifierScheduleRule?)
+        throws(BlockEditFailure) -> [Weekday: [HassScheduleBlock]]
+    {
+        guard !schedule.hasUnsupportedBlocks else { throw .unsupported }
+        let previous = schedule.activityBlocks(id)
+        if !previous.isEmpty {
+            guard let existing = rules(from: schedule).first(where: { $0.id == id }), existing.isComplete,
+                  Set(existing.days).count == existing.days.count else { throw .unsupported }
+            let canonical = days(from: [existing])
+            for day in Weekday.allCases {
+                let actual = previous[day] ?? [], expected = canonical[day] ?? []
+                guard actual.count == expected.count, expected.allSatisfy({ block in
+                    actual.contains { matchesBlock($0, block) }
+                }) else { throw .unsupported }
+            }
+        }
+        let inserted = days(from: rule.map { [$0] } ?? [])
+        var result: [Weekday: [HassScheduleBlock]] = [:]
+        for day in Weekday.allCases {
+            let retained = (schedule.days[day] ?? []).filter { $0.data["rule_id"]?.string != id }
+            let intervals = try (retained + (inserted[day] ?? [])).map { block throws(BlockEditFailure) in
+                guard let start = clockSeconds(block.from), let end = clockSeconds(block.to), start < end else {
+                    throw .unsupported
+                }
+                return (start: start, end: end, block: block)
+            }.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+            for (first, second) in zip(intervals, intervals.dropFirst()) where first.end > second.start {
+                throw .overlap(day)
+            }
+            result[day] = intervals.map(\.block)
+        }
+        return result
+    }
+
+    private static func matchesBlock(_ actual: HassScheduleBlock, _ expected: HassScheduleBlock) -> Bool {
+        guard let start = clockSeconds(expected.from), let end = clockSeconds(expected.to) else { return false }
+        return actual.data == expected.data && clockSeconds(actual.from) == start && clockSeconds(actual.to) == end
+    }
+
+    private static func clockSeconds(_ value: String) -> Int? {
+        let parts = value.split(separator: ":", omittingEmptySubsequences: false)
+        guard (2...3).contains(parts.count), (1...2).contains(parts[0].count),
+              parts.dropFirst().allSatisfy({ $0.count == 2 }),
+              parts.allSatisfy({ $0.allSatisfy { $0.isASCII && $0.isNumber } }),
+              let hour = Int(parts[0]), let minute = Int(parts[1]),
+              let second = parts.count == 3 ? Int(parts[2]) : 0,
+              (0...24).contains(hour), (0...59).contains(minute), (0...59).contains(second),
+              hour != 24 || (minute == 0 && second == 0) else { return nil }
+        return hour * 3600 + minute * 60 + second
     }
 
     // MARK: Formatting

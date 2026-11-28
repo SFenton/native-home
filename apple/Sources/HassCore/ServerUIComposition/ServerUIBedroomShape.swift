@@ -3,6 +3,14 @@ import Foundation
 // MARK: - Closed bedroom shape
 
 extension ServerUICompositionShape {
+    static let bedScope: Shape = {
+        object([
+            "title": title, "message": .text(2_000, blank: true),
+            "tonightLabel": title, "allNightsLabel": title, "cancelLabel": title,
+            "messageFormat": .optional(.choice(["bed-scope"]))
+        ])
+    }()
+
     static let bedroomSource: Shape = {
         object([
             "id": id, "kind": fixed("model"), "model": fixed("bedroom-provider@1"),
@@ -57,10 +65,7 @@ extension ServerUICompositionShape {
                 fields["confirmation"] = object(question)
             }
             if kind.usesScope {
-                fields["scope"] = object([
-                    "title": title, "message": .text(2_000, blank: true),
-                    "tonightLabel": title, "allNightsLabel": title, "cancelLabel": title
-                ])
+                fields["scope"] = bedScope
             }
             return (kind.rawValue, object(fields))
         }))

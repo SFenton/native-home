@@ -99,6 +99,9 @@ enum ServerUIVacuumLowering {
 extension ServerUICompositionDocument.Grid {
     /// Whether a robot tile the lowering made sits directly in this grid.
     fileprivate var holdsRobotTiles: Bool {
-        children.contains { if case .stateTile(let tile) = $0 { tile.binding.styleId == ServerUIVacuumLowering.Reads.robotStyleId } else { false } }
+        children.contains {
+            if case .stateTile(let tile) = $0 { tile.binding.stateStyle?.styleId == ServerUIVacuumLowering.Reads.robotStyleId }
+            else { false }
+        }
     }
 }

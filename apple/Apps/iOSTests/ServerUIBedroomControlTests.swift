@@ -753,6 +753,22 @@ final class ServerUIBedroomControlTests: DemoHouseTestCase {
             let button = try XCTUnwrap(HostedPage.descendants(of: atom).compactMap { $0 as? UKGreyCapsuleButton }.first)
             XCTAssertEqual(button.accessibilityIdentifier, "synthetic-power.input")
             XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
+            window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            window.traitOverrides.legibilityWeight = .bold
+            HostedPage.wait(0.1)
+            let title = try XCTUnwrap(button.titleLabel)
+            let painted = try XCTUnwrap(title.attributedText)
+            XCTAssertEqual(painted.string, "Stop synthetic side", "\(size) painted title")
+            let required = painted.boundingRect(
+                with: CGSize(width: max(1, title.bounds.width), height: .greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            XCTAssertGreaterThanOrEqual(title.bounds.width + 0.5, required.width, "\(size) title width")
+            XCTAssertGreaterThanOrEqual(title.bounds.height + 0.5, required.height, "\(size) title height")
+            XCTAssertTrue(button.bounds.insetBy(dx: -0.5, dy: -0.5).contains(title.convert(title.bounds, to: button)),
+                          "\(size) title frame")
+            window.traitOverrides.preferredContentSizeCategory = .large
+            window.traitOverrides.legibilityWeight = .regular
+            HostedPage.wait(0.1)
             let before = log.calls.count
             button.sendActions(for: .touchUpInside)
             HostedPage.wait(0.1)

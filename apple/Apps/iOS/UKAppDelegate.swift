@@ -89,8 +89,8 @@ final class UKAppDelegate: NSObject, UIApplicationDelegate {
         LiveActivityIntentRuntime.install(liveActivities.isEnabled ? liveActivities.intentHandler : nil)
         AppIconAppGroupSync.writeInstalledChoice()
         AppShortcutRouter.install { [push] route in push.open(route) }
-        // Saved parameters can be from an older launch: the routes Siri names come from the saved catalog.
-        SHShortcuts.updateAppShortcutParameters()
+        // The static shortcuts are installed by the system. Refresh named parameters here only if a catalog was saved.
+        if RouteCatalogStore.shared?.hasSavedCatalog == true { SHShortcuts.updateAppShortcutParameters() }
         // Home Assistant's request_location_update push runs the location coordinator's one-shot update.
         push.locationUpdateHandler = { [weak self] in await self?.location?.handleLocationRequest() ?? false }
         if let location {

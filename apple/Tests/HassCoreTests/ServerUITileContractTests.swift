@@ -44,6 +44,57 @@ struct ServerUITileContractTests {
         #expect(tile.swipe?.value == nil)
     }
 
+    @Test func genericLightTilesLowerToTheSameDimmerAndRelayAsTheLegacyWire() throws {
+        typealias Publication = ServerUICompositionPublication
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("reject/pending-light-tile-face.json"))
+        let generic = try Publication.decode(bytes)
+        guard case .object(var envelope) = try JSONDecoder().decode(JSONValue.self, from: bytes),
+              case .object(var document) = envelope["document"],
+              case .array(var pages) = document["pages"], case .object(var page) = pages[0],
+              case .array(let nodes) = page["components"] else {
+            Issue.record("Light Tile corpus fixture is not a publication")
+            return
+        }
+        let legacy = try nodes.map { node -> JSONValue in
+            guard case .object(var fields) = node, case .object(var props) = fields["props"] else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            props["sourceId"] = try #require(fields.removeValue(forKey: "binding")?["sourceId"])
+            fields["type"] = "light-group-tile"
+            fields["props"] = .object(props)
+            return .object(fields)
+        }
+        func read(_ components: [JSONValue], capabilities: [String]) throws -> Publication {
+            page["components"] = .array(components)
+            pages[0] = .object(page)
+            document["pages"] = .array(pages)
+            envelope["document"] = .object(document)
+            envelope["capabilities"] = .array(capabilities.map(JSONValue.string))
+            return try Publication.decode(JSONEncoder().encode(JSONValue.object(envelope)))
+        }
+        let oldManifest = (generic.capabilities.filter { !["sh.light-tile-face@1", "sh.tiles@1"].contains($0) } + ["sh.light-group-tile@1"]).sorted()
+        #expect(generic.document == (try read(legacy, capabilities: oldManifest)).document)
+        let lights = components(generic).compactMap { component -> ServerUICompositionDocument.HomeLightTile? in
+            if case .homeLightTile(let light) = component { light } else { nil }
+        }
+        #expect(lights.map(\.sourceId) == ["dimmer", "relay-source"])
+        #expect(lights.first?.swipe?.range == .init(min: 0, max: 100, step: 1))
+        #expect(lights.first?.swipe?.action == nil)
+        #expect(lights.first?.words?.level == "{value} percent")
+        #expect(lights.last?.swipe == nil)
+        #expect(lights.last?.words?.unavailable == "No answer")
+
+        guard case .object(var lamp) = nodes[0] else { throw CocoaError(.fileReadCorruptFile) }
+        lamp["binding"] = .object(["sourceId": "raw-lamp", "projection": "light-level@1"])
+        do {
+            _ = try read([.object(lamp), nodes[1]], capabilities: generic.capabilities)
+            Issue.record("A raw entity cannot provide typed light operations")
+        } catch let error as ServerUICompositionError {
+            #expect(error.code == .bindingType)
+            #expect(error.pointer == "/document/pages/0/components/0/binding/sourceId")
+        }
+    }
+
     @Test func swipeIsOffByDefault() throws {
         let tiles = try components(publication("tile-swipe-light-with-no-swipe-needs-no-id")).compactMap { c -> ServerUICompositionDocument.HomeLightTile? in
             if case .homeLightTile(let tile) = c { tile } else { nil }

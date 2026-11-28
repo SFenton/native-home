@@ -154,8 +154,15 @@ extension ServerUICompositionCompiler {
                 let id = try disc.s("id")
                 if !ids.insert(id).inserted { add(.duplicateID, disc.path("id")) }
                 let action = try disc.field("action")
-                if try action.s("type") == "domain" { add(.invalidCombination, action.path("type")) }
-                let compiled = try self.action(action)
+                let compiled = try self.action(action, bedSideDisc: true)
+                let direct = try action.s("type") != "conditional"
+                if !direct { check(compiled, at: action.pointer, allowed: { if case .domain = $0 { false } else { true } }) }
+                if compiled.plainActions.contains(where: { if case .domain = $0 { true } else { false } }) {
+                    require("bedside-power-disc")
+                }
+                if case .domain(let power) = compiled, power.confirmation != .policy {
+                    add(.invalidCombination, action.path("confirmation") + "/type")
+                }
                 try parts.discs.append(self.disc(disc, id: id, action: compiled))
             }
         }

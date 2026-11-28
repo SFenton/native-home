@@ -10,16 +10,28 @@ extension ServerUICompositionShape {
         // Each factor is above 0 and at most 1; the least positive number stands for "above 0".
         "scaleByTextSize": .optional(array(.number(Double.leastNonzeroMagnitude, 1, integer: false), 4, minimum: 4)),
         "minimum": .optional(.number(1, 12, integer: true)), "indicator": .optional(.bool),
-        "buttons": .optional(.choice(ServerUIRepeat.Buttons.allCases.map(\.rawValue))), "label": .optional(title)
+        "buttons": .optional(.choice(ServerUIRepeat.Buttons.allCases.map(\.rawValue))), "label": .optional(title),
+        "sizing": .optional(.choice(ServerUIRepeat.PagingSizing.allCases.map(\.rawValue))),
+        "buttonPlacement": .optional(.choice(ServerUIRepeat.ButtonPlacement.allCases.map(\.rawValue))),
+        "previousLabel": .optional(title), "nextLabel": .optional(title)
     ])
 
     private static let repeatProps: Shape = object([
         "providerId": id, "axis": .choice(ServerUIRepeat.Axis.allCases.map(\.rawValue)), "spacing": space,
+        "recordSet": .optional(.choice(ServerUIRepeat.RecordSet.allCases.map(\.rawValue))),
         "limit": .optional(.number(1, Double(ServerUIRepeat.maximumCells), integer: true)),
         "paging": .optional(repeatPaging),
-        "placeholder": .optional(object(["count": .number(1, Double(ServerUIRepeat.maximumPlaceholders), integer: true)])),
+        "placeholder": .optional(object([
+            "count": .number(1, Double(ServerUIRepeat.maximumPlaceholders), integer: true),
+            "presentation": .optional(.choice(ServerUIRepeat.Presentation.Placeholder.allCases.map(\.rawValue)))
+        ])),
+        "cellMinHeight": repeatMinHeight, "messageMinHeight": repeatMinHeight,
+        "messageStyle": .optional(.choice(ServerUIRepeat.Presentation.MessageStyle.allCases.map(\.rawValue))),
+        "stalePresentation": .optional(.choice(ServerUIRepeat.Presentation.Stale.allCases.map(\.rawValue))),
         "loadingText": title, "emptyText": title, "unavailableText": title, "errorText": title, "staleText": title
     ])
+
+    private static let repeatMinHeight: Shape = .optional(.number(1, Double(ServerUIRepeat.maximumMinimumHeight), integer: true))
 
     /// The `repeat` node over the fields every node has.
     static func repeatNodes(base: [String: Shape]) -> [String: Shape] {

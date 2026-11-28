@@ -35,10 +35,15 @@ extension ServerUICompositionDocument {
         public let bodyHint: String
     }
 
-    /// The authored room navigation grid.
+    /// A tile grid populated by a typed navigation collection.
     public struct RoomNavigationGrid: Equatable, Sendable {
         public let node: Node
         public let sourceId: String
+        public var maxColumns = 4
+        public var spacing: Space = .token(.m)
+        public var equalRowHeights = true
+        public var shortRow: ShortRow = .share
+        public var fold: Fold = .container
     }
 
     /// Canonical room state formatting over explicit source IDs. Device controls are attachments.

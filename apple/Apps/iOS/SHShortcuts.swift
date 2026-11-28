@@ -4,8 +4,8 @@ import AppIntents
 ///
 /// Two shortcuts, each with its own symbol so Spotlight's rows tell apart. The first names any page the publication authors
 /// ("Open Security in S+H"): its phrase takes one ``RouteEntity`` parameter whose values come from ``RouteQuery``. The app
-/// calls `updateAppShortcutParameters()` at launch and whenever the accepted routes change. The second opens the first page,
-/// so there is always a phrase that works before any route is known.
+/// refreshes those parameters at launch when a saved catalog exists, when the accepted routes change, and at sign-out.
+/// The second opens the first page, so there is always a phrase that works before any route is known.
 ///
 /// Every phrase must contain the app's name (`\(.applicationName)`); Siri accepts the `INAlternativeAppNames` in its
 /// place. Apple's limits: at most ten shortcuts per app, one parameter per phrase.

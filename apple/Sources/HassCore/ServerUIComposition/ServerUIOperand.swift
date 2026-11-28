@@ -12,8 +12,10 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     case literal(JSONValue)
     /// The value at `path` of a declared source, as one kind.
     case read(sourceId: String, path: [String], as: ServerUICompositionDocument.ScalarKind)
-    /// The new value of the control that sent the action (valid only inside an action).
+    /// The new value of the control that sent the action.
     case control
+    /// One named stopper's value in the single call owned by a dial control.
+    case controlStopper(String)
     /// A fact about the signed-in person.
     case viewer(ViewerField)
     /// A text with `{name}` holes filled from `args`; `formats` draws a hole as a number or a date (``ServerUIFormatSpec``).
@@ -107,7 +109,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     /// The source ids this operand reads, computed from the tree (the compiler stores nothing per change).
     public var sourceIds: Set<String> {
         switch self {
-        case .literal, .control, .viewer, .item, .index, .param, .clock: []
+        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock: []
         case .read(let id, _, _), .rawState(let id), .lastChanged(let id), .listCount(let id, _): [id]
         case .listIncludes(let id, _, let value): value.sourceIds.union([id])
         case .count(let entries): entries.reduce(into: Set<String>()) { $0.formUnion($1.test.sourceIds) }
@@ -126,7 +128,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var readsViewer: Bool {
         switch self {
         case .viewer: true
-        case .literal, .read, .control, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount: false
+        case .literal, .read, .control, .controlStopper, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount: false
         case .count(let entries): entries.contains { $0.personEntityIds != nil || $0.test.readsViewer }
         case .listIncludes(_, _, let value): value.readsViewer
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.readsViewer || to.readsViewer
@@ -142,7 +144,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     /// Whether the operand uses ``control`` anywhere.
     public var usesControl: Bool {
         switch self {
-        case .control: true
+        case .control, .controlStopper: true
         case .literal, .read, .viewer, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .count: false
         case .listIncludes(_, _, let value): value.usesControl
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.usesControl || to.usesControl
@@ -158,7 +160,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var readsClock: Bool {
         switch self {
         case .clock: true
-        case .literal, .read, .control, .viewer, .item, .index, .param, .rawState, .lastChanged, .listCount: false
+        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .param, .rawState, .lastChanged, .listCount: false
         case .listIncludes(_, _, let value): value.readsClock
         case .count(let entries): entries.contains { $0.test.readsClock }
         case .format(_, let args, let formats):
@@ -190,6 +192,8 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
         case .rawState, .lastChanged, .listCount, .listIncludes: return evaluateEntityRead(environment)
         case .count(let entries): return evaluateCount(entries, environment)
         case .control: return environment.controlValue.map { .value($0) } ?? .unavailable
+        case .controlStopper(let stopper):
+            return environment.controlValues[stopper].map { .value($0) } ?? .unavailable
         case .viewer(let field):
             guard let viewer = environment.viewer else { return .loading }
             switch field {

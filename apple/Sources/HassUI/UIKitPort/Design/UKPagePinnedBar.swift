@@ -4,7 +4,7 @@ import UIKit
 
 /// A bar pinned to one edge of a ``UKPageViewController`` (the page-owned form of ``UKPinnedBarViewController``, for a sheet page that is
 /// itself the page the modal shows): the bar sits in the page's `view` on the safe area's edge, outside the header-fade mask, and its
-/// height joins the page's additional safe area so the content's last row scrolls clear of it. A bottom bar rides above the keyboard.
+/// height joins the page's additional safe area so the content's last row scrolls clear of it. A bottom bar normally rides above the keyboard.
 /// With a `scrollView` the bar gets the iOS 26 scroll edge interaction and the scroll view a soft edge under it; before iOS 26
 /// `barMaterial` puts the bar material behind a full-width bar (`alwaysMaterial` on every OS: ``accessory(_:)``). The one pinned-bar component of the sheet pages (owner 2026-10-31): a
 /// page that hosts a content controller uses it through ``UKSheetPinnedBarPage``.
@@ -25,6 +25,16 @@ final class UKPagePinnedBar {
     private weak var page: UKPageViewController?
     private var lastHeight: CGFloat = -1
     private var boundsObservation: NSKeyValueObservation?
+    private var keyboardBottom: NSLayoutConstraint?
+
+    /// Whether the bar follows the keyboard and adds the lift to its page's inset.
+    var avoidsKeyboard = true {
+        didSet {
+            guard oldValue != avoidsKeyboard else { return }
+            keyboardBottom?.isActive = avoidsKeyboard
+            layoutChanged()
+        }
+    }
 
     init(bar: UIView, edge: UKPinnedBarViewController.Edge = .bottom, spacing: CGFloat = 0, scrollView: UIScrollView? = nil, barMaterial: Bool = false,
          alwaysMaterial: Bool = false) {
@@ -63,7 +73,10 @@ final class UKPagePinnedBar {
             // Above the keyboard while one is up (the guide's top is the view's bottom otherwise), else on the system's safe area.
             restingBottom = bar.bottomAnchor.constraint(equalTo: view.bottomAnchor)
             restingBottom.priority = .defaultHigh
-            NSLayoutConstraint.activate([bar.bottomAnchor.constraint(lessThanOrEqualTo: keyboard.topAnchor), restingBottom])
+            let limit = bar.bottomAnchor.constraint(lessThanOrEqualTo: keyboard.topAnchor)
+            keyboardBottom = limit
+            limit.isActive = avoidsKeyboard
+            restingBottom.isActive = true
         } else {
             bar.topAnchor.constraint(equalTo: guide.topAnchor).isActive = true
         }
@@ -111,7 +124,7 @@ final class UKPagePinnedBar {
         let view = page.view!
         let system = max(0, view.safeAreaInsets.bottom - (edge == .bottom ? page.additionalSafeAreaInsets.bottom : 0))
         if edge == .bottom, abs(restingBottom.constant + system) > 0.5 { restingBottom.constant = -system }
-        let lift = edge == .bottom ? max(0, view.bounds.height - view.keyboardLayoutGuide.layoutFrame.minY - system) : 0
+        let lift = edge == .bottom && avoidsKeyboard ? max(0, view.bounds.height - view.keyboardLayoutGuide.layoutFrame.minY - system) : 0
         // The height the bar will have, asked of its constraints: its own `bounds` still hold the last pass's height when a section swap or a
         // text size change resized it in this one, which left the content's last rows under the bar.
         let fitting = bar.systemLayoutSizeFitting(CGSize(width: max(0, view.safeAreaLayoutGuide.layoutFrame.width), height: UIView.layoutFittingCompressedSize.height),

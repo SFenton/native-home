@@ -112,7 +112,11 @@ public enum RoomOverview {
         let subtitle = cardSubtitle(kind, group, read: read, words: words)
         let offline = unavailableCount(group, read: read)
         guard offline > 0, subtitle != (words?.unavailable ?? "Unavailable") else { return subtitle }
-        let note = "\(PluralCopy.count(offline, "sensor")) unavailable"
+        return addingUnavailableSensorCount(offline, to: subtitle)
+    }
+
+    static func addingUnavailableSensorCount(_ count: Int, to subtitle: String) -> String {
+        let note = "\(PluralCopy.count(count, "sensor")) unavailable"
         return subtitle.isEmpty ? note : "\(subtitle), \(note)"
     }
 

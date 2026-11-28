@@ -99,6 +99,8 @@ struct ServerUIExpressionCorpusTests {
         /// What `viewerPersonState` gives (the state of the viewer's `person.*` entity); a case that names none has none.
         var viewerPerson: ServerUIReadResult = .unavailable
         var clock: ServerUIClock?
+        var controlValue: JSONValue?
+        var controlValues: [String: JSONValue] = [:]
         var item: JSONValue?
         var index: Int?
         var parameters: [String: JSONValue] = [:]
@@ -139,6 +141,8 @@ struct ServerUIExpressionCorpusTests {
         result.item = env["item"]
         result.index = env["index"]?.number.map { Int($0) }
         if case .object(let parameters)? = env["params"] { result.parameters = parameters }
+        result.controlValue = env["controlValue"]
+        if case .object(let values)? = env["controlValues"] { result.controlValues = values }
         result.isFlow = env["flow"]?.bool == true
         result.locale = env["locale"]?.string.map(Locale.init(identifier:))
         if case .array(let names)? = env["undrawnSymbols"] { result.undrawn = Set(names.compactMap(\.string)) }
@@ -148,7 +152,9 @@ struct ServerUIExpressionCorpusTests {
     // MARK: Subjects
 
     private static func operand(_ json: JSONValue?) throws -> ServerUIOperand {
-        var parser = ServerUIExpressionParser(allowControl: true, evaluationOnly: true)
+        var parser = ServerUIExpressionParser(allowControl: true,
+                                               controlStoppers: json?["stopper"]?.string.map { [$0] },
+                                               evaluationOnly: true)
         let value = parser.operand(json ?? .null, at: "")
         try #require(parser.issues.isEmpty, "operand issues: \(parser.issues)")
         return try #require(value)
@@ -193,6 +199,7 @@ struct ServerUIExpressionCorpusTests {
         if let gauge = subject["gauge"] { return ServerUIChartCorpusAnswers.gauge(gauge) }
         if let page = subject["foldsides"] { return foldSidesAnswer(page) }
         if let dial = subject["dial"] { return try ServerUIDialCorpusAnswers.dial(dial) }
+        if let dialControl = subject["dialctl"] { return try ServerUIDialCorpusAnswers.dialControl(dialControl) }
         if let arc = subject["arc"] { return try ServerUIDialCorpusAnswers.arc(arc) }
         if let condition = subject["condition"] {
             return .object(["tri": .string(try predicate(condition).evaluate(env).rawText)])

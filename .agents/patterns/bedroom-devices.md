@@ -33,7 +33,7 @@ Web source: `ha-sfenton-react-dash@9ac2a46:src/components/hass/wakeLights/*`, `s
 
 - **Selection checkmarks (one rule).** The selected choice in a `ChoiceGrid` tile or a `WeekdayPicker` chip always draws a checkmark, with a bold (weekday) or semibold (tile) label, whatever the Differentiate Without Color setting (`selectionShowsCheckmark`). Selection is never fill and ink alone.
 
-The room tiles are the room page's own cards: the wake light, and each bed side as a navigation tile with a Power disc whose turn-off is confirmed. "Open Linked-Device Alarm Editor" closes the wake-light sheet and opens that bed on Alarms once the first sheet is dismissed (`present` with `ifPresented: "replace"`).
+The room authors the wake light and each bed's navigation tile. With `sh.bedside-power-disc@1`, the attached bed controller handles Power: On is immediate; Off asks once and revalidates. A refusal restores live Power and shows "Didn't Respond" only on the submitting tile. "Open Linked-Device Alarm Editor" closes the wake-light sheet and opens that bed on Alarms (`present` with `ifPresented: "replace"`).
 One `BedroomDevices` serves the page, not each tile, so both sheets share pending edits.
 
 ## Behavior
@@ -44,7 +44,15 @@ The server-driven bedroom atoms (`bedroom-provider@1`, `bedroom-config@1`, the s
   Bed entities keep their last state for 10 s of unavailability.
 - **Wake-light commands** go through `wake_light.command` with `return_response`; `accepted` and `no_change` count as success (`no_change` drops the edit quietly), anything else rolls back and shows the copy for its error code, 10 s without a reply is a transport error. Configuration commands run one at a time; Stop Wake-Light Episode skips the queue.
   A revision conflict on the edited alarm offers "Open Latest Alarm, Replace Draft".
-- **Bed target.** The dial commits on release (no debounce). During a stage it sets tonight's target, then asks Tonight or All Nights; All Nights also sets that stage's `input_number`. Outside a stage it calls the outside-schedule script. A stage change drops a pending target and the question.
+- **Bed target.** The dial commits on release (no debounce). During a stage it sets tonight's target only if it differs from live,
+  then asks even if no write was needed. All Nights also sets that stage's `input_number`; Tonight and Cancel send nothing further.
+  Outside a stage it calls the outside-schedule script only for a changed target. A phase, grid, provider or Solo Trip change drops a stale request.
+  The projected dial hands its pending value to the Bed controller so an echo or refusal settles the face; an older refusal cannot take over a newer edit.
+  `dial-control` with `bed-side-target@1` and legacy `bed-target` / `bed-stage` scopes may opt into `bed-scope` (`sh.bed-scope-context@1`).
+  `{bed}`, `{phase}` and `{target}` resolve from the exact pending request; literal scopes remain compatible.
+  The UIKit question stays an [action sheet](https://developer.apple.com/design/human-interface-guidelines/action-sheets), not a stacked page sheet.
+  Anchor to the visible target handle when the full dial leaves too little room; re-evaluate that anchor when UIKit repositions the open question.
+  At accessibility text sizes on iOS 26+, the dial uses UIKit's source-free action sheet with explicit Cancel and scrollable copy and actions. Earlier systems use the handle anchor.
 - **Stage steppers** batch presses for 300 ms, then `input_number.demo_level_1` plus an MQTT schedule rewrite; stepping the running stage goes through tonight's target and the question.
 - **Bed alarms** batch for 450 ms, then publish the side's full alarm list on `sleepypod/eight-pod/cmd/set-schedules`. Saving or deleting first sets the wake-light link for that day and time and saves nothing if that is refused.
 - **"Add to <bed>"** (new weekly wake alarms) creates missing bed alarms and turns links on; turned off, it turns existing links off. It never deletes bed alarms. One-time alarms send `bed_sides`.

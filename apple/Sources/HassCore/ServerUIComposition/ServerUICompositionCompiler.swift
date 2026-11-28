@@ -19,15 +19,20 @@ struct ServerUICompositionCompiler {
     /// Every `push`: the page or level it names, where, and the kind of surface it sits in.
     private var pushRefs: [(String, String, SurfaceKind)] = []
     private var reads: [(D.Read, String)] = []
-    private var powerRefs: [(String, String, Issue.Code)] = []
+    private var forecastSurfaceIDs: [String: String] = [:]
+    private var forecastSourcesBySurface: [String: Set<String>] = [:]
+    var weatherRecordRefs: [(recordSet: ServerUIRepeat.RecordSet, sourceID: String, pointer: String)] = []
+    private var powerRefs: [(String, String, Issue.Code, Bool)] = []
     private var alarmRefs: [(String, String)] = []
     private var homeRefs: [(String, String, String)] = []
     private var homePowerRefs: [(String, String, String)] = []
     private var doorRefs: [(String, D.DoorKind, String)] = []
-    private var climateRefs: [(ServerUIClimateControl, String)] = []
+    private var climateRefs: [(control: ServerUIClimateControl, propsAt: String, sourceAt: String, menusAt: String?)] = []
+    private var dialTemperatureRefs: [(String, String)] = []
     private var roomRefs: [(String, String, Bool)] = []
     private var visibilityRefs: [(String, String)] = []
     private var deviceRefs: [(ServerUIRoomDeviceControl, String)] = []
+    private var humidifierActivityRefs: [(String, String)] = []
     private var providerControlRefs: [(ServerUIDeviceControl, String)] = []
     private var bedroomRefs: [(String, [ServerUIBedroomControl.ProviderKind], String)] = []
     private var titleSourceRefs: [(String, String)] = []
@@ -55,6 +60,8 @@ struct ServerUICompositionCompiler {
     private var optimisticRefs: [(sourceId: String, pointer: String)] = []
     /// Whether `control` operands are valid where the action being compiled sits (a bound control's own calls).
     var controlContext = false
+    /// Stopper ids for the one call owned by a dial control; `nil` keeps the plain control dialect.
+    var controlStoppers: [String]?
     /// Swipe, words and group checks that wait for the sources (`sh.state-words@1`).
     var tileContract = ServerUITileContractRefs()
     /// The document's saved components, expanded before decoding (`sh.component-ref@1`).
@@ -119,12 +126,21 @@ struct ServerUICompositionCompiler {
         var document = try document(root.field("document"))
         if let held = root.value["document"], ServerUIAppearanceScan.holdsPair(held) { require(ServerUIAppearanceScan.capability) }
         if let held = root.value["document"], ServerUIInkScan.holdsRGBA(held) { require("text-style") }
+        if let held = root.value["document"], ServerUIInkScan.holdsDialSystemInk(held) { require("dial-system-ink") }
         compileComponents()
         let updatedAt = try root.s("updatedAt"), publishedAt = try root.s("publishedAt")
         let updated = timestamp(updatedAt, at: "/updatedAt")
         let published = timestamp(publishedAt, at: "/publishedAt")
         if let updated, let published, updated > published { add(.invalidValue, "/updatedAt") }
+        for (kind, ids) in [("pages", document.pages.map(\.id)), ("modals", document.modals.map(\.id)),
+                            ("levels", document.levels.map(\.id))] {
+            for (index, id) in ids.enumerated() { forecastSurfaceIDs["\(kind)/\(index)"] = id }
+        }
+        for ref in weatherRecordRefs {
+            requireRead(ref.recordSet.capability, sourceID: ref.sourceID, at: ref.pointer)
+        }
         validateReferences(document)
+        document.forecastSourcesBySurface = forecastSourcesBySurface
         validateChromeContexts(document)
         validateHides(document)
         // The tap check reads the document as written, so it joins after the expansion's issues are moved back.
@@ -227,7 +243,12 @@ struct ServerUICompositionCompiler {
             register(surface.id, catalog: "surface", at: m.path("id"))
             register(surface.id, catalog: "modal", at: m.path("id"))
             if case .inherit = surface.toolbar { add(.invalidCombination, m.path("toolbar")) }
-            return D.Modal(surface: surface, presentation: try sheet(m.field("presentation")))
+            let presentation = try sheet(m.field("presentation"))
+            if case .weatherAtmosphere = surface.layout.ground,
+               presentation.appearance != .dark || presentation.adaptive || presentation.fullScreen {
+                add(.invalidCombination, m.path("layout") + "/ground")
+            }
+            return D.Modal(surface: surface, presentation: presentation)
         }
         var levels: [D.Level] = []
         if c.value["levels"] != nil {
@@ -369,9 +390,19 @@ struct ServerUICompositionCompiler {
         return try .points(c.n("value"))
     }
     private mutating func body(_ c: Cursor) throws -> D.BodyLayout {
+        let ground = try c.field("ground")
+        let groundPolicy: D.SurfaceGround
+        if ground.value.string == "host" {
+            groundPolicy = .host
+        } else {
+            require("surface-ground")
+            let source = try ground.s("sourceId")
+            homeRefs.append((source, "home-weather@1", ground.path("sourceId")))
+            groundPolicy = .weatherAtmosphere(sourceId: source)
+        }
         var layout = try D.BodyLayout(padding: insets(c.field("padding")), spacing: space(c.field("spacing")),
                                       maxWidth: width(c.field("maxWidth")), scroll: c.e("scroll"),
-                                      chrome: c.e("chrome"), ground: c.e("ground"))
+                                      chrome: c.e("chrome"), ground: groundPolicy)
         if c.value["foldSides"] != nil {
             require("fold-sides")
             layout.foldSides = true
@@ -494,6 +525,13 @@ struct ServerUICompositionCompiler {
         if fullScreen { require("full-screen-modal") }
         let groupedReveal = c.value["reveal"] != nil
         if groupedReveal { require("sheet-reveal") }
+        let scopesWeatherMode = c.value["weatherModeScope"] != nil
+        if scopesWeatherMode { require("weather-mode-scope") }
+        let subtitle: D.StringValue?
+        if c.value["subtitle"] != nil {
+            require("sheet-subtitle")
+            subtitle = try stringValue(c.field("subtitle"))
+        } else { subtitle = nil }
         let close = try c.field("close")
         let selection = try c.field("height")
         let height: D.SheetHeight
@@ -510,7 +548,7 @@ struct ServerUICompositionCompiler {
             placement: c.e("placement"), grabber: c.e("grabber"), navigation: c.e("navigation"),
             close: .init(visibility: close.e("visibility"), placement: close.e("placement"),
                          rail: close.e("rail"), guardPolicy: close.field("guard").e("type")), adaptive: adaptive, fullScreen: fullScreen,
-            groupedReveal: groupedReveal
+            groupedReveal: groupedReveal, scopesWeatherMode: scopesWeatherMode, subtitle: subtitle
         )
     }
 
@@ -886,10 +924,77 @@ struct ServerUICompositionCompiler {
         let kind: ServerUIRoomDeviceControl.Kind = try props.e("control")
         require(String(kind.model.dropLast(2))); require("bindings")
         if kind == .humidifierScheduling { require("humidifier-scheduling") }
-        let options = try props.field("options").array().map {
-            try ServerUIRoomDeviceControl.Option(value: $0.s("value"), label: $0.s("label"), actionLabel: $0.optionalString("actionLabel"))
+        let faultFeedback: ServerUIRoomDeviceControl.FaultFeedback? =
+            try props.value["faultFeedback"] == nil ? nil : props.e("faultFeedback")
+        let supportsSharedFeedback = kind.model == "humidifier@1" && kind != .humidifierFaultNotice
+        if faultFeedback != nil && !supportsSharedFeedback { add(.invalidCombination, props.path("faultFeedback")) }
+        if faultFeedback != nil || kind == .humidifierFaultNotice { require("humidifier-fault-notice") }
+        let presentation: ServerUIRoomDeviceControl.Presentation?
+        if props.value["presentation"] != nil {
+            require("room-device-presentation")
+            let p = try props.field("presentation")
+            presentation = try p.e("type")
+            if (presentation == .sectionHeading && kind != .humidifierTarget)
+                || (presentation == .capsule && kind != .humidifierPower) {
+                add(.invalidCombination, p.path("type"))
+            }
+        } else {
+            presentation = nil
         }
-        var seen: Set<String> = []
+        let options: [ServerUIRoomDeviceControl.Option]
+        if kind == .humidifierFaultNotice {
+            if props.value["options"] != nil { add(.invalidCombination, props.path("options")) }
+            options = []
+        } else {
+            options = try props.field("options").array().map {
+                try .init(value: $0.s("value"), label: $0.s("label"), actionLabel: $0.optionalString("actionLabel"))
+            }
+        }
+        validateDeviceOptions(options, kind: kind, at: props.path("options"))
+        for (field, present) in [("detailEntityId", kind == .grillDetail), ("info", kind == .humidifierInfo),
+                                  ("initialMinutes", kind == .fanTimer), ("modalId", kind == .fanRoom),
+                                  ("fanRail", kind == .fanRoom)] {
+            if (props.value[field] != nil) != present { add(.invalidCombination, props.path(field)) }
+        }
+        let initial = try props.value["initialMinutes"] == nil ? nil : props.i("initialMinutes")
+        if let initial, !options.contains(where: { $0.value == String(initial) }) { add(.invalidCombination, props.path("initialMinutes")) }
+        let labels = try props.field("labels")
+        if faultFeedback == nil || !supportsSharedFeedback {
+            for field in ["tankFault", "waterFault"] where labels.value[field] == nil {
+                add(.missingRequired, labels.path(field))
+            }
+        }
+        let rail: ServerUIRoomDeviceControl.FanRail?
+        if props.value["fanRail"] != nil {
+            let r = try props.field("fanRail")
+            let order = try r.field("order").array().map { try $0.string() }
+            if Set(order) != Set(["lock", "power"]) { add(.invalidCombination, r.path("order")) }
+            rail = try .init(order: order, powerIcon: symbol(r.field("powerIcon")), lockedIcon: symbol(r.field("lockedIcon")),
+                             unlockedIcon: symbol(r.field("unlockedIcon")), powerOn: r.s("powerOn"), powerOff: r.s("powerOff"),
+                             lock: r.s("lock"), unlock: r.s("unlock"), locked: r.s("locked"))
+        } else { rail = nil }
+        let control = try ServerUIRoomDeviceControl(
+            node: node, sourceId: c.field("binding").s("sourceId"), icon: symbol(c.field("icon")),
+            projectedAttachment: nil, control: kind,
+            family: props.e("family"), options: options,
+            labels: .init(loading: labels.s("loading"), unavailable: labels.s("unavailable"), failed: labels.s("failed"),
+                          on: labels.s("on"), off: labels.s("off"), action: labels.s("action"),
+                          cancel: labels.s("cancel"), footnote: labels.s("footnote"),
+                          sleep: labels.s("sleep"), tankFault: labels.optionalString("tankFault"), waterFault: labels.optionalString("waterFault"),
+                          invalidTarget: labels.s("invalidTarget"), highTarget: labels.s("highTarget")),
+            presentation: presentation, faultFeedback: faultFeedback,
+            detailEntityId: props.optionalString("detailEntityId"),
+            info: props.value["info"] == nil ? nil : props.e("info"), initialMinutes: initial,
+            modalId: props.optionalString("modalId"), fanRail: rail
+        )
+        if let id = control.modalId { modalRefs.append((id, props.path("modalId"))); require("actions.navigation") }
+        deviceRefs.append((control, c.pointer))
+        return control
+    }
+
+    private mutating func validateDeviceOptions(
+        _ options: [ServerUIRoomDeviceControl.Option], kind: ServerUIRoomDeviceControl.Kind, at pointer: String
+    ) {
         let allowed: [String]
         switch kind {
         case .purifierMode: allowed = ["Manual", "Sleep", "Auto"]
@@ -901,48 +1006,155 @@ struct ServerUICompositionCompiler {
         case .humidifierWarm: allowed = ["0", "1", "2", "3"]
         default: allowed = []
         }
-        if kind.hasOptions == options.isEmpty { add(.invalidCombination, props.path("options")) }
+        if kind.hasOptions == options.isEmpty { add(.invalidCombination, pointer) }
+        var seen: Set<String> = []
         for (index, option) in options.enumerated() {
             if !allowed.contains(option.value) || !seen.insert(option.value).inserted {
-                add(.invalidCombination, props.path("options") + "/\(index)/value")
+                add(.invalidCombination, pointer + "/\(index)/value")
             }
             if (kind == .fanTimer) != (option.actionLabel != nil) {
-                add(.invalidCombination, props.path("options") + "/\(index)/actionLabel")
+                add(.invalidCombination, pointer + "/\(index)/actionLabel")
             }
         }
-        for (field, present) in [("detailEntityId", kind == .grillDetail), ("info", kind == .humidifierInfo),
-                                  ("initialMinutes", kind == .fanTimer), ("modalId", kind == .fanRoom),
-                                  ("fanRail", kind == .fanRoom)] {
-            if (props.value[field] != nil) != present { add(.invalidCombination, props.path(field)) }
+    }
+
+    /// Preserves the legacy segmented section and its single validated provider intent.
+    private mutating func boundHumidifierChoice(_ c: Cursor, node: D.Node, props: Cursor) throws -> ServerUIRoomDeviceControl {
+        require("bound-control"); require("bound-humidifier-choice"); require("bindings"); require("humidifier")
+        let binding = try c.field("binding")
+        let command: ServerUIRoomDeviceControl.HumidifierChoice = try binding.e("command")
+        let options: [ServerUIRoomDeviceControl.Option] = try props.field("options").array().map {
+            try .init(value: $0.s("value"), label: $0.s("label"))
         }
-        let initial = try props.value["initialMinutes"] == nil ? nil : props.i("initialMinutes")
-        if let initial, !options.contains(where: { $0.value == String(initial) }) { add(.invalidCombination, props.path("initialMinutes")) }
+        validateDeviceOptions(options, kind: command.control, at: props.path("options"))
         let labels = try props.field("labels")
-        let rail: ServerUIRoomDeviceControl.FanRail?
-        if props.value["fanRail"] != nil {
-            let r = try props.field("fanRail")
-            let order = try r.field("order").array().map { try $0.string() }
-            if Set(order) != Set(["lock", "power"]) { add(.invalidCombination, r.path("order")) }
-            rail = try .init(order: order, powerIcon: symbol(r.field("powerIcon")), lockedIcon: symbol(r.field("lockedIcon")),
-                             unlockedIcon: symbol(r.field("unlockedIcon")), powerOn: r.s("powerOn"), powerOff: r.s("powerOff"),
-                             lock: r.s("lock"), unlock: r.s("unlock"), locked: r.s("locked"))
-        } else { rail = nil }
+        let feedback: ServerUIRoomDeviceControl.FaultFeedback? =
+            try props.value["faultFeedback"] == nil ? nil : props.e("faultFeedback")
+        if feedback != nil {
+            require("humidifier-fault-notice")
+        } else {
+            for field in ["tankFault", "waterFault"] where labels.value[field] == nil {
+                add(.missingRequired, labels.path(field))
+            }
+        }
         let control = try ServerUIRoomDeviceControl(
-            node: node, sourceId: c.field("binding").s("sourceId"), icon: symbol(c.field("icon")), control: kind,
-            family: props.e("family"), options: options,
+            node: node, sourceId: binding.s("sourceId"), icon: .init(name: "humidifier", rendering: .canonical, unavailable: .fallback),
+            projectedAttachment: .humidifierChoice(command), control: command.control, family: .water, options: options,
             labels: .init(loading: labels.s("loading"), unavailable: labels.s("unavailable"), failed: labels.s("failed"),
-                          on: labels.s("on"), off: labels.s("off"), action: labels.s("action"),
-                          cancel: labels.s("cancel"), footnote: labels.s("footnote"),
-                          sleep: labels.s("sleep"), tankFault: labels.s("tankFault"), waterFault: labels.s("waterFault"),
-                          invalidTarget: labels.s("invalidTarget"), highTarget: labels.s("highTarget")),
-            detailEntityId: props.optionalString("detailEntityId"),
-            info: props.value["info"] == nil ? nil : props.e("info"), initialMinutes: initial,
-            modalId: props.optionalString("modalId"), fanRail: rail
+                          on: "", off: "", action: "", cancel: "", footnote: labels.optionalString("footnote") ?? "",
+                          sleep: "", tankFault: labels.optionalString("tankFault"), waterFault: labels.optionalString("waterFault"),
+                          invalidTarget: "", highTarget: ""),
+            presentation: nil, faultFeedback: feedback, detailEntityId: nil, info: nil, initialMinutes: nil,
+            modalId: nil, fanRail: nil
         )
-        if let id = control.modalId { modalRefs.append((id, props.path("modalId"))); require("actions.navigation") }
-        deviceRefs.append((control, c.pointer))
+        addDeviceReference(control, at: c.pointer)
         return control
     }
+
+    /// Keeps the existing Timer atom, so its interval, AX identity and typed command are unchanged.
+    private mutating func boundHumidifierTimer(_ c: Cursor, node: D.Node, props: Cursor) throws -> ServerUIRoomDeviceControl {
+        require("bound-control"); require("bound-humidifier-timer"); require("bindings"); require("humidifier")
+        let binding = try c.field("binding")
+        let labels = try props.field("labels")
+        let feedback: ServerUIRoomDeviceControl.FaultFeedback? =
+            try props.value["faultFeedback"] == nil ? nil : props.e("faultFeedback")
+        if feedback != nil {
+            require("humidifier-fault-notice")
+        } else {
+            for field in ["tankFault", "waterFault"] where labels.value[field] == nil {
+                add(.missingRequired, labels.path(field))
+            }
+        }
+        let control = try ServerUIRoomDeviceControl(
+            node: node, sourceId: binding.s("sourceId"), icon: .init(name: "timer", rendering: .canonical, unavailable: .fallback),
+            projectedAttachment: .humidifierTimer, control: .humidifierTimer, family: .water, options: [],
+            labels: .init(loading: labels.s("loading"), unavailable: labels.s("unavailable"), failed: labels.s("failed"),
+                          on: "", off: labels.s("off"), action: "", cancel: "", footnote: "", sleep: "",
+                          tankFault: labels.optionalString("tankFault"), waterFault: labels.optionalString("waterFault"),
+                          invalidTarget: "", highTarget: ""),
+            presentation: nil, faultFeedback: feedback, detailEntityId: nil, info: nil, initialMinutes: nil,
+            modalId: nil, fanRail: nil
+        )
+        addDeviceReference(control, at: c.pointer)
+        return control
+    }
+
+    /// Uses the same retained source, device-cell face and replacement guard as legacy Info.
+    private mutating func humidifierInfoPill(_ c: Cursor, node: D.Node, props: Cursor) throws -> ServerUIRoomDeviceControl {
+        require("status-pill-humidifier-info")
+        require("bindings")
+        require("humidifier")
+        let binding = try c.field("binding")
+        let labels = try props.field("labels")
+        let feedback: ServerUIRoomDeviceControl.FaultFeedback? =
+            try props.value["faultFeedback"] == nil ? nil : props.e("faultFeedback")
+        if feedback != nil {
+            require("humidifier-fault-notice")
+        } else {
+            for field in ["tankFault", "waterFault"] where labels.value[field] == nil {
+                add(.missingRequired, labels.path(field))
+            }
+        }
+        let control = try ServerUIRoomDeviceControl(
+            node: node, sourceId: binding.s("sourceId"), icon: symbol(c.field("icon")),
+            projectedAttachment: .humidifierInfo, control: .humidifierInfo, family: .water, options: [],
+            labels: .init(loading: labels.s("loading"), unavailable: labels.s("unavailable"), failed: "",
+                          on: "", off: "", action: "", cancel: "", footnote: "", sleep: "",
+                          tankFault: labels.optionalString("tankFault"), waterFault: labels.optionalString("waterFault"),
+                          invalidTarget: "", highTarget: ""),
+            presentation: nil, faultFeedback: feedback, detailEntityId: nil, info: binding.e("info"),
+            initialMinutes: nil, modalId: nil, fanRail: nil
+        )
+        addDeviceReference(control, at: c.pointer)
+        return control
+    }
+
+    /// Reuses the read-only notice, including its canonical banner, fault priority and collapse behavior.
+    private mutating func humidifierFaultAlert(_ c: Cursor, node: D.Node, props: Cursor) throws -> ServerUIRoomDeviceControl {
+        require("inline-alert-humidifier-fault"); require("bindings"); require("humidifier")
+        let labels = try props.field("labels")
+        let control = try ServerUIRoomDeviceControl(
+            node: node, sourceId: c.field("binding").s("sourceId"), icon: symbol(c.field("icon")),
+            projectedAttachment: .humidifierFault, control: .humidifierFaultNotice, family: .water, options: [],
+            labels: .init(loading: "", unavailable: "", failed: "", on: "", off: "", action: "", cancel: "",
+                          footnote: "", sleep: "", tankFault: labels.s("tankFault"), waterFault: labels.s("waterFault"),
+                          invalidTarget: "", highTarget: ""),
+            presentation: nil, faultFeedback: nil, detailEntityId: nil, info: nil, initialMinutes: nil,
+            modalId: nil, fanRail: nil
+        )
+        addDeviceReference(control, at: c.pointer)
+        return control
+    }
+
+    private mutating func projectedClimate(_ c: Cursor, node: D.Node, props: Cursor, kind: ServerUIClimateControl.Kind) throws -> D.Component {
+        require("bindings"); require("climate-source")
+        let binding = try c.field("binding")
+        let icon = try symbol(c.field("icon"))
+        let hub: ServerUIClimateControl.Hub?, notice: ServerUIClimateControl.Notice?
+        switch kind {
+        case .toggle:
+            require("bound-control"); require("bound-climate-toggle")
+            hub = nil; notice = nil
+        case .hub:
+            require("bound-control"); require("bound-climate-menus")
+            hub = try JSONDecoder().decode(ServerUIClimateControl.Hub.self, from: JSONEncoder().encode(props.field("menus").value))
+            notice = nil
+        case .notice:
+            require("inline-alert-climate-away")
+            hub = nil
+            notice = try JSONDecoder().decode(ServerUIClimateControl.Notice.self, from: JSONEncoder().encode(props.field("notice").value))
+        default: throw Issue(.unknownVariant, binding.path("projection"))
+        }
+        let control = try ServerUIClimateControl(node: node, props: .init(
+            kind: kind, sourceId: binding.s("sourceId"), icon: icon.name, hint: props.s("hint"),
+            loadingText: props.s("loadingText"), unavailableText: props.s("unavailableText"),
+            errorText: props.s("errorText"), dial: nil, choices: nil, status: nil, hub: hub,
+            notice: notice, paletteIndex: nil, presentation: nil
+        ))
+        climateRefs.append((control, props.pointer, binding.path("sourceId"), hub == nil ? nil : props.path("menus")))
+        return .climate(control)
+    }
+
     private mutating func entityValue(_ c: Cursor, power: Bool) throws -> D.EntityValue {
         if try c.s("type") == "read" { return try .read(read(c, expected: .entityID)) }
         let value = try c.s("value")
@@ -993,13 +1205,14 @@ struct ServerUICompositionCompiler {
     }
 
     /// An action chosen by rule (`sh.action-rules@1`): one level, each case a plain action checked like any other, else an action or none.
-    private mutating func conditionalAction(_ c: Cursor) throws -> D.Action {
+    private mutating func conditionalAction(_ c: Cursor, bedSideDisc: Bool = false) throws -> D.Action {
         require("action-rules")
         let cases = try c.field("cases").array().map { item in
-            try ServerUIActionRule.Case(when: predicate(item.field("when")), then: action(item.field("then")))
+            try ServerUIActionRule.Case(when: predicate(item.field("when")), then: action(item.field("then"), bedSideDisc: bedSideDisc))
         }
         let otherwise = try c.field("otherwise")
-        return try .conditional(ServerUIActionRule(cases: cases, otherwise: otherwise.s("type") == "none" ? nil : action(otherwise)))
+        return try .conditional(ServerUIActionRule(cases: cases,
+            otherwise: otherwise.s("type") == "none" ? nil : action(otherwise, bedSideDisc: bedSideDisc)))
     }
 
     /// Checks each plain action a slot can run against `allowed`, blaming the `type` of the case that fails.
@@ -1031,41 +1244,47 @@ struct ServerUICompositionCompiler {
         reads.append((result, c.pointer))
         return result
     }
+    private mutating func statusFace(_ node: D.Node, binding: Cursor, props: Cursor, actionOwner: Cursor, overview: Bool) throws -> D.StatusChip {
+        require("home-status"); require("bindings")
+        let source = try binding.s("sourceId")
+        homeRefs.append((source, "home-status@1", binding.path("sourceId")))
+        var states: Set<String> = []
+        let appearances = try props.field("states").array().map { state -> D.StatusState in
+            let key = try state.s("state")
+            if !states.insert(key).inserted { add(.invalidCombination, state.path("state")) }
+            let appearance = try statusAppearance(state.field("appearance"))
+            if overview, appearance.glyph != nil { add(.invalidCombination, state.path("appearance") + "/glyph") }
+            return try .init(state: key, appearance: appearance, text: state.optionalString("text"))
+        }
+        let fallback = try statusAppearance(props.field("fallback"))
+        if overview, fallback.glyph != nil { add(.invalidCombination, props.path("fallback") + "/glyph") }
+        return try .init(node: node, sourceId: source, states: appearances, fallback: fallback,
+                         announcement: props.e("announcement"), action: optionalHomeAction(actionOwner))
+    }
+
+    private mutating func overviewTile(_ node: D.Node, binding: Cursor, props: Cursor, actionOwner: Cursor,
+                                       wordsOwner: Cursor) throws -> D.RoomOverviewTile {
+        let chip = try statusFace(node, binding: binding, props: props, actionOwner: actionOwner, overview: true)
+        let power = try props.optionalString("powerSourceId")
+        if let power {
+            require("home-light"); require("room-light-power")
+            homeRefs.append((power, "home-light@1", props.path("powerSourceId")))
+            homePowerRefs.append((chip.sourceId, power, props.path("powerSourceId")))
+            if chip.action == nil { add(.invalidCombination, props.path("powerSourceId")) }
+        }
+        let words = try stateWords(wordsOwner, allowed: nil)
+        if let words { tileContract.overviewWords.append((chip.sourceId, words, wordsOwner.path("words"))) }
+        return try .init(chip: chip, hidesContactSubtitle: props.b("hidesContactSubtitle"), powerSourceId: power, words: words)
+    }
+
     private mutating func homeComponent(_ c: Cursor, node: D.Node, props: Cursor, depth: Int) throws -> D.Component? {
         switch try c.s("type") {
-        case "status-chip", "room-overview-tile":
-            let room = try c.s("type") == "room-overview-tile"
-            require(room ? "room-overview-tile" : "status-chip"); require("home-status"); require("bindings")
-            let source = try props.s("sourceId")
-            homeRefs.append((source, "home-status@1", props.path("sourceId")))
-            var states: Set<String> = []
-            let appearances = try props.field("states").array().map { state -> D.StatusState in
-                let key = try state.s("state")
-                if !states.insert(key).inserted { add(.invalidCombination, state.path("state")) }
-                let appearance = try statusAppearance(state.field("appearance"))
-                if room, appearance.glyph != nil { add(.invalidCombination, state.path("appearance") + "/glyph") }
-                return try .init(state: key, appearance: appearance, text: state.optionalString("text"))
-            }
-            let fallback = try statusAppearance(props.field("fallback"))
-            if room, fallback.glyph != nil { add(.invalidCombination, props.path("fallback") + "/glyph") }
-            let intent = try optionalHomeAction(c)
-            let chip = try D.StatusChip(node: node, sourceId: source, states: appearances,
-                                        fallback: fallback,
-                                        announcement: props.e("announcement"), action: intent)
-            if room {
-                let power = try props.optionalString("powerSourceId")
-                if let power {
-                    require("home-light")
-                    require("room-light-power")
-                    homeRefs.append((power, "home-light@1", props.path("powerSourceId")))
-                    homePowerRefs.append((source, power, props.path("powerSourceId")))
-                    if intent == nil { add(.invalidCombination, props.path("powerSourceId")) }
-                }
-                let words = try stateWords(props, allowed: nil)
-                if let words { tileContract.overviewWords.append((source, words, props.path("words"))) }
-                return try .roomOverviewTile(.init(chip: chip, hidesContactSubtitle: props.b("hidesContactSubtitle"), powerSourceId: power, words: words))
-            }
-            return .statusChip(chip)
+        case "status-chip":
+            require("status-chip")
+            return try .statusChip(statusFace(node, binding: props, props: props, actionOwner: c, overview: false))
+        case "room-overview-tile":
+            require("room-overview-tile")
+            return try .roomOverviewTile(overviewTile(node, binding: props, props: props, actionOwner: c, wordsOwner: props))
         case "status-rail":
             require("status-rail")
             let children = try components(c.field("children"), depth: depth + 1, gridChild: false)
@@ -1078,11 +1297,7 @@ struct ServerUICompositionCompiler {
             forbidRules(in: children, at: c.path("children"))
             return .statusRail(.init(node: node, children: children))
         case "light-group-tile":
-            require("light-group-tile"); require("home-light"); require("bindings")
-            let source = try props.s("sourceId")
-            homeRefs.append((source, "home-light@1", props.path("sourceId")))
-            return try .homeLightTile(.init(node: node, sourceId: source, swipe: tileSwipe(props, tile: .lightGroup),
-                                            words: stateWords(props, allowed: ServerUIStateWords.lightGroupKeys)))
+            return try .homeLightTile(homeLightTile(node, binding: props, props: props, projected: false))
         case "weather-panel":
             require("weather-panel"); require("home-weather"); require("bindings")
             let source = try props.s("sourceId")
@@ -1106,7 +1321,7 @@ struct ServerUICompositionCompiler {
         default: return nil
         }
     }
-    mutating func action(_ c: Cursor) throws -> D.Action {
+    mutating func action(_ c: Cursor, bedSideDisc: Bool = false) throws -> D.Action {
         switch try c.s("type") {
         case "set-local":
             require("local-state")
@@ -1116,11 +1331,11 @@ struct ServerUICompositionCompiler {
         case "domain":
             require("power-toggle"); require("bindings")
             let sourceId = try c.s("sourceId")
-            powerRefs.append((sourceId, c.path("sourceId"), .invalidCombination))
+            powerRefs.append((sourceId, c.path("sourceId"), .invalidCombination, bedSideDisc))
             return try .domain(.init(sourceId: sourceId, intent: c.e("intent"), feedback: c.e("feedback"),
                                       confirmation: confirmation(c.field("confirmation")),
                                       confirmWhen: confirmWhen(c.field("confirmation"))))
-        case "conditional": return try conditionalAction(c)
+        case "conditional": return try conditionalAction(c, bedSideDisc: bedSideDisc)
         case "call-service": return try .callService(callService(c))
         case "push": require("actions.navigation"); return try .push(push(c))
         case "select-tab":
@@ -1175,7 +1390,7 @@ struct ServerUICompositionCompiler {
 
     mutating func callService(_ c: Cursor) throws -> ServerUICallService {
         require("call-service")
-        var parser = ServerUIExpressionParser(allowControl: controlContext, scope: repeatScope)
+        var parser = ServerUIExpressionParser(allowControl: controlContext, controlStoppers: controlStoppers, scope: repeatScope)
         let value = parser.callService(c.value, at: c.pointer)
         try absorb(parser)
         guard let value else { throw Issue(.invalidValue, c.pointer) }
@@ -1322,15 +1537,25 @@ struct ServerUICompositionCompiler {
         return try .init(sourceId: sourceId, states: gate.field("states").array().map { try $0.string() })
     }
 
-    private mutating func roomCard(_ c: Cursor, node: D.Node, chip: Bool) throws -> D.RoomCard {
-        require(chip ? "room-chip" : "room-card"); require("bindings")
+    private mutating func homeLightTile(_ node: D.Node, binding: Cursor, props: Cursor, projected: Bool) throws -> D.HomeLightTile {
+        require(projected ? "light-tile-face" : "light-group-tile"); require("home-light"); require("bindings")
+        let source = try binding.s("sourceId")
+        homeRefs.append((source, "home-light@1", binding.path("sourceId")))
+        return try .init(node: node, sourceId: source, swipe: tileSwipe(props, tile: .lightGroup),
+                         words: stateWords(props, allowed: ServerUIStateWords.lightGroupKeys))
+    }
+
+    private mutating func roomCard(_ c: Cursor, node: D.Node, chip: Bool, projected: Bool = false) throws -> D.RoomCard {
+        require(projected ? "room-tile-face" : chip ? "room-chip" : "room-card"); require("bindings")
         if !chip { require("tiles") }
-        let binding = try c.field("binding"), sourceId = try binding.s("sourceId"), props = try c.field("props")
+        let binding = try c.field("binding"), sourceId = try binding.s("sourceId")
+        let props = try projected ? c.field("props").field("roomFace") : c.field("props")
         roomRefs.append((sourceId, binding.path("sourceId"), false))
         let subtitles = try props.field("subtitleSourceIds").array().map { try $0.string() }
         for (index, id) in subtitles.enumerated() {
             roomRefs.append((id, props.path("subtitleSourceIds") + "/\(index)", false))
         }
+
         var states: Set<String> = []
         let labels = try props.field("stateLabels").array().map { item -> D.RoomStateLabel in
             let state = try item.s("state")
@@ -1548,6 +1773,19 @@ struct ServerUICompositionCompiler {
             ))
         case "tile-grid":
             require("grid")
+            if c.value["binding"] != nil {
+                let binding = try c.field("binding"), sourceId = try binding.s("sourceId")
+                require("grid-navigation-items"); require("grid-dynamic-type")
+                require("room-navigation"); require("bindings"); require("tiles")
+                roomRefs.append((sourceId, binding.path("sourceId"), true))
+                if try props.s("minimum") != D.Policy.tileDynamicType.rawValue { add(.invalidCombination, props.path("minimum")) }
+                for key in ["groups", "minimumColumns"] where props.value[key] != nil { add(.invalidCombination, props.path(key)) }
+                if try !c.field("children").array().isEmpty { add(.invalidCombination, c.path("children")) }
+                return try .roomNavigationGrid(.init(
+                    node: node, sourceId: sourceId, maxColumns: props.i("maxColumns"), spacing: space(props.field("spacing")),
+                    equalRowHeights: props.b("equalRowHeights"), shortRow: props.e("shortRow"), fold: props.e("fold")
+                ))
+            }
             if try props.s("minimum") == D.Policy.sectionWide.rawValue {
                 require("section-grid")
                 if try props.i("maxColumns") > 2 { add(.invalidCombination, props.path("maxColumns")) }
@@ -1568,6 +1806,15 @@ struct ServerUICompositionCompiler {
         switch try c.s("type") {
         case "collection":
             require("collection")
+            let template: D.Collection.Template = try props.e("template")
+            let listAppearance: D.Collection.ListAppearance?
+            if props.value["listAppearance"] != nil {
+                require("collection-list-appearance")
+                listAppearance = try props.e("listAppearance")
+                if template != .todo, template != .inventory { add(.invalidCombination, props.path("listAppearance")) }
+            } else {
+                listAppearance = nil
+            }
             let links: [D.Collection.BedroomLink] = try props.value["bedroomLinks"].map { _ in
                 require("bedroom-collection-links")
                 return try props.field("bedroomLinks").array().map {
@@ -1578,12 +1825,14 @@ struct ServerUICompositionCompiler {
                 add(.invalidCombination, props.path("bedroomLinks"))
             }
             let refreshes = try props.value["pullToRefresh"] == nil ? false : props.b("pullToRefresh")
-            providerRefs.append(.init(id: try props.s("providerId"), isCollection: true, template: props.value["template"]?.string, refreshable: false,
+            providerRefs.append(.init(id: try props.s("providerId"), isCollection: true, template: template.rawValue, refreshable: false,
                                       pointer: props.pointer))
-            return try .collection(.init(node: node, providerId: props.s("providerId"), template: props.e("template"),
+            var collection = try D.Collection(node: node, providerId: props.s("providerId"), template: template,
                 loadingText: props.s("loadingText"), emptyText: props.s("emptyText"),
                 selection: c.value["selection"].map { _ in try navigationAction(c.field("selection")) }, bedroomLinks: links,
-                pullsToRefresh: refreshes))
+                pullsToRefresh: refreshes)
+            collection.listAppearance = listAppearance
+            return .collection(collection)
         case "form":
             require("form")
             let fields = try props.field("fields").array().map {
@@ -1591,6 +1840,10 @@ struct ServerUICompositionCompiler {
             }
             if Set(fields.map(\.key)).count != fields.count { add(.duplicateID, props.path("fields")) }
             if fields.contains(where: { $0.control == .scheduleDateTime }) { require("schedule-date-fields") }
+            let selectionOnly = try props.b("selectionOnly")
+            let presentation = try props.value["presentation"].map { _ in
+                try formPresentation(props.field("presentation"), fields: fields, selectionOnly: selectionOnly)
+            }
             let success = try c.value["success"].map { _ in try action(c.field("success")) }
             if let success {
                 switch success {
@@ -1599,7 +1852,7 @@ struct ServerUICompositionCompiler {
                 }
             }
             return try .form(.init(node: node, providerId: props.s("providerId"), fields: fields,
-                                   saveLabel: props.s("saveLabel"), selectionOnly: props.b("selectionOnly"), success: success))
+                                   saveLabel: props.s("saveLabel"), selectionOnly: selectionOnly, success: success, presentation: presentation))
         case "recipe-part":
             require("recipe-part")
             return try .recipePart(.init(node: node, providerId: props.s("providerId"), part: props.e("part")))
@@ -1632,11 +1885,32 @@ struct ServerUICompositionCompiler {
             } else if !children.isEmpty || items.contains(where: { $0.stateProviderId != nil }) { add(.invalidCombination, props.pointer) }
             if Set(items.map(\.id)).count != items.count { add(.duplicateID, props.path("items")) }
             if items.isEmpty, children.isEmpty, props.value["searchProviderId"] == nil { add(.invalidCombination, props.pointer) }
-            if items.contains(where: { $0.role != nil }), props.value["searchProviderId"] == nil { add(.invalidCombination, props.pointer) }
+            if items.contains(where: { $0.role != nil }), props.value["searchProviderId"] == nil {
+                if style == .floating, items.allSatisfy({ $0.role == .create }) {
+                    require("pinned-create-actions")
+                } else {
+                    add(.invalidCombination, props.pointer)
+                }
+            }
             return try .pinnedActions(.init(node: node, searchProviderId: props.optionalString("searchProviderId"),
                                              searchPrompt: props.s("searchPrompt"), items: items, style: style, children: children))
         default: return nil
         }
+    }
+
+    private mutating func formPresentation(_ c: Cursor, fields: [D.Form.Field], selectionOnly: Bool) throws -> D.Form.Presentation {
+        require("form-presentation")
+        if case .object(let members) = c.value, members.isEmpty { add(.invalidValue, c.pointer) }
+        let initialFocus = try c.optionalString("initialFocus")
+        if let initialFocus, !fields.contains(where: { $0.key == initialFocus && $0.control == .text }) {
+            add(.invalidCombination, c.path("initialFocus"))
+        }
+        let sectionFooter = try c.optionalString("sectionFooter")
+        if let sectionFooter, sectionFooter.utf8.count > 500 { add(.limitExceeded, c.path("sectionFooter")) }
+        let submitOnReturn = c.value["submitOnReturn"] == .bool(true)
+        if submitOnReturn, initialFocus == nil || selectionOnly { add(.invalidCombination, c.path("submitOnReturn")) }
+        return try .init(initialFocus: initialFocus, sectionHeader: c.optionalString("sectionHeader"), sectionFooter: sectionFooter,
+                         subtitle: c.optionalString("subtitle"), submitOnReturn: submitOnReturn)
     }
 
     private mutating func leafComponent(_ c: Cursor, node: D.Node, props: Cursor, gridChild: Bool) throws -> D.Component {
@@ -1646,8 +1920,16 @@ struct ServerUICompositionCompiler {
             require("info-box")
             return try .infoBox(.init(node: node, message: stringValue(props.field("message")), tone: props.e("tone"),
                                       unavailableText: props.s("unavailableText")))
+        case "inline-alert":
+            if c.value["binding"]?["projection"] == .string("climate-away@1") {
+                return try projectedClimate(c, node: node, props: props, kind: .notice)
+            }
+            return try .roomDeviceControl(humidifierFaultAlert(c, node: node, props: props))
         case "status-pill":
             require("status-pill")
+            if c.value["binding"] != nil {
+                return try .roomDeviceControl(humidifierInfoPill(c, node: node, props: props))
+            }
             var rules = ServerUIRuleDecoder(scope: repeatScope)
             let tone = try rules.tone(props.field("tone").value, at: props.path("tone"))
             try absorb(rules)
@@ -1684,7 +1966,23 @@ struct ServerUICompositionCompiler {
                 }
             } else { add(.invalidReference, props.path("stateId")) }
             return try .localControl(.init(node: node, stateId: stateId, kind: kind, placeholder: props.s("placeholder")))
-        case "bound-control": return try .boundControl(boundControl(c, node: node, props: props))
+        case "bound-control":
+            if c.value["binding"]?["projection"] == .string("climate-toggle@1") {
+                return try projectedClimate(c, node: node, props: props, kind: .toggle)
+            }
+            if c.value["binding"]?["projection"] == .string("climate-menus@1") {
+                return try projectedClimate(c, node: node, props: props, kind: .hub)
+            }
+            if c.value["binding"]?["projection"] == .string("humidifier-choice@1") {
+                return try .roomDeviceControl(boundHumidifierChoice(c, node: node, props: props))
+            }
+            if c.value["binding"]?["projection"] == .string("humidifier-timer@1") {
+                return try .roomDeviceControl(boundHumidifierTimer(c, node: node, props: props))
+            }
+            if c.value["binding"] != nil {
+                return try .roomDeviceControl(boundHumidifierBoolean(c, node: node).roomDeviceControl)
+            }
+            return try .boundControl(boundControl(c, node: node, props: props))
         case "primary-button":
             require("primary-button")
             let intent = try action(c.field("action"))
@@ -1693,8 +1991,17 @@ struct ServerUICompositionCompiler {
                                       action: intent))
         case "row-collection":
             require("row-collection")
+            let provider = try props.s("providerId")
+            let projection: D.RowCollection.Projection? = try props.value["projection"].map { _ in try props.e("projection") }
+            if projection == .humidifierActivities {
+                require("row-humidifier-activities")
+                humidifierActivityRefs.append((provider, props.path("providerId")))
+                for field in ["rowAction", "refreshable"] where props.value[field] != nil {
+                    add(.invalidCombination, props.path(field))
+                }
+            }
             let parts = try listParts(props)
-            return try .rowCollection(.init(node: node, providerId: props.s("providerId"),
+            return try .rowCollection(.init(node: node, providerId: provider, projection: projection,
                                              loadingText: props.s("loadingText"), emptyText: props.s("emptyText"),
                                              unavailableText: props.s("unavailableText"), errorText: props.s("errorText"),
                                              staleText: props.s("staleText"), rowAction: parts.rowAction,
@@ -1750,8 +2057,25 @@ struct ServerUICompositionCompiler {
             if [.link, .roomTile].contains(configuration.kind) != (intent != nil) { add(.invalidCombination, c.path("action")) }
             if configuration.kind == .roomTile { require("tiles") }
             let control = ServerUIClimateControl(node: node, props: configuration, action: intent)
-            climateRefs.append((control, props.pointer))
+            climateRefs.append((control, props.pointer, props.path("sourceId"), nil))
             return .climate(control)
+        case "dial-control":
+            if c.value["binding"] != nil {
+                let binding = try c.field("binding")
+                switch try binding.s("projection") {
+                case "humidifier-number@1":
+                    return .dialHumidifierNumber(try dialHumidifierNumber(c, node: node))
+                case "bed-side-target@1":
+                    return .dialBedSideTarget(try dialBedSideTarget(c, node: node, props: props))
+                default:
+                    throw Issue(.unknownVariant, binding.path("projection"))
+                }
+            }
+            let control = try dialControl(c, node: node, props: props)
+            if let command = control.temperatureCommand {
+                dialTemperatureRefs.append((command.sourceId, props.path("temperatureCommand") + "/sourceId"))
+            }
+            return .dialControl(control)
         case "room-card": return try .roomCard(roomCard(c, node: node, chip: false))
         case "room-chip": return try .roomChip(roomCard(c, node: node, chip: true))
         case "room-navigation-grid":
@@ -1905,23 +2229,21 @@ struct ServerUICompositionCompiler {
                                              fallbackName: props.s("fallbackName"), loadingText: props.s("loadingText"),
                                              unavailableText: props.s("unavailableText")))
         case "camera-tile":
-            require("camera-tile"); require("bindings")
-            let source = try props.s("sourceId")
-            cameraRefs.append((source, props.path("sourceId"), false))
-            let intent = try action(c.field("action"))
-            guard case .present(let modalID, _, _) = intent else { throw Issue(.invalidCombination, c.path("action") + "/type") }
-            cameraPresentations.append((source, modalID, c.path("action") + "/modalId"))
-            return try .cameraTile(.init(node: node, sourceId: source, openHint: props.s("openHint"), action: intent))
-        case "camera-video":
-            require("camera-video"); require("bindings")
-            let source = try props.s("sourceId")
-            cameraRefs.append((source, props.path("sourceId"), false))
-            return .cameraVideo(.init(node: node, sourceId: source))
-        case "camera-controls", "camera-viewer":
-            let viewer = try c.s("type") == "camera-viewer"
-            require(viewer ? "camera-viewer" : "camera-controls"); require("bindings")
-            if viewer { require("camera-video"); require("camera-controls") }
-            let source = try props.s("sourceId")
+            require("camera-tile")
+            return try .cameraTile(cameraTile(c, node: node, binding: props, props: props))
+        case "camera-video", "camera-controls", "camera-viewer", "video":
+            let type = try c.s("type")
+            let binding = try type == "video" ? c.field("binding") : props
+            let source = try binding.s("sourceId")
+            require("bindings")
+            if type == "video" { require("video-camera-source") }
+            if type == "camera-viewer" { require("camera-viewer") }
+            if type != "camera-controls" { require("camera-video") }
+            if type == "camera-video" || (type == "video" && props.value["controls"] == nil) {
+                cameraRefs.append((source, binding.path("sourceId"), false))
+                return .cameraVideo(.init(node: node, sourceId: source))
+            }
+            require("camera-controls")
             var seen: Set<D.CameraIntent> = []
             let controls = try props.field("controls").array().map { control -> D.CameraControl in
                 let intent: D.CameraIntent = try control.e("intent")
@@ -1931,9 +2253,9 @@ struct ServerUICompositionCompiler {
                                  icon: symbol(control.field("icon")), activeIcon: symbol(control.field("activeIcon")),
                                  failureIcon: symbol(control.field("failureIcon")), tint: control.e("tint"))
             }
-            cameraRefs.append((source, props.path("sourceId"), seen.contains(.record)))
+            cameraRefs.append((source, binding.path("sourceId"), seen.contains(.record)))
             let value = D.CameraControls(node: node, sourceId: source, controls: controls)
-            return viewer ? .cameraViewer(value) : .cameraControls(value)
+            return type == "camera-controls" ? .cameraControls(value) : .cameraViewer(value)
         case "notification-permission-banner":
             require("bootstrap-notifications")
             return try .notificationBanner(.init(node: node, message: props.s("message"),
@@ -2019,25 +2341,64 @@ struct ServerUICompositionCompiler {
                 roomVisibility: roomVisibility(props, key: "roomVisibility"), titleProviderId: props.optionalString("titleProviderId")
             ))
         case "state-tile":
-            require("tiles"); require("state-style")
-            let decoded = ServerUIStateStyles.decodeBinding(try c.field("binding").value, at: c.path("binding"), library: stateLibrary)
-            issues.append(contentsOf: decoded.issues)
-            var tile = try D.StateTile(node: node, icon: symbol(c.field("icon")), binding: decoded.binding)
+            require("tiles")
+            let binding = try c.field("binding")
+            let face: D.StateTile.Binding
+            switch binding.value["projection"]?.string {
+            case "camera-preview@1":
+                require("camera-tile-face")
+                return try .cameraTile(cameraTile(c, node: node, binding: binding, props: props))
+            case "room-state@1":
+                return try .roomCard(roomCard(c, node: node, chip: false, projected: true))
+            case "light-level@1":
+                return try .homeLightTile(homeLightTile(node, binding: binding, props: props, projected: true))
+            case "status-overview@1":
+                require("overview-tile-face")
+                let overview = try props.field("overviewFace")
+                return try .roomOverviewTile(overviewTile(node, binding: binding, props: overview, actionOwner: overview, wordsOwner: props))
+            case "wake-tile-face@1":
+                require("bindings"); require("wake-tile-face")
+                let sourceId = try binding.s("sourceId")
+                bedroomRefs.append((sourceId, [.wake], binding.path("sourceId")))
+                let feedback = try props.field("providerFeedback")
+                face = try .wakeFace(sourceId: sourceId, feedback: .init(label: feedback.s("label"),
+                                                                       unavailableText: feedback.s("unavailableText")))
+            case "tile-face@1":
+                require("bindings"); require("bedside-tile-face")
+                let sourceId = try binding.s("sourceId")
+                bedroomRefs.append((sourceId, [.bed], binding.path("sourceId")))
+                face = .bedSideFace(sourceId: sourceId)
+            case nil:
+                require("state-style")
+                let decoded = ServerUIStateStyles.decodeBinding(binding.value, at: binding.pointer, library: stateLibrary)
+                issues.append(contentsOf: decoded.issues)
+                face = .stateStyle(decoded.binding)
+            default: throw Issue(.unknownVariant, binding.path("projection"))
+            }
+            var tile = try D.StateTile(node: node, icon: symbol(c.field("icon")), binding: face)
             try tileParts(c, props: props, into: &tile)
             tile.ink = tileInk(c)
             if tile.ink.isDeclared { require("tile-ink") }
             tile.swipe = try tileSwipe(props, tile: .state)
             return .stateTile(tile)
         case "action-tile":
-            require("tiles"); require("bindings"); require("power-toggle")
+            require("tiles"); require("bindings")
+            let binding = try c.field("binding"), sourceId = try binding.s("sourceId")
+            if try binding.s("projection") == "app-launch@1" {
+                require("app-launch-tile"); require("media-remote")
+                remoteRefs.append((sourceId, binding.path("sourceId")))
+                let control = try remoteApp(props.field("appFace"), icon: c.field("icon"))
+                let feedback = try c.field("feedback")
+                return try .remote(.init(node: node, sourceId: sourceId, control: control,
+                                          feedback: .init(loadingText: feedback.s("loadingText"), errorText: feedback.s("errorText"))))
+            }
+            require("power-toggle")
             let labels = try props.value["powerLabels"].map { _ in
                 let labels = try props.field("powerLabels")
                 return try D.PowerLabels(on: labels.s("on"), off: labels.s("off"))
             }
             if labels != nil || props.value["family"] == .string("occupancy") { require("power-labels") }
-            let binding = try c.field("binding")
-            let sourceId = try binding.s("sourceId")
-            powerRefs.append((sourceId, binding.path("sourceId"), .bindingType))
+            powerRefs.append((sourceId, binding.path("sourceId"), .bindingType, false))
             let intent = try action(c.field("action"))
             guard case .domain(let power) = intent else { throw Issue(.invalidCombination, c.path("action") + "/type") }
             if power.sourceId != sourceId { add(.invalidCombination, c.path("action") + "/sourceId") }
@@ -2092,14 +2453,7 @@ struct ServerUICompositionCompiler {
         bedroomRefs.append((sourceId, question?.messageFormat == .wakeAlarm ? [.wakeDraft] : kind.providers,
                             props.path("sourceId")))
         if let question, question.confirmLabel == question.cancelLabel { add(.invalidCombination, props.path("confirmation")) }
-        let scope = try props.value["scope"].map { _ in
-            let s = try props.field("scope")
-            return try ServerUIBedroomControl.Scope(title: s.s("title"), message: s.s("message"),
-                tonightLabel: s.s("tonightLabel"), allNightsLabel: s.s("allNightsLabel"), cancelLabel: s.s("cancelLabel"))
-        }
-        if let scope, Set([scope.tonightLabel, scope.allNightsLabel, scope.cancelLabel]).count != 3 {
-            add(.invalidCombination, props.path("scope"))
-        }
+        let scope = try props.value["scope"].map { _ in try bedScope(props.field("scope")) }
         return try .init(node: node, sourceId: sourceId, kind: kind, label: props.s("label"),
             unavailableText: props.s("unavailableText"), activeLabel: props.optionalString("activeLabel"),
             inactiveLabel: props.optionalString("inactiveLabel"), countdownSuffix: props.optionalString("countdownSuffix"),
@@ -2112,6 +2466,35 @@ struct ServerUICompositionCompiler {
                 let episode = try props.field("episode")
                 return try .init(heading: episode.s("heading"), detail: episode.s("detail"), pendingLabel: episode.s("pendingLabel"))
             }, showsHeading: props.value["showsHeading"]?.bool ?? false)
+    }
+
+    /// Reads and validates the one closed Tonight/All Nights question shared by legacy and projected dials.
+    mutating func bedScope(_ c: Cursor) throws -> ServerUIBedroomControl.Scope {
+        let scope = try ServerUIBedroomControl.Scope(
+            title: c.s("title"), message: c.s("message"),
+            tonightLabel: c.s("tonightLabel"), allNightsLabel: c.s("allNightsLabel"),
+            cancelLabel: c.s("cancelLabel"),
+            messageFormat: c.value["messageFormat"].map { _ in try c.e("messageFormat") })
+        if scope.messageFormat != nil {
+            require("bed-scope-context")
+            let remaining = ServerUIBedroomControl.Scope.messageTokens.reduce(scope.message) {
+                $0.replacingOccurrences(of: $1, with: "")
+            }
+            if ServerUIBedroomControl.Scope.messageTokens.contains(where: { !scope.message.contains($0) })
+                || remaining.contains("{") || remaining.contains("}") {
+                add(.invalidCombination, c.path("message"))
+            }
+        }
+        if Set([scope.tonightLabel, scope.allNightsLabel, scope.cancelLabel]).count != 3 {
+            add(.invalidCombination, c.pointer)
+        }
+        return scope
+    }
+
+    /// Adds a typed provider reference from a compiler extension kept in a separate file.
+    mutating func addBedroomReference(_ sourceId: String,
+                                      provider: ServerUIBedroomControl.ProviderKind, at pointer: String) {
+        bedroomRefs.append((sourceId, [provider], pointer))
     }
 
     private mutating func alarmAppearance(_ c: Cursor) throws -> D.AlarmAppearance {
@@ -2180,6 +2563,21 @@ struct ServerUICompositionCompiler {
         return keys
     }
 
+    private mutating func cameraTile(_ c: Cursor, node: D.Node, binding: Cursor, props: Cursor) throws -> D.CameraTile {
+        require("bindings")
+        let source = try binding.s("sourceId")
+        cameraRefs.append((source, binding.path("sourceId"), false))
+        let intent = try action(c.field("action"))
+        guard case .present(let modalID, _, _) = intent else { throw Issue(.invalidCombination, c.path("action") + "/type") }
+        cameraPresentations.append((source, modalID, c.path("action") + "/modalId"))
+        return try .init(node: node, sourceId: source, openHint: props.s("openHint"), action: intent)
+    }
+
+    private mutating func remoteApp(_ c: Cursor, icon: Cursor) throws -> D.RemoteControl {
+        try .app(key: c.s("key"), icon: symbol(icon), artwork: c.e("artwork"),
+                 whiteBackground: c.b("whiteBackground"), activeText: c.s("activeText"))
+    }
+
     private mutating func remoteControl(_ c: Cursor) throws -> D.RemoteControl {
         switch try c.s("kind") {
         case "keys":
@@ -2192,8 +2590,7 @@ struct ServerUICompositionCompiler {
             return try .keyboard(.init(label: c.s("label"), placeholder: c.s("placeholder"),
                                        sendLabel: c.s("sendLabel"), cancelLabel: c.s("cancelLabel"), errorText: c.s("errorText")))
         case "app":
-            return try .app(key: c.s("key"), icon: symbol(c.field("icon")), artwork: c.e("artwork"),
-                            whiteBackground: c.b("whiteBackground"), activeText: c.s("activeText"))
+            return try remoteApp(c, icon: c.field("icon"))
         case "device":
             return try .device(key: c.s("key"), icon: symbol(c.field("icon")), states: remoteOptions(c.field("states")),
                                fallbackText: c.s("fallbackText"), unavailableText: c.s("unavailableText"))
@@ -2264,14 +2661,26 @@ struct ServerUICompositionCompiler {
         for (id, pointer) in tabRefs where catalogs["tab"]?[id] == nil { add(.invalidReference, pointer) }
         // Duplicate IDs are diagnosed before using the first definition as a lookup.
         let sources = Dictionary(document.dataSources.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for (control, pointer) in climateRefs {
-            guard let source = sources[control.props.sourceId] else { add(.invalidReference, pointer + "/sourceId"); continue }
-            guard case .climate(_, let configuration) = source else { add(.bindingType, pointer + "/sourceId"); continue }
-            issues += ServerUIClimateValidation.control(control, source: configuration, at: pointer)
+        for (control, propsAt, sourceAt, menusAt) in climateRefs {
+            guard let source = sources[control.props.sourceId] else { add(.invalidReference, sourceAt); continue }
+            guard case .climate(_, let configuration) = source else { add(.bindingType, sourceAt); continue }
+            issues += ServerUIClimateValidation.control(control, source: configuration, at: propsAt, sourceAt: sourceAt, menusAt: menusAt)
         }
-        for (id, pointer, code) in powerRefs {
+        for (id, pointer) in dialTemperatureRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
-            if case .powerToggle = source {} else { add(code, pointer) }
+            guard case .climate(_, let configuration) = source, configuration.entityId.hasPrefix("climate.") else {
+                add(.bindingType, pointer)
+                continue
+            }
+        }
+        for (id, pointer, code, bedSideDisc) in powerRefs {
+            guard let source = sources[id] else { add(.invalidReference, pointer); continue }
+            if bedSideDisc {
+                if case .bedroom(_, _, .bed) = source {} else { add(code, pointer) }
+            } else if case .powerToggle = source {
+            } else {
+                add(code, pointer)
+            }
         }
         for (id, pointer) in alarmRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
@@ -2325,6 +2734,10 @@ struct ServerUICompositionCompiler {
                !config.details.contains(where: { $0.entityId == control.detailEntityId }) {
                 add(.invalidReference, pointer + "/props/detailEntityId")
             }
+        }
+        for (id, pointer) in humidifierActivityRefs {
+            guard let source = sources[id] else { add(.invalidReference, pointer); continue }
+            if case .roomDevice(_, .humidifier) = source {} else { add(.bindingType, pointer) }
         }
         for (id, pointer) in titleSourceRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
@@ -2432,7 +2845,7 @@ struct ServerUICompositionCompiler {
                 switch ServerUIModelReads.check(source, path: ref.path, kind: ref.kind) {
                 case .notReadable?: add(.bindingType, sourcePointer)
                 case .issue(let code, let suffix)?: add(code, ref.pointer + suffix)
-                case .needs(let capability)?: require(capability)
+                case .needs(let capability)?: requireRead(capability, sourceID: ref.sourceId, at: ref.pointer, path: ref.path)
                 case nil: break
                 }
                 continue
@@ -2469,13 +2882,6 @@ struct ServerUICompositionCompiler {
                 } else if fields[read.path[0]] != read.kind {
                     add(.bindingType, pointer + "/as")
                 }
-            case .climate(_, let configuration):
-                let fields: [String: D.ScalarKind] = configuration.tracking == nil ? ["phase": .string] : [
-                    "phase": .string, "selectedCount": .number, "criticalCount": .number, "occupiedOnlyCount": .number,
-                    "totalRooms": .number, "selectedEnabled": .boolean, "criticalEnabled": .boolean
-                ]
-                if read.path.count != 1 || fields[read.path[0]] == nil { add(.invalidReference, pointer + "/from/path") }
-                else if fields[read.path[0]] != read.kind { add(.bindingType, pointer + "/as") }
             case .roomNavigation, .deviceProvider:
                 add(.invalidReference, pointer + "/from/path")
             case .roomDevice:
@@ -2510,13 +2916,13 @@ struct ServerUICompositionCompiler {
                 } else if read.kind != .string {
                     add(.bindingType, pointer + "/as")
                 }
-            case .homeStatus, .appState, .pipeline:
+            case .climate, .homeStatus, .homeWeather, .appState, .pipeline:
                 switch ServerUIModelReads.check(source, path: read.path, kind: read.kind) {
                 case .issue(let code, let suffix)?: add(code, pointer + suffix)
-                case .needs(let capability)?: require(capability)
+                case .needs(let capability)?: requireRead(capability, sourceID: read.sourceId, at: pointer, path: read.path)
                 default: break
                 }
-            case .homeWeather, .homeLight:
+            case .homeLight:
                 add(.invalidReference, pointer + "/from/path")
             case .mediaRemote:
                 // Domain projections are typed atoms, not a second generic state/command DSL.
@@ -2538,6 +2944,23 @@ struct ServerUICompositionCompiler {
             add(.invalidReference, "/document/assets/\(index)")
         }
     }
+    /// A forecast needs a surface lifetime. A saved component is inert until its expansion belongs to one.
+    private mutating func requireRead(_ capability: String, sourceID: String, at pointer: String, path: [String] = []) {
+        require(capability)
+        guard ServerUIModelReads.readsForecast(capability, path: path) else { return }
+        let segments = pointer.split(separator: "/", maxSplits: 4)
+        guard segments.count >= 2, segments[0] == "document" else {
+            add(.invalidCombination, pointer)
+            return
+        }
+        if segments[1] == "componentLibrary" { return }
+        guard segments.count >= 3, let id = forecastSurfaceIDs["\(segments[1])/\(segments[2])"] else {
+            add(.invalidCombination, pointer)
+            return
+        }
+        forecastSourcesBySurface[id, default: []].insert(sourceID)
+    }
+
     private mutating func validateSourceCycles() {
         let edges = Dictionary(grouping: dependencies, by: { $0.0 })
         func reaches(_ start: String, _ destination: String) -> Bool {
@@ -2658,6 +3081,9 @@ struct ServerUICompositionCompiler {
     // MARK: - Diagnostics and publication metadata
 
     mutating func require(_ name: String) { requirements.insert("sh.\(name)@1") }
+    mutating func addDeviceReference(_ control: ServerUIRoomDeviceControl, at pointer: String) {
+        deviceRefs.append((control, pointer))
+    }
     mutating func add(_ code: Issue.Code, _ pointer: String) { issues.append(Issue(code, pointer)) }
     mutating func register(_ id: String, catalog: String, at pointer: String) {
         if let previous = catalogs[catalog]?[id] {

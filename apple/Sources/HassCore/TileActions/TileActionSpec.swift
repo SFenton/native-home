@@ -28,6 +28,12 @@ public struct TileActionSpec: Identifiable, Equatable, Sendable {
         case tracked
     }
 
+    /// A controller-owned action route when there is deliberately no Home Assistant service call in the spec.
+    public enum Route: Equatable, Sendable {
+        /// A bed side asks its canonical controller to turn one side, or the Solo Trip whole bed, on or off.
+        case bedSidePower(on: Bool)
+    }
+
     /// A question asked before the action runs (owner, 2026-10-27: a disc keeps today's confirmation where one exists). The tile
     /// presents it for a disc tap *and* for a body tap that runs this action, and sends the call only on confirm.
     public struct Confirmation: Equatable, Sendable {
@@ -99,8 +105,10 @@ public struct TileActionSpec: Identifiable, Equatable, Sendable {
     public var phase: Phase
     /// How the action answers a tap.
     public var feedback: Feedback
-    /// The service call; `nil` only for a custom action (opens something, or a slider).
+    /// The service call; `nil` for a custom action (opens something or a slider) or a typed controller-owned ``route``.
     public var call: ServiceCall?
+    /// The typed domain route that owns the effect when ``call`` is nil.
+    public var route: Route?
     /// Values shown until Home Assistant confirms (empty for ``Feedback/momentary`` and ``Feedback/tracked``).
     public var optimistic: [OptimisticIntent]
     /// The disc takes the error shape (a jammed lock's `lock.trianglebadge.exclamationmark`).
@@ -122,7 +130,7 @@ public struct TileActionSpec: Identifiable, Equatable, Sendable {
     public init(id: String, verb: String, symbol: String, isOn: Bool? = nil, phase: Phase = .ready,
                 feedback: Feedback, call: ServiceCall? = nil, optimistic: [OptimisticIntent] = [],
                 isError: Bool = false, isEmphasized: Bool = false, label: String? = nil, confirmation: Confirmation? = nil,
-                selection: Selection? = nil, tracking: [OptimisticIntent] = []) {
+                selection: Selection? = nil, tracking: [OptimisticIntent] = [], route: Route? = nil) {
         self.id = id
         self.verb = verb
         self.symbol = symbol
@@ -137,6 +145,7 @@ public struct TileActionSpec: Identifiable, Equatable, Sendable {
         self.confirmation = confirmation
         self.selection = selection
         self.tracking = tracking
+        self.route = route
     }
 
     /// A copy that asks `confirmation` before it runs.

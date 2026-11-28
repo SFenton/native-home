@@ -59,6 +59,79 @@ import Testing
         return configuration
     }
 
+    @Test func navigationItemsGridKeepsTheRoomSourceAndDefaultLayout() throws {
+        let legacy = try fixture()
+        let path = "/document/pages/0/components/2"
+        var projected = try changing(legacy, path: path + "/type", to: "tile-grid")
+        projected = try changing(projected, path: path + "/binding/projection", to: "navigation-items@1")
+        projected = try changing(projected, path: path + "/children", to: .array([]))
+        projected = try changing(projected, path: path + "/props", to: .object([
+            "minimum": "tile-dynamic-type@1", "maxColumns": .number(4), "spacing": .object(["type": "token", "name": "m"]),
+            "equalRowHeights": .bool(true), "shortRow": "share", "fold": "container",
+        ]))
+        let wanted = try #require(legacy["capabilities"]?.array).compactMap(\.string)
+        projected = try changing(projected, path: "/capabilities", to: .array(
+            (wanted + ["sh.grid-dynamic-type@1", "sh.grid-navigation-items@1"]).sorted().map(JSONValue.string)
+        ))
+        #expect(try decode(projected).document == decode(legacy).document)
+        let invalid = try changing(projected, path: path + "/binding/sourceId", to: "source-room-power")
+        do {
+            _ = try decode(invalid)
+            Issue.record("A Power source cannot supply navigation items.")
+        } catch let error as ServerUICompositionError {
+            #expect(error.code == .bindingType)
+            #expect(error.pointer == path + "/binding/sourceId")
+        }
+        let child = try #require(legacy["document"]?["pages"]?.array?[0]["components"]?.array?[0])
+        let mixed = try changing(projected, path: path + "/children", to: .array([child]))
+        do {
+            _ = try decode(mixed)
+            Issue.record("A navigation collection must not be mixed with manual tiles.")
+        } catch let error as ServerUICompositionError {
+            #expect(error.code == .invalidCombination)
+            #expect(error.pointer == path + "/children")
+        }
+    }
+
+    @Test func genericRoomTileCompilesToTheSameBodyAndIndependentPowerAction() throws {
+        let legacy = try fixture()
+        let path = "/document/pages/0/components/1/children/0"
+        let children = try #require(legacy["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array)
+        guard case .object(var card) = children[0] else { throw FixtureError() }
+        card["type"] = "state-tile"
+        card["props"] = .object(["roomFace": try #require(card["props"])])
+        var projected = try changing(legacy, path: path, to: .object(card))
+        let capabilities = try #require(legacy["capabilities"]?.array).compactMap(\.string)
+        projected = try changing(projected, path: "/capabilities", to: .array(
+            (capabilities.filter { $0 != "sh.room-card@1" } + ["sh.room-tile-face@1"]).sorted().map(JSONValue.string)
+        ))
+        let compiled = try decode(projected)
+        #expect(compiled.document == (try decode(legacy)).document)
+        #expect(!compiled.capabilities.contains("sh.room-card@1"))
+        let invalid = try changing(projected, path: path + "/binding/sourceId", to: "source-room-power")
+        do {
+            _ = try decode(invalid)
+            Issue.record("The Power source must not supply the room face.")
+        } catch let error as ServerUICompositionError {
+            #expect(error.code == .bindingType)
+            #expect(error.pointer == path + "/binding/sourceId")
+        }
+    }
+
+    @Test func roomFaceCorpusClosesTheShapeAroundTheSharedProjection() throws {
+        let payload = try json("ContractCorpus/reject/pending-room-tile-face.json")
+        let path = "/document/pages/0/components/0"
+        let publication = try decode(payload)
+        guard case .roomCard(let tile) = publication.document.pages[0].surface.components[0] else { throw FixtureError() }
+        #expect(tile.sourceId == "state")
+        #expect(tile.power?.sourceId == "power")
+        for (field, value) in [("/props/discs", JSONValue.array([])), ("/binding/styleId", "other-style"),
+                               ("/props/roomFace/power/type", "call-service")] {
+            let invalid = try changing(payload, path: path + field, to: value)
+            #expect(throws: ServerUICompositionError.self) { try decode(invalid) }
+        }
+    }
+
     @Test func closedRoomPlanPreservesAuthoredCompositionAndExactCapabilities() throws {
         let publication = try decode(fixture())
         #expect(publication.capabilities.contains("sh.room-visibility@1"))

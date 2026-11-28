@@ -54,12 +54,13 @@ final class ServerUIStyleHostedTests: XCTestCase {
 
     /// Opens `file` at `width`.
     private func show(_ file: String, folder: String = "accept", width: CGFloat, entities: [EntityState] = [], dark: Bool = false,
-                      edit: ([JSONValue]) -> [JSONValue] = { $0 }, adding: [String] = [], removing: [String] = []) throws -> Shown {
+                      edit: ([JSONValue]) -> [JSONValue] = { $0 }, adding: [String] = [], removing: [String] = [],
+                      collections: [String: ServerUIRowCollection] = [:]) throws -> Shown {
         let store = EntityStore()
         store.replaceAll(entities)
         let caller = HostedCaller()
         let host = try UKServerUIRenderer(publication: publication(file, folder: folder, edit: edit, adding: adding, removing: removing), context: UKContext(store: store, caller: caller),
-                                          backdrop: ServerUIRendererFixture.backdrop())
+                                          backdrop: ServerUIRendererFixture.backdrop(), collections: collections)
         let window = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: width, height: 1180)))
         window.overrideUserInterfaceStyle = dark ? .dark : .light
         HostedPage.wait(0.1)
@@ -129,6 +130,38 @@ final class ServerUIStyleHostedTests: XCTestCase {
         }
     }
 
+    /// A section with a nested grid keeps its actual width and readable child at Large and AX5.
+    func testVerticalStackMeasuresASectionWithAGridAtItsAvailableWidth() throws {
+        for width in Self.widths {
+            let shown = try show("grammar-visible-when-in-grid-and-plain-section", width: width, edit: { components in
+                guard let grid = components.first, case .object(var section)? = components.last,
+                      case .object(var gridValue) = grid, case .object(var text)? = grid["children"]?.array?.first,
+                      let sectionChildren = section["children"]?.array else { return components }
+                text.removeValue(forKey: "visibleWhen")
+                gridValue["children"] = .array([.object(text)])
+                section["children"] = .array([.object(gridValue)] + sectionChildren)
+                return [.object([
+                    "id": .string("stack"), "title": .string("Stack"), "type": .string("stack"),
+                    "layout": .object(["span": .number(1)]),
+                    "props": .object(["axis": .string("vertical"), "spacing": .object(["type": .string("points"), "value": .number(20)])]),
+                    "children": .array([.object(section)])
+                ])]
+            }, adding: ["sh.stack@1", "sh.text-style@1"])
+            defer { shown.window.isHidden = true }
+            let stack = try node(UKStackView.self, "stack", in: shown)
+            let section = try node(UKServerUISection.self, "s", in: shown)
+            let reading = try node(UKServerUIText.self, "g1", in: shown)
+            for accessible in [false, true] {
+                if accessible { enlarge(shown) }
+                XCTAssertGreaterThanOrEqual(stack.bounds.width, 44)
+                XCTAssertEqual(section.frame.width, stack.bounds.width, accuracy: 1)
+                XCTAssertGreaterThanOrEqual(reading.bounds.width, 44)
+                XCTAssertGreaterThan(reading.bounds.height, 0)
+                XCTAssertEqual(reading.accessibilityLabel, "Timer")
+            }
+        }
+    }
+
     /// A stack with an action is one 44 pt button named by its label and hint, and activating it presents its sheet.
     func testAStackWithAnActionIsOneNamedButtonThatPresentsItsSheet() throws {
         for width in Self.widths {
@@ -143,6 +176,58 @@ final class ServerUIStyleHostedTests: XCTestCase {
             stack.sendActions(for: .touchUpInside)
             XCTAssertTrue(HostedPage.until { shown.host.modal != nil }, "the sheet opens (width \(width))")
         }
+    }
+
+    /// One button overlays a passive header without taking the reading, pager or child button out of traversal.
+    func testBackgroundStackKeepsChildControlsAndAccessibilityIndependent() throws {
+        let collection = ServerUIRowCollection()
+        try collection.apply(records: ServerUIRepeatFixture.records(24), phase: .ready)
+        let shown = try show("pending-stack-background-action-independent-children", folder: "reject",
+                             width: HostedPage.inScene(CGSize(width: 1024, height: 1180)).width, collections: ["series": collection])
+        defer { shown.window.isHidden = true }
+        let stack = try node(UKStackView.self, "s", in: shown)
+        let header = try node(UKServerUIText.self, "a", in: shown)
+        let today = try node(UKServerUIText.self, "b", in: shown)
+        let pager = try node(UKRepeatView.self, "items", in: shown)
+        let refresh = try XCTUnwrap(all(UKPrimaryButton.self, in: stack).first { $0.accessibilityLabel == "Refresh reading" })
+        let scroll = try XCTUnwrap(all(UIScrollView.self, in: pager).first)
+        let indicator = try XCTUnwrap(all(UKPageIndicator.self, in: pager).first)
+        let button = try XCTUnwrap(stack.accessibilityElements?.first as? UIAccessibilityElement)
+        let original = stack.onActivate
+        var opens = 0
+        for accessible in [false, true] {
+            if accessible { enlarge(shown) }
+            stack.onActivate = { opens += 1 }
+            XCTAssertFalse(stack.isAccessibilityElement)
+            XCTAssertEqual(stack.accessibilityElements?.compactMap { $0 as? UIAccessibilityElement }.count, 1)
+            XCTAssertEqual(button.accessibilityLabel, "Open forecast")
+            XCTAssertTrue(button.accessibilityTraits.contains(.button))
+            XCTAssertTrue(button.accessibilityFrameInContainerSpace.contains(header.frame))
+            XCTAssertGreaterThanOrEqual(button.accessibilityFrameInContainerSpace.height, HassTokens.minTarget)
+            XCTAssertTrue(stack.accessibilityElements?.contains { ($0 as? UIView) === today } == true)
+            XCTAssertEqual(today.accessibilityLabel, "Today")
+            XCTAssertTrue(indicator.accessibilityTraits.contains(.adjustable))
+
+            func hit(_ view: UIView) -> UIView? {
+                stack.hitTest(view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: stack), with: nil)
+            }
+            let before = opens
+            for part in [header, today] {
+                XCTAssertTrue(hit(part) === stack)
+                (hit(part) as? UIControl)?.sendActions(for: .touchUpInside)
+            }
+            XCTAssertTrue(button.accessibilityActivate())
+            XCTAssertEqual(opens, before + 3)
+            XCTAssertTrue(hit(refresh) === refresh || hit(refresh)?.isDescendant(of: refresh) == true)
+            XCTAssertTrue(hit(scroll) === scroll || hit(scroll)?.isDescendant(of: scroll) == true)
+            indicator.accessibilityIncrement()
+            XCTAssertEqual(opens, before + 3)
+        }
+        refresh.sendActions(for: .touchUpInside)
+        XCTAssertTrue(HostedPage.until { shown.caller.calls == ["light.turn_on"] })
+        stack.onActivate = original
+        XCTAssertTrue(button.accessibilityActivate())
+        XCTAssertTrue(HostedPage.until { shown.host.modal != nil })
     }
 
     /// A group names itself and its value; `children` leaves the children; `hidden` removes them; a header role is a heading.
@@ -234,6 +319,46 @@ final class ServerUIStyleHostedTests: XCTestCase {
                 XCTAssertLessThan(ticker.bounds.height, text.drawnFont.lineHeight * 1.6, "one line, never wrapped")
             }
         }
+    }
+
+    /// The editable header can use the same motion and multiline fallback as the legacy weather condition.
+    func testAdaptiveTickerMatchesTheLegacyConditionWithoutReplacingTheText() throws {
+        UKMotion.reduceMotionOverride = false
+        let width = HostedPage.inScene(CGSize(width: 390, height: 844)).width
+        let shown = try show("pending-text-ticker-wrap-in-header", folder: "reject", width: width)
+        let text = try node(UKServerUIText.self, "condition", in: shown)
+        let sentence = try XCTUnwrap(text.accessibilityLabel)
+        let legacy = UKTickerLabel(sentence, textStyle: .headline)
+        legacy.isHidden = true
+        shown.window.addSubview(legacy)
+        let ticker = try XCTUnwrap(text.ticker)
+
+        func assertMatches(_ scenario: String, wraps: Bool, file: StaticString = #filePath, line: UInt = #line) {
+            let fitted = legacy.sizeThatFits(CGSize(width: text.bounds.width, height: 0)).height
+            XCTAssertGreaterThan(text.bounds.width, 44, scenario, file: file, line: line)
+            XCTAssertEqual(text.bounds.height, fitted, accuracy: 0.5, scenario, file: file, line: line)
+            XCTAssertEqual(text.accessibilityLabel, sentence, file: file, line: line)
+            XCTAssertTrue(text.isAccessibilityElement && !ticker.isAccessibilityElement, file: file, line: line)
+            XCTAssertEqual(text.bounds.height > ceil(text.drawnFont.lineHeight) + 1, wraps, scenario, file: file, line: line)
+            XCTAssertTrue(text.ticker === ticker, file: file, line: line)
+        }
+
+        HostedPage.layoutTracked()
+        assertMatches("Large, motion allowed", wraps: false)
+        UKMotion.reduceMotionOverride = true
+        NotificationCenter.default.post(name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
+        HostedPage.wait(0.1)
+        HostedPage.layoutTracked()
+        assertMatches("Large, Reduce Motion changed in place", wraps: true)
+        UKMotion.reduceMotionOverride = false
+        NotificationCenter.default.post(name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
+        HostedPage.wait(0.1)
+        HostedPage.layoutTracked()
+        assertMatches("Large, motion restored", wraps: false)
+
+        enlarge(shown)
+        legacy.wraps = true
+        assertMatches("AX5, motion allowed", wraps: true)
     }
 
     // MARK: Symbols

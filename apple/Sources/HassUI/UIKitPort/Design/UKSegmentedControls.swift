@@ -17,7 +17,7 @@ import UIKit
 /// XCUITest finds it by `identifier` and each option as a button named by its title.
 public final class UKSegmentedChoice<Option: Hashable>: UIView {
     public var options: [Option] { didSet { rebuild() } }
-    public var selection: Option? { didSet { showSelection() } }
+    public var selection: Option? { didSet { if selection != oldValue { showSelection() } } }
     /// Off while the choice does not apply (the expiry horizon waits for its toggle): dimmed and not enabled for assistive technologies.
     public var isEnabled = true {
         didSet {
@@ -38,7 +38,8 @@ public final class UKSegmentedChoice<Option: Hashable>: UIView {
     private let select: (Option) -> Void
     private let segmented = UISegmentedControl()
     private let menu = UIButton(type: .system)
-    private var builtAccessibility: Bool?
+    private lazy var menuHeight = menu.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget)
+    private var fittedMenuWidth: CGFloat?
 
     public init(label: String, options: [Option], title: @escaping (Option) -> String, selection: Option?, identifier: String,
                 symbol: @escaping (Option) -> String? = { _ in nil }, hint: @escaping (Option) -> String? = { _ in nil },
@@ -59,8 +60,11 @@ public final class UKSegmentedChoice<Option: Hashable>: UIView {
         menu.contentHorizontalAlignment = .leading
         [segmented, menu].forEach { addSubview($0); $0.ukPin(to: self) }
         segmented.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
-        menu.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
+        menuHeight.isActive = true
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in self.rebuild() }
+        registerForTraitChanges([UITraitLegibilityWeight.self]) { (self: Self, _) in
+            if self.isAccessibilityLayout { self.invalidateMenuFit() }
+        }
         rebuild()
     }
 
@@ -70,7 +74,6 @@ public final class UKSegmentedChoice<Option: Hashable>: UIView {
 
     private func rebuild() {
         segmentElements = nil
-        builtAccessibility = isAccessibilityLayout
         segmented.isHidden = isAccessibilityLayout
         menu.isHidden = !isAccessibilityLayout
         segmented.removeAllSegments()
@@ -78,7 +81,6 @@ public final class UKSegmentedChoice<Option: Hashable>: UIView {
             if let image = segmentImage(option) { segmented.insertSegment(with: image, at: index, animated: false) }
             else { segmented.insertSegment(withTitle: title(option), at: index, animated: false) }
         }
-        menu.menu = menuOf(options)
         showSelection()
     }
 
@@ -121,7 +123,26 @@ public final class UKSegmentedChoice<Option: Hashable>: UIView {
 
     override public func layoutSubviews() {
         super.layoutSubviews()
+        if prepareMenu(forWidth: bounds.width) { ukRemeasureContainers() }
         placeSegmentElements()
+    }
+
+    /// Uses the system button's width-constrained fit: its intrinsic height can stay at the minimum even when its title wraps.
+    @discardableResult
+    func prepareMenu(forWidth width: CGFloat) -> Bool {
+        guard isAccessibilityLayout, width > 1, fittedMenuWidth != width else { return false }
+        fittedMenuWidth = width
+        let height = max(HassTokens.minTarget, ceil(menu.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height))
+        guard menuHeight.constant != height else { return false }
+        menuHeight.constant = height
+        return true
+    }
+
+    private func invalidateMenuFit() {
+        let wasFitted = fittedMenuWidth != nil
+        fittedMenuWidth = nil
+        if !isAccessibilityLayout { menuHeight.constant = HassTokens.minTarget }
+        if isAccessibilityLayout || wasFitted { ukRemeasureContainers(includingSelf: true) }
     }
 
     /// With symbols or hints a segment is its own element, so each can carry its hint; without them the control describes itself.
@@ -163,6 +184,7 @@ public final class UKSegmentedChoice<Option: Hashable>: UIView {
         menu.accessibilityLabel = label
         menu.accessibilityValue = selection.map(title)
         menu.menu = menuOf(options)
+        invalidateMenuFit()
     }
 
     private func segmentChosen() {
@@ -371,6 +393,14 @@ final class UKBadgedTabSegments<Item: Hashable & Identifiable>: UIView {
 
 // MARK: - Modal tab bar
 
+/// Reserves space for the capsule without taking touches in the clear padding around it.
+private final class UKModalTabBarInset: UIView {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        return hit === self ? nil : hit
+    }
+}
+
 /// The one section switcher for a tabbed modal (`ModalTabBar`; pattern `.agents/patterns/modal-sheet.md`): a system segmented
 /// control on a glass capsule, pinned along the bottom of the modal like the web's `ModalIconTabNav`. On iPhone (compact width)
 /// the segments are icons, on iPad and the unfolded Duo text titles; a bar with badges draws its own segments; at accessibility
@@ -420,7 +450,7 @@ public final class UKModalTabBar<Item: Hashable & Identifiable>: UIView {
 
     /// The bar with the padding that pins it to a modal's edge (`modalTabBar`): 16 pt each side, 8 above and below.
     public func inset() -> UIView {
-        let wrapper = UIView()
+        let wrapper = UKModalTabBarInset()
         wrapper.addSubview(self)
         ukPin(to: wrapper, insets: UIEdgeInsets(top: HassTokens.Spacing.s, left: HassTokens.Spacing.l, bottom: HassTokens.Spacing.s, right: HassTokens.Spacing.l))
         return wrapper

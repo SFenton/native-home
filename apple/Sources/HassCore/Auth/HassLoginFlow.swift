@@ -31,6 +31,13 @@ public actor HassLoginFlow {
         case notHomeAssistant
     }
 
+    /// The token endpoint explicitly rejected the refresh grant, not the sign-in form credentials.
+    struct RefreshRejected: Error {}
+
+    private struct OAuthErrorResponse: Decodable {
+        let error: String
+    }
+
     // MARK: - State
 
     private let server: HassServer
@@ -169,7 +176,12 @@ public actor HassLoginFlow {
         request.httpBody = formEncode(fields)
         let (data, response) = try await send(request, session: session)
         guard (200..<300).contains(response.statusCode) else {
-            if response.statusCode == 400 { throw LoginError.invalidCredentials }
+            if response.statusCode == 400 {
+                if fields["grant_type"] != "refresh_token" { throw LoginError.invalidCredentials }
+                if (try? JSONDecoder().decode(OAuthErrorResponse.self, from: data))?.error == "invalid_grant" {
+                    throw RefreshRejected()
+                }
+            }
             throw LoginError.network("HTTP \(response.statusCode)")
         }
         do {

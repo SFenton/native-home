@@ -16,10 +16,54 @@ public final class BedSideController {
 
     /// A pending "Tonight or All Nights?" question after a target change during a schedule stage.
     public struct ScopeRequest: Equatable, Sendable {
-        public var phase: SchedulePhase
-        public var level: Double
+        public let phase: SchedulePhase
+        public let level: Double
+        public let bedTitle: String
+        public let side: BedSide
         /// `+3`.
-        public var targetText: String
+        public let targetText: String
+        /// Whether the dial, rather than the active stage stepper, owns the question.
+        public var fromTarget: Bool { edit != nil }
+
+        fileprivate let id = UUID()
+        fileprivate let scope: HouseholdAwayBedScope
+        fileprivate let edit: TargetEdit?
+        fileprivate let ownerId: String?
+
+        fileprivate init(phase: SchedulePhase, level: Double, bedTitle: String, side: BedSide,
+                          scope: HouseholdAwayBedScope, edit: TargetEdit? = nil, ownerId: String? = nil) {
+            self.phase = phase
+            self.level = level
+            self.bedTitle = bedTitle
+            self.side = side
+            targetText = BedLevel.format(level)
+            self.scope = scope
+            self.edit = edit
+            self.ownerId = ownerId
+        }
+    }
+
+    /// The structural, live constraints a generic dial target edit must still satisfy before it is sent.
+    public struct TargetEdit: Equatable, Sendable {
+        public let phaseState: String
+        public let scope: HouseholdAwayBedScope
+        public let range: ClosedRange<Double>
+        public let step: Double
+        /// Bed targets are signed levels, not temperatures.
+        public let unit = ""
+
+        public func accepts(_ value: Double) -> Bool {
+            guard value.isFinite, range.contains(value), step.isFinite, step > 0 else { return false }
+            return abs(BedLevel.snap(value, range: range, step: step) - value) < 1e-9
+        }
+    }
+
+    /// The exact bed power intent a confirmation still owns.
+    public struct PowerIntent: Equatable, Sendable {
+        public let on: Bool
+        fileprivate let wasOn: Bool
+        fileprivate let phaseState: String?
+        fileprivate let scope: HouseholdAwayBedScope
     }
 
     /// An alarm being added or edited (web `EightSleepAlarmEditorDraft`).
@@ -60,6 +104,8 @@ public final class BedSideController {
     public private(set) var scopeRequest: ScopeRequest?
     /// The last refused Solo Trip command's message.
     public private(set) var commandError: String?
+    /// The mounted target dial that owns the current target failure, if any.
+    public private(set) var targetFailureOwnerId: String?
 
     private var held: [String: EntityState] = [:]
     private var alarmOverride: [BedAlarm]?
@@ -77,12 +123,17 @@ public final class BedSideController {
     @ObservationIgnored private var publishedAlarmKeys: [String] = []
     @ObservationIgnored private var lastPhaseState: String??
     @ObservationIgnored private var inFlight: [Task<Void, Never>] = []
+    @ObservationIgnored private var latestTargetAttempt: UUID?
     private var activeCommandCount = 0
+    private var targetEditingControls: Set<String> = []
+    private var targetTransportOwners: [String: Int] = [:]
+    private var pendingPowerIntent: PowerIntent?
 
-    /// Includes debounce work, transport, optimistic feedback and an unanswered scope question.
+    /// Includes debounce work, transport, optimistic feedback and unanswered scope or Power questions.
     public var hasPendingCommands: Bool {
-        activeCommandCount > 0 || !stageTimers.isEmpty || alarmTimer != nil || alarmOverride != nil
-            || !overlay.pending.isEmpty || scopeRequest != nil
+        activeCommandCount > 0 || !targetEditingControls.isEmpty || !targetTransportOwners.isEmpty
+            || !stageTimers.isEmpty || alarmTimer != nil || alarmOverride != nil
+            || !overlay.pending.isEmpty || scopeRequest != nil || pendingPowerIntent != nil
     }
 
     /// Power and hot-flash edits wait this long for confirmation (web `EIGHT_SLEEP_POWER_REVERT_MS`).
@@ -141,8 +192,11 @@ public final class BedSideController {
 
     /// Both adapter entities answer; otherwise nothing on the side can change.
     public var sideAvailable: Bool {
-        Self.available(stable(config.climateEntityId)) && Self.available(stable(config.targetLevelEntityId))
+        tileBodyAvailable && Self.available(stable(config.targetLevelEntityId))
     }
+
+    /// The climate adapter can open the side's sheet even when its separate target is unavailable.
+    public var tileBodyAvailable: Bool { Self.available(stable(config.climateEntityId)) }
 
     var liveSideOn: Bool {
         guard let climate = stable(config.climateEntityId), !climate.isUnavailable else { return false }
@@ -192,6 +246,9 @@ public final class BedSideController {
     /// The side is on (optimistic while a power change is pending).
     public var isOn: Bool { sideAvailable && overlay.displayed("power", live: liveSideOn ? "on" : "off") == "on" }
 
+    /// Whether the most recent Power request was refused and its transient failure is still visible.
+    public var powerFailed: Bool { overlay.isFailed("power") }
+
     /// Hot Flash Mode is on.
     public var hotFlashActive: Bool {
         let live = live(config.hotFlashActiveEntityId)
@@ -228,9 +285,16 @@ public final class BedSideController {
         if scope.readOnly { return HouseholdAwayBedScope.readOnlySubtitle }
         var text = subtitle
         if hotFlashActive {
-            text = hotFlashHolding ? hotFlashCountdown(now: now).map { "\($0) Remaining" } ?? "Hot Flash Mode • Cooling" : "Hot Flash Mode • Cooling"
+            text = hotFlashCountdown(now: now).map { "\($0) Remaining" } ?? Self.hotFlashCooling
         }
         return scope.controlsWholeBed ? "Whole Bed • \(text)" : text
+    }
+
+    /// Stable sizing text while the room tile shows a live countdown. A reported duration without an end date does not tick.
+    public func tileCountdownSizingText(now: Date = .now) -> String? {
+        let scope = scope
+        guard !scope.readOnly, case .ends(let end) = hotFlashTime, end > now else { return nil }
+        return scope.controlsWholeBed ? "Whole Bed • \(Self.hotFlashCooling)" : Self.hotFlashCooling
     }
 
     /// The sheet title (`Alex's Bed · Whole Bed` while it controls both sides).
@@ -238,26 +302,57 @@ public final class BedSideController {
 
     /// Hot Flash Mode's remaining time at `now` (web `eightSleepHotFlashCountdown`), while holding.
     public func hotFlashCountdown(now: Date) -> String? {
+        switch hotFlashTime {
+        case .ends(let end): BedFormat.countdown(end.timeIntervalSince(now))
+        case .reported(let duration): duration
+        case nil: nil
+        }
+    }
+
+    private static let hotFlashCooling = "Hot Flash Mode • Cooling"
+    private enum HotFlashTime { case ends(Date), reported(String) }
+
+    private var hotFlashTime: HotFlashTime? {
         guard hotFlashHolding else { return nil }
         let timer = live(config.hotFlashTimerEntityId)
         if let finishes = timer?.attributes["finishes_at"]?.string.flatMap(WakeLight.timestamp) {
-            return BedFormat.countdown(finishes.timeIntervalSince(now))
+            return .ends(finishes)
         }
         if let remaining = timer?.attributes["remaining"]?.string {
             let parts = remaining.split(separator: ":").compactMap { Int($0) }
-            if parts.count >= 2 { return "\(parts[parts.count - 2]):\(String(format: "%02d", parts[parts.count - 1]))" }
+            if parts.count >= 2 { return .reported("\(parts[parts.count - 2]):\(String(format: "%02d", parts[parts.count - 1]))") }
         }
         guard let restore = live(config.hotFlashRestoreAtEntityId), !restore.isUnavailable else { return nil }
         if let timestamp = restore.attributes["timestamp"].flatMap(BedAlarm.number) {
-            return BedFormat.countdown(timestamp - now.timeIntervalSince1970)
+            return .ends(Date(timeIntervalSince1970: timestamp))
         }
-        return HassDates.localDateTime(restore.state).map { BedFormat.countdown($0.timeIntervalSince(now)) }
+        return HassDates.localDateTime(restore.state).map(HotFlashTime.ends)
     }
 
     /// The target can change from the dial.
     public var canSetTarget: Bool {
         sideAvailable && scope.interactive && isOn && !hotFlashActive && displayedTarget != nil && phaseAvailable
     }
+
+    /// Captures the current target shape and eligibility without pinning the displayed setpoint.
+    public func targetEdit() -> TargetEdit? {
+        let range = targetRange
+        let step = targetStep
+        guard canSetTarget, let phaseState = live(config.schedulePhaseEntityId)?.state,
+              range.lowerBound.isFinite, range.upperBound.isFinite, range.lowerBound < range.upperBound,
+              step.isFinite, step > 0 else { return nil }
+        return TargetEdit(
+            phaseState: phaseState.trimmingCharacters(in: .whitespaces).lowercased(),
+            scope: scope, range: range, step: step)
+    }
+
+    /// A mounted generic dial holds publication attachment protection for the lifetime of its gesture.
+    public func setTargetEditing(_ editing: Bool, controlID: String) {
+        if editing { targetEditingControls.insert(controlID) } else { targetEditingControls.remove(controlID) }
+    }
+
+    /// Whether this exact mounted target dial still owns a write on the transport.
+    public func hasTargetTransport(ownerId: String) -> Bool { targetTransportOwners[ownerId] != nil }
 
     /// The line under the power button (web `heroHintText`).
     public var hint: String {
@@ -388,15 +483,54 @@ public final class BedSideController {
         run(effect, rollback: [("power", generation)])
     }
 
+    /// Captures the phase, scope and live power face that a provider-owned question must still find before it writes.
+    public func reservePower(on: Bool) -> PowerIntent? {
+        guard pendingPowerIntent == nil, let intent = currentPowerIntent(on: on) else { return nil }
+        pendingPowerIntent = intent
+        return intent
+    }
+
+    /// Runs one reserved power intent after revalidating its complete attachment to the bed state.
+    @discardableResult
+    public func submitPower(_ intent: PowerIntent) -> Bool {
+        guard pendingPowerIntent == intent else { return false }
+        pendingPowerIntent = nil
+        guard currentPowerIntent(on: intent.on) == intent else { return false }
+        setPower(on: intent.on)
+        return true
+    }
+
+    /// Releases exactly the question the caller still owns.
+    @discardableResult
+    public func cancelPower(_ intent: PowerIntent) -> Bool {
+        guard pendingPowerIntent == intent else { return false }
+        pendingPowerIntent = nil
+        return true
+    }
+
+    private func currentPowerIntent(on: Bool) -> PowerIntent? {
+        guard canTogglePower, isOn != on else { return nil }
+        return PowerIntent(on: on, wasOn: isOn, phaseState: live(config.schedulePhaseEntityId)?.state, scope: scope)
+    }
+
     /// Sets the target level from the dial. During a schedule stage this sets tonight's target and asks whether it
     /// should also become the stage's level (web `setTargetTemperature` and `commitTemperatureIntent`).
     public func setTarget(_ value: Double) {
-        guard canSetTarget else { return }
-        let level = BedLevel.snap(value, range: targetRange, step: targetStep)
+        guard let edit = targetEdit() else { return }
+        let level = BedLevel.snap(value, range: edit.range, step: edit.step)
+        setTarget(level, edit: edit)
+    }
+
+    private func setTarget(_ level: Double, edit: TargetEdit, ownerId: String? = nil) {
+        latestTargetAttempt = nil
+        targetFailureOwnerId = nil
         let matchesLive = liveTarget == level
         if let phase = activePhase {
-            if !matchesLive { commitTarget(level, effect: tonightEffect(level)) } else { overlay.reset("target") }
-            scopeRequest = ScopeRequest(phase: phase, level: level, targetText: BedLevel.format(level))
+            let request = ScopeRequest(phase: phase, level: level, bedTitle: config.title, side: config.side,
+                                       scope: edit.scope, edit: edit, ownerId: ownerId)
+            scopeRequest = request
+            if !matchesLive { commitTarget(level, effect: tonightEffect(level), dismissing: request, ownerId: ownerId) }
+            else { overlay.reset("target") }
             return
         }
         guard !matchesLive else {
@@ -406,19 +540,56 @@ public final class BedSideController {
         let effect: Effect = scope.controlsWholeBed
             ? .solo("set_outside_level", ["level": level])
             : .service("script", config.outsideScheduleScript, ["level": level])
-        commitTarget(level, effect: effect)
+        commitTarget(level, effect: effect, ownerId: ownerId)
+    }
+
+    /// Revalidates a captured target shape at the write boundary and dispatches through the domain controller once.
+    @discardableResult
+    public func submitTarget(_ edit: TargetEdit, value: Double, ownerId: String? = nil) -> Bool {
+        guard targetEdit() == edit, edit.accepts(value) else { return false }
+        setTarget(value, edit: edit, ownerId: ownerId)
+        return true
     }
 
     /// Answers the scope question: All Nights also saves the level as the stage's recurring level.
     public func chooseScope(_ choice: BedTemperatureScope) {
         guard let request = scopeRequest else { return }
+        _ = chooseScope(choice, expecting: request)
+    }
+
+    /// Whether the current question still owns the same routing, phase and (for a dial) target constraints.
+    public func canAnswerScope(_ request: ScopeRequest, ownerId: String? = nil) -> Bool {
+        request.ownerId == ownerId && canRouteScope(request)
+    }
+
+    private func canRouteScope(_ request: ScopeRequest) -> Bool {
+        guard scopeRequest == request, sideAvailable, scope.interactive,
+              scope == request.scope, activePhase == request.phase else { return false }
+        if let edit = request.edit { return targetEdit() == edit && edit.accepts(request.level) }
+        return true
+    }
+
+    /// Answers exactly the question the UI still owns, after revalidating phase and eligibility.
+    @discardableResult
+    public func chooseScope(_ choice: BedTemperatureScope, expecting request: ScopeRequest,
+                            ownerId: String? = nil) -> Bool {
+        guard canAnswerScope(request, ownerId: ownerId) else { return false }
         scopeRequest = nil
-        guard choice == .allNights, sideAvailable, !scope.readOnly, activePhase == request.phase else { return }
+        guard choice == .allNights else { return true }
         setStageLevelNow(request.phase, level: request.level)
+        return true
     }
 
     /// Dismisses the scope question (tonight's target stays).
     public func dismissScope() { scopeRequest = nil }
+
+    /// Dismisses exactly the question the UI still owns.
+    @discardableResult
+    public func dismissScope(expecting request: ScopeRequest, ownerId: String? = nil) -> Bool {
+        guard scopeRequest == request, request.ownerId == ownerId else { return false }
+        scopeRequest = nil
+        return true
+    }
 
     /// ``scopeRequest`` as a writable property for `confirmationDialog(item:)`: setting it to nil is the dialog being dismissed.
     public var scopePrompt: ScopeRequest? {
@@ -430,9 +601,21 @@ public final class BedSideController {
         scope.controlsWholeBed ? .solo("set_tonight_level", ["level": level]) : .service("script", config.tonightScript, ["level": level])
     }
 
-    private func commitTarget(_ level: Double, effect: Effect) {
+    private func commitTarget(_ level: Double, effect: Effect, dismissing request: ScopeRequest? = nil,
+                              ownerId: String? = nil) {
+        let attempt = UUID()
+        latestTargetAttempt = attempt
         let generation = overlay.commit("target", value: Self.key(level), live: liveTarget.map(Self.key), revertAfter: Self.targetRevert)
-        run(effect, rollback: [("target", generation)])
+        if let ownerId { targetTransportOwners[ownerId, default: 0] += 1 }
+        run(effect, rollback: [("target", generation)], onCompletion: { [weak self] in
+            guard let self, let ownerId, let count = targetTransportOwners[ownerId] else { return }
+            targetTransportOwners[ownerId] = count > 1 ? count - 1 : nil
+        }) { [weak self] in
+            guard let self, latestTargetAttempt == attempt else { return false }
+            targetFailureOwnerId = ownerId
+            if let request, scopeRequest == request { scopeRequest = nil }
+            return true
+        }
     }
 
     // MARK: - Actions: stages
@@ -460,8 +643,11 @@ public final class BedSideController {
             return
         }
         if activePhase == phase {
-            if sideAvailable, liveTarget != level { commitTarget(level, effect: tonightEffect(level)) }
-            if sideAvailable { scopeRequest = ScopeRequest(phase: phase, level: level, targetText: BedLevel.format(level)) }
+            if sideAvailable {
+                let request = ScopeRequest(phase: phase, level: level, bedTitle: config.title, side: config.side, scope: scope)
+                scopeRequest = request
+                if liveTarget != level { commitTarget(level, effect: tonightEffect(level), dismissing: request) }
+            }
             return
         }
         guard let id = config.stageLevelEntityIds[phase] else { return }
@@ -666,7 +852,9 @@ public final class BedSideController {
         run(.service("mqtt", "publish", ["topic": environment.scheduleSetTopic, "payload": text]), rollback: [])
     }
 
-    private func run(_ effect: Effect, rollback: [(String, Int?)]) {
+    private func run(_ effect: Effect, rollback: [(String, Int?)],
+                     onCompletion: @escaping @MainActor () -> Void = {},
+                     reportFailure: @escaping @MainActor () -> Bool = { true }) {
         let caller = caller
         let scope = scope
         let side = config.side
@@ -675,7 +863,10 @@ public final class BedSideController {
         if activeCommandCount == 0 { commandError = nil }
         activeCommandCount += 1
         let task = Task { @MainActor [weak self] in
-            defer { self?.activeCommandCount -= 1 }
+            defer {
+                self?.activeCommandCount -= 1
+                onCompletion()
+            }
             var refused: String?
             do {
                 switch effect {
@@ -695,6 +886,7 @@ public final class BedSideController {
             }
             guard let self, let refused else { return }
             for (key, generation) in rollback { self.overlay.fail(key, generation: generation) }
+            guard reportFailure() else { return }
             // Every failed effect reports, not only Solo Trip: the publication-driven alarm editor refuses to claim a save when a bed
             // call fails (`ServerUIDeviceProvidersTests.wakeAlarmSaveDoesNotClaimSuccessWhenBedProvisioningFails`).
             self.commandError = refused == "failed" ? "The bed did not respond. Try again." : refused
@@ -743,10 +935,13 @@ public final class BedSideController {
         let phaseState = live(config.schedulePhaseEntityId)?.state
         if let last = lastPhaseState, last != phaseState {
             overlay.reset("target")
-            if scopeRequest?.phase != activePhase { scopeRequest = nil }
+            targetEditingControls.removeAll()
         }
         lastPhaseState = .some(phaseState)
-        if !sideAvailable || scope.readOnly { scopeRequest = nil }
+        if let request = scopeRequest, !canRouteScope(request) { scopeRequest = nil }
+        if !sideAvailable || scope.readOnly {
+            targetEditingControls.removeAll()
+        }
         reconcileAlarms()
     }
 

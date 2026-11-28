@@ -23,6 +23,7 @@ final class UKServerUIProductionHost: UIViewController {
     private let connection: HassConnection
     private let environment: UKShellEnvironment
     private let bag = UKObservationBag()
+    private var navigationObservation: UKObservation?
     private(set) var renderer: UKServerUIRenderer?
     /// The window's `app-state@1` values. The page binds to it, and the window's Data Flows read its one ticking clock.
     private lazy var appState = UKServerUIAppStateSource(push: session.push)
@@ -106,14 +107,7 @@ final class UKServerUIProductionHost: UIViewController {
             _ = self.session.houseConfig?.current
             self.runtime.refreshProviders()
         }
-        bag.observe { [weak self] in
-            guard let self else { return }
-            _ = self.runtime.store?.current
-            _ = self.renderer?.navigation.snapshot
-            self.openPendingDestination()
-            // A navigation or a new publication is when an open interaction has most likely ended.
-            self.runtime.interactionMayHaveEnded()
-        }
+        observeNavigation()
         bag.observe { [weak self] in
             guard let self else { return }
             // A permission explanation or system alert ending lets a deferred layout commit.
@@ -126,7 +120,7 @@ final class UKServerUIProductionHost: UIViewController {
             if case .connected = status { connected = true } else { connected = false }
             let justConnected = connected && !self.lastConnected
             self.lastConnected = connected
-            self.session.connectionStatusChanged(status)
+            self.session.connectionStatusChanged(status, from: self.connection)
             if justConnected {
                 Task { [weak self] in
                     guard let self else { return }
@@ -269,7 +263,8 @@ final class UKServerUIProductionHost: UIViewController {
             }
         }, apply: { [weak self] in
             guard let self else { throw CancellationError() }
-            if renderer != nil {
+            let attaching = renderer == nil
+            if !attaching {
                 try next.apply(publication: publication, backdrop: backdrop, collections: collections, records: records,
                                settingsProviders: settings, bedroomProviders: bedrooms, remoteProviders: remotes,
                                canEditBedroom: canEditBedroom)
@@ -293,8 +288,22 @@ final class UKServerUIProductionHost: UIViewController {
             recovery?.removeFromSuperview()
             recovery = nil
             view.bringSubviewToFront(statusPanel)
-            openPendingDestination()
+            // A cached layout can attach after viewDidLoad without changing the store's current publication.
+            if attaching { observeNavigation() }
+            else { openPendingDestination() }
         })
+    }
+
+    private func observeNavigation() {
+        navigationObservation?.cancel()
+        navigationObservation = UKObservation { [weak self] in
+            guard let self else { return }
+            _ = self.runtime.store?.current
+            _ = self.renderer?.navigation.snapshot
+            self.openPendingDestination()
+            // Navigation can end an interaction even when the host does not lay out again.
+            self.runtime.interactionMayHaveEnded()
+        }
     }
 
     private func openPendingDestination() {

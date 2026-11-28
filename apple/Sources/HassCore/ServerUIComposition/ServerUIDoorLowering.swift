@@ -72,7 +72,7 @@ enum ServerUIDoorLowering {
         let base = props.kind == .lock ? StateStyle.lock : StateStyle.garageDoor
         let style = derive(base, props)
         var tile = D.StateTile(node: props.node, icon: props.fallback.icon,
-                               binding: ServerUIStateTileBinding(entityId: entityId, styleId: style.id, builtIn: base.id, overrides: []))
+                               binding: .stateStyle(.init(entityId: entityId, styleId: style.id, builtIn: base.id, overrides: [])))
         tile.parts.subtitle = loadingSubtitle(props)
         return (tile, .init(style: style, base: base.id))
     }

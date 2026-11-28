@@ -46,7 +46,11 @@ VoiceOver announces the feedback text.
 `alarm-panel` (`sh.alarm-panel@1`, with `alarm-mode@1`) is the same value/closure
 `UKAlarmPanelControl` used by the legacy `UKAlarmPanelView` binding. The document
 authors mode order, labels, hints, symbols, fills, state copy, since prefix/separator,
-status copy and Disarm question. Services are a closed native mapping; Disarm always
+status copy and Disarm question. The alarm heading's accessibility label names the
+system; its value reads the state, distinct detail and since text without repeating
+the label. The visible subtitle keeps its authored wording and separator
+([HIG: Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
+Services are a closed native mapping; Disarm always
 confirms. A Quick Links navigation tile pushes an authored alarm page into its current
 modal stack; a standalone sheet composes that primitive independently. Neither path
 dispatches a compiled controller.

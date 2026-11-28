@@ -98,6 +98,7 @@ final class UKServerUIPinnedActions: UIView {
         }
         if pinned == nil {
             let pinned = UKPagePinnedBar(bar: self, edge: .bottom, scrollView: page.pageScroll)
+            pinned.avoidsKeyboard = !page.hasSheetOverFloatingActions
             self.pinned = pinned
             pinned.install(in: page)
         }
@@ -158,6 +159,11 @@ final class UKServerUIPinnedActions: UIView {
             pinned.install(in: page)
         }
         pinned?.layoutChanged()
+    }
+
+    /// A sheet above this page owns keyboard avoidance; this page keeps its resting floating bar and inset.
+    func setSheetOverFloatingActions(_ presented: Bool) {
+        if definition?.style == .floating { pinned?.avoidsKeyboard = !presented }
     }
 
     func layoutChanged() { pinned?.layoutChanged() }

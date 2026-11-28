@@ -57,12 +57,15 @@ struct UKServerUIReader: ServerUIReading {
     let viewerSource: UKServerUIViewerSource
     let runner: UKServerUICallRunner?
     var controlValue: JSONValue?
+    var controlValues: [String: JSONValue] = [:]
 
-    init(bindings: UKServerUIBindings, viewerSource: UKServerUIViewerSource, runner: UKServerUICallRunner?, controlValue: JSONValue? = nil) {
+    init(bindings: UKServerUIBindings, viewerSource: UKServerUIViewerSource, runner: UKServerUICallRunner?, controlValue: JSONValue? = nil,
+         controlValues: [String: JSONValue] = [:]) {
         self.bindings = bindings
         self.viewerSource = viewerSource
         self.runner = runner
         self.controlValue = controlValue
+        self.controlValues = controlValues
     }
 
     /// The record of the repeat cell being drawn (`item` operands, `sh.repeat@1`); `nil` outside a cell. Reading it inside an observation

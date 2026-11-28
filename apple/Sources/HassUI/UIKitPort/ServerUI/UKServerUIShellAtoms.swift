@@ -50,6 +50,14 @@ final class UKServerUIPagedRow: UIView, UKGridMeasuring {
     private var configuredCount = 0
     /// The points taken from each side of every cell, so cells on a page stand apart (a `repeat`'s spacing is twice this).
     var cellInset: CGFloat = 0 { didSet { if cellInset != oldValue { cells.forEach { $0.inset = cellInset }; setNeedsLayout() } } }
+    /// Room reserved at each edge of the strip for separate paging buttons.
+    var stripInset: CGFloat = 0 { didSet { if oldValue != stripInset { setNeedsLayout() } } }
+    /// The gap between the strip and its indicator.
+    var indicatorGap: CGFloat = 0 { didSet { if oldValue != indicatorGap { setNeedsLayout() } } }
+    /// Resize the pager around its current record rather than deriving a page from the old offset.
+    var retainsAnchorOnReflow = false { didSet { row?.retainsAnchorOnReflow = retainsAnchorOnReflow } }
+    var stripElement: UIView? { row }
+    var indicatorElement: UIView? { definition?.showsIndicator == true && pageCount > 1 ? indicator : nil }
     /// How many pages the row has, and the one on screen.
     var pageCount: Int { row?.pageCount ?? 0 }
     var currentPage: Int { row?.currentPage ?? 0 }
@@ -77,10 +85,10 @@ final class UKServerUIPagedRow: UIView, UKGridMeasuring {
     func needsReparent(_ views: [UIView]) -> Bool { children != views }
     func clear() { cells.forEach { $0.content.removeFromSuperview() } }
 
-    func apply(_ definition: ServerUICompositionDocument.PagedRow, children: [UIView]) {
+    func apply(_ definition: ServerUICompositionDocument.PagedRow, children: [UIView], resetPosition: Bool = false) {
         let changed = self.children != children
-        let oldIndex = row?.firstVisible ?? 0
-        let oldFirst = self.children.indices.contains(oldIndex) ? self.children[oldIndex] : nil
+        let oldIndex = resetPosition ? 0 : row?.firstVisible ?? 0
+        let oldFirst = !resetPosition && self.children.indices.contains(oldIndex) ? self.children[oldIndex] : nil
         self.definition = definition
         self.children = children
         if changed || row == nil {
@@ -105,10 +113,12 @@ final class UKServerUIPagedRow: UIView, UKGridMeasuring {
                         return cells[index]
                     }
                 self.row = row
+                row.retainsAnchorOnReflow = retainsAnchorOnReflow
                 configuredCount = perPage
                 row.firstVisible = first
                 row.onFirstVisibleChange = { [weak self] in
                     guard let self, let row = self.row else { return }
+                    if indicator?.pageCount != row.pageCount { indicator?.pageCount = row.pageCount }
                     indicator?.page = row.currentPage
                     onPageChange?()
                 }
@@ -128,15 +138,21 @@ final class UKServerUIPagedRow: UIView, UKGridMeasuring {
         setNeedsLayout()
     }
 
-    func gridHeight(forWidth width: CGFloat) -> CGFloat {
+    private func stripHeight(forWidth width: CGFloat) -> CGFloat {
         guard let definition else { return 0 }
         let count = effectivePerPage
         if configuredCount != count {
             configuredCount = count
             row?.reload(perPage: count)
         }
-        let height = cells.map { $0.height(width: width / CGFloat(count)) }.max() ?? 0
-        return height + (definition.showsIndicator && (row?.pageCount ?? 0) > 1 ? 44 : 0)
+        let cellWidth = max(0, width - 2 * stripInset) / CGFloat(count)
+        let height = cells.map { $0.height(width: cellWidth) }.max() ?? 0
+        return stripInset > 0 ? max(HassTokens.minTarget, ceil(height)) : height
+    }
+
+    func gridHeight(forWidth width: CGFloat) -> CGFloat {
+        let height = stripHeight(forWidth: width)
+        return height + (indicatorElement != nil ? indicatorGap + HassTokens.minTarget : 0)
     }
     override func sizeThatFits(_ size: CGSize) -> CGSize { .init(width: size.width, height: gridHeight(forWidth: size.width)) }
     override func layoutSubviews() {
@@ -145,10 +161,11 @@ final class UKServerUIPagedRow: UIView, UKGridMeasuring {
         _ = gridHeight(forWidth: bounds.width)
         row.animatesPaging = !UKMotion.reduceMotion
         let shows = definition.showsIndicator && row.pageCount > 1
-        row.frame = .init(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - (shows ? 44 : 0)))
+        row.frame = .init(x: stripInset, y: 0, width: max(0, bounds.width - 2 * stripInset),
+                          height: max(0, bounds.height - (shows ? indicatorGap + HassTokens.minTarget : 0)))
         indicator?.isHidden = !shows
         if indicator?.pageCount != row.pageCount { indicator?.pageCount = row.pageCount; onPageChange?() }
-        indicator?.frame = .init(x: 0, y: row.frame.maxY, width: bounds.width, height: shows ? 44 : 0)
+        indicator?.frame = .init(x: 0, y: row.frame.maxY + indicatorGap, width: bounds.width, height: shows ? HassTokens.minTarget : 0)
     }
 }
 
@@ -170,6 +187,9 @@ final class UKServerUIPagedCell: UIView {
                                          verticalFittingPriority vertical: UILayoutPriority) -> CGSize {
         .init(width: targetSize.width, height: height(width: targetSize.width))
     }
-    override func layoutSubviews() { super.layoutSubviews(); content.frame = bounds.insetBy(dx: inset, dy: 0) }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        content.frame = bounds.insetBy(dx: min(inset, bounds.width / 2), dy: 0)
+    }
 }
 #endif

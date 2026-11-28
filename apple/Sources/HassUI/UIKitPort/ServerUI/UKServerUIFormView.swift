@@ -7,7 +7,7 @@ import UIKit
 
 /// A canonical inset-grouped form, embedded without a second vertical scroll owner.
 @MainActor
-final class UKServerUIFormView: UIView, UKGridMeasuring {
+final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     private(set) var session: (any ServerUIFormSession)?
     private(set) var opening = false
     private(set) var definition: ServerUICompositionDocument.Form?
@@ -36,11 +36,17 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
     private var finishedNavigation = false
     private var ended = false
     private var commandPrompt = false
+    private var saving = false
+    private var reportedAmbiguousPresentation = false
+    private var attemptedInitialFocus = false
+    private var focusQueued = false
+    private weak var initialField: UITextField?
+    private weak var returnField: UITextField?
     private let scanProduct = UKScanProductHeaderView()
     private let scanReadAgain = UKFormActionRow(title: "Read Expiration Date", ink: UKDesignInk.action, identifier: "scan.readAgain")
 
-    var blocksPublication: Bool { opening || commandPrompt || session?.hasChanges == true || session?.isBusy == true }
-    var blocksExit: Bool { opening || commandPrompt || session?.isBusy == true }
+    var blocksPublication: Bool { blocksExit || session?.hasChanges == true }
+    var blocksExit: Bool { opening || commandPrompt || saving || session?.isBusy == true }
     var needsDiscard: Bool { definition?.selectionOnly == false && session?.hasChanges == true }
 
     init() { super.init(frame: .zero) }
@@ -51,9 +57,11 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
         self.page = page
         self.factory = factory
         if form == nil {
-            let controller = UKFormViewController(context: page.context)
+            let controller = UKFormViewController(context: page.context, embedded: true)
             page.addChild(controller)
             controller.loadViewIfNeeded()
+            // The sheet already owns the grouped ground. The content-height form must not draw a second surface over it.
+            if page.isSheet { controller.view.backgroundColor = .clear }
             addSubview(controller.view)
             controller.didMove(toParent: page)
             controller.collectionView.isScrollEnabled = false
@@ -132,7 +140,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
         UKDiscardGuard.apply(to: page, hasChanges: !definition.selectionOnly && session?.hasChanges == true, isBusy: blocksExit)
         if let stepped = session as? any ServerUISteppedFormSession {
             let progress = stepped.progress
-            UKSheetSubtitle.apply(progress.subtitle, to: page.navigationItem)
+            page.setNavigationSubtitleOverride(progress.subtitle, for: .form)
             if progress.hasPrevious {
                 if stepBackItem == nil {
                     stepBackItem = UKSheetItems.back(hasChanges: false, isEnabled: !blocksExit, presenter: page) { [weak self] in
@@ -174,6 +182,10 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
                 forwardHost.isHidden = true
                 forwardBar?.layoutChanged()
             }
+        } else if let subtitle = definition.presentation?.subtitle {
+            page.setNavigationSubtitleOverride(subtitle, for: .form)
+        } else {
+            page.removeNavigationSubtitleOverride(for: .form)
         }
         if let scan = session as? UKServerUIScanForm, scan.model.addStatus == .added, scan.error == nil, !scan.isBusy {
             left = []
@@ -226,6 +238,8 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
     private func render(tracked: Bool = false) {
         guard let definition, let form else { return }
         var sections: [UKFormSection] = []
+        var focusField: UITextField?
+        var submitOnReturn = false
         if let message = failure ?? session?.error {
             sections.append(.init(id: "error", rows: [.init(id: "error." + message, .custom { UKInlineAlertView(message, severity: .error) })]))
         }
@@ -255,9 +269,19 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
                     sections.append(UKScanItemViewController.addingSection(model: scan.model))
                 }
             }
-            for group in session.groups {
+            let groups = session.groups
+            let presentation = groups.count == 1 ? definition.presentation : nil
+            if groups.count > 1, definition.presentation?.requiresSingleGroup == true, !reportedAmbiguousPresentation {
+                reportedAmbiguousPresentation = true
+                DispatchQueue.main.async { [weak page] in
+                    page?.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form/props/presentation"))
+                }
+            }
+            for group in groups {
                 var rows: [UKFormRow] = []
                 let visible = group.fields.filter(\.visible)
+                let header = presentation?.sectionHeader ?? (group.title.isEmpty ? nil : group.title)
+                let footer = presentation?.sectionFooter ?? (group.footer.isEmpty ? nil : group.footer)
                 if !visible.isEmpty, visible.allSatisfy({ $0.control == .scheduleDateTime }) {
                     let schedule = schedules[group.id] ?? UKServerUIScheduleFields()
                     schedules[group.id] = schedule
@@ -278,8 +302,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
                             rows: [.init(id: group.id + ".error", .custom { UKInlineAlertView(message, severity: .error) })]))
                         continue
                     }
-                    sections.append(.init(id: group.id, header: group.title.isEmpty ? nil : group.title,
-                        footer: group.footer.isEmpty ? nil : group.footer, rows: [.init(id: group.id, .clear { schedule })]))
+                    sections.append(.init(id: group.id, header: header, footer: footer, rows: [.init(id: group.id, .clear { schedule })]))
                     continue
                 }
                 for field in definition.fields {
@@ -326,7 +349,11 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
                         self?.render()
                     }
                     controls[key] = control
-                    control.update(value, !session.isBusy && value.enabled)
+                    control.update(value, !session.isBusy && !saving && value.enabled)
+                    if field.key == presentation?.initialFocus {
+                        focusField = control.textField
+                        submitOnReturn = presentation?.submitOnReturn == true
+                    }
                     if value.control == .scanCamera { rows.append(.init(id: key, .clear { control.view })) }
                     else { rows.append(.init(id: key, .custom { control.view })) }
                 }
@@ -338,8 +365,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
                         }))
                     }
                 }
-                sections.append(.init(id: group.id, header: group.title.isEmpty ? nil : group.title,
-                    footer: group.footer.isEmpty ? nil : group.footer, headerStyle: .system, rows: rows))
+                sections.append(.init(id: group.id, header: header, footer: footer, headerStyle: .system, rows: rows))
                 if group.id == "quick", session is UKServerUIScanForm {
                     sections.append(.init(id: "read-again", rows: [.init(id: "read-again", .custom { [scanReadAgain] in scanReadAgain })]))
                 }
@@ -375,6 +401,15 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
                 sections.append(.init(id: "step-footer", rows: [.init(id: "step-footer", .clear { footer })]))
             }
         }
+        initialField = focusField
+        let submitField = submitOnReturn ? focusField : nil
+        if returnField !== submitField {
+            returnField?.delegate = nil
+            returnField?.returnKeyType = .default
+            returnField = submitField
+            submitField?.returnKeyType = .done
+            submitField?.delegate = self
+        }
         form.setSections(sections, animated: false)
         if let inventory = session as? ServerUIInventoryForm, inventory.model.isFinished, !finishedNavigation {
             finishedNavigation = true
@@ -385,20 +420,54 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
         }
         if tracked { scheduleChrome() } else { page?.refreshChrome() }
         ukRemeasureContainers(includingSelf: true)
+        requestInitialFocus()
+    }
+
+    /// Waits for the page to appear and the provider's text field to be mounted and enabled.
+    func requestInitialFocus() {
+        guard !attemptedInitialFocus, !focusQueued, let page, page.formAppearanceIsSettled, session != nil else { return }
+        guard definition?.presentation?.initialFocus != nil, !UIAccessibility.isVoiceOverRunning else {
+            attemptedInitialFocus = true
+            return
+        }
+        guard let field = initialField, field.isEnabled, field.window != nil, !field.bounds.isEmpty else { return }
+        focusQueued = true
+        DispatchQueue.main.async { [weak self, weak field] in
+            guard let self else { return }
+            focusQueued = false
+            guard let page = self.page, page.formAppearanceIsSettled, page.presentedViewController == nil, let field,
+                  field === initialField, field.isEnabled, let window = field.window, !field.bounds.isEmpty else { return }
+            attemptedInitialFocus = true
+            func hasFirstResponder(_ view: UIView) -> Bool {
+                view.isFirstResponder || view.subviews.contains(where: hasFirstResponder)
+            }
+            guard !UIAccessibility.isVoiceOverRunning, !hasFirstResponder(window) else { return }
+            field.becomeFirstResponder()
+        }
+    }
+
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        guard textField === returnField else { return true }
+        save()
+        return false
     }
 
     private func save() {
-        guard let session, session.canSave, let page else { return }
+        guard !blocksExit, !finishedNavigation, let session, session.canSave, let page,
+              (session as? any ServerUISteppedFormSession)?.progress.canSubmit != false else { return }
+        saving = true
         page.view.endEditing(true)
         Task { [self] in
             do {
                 try await session.save()
+                saving = false
                 failure = nil
                 if !(session is UKServerUIScanForm), let action = definition?.success {
                     finishedNavigation = true
                     page.renderer?.activate(action, from: page)
                 }
             } catch {
+                saving = false
                 failure = session.error ?? error.localizedDescription
                 page.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form"))
             }
@@ -432,11 +501,17 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
         return max(1, ceil(form.collectionView.collectionViewLayout.collectionViewContentSize.height))
     }
     override func sizeThatFits(_ size: CGSize) -> CGSize { .init(width: size.width, height: gridHeight(forWidth: size.width)) }
-    override func layoutSubviews() { super.layoutSubviews(); form?.view.frame = bounds; forwardBar?.layoutChanged() }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        form?.view.frame = bounds
+        forwardBar?.layoutChanged()
+        requestInitialFocus()
+    }
 
     func detach() {
         openTask?.cancel()
         bag.removeAll()
+        page?.removeNavigationSubtitleOverride(for: .form)
         do { try session?.discard() }
         catch { page?.renderer?.onError(.init(code: .interactionBlocked, pointer: "/document/form")) }
         forwardBar?.follow(nil)
@@ -463,6 +538,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring {
 private final class UKServerUIFormControl {
     let view: UIView
     let update: (ServerUIFormValue, Bool) -> Void
+    private(set) var textField: UITextField?
 
     init(_ field: ServerUIFormValue, identifier: String, session: any ServerUIFormSession,
          page: UIViewController?, report: @escaping (any Error) -> Void,
@@ -477,6 +553,7 @@ private final class UKServerUIFormControl {
             }
         case .text:
             let control = UKTodoTextField(placeholder: field.label, identifier: identifier)
+            textField = control
             control.addAction(UIAction { _ in change(.string(control.text ?? "")) }, for: .editingChanged)
             view = control.rowView
             update = { field, enabled in

@@ -26,6 +26,8 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public var stateStyles: ServerUIStateStyleLibrary? = nil
     /// The surfaces a sheet's `push` reaches inside the sheet (`sh.sheet-levels@1`); empty when the document carries none.
     public internal(set) var levels: [Level] = []
+    /// Forecast sources demanded by authored reads on each surface, derived after saved components expand.
+    public internal(set) var forecastSourcesBySurface: [String: Set<String>] = [:]
     /// Whether the document wrote a `levels` list, even an empty one, and so requires `sh.sheet-levels@1`.
     ///
     /// Only such a document separates a page a sheet leaves for (a `pages[]` entry) from a drill that stays inside it (a level). A document
@@ -160,6 +162,11 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     }
     /// A body's widest extent: unbounded, or a number of points.
     public enum Width: Equatable, Sendable { case unbounded, points(Double) }
+    /// The host ground, or a dark sheet's atmosphere projected from an authored weather source.
+    public enum SurfaceGround: Equatable, Sendable {
+        case host
+        case weatherAtmosphere(sourceId: String)
+    }
     /// How a surface's body is laid out: padding, spacing, width, scroll, chrome and ground.
     public struct BodyLayout: Equatable, Sendable {
         public let padding: Insets
@@ -167,7 +174,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let maxWidth: Width
         public let scroll: Policy
         public let chrome: Policy
-        public let ground: Policy
+        public let ground: SurfaceGround
         /// The page's `foldSides: auto` switch (`sh.fold-sides@1`): its sections take the two sides of the hinge while the Duo is partly folded.
         public var foldSides = false
     }
@@ -322,6 +329,10 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public var fullScreen = false
         /// Reveal the root content together after the system presents the sheet.
         public var groupedReveal = false
+        /// Give each presentation its own forecast mode per source instead of sharing the source's selection across visits.
+        public var scopesWeatherMode = false
+        /// A root-only system navigation subtitle, authored as a literal, typed read or expression.
+        public var subtitle: StringValue? = nil
     }
     /// A sheet's width: form or full page.
     public enum SheetWidth: String, Sendable { case form, page }
@@ -744,7 +755,8 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         /// A chart of one series (`sh.chart@1`) and a rail with a span and a marker (`sh.linear-gauge@1`).
         case chart(ServerUIChart), linearGauge(ServerUILinearGauge)
         /// A circular gauge (`sh.dial@1`) and an arc with a marker (`sh.arc-track@1`).
-        case dial(ServerUIDial), arcTrack(ServerUIArcTrack)
+        case dial(ServerUIDial), dialControl(ServerUIDialControl), dialBedSideTarget(ServerUIDialBedSideTarget)
+        case dialHumidifierNumber(ServerUIDialHumidifierNumber), arcTrack(ServerUIArcTrack)
         public var node: Node {
             switch self {
             case .text(let value): value.node
@@ -798,6 +810,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .chart(let value): value.node
             case .linearGauge(let value): value.node
             case .dial(let value): value.node
+            case .dialControl(let value): value.node
+            case .dialBedSideTarget(let value): value.node
+            case .dialHumidifierNumber(let value): value.node
             case .arcTrack(let value): value.node
             }
         }

@@ -7,7 +7,15 @@
 - **One accessibility element.** Label (what pages, e.g. "Suggestion page"), value "Page 2 of 5", an adjustable action (swipe up and down) and the identifier. The tap zones are for touch; assistive technology pages with the adjustable action.
 - **Dots up to ten pages**; from eleven pages the dots give way to a "4 of 12" label in the same strip with the same tap zones (`PageIndicator.dotLimit`, `showsCount(pageCount:)`). The hourly row reaches 12 pages at AX5.
 - **The repeat** (`sh.repeat@1`, `UKRepeatView`) pages through `UKServerUIPagedRow`, which owns this indicator. The document sets the page size (`paging.compact`/`regular`, scaled by text size), not the control.
-- **Previous and next** (`paging.buttons`, regular width only) sit either side of the dots in the text ink, 44 pt, at 0.3 opacity with no page that way (the Studio's footer).
+- **Previous and next** (`paging.buttons`, regular width only) default to 44 pt targets beside the indicator. UIKit dims the footer glyph once to 55% when disabled; the Studio footer keeps its 30% opacity.
+- **Window and strip options** (`sh.repeat-paging-options@1`) are opt-in.
+  `paging.sizing: window-class` uses the window size class, even in narrow columns, and rounds scaled counts to the nearest cell. Ordinary Repeat rounds down.
+  `paging.buttonPlacement: edges` places named 44 pt buttons beside the strip when it can keep a 44 pt viewport.
+  VoiceOver reads strip, buttons, then indicator; reflow retains the anchored record.
+- **Repeat feedback** (`sh.repeat-presentation@1`) is opt-in. Only the loading label is spoken; the visual placeholders can page.
+  Center natural-width placeholder art and start actual records on page one.
+  Cell and leading-footnote minimums admit Dynamic Type growth. Hiding stale copy retains records and page
+  ([HIG: Loading](https://developer.apple.com/design/human-interface-guidelines/loading), [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility)).
 - HIG, Page controls: the indicator stays the one place that names the page. The buttons add a second route for pointer and keyboard use and never replace it.
 - **Moves report back.** `UKPagedRowView` calls `onFirstVisibleChange` when a requested move settles, animated or a jump.
 - Reduce Motion is read through `UKMotion.reduceMotion`, so a test can set it. The indicator, the buttons and the adjustable value then follow `page` after Next, a tap on a half, or a VoiceOver swipe.

@@ -1,5 +1,6 @@
 #if os(iOS)
 import HassCore
+import HassDesign
 import UIKit
 
 // MARK: - Injected bedroom providers
@@ -42,6 +43,32 @@ enum UKServerUIBedroomProvider {
         case .wake(let controller): controller.hasPendingCommands
         case .draft(let draft): draft.protectsPublication
         }
+    }
+
+    /// The canonical Bed family and fill, shared by the generic and compatibility tiles.
+    static func tileFace(_ controller: BedSideController, isAvailable: Bool) -> ThermostatTileFace {
+        var face = BedroomStyle.face(action: controller.action, level: controller.displayedTarget, isAvailable: isAvailable)
+        if controller.scope.readOnly { face.isActive = false }
+        return face
+    }
+
+    /// The Wake controller owns the subtitle and fill, but not whether the tile opens.
+    static func tileFace(_ controller: WakeLightController, symbol: String) -> UKGlassTileModel {
+        let snapshot = controller.snapshot
+        let title = controller.config.title
+        return UKGlassTileModel(title: title, subtitle: WakeLight.subtitle(snapshot), symbol: symbol, family: .lights,
+                                isActive: WakeLight.fillsTile(snapshot), kind: .navigate, identifier: "room.card.\(title)")
+    }
+
+    /// The canonical disc face and typed route for a bed-side Power intent.
+    func powerSpec() -> TileActionSpec? {
+        guard case .bed(let controller) = self else { return nil }
+        let state = EntityState(entityId: controller.config.climateEntityId,
+                                state: controller.sideAvailable ? (controller.isOn ? "on" : "off") : "unavailable")
+        var spec = BedSidePowerActions(controller.config, isReadOnly: controller.scope.readOnly).actions(for: state)[0]
+        if controller.hasPendingCommands, spec.phase == .ready { spec = spec.with(phase: .inFlight) }
+        spec.isError = spec.phase == .ready && controller.powerFailed
+        return spec
     }
 
     var error: String? {

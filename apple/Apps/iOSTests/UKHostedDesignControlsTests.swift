@@ -42,22 +42,85 @@ final class UKHostedDesignControlsTests: DemoHouseTestCase {
         XCTAssertEqual((picker.menu?.children.compactMap { $0 as? UIAction } ?? []).map(\.state), [.off, .off, .on])
     }
 
-    func testStepperShowsTheValueAndSendsTheRequestedOne() {
+    func testStepperSendsOnlyEnabledDirectionsAndKeepsTheReportedValueUntilEcho() throws {
         var sent: [Int] = []
         let stepper = UKControllerStepper(value: 70, in: 50...90, step: 2, title: "Target", format: { "\($0)°" }) { sent.append($0) }
         let window = host(stepper)
         defer { window.isHidden = true }
+        let buttons = HostedPage.descendants(of: stepper).compactMap { $0 as? UIButton }
+        let decrement = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "Decrement" })
+        let increment = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "Increment" })
         XCTAssertTrue(HostedPage.labels(in: stepper).contains("Target, 70°"))
-        let control = HostedPage.descendants(of: stepper).compactMap { $0 as? UIStepper }.first
-        XCTAssertEqual(control?.minimumValue, 50)
-        XCTAssertEqual(control?.stepValue, 2)
-        control?.value = 72
-        control?.sendActions(for: .valueChanged)
-        XCTAssertEqual(sent, [72])
-        XCTAssertEqual(control?.value, 70, "the stepper snaps back until the controller echoes the request")
+        increment.sendActions(for: .primaryActionTriggered)
+        decrement.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(sent, [72, 68])
+        XCTAssertEqual(buttons.map(\.accessibilityValue), ["70°", "70°"])
         stepper.show(74)
         XCTAssertTrue(HostedPage.labels(in: stepper).contains("Target, 74°"))
-        XCTAssertEqual(control?.value, 74)
+        XCTAssertEqual(buttons.map(\.accessibilityValue), ["74°", "74°"])
+        stepper.show(89)
+        increment.sendActions(for: .primaryActionTriggered)
+        stepper.show(90)
+        XCTAssertFalse(increment.isEnabled)
+        XCTAssertTrue(decrement.isEnabled)
+        increment.sendActions(for: .primaryActionTriggered)
+        stepper.show(50)
+        XCTAssertFalse(decrement.isEnabled)
+        XCTAssertTrue(increment.isEnabled)
+        decrement.sendActions(for: .primaryActionTriggered)
+        stepper.isEnabled = false
+        stepper.show(70)
+        XCTAssertFalse(increment.isEnabled)
+        XCTAssertFalse(decrement.isEnabled)
+        increment.sendActions(for: .primaryActionTriggered)
+        decrement.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(sent, [72, 68, 90])
+        stepper.isEnabled = true
+        XCTAssertTrue(increment.isEnabled)
+        XCTAssertTrue(decrement.isEnabled)
+    }
+
+    func testStepperKeepsTwoSeparateTargetsDuringMountedTextSizeChanges() async throws {
+        for width: CGFloat in [140, 370] {
+            let row = UKControllerStepper(value: 30, in: 0...720, step: 30, title: "Turn Off In",
+                                          format: HumidifierController.formatMinutes) { _ in }
+            let window = host(row, size: CGSize(width: width, height: 600))
+            defer { window.isHidden = true }
+            let controller = try XCTUnwrap(window.rootViewController)
+            let buttons = HostedPage.descendants(of: row).compactMap { $0 as? UIButton }
+            let decrement = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "Decrement" })
+            let increment = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "Increment" })
+            let label = try XCTUnwrap(HostedPage.descendants(of: row).compactMap { $0 as? UILabel }.first)
+
+            for (category, weight) in [(UIContentSizeCategory.large, UILegibilityWeight.regular),
+                                       (.accessibilityExtraExtraExtraLarge, .regular),
+                                       (.accessibilityExtraExtraExtraLarge, .bold), (.large, .regular)] {
+                controller.traitOverrides.preferredContentSizeCategory = category
+                controller.traitOverrides.legibilityWeight = weight
+                await FeatureHost.settleAsync()
+                controller.view.layoutIfNeeded()
+
+                XCTAssertEqual(row.bounds.width, width)
+                for button in [decrement, increment] {
+                    XCTAssertEqual(button.traitCollection.preferredContentSizeCategory, category)
+                    XCTAssertEqual(button.traitCollection.legibilityWeight, weight)
+                    XCTAssertTrue(button.window === window)
+                    XCTAssertGreaterThanOrEqual(button.bounds.width, 44)
+                    XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
+                }
+                let labelFrame = label.convert(label.bounds, to: row)
+                let decrementFrame = decrement.convert(decrement.bounds, to: row)
+                let incrementFrame = increment.convert(increment.bounds, to: row)
+                let stepperFrame = decrementFrame.union(incrementFrame)
+                XCTAssertLessThan(decrementFrame.maxX, incrementFrame.minX, "the actions must not overlap")
+                if category.isAccessibilityCategory {
+                    XCTAssertLessThan(labelFrame.maxY, stepperFrame.minY, "AX text must not compete for the stepper's width")
+                    XCTAssertEqual(labelFrame.width, width, accuracy: 1)
+                } else {
+                    XCTAssertLessThan(labelFrame.maxX, stepperFrame.minX, "Standard text should return to a single row")
+                }
+            }
+        }
     }
 
     // MARK: Pending bar

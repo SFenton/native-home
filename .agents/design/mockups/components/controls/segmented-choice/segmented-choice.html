@@ -50,7 +50,8 @@
           h('section', h('p.ui-formhead', { role: 'heading', 'aria-level': '2' }, 'Ingredient Coverage'), cell(HF.percentRow('Minimum Ingredients Available', 40)), h('p.ui-formfoot', 'Only show recipes where at least this percentage of required ingredients is available.')),
           h('section', h('p.ui-formhead', { role: 'heading', 'aria-level': '2' }, 'Expiring Ingredients'), h('div.ui-form', h('div.ui-field', h('span.lb', 'Expiring Ingredients Only'), K.Toggle({ on: true, label: 'Expiring Ingredients Only' }))), h('div', { style: { padding: '10px 4px 0' } }, seg(ctx, { options: ['7 Days', '30 Days', '90 Days'], selected: '30 Days', label: 'Expiring Within' })), h('p.ui-formfoot', 'Show recipes that use ingredients expiring within 30 days.'))); } },
       ], { surfaces: ['sheet'] }); } },
-      'ax5': { title: 'Accessibility 5: a menu names the choice', override: { ts: 'ax5' }, note: 'segments cannot grow, so the picker is a pop-up button showing "<label>: <choice>"; the slider row stacks its label over the value', render: function (ctx) { return HF.surfaces(ctx, [
+      'ax5': { title: 'Accessibility 5: a menu names the choice', override: { ts: 'ax5' }, note: 'the pop-up shows the full selected option and grows if it wraps; the slider row stacks its label over the value', render: function (ctx) { return HF.surfaces(ctx, [
+        { label: 'Mode, narrow column', node: function () { return h('div', { style: { maxWidth: '240px' } }, seg(ctx, { options: ['Manual', 'Auto Humidity', 'Sleep'], selected: 'Auto Humidity', label: 'Mode' })); } },
         { label: 'Mist output', node: function () { return seg(ctx, { options: ['Low', 'Medium', 'High', 'Max'], selected: 'Medium', label: 'Mist output' }); } },
         { label: 'Availability Weight', node: function () { return HF.percentRow('Availability Weight', 60); } },
       ], { surfaces: ['sheet'] }); } },

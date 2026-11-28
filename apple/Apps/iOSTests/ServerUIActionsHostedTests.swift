@@ -144,6 +144,72 @@ final class ServerUIActionsHostedTests: XCTestCase {
         XCTAssertFalse(toggle.isOn)
     }
 
+    func testBoundStepperSendsOnlyEnabledDirectionsAndReadsItsAuthoredUnavailableValue() async throws {
+        let entity = "number.demo_timer"
+        let source = """
+        {"id":"timer","kind":"ha-entity","entityId":{"type":"literal","value":"\(entity)"}}
+        """
+        let component = """
+        {"id":"timer-step","title":"Timer","type":"bound-control","layout":{"span":1},
+         "enabledWhen":{"condition":\(Self.isOn),"whenUnknown":"disabled"},
+         "props":{"kind":"stepper","value":{"type":"read","from":{"type":"source","sourceId":"timer","path":["state"]},"as":"number","missing":"unavailable"},
+                  "range":{"min":0,"max":4,"step":2},"format":"{value} minutes","unavailableText":"No timer reading"},
+         "action":{"type":"call-service","domain":"number","service":"set_value",
+                   "target":{"entity_id":{"type":"literal","value":"\(entity)"}},
+                   "data":{"type":"object","fields":{"value":{"type":"control"}}}}}
+        """
+        for width in Self.widths {
+            let caller = HostedCaller()
+            let (host, store, window) = try await renderer(width: width, state: "on", components: [component],
+                sources: [source], caller: caller, entities: [EntityState(entityId: entity, state: "0")],
+                capabilities: Self.bound + ["sh.enabled-when@1"])
+            defer { window.isHidden = true }
+            let page = try ServerUIRendererFixture.root(host)
+            let row = try XCTUnwrap(page.nodes["timer-step"]?.view)
+            let buttons = HostedPage.descendants(of: row).compactMap { $0 as? UIButton }
+            let decrement = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "Decrement" })
+            let increment = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "Increment" })
+            XCTAssertEqual(decrement.accessibilityLabel, "Timer, Decrement")
+            XCTAssertEqual(increment.accessibilityLabel, "Timer, Increment")
+            XCTAssertFalse(decrement.isEnabled)
+            XCTAssertTrue(increment.isEnabled)
+            decrement.sendActions(for: .primaryActionTriggered)
+            increment.sendActions(for: .primaryActionTriggered)
+            await host.callRunner.waitForCalls()
+            XCTAssertEqual(caller.calls, ["number.set_value"])
+            XCTAssertEqual(caller.data.first?["entity_id"] as? String, entity)
+            XCTAssertEqual(caller.data.first?["value"] as? Int, 2)
+            XCTAssertEqual(increment.accessibilityValue, "0 minutes", "The call is not a new value until the entity reports it")
+
+            store.apply([EntityState(entityId: entity, state: "2"), EntityState(entityId: Self.fan, state: "off")])
+            await settle()
+            for button in [decrement, increment] {
+                XCTAssertFalse(button.isEnabled, "An authored rule can disable a readable value")
+                XCTAssertEqual(button.accessibilityValue, "2 minutes")
+                button.sendActions(for: .primaryActionTriggered)
+            }
+
+            store.apply([EntityState(entityId: entity, state: "unavailable"), EntityState(entityId: Self.fan, state: "on")])
+            await settle()
+            for button in [decrement, increment] {
+                XCTAssertFalse(button.isEnabled, "An unavailable value stays disabled even when the rule says yes")
+                XCTAssertEqual(button.accessibilityValue, "No timer reading")
+                button.sendActions(for: .primaryActionTriggered)
+            }
+            await host.callRunner.waitForCalls()
+            XCTAssertEqual(caller.calls, ["number.set_value"])
+
+            store.apply([EntityState(entityId: entity, state: "2")])
+            await settle()
+            for button in [decrement, increment] {
+                XCTAssertTrue(button.isEnabled)
+                XCTAssertEqual(button.accessibilityValue, "2 minutes")
+            }
+            XCTAssertTrue(page.nodes["timer-step"]?.view === row)
+            HostedPage.hideTracked()
+        }
+    }
+
     func testAuthoredConfirmationAsksBeforeAnythingIsSent() async throws {
         for width in Self.widths {
             let caller = HostedCaller()

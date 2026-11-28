@@ -4,6 +4,12 @@ import HassDesign
 import HassTelemetry
 import UIKit
 
+/// The local boundary for one authored service action before an asynchronous service result exists.
+enum UKServerUICallSubmission {
+    case sent(Int)
+    case rejected
+}
+
 // MARK: - Typed composition host
 
 /// Schema-2's synthetic first slice, not a feature-screen dispatcher or an asset/publishing service.
@@ -50,9 +56,33 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private(set) var logicalStacks: [ServerUINavigationState.Root: [UKServerUIPage]] = [:]
     /// The open sheet. ``isEnabled(_:from:)`` reads it, so every change bumps ``busyState``: a swipe-down dismissal ends with no
     /// flight, and without this the controls that present (disabled while the sheet was open) would stay disabled.
-    private(set) var modal: UKHassModalController? { didSet { if modal !== oldValue { busyState.changed() } } }
+    private(set) var modal: UKHassModalController? {
+        didSet {
+            guard modal !== oldValue else { return }
+            if modal == nil {
+                sheetBackgroundPages.forEach { $0.hasSheetOverFloatingActions = false }
+                sheetBackgroundPages.removeAll()
+            }
+            busyState.changed()
+        }
+    }
+    private var sheetBackgroundPages: [UKServerUIPage] = []
     private var modalPresentationID: UUID?
     private var modalToken: UUID?
+    private struct HomeAssistantWebAttachment {
+        let control: ServerUISettingsControl
+        weak var owner: UKServerUIPage?
+        weak var provider: (any UKServerUISettingsProvider)?
+        weak var detail: UKHomeAssistantWebPageViewController?
+
+        func matches(_ components: [D.Component]) -> Bool {
+            components.contains {
+                if case .settingsControl(let candidate) = $0, candidate == control { return true }
+                return matches($0.childComponents)
+            }
+        }
+    }
+    private var homeAssistantWeb: HomeAssistantWebAttachment?
     private struct AdaptivePresentation {
         let id: UUID
         let owner: UKServerUIPage
@@ -129,14 +159,35 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     /// The environment authored expressions are evaluated against: entity boxes, the optimistic overlay and the signed-in person.
-    func reader(control: JSONValue? = nil) -> UKServerUIReader {
-        UKServerUIReader(bindings: bindings, viewerSource: viewerSource, runner: callRunner, controlValue: control)
+    func reader(control: JSONValue? = nil, controlValues: [String: JSONValue] = [:]) -> UKServerUIReader {
+        UKServerUIReader(bindings: bindings, viewerSource: viewerSource, runner: callRunner,
+                         controlValue: control, controlValues: controlValues)
     }
 
     /// The record or bedroom collection registered under `id`, or `nil`.
     /// - Parameter id: The collection's provider id.
     func recordCollection(_ id: String) -> (any UKServerUICollectionSource)? {
         records.collections[id] ?? bindings.bedroomRegistry?.collections[id]
+    }
+
+    /// A repeat draws records from its existing source without starting a second request.
+    func repeatContent(_ repeatNode: ServerUIRepeat) -> (plan: ServerUIRepeatPlan, values: [JSONValue], awaitsFirstRows: Bool) {
+        let (phase, values) = repeatRows(repeatNode)
+        let plan = ServerUIRepeatPlan.make(phase: phase, recordCount: values.count, limit: repeatNode.limit,
+                                           placeholderCount: repeatNode.placeholder == nil ? nil : repeatNode.placeholderCount)
+        return (plan, values, phase == .loading && values.isEmpty)
+    }
+
+    private func repeatRows(_ repeatNode: ServerUIRepeat) -> (ServerUIRowCollection.Phase?, [JSONValue]) {
+        switch repeatNode.recordSet {
+        case .some(let recordSet):
+            guard let weather = bindings.weather[repeatNode.providerId] else { return (.unavailable, []) }
+            let (phase, values) = weather.records(recordSet, limit: repeatNode.limit)
+            return (phase, values)
+        case nil:
+            let collection = collections[repeatNode.providerId]
+            return (collection?.phase, collection?.records ?? [])
+        }
     }
 
     /// Runs before UIKit mutates a stack, including the custom interactive edge pop.
@@ -156,7 +207,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             if let gate = self.nativeExitGate { gate.request(page, approved) }
             else { approved() }
         }
-        if forms.contains(where: \.needsDiscard) { UKDiscardGuard.confirm(from: page, source: .none, onDiscard: finish) }
+        if forms.contains(where: \.needsDiscard) { UKDiscardGuard.confirm(from: exitPresenter(for: page), source: .none, onDiscard: finish) }
         else { finish() }
     }
 
@@ -328,7 +379,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         if pages.contains(where: {
             guard let page = $0 as? UKServerUIPage else { return false }
-            return page.blocksShellPublication
+            return page.blocksShellPublication(ignoring: homeAssistantWeb?.detail == nil ? nil : modal)
         }) { throw blocked("/document/localState") }
         for case let page as UKServerUIPage in pages {
             if let form = page.formView, let definition = form.definition, form.session != nil {
@@ -473,7 +524,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         let next = targets(candidate)
         for (id, action) in targets(publication.document) where next[id] != action {
-            if bindings.powers[action.sourceId]?.hasPendingIntent == true { throw blocked("/document/dataSources") }
+            if bindings.hasPendingDomainIntent(action.sourceId) { throw blocked("/document/dataSources") }
         }
         let nextAlarms = alarmTiles(candidate)
         for (id, attachment) in alarmTiles(publication.document) where nextAlarms[id] != attachment {
@@ -502,6 +553,58 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                    atom.hasLocalEdits || atom.hasFocusedControl { throw blocked("/document/pages") }
             }
         }
+        let nextDials = dialControls(candidate)
+        for (id, attachment) in dialControls(publication.document)
+            where nextDials[id] != attachment || sourceChanged {
+            let interacting = allPages.compactMap { $0 as? UKServerUIPage }.contains { page in
+                guard page.surfaceID == attachment.surfaceID else { return false }
+                return switch attachment.control {
+                case .authored:
+                    (page.nodes[id]?.view as? UKServerUIDialControl)?.dial.isEditing == true
+                case .bedSideTarget:
+                    (page.nodes[id]?.view as? UKServerUIBedroomControl)?.hasTargetInteraction == true
+                }
+            }
+            let temperatureInFlight: Bool
+            switch attachment.control {
+            case .authored(let control):
+                temperatureInFlight = control.temperatureCommand
+                    .flatMap { bindings.climates[$0.sourceId] }?.hasPendingIntent == true
+            case .bedSideTarget:
+                temperatureInFlight = false
+            }
+            if callRunner.isBusy(node: id) || interacting || temperatureInFlight { throw blocked("/document/pages") }
+        }
+    }
+
+    private enum DialDefinition: Equatable {
+        case authored(ServerUIDialControl)
+        case bedSideTarget(ServerUIDialBedSideTarget)
+    }
+
+    private struct DialAttachment: Equatable {
+        let surfaceID: String
+        let control: DialDefinition
+    }
+
+    private func dialControls(_ document: D) -> [String: DialAttachment] {
+        var result: [String: DialAttachment] = [:]
+        func visit(_ components: [D.Component], surfaceID: String) {
+            for component in components {
+                switch component {
+                case .dialControl(let control):
+                    result[control.node.id] = .init(surfaceID: surfaceID, control: .authored(control))
+                case .dialBedSideTarget(let control):
+                    result[control.node.id] = .init(surfaceID: surfaceID, control: .bedSideTarget(control))
+                default: break
+                }
+                visit(component.childComponents, surfaceID: surfaceID)
+            }
+        }
+        for surface in document.surfaces {
+            visit(surface.components, surfaceID: surface.id)
+        }
+        return result
     }
 
     private struct SecurityAttachment: Equatable {
@@ -527,9 +630,21 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return result
     }
 
+    private enum DeviceDefinition: Equatable {
+        case roomDevice(ServerUIRoomDeviceControl)
+        case humidifierNumber(ServerUIDialHumidifierNumber)
+
+        var sourceId: String {
+            switch self {
+            case .roomDevice(let control): control.sourceId
+            case .humidifierNumber(let control): control.sourceId
+            }
+        }
+    }
+
     private struct DeviceAttachment: Equatable {
         let surfaceID: String
-        let control: ServerUIRoomDeviceControl
+        let control: DeviceDefinition
     }
 
     private func deviceControls(_ document: D) -> [String: DeviceAttachment] {
@@ -537,7 +652,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         func visit(_ components: [D.Component], surfaceID: String) {
             for component in components {
                 switch component {
-                case .roomDeviceControl(let control): result[control.node.id] = DeviceAttachment(surfaceID: surfaceID, control: control)
+                case .roomDeviceControl(let control):
+                    result[control.node.id] = DeviceAttachment(surfaceID: surfaceID, control: .roomDevice(control))
+                case .dialHumidifierNumber(let control):
+                    result[control.node.id] = DeviceAttachment(surfaceID: surfaceID, control: .humidifierNumber(control))
                 default: break
                 }
                 visit(component.childComponents, surfaceID: surfaceID)
@@ -910,6 +1028,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let context = pageContext.with { $0.surface = presentation == nil ? .page : .sheet }
         let existing: [UIViewController] = presentation == nil ? logicalStacks[root] ?? [] :
             presentation == adaptive?.id ? adaptive?.pages ?? [] : nav.viewControllers
+        let weatherModeScope = (existing.first as? UKServerUIPage)?.weatherModeScope
+            ?? (modalDefinition?.presentation.scopesWeatherMode == true ? UKServerUIWeatherModeScope() : nil)
         var desired: [UIViewController] = []
         for (depth, id) in path.enumerated() {
             let surface = presentation != nil && depth == 0 ? modalDefinition?.surface
@@ -922,12 +1042,17 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             }
             if depth < existing.count, let page = existing[depth] as? UKServerUIPage,
                page.surfaceID == id, desired.count == depth {
-                if updateBodies { page.update(surface, inheritedGroups: inherited, close: close) }
+                if updateBodies {
+                    page.update(surface, inheritedGroups: inherited, close: close,
+                                authoredSheetSubtitle: depth == 0 ? modalDefinition?.presentation.subtitle : nil)
+                }
                 desired.append(page)
             } else {
                 desired.append(UKServerUIPage(surface: surface, context: context, root: root, presentationID: presentation,
                     depth: depth, inheritedGroups: inherited, close: close, renderer: self,
-                    columnPlaceholder: presentation == nil ? publication.document.pages.first { $0.id == id }?.columnPlaceholder : nil))
+                    columnPlaceholder: presentation == nil ? publication.document.pages.first { $0.id == id }?.columnPlaceholder : nil,
+                    weatherModeScope: weatherModeScope,
+                    authoredSheetSubtitle: depth == 0 ? modalDefinition?.presentation.subtitle : nil))
             }
         }
         if presentation == nil {
@@ -939,6 +1064,14 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             adaptive?.pages = desired.compactMap { $0 as? UKServerUIPage }
             placeAdaptive()
             return
+        }
+        if let web = homeAssistantWeb, let detail = web.detail, nav.topViewController === detail {
+            if let owner = web.owner, desired.last === owner, web.matches(owner.definition.components),
+               let provider = web.provider, provider.isCurrentSession, settingsProvider(for: web.control.sourceId) === provider {
+                desired.append(detail)
+            } else {
+                homeAssistantWeb = nil
+            }
         }
         if nav.viewControllers != desired {
             nav.setViewControllers(desired, animated: animated && nav.view.window != nil && !nav.viewControllers.isEmpty)
@@ -1109,42 +1242,65 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     ///   - control: The new value of the control that sent a `call-service` action (the `control` operand).
     ///   - site: Names the call site for the optimistic path; defaults to the sending view's accessibility identifier.
     ///   - confirmed: The sender already asked the question (a tile presents the action's confirmation itself).
+    ///   - submission: Receives the runner attempt id, or a local rejection, for an edit that owns an optimistic tuple.
     func activate(_ action: D.Action, from page: UKServerUIPage, source: UIView? = nil, symbol: String = "",
-                  control: JSONValue? = nil, site: String? = nil, confirmed: Bool = false) {
+                  control: JSONValue? = nil, controlValues: [String: JSONValue] = [:], site: String? = nil, confirmed: Bool = false,
+                  submission: ((UKServerUICallSubmission) -> Void)? = nil) {
         // A tap inside a repeat cell reads that cell's `item` and `index`: the scope of the cell the sending view sits in is current while it runs.
         let outerCell = bindings.cell
         let cell = Self.cellScope(of: source) ?? outerCell
         bindings.cell = cell
         defer { bindings.cell = outerCell }
         // An action chosen by rule is resolved here, once, from the house as it is now; no case holding runs nothing.
-        guard let resolved = action.resolved(reader(control: control)) else { return }
+        guard let resolved = action.resolved(reader(control: control, controlValues: controlValues)) else {
+            submission?(.rejected)
+            return
+        }
         let action = leavingSheet(resolved, from: page)
         if settingsExit(action), attachedSettingsProviders(from: page).contains(where: \.blocksExit) {
             requestSettingsExit(from: page) { [weak self, weak page, weak source] in
                 guard let self, let page else { return }
-                self.activate(action, from: page, source: source, symbol: symbol, control: control, site: site, confirmed: confirmed)
+                self.activate(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
+                              site: site, confirmed: confirmed, submission: submission)
             }
             return
         }
         if action.leavesForm, let gate = nativeExitGate, gate.blocksExit(page) {
             gate.request(page) { [weak self, weak page, weak source] in
                 guard let self, let page else { return }
-                self.activate(action, from: page, source: source, symbol: symbol)
+                self.activate(action, from: page, source: source, symbol: symbol, control: control,
+                              controlValues: controlValues, site: site, confirmed: confirmed, submission: submission)
             }
             return
         }
         let leaving = exitForms(action, from: page)
         if leaving.contains(where: \.needsDiscard) {
-            guard !leaving.contains(where: \.blocksExit) else { onError(blocked()); return }
-            UKDiscardGuard.confirm(from: page, source: source.map(UKPopoverSource.view) ?? .none) { [weak self, weak page] in
-                guard let self, let page else { return }
+            guard !leaving.contains(where: \.blocksExit) else {
+                onError(blocked())
+                submission?(.rejected)
+                return
+            }
+            UKDiscardGuard.confirm(from: exitPresenter(for: page), source: source.map(UKPopoverSource.view) ?? .none) { [weak self, weak page] in
+                guard let self, let page else {
+                    submission?(.rejected)
+                    return
+                }
                 self.replayDiscard(leaving, action: action, from: page, source: source, symbol: symbol)
             }
             return
         }
-        do { try perform(action, from: page, source: source, symbol: symbol, control: control, site: site, confirmed: confirmed) }
-        catch let error as UKServerUIRendererError { onError(error) }
-        catch { onError(blocked()) }
+        do {
+            try perform(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
+                        site: site, confirmed: confirmed, submission: submission)
+        }
+        catch let error as UKServerUIRendererError {
+            onError(error)
+            submission?(.rejected)
+        }
+        catch {
+            onError(blocked())
+            submission?(.rejected)
+        }
     }
 
     /// Runs `body` exactly once: when `coordinator`'s transition has finished, or at once when the coordinator refuses the completion.
@@ -1206,12 +1362,16 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     /// The same intent boundary is available to hosted tests and the parent's integration adapter.
     func perform(_ action: D.Action, from page: UKServerUIPage, source: UIView? = nil, symbol: String = "",
-                 control: JSONValue? = nil, site: String? = nil, confirmed: Bool = false) throws {
+                 control: JSONValue? = nil, controlValues: [String: JSONValue] = [:], site: String? = nil, confirmed: Bool = false,
+                 submission: ((UKServerUICallSubmission) -> Void)? = nil) throws {
         // A replay (a discard guard, a pending intent) comes back here with the sending view: its cell is current again.
         let outerCell = bindings.cell
         bindings.cell = Self.cellScope(of: source) ?? outerCell
         defer { bindings.cell = outerCell }
-        guard let resolved = action.resolved(reader(control: control)) else { return }
+        guard let resolved = action.resolved(reader(control: control, controlValues: controlValues)) else {
+            submission?(.rejected)
+            return
+        }
         // Room navigation and the Profile and Away destinations reach here without `activate`; the sheet rule holds for them too.
         let action = leavingSheet(resolved, from: page)
         guard let nav = senderStack(page), activeAlert == nil else { throw blocked() }
@@ -1291,7 +1451,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 }
             case .domain(let action): try power(action, from: page, source: source, symbol: symbol)
             case .callService(let call):
-                try runCall(call, from: page, source: source, control: control, site: site, confirmed: confirmed)
+                try runCall(call, from: page, source: source, control: control, controlValues: controlValues,
+                            site: site, confirmed: confirmed, submission: submission)
             case .conditional: break  // resolved to a plain action before this switch
             }
             if settingsExit(action) { attachedSettingsProviders(from: page).forEach { $0.didExit() } }
@@ -1574,7 +1735,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if case .replace(let groups) = definition.surface.toolbar { inherited = groups } else { inherited = [] }
         let root = UKServerUIPage(surface: definition.surface, context: pageContext.with { $0.surface = .sheet },
                                   root: navigation.snapshot.selection, presentationID: instance, depth: 0,
-                                  inheritedGroups: inherited, close: definition.presentation.close, renderer: self)
+                                  inheritedGroups: inherited, close: definition.presentation.close, renderer: self,
+                                  weatherModeScope: definition.presentation.scopesWeatherMode ? UKServerUIWeatherModeScope() : nil,
+                                  authoredSheetSubtitle: definition.presentation.subtitle)
         if definition.presentation.adaptive {
             adaptive = .init(id: instance, owner: page, pages: [root])
             columnGeometryChanged(animatePresentation: true)
@@ -1587,8 +1750,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
               let instance = navigation.snapshot.presentations.first(where: { $0.id == adaptive.id }),
               let definition = publication.document.modals.first(where: { $0.id == instance.modalID }) else { return }
         let owner = adaptive.owner
-        let wide = owner.wantsColumns && owner.columns?.isWide == true
-        if wide, let columns = owner.columns {
+        // The owner view can still have its old bounds under the sheet. Use the arrangement just committed by the stack.
+        if let columns = owner.columns, columns.isWide {
             if let modal, modalPresentationID == adaptive.id {
                 modalFlight = true
                 modalToken = nil
@@ -1638,6 +1801,29 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
     }
 
+    /// The WebView stays a native detail; it never adds a route to the publication's path.
+    func pushHomeAssistantWeb(_ control: ServerUISettingsControl, from page: UKServerUIPage,
+                              makePage: (@escaping () -> Void) -> UKHomeAssistantWebPageViewController) throws -> Bool {
+        guard let stack = senderStack(page), !isBusy, activeAlert == nil else { throw blocked() }
+        guard let modal, modal.options.isFullScreen, stack === modal else { return false }
+        guard modal.topViewController === page, let provider = settingsProvider(for: control.sourceId) else { throw blocked() }
+        let detail = makePage { [weak modal] in modal?.close() }
+        let attachment = HomeAssistantWebAttachment(control: control, owner: page, provider: provider, detail: detail)
+        guard attachment.matches(page.definition.components) else { throw blocked() }
+        homeAssistantWeb = attachment
+        modal.push(detail)
+        return true
+    }
+
+    private var topAuthoredModalPage: UKServerUIPage? { modal?.viewControllers.compactMap { $0 as? UKServerUIPage }.last }
+
+    private func exitPresenter(for page: UKServerUIPage) -> UIViewController {
+        if let modal, page.navigationController === modal, let web = modal.topViewController as? UKHomeAssistantWebPageViewController {
+            return web
+        }
+        return page
+    }
+
     private func installModal(_ definition: D.Modal, pages: [UKServerUIPage], instance: UUID, from page: UKServerUIPage) {
         guard let root = pages.first else { return }
         let id = definition.id
@@ -1667,7 +1853,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         options.onClose = { [weak self] in
             guard let self else { return }
-            guard let page = self.modal?.topViewController as? UKServerUIPage else {
+            guard let page = self.topAuthoredModalPage else {
                 self.onError(self.blocked()); return
             }
             self.activate(.dismiss(scope: .currentModal), from: page)
@@ -1678,11 +1864,25 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         let modal = UKHassModalController(root: root, options: options)
         modal.requestPop = { [weak self, weak modal] leaving, completion in
-            guard let self, let page = modal?.topViewController as? UKServerUIPage else { return }
-            self.requestNativeExit(from: page, leaving: leaving.compactMap { $0 as? UKServerUIPage }, completion: completion)
+            guard let self, let modal else { return }
+            let authored = leaving.compactMap { $0 as? UKServerUIPage }
+            if let page = authored.last {
+                self.requestNativeExit(from: page, leaving: authored, completion: completion)
+            } else if modal.topViewController is UKHomeAssistantWebPageViewController {
+                guard !self.isBusy, self.activeAlert == nil else { self.onError(self.blocked()); return }
+                completion()
+            }
         }
         if pages.count > 1 { modal.setViewControllers(pages, animated: false) }
         self.modal = modal
+        if !options.isFullScreen {
+            sheetBackgroundPages = [page]
+            // The action may have been forwarded by the shared bar over the columns.
+            if let columns = page.parent as? UKColumnsViewController, let owner = columns.parent as? UKServerUIPage {
+                sheetBackgroundPages.append(owner)
+            }
+            sheetBackgroundPages.forEach { $0.hasSheetOverFloatingActions = true }
+        }
         modal.onAttemptToDismiss = { [weak self, weak root] in
             guard let self, let root else { return }
             self.activate(.dismiss(scope: .currentModal), from: root)
@@ -1723,7 +1923,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     private func finishDismissal() {
         guard let dismissed = modalPresentationID else { return }
-        if let page = modal?.viewControllers.last as? UKServerUIPage {
+        if let page = topAuthoredModalPage {
             attachedSettingsProviders(from: page).forEach { $0.didExit() }
         }
         if navigation.snapshot.presentations.contains(where: { $0.id == dismissed }) {
@@ -1733,6 +1933,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         modal?.viewControllers.compactMap { $0 as? UKServerUIPage }.forEach { $0.retireBedroomDrafts() }
         if let modal { delegates.removeValue(forKey: ObjectIdentifier(modal)) }
         modal = nil
+        homeAssistantWeb = nil
         modalToken = nil
         modalPresentationID = nil
         modalFlight = false
@@ -1769,13 +1970,17 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         defer { retireRemovedBedroomDrafts(previous) }
         navigationMeasurement?.settled()
         navigationMeasurement = nil
+        if nav === modal {
+            if nav.topViewController is UKHomeAssistantWebPageViewController {
+                settleStack()
+                return
+            }
+            homeAssistantWeb = nil
+        }
         guard let top = nav.topViewController as? UKServerUIPage else { return }
         defer { if top.presentationID == nil { settleTabBar() } }
         if top.columns?.isWide == true {
-            refreshNavigation()
-            releaseTouchesWhenSettled()
-            drainPending()
-            DispatchQueue.main.async { [weak self] in self?.releaseTouchesWhenSettled(); self?.drainPending() }
+            settleStack()
             return
         }
         let snapshot = navigation.snapshot
@@ -1796,6 +2001,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             }
             catch { onError(blocked()) }
         }
+        settleStack()
+    }
+
+    private func settleStack() {
         refreshNavigation()
         releaseTouchesWhenSettled()
         drainPending()
@@ -1814,6 +2023,90 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     // MARK: - Domain actions and immutable confirmation
+
+    private struct BedSidePowerAttachment: Equatable {
+        let surfaceID: String
+        let tile: D.StateTile
+        let disc: ServerUITileParts.Disc
+    }
+
+    private func bedSidePowerAttachments(_ document: D) -> [String: BedSidePowerAttachment] {
+        var result: [String: BedSidePowerAttachment] = [:]
+        func visit(_ components: [D.Component], surfaceID: String) {
+            for component in components {
+                if case .stateTile(let tile) = component {
+                    for disc in tile.parts.discs {
+                        guard case .domain = disc.action else { continue }
+                        result[UKServerUIStateTileParts.site(surfaceID, tile: tile, disc: disc)] = .init(
+                            surfaceID: surfaceID, tile: tile, disc: disc)
+                    }
+                }
+                visit(component.childComponents, surfaceID: surfaceID)
+            }
+        }
+        for surface in document.surfaces { visit(surface.components, surfaceID: surface.id) }
+        return result
+    }
+
+    /// The generic tile's provider-owned disc enters its typed route here; the tile body never does.
+    func activateBedSidePower(_ action: D.PowerAction, expected: TileActionSpec, site: String,
+                              from page: UKServerUIPage, source: UIView) {
+        do { try performBedSidePower(action, expected: expected, site: site, from: page, source: source) }
+        catch let error as UKServerUIRendererError { onError(error) }
+        catch { onError(blocked()) }
+    }
+
+    private func performBedSidePower(_ action: D.PowerAction, expected: TileActionSpec, site: String,
+                                     from page: UKServerUIPage, source: UIView) throws {
+        guard action.confirmation == .policy, senderStack(page) != nil, !isBusy, activeAlert == nil,
+              expected.phase == .ready, expected.call == nil,
+              case .bedSidePower(let on) = expected.route,
+              let attachment = bedSidePowerAttachments(publication.document)[site],
+              attachment.surfaceID == page.surfaceID, attachment.disc.action == .domain(action),
+              page.nodes[attachment.tile.node.id]?.view === source, source.window != nil,
+              case .bed(let controller)? = bindings.bedroom(action.sourceId),
+              bindings.bedroom(action.sourceId)?.powerSpec() == expected,
+              let intent = controller.reservePower(on: on) else {
+            throw blocked("/document/dataSources")
+        }
+        let identity = ObjectIdentifier(controller)
+        let revision = publication.revision
+        guard let confirmation = expected.confirmation else {
+            guard controller.submitPower(intent) else { controller.cancelPower(intent); throw blocked("/document/dataSources") }
+            return
+        }
+        let alert = UIAlertController(title: confirmation.title, message: confirmation.message,
+                                      preferredStyle: confirmation.style == .dialog ? .actionSheet : .alert)
+        let confirm = UIAlertAction(title: confirmation.confirmVerb,
+                                    style: confirmation.isDestructive ? .destructive : .default) {
+            [weak self, weak page, weak source] _ in
+            defer { controller.cancelPower(intent) }
+            guard let self else { return }
+            guard let page, let source, self.senderStack(page) != nil,
+                  self.publication.revision == revision,
+                  self.bedSidePowerAttachments(self.publication.document)[site] == attachment,
+                  page.nodes[attachment.tile.node.id]?.view === source, source.window != nil,
+                  self.bindings.bedroom(action.sourceId)?.identity == identity else {
+                self.onError(self.blocked("/document/dataSources"))
+                return
+            }
+            guard controller.submitPower(intent) else {
+                self.onError(self.blocked("/document/dataSources"))
+                return
+            }
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in controller.cancelPower(intent) })
+        alert.addAction(confirm)
+        if !confirmation.isDestructive { alert.preferredAction = confirm }
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = source
+            popover.sourceRect = source.bounds
+        }
+        page.ukPresent(alert, identifiers: [
+            confirmation.confirmVerb: site + ".confirm",
+            "Cancel": site + ".cancel",
+        ])
+    }
 
     /// The settings provider the document binds to `sourceId`, or `nil`.
     /// - Parameter sourceId: The data source id.
@@ -1864,7 +2157,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let drafts = attachedBedroomDrafts(from: page).filter(\.blocksExit)
         guard !owners.isEmpty || !drafts.isEmpty else { attached.forEach { $0.didExit() }; completion(); return }
         guard owners.allSatisfy(\.canDiscard), drafts.allSatisfy(\.canDiscard), activeAlert == nil else { onError(blocked()); return }
-        UKDiscardGuard.confirm(from: page, source: .none) { [weak self] in
+        UKDiscardGuard.confirm(from: exitPresenter(for: page), source: .none) { [weak self] in
             guard let self, owners.allSatisfy(\.canDiscard), drafts.allSatisfy(\.canDiscard) else { return }
             guard drafts.allSatisfy({ $0.discard() }) else { self.onError(self.blocked()); return }
             owners.forEach { $0.discard() }
@@ -1876,7 +2169,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     /// Re-evaluates whether any attached settings provider has an unsaved change that blocks leaving.
     func updateSettingsExitGuard() {
-        if let page = modal?.viewControllers.last as? UKServerUIPage {
+        if let page = topAuthoredModalPage {
             modal?.isModalInPresentation = nativeExitGate?.blocksExit(page) == true
         }
     }
@@ -1969,8 +2262,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     private func runCall(_ call: ServerUICallService, from page: UKServerUIPage, source: UIView?, control: JSONValue?,
-                         site: String?, confirmed: Bool) throws {
-        guard pageContext.caller != nil, let resolved = call.resolve(reader(control: control)) else {
+                         controlValues: [String: JSONValue],
+                         site: String?, confirmed: Bool, submission: ((UKServerUICallSubmission) -> Void)?) throws {
+        guard pageContext.caller != nil,
+              let resolved = call.resolve(reader(control: control, controlValues: controlValues)) else {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
         }
         let identifier = site ?? source?.accessibilityIdentifier ?? "call-service"
@@ -1981,7 +2276,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             let entities = call.optimistic.compactMap { entry in
                 (self.bindings.entityID(for: entry.sourceId).value ?? Self.entityId(entry.sourceId)).map { (entityID: $0, value: entry) }
             }
-            self.callRunner.run(site: identifier, call: call, resolved: resolved, entities: entities)
+            if let attempt = self.callRunner.run(site: identifier, call: call, resolved: resolved, entities: entities) {
+                submission?(.sent(attempt))
+            } else {
+                submission?(.rejected)
+            }
         }
         guard !confirmed, call.asksConfirmation(of: reader().viewer, in: reader()),
               case .additional(let style, let title, let message, let confirmLabel, let cancelLabel, let destructive) = call.confirmation else {
@@ -1998,12 +2297,18 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             do {
                 // What is confirmed is what the house says now: operands are resolved again.
                 guard let page, self.senderStack(page) != nil, self.publication.revision == revision,
-                      let fresh = call.resolve(self.reader(control: control)) else { throw self.blocked() }
+                      let fresh = call.resolve(self.reader(control: control, controlValues: controlValues)) else { throw self.blocked() }
                 send(fresh)
-            } catch let error as UKServerUIRendererError { self.onError(error) }
-            catch { self.onError(self.blocked()) }
+            } catch let error as UKServerUIRendererError {
+                self.onError(error)
+                submission?(.rejected)
+            }
+            catch {
+                self.onError(self.blocked())
+                submission?(.rejected)
+            }
         }
-        alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel))
+        alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in submission?(.rejected) })
         alert.addAction(confirm)
         if !destructive { alert.preferredAction = confirm }
         if let popover = alert.popoverPresentationController {

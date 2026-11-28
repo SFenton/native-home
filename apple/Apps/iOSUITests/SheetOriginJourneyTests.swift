@@ -20,8 +20,10 @@ final class SheetOriginJourneyTests: JourneyTestCase {
         return app
     }
 
-    private func openSheet(_ app: XCUIApplication) {
-        app.buttons["quickLinks.open"].tap()
+    private func openSheet(_ app: XCUIApplication, from header: String = "quickLinks.open") {
+        let button = app.buttons[header]
+        XCTAssertTrue(button.isHittable, "\(header) cannot open the sheet")
+        button.tap()
         XCTAssertTrue(app.buttons["node-palette-local"].appears(timeout: 10), "The sheet did not open")
         settleScreen()
     }
@@ -69,6 +71,51 @@ final class SheetOriginJourneyTests: JourneyTestCase {
         app.buttons["node-level-next"].tap()
         XCTAssertTrue(app.buttons["node-level-next"].disappears(timeout: 10) || app.staticTexts["Level Two"].appears(timeout: 10))
         XCTAssertFalse(app.buttons["quickLinks.open"].isHittable, "The second level draws Quick Links")
+    }
+
+    /// Both authored header actions reopen after a completed swipe dismissal, even when the app resumed with the sheet open.
+    func testBothHeaderButtonsReopenAfterAppResumeAndSheetDismissal() {
+        let app = launch()
+        let window = app.windows.firstMatch
+        let close = app.buttons["server-ui.sheet.close"]
+        let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        let rotates = FentonHomeApp.family == .iPad
+        for header in ["nav.profile", "quickLinks.open"] {
+            openSheet(app, from: header)
+            settings.activate()
+            let backgrounded = NSPredicate { _, _ in
+                let state = app.state
+                return state == .runningBackground || state == .runningBackgroundSuspended
+            }
+            let background = XCTNSPredicateExpectation(predicate: backgrounded, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [background], timeout: 10), .completed,
+                           "\(header) sheet did not background; app state \(app.state.rawValue)")
+            app.activate()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "The app did not resume")
+            XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 10), "\(header) sheet lost Close after resume")
+            if rotates {
+                // iPad's full-height form sheet supports swipe dismissal in landscape, not portrait.
+                XCUIDevice.shared.orientation = .landscapeLeft
+                settleScreen()
+                XCTAssertGreaterThan(window.frame.width, window.frame.height)
+                XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 10), "\(header) sheet lost Close after rotation")
+            }
+            let title = app.staticTexts["Palette"].firstMatch
+            XCTAssertTrue(title.isHittable)
+            title.settled()
+            let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let distance = min(420, window.frame.maxY - title.frame.midY - 24)
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                        withVelocity: .fast, thenHoldForDuration: 0)
+            XCTAssertTrue(close.disappears(timeout: 10), "\(header) sheet did not close by swipe")
+            openSheet(app, from: header)
+            close.tap()
+            XCTAssertTrue(close.disappears(timeout: 10), "\(header) sheet did not close after reopening")
+            if rotates {
+                XCUIDevice.shared.orientation = .portrait
+                settleScreen()
+            }
+        }
     }
 
     // MARK: - Accessibility

@@ -47,7 +47,7 @@ public struct DynamicGridMetrics: Equatable, Sendable {
     /// Columns are `floor((width + spacing) / (minCellWidth + spacing))`, clamped to `1...maxColumns` (and to four for tiles,
     /// ``effectiveMaxColumns(_:minCellWidth:)``); leftover width is shared equally by every track, and a short last row keeps the
     /// same tracks from the leading edge (web `dynamicGridLayout.ts`).
-    /// A non-finite width (an unbounded `.infinity` size probe) gets every column at the minimum width.
+    /// An unbounded size probe (`.infinity` in SwiftUI or `.greatestFiniteMagnitude` in UIKit) gets every column at the minimum width.
     ///
     /// With `evenColumns` (a window with a hinge, the unfolded iPhone Duo) a count of two or more rounds down to
     /// an even number (``evenRounded(_:)``), so the fold falls between tracks rather than through a tile; a single
@@ -61,7 +61,7 @@ public struct DynamicGridMetrics: Equatable, Sendable {
     public init(width: CGFloat, minCellWidth: CGFloat, maxColumns: Int, spacing: CGFloat, evenColumns: Bool = false,
                 band: ClosedRange<CGFloat>? = nil) {
         let maxColumns = Self.effectiveMaxColumns(maxColumns, minCellWidth: minCellWidth)
-        guard width.isFinite else {
+        guard width.isFinite, width != .greatestFiniteMagnitude else {
             columns = max(maxColumns, 1)
             cellWidth = minCellWidth
             tracks = (0..<columns).map { Track(x: CGFloat($0) * (minCellWidth + spacing), width: minCellWidth) }

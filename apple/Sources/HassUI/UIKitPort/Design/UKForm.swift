@@ -87,13 +87,21 @@ class UKFormViewController: UKPageViewController, UICollectionViewDelegate, UKSh
     private var updater: UKListUpdater<String, String>!
     private var drawn: [String: String] = [:]
     private var drawnTexts: [String: String] = [:]
+    private let isEmbedded: Bool
 
     var sheetFitScrollView: UIScrollView? { collectionView }
 
-    init() { super.init(sheetTitle: nil) }
+    init() {
+        isEmbedded = false
+        super.init(sheetTitle: nil)
+    }
 
     /// A form page that keeps its caller's environment (the sheet surface, avatars, the navigator).
-    init(context: UKContext) { super.init(context: context.with { $0.surface = .sheet }, title: nil) }
+    /// - Parameter embedded: Whether the form is a content-height child of another page's scroller rather than its scroll owner.
+    init(context: UKContext, embedded: Bool = false) {
+        isEmbedded = embedded
+        super.init(context: context.with { $0.surface = .sheet }, title: nil)
+    }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -135,14 +143,16 @@ class UKFormViewController: UKPageViewController, UICollectionViewDelegate, UKSh
                 content.textProperties.color = UKDesignInk.secondary
             }
             cell.contentConfiguration = content
+            self?.containSupplementaryMargins(in: cell)
             cell.accessibilityTraits = .header
         }
         let footer = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionFooter) { [weak self] cell, _, path in
             guard let section = self?.sections[safe: path.section], let text = section.footer else { return }
             var content = UIListContentConfiguration.groupedFooter()
             content.text = text
-            content.textProperties.color = UKDesignInk.secondary
+            content.textProperties.color = UKDesignInk.primary
             cell.contentConfiguration = content
+            self?.containSupplementaryMargins(in: cell)
             cell.accessibilityIdentifier = section.footerIdentifier
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { collectionView, indexPath, id in
@@ -155,6 +165,13 @@ class UKFormViewController: UKPageViewController, UICollectionViewDelegate, UKSh
         }
         updater = UKListUpdater(surface: "Form", collectionView: collectionView, dataSource: dataSource, holdsOnlyForRemovals: true)
         applySnapshot(cause: .reset)
+    }
+
+    /// Keeps a non-scrolling form's provisional supplementary fit from adding the page scroller's chrome a second time.
+    private func containSupplementaryMargins(in cell: UICollectionViewListCell) {
+        guard isEmbedded else { return }
+        // Adopting a content configuration can replace `contentView`, so apply the policy to the current view after assignment.
+        cell.contentView.insetsLayoutMarginsFromSafeArea = false
     }
 
     /// Shows `newSections`. A row whose state changed is reconfigured in place; rows and sections diff by id, through ``UKListUpdater``.

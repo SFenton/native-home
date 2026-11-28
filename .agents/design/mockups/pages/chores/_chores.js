@@ -87,7 +87,11 @@
     '.cz-act.popover button{min-height:48px}',
     /* sheet forms */
     '.cz-form{display:flex;flex-direction:column;gap:24px;padding:8px 0 8px}',
+    '.cz-task-column{height:100%;overflow:auto;padding:16px 20px 34px;color:var(--ink);background:var(--sheet-ground)}',
+    '.cz-task-column .cz-form{margin-top:8px}',
+    '.cz-task-column-actions{display:flex;align-items:center}',
     '.cz-form.busy{opacity:.55}',
+    '.cz-form .ui-formfoot{color:var(--ink)}',
     '.cz-busy .ui-mhead .ui-circle.x{opacity:.4}',
     '.cz-form .ui-field .lb.tf{text-align:left}',
     '.cz-form .ui-field .lb.ph{color:var(--ink-sheet-2)}',
@@ -466,8 +470,20 @@
     else if (editing && o.phase === 'load-error') content = Chores.unavailableView('Unable to load task');
     else content = Chores.taskForm(f, { editing: editing, error: o.error, busy: !!o.busy, focusName: o.focusName });
     var valid = loaded && !!f.name.trim(), enabled = valid && (!editing || !!o.changed) && !o.busy;
-    var sh = present(ctx, o, { title: editing ? 'Edit Task' : 'New Task', content: content,
-      confirm: { title: editing ? 'Save' : 'Create', busyTitle: editing ? 'Saving' : 'Creating', enabled: enabled, busy: o.busy === 'saving' } });
+    var title = editing ? 'Edit Task' : 'New Task';
+    var confirm = { title: editing ? 'Save' : 'Create', busyTitle: editing ? 'Saving' : 'Creating', enabled: enabled, busy: o.busy === 'saving' };
+    var sh;
+    if (o.taskColumn && ctx.canSplit && !o.optsOnly && !o.detent) {
+      sh = Chores.page(ctx, o.from, { connection: o.connection, noFab: true });
+      Mock.detailPane(ctx, sh, h('section.cz-task-column', { 'aria-label': title }, h('h2.ui-t-large', title), content));
+      var close = K.SheetCloseItem();
+      close.disabled = !!o.busy;
+      var rail = sh.querySelector('.ui-rail'), bar = rail || sh.querySelector('.ui-bar');
+      bar.prepend(h(rail ? 'div.ui-railblob.ui-glass' : 'div.cz-task-column-actions',
+        { role: 'group', 'aria-label': 'Task actions' }, K.SheetConfirmItem(confirm), close));
+    } else {
+      sh = present(ctx, Object.assign({ detent: 'large' }, o), { title: title, content: content, confirm: confirm });
+    }
     if (o.deleteDialog) sh.appendChild(Chores.actionSheet(ctx, { title: 'Delete ' + f.name + '?', destructive: 'Delete Task', dark: false }));
     return sh;
   };
@@ -739,31 +755,35 @@
     st['error'] = { title: spec.errorTitle, note: spec.errorNote, render: mk(spec.errorO) };
     st['offline'] = { title: 'Offline: the call fails', note: 'the sheet has no offline UI of its own; the save fails and the form shows the error. The page behind carries the offline chip and the cloud badge', render: mk(Object.assign({}, spec.offlineO || spec.errorO, { connection: 'offline' })) };
     Object.keys(spec.extra || {}).forEach(function (k) { var e = spec.extra[k]; st[k] = { title: e.title, note: e.note, override: e.override, render: mk(e.o) }; });
-    st['medium'] = { title: 'Medium detent', note: 'never used: the app fits the sheet; this is what the system would draw for a medium detent', render: mk({ detent: 'medium' }) };
-    st['large'] = { title: 'Large detent', note: 'where a fitted sheet ends up when the content is taller than the window (AX sizes, the task form)', render: mk({ detent: 'large' }) };
-    st['fitted'] = { title: 'Fitted detent (shipped)', render: mk({ detent: 'fitted' }) };
+    if (!spec.adaptive) {
+      st['medium'] = { title: 'Medium detent', note: 'never used: the app fits the sheet; this is what the system would draw for a medium detent', render: mk({ detent: 'medium' }) };
+      st['fitted'] = { title: 'Fitted detent (shipped)', render: mk({ detent: 'fitted' }) };
+    }
+    st['large'] = { title: spec.adaptive ? 'Task as a sheet' : 'Large detent', render: mk({ detent: 'large' }) };
     st['closed'] = { title: 'Before presenting / after dismissing', note: 'the page the sheet scales back', render: function (d) { return Chores.page(d, from); } };
-    st['ax5'] = { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, note: 'reaches the large cap and the form scrolls', render: mk(spec.ax5O || spec.defaultO) };
+    st['ax5'] = { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, note: 'the form scrolls at the larger text size', render: mk(spec.ax5O || spec.defaultO) };
     return {
       kind: 'modal', id: spec.id, title: spec.title, area: 'chores', status: 'shipped', summary: spec.summary,
       source: ['apple/Sources/HassUI/Features/Chores/' + spec.file, 'apple/Sources/HassUI/Features/Chores/TodoPageView.swift', 'apple/Sources/HassDesign/HassModal.swift', 'apple/Sources/HassDesign/SheetFit.swift', 'apple/Sources/HassDesign/SheetEditToolbar.swift'].concat(spec.source || []),
       spec: spec.docs || ['.agents/pages/chores/spec.md', '.agents/pages/chores/ios.md', '.agents/patterns/modal-sheet.md'],
       patterns: ['modal-sheet', 'header-edge-fade', 'motion'].concat(spec.patterns || []), hig: ['Sheets', 'Toolbars', 'Text fields', 'Dark Mode', 'Dynamic Type'],
       entities: spec.entities || [], kitComponents: ['HassModal', 'SheetCancelItem', 'SheetConfirmItem', 'FormField', 'InlineAlert', 'ArcSpinner', 'FloatingActionBar'],
-      devices: ['iphone', 'duo-folded', 'duo-unfolded-landscape', 'ipad-portrait', 'ipad-landscape'], states: st,
+      devices: ['iphone', 'duo-folded'].concat(spec.adaptive ? ['duo-unfolded-portrait'] : [],
+        ['duo-unfolded-landscape', 'ipad-portrait', 'ipad-landscape']), states: st,
       motion: [{ id: 'confirm-busy', what: 'Saving: the confirm check gives way to a turning arc and the form disables', token: 'ArcSpinner 0.82 s a turn, linear; the form dims at once (no animation token)', state: 'saving',
         source: 'HassDesign/SheetEditToolbar.swift SheetConfirmItem(isBusy:); ArcSpinner.swift', reduce: 'the arc keeps turning at half speed (a still arc reads as frozen, motion.md section 8)',
         play: function () { return Mock.sleep(2400); } }].concat(spec.motion || []),
       transitions: [
-        { from: spec.fromLabel, to: spec.title, kind: 'sheet', state: 'closed', note: 'Presented as a fitted form sheet: the system slides it up, the page scales back and dims. Content is present on arrival, no entrance animation inside the sheet (motion.md section 4.4).',
+        { from: spec.fromLabel, to: spec.title, kind: 'sheet', state: 'closed', note: 'When presented as a sheet, the system slides it up and dims the page. Content is present on arrival (motion.md section 4.4).',
           play: function (stage) { return Mock.presentDemo(stage, spec.build(Mock.current, Object.assign({ from: from, optsOnly: true }, spec.defaultO)), { hold: 1200 }); } },
-        { from: spec.title, to: spec.fromLabel, kind: 'sheet', state: 'default', note: 'Cancel, a successful save, or a swipe down (interactive, system-owned; disabled while saving). The sheet slides away and the page returns to full size.',
+        { from: spec.title, to: spec.fromLabel, kind: 'sheet', state: spec.adaptive ? 'large' : 'default', note: 'Cancel, a successful save, or a swipe down (interactive, system-owned; disabled while saving). The sheet slides away and the page returns to full size.',
           play: function (stage) { var host = stage.querySelector('.ui-host'); return Mock.anim.sheet(host, 'out').then(function () { return Mock.sleep(500); }); } },
       ].concat(spec.transitions || []),
       a11y: (spec.a11y || []).concat(SHEET_A11Y),
       reviews: spec.reviews && spec.reviews.date ? spec.reviews : { date: SHEET_REVIEWS.date, hig: SHEET_REVIEWS.hig.concat((spec.reviews || {}).hig || []), swiftui: SHEET_REVIEWS.swiftui.concat((spec.reviews || {}).swiftui || []) },
       notes: (spec.notes || []).concat([
-        'Docs versus code: ios.md still says the Choreapp form opens at the large detent and the one-field sheets at medium; the code content-fits every todo sheet (hassSheet(.form), height .fitted, owner 2026-10-16), so medium and large here are what the system would draw, not shipped detents.',
+        spec.adaptive ? 'The Chores root uses a trailing column where the window splits; the same form uses the fixed full presentation elsewhere.'
+          : 'One-field sheets fit their contents; medium and large show the system detent alternatives.',
         'Presenter is the page the sheet opens from (a trimmed copy). Wallpaper, glyphs and photos are kit stand-ins; field values are fixtures.',
         'Promote to kit: the form row builders (text field, menu picker, date pill, accent row) and the ActionSheet used for confirmation dialogs.',
       ]),

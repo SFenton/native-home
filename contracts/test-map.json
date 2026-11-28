@@ -302,6 +302,17 @@
    ]
   },
   {
+   "prefix": "apple/Sources/HassDesign/ThermostatDial/DialControlMath",
+   "swift": [
+    "DialControlMathTests",
+    "ServerUIExpressionCorpusTests"
+   ],
+   "journeys": [],
+   "hosted": [
+    "ServerUIDialControlHostedTests"
+   ]
+  },
+  {
    "prefix": "apple/Sources/HassDesign/ThermostatTileFace",
    "swift": [
     "ThermostatDial"
@@ -2600,6 +2611,63 @@
     "UKHostedShellTests",
     "UKHostedRootTests",
     "ServerUILogicCountersHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIDialControl",
+   "swift": [
+    "ServerUIDialControlTests",
+    "ServerUIExpressionCorpusTests"
+   ],
+   "journeys": [],
+   "hosted": [
+    "ServerUIDialControlHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKDialControlView",
+   "swift": [],
+   "journeys": [],
+   "hosted": [
+    "ServerUIDialControlHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIDialControl",
+   "swift": [],
+   "journeys": [],
+   "hosted": [
+    "ServerUIDialControlHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICallRunner",
+   "swift": [],
+   "journeys": [],
+   "hosted": [
+    "ServerUIDialControlHostedTests",
+    "ServerUIPreviewFlagsTests",
+    "ServerUIPartsHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBedroomControl",
+   "swift": [],
+   "journeys": [],
+   "hosted": [
+    "ServerUIBedroomControlTests",
+    "ServerUIBedroomTilesHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/Features/Home/Weather/WeatherAtmosphereStyle",
+   "swift": [
+    "WeatherAtmosphereStyleTests"
+   ],
+   "journeys": [],
+   "hosted": [
+    "ServerUIHomeHostedTests",
+    "UKHostedSharedWeatherViewsTests"
    ]
   },
   {

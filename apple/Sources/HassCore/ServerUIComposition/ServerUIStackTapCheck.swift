@@ -27,7 +27,7 @@ enum ServerUIStackTapCheck {
         }
         var found: [Issue] = []
         func visit(_ node: JSONValue, at pointer: String) {
-            if node["type"]?.string == "stack", node["action"] != nil {
+            if node["type"]?.string == "stack", node["action"] != nil, node["props"]?["actionScope"] != .string("background") {
                 taps(in: node["children"]?.array ?? [], at: pointer + "/children", library: library, into: &found)
             }
             // The Studio's own walk reaches a tab's or a block's child at its place in that list, not in the flattened one.

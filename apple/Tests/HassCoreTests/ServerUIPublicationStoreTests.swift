@@ -158,6 +158,24 @@ private actor Gate {
         #expect(empty.document?.name == "Back")
     }
 
+    @Test(arguments: ["sh.bound-humidifier-boolean@1", "sh.bound-climate-toggle@1"])
+    func anOldReaderKeepsTheLastGoodWhenATypedToggleIsNotSupported(capability: String) async throws {
+        let dir = F.directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let log = PreparationLog()
+        let instance = try await bound(dir, log)
+        await instance.apply(try F.event(revision: 1, name: "Legacy atoms"))
+        await instance.apply(.incompatible(
+            epoch: "epoch-1",
+            revision: 2,
+            missing: [capability]
+        ))
+        #expect(instance.document?.name == "Legacy atoms")
+        #expect(instance.prepared?.revision == 1)
+        #expect(instance.remote == .incompatible(missing: [capability]))
+        #expect(instance.revision == 1)
+    }
+
     @Test func invalidEventsKeepTheLastGood() async throws {
         let dir = F.directory()
         defer { try? FileManager.default.removeItem(at: dir) }

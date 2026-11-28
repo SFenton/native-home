@@ -52,8 +52,9 @@ extension ServerUICompositionCompiler {
         if props.value["lines"] != nil { look.lines = try props.i("lines") }
         look.align = try props.value["align"] == nil ? nil : props.e("align")
         look.overflow = try props.value["overflow"] == nil ? nil : props.e("overflow")
+        if look.overflow == .tickerWrap { require("text-ticker-wrap") }
         // A ticker slides one line.
-        if look.overflow == .ticker, look.lines != 1 { add(.invalidCombination, props.path("overflow")) }
+        if look.isTicker, look.lines != 1 { add(.invalidCombination, props.path("overflow")) }
         return look
     }
 
@@ -63,7 +64,7 @@ extension ServerUICompositionCompiler {
     ///
     /// Its `groups` (and the collapsed arrangement's) must hold every direct child exactly once, by id. A collapse is for a horizontal
     /// stack, and `fits` names direct children and means something only with the `overflow` trigger. A stack with an action is one
-    /// accessibility element (a button), so it names it and holds nothing that takes a tap of its own.
+    /// accessibility element (a button) by default. A background action leaves the children independently accessible.
     mutating func stackComponent(_ c: Cursor, node: D.Node, props: Cursor, depth: Int) throws -> D.Component {
         require("stack"); require("text-style")
         let ids = Set(try c.field("children").array().compactMap { try? $0.s("id") })
@@ -98,6 +99,11 @@ extension ServerUICompositionCompiler {
         }
         if props.value["dividers"] != nil { value.dividers = try line(props.field("dividers")) }
         if props.value["surface"] != nil { value.surface = try stackSurface(props.field("surface")) }
+        if props.value["actionScope"] != nil {
+            require("stack-background-action")
+            value.actionScope = try props.e("actionScope")
+            if c.value["action"] == nil { add(.invalidCombination, props.path("actionScope")) }
+        }
         try stackAccessibility(c, into: &value)
         return .stack(value)
     }

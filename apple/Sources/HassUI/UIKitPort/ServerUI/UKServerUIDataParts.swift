@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import HassCore
+import HassDesign
 import UIKit
 
 // MARK: - Data parts (`sh.chart@1`, `sh.linear-gauge@1`, `sh.dial@1`, `sh.arc-track@1`)
@@ -36,8 +37,7 @@ enum UKServerUIDataParts {
 
     /// The records a `source` series reads: the flow it names, or with none the list of the repeat the chart sits in.
     private static func records(of providerId: String?, in renderer: UKServerUIRenderer) -> [JSONValue] {
-        let collection = providerId.flatMap { renderer.collections[$0] } ?? renderer.bindings.cell?.list
-        return collection?.records ?? []
+        providerId.flatMap { renderer.collections[$0]?.records } ?? renderer.bindings.cell?.listRecords?() ?? []
     }
 
     /// Binds a chart: its points (written, or read from the records), the axis they sit on, and what a screen reader says.
@@ -139,6 +139,169 @@ enum UKServerUIDataParts {
             if case .value(let label, let value) = dial.accessibility { spoken = (label, value) }
             view.apply(dial, reading: UKDialReading(value: number(dial.pointer?.value, in: reader), lines: lines),
                        speech: speech(spoken, title: dial.node.title, memories: memories, in: renderer))
+        }
+    }
+
+    // MARK: Authored dial control
+
+    /// Binds the generic dial to every authored operand, while the reusable control owns the drag's pending values.
+    static func bind(_ control: ServerUIDialControl, view: UKServerUIDialControl, entry: UKServerUINode,
+                     renderer: UKServerUIRenderer, page: UKServerUIPage) {
+        let memories = entry.textMemories
+        let temperatureCommand = control.temperatureCommand
+        view.onTemperatureCommit = { [weak view, weak renderer] commit, edit, rejected in
+            guard let temperatureCommand, let view, let renderer, view.window != nil,
+                  !sequence(first: view as UIView, next: { $0.superview }).contains(where: \.isHidden),
+                  renderer.isEnabled(node: control.node), !renderer.pageContext.valuesPending,
+                  let climate = renderer.bindings.climates[temperatureCommand.sourceId],
+                  let primaryID = control.stoppers.first?.id, let primary = commit.values[primaryID] else {
+                rejected()
+                return
+            }
+            switch edit.shape {
+            case .single:
+                guard commit.values.count == 1 else { rejected(); return }
+                climate.submitTemperature(edit, values: ["temperature": primary], failed: rejected)
+            case .range:
+                guard commit.values.count == 2, let highID = control.stoppers.dropFirst().first?.id,
+                      let high = commit.values[highID] else { rejected(); return }
+                climate.submitTemperature(edit, values: ["target_temp_low": primary, "target_temp_high": high], failed: rejected)
+            }
+        }
+        view.onCommit = { [weak view, weak renderer, weak page] commit, submission in
+            guard let view, let renderer, let page,
+                  let stopper = control.stoppers.first(where: { $0.id == commit.id }),
+                  let value = commit.values[commit.id] else {
+                submission(.rejected)
+                return
+            }
+            if let action = control.action {
+                renderer.activate(.callService(action), from: page, source: view.dial,
+                                  controlValues: commit.values.mapValues(JSONValue.number), site: control.node.id,
+                                  submission: submission)
+            } else if let action = stopper.action {
+                renderer.activate(.callService(action), from: page, source: view.dial,
+                                  control: .number(value), site: control.node.id + "#" + commit.id,
+                                  submission: submission)
+            } else {
+                submission(.rejected)
+            }
+        }
+        entry.bag.observe { [weak view, weak renderer, weak page] in
+            guard let view, let renderer, let page else { return }
+            let reader = renderer.reader()
+            let source = dialControlInput(control, in: reader)
+            let climate = temperatureCommand.flatMap { renderer.bindings.climates[$0.sourceId] }
+            let live = climate?.entity
+            let attributes = live?.attributes
+            let reportedUnit = attributes?["temperature_unit"]?.string ?? attributes?["unit_of_measurement"]?.string
+            let unitMatches = reportedUnit == control.center.value.unit
+                || (attributes?["temperature_unit"] == nil && attributes?["unit_of_measurement"] == nil)
+            let canShowReadout = !renderer.pageContext.valuesPending && live?.isUnavailable == false && unitMatches
+            let edit = canShowReadout ? climate?.temperatureEdit(unit: control.center.value.unit) : nil
+            let hasTypedAction = edit.map { $0.shape == .single || control.stoppers.count == 2 } ?? false
+            let stoppers = control.stoppers.map {
+                let ink = dialInk($0.ink.resolved(in: reader))
+                let trailInk = $0.trailInk.map { dialInk($0.resolved(in: reader)) }
+                return UKDialControlContent.Stopper(
+                    id: $0.id,
+                    label: words($0.label, name: "stopper.\($0.id).label", memories: memories, in: renderer,
+                                 fallback: $0.id) ?? $0.id,
+                    spokenValue: $0.spokenValue,
+                    ink: ink.color,
+                    inkUsesSystemRole: ink.systemRole,
+                    trail: dialTrail($0.trail),
+                    trailInk: trailInk?.color,
+                    trailInkUsesSystemRole: trailInk?.systemRole ?? false)
+            }
+            let readingInk = control.reading.map { dialInk($0.ink.resolved(in: reader)) }
+            let content = UKDialControlContent(
+                nodeID: control.node.id,
+                title: control.node.title,
+                size: {
+                    switch control.size {
+                    case .page: .page
+                    case .modal: .modal
+                    case .compact: .compact
+                    }
+                }(),
+                stoppers: stoppers,
+                reading: number(control.reading?.value, in: reader),
+                readingInk: readingInk?.color,
+                readingInkUsesSystemRole: readingInk?.systemRole ?? false,
+                bands: control.bands.map { .init(from: $0.from, to: $0.to, ink: UKStyledText.color($0.ink)) },
+                ticks: control.ticksEvery,
+                center: .init(
+                    top: control.center.top.flatMap {
+                        words($0, name: "center.top", memories: memories, in: renderer, fallback: nil)
+                    },
+                    shows: control.center.value.shows,
+                    fractionDigits: control.center.value.fractionDigits,
+                    unit: control.center.value.unit,
+                    caption: dialCaption(control.center.caption, memories: memories, in: renderer)),
+                dimmed: control.dimmedWhen?.evaluate(reader) == .yes,
+                mirrors: control.mirrors,
+                enabled: renderer.isEnabled(node: control.node) && (temperatureCommand == nil
+                    ? !renderer.callRunner.isBusy(node: control.node.id) : hasTypedAction),
+                unavailableText: control.unavailableText,
+                accessibilityLabel: words(control.accessibility.label, name: "a11y.label", memories: memories,
+                                          in: renderer, fallback: control.node.title) ?? control.node.title,
+                accessibilityValue: control.accessibility.value.flatMap {
+                    words($0, name: "a11y.value", memories: memories, in: renderer, fallback: nil)
+                },
+                canShowReadout: temperatureCommand == nil ? nil : canShowReadout)
+            view.apply(control, content: content, source: source,
+                       failureIDs: renderer.callRunner.failureIDs(node: control.node.id),
+                       temperature: climate.map { .init(target: $0.target, edit: edit) })
+            page.view.setNeedsLayout()
+        }
+    }
+
+    private static func dialControlInput(_ control: ServerUIDialControl, in reader: UKServerUIReader) -> DialControlMath.Input {
+        func authoredNumber(_ operand: ServerUIOperand?) -> DialControlNumber? {
+            guard let operand else { return nil }
+            guard let value = number(operand, in: reader) else { return .unreadable }
+            return .number(value)
+        }
+        let stoppers = control.stoppers.map {
+            DialControlMath.Stopper(
+                id: $0.id,
+                value: number($0.value, in: reader),
+                limit: $0.limit.map { .init(min: authoredNumber($0.min), max: authoredNumber($0.max)) })
+        }
+        let between = control.between.map {
+            DialControlMath.Between(rule: $0.rule == .stop ? .stop : .free, gap: authoredNumber($0.gap))
+        }
+        return .init(
+            range: .init(min: control.range.min, max: control.range.max, step: control.range.step),
+            stoppers: stoppers,
+            between: between)
+    }
+
+    private static func dialTrail(_ trail: ServerUIDialControl.Trail) -> UKDialControlContent.Trail {
+        switch trail {
+        case .none: .none
+        case .fromStart: .fromStart
+        case .toEnd: .toEnd
+        }
+    }
+
+    private static func dialInk(_ ink: ServerUIDialControl.Ink) -> (color: UIColor, systemRole: Bool) {
+        switch ink {
+        case .exact:
+            return (UKStyledText.color(ink), false)
+        case .system(.secondary):
+            return (UKStyledText.color(ink), true)
+        }
+    }
+
+    private static func dialCaption(_ caption: ServerUIDialControl.Center.Caption?, memories: UKServerUITextMemories,
+                                    in renderer: UKServerUIRenderer) -> UKDialControlContent.Caption {
+        switch caption {
+        case .none: .none
+        case .stoppers: .stoppers
+        case .text(let slot): .text(words(slot, name: "center.caption", memories: memories, in: renderer, fallback: "") ?? "")
+        case .stopperValues(let caption): .stopperValues(caption, symbol: caption.icon?.drawn)
         }
     }
 

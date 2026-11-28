@@ -1,5 +1,6 @@
 import Foundation
 @testable import HassCore
+@testable import HassDesign
 
 // MARK: - The dial and arc subjects of the evaluation corpus
 
@@ -16,6 +17,77 @@ enum ServerUIDialCorpusAnswers {
     }
 
     private static func scale(_ value: JSONValue?) -> ServerUIDialLayout.Scale { ServerUIDialLayout.Scale(rawValue: value?.string ?? "") ?? .unit }
+
+    private static func dialRange(_ value: JSONValue?) -> DialControlMath.Range {
+        .init(min: value?["min"]?.number ?? 0, max: value?["max"]?.number ?? 0, step: value?["step"]?.number ?? 1)
+    }
+
+    private static func authoredNumber(_ value: JSONValue?) -> DialControlNumber? {
+        guard let value else { return nil }
+        return value.number.map(DialControlNumber.number) ?? .unreadable
+    }
+
+    private static func dialControlInput(_ input: JSONValue?) -> DialControlMath.Input {
+        let stoppers = (input?["stoppers"]?.array ?? []).map { item in
+            let limit = item["limit"].map {
+                DialControlMath.Limit(min: authoredNumber($0["min"]), max: authoredNumber($0["max"]))
+            }
+            return DialControlMath.Stopper(id: item["id"]?.string ?? "", value: item["value"]?.number, limit: limit)
+        }
+        let between: DialControlMath.Between? = {
+            guard let value = input?["between"] else { return nil }
+            return DialControlMath.Between(rule: value["rule"]?.string == "stop" ? .stop : .free,
+                                           gap: authoredNumber(value["gap"]))
+        }()
+        return .init(range: dialRange(input?["range"]), stoppers: stoppers, between: between)
+    }
+
+    /// The answer for a `dialctl` arithmetic subject, in the shape the Studio's corpus records.
+    static func dialControl(_ subject: JSONValue) throws -> JSONValue {
+        let op = subject["op"]?.string ?? ""
+        let body: [String: JSONValue]
+        switch op {
+        case "snap":
+            let mode: DialControlMath.SnapMode
+            switch subject["mode"]?.string {
+            case "down": mode = .down
+            case "up": mode = .up
+            default: mode = .nearest
+            }
+            body = ["value": .number(DialControlMath.snap(dialRange(subject["range"]), subject["value"]?.number ?? 0, mode: mode))]
+        case "angle":
+            body = ["degrees": .number(DialControlMath.angle(dialRange(subject["range"]), subject["value"]?.number ?? 0,
+                                                               mirrored: subject["mirrored"]?.bool ?? false))]
+        case "ticks":
+            body = ["values": .array(DialControlMath.ticks(dialRange(subject["range"]), every: subject["every"]?.number ?? 1).map(JSONValue.number))]
+        case "tick-count":
+            body = ["count": .number(Double(DialControlMath.ticks(dialRange(subject["range"]), every: subject["every"]?.number ?? 1).count))]
+        case "state":
+            body = ["state": .string(DialControlMath.state(dialControlInput(subject["input"])).rawValue)]
+        case "bounds":
+            if let value = DialControlMath.bounds(dialControlInput(subject["input"]), id: subject["id"]?.string ?? "") {
+                body = ["bounds": .object([
+                    "lower": .number(value.lower), "upper": .number(value.upper),
+                    "lowerMark": json(value.lowerMark), "upperMark": json(value.upperMark)
+                ])]
+            } else {
+                body = ["bounds": .null]
+            }
+        case "move":
+            if let value = DialControlMath.move(dialControlInput(subject["input"]), id: subject["id"]?.string ?? "", raw: subject["raw"]?.number ?? .nan) {
+                body = ["move": .object(["value": .number(value.value), "stopped": .bool(value.stopped)])]
+            } else {
+                body = ["move": .null]
+            }
+        case "adjust":
+            body = ["value": json(DialControlMath.adjust(dialControlInput(subject["input"]), id: subject["id"]?.string ?? "",
+                                                          direction: Int(subject["direction"]?.number ?? 0)))]
+        case "nearest":
+            body = ["id": subject["input"].flatMap { DialControlMath.nearest(dialControlInput($0), raw: subject["raw"]?.number ?? .nan) }.map(JSONValue.string) ?? .null]
+        default: throw Failure.unknownOp(op)
+        }
+        return .object(["dialctl": .object(body)])
+    }
 
     /// The input of a `layout` case.
     static func dialInput(_ input: JSONValue?) -> ServerUIDialLayout.Input {

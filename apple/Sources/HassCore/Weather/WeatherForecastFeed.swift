@@ -34,4 +34,17 @@ public struct WeatherForecastFeed: Equatable, Sendable {
 
     /// Draw placeholders: there is nothing to show yet and something is on its way.
     public var showsPlaceholders: Bool { forecasts.isEmpty && (refreshing || isPending) }
+
+    /// The status of the feeds a surface presents. Failures and stale data can coexist with retained values.
+    public enum PresentationStatus: String, Sendable {
+        case loading, empty, error, stale, ready
+
+        public init(_ feeds: [WeatherForecastFeed], isStale: (WeatherForecastFeed) -> Bool) {
+            if feeds.contains(where: { $0.error != nil }) { self = .error }
+            else if feeds.contains(where: isStale) { self = .stale }
+            else if feeds.allSatisfy(\.forecasts.isEmpty) {
+                self = feeds.contains(where: \.showsPlaceholders) ? .loading : .empty
+            } else { self = .ready }
+        }
+    }
 }

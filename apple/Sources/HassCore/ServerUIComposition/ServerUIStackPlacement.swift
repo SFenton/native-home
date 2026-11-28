@@ -73,9 +73,10 @@ public enum ServerUIStackPlacement {
     ///   - distribution: The stack's `distribution`, along its axis.
     ///   - dividerWidth: The width of the line between groups, or `nil` for none.
     ///   - width: The width of the content box.
+    ///   - expandRows: Whether growing rows receive the offered width. False when measuring intrinsic width.
     ///   - height: A child's height at a width.
     public static func place(_ layout: ServerUIStackLayout.Result, items: [Item], align: ServerUIStack.Align,
-                             distribution: ServerUIStack.Distribution, dividerWidth: Double?, width: Double,
+                             distribution: ServerUIStack.Distribution, dividerWidth: Double?, width: Double, expandRows: Bool = true,
                              height: (String, Double) -> Double) -> Result {
         let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let groups = layout.groups.compactMap { group -> (ServerUIStackLayout.GroupLayout, [Item])? in
@@ -87,7 +88,8 @@ public enum ServerUIStackPlacement {
         return layout.axis == .horizontal
             ? columns(groups, between: between, spacing: layout.spacing, align: align, distribution: distribution, dividerWidth: dividerWidth,
                       width: width, height: height)
-            : rows(groups, between: between, spacing: layout.spacing, align: align, dividerWidth: dividerWidth, width: width, height: height)
+            : rows(groups, between: between, spacing: layout.spacing, align: align, dividerWidth: dividerWidth, width: width,
+                   expandRows: expandRows, height: height)
     }
 
     // MARK: Columns side by side (the arrangement a horizontal stack is written in)
@@ -101,9 +103,10 @@ public enum ServerUIStackPlacement {
         var extraGap = 0.0
         if total > width {
             var over = total - width
-            // The groups that can give room do, then the rest, each down to nothing.
-            for pass in 0..<2 {
-                let indices = groups.indices.filter { pass == 0 ? groups[$0].1.contains(where: \.shrinks) : true }
+            // A flexible column wraps before a neighbouring fixed-width glyph or marker loses its room.
+            let priority = [groups.indices.filter { groups[$0].1.contains(where: \.shrinks) },
+                            groups.indices.filter { groups[$0].0.grow }, Array(groups.indices)]
+            for indices in priority {
                 for index in indices where over > 0 {
                     let give = min(over, widths[index])
                     widths[index] -= give
@@ -164,12 +167,20 @@ public enum ServerUIStackPlacement {
     // MARK: Rows stacked (the collapsed arrangement)
 
     private static func rows(_ groups: [(ServerUIStackLayout.GroupLayout, [Item])], between: Double, spacing: Double, align: ServerUIStack.Align,
-                             dividerWidth: Double?, width: Double, height: (String, Double) -> Double) -> Result {
+                             dividerWidth: Double?, width: Double, expandRows: Bool, height: (String, Double) -> Double) -> Result {
         var result = Result()
         var y = 0.0
         for (index, (group, members)) in groups.enumerated() {
             var widths = members.map(\.width)
-            var over = widths.reduce(0, +) + group.spacing * Double(members.count - 1) - width
+            let gaps = group.spacing * Double(members.count - 1)
+            let remainder = width - widths.reduce(0, +) - gaps
+            if expandRows, group.grow, remainder > 0 {
+                let flexible = members.indices.filter { members[$0].fillsWidth }
+                for position in flexible {
+                    widths[position] += remainder / Double(flexible.count)
+                }
+            }
+            var over = -remainder
             for pass in 0..<2 {
                 for (position, member) in members.enumerated() where over > 0 && (pass == 1 || member.shrinks) {
                     let give = min(over, widths[position])

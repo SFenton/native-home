@@ -19,7 +19,7 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
     private let signOut: () async throws -> Void
     private let homeAssistant: (UIViewController) -> Void
     private let homeAssistantSnapshot: (() -> UKServerUIHomeAssistantSnapshot)?
-    private let openHomeAssistantWeb: ((HomeAssistantSettingsView.WebPage, UIViewController) -> Void)?
+    private let openHomeAssistantWeb: ((HomeAssistantSettingsView.WebPage, ServerUISettingsControl, UKServerUIPage) throws -> Void)?
     private var signingOut = false
     private var confirming = false
     var isCurrentSession: Bool { current() }
@@ -31,7 +31,7 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
          isCurrentSession: @escaping () -> Bool, signOut: @escaping () async throws -> Void,
          homeAssistant: @escaping (UIViewController) -> Void,
          homeAssistantSnapshot: (() -> UKServerUIHomeAssistantSnapshot)? = nil,
-         openHomeAssistantWeb: ((HomeAssistantSettingsView.WebPage, UIViewController) -> Void)? = nil) {
+         openHomeAssistantWeb: ((HomeAssistantSettingsView.WebPage, ServerUISettingsControl, UKServerUIPage) throws -> Void)? = nil) {
         definition = .init(providerId: id, domain: .profile)
         self.location = location
         self.people = people
@@ -63,8 +63,10 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
             host.bag.observe { [weak self, weak row, weak host] in
                 let snapshot = homeAssistantSnapshot()
                 let value = self?.isCurrentSession == true ? snapshot.value(for: control.item) : nil
-                row?.update(.init(control.node.title, subtitle: control.item == "house-layout" ? snapshot.houseLayout.footer : nil,
-                                  value: value, style: .form))
+                var content = UKRowContent(control.node.title, subtitle: control.item == "house-layout" ? snapshot.houseLayout.footer : nil,
+                                           value: value, style: .form)
+                content.horizontalPadding = HassTokens.Spacing.l
+                row?.update(content)
                 host?.isHidden = value == nil
                 host?.ukRemeasureContainers(includingSelf: true)
             }
@@ -72,8 +74,11 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
         }
         if control.kind == .homeAssistantWeb, let homeAssistantSnapshot, let openHomeAssistantWeb,
            let destination = HomeAssistantSettingsView.WebPage(rawValue: control.item) {
-            let row = UKGroupedRowButton(title: control.node.title, symbol: control.icon.drawn, identifier: control.node.id)
-            row.hint = control.subtitle
+            var content = UKRowContent(control.node.title, subtitle: control.subtitle.isEmpty ? nil : control.subtitle,
+                                       symbol: control.icon.drawn, showsChevron: true, style: .grouped)
+            content.outerInsets = UKSettingsRowKind.link.contentInsets
+            let row = UKRowButton(UKRowView(content, surface: page.isSheet ? .sheet : .page))
+            host.settingsKind = .link
             row.onTap = { [weak self, weak host, weak page] in
                 guard let self, let host, let page else { return }
                 host.perform(from: page) {
@@ -81,7 +86,7 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
                     guard !self.signingOut, destination == .profile || homeAssistantSnapshot().canAdminister else {
                         throw HouseholdSettingsTarget.Failure.unavailable
                     }
-                    openHomeAssistantWeb(destination, page)
+                    try openHomeAssistantWeb(destination, control, page)
                 }
             }
             host.bag.observe { [weak self, weak host, weak row] in

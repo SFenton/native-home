@@ -1587,7 +1587,7 @@
       "title": "Climate overview",
       "path": "modals/home/room-overview-climate",
       "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift",
         "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
         "apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift"
       ],
@@ -1614,7 +1614,7 @@
       "statesHint": [
         "room temperatures",
         "vents",
-        "subtitle e.g. '3 of 12 On'",
+        "live ranges wrap without claiming more tracks",
         "unavailable rooms",
         "ax5"
       ],
@@ -1626,7 +1626,7 @@
       "mockup": "modals/home/room-overview-climate/room-overview-climate.html",
       "status": "shipped",
       "presentation": "sheet (page, large; chip sheet)",
-      "deviceNote": "Page sheet on iPad. Security's Contact Sensors chip opens the contacts overview full height.",
+      "deviceNote": "Up to four scaled tracks in the sheet. Long readings wrap; AX5 uses fewer, wider tracks.",
       "weight": 3
     },
     {
@@ -1735,9 +1735,9 @@
       "title": "Occupancy overview",
       "path": "modals/home/room-overview-occupancy",
       "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIHomeStatus.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIGridGroups.swift"
       ],
       "docs": [
         ".agents/patterns/room-overview-sheet.md",
@@ -1762,7 +1762,7 @@
       "statesHint": [
         "occupied rooms",
         "redacted Hidden",
-        "subtitle e.g. '3 of 12 On'",
+        "subtitle e.g. '3 Rooms Occupied'",
         "unavailable rooms",
         "ax5"
       ],
@@ -1774,7 +1774,7 @@
       "mockup": "modals/home/room-overview-occupancy/room-overview-occupancy.html",
       "status": "shipped",
       "presentation": "sheet (page, large; chip sheet)",
-      "deviceNote": "Page sheet on iPad. Security's Contact Sensors chip opens the contacts overview full height.",
+      "deviceNote": "Full-height System page sheet, with sender-stack room detail.",
       "weight": 3
     },
     {
@@ -1785,7 +1785,8 @@
       "path": "modals/home/weather-sheet",
       "sources": [
         "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherSheet.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherViews.swift"
+        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherViews.swift",
+        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherAtmosphereView.swift"
       ],
       "docs": [
         ".agents/patterns/weather.md",
@@ -2090,7 +2091,8 @@
       "path": "modals/chores/add-grocery-item-sheet",
       "sources": [
         "apple/Sources/HassUI/UIKitPort/Features/Chores/UKTodoForms.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKForm.swift"
       ],
       "docs": [],
       "patterns": [
@@ -2171,8 +2173,8 @@
       "owner": "chores",
       "mockup": "modals/chores/donetick-task-sheet/donetick-task-sheet.html",
       "status": "shipped",
-      "presentation": "sheet (form, fitted)",
-      "deviceNote": "Form sheet on iPad; Cancel leading, check trailing disabled until changed.",
+      "presentation": "adaptive (trailing column or full form sheet)",
+      "deviceNote": "Split windows use the column check and Close; single-page windows use a sheet with Cancel and confirm.",
       "weight": 2,
       "composition": "published"
     },
@@ -2829,7 +2831,10 @@
       "sources": [
         "apple/Sources/HassUI/Features/RoomDevices/HumidifierSheet.swift",
         "apple/Sources/HassUI/Features/RoomDevices/HumidifierDials.swift",
-        "apple/Sources/HassUI/Features/RoomDevices/HumidifierSchedulesTab.swift"
+        "apple/Sources/HassUI/Features/RoomDevices/HumidifierSchedulesTab.swift",
+        "apple/Sources/HassCore/RoomDevices/ServerUIRoomDeviceSource.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUICompositionCompiler.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift"
       ],
       "docs": [
         ".agents/patterns/room-device-sheets.md"
@@ -2859,6 +2864,8 @@
         "info",
         "off",
         "unavailable",
+        "live root navigation subtitle; no subtitle on pushed levels",
+        "one shared Hero fault warning on each root tab; local Target guidance and refusal",
         "two-column on landscape iPad/Duo",
         "hero dial and status pills (DeviceStatusPill: ok|warning|unavailable)"
       ],
@@ -3037,11 +3044,11 @@
       "id": "bed-temperature-scope-sheet",
       "kind": "modal",
       "area": "bedroom",
-      "title": "Tonight or All Nights? (scope sheet)",
+      "title": "Tonight or All Nights?",
       "path": "modals/bedroom/bed-temperature-scope-sheet",
       "sources": [
-        "apple/Sources/HassUI/Features/Bedroom/BedSideSheet.swift",
-        "apple/Sources/HassUI/Features/Bedroom/BedScopeCopy.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBedroomControl.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIBedroomControl.swift"
       ],
       "docs": [],
       "patterns": [],
@@ -3063,8 +3070,8 @@
       "owner": "bedroom-motion",
       "mockup": "modals/bedroom/bed-temperature-scope-sheet/bed-temperature-scope-sheet.html",
       "status": "shipped",
-      "presentation": "sheet (form, fitted)",
-      "deviceNote": "Form sheet on iPad.",
+      "presentation": "native confirmation popover",
+      "deviceNote": "Anchored to the initiating dial.",
       "weight": 2
     },
     {
@@ -5546,8 +5553,10 @@
       "title": "Bed side and wake light tiles",
       "path": "components/bedroom/bed-side-tile",
       "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Bedroom/UKBedroomTile.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBedroomControl.swift"
+        "apple/Sources/HassUI/UIKitPort/Design/UKGlassTileView.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBedroomControl.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileParts.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift"
       ],
       "docs": [],
       "patterns": [
@@ -5567,6 +5576,7 @@
         "heating",
         "cooling",
         "off",
+        "Power refused",
         "alarm ringing",
         "wake alarm armed",
         "unavailable"
@@ -6763,6 +6773,7 @@
       "path": "components/loading/content-gate",
       "sources": [
         "apple/Sources/HassUI/UIKitPort/Design/UKContentGate.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKHassModal.swift",
         "apple/Sources/HassDesign/Loading/ContentGateModel.swift",
         "apple/Sources/HassDesign/Loading/ReadinessTracker.swift"
       ],

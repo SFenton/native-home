@@ -12,15 +12,15 @@ final class UKWeatherCardHourCell: UKMeasuredCell {
     private let glyph: UKWeatherGlyphView
     private let degree = UILabel.uk(.body, weight: .medium, monospacedDigit: true, ink: UKWeatherInk.onDark, lines: 1, alignment: .center)
 
-    init(forecast: WeatherForecast, index: Int, current: WeatherCurrent) {
+    init(forecast: WeatherForecast, index: Int, temperatureUnit: String?, timeZone: TimeZone) {
         glyph = UKWeatherGlyphView(condition: forecast.condition, size: 22)
         super.init(frame: .zero)
-        time.text = WeatherFormat.hourLabel(forecast.datetime, index: index)
-        degree.text = WeatherFormat.degree(forecast.temperature)
+        let hour = WeatherFormat.summaryHour(forecast, index: index, temperatureUnit: temperatureUnit, timeZone: timeZone)
+        time.text = hour.time
+        degree.text = hour.degree
         [time, glyph, degree].forEach(addSubview)
         isAccessibilityElement = true
-        accessibilityLabel = "\(WeatherFormat.hourLabel(forecast.datetime, index: index)) \(WeatherConditionInfo(forecast.condition).label) "
-            + WeatherFormat.temperature(forecast.temperature, unit: current.temperatureUnit)
+        accessibilityLabel = hour.spoken
         accessibilityIdentifier = "home.weather.hour.\(index)"
     }
 

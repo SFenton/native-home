@@ -181,7 +181,8 @@ import Testing
         return result
     }
 
-    private func publication(columns: Bool = false, adaptive: Bool = false, components edit: (inout [JSONValue]) -> Void = { _ in }) throws -> ServerUICompositionPublication {
+    private func publication(columns: Bool = false, adaptive: Bool = false, capabilities: [String] = [],
+                             components edit: (inout [JSONValue]) throws -> Void = { _ in }) throws -> ServerUICompositionPublication {
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         var root = try object(JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: directory.appendingPathComponent("ServerUICompositionFixture.json"))))
         var document = try object(root["document"])
@@ -189,7 +190,7 @@ import Testing
         var page = try object(pages[2])
         let fragment = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: directory.appendingPathComponent("ServerUIRecordsFixture.json")))
         var components = try #require(fragment["components"]?.array)
-        edit(&components)
+        try edit(&components)
         if columns {
             page["navigation"] = .object(["type": .string("navigation-columns"), "placeholder": .string("Select an Item"), "standalone": .bool(false)])
         }
@@ -204,7 +205,7 @@ import Testing
         document["pages"] = .array(pages); root["document"] = .object(document)
         root["capabilities"] = .array((ServerUICompositionPublication.firstSliceCapabilities + [
             "sh.collection@1", "sh.form@1", "sh.recipe-part@1", "sh.pinned-actions@1",
-        ] + (columns ? ["sh.navigation-columns@1"] : []) + (adaptive ? ["sh.adaptive-presentation@1"] : [])).sorted().map(JSONValue.string))
+        ] + (columns ? ["sh.navigation-columns@1"] : []) + (adaptive ? ["sh.adaptive-presentation@1"] : []) + capabilities).sorted().map(JSONValue.string))
         return try ServerUICompositionPublication.decode(JSONEncoder().encode(JSONValue.object(root)))
     }
 
@@ -216,8 +217,115 @@ import Testing
             Issue.record("Expected shared record primitives"); return
         }
         #expect(form.fields.map(\.control) == [.text, .toggle])
+        #expect(form.presentation == nil)
         #expect(collection.template == .rows)
         #expect(nodes[1].ownActions == [.back])
+    }
+
+    @Test func collectionListAppearanceNegotiatesWithoutChangingTheDefaultContract() throws {
+        let capability = "sh.collection-list-appearance@1"
+        func compile(template: String = "todo", appearance: String? = "inset-grouped", declared: Bool = true)
+            throws -> ServerUICompositionPublication {
+            try publication(capabilities: declared ? [capability] : []) { nodes in
+                var collection = try object(nodes[0]), props = try object(collection["props"])
+                props["template"] = .string(template)
+                props["listAppearance"] = appearance.map(JSONValue.string)
+                collection["props"] = .object(props)
+                nodes[0] = .object(collection)
+            }
+        }
+
+        guard case .collection(let original) = try publication().document.pages[2].surface.components[0] else {
+            Issue.record("Expected the original collection"); return
+        }
+        #expect(original.listAppearance == nil)
+
+        guard case .collection(let authored) = try compile().document.pages[2].surface.components[0] else {
+            Issue.record("Expected the authored collection"); return
+        }
+        #expect(authored.listAppearance == .insetGrouped)
+        #expect(authored.template == .todo)
+
+        let path = "/document/pages/2/components/0/props/listAppearance"
+        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) {
+            try compile(declared: false)
+        }
+        #expect(throws: ServerUICompositionError(.unknownVariant, path)) {
+            try compile(appearance: "plain")
+        }
+        for template in ["rows", "recipes", "carousel"] {
+            #expect(throws: ServerUICompositionError(.invalidCombination, path)) {
+                try compile(template: template)
+            }
+        }
+    }
+
+    @Test func anAllCreateBarWithoutSearchNegotiatesColumnOwnership() throws {
+        let capability = "sh.pinned-create-actions@1"
+        func compile(role: String, declared: Bool = true) throws -> ServerUICompositionPublication {
+            try publication(capabilities: declared ? [capability] : []) { nodes in
+                var bar = try object(nodes[3]), props = try object(bar["props"])
+                props.removeValue(forKey: "searchProviderId")
+                props["items"] = .array([.object([
+                    "id": .string("add"), "title": .string("Add Item"),
+                    "icon": .object(["type": .string("sf-symbol"), "name": .string("plus"),
+                                     "rendering": .string("canonical"), "unavailable": .string("fallback")]),
+                    "prominent": .bool(true), "showsTitle": .bool(true), "role": .string(role),
+                    "action": .object(["type": .string("present"), "modalId": .string("modal-swatch"),
+                                       "arguments": .object([:]), "ifPresented": .string("reject")]),
+                ])])
+                bar["props"] = .object(props); nodes[3] = .object(bar)
+            }
+        }
+        let plan = try compile(role: "create")
+        guard case .pinnedActions(let bar) = plan.document.pages[2].surface.components[3] else {
+            Issue.record("Expected the authored create bar"); return
+        }
+        #expect(bar.searchProviderId == nil)
+        #expect(bar.items.map(\.role) == [.create])
+        #expect(plan.capabilities.contains(capability))
+        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) {
+            try compile(role: "create", declared: false)
+        }
+        #expect(throws: ServerUICompositionError(.invalidCombination, "/document/pages/2/components/3/props")) {
+            try compile(role: "sort")
+        }
+    }
+
+    @Test func formPresentationNegotiatesAndValidatesTheAuthoredTextTarget() throws {
+        let capability = "sh.form-presentation@1", path = "/document/pages/2/components/1/props/presentation"
+        let settings: [String: JSONValue] = [
+            "initialFocus": .string("name"), "sectionHeader": .string("Item"), "sectionFooter": .string("Help"),
+            "subtitle": .string("Details"), "submitOnReturn": .bool(true),
+        ]
+        func compile(_ presentation: [String: JSONValue]?, declared: Bool = true, selectionOnly: Bool = false) throws -> ServerUICompositionPublication {
+            try publication(capabilities: declared ? [capability] : []) { nodes in
+                var form = try object(nodes[1]), props = try object(form["props"])
+                props["presentation"] = presentation.map(JSONValue.object)
+                props["selectionOnly"] = .bool(selectionOnly)
+                form["props"] = .object(props)
+                nodes[1] = .object(form)
+            }
+        }
+        let plan = try compile(settings)
+        guard case .form(let form) = plan.document.pages[2].surface.components[1] else {
+            Issue.record("Expected the authored form"); return
+        }
+        let applied = try #require(form.presentation)
+        #expect(applied.initialFocus == "name" && applied.sectionHeader == "Item" && applied.sectionFooter == "Help")
+        #expect(applied.subtitle == "Details" && applied.submitOnReturn)
+        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) { try compile(settings, declared: false) }
+        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) { try compile(nil) }
+        for target in ["missing", "enabled"] {
+            #expect(throws: ServerUICompositionError(.invalidCombination, path + "/initialFocus")) { try compile(["initialFocus": .string(target)]) }
+        }
+        #expect(throws: ServerUICompositionError(.invalidCombination, path + "/submitOnReturn")) { try compile(settings, selectionOnly: true) }
+        #expect(throws: ServerUICompositionError(.invalidCombination, path + "/submitOnReturn")) { try compile(["submitOnReturn": .bool(true)]) }
+        #expect(throws: ServerUICompositionError(.invalidValue, path + "/submitOnReturn")) { try compile(["submitOnReturn": .bool(false)]) }
+        #expect(throws: ServerUICompositionError(.invalidValue, path)) { try compile([:]) }
+        #expect(throws: ServerUICompositionError(.limitExceeded, path + "/sectionFooter")) {
+            try compile(["sectionFooter": .string(String(repeating: "\u{00E9}", count: 251))])
+        }
     }
 
     @Test func rejectsUnknownFieldsAndDuplicateFormKeys() throws {

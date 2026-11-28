@@ -1,27 +1,28 @@
 # Dial and arc track
 
-> **What:** the document-driven dial (`sh.dial@1`) and arc track (`sh.arc-track@1`), and the weather compass, barometer and sun arc that draw through them. **Read when:** you change `UKDialView`, `UKArcTrackView`, `ServerUIDial*`, `WeatherDialSpecs`, or build a control that draws a dial and takes a finger.
+> **What:** authored display dials, stopper controls and arc tracks. **Read when:** changing `UKDialView`, `UKDialControlView`, `UKArcTrackView`, `ServerUIDial*` or `WeatherDialSpecs`.
 
-Contract: Studio `studio-ux2-integ11@e6629db` (`src/shared/composition/schema.ts` `dialNode`, `arcTrackNode`; `dial-math.ts`, `arc-track-math.ts`; `docs/native-composition.md` "Gauge parts"). Corpus: `accept/dial-*`, `accept/arc-track-*`, `reject/dial-*`, `reject/arc-track-*`, `evaluation/dial-*`, `evaluation/arc-track-*` (106 publication and 80 evaluation cases). Research: `build/research/studio-edge-logic.md`, "Dial, compass, sun arc, thermostat".
+Contract: Studio's `docs/native-composition.md` and the shared dial, dial-control and arc-track corpus.
 
 | Piece | File |
 |---|---|
 | Decoded dial and arc, shape and compiler | `HassCore/ServerUIComposition/ServerUIDial.swift`, `ServerUIArcTrack.swift`, `ServerUIDialShape.swift`, `ServerUIDialCompiler.swift` |
 | Geometry (share, angle, short turn, ticks, letters, flag, needle, curve, marker), shared with the Studio by the corpus | `ServerUIDialLayout.swift`, `ServerUIArcLayout.swift` |
 | The weather panel's three parts as documents | `HassCore/Weather/WeatherDialSpecs.swift` |
-| Dial view (ring, lit tick, flag, letters, needle, text in the middle) | `HassUI/UIKitPort/Design/UKDialView.swift`, `UKDialFaceView.swift`, `UKDialNeedleView.swift`, `UKDialContent.swift` |
+| Dial views (display; or one or two authored stoppers) | `HassUI/UIKitPort/Design/UKDialView.swift`, `UKDialControlView.swift` |
+| Dial control arithmetic and pending edits | `HassDesign/ThermostatDial/DialControlMath.swift` |
+| Source and action binding | `HassUI/UIKitPort/ServerUI/UKServerUIDialControl.swift`, `UKServerUIDataParts.swift` |
 | Arc view (curve, horizon, marker) | `HassUI/UIKitPort/Design/UKArcTrackView.swift` |
-| Binding to state | `HassUI/UIKitPort/ServerUI/UKServerUIDataParts.swift` |
 | Weather consumers | `UKWeatherCompassView`, `UKWeatherPressureGaugeView`, `UKWeatherSunArcView` in `HassUI/UIKitPort/Features/Home/UKWeatherViews.swift` |
 
 - **One dial.** An authored `dial` and the weather compass and barometer are the same `UKDialView` over `ServerUIDialLayout`. The sun arc and an authored `arc-track` are the same `UKArcTrackView`.
 - **Weather views hold a document.** They take a reading and draw nothing themselves. `WeatherPresentation`'s bearing helpers call `ServerUIDialLayout`, so the arithmetic exists once.
-- **A control that takes a finger builds on the layout type.** `ServerUIDialLayout` (`dialShare`, `dialAngle`, `shortestTurn`, `tickShare`, `layoutDial`) is pure and public.
-  - An interactive dial reads its angles and ticks from it and adds the gesture, haptics and trails.
-  - This pattern builds no interaction: `UKDialView` has `isUserInteractionEnabled = false`.
-- **Values only.** The views take `UKDialReading` (the pointer's number and one value for each line in the middle) or the arc's progress.
-  - The binder reads entities in one observation: one change is one update of one view.
-  - Nothing is written per layout or scroll frame; an unchanged reading draws nothing.
+- **One interactive face.** `sh.dial-control@1` uses the thermostat's 270-degree ring and `UKDialHandleView`, taking values and closures, never an entity store. `DialControlMath` owns the grid, bounds, nearest stopper and edits. The display dial (`sh.dial@1`) remains inert.
+  - The node sends all drawn stoppers in `controlValues`; a stopper sends only its own `controlValue`. Resolve again after confirmation. A node action owns one optimistic tuple; a stopper action owns only its preview.
+  - Cancelling a drag sends nothing and reveals the pending submission or source. An acknowledgement does not settle pending values; an authoritative stopper change settles the tuple. Refusals roll back only the matching attempt.
+  - A local rejection uses the existing error feedback. The same edit can be retried; duplicate releases inside 400 ms are ignored.
+  - `sh.dial-temperature-command@1` uses typed `climate@1` instead of raw actions. Revalidate target, shape, unit and constraints before dispatch. A Home range sends one ordered command; single and Away edits send only to the selected thermostat. Topology changes invalidate held edits.
+- **Values only.** Bind each entity once and update only the affected view. Unchanged readings do not redraw; layout and scrolling never write state.
 - **Geometry.** Angles are degrees clockwise from 3 o'clock. The corpus pins every number to four places.
   - Ticks stand at `i / (count - 1)` of a partial sweep and `i / count` of a full turn.
   - A value is held at the ends of a partial sweep and wraps on a full turn.
@@ -29,7 +30,11 @@ Contract: Studio `studio-ux2-integ11@e6629db` (`src/shared/composition/schema.ts
 - **Size.** A dial is as wide as its `size` (scaled with the text size to `maxPoints`) or the room it has up to `maxWidth`, `aspect` wide to 1 tall, centre `centerY` down.
   - An arc is as wide as the room up to `maxWidth`, as tall as its box's shape, at the leading edge.
   - A `UIView` draws only inside its bounds: a tick past the dial's box (the barometer's top tick) is clipped.
-- **Text in the middle.** One `UKServerUIText` for each line, so a line has a `text`'s style, weight, digits, ink, lines, alignment, overflow and pending bar. The block is centred on the ring unless the dial states a centre-text place.
+- **Text in the middle.** Each line is a `UKServerUIText`. The block centres on the ring unless the dial specifies a centre-text place.
+- **Numeral emphasis.** The typed humidity target opts into the 76 pt readout without changing geometry or format; mist and authored defaults do not. Fit the scaled numeral and unit inside the ring, moving supporting lines below at accessibility sizes ([HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography#Supporting-Dynamic-Type)).
+- **Formatted stopper caption.** An authored control can opt in with `center.caption.type: "stopper-values"` (`sh.dial-caption-context@1`). A single displayed stopper adds the dial's unit; two keep their authored order and the ` · ` separator, with no unit. Both use the authored decimal places in the device's locale. The optional exact SF Symbol is decorative.
+  - In `context`, the authored name, top line and current-value template form the label. The current numeral drops trailing zeros; the caption keeps them. Caption and accessibility value use the displayed tuple through dragging, optimism, rollback and source updates.
+  - At accessibility sizes, wrap the heading below the numeral and above the caption; no second VoiceOver stop ([mockup](../design/mockups/components/controls/thermostat-dial/thermostat-dial.html), [HIG VoiceOver](https://developer.apple.com/design/human-interface-guidelines/accessibility#VoiceOver)). Plain `stoppers`, text and omitted captions are unchanged.
 - **Centre-text place.** A share of the height (the ring's `centerY` when absent) plus points that do not scale with text. The barometer says 0.5 and 4. A document cannot carry it yet.
   - A single line shrinks to 0.6 of its size before it is cut (`UKServerUIText.shrinksToFit`), so a value stays inside the ring at large text sizes.
 - **Motion.** Only a needle moves. With `animates` on (the default) and Reduce Motion off it turns with the `standard` token, from where it stood.
@@ -39,12 +44,12 @@ Contract: Studio `studio-ux2-integ11@e6629db` (`src/shared/composition/schema.ts
   - Letters and the text in the middle are never read on their own.
   - The weather panel's three are hidden: the tile that holds them carries the name and the value.
 - **Direction.** A dial is an instrument in space: it keeps its places in a right-to-left layout unless `mirrors` is true. An arc mirrors unless `mirrors` is false, and then it also keeps its left-to-right place; the weather sun arc says false.
-- **Ink.** A document ink is drawn as stated (`rgba` and light and dark pairs too), resolved against the view's own appearance. The weather panel's inks live in `WeatherDialSpecs`.
-- **Tests.** `ServerUIDialTests` (decode, geometry), `ServerUIExpressionCorpusTests` (the 80 evaluation cases, byte for byte), `WeatherDialSpecsTests`, and the hosted `ServerUIDialHostedTests` and `UKHostedSharedWeatherViewsTests` on iPhone, Duo and iPad. `UKHostedDialPerformanceTests` turns 20 needles under `XCTOSSignpostMetric` on `LayoutChange` (page `Dial`).
+- **Authored control states.** Unavailable (no stopper value) draws only the authored unavailable readout; read-only (an unreadable or invalid limit or gap), disabled or pending hides handles and trails. A stopper handle is adjustable and has a 64 pt target. Ring-only taps move the nearest drawn stopper; inside-ring touches fall through. Selection ticks use `UKTapFeedback.step`.
+  - Only humidifier dials mark the optimistic position on the rim until confirmation, refusal, expiry or unavailability. The marker has no hit target or accessibility actions ([HIG Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback)).
+- **Ink.** Only a stopper rim, trail or reading may opt into `sh.dial-system-ink@1` with `{ "type": "system-ink", "role": "secondary" }`. Exact ink is unchanged. `HassTokens.RGB.Ink.secondary` follows appearance and Increase Contrast in place; the handle resolves its layer rim from its own traits.
+- **Tests.** `ServerUIDialTests` (display dial), `ServerUIDialControlTests` (publication and caption cases), `ServerUIExpressionCorpusTests` and `DialControlEditorTests` (control math and editor), and `ServerUIDialHostedTests` / `ServerUIDialControlHostedTests` on iPhone, Duo and iPad. No hosted dial test needs Home Assistant data.
 
 ## Where the native views differ from the Studio's preview
-
-The schema leaves these to the renderer; the native dial fixes one answer for every document. The letter font (semibold, rounded), the lit tick's round cap and the arc's caps (round curve, butt horizon) are the weather panel's own, so nothing moved there.
 
 | What | Native | Why |
 |---|---|---|
@@ -55,8 +60,7 @@ The schema leaves these to the renderer; the native dial fixes one answer for ev
 | Needle glide | `standard` token: a spring of 0.3 s, no bounce, as the compass had; it also begins from the pose it is in, which only shows when a second turn interrupts the first | The contract gives no duration |
 | Barometer text | Half the dial's height down plus 4 pt | A dial can state a centre-text place; the barometer does |
 | Centre line fit | A single line shrinks to 0.6 before it is cut; the weather value does (as it did), the unit cuts (as it did) | A line says `overflow: truncate` to opt out |
-| Amber | 255, 209, 77 and the sun 255, 217, 77, whole-number channels | The panel's `UIColor` values (1, 0.82, 0.30 and 1, 0.85, 0.30) are 209.1, 76.5 and 216.75, 76.5 of 255; an ink is whole channels, so at most half a channel |
-| Dial sample amber | The Studio's samples use 255, 159, 10 | A sample, not the panel's ink; the weather document says its own |
+| Amber | Integer sRGB channels in `WeatherDialSpecs` | The document owns the ink; Studio samples are illustrative |
 
 ## Weather panel
 

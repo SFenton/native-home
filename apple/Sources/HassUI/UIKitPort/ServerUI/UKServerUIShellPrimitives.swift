@@ -36,6 +36,8 @@ class UKServerUIFittingView: UIView, UKGridMeasuring, UKFitCaching {
 
     func invalidateFit() { fitCache.invalidate() }
 
+    var gridMinimumWidth: CGFloat { 0 }
+
     /// The height at `width`, kept per width and content size category until a child reports a content change
     /// (`ukRemeasureContainers`) or the page does (`ukInvalidateFits`), so a scrolling page measures once, not on every frame.
     ///
@@ -141,6 +143,20 @@ final class UKServerUIPrimaryButton: UKServerUIFittingView {
     }
 }
 
+/// Optional feedback a native child can contribute to its unowned section footer.
+@MainActor
+struct UKServerUISectionFooterContribution: Equatable {
+    let text: String
+    let accessibilityIdentifier: String?
+}
+
+/// A section-owned footer source. The section binds this only for a single child, never an ambiguous group.
+@MainActor
+protocol UKServerUISectionFooterContributing: AnyObject {
+    var sectionFooterContribution: UKServerUISectionFooterContribution? { get }
+    var sectionFooterContributionDidChange: (@MainActor () -> Void)? { get set }
+}
+
 @MainActor
 final class UKServerUISection: UIView, UKGridMeasuring {
     private let column = UKColumnView()
@@ -151,6 +167,11 @@ final class UKServerUISection: UIView, UKGridMeasuring {
     private var style: ServerUICompositionDocument.Section.Style?
     private var density: ServerUICompositionDocument.Section.Density?
     private var hasGlyphs: Bool?
+    private var authoredFooter = ""
+    private var allowsFooterContribution = false
+    private var showsHeader = false
+    private var surface: TileSurface = .page
+    private weak var footerContributor: (any UKServerUISectionFooterContributing)?
 
     init() {
         super.init(frame: .zero)
@@ -166,6 +187,8 @@ final class UKServerUISection: UIView, UKGridMeasuring {
     }
 
     func clear() {
+        footerContributor?.sectionFooterContributionDidChange = nil
+        footerContributor = nil
         (body as? UKColumnView)?.setViews([])
         body?.subviews.compactMap { $0 as? UKModuleListView }.forEach { $0.setRows([]) }
         children = []
@@ -192,19 +215,40 @@ final class UKServerUISection: UIView, UKGridMeasuring {
             style = value.style
             density = value.density
             hasGlyphs = value.hasGlyphs
+            bindFooterContributor()
         }
         body?.subviews.compactMap { $0 as? UKModuleListView }.forEach { $0.surface = surface }
         if let column = body as? UKColumnView { column.spacing = value.spacing.points }
         column.spacing = value.spacing.points
         let title = state.header ?? value.header
-        let description = state.footer ?? value.footer
+        authoredFooter = state.footer ?? value.footer
+        allowsFooterContribution = state.footer == nil && value.footer.isEmpty
+        showsHeader = !title.isEmpty || state.detail != nil
+        self.surface = surface
         header.configure(title: title, detail: state.detail)
         header.surface = surface
+        refreshFooter()
+    }
+
+    private func bindFooterContributor() {
+        footerContributor?.sectionFooterContributionDidChange = nil
+        guard children.count == 1, let contributor = children[0] as? any UKServerUISectionFooterContributing else {
+            footerContributor = nil
+            return
+        }
+        footerContributor = contributor
+        contributor.sectionFooterContributionDidChange = { [weak self] in self?.refreshFooter() }
+    }
+
+    private func refreshFooter() {
+        let contribution = allowsFooterContribution ? footerContributor?.sectionFooterContribution : nil
+        let description = authoredFooter.isEmpty ? contribution?.text ?? "" : authoredFooter
         footer.text = description
         footer.textColor = surface == .sheet ? UKDesignInk.secondary : UKInk.onDarkSecondary
-        let wanted = (title.isEmpty && state.detail == nil ? [] : [header]) + [body].compactMap { $0 }
-            + (description.isEmpty ? [] : [footer])
+        footer.accessibilityIdentifier = authoredFooter.isEmpty ? contribution?.accessibilityIdentifier : nil
+        let wanted = (showsHeader ? [header] : []) + [body].compactMap { $0 } + (description.isEmpty ? [] : [footer])
         if column.views != wanted { column.setViews(wanted) }
+        ukRemeasureContainers(includingSelf: true)
     }
 
     func gridHeight(forWidth width: CGFloat) -> CGFloat { column.gridHeight(forWidth: width) }
@@ -226,6 +270,7 @@ final class UKServerUIRowCollection: UKServerUIFittingView {
     private var order: [String] = []
     private var tappable = false
     private weak var model: ServerUIRowCollection?
+    private weak var humidifierSource: ServerUIRoomDeviceSource?
     /// Whether pulling the page runs the provider again (`refreshable`).
     private(set) var pullsToRefresh = false
 
@@ -244,6 +289,45 @@ final class UKServerUIRowCollection: UKServerUIFittingView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        loadScheduleActivities()
+    }
+
+    /// Projects the same retained schedule source as its switch without adding a list-specific request or action.
+    func bindScheduleActivities(_ value: ServerUICompositionDocument.RowCollection, source: ServerUIRoomDeviceSource?,
+                                surface: TileSurface, bag: UKObservationBag, emptyDetail: @escaping () -> String?) {
+        humidifierSource = source
+        let model = source?.scheduleActivityRows ?? ServerUIRowCollection()
+        var snapshot: (items: [ServerUIRowItem]?, phase: ServerUIRowCollection.Phase) = (nil, .unavailable)
+        var detail: String?
+        bag.observe(track: {
+            snapshot = source?.scheduleActivities ?? (nil, .unavailable)
+            detail = snapshot.phase == .ready && snapshot.items?.isEmpty == true ? emptyDetail() : nil
+        }, apply: { [weak self] in
+            do { try model.apply(snapshot.items, phase: snapshot.phase) }
+            catch {
+                NSLog("ServerUI humidifier activities exceeded the row collection contract")
+                do { try model.apply(nil, phase: .failed) }
+                catch { NSLog("ServerUI humidifier activities rejected the failure phase") }
+            }
+            self?.apply(value, model: model, surface: surface, emptyDetail: detail)
+        })
+        loadScheduleActivities()
+    }
+
+    /// A reused list node must not start a retired projection when it next enters a window.
+    func clearScheduleActivities() { humidifierSource = nil }
+
+    private func loadScheduleActivities() {
+        guard window != nil, let source = humidifierSource, !source.schedulesLoadRequested else { return }
+        Task { @MainActor [weak self, weak source] in
+            guard let self, let source, window != nil, humidifierSource === source else { return }
+            do { try await source.loadSchedulesIfNeeded() }
+            catch { NSLog("ServerUI humidifier schedule load rejected") }
+        }
+    }
 
     /// Runs the provider again, for the page's pull to refresh.
     func refresh() async { await model?.refresher?() }
@@ -464,6 +548,7 @@ final class UKServerUILocalControl: UKServerUIFittingView {
             row.setBody(stepper)
             row.isTextAccessible = false
             control = stepper
+            enable = { stepper.isEnabled = $0 }
             show = { if case .number(let value) = $0 { stepper.show(Int(value.rounded())) } }
         case .slider:
             let slider = UKPercentSliderRow(spec.title, value: 0, identifier: spec.identifier + ".value") { send(.number($0)) }

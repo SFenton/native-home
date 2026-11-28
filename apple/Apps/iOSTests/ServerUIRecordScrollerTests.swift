@@ -23,6 +23,33 @@ final class ServerUIRecordScrollerTests: XCTestCase {
     private static let sizes = [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678),
                                 CGSize(width: 744, height: 1133), CGSize(width: 1024, height: 768)]
 
+    private final class GeometryView: UIView, UKGridMeasuring {
+        private let height: CGFloat
+
+        init(height: CGFloat) {
+            self.height = height
+            super.init(frame: .zero)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+        func gridHeight(forWidth width: CGFloat) -> CGFloat { height }
+        override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: height) }
+    }
+
+    private final class GeometryOwner: UKRecordCollectionOwner {
+        let header = GeometryView(height: 24)
+
+        func recordView(for key: String, reusing old: UIView?) -> UIView? { old ?? GeometryView(height: 52) }
+        func recordSwipe(for key: String, leading: Bool) -> UISwipeActionsConfiguration? { nil }
+        func recordMenu(for key: String) -> UIMenu? { nil }
+        func recordDisplayed(_ key: String) {}
+        func recordImageURL(for key: String) -> URL? { nil }
+        func auxiliaryView(for item: UKRecordCollectionItem) -> UIView? {
+            if case .header = item { header } else { nil }
+        }
+    }
+
     private func collectionComponent(template: String) -> JSONValue {
         .object(["id": "record-list", "title": "Items", "type": "collection", "layout": .object(["span": .number(1)]),
                  "props": .object(["providerId": "demo-items", "template": .string(template), "loadingText": "Loading Items",
@@ -51,14 +78,14 @@ final class ServerUIRecordScrollerTests: XCTestCase {
         return (renderer, page, collection, window)
     }
 
-    private func todoSource(count: Int) async throws -> (UKServerUITodoCollection, ScrollerTodoService) {
+    private func todoSource(count: Int, initiallyLoaded: Bool = true) async throws -> (UKServerUITodoCollection, ScrollerTodoService) {
         let service = ScrollerTodoService()
         service.items = (0..<count).map { TodoItem(uid: "task-\($0)", summary: "Task \($0)") }
         let configuration = try ServerUITodoProvider.Configuration(entityId: "todo.demo_scroller", completionScript: nil, canRename: true,
             canDelete: true, canAdd: true, canCreateTask: false, canEditTask: false, allowsAttachments: false)
         let provider = ServerUITodoProvider(configuration: configuration, store: TodoStore(service: service), service: service)
         let source = UKServerUITodoCollection(provider)
-        try await source.load()
+        if initiallyLoaded { try await source.load() }
         return (source, service)
     }
 
@@ -107,6 +134,44 @@ final class ServerUIRecordScrollerTests: XCTestCase {
 
     // MARK: Hosting
 
+    func testPreparingATodoTabForWideColumnsDoesNotReadBeforeItsFirstVisit() async throws {
+        let (source, service) = try await todoSource(count: 3, initiallyLoaded: false)
+        var fixture = try ServerUIRendererFixture.json()
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/1/components",
+            to: .array([collectionComponent(template: "todo")]))
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/1/navigation", to: .object([
+            "type": "navigation-columns", "placeholder": "Select an Item", "standalone": .bool(false),
+        ]))
+        let capabilities = ServerUICompositionPublication.firstSliceCapabilities + ["sh.collection@1", "sh.navigation-columns@1"]
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/capabilities",
+            to: .array(capabilities.sorted().map(JSONValue.string)))
+        let renderer = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(fixture),
+            context: UKContext(store: EntityStore()), backdrop: ServerUIRendererFixture.backdrop(),
+            records: UKServerUIRecords(collections: ["demo-items": source]))
+        let window = HostedPage.show(renderer, size: HostedPage.splitSize)
+        defer { window.isHidden = true }
+        let stack = try XCTUnwrap(renderer.stacks[.tab("tab-beta")])
+        stack.traitOverrides.horizontalSizeClass = .regular
+        stack.view.frame.size = HostedPage.splitSize
+        renderer.columnGeometryChanged()
+        await HostedPage.pump(passes: 10)
+        XCTAssertEqual(service.reads, [], "Preparing an unselected tab must not fetch its Todo list.")
+
+        let home = try ServerUIRendererFixture.root(renderer)
+        try renderer.perform(.selectTab(tabId: "tab-beta"), from: home)
+        let lists = try ServerUIRendererFixture.root(renderer, "tab-beta")
+        let collection = try XCTUnwrap(lists.nodes["record-list"]?.view as? UKServerUICollectionView)
+        let loaded = await HostedPage.settle { collection.recordController?.visibleKeys.count == 3 }
+        XCTAssertTrue(loaded, "The first visit loads and displays the Todo rows.")
+        XCTAssertEqual(service.reads, ["todo.demo_scroller"])
+
+        try renderer.perform(.selectTab(tabId: "tab-alpha"), from: lists)
+        try renderer.perform(.selectTab(tabId: "tab-beta"), from: home)
+        await HostedPage.pump(passes: 10)
+        XCTAssertTrue(lists.nodes["record-list"]?.view === collection)
+        XCTAssertEqual(service.reads, ["todo.demo_scroller"], "The same retained binding needs no request on revisit.")
+    }
+
     func testASingleRecordCollectionIsThePageScrollerAndAMixedPageKeepsTheColumn() async throws {
         let (todo, _) = try await todoSource(count: 3)
         for template in ["todo", "recipes"] {
@@ -153,6 +218,52 @@ final class ServerUIRecordScrollerTests: XCTestCase {
     }
 
     // MARK: Geometry
+
+    func testListAppearanceKeepsTheDefaultOrUsesExactSystemGeometryInBothSizeClasses() throws {
+        let poses: [(UKRecordCollectionController.ListAppearance, UIUserInterfaceSizeClass, CGFloat, CGFloat)] = [
+            (.plain, .compact, 16, 12),
+            (.plain, .regular, 16, 12),
+            (.insetGrouped, .compact, 16, 8),
+            (.insetGrouped, .regular, 20, 8),
+        ]
+        for (appearance, sizeClass, side, gap) in poses {
+            let host = UIViewController()
+            host.traitOverrides.horizontalSizeClass = sizeClass
+            let size = CGSize(width: sizeClass == .compact ? 382 : 669, height: 580)
+            let controller = UKRecordCollectionController(shape: .list)
+            let owner = GeometryOwner()
+            controller.owner = owner
+            controller.listAppearance = appearance
+            controller.padding = UIEdgeInsets(top: 12, left: 16, bottom: 12, right: 16)
+            let scroll = controller.collectionView
+            scroll.contentInsetAdjustmentBehavior = .never
+            host.view.addSubview(scroll)
+            scroll.frame = CGRect(origin: .zero, size: size)
+            let window = HostedPage.show(host, size: size, inScene: false)
+            defer { window.isHidden = true }
+            XCTAssertEqual(scroll.traitCollection.horizontalSizeClass, sizeClass)
+
+            controller.apply(.init(
+                leading: [],
+                groups: [.init(id: "items", title: "Items", keys: ["first"], dense: false)],
+                showsFooter: false
+            ), changed: [], surface: .page, cause: .reset)
+            XCTAssertTrue(HostedPage.until {
+                controller.collectionView.visibleCells.contains { $0 is UKRecordRowCell }
+                    && controller.collectionView.visibleCells.contains { $0 is UKRecordAuxiliaryCell }
+            })
+            scroll.layoutIfNeeded()
+            let header = try XCTUnwrap(scroll.visibleCells.compactMap { $0 as? UKRecordAuxiliaryCell }.first)
+            let row = try XCTUnwrap(scroll.visibleCells.compactMap { $0 as? UKRecordRowCell }.first)
+            let label = "\(appearance), \(sizeClass)"
+            XCTAssertEqual(header.frame.minY, 12, accuracy: 0.5, "\(label): authored first-row inset")
+            XCTAssertEqual(row.frame.minY - header.frame.maxY, gap, accuracy: 0.5, "\(label): header-to-row gap")
+            XCTAssertEqual(header.frame.minX, side, accuracy: 0.5, "\(label): heading system inset")
+            XCTAssertEqual(row.frame.minX, side, accuracy: 0.5, "\(label): row system inset")
+            XCTAssertEqual(row.frame.width, size.width - 2 * side, accuracy: 0.5, "\(label): row width")
+            HostedPage.hideTracked()
+        }
+    }
 
     func testRecipeGridKeepsTheFormerLayoutAtFourWidths() throws {
         for size in Self.sizes {
@@ -351,7 +462,11 @@ final class ServerUIRecordScrollerTests: XCTestCase {
 @MainActor
 private final class ScrollerTodoService: TodoServicing {
     var items: [TodoItem] = []
-    func todoItems(entityId: String) async throws -> [TodoItem] { items }
+    private(set) var reads: [String] = []
+    func todoItems(entityId: String) async throws -> [TodoItem] {
+        reads.append(entityId)
+        return items
+    }
     func uploadAdminTodo(_ upload: AdminTodoUpload, accessToken: String) async throws {}
     func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable]) async throws -> JSONValue { .null }
     func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {}

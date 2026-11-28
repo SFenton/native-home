@@ -109,6 +109,10 @@ func displayed(_ record: UKServerUIRecord)
 target before the authored selection action opens a factory. `displayed` is the
 canonical recipe pagination hook, not a per-frame observable write.
 
+The collection starts its initial read when the content gate joins a window.
+Preparing a hidden tab or its split geometry does not fetch records; revisiting
+the same binding keeps its rows and does not restart the initial read.
+
 `hasPendingIntent` means an active command blocks another interaction.
 `isPinned` also includes immutable edit/deletion tickets: it prevents provider
 replacement without preventing an unchanged editor from closing. Providers report
@@ -297,9 +301,10 @@ connection lifecycle. `navigation-tile.props.titleProviderId` binds personalized
 Chores quick-link labels to a collection's `navigationTitle`.
 
 Pages may declare `navigation-columns` with `placeholder`, `standalone`, and
-optional `onDemand`. Modals may declare `presentation.adaptive`. Geometry is
-decided only by `SplitPolicy`. The same controllers, form sessions and logical
-paths move between columns and sheets; geometry handoff does not reopen a factory.
+optional `onDemand`. Modals may declare `presentation.adaptive`. The stack's
+`SplitPolicy` arrangement decides where they go, even before a page beneath the
+sheet has its new bounds. The same controllers, form sessions and logical paths
+move between columns and sheets without reopening a factory.
 Inventory keeps its wide placeholder; the Recipes grid stays full-width until a
 detail is selected. User-opened columns animate with the canonical motion;
 geometry changes do not. Chores has one shared window-spanning action bar.
@@ -510,6 +515,37 @@ it never opens a draft just to pass preflight. `UKServerUIBedroomRegistry` suppl
 for Add, and bed `<provider>.day.<weekday>.new-editor` for a locked day. Each page
 keeps its opened draft and the native exit gate owns discard/busy protection.
 `bed-tile`, `wake-tile` and `alarm-bed-target` reuse the canonical controls.
+An opt-in `state-tile` binding `{ "sourceId": "<bed side>", "projection": "tile-face@1" }`
+(`sh.bedside-tile-face@1`) uses the same Bed heat/cool face without an entity style.
+The document still owns the title, icon, subtitle slot, destination and attached
+Power disc. A same-source `stateText` subtitle ticks only while showing a live
+Hot Flash countdown on the visible page. Missing target dims the face and
+disables Power without blocking the body; missing climate disables both after
+the controller's availability hold. Stored `bed-tile` documents are unchanged.
+An opt-in `state-tile` binding `{ "sourceId": "<wake provider>", "projection": "wake-tile-face@1" }`
+(`sh.wake-tile-face@1`) draws the same Wake controller title, subtitle and warm fill as `wake-tile`.
+The node supplies its symbol, navigation action and `props.providerFeedback` (`label` and
+`unavailableText`). An attached but unavailable provider still opens the authored destination;
+the separate footnote is suppressed by same-source page feedback. The projection carries no
+device command, custom face override or action disc. Stored `wake-tile` and raw-state room cards
+retain their own behavior.
+`bed-target` uses the canonical dial with a signed level, a neutral ring, a thermal
+rim and a thermometer caption for the current temperature. It uses the authored
+scope action sheet ([HIG — Action sheets](https://developer.apple.com/design/human-interface-guidelines/action-sheets)).
+The bed controller rechecks phase, range, availability and Solo Trip routing
+before accepting an edit. The initiating dial or running stage stepper owns
+its own question; a phase or routing change invalidates that question.
+Configured humidifier dials close `dial-control` to binding
+`{ projection: "humidifier-number@1", sourceId, command }`, with `mist` or
+`target-humidity`, and require `sh.dial-humidifier-number@1` alongside dial,
+bindings and humidifier capabilities. Native mounts the existing
+`UKServerUIRoomDeviceAtom`; it does not admit a service, entity address, icon,
+family, a11y override, range, stopper, reading, ink, size or gate. Mist owns
+`off` and `sleep`; target humidity owns `invalidTarget` and `highTarget`.
+Common copy is `action`, `loading`, `unavailable`, `failed`, optional nonempty
+`footnote`, and `tankFault`/`waterFault` unless `faultFeedback: "shared"`.
+Only target humidity accepts `section-heading`; existing fault, command,
+optimism, expiry, retry and unavailable-readout behavior stays in the atom.
 `alarm-add` reuses `UKPrimaryButton` with the configured label and authored
 navigation action, enabled only by the canonical alarm-editing permission.
 HIG [Buttons — Content](https://developer.apple.com/design/human-interface-guidelines/buttons):

@@ -25,6 +25,10 @@ struct UKGlassTileModel {
     var keepsNaturalHeight = false
     var isActive: Bool
     var isUnavailable = false
+    /// A navigation body's eligibility can differ from the availability of the state it shows.
+    var navigationEnabled: Bool?
+    /// A timed subtitle should update without repeated VoiceOver announcements.
+    var updatesSubtitleFrequently = false
     /// The error face: a red glyph and red state on a dense ground.
     var isError = false
     /// Needs attention and nothing has failed: the warning face.
@@ -118,6 +122,7 @@ struct UKGlassTileModel {
 
     /// A read-only tile: flat, not a button.
     var isInert: Bool { behavior == .inert }
+    var bodyUnavailable: Bool { kind == .navigate ? !(navigationEnabled ?? !isUnavailable) : isUnavailable }
     /// The tile has action discs of its own.
     var usesItems: Bool { !actions.isEmpty }
 
@@ -527,7 +532,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
 
     private func apply(animated: Bool) {
         // A state tile is not a button: the control is never disabled, but its face draws unavailable (grey) as any tile does.
-        isEnabled = isInert ? true : !(model.isUnavailable || bodyBlocked)
+        isEnabled = isInert ? true : !(model.bodyUnavailable || bodyBlocked)
         face.isEnabled = !(model.isUnavailable || bodyBlocked)
         let placement = placement(width: layoutWidth)
         let content = swipedContent(placement)
@@ -901,7 +906,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         if exposesSubtitle {
             let element = subtitleElement ?? UIAccessibilityElement(accessibilityContainer: self)
             element.accessibilityLabel = model.spokenSubtitle
-            element.accessibilityTraits = .staticText
+            element.accessibilityTraits = model.updatesSubtitleFrequently ? [.staticText, .updatesFrequently] : .staticText
             subtitleElement = element
         } else {
             subtitleElement = nil
@@ -943,7 +948,8 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         case let .selection(isSelected): traits = isSelected ? [.button, .selected] : [.button]
         case .navigate, .command: traits = [.button]
         }
-        if (model.isUnavailable || blocked), !model.isInert { traits.insert(.notEnabled) }
+        if (model.bodyUnavailable || blocked), !model.isInert { traits.insert(.notEnabled) }
+        if model.updatesSubtitleFrequently { traits.insert(.updatesFrequently) }
         return traits
     }
 

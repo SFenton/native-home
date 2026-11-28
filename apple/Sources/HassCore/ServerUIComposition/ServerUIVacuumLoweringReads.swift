@@ -121,7 +121,8 @@ extension ServerUIVacuumLowering {
             ink.discGlyphTint = .init(light: Self.discGlyphTint.light, dark: Self.discGlyphTint.dark)
             ink.cellFit = .natural
             ink.isDeclared = true
-            var tile = D.StateTile(node: node, icon: icon, binding: .init(entityId: vacuum, styleId: Self.robotStyleId, builtIn: "robot", overrides: []),
+            var tile = D.StateTile(node: node, icon: icon,
+                                   binding: .stateStyle(.init(entityId: vacuum, styleId: Self.robotStyleId, builtIn: "robot", overrides: [])),
                                    parts: parts, action: destination, look: look)
             tile.ink = ink
             return tile

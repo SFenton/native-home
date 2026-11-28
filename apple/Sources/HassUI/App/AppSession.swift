@@ -237,6 +237,12 @@ public final class AppSession {
         start(server: server, tokens: TokenManager(store: tokenStore, initial: tokens))
     }
 
+    /// Remembers the authenticated profile for recovery, only while its connection still owns the session.
+    func rememberVerifiedDisplayName(_ name: String?, connection: HassConnection) {
+        guard isCurrentConnection(connection) else { return }
+        remembered.remember(displayName: name)
+    }
+
     /// Ends the session because Home Assistant rejected the token, and keeps who it was for the sign-in's welcome back (a
     /// silent blank form told the person nothing). With no remembered username (a phone signed in before the app kept one)
     /// the plain sign-in shows.
@@ -259,8 +265,8 @@ public final class AppSession {
 
     /// Reacts to the connection's status: a refused token ends the session (``sessionExpired()``); every other status
     /// is the connection's own business.
-    public func connectionStatusChanged(_ status: HassConnection.Status) {
-        if status == .rejected { sessionExpired() }
+    public func connectionStatusChanged(_ status: HassConnection.Status, from connection: HassConnection) {
+        if status == .rejected, isCurrentConnection(connection) { sessionExpired() }
     }
 
     /// Forgets the account a rejected session left behind (Use a Different Account): the next sign-in asks for a username.

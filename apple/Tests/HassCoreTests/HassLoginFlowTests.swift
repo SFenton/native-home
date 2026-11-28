@@ -6,6 +6,7 @@ import Testing
 final class StubURLProtocol: URLProtocol {
     nonisolated(unsafe) static var responses: [String: [(status: Int, body: String)]] = [:]
     nonisolated(unsafe) static var requests: [URLRequest] = []
+    nonisolated(unsafe) static var beforeReply: (() -> Void)?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -19,6 +20,7 @@ final class StubURLProtocol: URLProtocol {
         }
         let next = queue.removeFirst()
         Self.responses[path] = queue
+        Self.beforeReply?()
         let response = HTTPURLResponse(url: request.url!, statusCode: next.status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(next.body.utf8))
@@ -113,6 +115,71 @@ struct HassLoginFlowTests {
         let tokens = try await HassLoginFlow.refresh(server: .example, refreshToken: "R", session: StubURLProtocol.session())
         #expect(tokens.accessToken == "A2")
         #expect(tokens.refreshToken == "R")
+    }
+
+    @Test func rejectedRefreshEndsEveryWaiterWithoutRetryingTheToken() async throws {
+        StubURLProtocol.requests = []
+        StubURLProtocol.responses = ["/auth/token": [(400, #"{"error":"invalid_grant"}"#)]]
+        let store = InMemoryTokenStore()
+        try store.save(.init(server: .example, refreshToken: "R"))
+        let manager = TokenManager(store: store, session: StubURLProtocol.session())
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<4 {
+                group.addTask {
+                    await #expect(throws: TokenManager.SignedOut.refreshRejected) { try await manager.validAccessToken() }
+                }
+            }
+        }
+        await #expect(throws: TokenManager.SignedOut.refreshRejected) { try await manager.validAccessToken() }
+        #expect(StubURLProtocol.requests.count == 1)
+        #expect(store.load()?.refreshToken == "R", "The owning session, not a token request, clears credentials")
+    }
+
+    @Test(arguments: [
+        (400, #"{"error":"invalid_request"}"#),
+        (400, "<html>Bad Request</html>"),
+        (502, #"{"error":"invalid_grant"}"#),
+    ])
+    func otherHTTPFailuresCanRetryRefresh(status: Int, body: String) async throws {
+        StubURLProtocol.requests = []
+        StubURLProtocol.responses = ["/auth/token": [(status, body), (200, tokenBody)]]
+        let store = InMemoryTokenStore()
+        try store.save(.init(server: .example, refreshToken: "R"))
+        let manager = TokenManager(store: store, session: StubURLProtocol.session())
+        await #expect(throws: HassLoginFlow.LoginError.network("HTTP \(status)")) { try await manager.validAccessToken() }
+        #expect(try await manager.validAccessToken() == "A")
+        #expect(StubURLProtocol.requests.count == 2)
+    }
+
+    @Test func aTransportFailureCanRetryRefresh() async throws {
+        StubURLProtocol.responses = [:]
+        let store = InMemoryTokenStore(.init(server: .example, refreshToken: "R"))
+        let manager = TokenManager(store: store, session: StubURLProtocol.session())
+        await #expect {
+            try await manager.validAccessToken()
+        } throws: { error in
+            guard case .network = error as? HassLoginFlow.LoginError else { return false }
+            return true
+        }
+        StubURLProtocol.responses = ["/auth/token": [(200, tokenBody)]]
+        #expect(try await manager.validAccessToken() == "A")
+    }
+
+    @Test(arguments: [
+        (400, #"{"error":"invalid_grant"}"#),
+        (200, #"{"access_token":"O","expires_in":1800,"refresh_token":"old-rotated","token_type":"Bearer"}"#),
+    ])
+    func aSupersededRefreshCannotRejectOrOverwriteReplacementCredentials(status: Int, body: String) async throws {
+        StubURLProtocol.responses = ["/auth/token": [(status, body)]]
+        let replacement = StoredCredentials(server: .example, refreshToken: "new")
+        let store = InMemoryTokenStore(.init(server: .example, refreshToken: "old"))
+        StubURLProtocol.beforeReply = {
+            #expect(throws: Never.self) { try store.save(replacement) }
+        }
+        defer { StubURLProtocol.beforeReply = nil }
+        let manager = TokenManager(store: store, session: StubURLProtocol.session())
+        await #expect(throws: TokenManager.SignedOut.missingCredentials) { try await manager.validAccessToken() }
+        #expect(store.load() == replacement)
     }
 
     @Test func formEncodingEscapesReservedCharacters() {

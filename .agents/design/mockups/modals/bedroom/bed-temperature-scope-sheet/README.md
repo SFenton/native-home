@@ -1,8 +1,7 @@
 # Tonight or All Nights? (modal)
-> **What:** the second, fitted form sheet over the bed sheet asking whether a new target applies tonight or to every night of the stage. **Read when:** you change `BedTemperatureScopeSheet` or the target commit flow.
-- Mockup: [bed-temperature-scope-sheet.html](bed-temperature-scope-sheet.html) · status shipped · reviewed 2026-10-23
-- Source: `apple/Sources/HassUI/Features/Bedroom/BedSideSheet.swift`, `apple/Sources/HassUI/Features/Bedroom/BedScopeCopy.swift` · Spec: .agents/patterns/bedroom-devices.md, modal-sheet.md · Patterns: bedroom-devices, modal-sheet
-- States covered: default (Asleep +4), bedtime, dawn, medium, fitted, large, offline, ax5; dark and light
-- Motion: sheet over sheet (system), choice dismisses
-- Devices: iPhone, Duo, iPad (form sheet 540 pt)
-- Open notes: stacking a sheet on a sheet is undocumented (review: fix); nav title is "Set Bed Temperature"
+> **What:** the native confirmation on the Bed dial asking whether the new target should also become the schedule stage’s recurring level. **Read when:** you change the scope prompt or its target commit flow.
+- Mockup: [bed-temperature-scope-sheet.html](bed-temperature-scope-sheet.html)
+- Source: `UKServerUIBedroomControl.showScope`, `ServerUIBedroomControl.Scope`, `BedSideController.ScopeRequest`
+- States: Asleep, Bedtime, Dawn, AX5; dark and light
+- Devices: iPhone, Duo and iPad. UIKit anchors the popover and repositions it when the window changes. On iOS 26+ at accessibility text sizes, it uses a source-free action sheet with scrollable copy and choices, not a second page sheet.
+- Cancel or an outside tap keeps the new target for tonight. Only All Nights writes the recurring level.

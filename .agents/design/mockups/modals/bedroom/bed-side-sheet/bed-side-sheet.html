@@ -85,12 +85,13 @@
           sheet.appendChild(layer);
           return Mock.anim.push(out, layer).then(function () { return Mock.sleep(700); });
         } },
-      { from: 'Target changed during a stage', to: 'Tonight or All Nights? sheet', kind: 'sheet', state: 'default', note: 'A second, fitted form sheet presents over the bed sheet when the dial is released during a schedule stage (BedTemperatureScopeSheet).',
+      { from: 'Target changed during a stage', to: 'Tonight or All Nights?', kind: 'overlay', state: 'default', note: 'A native confirmation anchors to the dial when the target is released during a schedule stage.',
         play: function (stage) {
-          var ctx = Mock.current, host = stage.querySelector('.ui-host'), parent = host.parentNode, next = host.nextSibling, m = B.bed('left');
-          var nested = B.sheet(ctx, { title: 'Set Bed Temperature', detent: 'fitted', size: 'form', content: B.scopeContent(m, 'Asleep', '+4'), presenter: host });
-          parent.insertBefore(nested, next);
-          return Mock.anim.sheet(nested, 'in').then(function () { return Mock.sleep(1000); }).then(function () { return Mock.anim.sheet(nested, 'out'); }).then(function () { host.style.transform = ''; parent.insertBefore(host, nested); nested.remove(); });
+          var ctx = Mock.current, host = stage.querySelector('.ui-host'), m = B.bed('left', { target: 5 });
+          var dialog = B.scopeDialog(ctx, m, 'Asleep');
+          host.appendChild(dialog);
+          return Mock.anim.fade(dialog).then(function () { return Mock.sleep(1000); })
+            .then(function () { return Mock.anim.fade(dialog, { from: 1, to: 0 }); }).then(function () { dialog.remove(); });
         } },
       { from: 'Turn Off tap', to: 'Turn off Alex\'s Bed? dialog', kind: 'overlay', state: 'default', note: 'The confirmation dialog fades and scales in (system), Turn Off in red, Cancel always present.',
         play: function (stage) {
@@ -133,7 +134,7 @@
 
     notes: [
       'loading: no loading state. The sheet reads EntityStore (always ready from the disk snapshot); the nearest states are "unavailable" (the side stops answering) and the 10 s hold of the last value before that.',
-      'medium and fitted: the sheet only has the large detent (hassSheet(.page, height: .full)); the second sheet "Tonight or All Nights?" is fitted (its own mockup).',
+      'The bed sheet has the large detent only. "Tonight or All Nights?" is a native confirmation popover, not a sheet detent.',
       'error: the sheet draws no network error; the one error notice is a refused Solo Trip command (InlineAlert, .error). Other failures roll the control back silently ([optimistic-actions](../../../patterns/optimistic-actions.md)).',
       'Docs versus code: the bed tile (shown on the page behind) is filled for idle and heating and cooling alike (ThermostatTileFace.bedSide returns isActive true for idle); direction-g and the doc comment say idle keeps the dark face. The code is drawn.',
       'Docs versus code: the catalog says the tile changes while the alarm rings; the code does not (BedSideTile subtitle ignores alarmState). Only the sheet shows the alarm.',

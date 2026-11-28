@@ -3,6 +3,45 @@ import Foundation
 // MARK: - Closed climate grammar
 
 extension ServerUICompositionShape {
+    private static let climateCopy: [String: Shape] = [
+        "hint": .text(2_000, blank: true), "loadingText": title, "unavailableText": title, "errorText": title
+    ]
+    private static let climateChoice = object([
+        "value": label, "label": label, "icon": .text(80, blank: false), "detail": .text(2_000, blank: true)
+    ])
+    private static let climateMenus = object([
+        "modeLabel": label, "fanLabel": label,
+        "modes": array(climateChoice, 64, minimum: 1), "fans": array(climateChoice, 64)
+    ])
+    private static let climateNotice = object([
+        "useEffectiveMode": .bool, "isWarning": .bool,
+        "awayText": .text(2_000, blank: false), "vacationText": .text(2_000, blank: false),
+        "unknownText": title, "unavailableModeText": title, "reasonFallback": .text(2_000, blank: false),
+        "separator": .text(80, blank: true)
+    ])
+
+    private static func projectedClimateNode(_ base: [String: Shape], type: String, projection: String,
+                                             props: [String: Shape]) -> Shape {
+        object(base.merging([
+            "type": fixed(type), "icon": symbol,
+            "binding": object(["projection": fixed(projection), "sourceId": id]),
+            "props": object(climateCopy.merging(props) { _, field in field })
+        ]) { _, field in field })
+    }
+
+    static func boundClimateToggleNode(_ base: [String: Shape]) -> Shape {
+        projectedClimateNode(base, type: "bound-control", projection: "climate-toggle@1", props: ["kind": fixed("toggle")])
+    }
+
+    static func boundClimateMenusNode(_ base: [String: Shape]) -> Shape {
+        projectedClimateNode(base, type: "bound-control", projection: "climate-menus@1",
+                             props: ["kind": fixed("choice"), "menus": climateMenus])
+    }
+
+    static func climateAwayAlertNode(_ base: [String: Shape]) -> Shape {
+        projectedClimateNode(base, type: "inline-alert", projection: "climate-away@1", props: ["notice": climateNotice])
+    }
+
     static let climateInputs: Shape = {
         object([
             "entityId": .text(160, blank: false),
@@ -35,16 +74,11 @@ extension ServerUICompositionShape {
     }()
 
     static let climateProps: Shape = {
-        let choice = object([
-            "value": label, "label": label, "icon": .text(80, blank: false), "detail": .text(2_000, blank: true)
-        ])
         var variants: [String: Shape] = [:]
         for kind in ServerUIClimateControl.Kind.allCases {
-            var fields: [String: Shape] = [
-                "kind": fixed(kind.rawValue), "sourceId": id, "icon": .text(80, blank: false),
-                "hint": .text(2_000, blank: true), "loadingText": title,
-                "unavailableText": title, "errorText": title
-            ]
+            var fields = climateCopy.merging([
+                "kind": fixed(kind.rawValue), "sourceId": id, "icon": .text(80, blank: false)
+            ]) { _, field in field }
             switch kind {
             case .dial:
                 fields["dial"] = object([
@@ -53,18 +87,11 @@ extension ServerUICompositionShape {
                     "size": .choice(["page", "modal", "compact"])
                 ])
             case .mode, .fan, .preset, .options:
-                fields["choices"] = array(choice, 64, minimum: 1)
+                fields["choices"] = array(climateChoice, 64, minimum: 1)
             case .hub:
-                fields["hub"] = object([
-                    "modeLabel": label, "fanLabel": label, "modes": array(choice, 64, minimum: 1), "fans": array(choice, 64)
-                ])
+                fields["hub"] = climateMenus
             case .notice:
-                fields["notice"] = object([
-                    "useEffectiveMode": .bool, "isWarning": .bool,
-                    "awayText": .text(2_000, blank: false), "vacationText": .text(2_000, blank: false),
-                    "unknownText": title, "unavailableModeText": title, "reasonFallback": .text(2_000, blank: false),
-                    "separator": .text(80, blank: true)
-                ])
+                fields["notice"] = climateNotice
             case .status:
                 fields["presentation"] = .optional(.choice(["row", "metric", "headline", "paragraphs"]))
                 fields["status"] = climateStatus

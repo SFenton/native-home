@@ -11,6 +11,7 @@
 - **Instrumentation:** `TickerRun` signpost interval, from a run starting to it pausing, finishing or restarting (the message says why).
 - **Motion rules:** an explicit exception in [motion.md](../design/motion.md) §9. Do not use it for another label without the owner's approval.
 - **In a bar:** `truncatesWhenStill: true` holds the label still as one line cut with an ellipsis under Reduce Motion (a bar cannot grow to wrap).
+- **Authored Text:** `overflow: "ticker-wrap"` (`sh.text-ticker-wrap@1`) slides one authored line and wraps at accessibility text sizes or with Reduce Motion ([HIG: Motion](https://developer.apple.com/design/human-interface-guidelines/motion), [Typography](https://developer.apple.com/design/human-interface-guidelines/typography)). It remeasures its container when the fallback changes, and the Text still speaks once. `overflow: "ticker"` keeps its single-line fallback.
 - **Consumers:** tiles whose line still overflows at the full-row or full-side cap (owner, 2026-10-26; `GlassTileText` `tickers`, [action-tiles](action-tiles.md)); the Home weather card's condition ([weather card header](../design/weather-card-header.md)); the page title in the navigation bar (owner, 2026-10-24: "Long titles should carousel"; [header-edge-fade R7](header-edge-fade.md)).
 
 - **Owned files** (also in `contracts/patterns.json`): `PausesTickersWhileScrolling.swift`, `TickerClock.swift`.

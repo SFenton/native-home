@@ -76,6 +76,38 @@ public struct ServerUIClimateSource: Equatable, Sendable, Decodable {
     }
 }
 
+// MARK: - Authored dial reads
+
+extension ServerUIClimateAdapter {
+    /// Read-only presentation for an authored temperature dial. Selection uses the same source as typed dispatch.
+    public func dialValue(_ field: String) -> JSONValue? {
+        guard let entity, !entity.isUnavailable else { return nil }
+        let attributes = entity.attributes
+        let low = attributes["target_temp_low"]?.finiteNumber
+        let high = attributes["target_temp_high"]?.finiteNumber
+        let pair = low.flatMap { low in high.map { high in low <= high } } == true
+        switch field {
+        case "dialSetpoint": return (pair ? low : attributes["temperature"]?.finiteNumber).map(JSONValue.number)
+        case "dialHigh": return pair ? high.map(JSONValue.number) : nil
+        case "dialReading": return attributes["current_temperature"]?.finiteNumber.map(JSONValue.number)
+        case "dialRange": return .bool(pair)
+        case "dialAction", "dialThermal", "dialDimmed":
+            let action = ClimateLogic.hvacAction(configuration.actionEntityId.flatMap(lookup) ?? entity)
+            let thermal: String = switch action {
+            case "heating", "heat": "heat"
+            case "cooling", "cool": "cool"
+            default: "idle"
+            }
+            if field == "dialAction" { return .string(StateText.titleCase(action)) }
+            if field == "dialThermal" { return .string(thermal) }
+            return .bool(!pair && entity.state == "off" && thermal == "idle")
+        default: return nil
+        }
+    }
+}
+
+// MARK: - Climate controls
+
 /// One atomic native control, freely ordered in pages, grids and modal bodies.
 public struct ServerUIClimateControl: Equatable, Sendable {
     public let node: ServerUICompositionDocument.Node

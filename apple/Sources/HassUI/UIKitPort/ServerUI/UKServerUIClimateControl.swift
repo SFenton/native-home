@@ -63,6 +63,7 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
         self.navigate = navigate
         bag.removeAll()
         if changed {
+            failure.clear()
             column.arrangedSubviews.forEach { column.removeArrangedSubview($0); $0.removeFromSuperview() }
             dial = nil; row = nil; toggle = nil; check = nil; picker = nil; hub = nil; choices = []
             noticeView = nil; noticeText = nil
@@ -180,7 +181,7 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
             switch props.kind {
             case .toggle, .explicitSwitch:
                 let toggle = UKControllerToggle(isOn: false) { [weak self, weak adapter] on in
-                    guard let self, let adapter else { return }
+                    guard let self, let adapter, self.adapter === adapter, self.definition == control else { return }
                     self.send(props.kind == .toggle ? .toggle(adapter.target) : .setSwitch(adapter.target, on),
                               target: adapter.target, expected: control)
                 }
@@ -384,8 +385,8 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
             failure.show(definition.props.errorText)
             return
         }
-        adapter.submit(intent, expectedTarget: target) { [weak self] in
-            guard let self else { return }
+        adapter.submit(intent, expectedTarget: target) { [weak self, weak adapter] in
+            guard let self, let adapter, self.adapter === adapter, self.definition == definition else { return }
             rejected?()
             failure.show(definition.props.errorText)
         }

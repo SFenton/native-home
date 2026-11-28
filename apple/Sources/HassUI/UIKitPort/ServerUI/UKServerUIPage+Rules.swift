@@ -21,7 +21,10 @@ extension UKServerUIPage {
             guard let self, let entry, let renderer = self.renderer else { return }
             entry.runIsVisibility = true
             var shown = rule.isShown(renderer.reader(), previous: entry.shown)
-            if !shown, guarded.contains(where: { renderer.callRunner.isBusy(node: $0) }) { shown = true }
+            let holdsBedroomTarget = (entry.view as? UKServerUIBedroomControl)?.hasTargetInteraction == true
+            if !shown && (holdsBedroomTarget || guarded.contains(where: { renderer.callRunner.isBusy(node: $0) })) {
+                shown = true
+            }
             entry.shown = shown
             guard entry.view.isHidden == shown else { return LogicCost.skippedEqual() }
             entry.view.isHidden = !shown
@@ -31,11 +34,17 @@ extension UKServerUIPage {
         }
     }
 
-    /// The ids of every bound control in `component`'s subtree.
+    /// The ids of every authored service control in `component`'s subtree.
     static func boundControlIDs(in component: Rules.Component) -> [String] {
         var ids: [String] = []
         func visit(_ component: Rules.Component) {
-            if case .boundControl(let control) = component { ids.append(control.node.id) }
+            switch component {
+            case .boundControl(let control): ids.append(control.node.id)
+            case .dialControl(let control): ids.append(control.node.id)
+            case .dialBedSideTarget(let control): ids.append(control.node.id)
+            case .dialHumidifierNumber(let control): ids.append(control.node.id)
+            default: break
+            }
             component.childComponents.forEach(visit)
         }
         visit(component)

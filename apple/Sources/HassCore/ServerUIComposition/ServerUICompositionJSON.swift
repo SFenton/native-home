@@ -32,7 +32,11 @@ struct ServerUICompositionJSON {
     }
 
     static func pointer(_ parent: String, _ key: String) -> String {
-        parent + "/" + key.replacingOccurrences(of: "~", with: "~0").replacingOccurrences(of: "/", with: "~1")
+        guard key.utf8.contains(where: { $0 == UInt8(ascii: "~") || $0 == UInt8(ascii: "/") }) else {
+            return parent + "/" + key
+        }
+        return parent + "/" + key.replacingOccurrences(of: "~", with: "~0", options: .literal)
+            .replacingOccurrences(of: "/", with: "~1", options: .literal)
     }
 
     private mutating func value(at pointer: String, depth: Int) throws -> JSONValue {
@@ -178,6 +182,11 @@ struct ServerUICompositionJSON {
 
     private static func quoted(_ value: String) -> String {
         var result = "\""
+        guard value.utf8.contains(where: { $0 < 32 || $0 == 34 || $0 == 92 }) else {
+            result += value
+            result += "\""
+            return result
+        }
         for scalar in value.unicodeScalars {
             switch scalar.value {
             case 8: result += "\\b"

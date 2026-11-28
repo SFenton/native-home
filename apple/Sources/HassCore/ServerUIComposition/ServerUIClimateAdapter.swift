@@ -6,6 +6,42 @@ import Observation
 /// One immutable source and its canonical command model, retained across compatible publications.
 @MainActor @Observable
 public final class ServerUIClimateAdapter {
+    /// A structural snapshot of a thermostat temperature edit, deliberately excluding live setpoint values.
+    public struct TemperatureEdit: Equatable, Sendable {
+        /// The field shape Home Assistant currently exposes for the selected thermostat.
+        public enum Shape: Equatable, Sendable {
+            case single, range
+        }
+
+        fileprivate struct Constraints: Equatable, Sendable {
+            fileprivate enum TemperatureCapability: Equatable, Sendable {
+                case unreported, supported
+            }
+
+            fileprivate let entityId: String
+            fileprivate let unit: String?
+            fileprivate let minimum: Double?
+            fileprivate let maximum: Double?
+            fileprivate let step: Double?
+            fileprivate let capability: TemperatureCapability
+
+            fileprivate func accepts(_ values: [String: Double]) -> Bool {
+                values.values.allSatisfy { value in
+                    (minimum.map { value >= $0 } ?? true) && (maximum.map { value <= $0 } ?? true)
+                }
+            }
+        }
+
+        /// The range or single-value shape captured from the selected thermostat.
+        public let shape: Shape
+        /// The effective target identity captured for the edit.
+        public let selectedTarget: String
+        let recipients: [String]
+        fileprivate let unit: String
+        fileprivate let selectedConstraints: Constraints
+        fileprivate let recipientConstraints: [Constraints]
+    }
+
     public let configuration: ServerUIClimateSource
     public let controller: ClimateController?
     @ObservationIgnored private let store: EntityStore
@@ -86,6 +122,119 @@ public final class ServerUIClimateAdapter {
         }
         let supported = entity?.attributes[attribute]?.array?.compactMap(\.string) ?? []
         return authored.filter { supported.contains($0.value) }
+    }
+
+    /// Captures an eligible temperature shape and its live command constraints without pinning setpoint values.
+    public func temperatureEdit(unit: String) -> TemperatureEdit? {
+        guard ["°C", "°F"].contains(unit), controller != nil, isEnabled,
+              let selected = store.entity(target).state, !selected.isUnavailable else { return nil }
+        let shape: TemperatureEdit.Shape
+        if let low = selected.attributes["target_temp_low"]?.finiteNumber,
+           let high = selected.attributes["target_temp_high"]?.finiteNumber,
+           low <= high {
+            shape = .range
+        } else if selected.attributes["temperature"]?.finiteNumber != nil {
+            shape = .single
+        } else {
+            return nil
+        }
+        let selectedTarget = target
+        let recipients = shape == .range && selectedTarget == configuration.entityId && !configuration.rangeCommitEntityIds.isEmpty
+            ? configuration.rangeCommitEntityIds : [selectedTarget]
+        guard let selectedConstraints = temperatureConstraints(for: selectedTarget, unit: unit, shape: shape),
+              let recipientConstraints = constraints(for: recipients, unit: unit, shape: shape) else { return nil }
+        return TemperatureEdit(
+            shape: shape,
+            selectedTarget: selectedTarget,
+            recipients: recipients,
+            unit: unit,
+            selectedConstraints: selectedConstraints,
+            recipientConstraints: recipientConstraints
+        )
+    }
+
+    /// Commits a temperature edit only while its target topology and live command constraints still match.
+    @discardableResult
+    public func submitTemperature(_ edit: TemperatureEdit, values: [String: Double],
+                                   failed: @escaping @MainActor () -> Void = {}) -> Task<Void, Never> {
+        commandCount += 1
+        return Task { @MainActor [self] in
+            defer { commandCount -= 1 }
+            await Task.yield()
+            do {
+                guard temperatureEdit(unit: edit.unit) == edit,
+                      validTemperatureValues(values, for: edit),
+                      let controller else { throw ClimateConfiguredError.invalidIntent }
+                try await controller.execute(.temperature(edit.recipients, values, unit: edit.unit))
+            } catch {
+                failureCount += 1
+                failed()
+            }
+        }
+    }
+
+    private func validTemperatureValues(_ values: [String: Double], for edit: TemperatureEdit) -> Bool {
+        let expected: Set<String>
+        switch edit.shape {
+        case .single: expected = ["temperature"]
+        case .range:
+            expected = ["target_temp_low", "target_temp_high"]
+            guard let low = values["target_temp_low"], let high = values["target_temp_high"], low <= high else { return false }
+        }
+        guard Set(values.keys) == expected, values.values.allSatisfy(\.isFinite),
+              edit.selectedConstraints.accepts(values) else { return false }
+        return edit.recipientConstraints.allSatisfy { $0.accepts(values) }
+    }
+
+    private func constraints(for recipients: [String], unit: String,
+                             shape: TemperatureEdit.Shape) -> [TemperatureEdit.Constraints]? {
+        guard !recipients.isEmpty, Set(recipients).count == recipients.count else { return nil }
+        var result: [TemperatureEdit.Constraints] = []
+        result.reserveCapacity(recipients.count)
+        for id in recipients {
+            guard let constraints = temperatureConstraints(for: id, unit: unit, shape: shape) else { return nil }
+            result.append(constraints)
+        }
+        return result
+    }
+
+    private func temperatureConstraints(for entityId: String, unit: String,
+                                        shape: TemperatureEdit.Shape) -> TemperatureEdit.Constraints? {
+        guard entityId.hasPrefix("climate."),
+              let entity = store.entity(entityId).state, !entity.isUnavailable else { return nil }
+        let attributes = entity.attributes
+        let reportedUnit = attributes["temperature_unit"]?.string ?? attributes["unit_of_measurement"]?.string
+        if attributes["temperature_unit"] != nil || attributes["unit_of_measurement"] != nil {
+            guard reportedUnit == unit else { return nil }
+        }
+        if let minimum = attributes["min_temp"], minimum.finiteNumber == nil { return nil }
+        if let maximum = attributes["max_temp"], maximum.finiteNumber == nil { return nil }
+        if let step = attributes["target_temp_step"] {
+            guard let value = step.finiteNumber, value > 0 else { return nil }
+        }
+        let minimum = attributes["min_temp"]?.finiteNumber
+        let maximum = attributes["max_temp"]?.finiteNumber
+        if let minimum, let maximum, minimum > maximum { return nil }
+        let capability: TemperatureEdit.Constraints.TemperatureCapability
+        if let rawFeatures = attributes["supported_features"] {
+            guard let features = rawFeatures.finiteNumber,
+                  features.rounded() == features,
+                  let integerFeatures = Int(exactly: features),
+                  integerFeatures >= 0 else { return nil }
+            let requiredBit = shape == .range ? 2 : 1
+            guard integerFeatures & requiredBit != 0 else { return nil }
+            capability = .supported
+        } else {
+            capability = .unreported
+        }
+        return TemperatureEdit.Constraints(
+            entityId: entityId,
+            unit: reportedUnit,
+            minimum: minimum,
+            maximum: maximum,
+            step: attributes["target_temp_step"]?.finiteNumber,
+            capability: capability
+        )
     }
 
     /// Pins targets at submit time and revalidates the source, tracking policy and command vocabulary.

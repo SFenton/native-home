@@ -48,9 +48,9 @@ import Testing
         #expect(panel.confirmation.spec.confirmVerb == "Disarm")
         #expect(panel.confirmation.cancelLabel == "Cancel")
         // A `door-tile` lowers to a `state-tile` over the built-in lock or garage-door style, carried by a saved style of its own.
-        #expect(lock.binding.builtIn == "lock" && garage.binding.builtIn == "garage-door")
-        #expect(lock.binding.entityId == "lock.demo_unit" && garage.binding.entityId == "cover.demo_unit")
-        #expect(lock.binding.styleId == "demo-lock-control.door" && garage.binding.styleId == "demo-garage-control.door")
+        #expect(lock.binding.stateStyle?.builtIn == "lock" && garage.binding.stateStyle?.builtIn == "garage-door")
+        #expect(lock.binding.stateStyle?.entityId == "lock.demo_unit" && garage.binding.stateStyle?.entityId == "cover.demo_unit")
+        #expect(lock.binding.stateStyle?.styleId == "demo-lock-control.door" && garage.binding.stateStyle?.styleId == "demo-garage-control.door")
         #expect(publication.document.stateStyles?.style(id: "demo-garage-control.door") != nil)
         #expect(publication.capabilities.contains("sh.alarm-panel@1"))
         #expect(ServerUICompositionPublication.firstSliceCapabilities.count == 14)

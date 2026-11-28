@@ -93,6 +93,120 @@ import Testing
         #expect(try decode(fixture()).capabilities == P.firstSliceCapabilities)
     }
 
+    @Test func onlyCompatibleModalRootsCanBindAWeatherAtmosphere() throws {
+        let ground = "/document/modals/0/layout/ground"
+        let scene = try value(#"{"type":"scene","preset":"weather-atmosphere@1","sourceId":"source-weather"}"#)
+        let weather = try value("""
+            {"id":"source-weather","kind":"model","model":"home-weather@1",
+             "inputs":{"weatherEntityId":{"type":"literal","value":"weather.demo_home"},"units":"source@1"}}
+            """)
+        let original = try fixture()
+        #expect(try decode(original).document.modals[0].surface.layout.ground == .host)
+        var root = try changing(original, ground, scene)
+        root = try changing(root, presentation + "/appearance", .string("dark"))
+        let sources = try #require(root["document"]?["dataSources"]?.array)
+        root = try changing(root, "/document/dataSources", .array(sources + [weather]))
+        let withoutGround = P.firstSliceCapabilities + ["sh.home-weather@1"]
+        root = try changing(root, "/capabilities", .array(withoutGround.sorted().map(JSONValue.string)))
+        try expect(root, .capabilityManifestMismatch, "/capabilities")
+        let capabilities = withoutGround + ["sh.surface-ground@1"]
+        root = try changing(root, "/capabilities", .array(capabilities.sorted().map(JSONValue.string)))
+        #expect(try decode(root).document.modals[0].surface.layout.ground == .weatherAtmosphere(sourceId: "source-weather"))
+
+        try expect(changing(root, ground + "/sourceId", .string("missing")), .invalidReference, ground + "/sourceId")
+        try expect(changing(root, ground + "/sourceId", .string("source-entity")), .bindingType, ground + "/sourceId")
+        try expect(changing(root, ground + "/preset", .string("unknown@1")), .unknownVariant, ground + "/preset")
+        let incompatible: [(String, JSONValue)] = [("appearance", .string("system")), ("adaptive", .bool(true)), ("fullScreen", .bool(true))]
+        for (field, value) in incompatible {
+            try expect(changing(root, presentation + "/" + field, value), .invalidCombination, ground)
+        }
+        let pageGround = "/document/pages/0/layout/ground"
+        try expect(changing(original, pageGround, scene), .unknownVariant, pageGround)
+        let modal = try #require(root["document"]?["modals"]?.array?.first)
+        let level = try changing(changing(modal, "/presentation", nil), "/id", .string("level-test"))
+        try expect(changing(original, "/document/levels", .array([level])), .unknownVariant, "/document/levels/0/layout/ground")
+    }
+
+    @Test func weatherModeOwnershipIsOptInAndNegotiated() throws {
+        let original = try fixture()
+        let field = presentation + "/weatherModeScope"
+        #expect(try !decode(original).document.modals[0].presentation.scopesWeatherMode)
+        let scoped = try changing(original, field, .string("presentation"))
+        try expect(scoped, .capabilityManifestMismatch, "/capabilities")
+        let capabilities = (P.firstSliceCapabilities + ["sh.weather-mode-scope@1"]).sorted().map(JSONValue.string)
+        let negotiated = try changing(scoped, "/capabilities", .array(capabilities))
+        #expect(try decode(negotiated).document.modals[0].presentation.scopesWeatherMode)
+        try expect(changing(negotiated, field, .string("source")), .unknownVariant, field)
+        try mutation("/document/pages/0/layout/weatherModeScope", .string("presentation"), .unknownField)
+    }
+
+    @Test func sheetSubtitleIsAnOptionalTypedRootSlotWithExactCapabilities() throws {
+        var root = try fixture()
+        var sources = try #require(root["document"]?["dataSources"]?.array)
+        let inputs: [String: JSONValue] = [
+            "id": "bedroom-1-unit1", "title": "Bedroom 1 Humidifier",
+            "powerEntityId": "switch.demo_power_1", "modeEntityId": "select.demo_mode_1",
+            "mistLevelEntityId": "number.demo_level_1", "targetHumidityEntityId": "number.demo_humidity_1",
+            "currentHumidityEntityId": "sensor.demo_humidity_1", "currentTemperatureEntityId": "sensor.demo_temperature_1",
+            "tankRemovedEntityId": "binary_sensor.demo_binary_sensor_7", "waterLowEntityId": "binary_sensor.demo_binary_sensor_8",
+            "humidifyingEntityId": "binary_sensor.demo_binary_sensor_6", "warmLevelEntityId": "number.demo_level_2",
+            "timerMinutesEntityId": "number.demo_timer_1", "timerRemainingEntityId": "sensor.demo_timer_1",
+            "displayEntityId": "switch.demo_switch_1", "scheduleEnabledEntityId": "input_boolean.demo_bedroom_1_schedule_1",
+            "scheduleEntityId": "schedule.demo_bedroom_1_1", "scheduleId": "demo_bedroom_1_humidifier",
+            "vacationModeEntityId": "input_boolean.demo_mode_3",
+            "setLevelScriptService": "demo_bedroom_1_humidifier_set_level",
+            "applyProfileScriptService": "demo_bedroom_1_humidifier_apply_profile",
+        ].mapValues(JSONValue.string)
+        sources.append(.object([
+            "id": "room-bedroom-1-humidifier-unit1-source", "kind": "model", "model": "humidifier@1",
+            "inputs": .object(inputs),
+        ]))
+        root = try changing(root, "/document/dataSources", .array(sources))
+        let field = presentation + "/subtitle"
+        let read = try value("""
+            {"type":"read","from":{"type":"source","sourceId":"room-bedroom-1-humidifier-unit1-source","path":["stateText"]},
+             "as":"string","missing":"unavailable","fallback":"Unavailable"}
+            """)
+        root = try changing(root, field, read)
+        let required = (P.firstSliceCapabilities + ["sh.humidifier@1", "sh.rules@1", "sh.sheet-subtitle@1"]).sorted()
+        root = try changing(root, "/capabilities", .array(required.map(JSONValue.string)))
+
+        let publication = try decode(root)
+        #expect(publication.capabilities == required)
+        guard case .read(let status, let fallback, _) = try #require(publication.document.modals.first?.presentation.subtitle) else {
+            Issue.record("Expected the room-device status read"); return
+        }
+        #expect(status.sourceId == "room-bedroom-1-humidifier-unit1-source" && status.path == ["stateText"])
+        #expect(fallback == "Unavailable")
+
+        let missing = required.filter { $0 != "sh.sheet-subtitle@1" }
+        try expect(changing(root, "/capabilities", .array(missing.map(JSONValue.string))),
+                   .capabilityManifestMismatch, "/capabilities")
+        let wrongSource = try changing(root, field + "/from/sourceId", .string("missing-source"))
+        try expect(wrongSource, .invalidReference, field + "/from/sourceId")
+        let wrongType = try changing(root, field + "/as", .string("number"))
+        try expect(wrongType, .bindingType, field + "/as")
+
+        var removed = try changing(root, field, nil)
+        removed = try changing(removed, "/capabilities", .array((P.firstSliceCapabilities + ["sh.humidifier@1"])
+            .sorted().map(JSONValue.string)))
+        let old = try decode(removed)
+        #expect(old.document.modals.first?.presentation.subtitle == nil)
+        #expect(!old.capabilities.contains("sh.sheet-subtitle@1"))
+
+        for accepted in [
+            try value(#"{"type":"literal","value":""}"#),
+            try value(#"{"type":"expr","value":{"type":"literal","value":"Ready"},"fallback":"Unavailable"}"#),
+        ] {
+            var candidate = try changing(root, field, accepted)
+            let capabilities = P.firstSliceCapabilities + ["sh.humidifier@1", "sh.sheet-subtitle@1"]
+                + (accepted["fallback"] == nil ? [] : ["sh.rules@1"])
+                + (accepted["type"] == .string("expr") ? ["sh.operands@1"] : [])
+            candidate = try changing(candidate, "/capabilities", .array(capabilities.sorted().map(JSONValue.string)))
+            _ = try decode(candidate)
+        }
+    }
+
     @Test func climateAtomicVariantsCompileWithExactCapabilitiesAndRejectInvalidBindings() throws {
         var root = try fixture()
         var sources = try #require(root["document"]?["dataSources"]?.array)
@@ -1024,7 +1138,8 @@ import Testing
         _ = try decode(changing(root, "/document/pages/2/components", .array([nested])))
         var outer = try changing(container, "/id", .string("depth-12"))
         outer = try changing(outer, "/children", .array([nested]))
-        #expect(throws: E.self) { try decode(changing(root, "/document/pages/2/components", .array([outer]))) }
+        let overDepth = "/document/pages/2/components/0" + String(repeating: "/children/0", count: 12)
+        try expect(changing(root, "/document/pages/2/components", .array([outer])), .limitExceeded, overDepth)
 
         let object = (0..<1_000).map { "\"key-\($0)\":0" }.joined(separator: ",")
         var parser = try ServerUICompositionJSON(Data(("{\(object)}").utf8))

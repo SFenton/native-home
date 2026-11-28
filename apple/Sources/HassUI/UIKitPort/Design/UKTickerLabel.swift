@@ -87,9 +87,9 @@ final class UKTickerLabel: UIView {
     var monospacedDigit = false { didSet { updateFont() } }
     var textColor: UIColor = .label { didSet { for label in [staticLabel, movingLabel] { label.textColor = textColor } } }
     /// Wrap onto as many lines as the text needs instead of ticking (accessibility sizes, Reduce Motion).
-    var wraps: Bool { didSet { updateMode() } }
+    var wraps: Bool { didSet { if wraps != oldValue { updateMode() } } }
     /// Where the label cannot grow (a navigation bar): when it must hold still it is cut with an ellipsis on one line.
-    var truncatesWhenStill: Bool { didSet { updateMode() } }
+    var truncatesWhenStill: Bool { didSet { if truncatesWhenStill != oldValue { updateMode() } } }
     /// An accessibility identifier for an invisible element that reports the ticker's state to UI tests, added only when
     /// `FENTON_TICKER_PROBE=1` is in the environment.
     var probe: String? { didSet { updateProbe() } }
@@ -113,6 +113,7 @@ final class UKTickerLabel: UIView {
     private var gate: UKTickerScrollGate?
     private var observers: [NSObjectProtocol] = []
     private var accessibilityObservers: UKObserverTokens?
+    private var laidOutWrapped = false
     private var isScrolling: Bool { gate?.isScrolling ?? false }
 
     init(_ text: String, textStyle: UIFont.TextStyle = .headline, weight: UIFont.Weight? = nil, wraps: Bool = false,
@@ -176,6 +177,7 @@ final class UKTickerLabel: UIView {
 
     private func updateMode() {
         updateVisibility()
+        let wrapsToFit = !isTicking && !truncatesWhenStill
         if truncatesWhenStill, !isTicking {
             staticLabel.numberOfLines = 1
             staticLabel.lineBreakMode = .byTruncatingTail
@@ -185,6 +187,10 @@ final class UKTickerLabel: UIView {
         }
         setNeedsLayout()
         invalidateIntrinsicContentSize()
+        if laidOutWrapped != wrapsToFit {
+            laidOutWrapped = wrapsToFit
+            ukRemeasureContainers()
+        }
         sync()
     }
 

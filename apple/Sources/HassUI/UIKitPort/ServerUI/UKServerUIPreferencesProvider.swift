@@ -134,6 +134,13 @@ final class UKServerUIPreferencesProvider: UKServerUISettingsProvider {
                 row.isEnabled = self.isCurrentSession && (control.kind != .resetBlur || !self.blur.isDefault)
                 host?.ukRemeasureContainers(includingSelf: true)
             }
+            if control.kind == .version {
+                host.bag.observe { [weak self, weak host] in
+                    guard let self, let host else { return }
+                    host.setSectionFooterContribution(.init(text: self.about.footer,
+                                                            accessibilityIdentifier: control.node.id + ".footer"))
+                }
+            }
             return row
         }
     }

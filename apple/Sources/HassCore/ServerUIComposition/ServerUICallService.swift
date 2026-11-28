@@ -70,6 +70,11 @@ public struct ServerUICallService: Equatable, Sendable {
         return operands.reduce(into: Set(optimistic.map(\.sourceId)).union(confirmWhen?.sourceIds ?? [])) { $0.formUnion($1.sourceIds) }
     }
 
+    /// Whether the call reads the control value from at least one target or data operand.
+    public var usesControl: Bool {
+        (Array(target.values) + Array(data.values)).contains(where: \.usesControl)
+    }
+
     /// Whether the confirmation is asked of `viewer`, from what the house says now: an `additional` question is asked unless the viewer
     /// is exempt or the `confirmWhen` rule answers no (``ServerUIControlRules/asksFirst(_:in:)``).
     public func asksConfirmation(of viewer: ServerUIViewer?, in environment: some ServerUIReading) -> Bool {

@@ -7,7 +7,8 @@ import UIKit
 
 /// A view a stack can ask for its natural width and how it gives room (`sh.stack@1`).
 ///
-/// A view that does not conform is measured by `sizeThatFits` with no bound, and never gives room.
+/// A view that does not conform is measured by `sizeThatFits` and never gives room. Width-dependent grid children receive
+/// the available width rather than an unbounded proposal.
 @MainActor
 protocol UKStackMeasuring: AnyObject {
     /// The width the view takes with all the room it wants.
@@ -25,10 +26,10 @@ protocol UKStackMeasuring: AnyObject {
 /// It is values and closures: the stack gets its definition and its children's views, and tells nobody anything but the tap. ``ServerUIStackLayout``
 /// chooses the arrangement (a horizontal stack collapses to a column at an accessibility text size, or when what must fit does not), and
 /// ``ServerUIStackPlacement`` gives each child its frame, so this view only measures and places. Frames mirror in a right-to-left language.
+/// Hidden members stay mounted but contribute no size, gaps or dividers.
 ///
-/// With an action the whole stack is one button (HIG, Buttons): at least 44 pt tall, named by its label, dimmed with `isEnabled`. Without
-/// one it takes no touch of its own and passes each to the child under it (a button, a control or a row inside it works), so a page still
-/// scrolls under it.
+/// With an action the whole stack is one button by default (HIG, Buttons). A background action only claims passive taps and exposes a
+/// separate button over the first visible child. Without an action, only the children take touches.
 @MainActor
 final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
     /// A child and the id the groups name it by.
@@ -50,12 +51,23 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
     /// The surface drawn now, so an observation tick that changes nothing does not rebuild it.
     private var drawnSurface: ServerUIStack.Surface?
     private var drawnSurfaceIsSet = false
+    private var backgroundActionEnabled = false
+    private lazy var backgroundElement: ActionElement = {
+        let element = ActionElement(accessibilityContainer: self)
+        element.activate = { [weak self] in self?.activate() ?? false }
+        return element
+    }()
+
+    private final class ActionElement: UIAccessibilityElement {
+        var activate: (() -> Bool)?
+        override func accessibilityActivate() -> Bool { activate?() ?? false }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         surface.isUserInteractionEnabled = false
         insertSubview(surface, at: 0)
-        addAction(UIAction { [weak self] _ in self?.onActivate?() }, for: .touchUpInside)
+        addAction(UIAction { [weak self] _ in _ = self?.activate() }, for: .touchUpInside)
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UKStackView, _) in
             view.setNeedsLayout()
             view.ukRemeasureContainers(includingSelf: true)
@@ -75,12 +87,13 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
     func clear() {
         members.forEach { $0.view.removeFromSuperview() }
         members = []
+        if definition?.actionScope == .background { accessibilityElements = [] }
     }
 
     /// Draws `value` around `members`.
     /// - Parameters:
     ///   - value: The stack.
-    ///   - members: The children that are shown, in document order, with the ids the groups name them by.
+    ///   - members: The retained children in document order, with the ids the groups name them by.
     ///   - label: The words VoiceOver reads for a group, or `nil`.
     ///   - spokenValue: The value VoiceOver reads after the label, or `nil`.
     ///   - isEnabled: Whether the tap does anything now.
@@ -91,7 +104,8 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
         for member in members where member.view.superview !== self { addSubview(member.view) }
         self.members = members
         // A disabled control takes no touch for its children either, so a stack with no action stays enabled; it does nothing on a tap.
-        self.isEnabled = value.action == nil || isEnabled
+        backgroundActionEnabled = value.actionScope == .background && isEnabled
+        self.isEnabled = value.actionScope == .background || value.action == nil || isEnabled
         // Always on, so a child inside a stack with no action of its own is reached; `hitTest` keeps the stack itself out of the way.
         isUserInteractionEnabled = true
         drawSurface(value.surface)
@@ -103,6 +117,18 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
     /// The accessibility the stack presents: one named element for `group`, the children as they are for `children`, nothing for `hidden`.
     private func describe(_ value: ServerUIStack, label: String?, spokenValue: String?) {
         accessibilityElementsHidden = value.accessibility?.element == .hidden
+        if value.actionScope == .background {
+            isAccessibilityElement = false
+            accessibilityLabel = nil
+            backgroundElement.accessibilityLabel = label
+            backgroundElement.accessibilityValue = spokenValue
+            backgroundElement.accessibilityHint = value.accessibility?.hint
+            backgroundElement.accessibilityTraits = backgroundActionEnabled ? .button : [.button, .notEnabled]
+            if members.isEmpty { accessibilityElements = [] }
+            else { accessibilityElements = [backgroundElement as Any] + members.map(\.view) }
+            return
+        }
+        accessibilityElements = nil
         guard let description = value.accessibility, description.element == .group else {
             isAccessibilityElement = false
             accessibilityLabel = nil
@@ -170,13 +196,35 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
         }
     }
 
-    /// A stack with no action is never the target of a touch, only the children inside it are.
+    private func activate() -> Bool {
+        guard definition?.action != nil, isEnabled, let onActivate else { return false }
+        if definition?.actionScope == .background, !backgroundActionEnabled || members.isEmpty { return false }
+        onActivate()
+        return true
+    }
+
+    /// A background action claims only passive hits; a child control, gesture, or scroll view keeps its own touch sequence.
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let hit = super.hitTest(point, with: event)
+        if definition?.actionScope == .background {
+            guard let hit else { return nil }
+            var child = hit
+            while child !== self {
+                if child is UIScrollView || child.gestureRecognizers?.contains(where: \.isEnabled) == true { return hit }
+                if let stack = child as? UKStackView {
+                    if stack.definition?.action != nil { return hit }
+                } else if child is UIControl { return hit }
+                guard let parent = child.superview else { return hit }
+                child = parent
+            }
+            return backgroundActionEnabled && !members.isEmpty ? self : (hit === self ? nil : hit)
+        }
         return hit === self && definition?.action == nil ? nil : hit
     }
 
-    override var isHighlighted: Bool { didSet { alpha = isHighlighted && definition?.action != nil ? 0.6 : 1 } }
+    override var isHighlighted: Bool {
+        didSet { alpha = isHighlighted && definition?.action != nil && definition?.actionScope == nil ? 0.6 : 1 }
+    }
 
     // MARK: Measuring
 
@@ -186,9 +234,10 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
                             bottom: CGFloat(padding.bottom.points), right: CGFloat(padding.trailing.points))
     }
 
-    private func natural(_ view: UIView) -> CGFloat {
+    private func natural(_ view: UIView, within width: CGFloat) -> CGFloat {
         if let measuring = view as? UKStackMeasuring { return measuring.stackNaturalWidth }
-        return ceil(view.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)).width)
+        let proposal = view is UKGridMeasuring ? width : CGFloat.greatestFiniteMagnitude
+        return ceil(view.sizeThatFits(CGSize(width: proposal, height: .greatestFiniteMagnitude)).width)
     }
 
     private func height(of view: UIView, at width: CGFloat) -> CGFloat {
@@ -197,11 +246,12 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
     }
 
     /// Chooses the arrangement for `width` (the width inside the padding) and places the children.
-    private func place(innerWidth width: CGFloat) -> ServerUIStackPlacement.Result {
+    private func place(innerWidth width: CGFloat, expandRows: Bool = true) -> ServerUIStackPlacement.Result {
         guard let definition else { return .init() }
-        let measured = members.map { member -> (ServerUIStackLayout.Measure, ServerUIStackPlacement.Item) in
+        let shown = members.filter { !$0.view.isHidden }
+        let measured = shown.map { member -> (ServerUIStackLayout.Measure, ServerUIStackPlacement.Item) in
             let measuring = member.view as? UKStackMeasuring
-            let natural = Double(natural(member.view))
+            let natural = Double(natural(member.view, within: width))
             return (.init(id: member.id, width: natural, shrinks: measuring?.stackShrinks ?? false),
                     .init(id: member.id, width: natural, fillsWidth: measuring?.stackFillsWidth ?? false, shrinks: measuring?.stackShrinks ?? false))
         }
@@ -209,9 +259,9 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
             axis: definition.axis, spacing: definition.spacing, groups: definition.groups, collapse: definition.collapse, children: measured.map(\.0),
             width: Double(width), accessibilitySize: traitCollection.preferredContentSizeCategory.isAccessibilityCategory))
         arrangement = layout
-        let views = Dictionary(members.map { ($0.id, $0.view) }, uniquingKeysWith: { first, _ in first })
+        let views = Dictionary(shown.map { ($0.id, $0.view) }, uniquingKeysWith: { first, _ in first })
         return ServerUIStackPlacement.place(layout, items: measured.map(\.1), align: definition.align, distribution: definition.distribution,
-                                            dividerWidth: definition.dividers?.width, width: Double(width)) { id, width in
+                                            dividerWidth: definition.dividers?.width, width: Double(width), expandRows: expandRows) { id, width in
             views[id].map { Double(self.height(of: $0, at: CGFloat(width))) } ?? 0
         }
     }
@@ -227,7 +277,7 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
 
     var stackNaturalWidth: CGFloat {
         let box = insets
-        return ceil(CGFloat(place(innerWidth: 100_000).width) + box.left + box.right)
+        return ceil(CGFloat(place(innerWidth: 100_000, expandRows: false).width) + box.left + box.right)
     }
     var stackFillsWidth: Bool { true }
     var stackShrinks: Bool { false }
@@ -250,6 +300,15 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
         }
         for member in members {
             member.view.frame = placed.frames[member.id].map(rect) ?? .zero
+        }
+        if definition?.actionScope == .background, let first = members.first {
+            let frame = first.view.frame
+            let width = min(bounds.width, max(HassTokens.minTarget, frame.width))
+            let height = min(bounds.height, max(HassTokens.minTarget, frame.height))
+            backgroundElement.accessibilityFrameInContainerSpace = CGRect(
+                x: min(max(frame.midX - width / 2, bounds.minX), bounds.maxX - width),
+                y: min(max(frame.midY - height / 2, bounds.minY), bounds.maxY - height),
+                width: width, height: height)
         }
         for (view, frame) in zip(lines, placed.dividers) { view.frame = rect(frame); view.isHidden = false }
         for view in lines.dropFirst(placed.dividers.count) { view.isHidden = true }

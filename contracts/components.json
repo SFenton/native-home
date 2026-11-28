@@ -1219,6 +1219,45 @@
    }
   },
   {
+   "name": "DialControlEditor",
+   "kind": "struct",
+   "file": "apple/Sources/HassDesign/ThermostatDial/DialControlMath.swift",
+   "pattern": "thermostat-dial",
+   "tests": {
+    "swift": [
+     "DialControlMathTests",
+     "ServerUIExpressionCorpusTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "DialControlMath",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/ThermostatDial/DialControlMath.swift",
+   "pattern": "thermostat-dial",
+   "tests": {
+    "swift": [
+     "DialControlMathTests",
+     "ServerUIExpressionCorpusTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "DialControlNumber",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/ThermostatDial/DialControlMath.swift",
+   "pattern": "thermostat-dial",
+   "tests": {
+    "swift": [
+     "DialControlMathTests",
+     "ServerUIExpressionCorpusTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
    "name": "ThermostatDial",
    "kind": "enum",
    "file": "apple/Sources/HassDesign/ThermostatDial/ThermostatDial.swift",

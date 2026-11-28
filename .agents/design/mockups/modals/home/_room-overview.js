@@ -108,6 +108,10 @@
   function lightActiveCount(W, g) { return g[2].filter(function (i) { return st(W, i[1]) === 'on'; }).length; }
   function activeLightCount(W) { return LIGHT_IDS.filter(function (id) { return st(W, id) === 'on'; }).length; }
   function occupiedCount(W, g) { return g[2].filter(function (i) { return ['on', 'active', 'occupied'].indexOf(st(W, i[1])) >= 0; }).length; }
+  function occupancyState(W, g) {
+    if (occupiedCount(W, g)) return 'Occupied';
+    return g[2].some(function (i) { return isUn(W, i[1]); }) ? 'Unavailable' : 'Clear';
+  }
   function isOpen(W, id) { return ['on', 'open'].indexOf(st(W, id)) >= 0; }
   function openCount(W, g) { return g[2].filter(function (i) { return isOpen(W, i[1]); }).length; }
   function openContactCount(W) { return CONTACT_IDS.filter(function (id) { return isOpen(W, id); }).length; }
@@ -161,7 +165,7 @@
   function cardSubtitle(kind, g, W) {
     if (kind === 'lights') return lightSubtitle(W, g);
     if (kind === 'climate') return climateSubtitle(W, g);
-    if (kind === 'occupancy') return occupiedCount(W, g) > 0 ? 'Occupied' : 'Not Occupied';
+    if (kind === 'occupancy') { var presence = occupancyState(W, g); return presence === 'Clear' ? 'Not Occupied' : presence; }
     if (kind === 'contacts') return contactSummary(W, g);
     return '';
   }
@@ -178,15 +182,24 @@
   function sheetTitle(kind, W) { return kind === 'lights' ? 'Lights (' + (activeLightCount(W) === 0 ? 'All Off' : activeLightCount(W) + ' On') + ')' : sheetName(kind); }
   function sheetSubtitle(kind, W) {
     if (kind === 'lights') { var on = activeLightCount(W); return on === 0 ? 'All Off' : on + ' of ' + LIGHT_IDS.length + ' On'; }
-    if (kind === 'occupancy') { var n = RO.occupiedRooms(W); return n === 0 ? 'All Clear' : n + (n === 1 ? ' Room' : ' Rooms') + ' Occupied'; }
+    if (kind === 'occupancy') {
+      var n = RO.occupiedRooms(W);
+      if (n) return n + (n === 1 ? ' Room' : ' Rooms') + ' Occupied';
+      return GROUPS.occupancy.some(function (g) { return occupancyState(W, g) === 'Unavailable'; }) ? 'Unavailable' : 'All Clear';
+    }
     if (kind === 'contacts') { var o = openContactCount(W); return o > 0 ? o + ' Open' : 'All Closed'; }
     return null;
   }
   RO.sheetTitle = sheetTitle; RO.sheetName = sheetName; RO.sheetSubtitle = sheetSubtitle;
   function sections(kind, W, redact) {
     var all = GROUPS[kind];
-    if (kind === 'occupancy' && redact) return [{ title: 'Rooms', groups: all }];
-    var t = kind === 'lights' ? ['Lights On', 'Lights Off'] : (kind === 'occupancy' ? ['Occupied', 'Clear'] : null);
+    if (kind === 'occupancy') {
+      if (redact) return [{ title: 'Rooms', groups: all }];
+      return ['Occupied', 'Clear', 'Unavailable'].map(function (state) {
+        return { title: state, groups: all.filter(function (g) { return occupancyState(W, g) === state; }) };
+      }).filter(function (s) { return s.groups.length; });
+    }
+    var t = kind === 'lights' ? ['Lights On', 'Lights Off'] : null;
     if (!t) return [{ title: 'Rooms', groups: all }];
     return [{ title: t[0], groups: all.filter(function (g) { return isActive(kind, g, W); }) }, { title: t[1], groups: all.filter(function (g) { return !isActive(kind, g, W); }) }].filter(function (s) { return s.groups.length; });
   }
@@ -198,7 +211,11 @@
   }
   RO.detailTitle = detailTitle;
   function detailSubtitle(kind, g, W, redact) {
-    if (kind === 'occupancy') { if (redact) return 'Hidden'; var c = occupiedCount(W, g); return c + ' sensor' + (c === 1 ? '' : 's') + ' occupied'; }
+    if (kind === 'occupancy') {
+      if (redact) return 'Hidden';
+      if (occupancyState(W, g) === 'Unavailable') return 'Unavailable';
+      var c = occupiedCount(W, g); return c + ' sensor' + (c === 1 ? '' : 's') + ' occupied';
+    }
     return cardSubtitle(kind, g, W);
   }
   function groupLightId(g) { return g[2].length > 1 && g[1] && g[1].indexOf('light.') === 0 ? g[1] : null; }
@@ -233,8 +250,10 @@
     /* Rollout L (owner 2026-10-27, item 12): a Lights room card carries a room power disc left of the chevron. On means any light in the room is on; a tap turns the whole room off when it is, else on
        (one turn_on / turn_off on the room's group light). The card is two tracks wide, so a phone shows one per row. */
     var disc = kind === 'lights' ? [{ id: 'power', symbol: 'power', label: (active ? 'Turn Off ' : 'Turn On ') + g[0] + ' lights', on: active, dim: false }] : null;
-    var t = Mock.tile({ title: g[0], subtitle: redact ? 'Hidden' : cardSubtitle(kind, g, W), symbol: overviewSymbol(kind, g, active && !redact), family: RO.kinds[kind].family, isActive: isFilled(kind, active && !redact), kind: 'navigate',
-      behavior: disc ? 'navigate' : undefined, actions: disc });
+    var subtitle = redact ? 'Hidden' : cardSubtitle(kind, g, W), unavailable = kind === 'occupancy' && subtitle === 'Unavailable';
+    var t = Mock.tile({ title: g[0], subtitle: subtitle, symbol: overviewSymbol(kind, g, active && !redact), family: RO.kinds[kind].family, isActive: isFilled(kind, active && !redact), kind: 'navigate',
+      behavior: disc ? 'navigate' : undefined, actions: disc, isUnavailable: unavailable });
+    if (unavailable) t.disabled = false;
     if (disc) t.dataset.wide = '1';
     t.dataset.room = g[0];
     return tag(t, 'overview.' + (kind === 'airQuality' ? 'airQuality' : kind) + '.room.' + g[0], 'Opens ' + detailTitle(kind, g));
@@ -274,13 +293,13 @@
       else sub = !e ? 'Unavailable' : (e.st === 'unavailable' ? 'Unavailable' : fixed1(parseFloat(e.st)) + (e.unit || ''));
     } else if (kind === 'occupancy') {
       fam = 'occupancy'; active = !!e && ['on', 'active', 'occupied'].indexOf(e.st) >= 0; sym = active ? 'figure.walk.motion' : 'figure.stand';
-      sub = !e || e.st === 'unavailable' ? 'Unavailable' : (active ? 'Detected' : 'Clear');
+      sub = unv ? 'Unavailable' : (active ? 'Detected' : 'Clear');
     } else {
       fam = 'contact'; active = isOpen(W, id); sym = contactSymbol(isWindowItem(item), active);
       sub = !e || e.st === 'unavailable' ? 'Unavailable' : (active ? 'Open' : 'Closed');
     }
     var redact = o.redact && kind === 'occupancy';
-    var t = Mock.tile({ title: item[0], subtitle: redact ? 'Hidden' : sub, symbol: sym, family: fam, isActive: active && !redact, isUnavailable: unv, kind: 'state' });
+    var t = Mock.tile({ title: item[0], subtitle: redact ? 'Hidden' : sub, symbol: redact ? 'figure.stand' : sym, family: fam, isActive: active && !redact, isUnavailable: unv && !redact, kind: 'state' });
     return tag(t, 'room.entity.' + id);
   };
   function cap(s) { return String(s).replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
@@ -298,9 +317,9 @@
     return g;
   }
   function header(title) { var n = K.PageSectionHeader({ title: title }); n.classList.add('gridheader'); n.dataset.id = 'section.' + title; return n; }
-  /** DynamicGridLayout: the kit's TileGrid with the track minimum capped at the container (at AX5 the scaled 140 pt exceeds a phone sheet and the kit's track overflows: promote to kit). */
+  /** Room grids use the scaled tile minimum; passive cards wrap in their authored tracks. */
   function grid(items, max) {
-    var g = K.TileGrid({ items: items, min: 140, max: max, equal: false });
+    var g = K.TileGrid({ items: items, min: 150, max: max, equal: false });
     g.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, max(calc(var(--min, 150px) * var(--sc)), calc((100% - (var(--max, 6) - 1) * var(--gap, 12px)) / var(--max, 6)))), 1fr))';
     return equalize(g);
   }
@@ -310,7 +329,7 @@
     o = o || {}; var items = [];
     if (kind === 'airQuality') { items.push(header('Rooms')); D.air.forEach(function (r) { items.push(RO.airTile(r, W)); }); }
     else sections(kind, W, o.redact).forEach(function (s) { items.push(header(s.title)); s.groups.forEach(function (g) { items.push(RO.overviewTile(kind, g, W, o)); }); });
-    return grid(items, 6);
+    return grid(items, 4);
   };
   /** RoomGroupDetail: the tiles of one pushed room. viewer: the signed-in household member ('alex'), for "Your Nightstand". */
   RO.detailBody = function (kind, g, W, o) {
@@ -334,14 +353,15 @@
   /** RoomGroupDetailPage content: the live subtitle first, then the tiles. */
   function detailContent(kind, g, W, o) {
     o = o || {};
-    return h('div', { style: { maxWidth: '960px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px', paddingTop: '4px' } },
+    return h('div', { style: { maxWidth: '960px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: kind === 'occupancy' ? 'var(--sp-xl)' : 'var(--sp-l)', paddingTop: '4px' } },
       h('p', { dataset: { id: 'overview.detail.subtitle' }, style: { margin: 0, font: '400 var(--fs-sub)/1.3 var(--font)', color: 'var(--ink-sheet-2)' } }, detailSubtitle(kind, g, W, o.redact)), RO.detailBody(kind, g, W, o));
   }
 
   /* ---- the page behind the sheet ----------------------------------------------------------------------------------------------------------------------- */
-  RO.presenter = function (ctx, kind, W, connection) {
+  RO.presenter = function (ctx, kind, W, connection, redact) {
     var open = openContactCount(W), lights = activeLightCount(W);
     var chips = Mock.chips.home({ lights: lights, security: 'armed_home', climate: ['68–72°F', 70], occupied: RO.occupiedRooms(W) > 0, contacts: open ? ['home', open] : ['closed', 0], aqi: ['AQI 9–74 · PM2.5 2–23'] });
+    if (kind === 'occupancy' && redact) Object.assign(chips[3], { summary: 'Hidden', isActive: false });
     return Mock.page(ctx, { title: 'Home', section: 'home', badge: 3, choresBadge: 2, connection: connection || 'live',
       body: [K.ChipRail({ chips: chips }), K.WeatherCard({ condition: 'Partly Cloudy', temp: 48, hi: 58, lo: 38 })] });
   };
@@ -362,9 +382,9 @@
   RO.sheet = function (ctx, o) {
     var kind = o.kind, W = o.W || RO.world('mixed'), ios26 = o.ios26 !== false, g = o.room ? groupOf(kind, o.room) : null, title, sub, content;
     if (g) { title = detailTitle(kind, g); sub = undefined; content = detailContent(kind, g, W, o); }
-    else { title = ios26 ? sheetName(kind) : sheetTitle(kind, W); sub = ios26 ? sheetSubtitle(kind, W) : undefined; content = overviewContent(kind, W, o); }
+    else { title = ios26 ? sheetName(kind) : sheetTitle(kind, W); sub = ios26 ? (kind === 'occupancy' && o.redact ? 'Hidden' : sheetSubtitle(kind, W)) : undefined; content = overviewContent(kind, W, o); }
     return Mock.sheet(ctx, { title: title, subtitle: sub || undefined, detent: o.detent || 'large', size: 'page', leading: g ? 'back' : 'none', trailing: 'close', content: content,
-      presenter: o.noPresenter ? null : (o.from === 'security' ? RO.presenterSecurity(ctx, W, o.connection) : RO.presenter(ctx, kind, W, o.connection)) });
+      presenter: o.noPresenter ? null : (o.from === 'security' ? RO.presenterSecurity(ctx, W, o.connection) : RO.presenter(ctx, kind, W, o.connection, o.redact)) });
   };
 
   /* ---- shared motion mechanics ------------------------------------------------------------------------------------------------------------------------- */
@@ -430,9 +450,19 @@
     if (kind === 'lights') out.push({ id: 'room-lights-on', what: 'A room\'s lights come on (or go off): the card turns into the lit tile and back', token: 'state 0.6 s ease-in-out, colour only (0.2 s reduced)', state: 'default', source: src,
       reduce: 'still cross-fades, at 0.2 s (colour is not motion)', note: 'Rows never re-sort live: Gym stays under Lights Off until the sheet is reopened (motion.md 6 "live updates never move layout"; the sections follow the state at the time the grid is built).',
       play: function (stage) { var t = stage.querySelector('[data-room="Gym"]'); return RO.flipTile(t, true, { symbolName: 'lightbulb', subtitle: 'On' }).then(function () { return Mock.sleep(500); }).then(function () { return RO.flipTile(t, false, { symbolName: 'lightbulb', subtitle: 'Off' }); }); } });
-    if (kind === 'occupancy') out.push({ id: 'room-occupied', what: 'Someone walks into a clear room: the card fills green, the glyph swaps and the state reads Occupied', token: 'state 0.6 s ease-in-out, colour only (0.2 s reduced); glyph swaps with .symbolEffect(.replace), not under Reduce Motion', state: 'default', source: src,
-      reduce: 'colour still cross-fades at 0.2 s; the glyph swaps without the replace effect',
-      play: function (stage) { var t = stage.querySelector('[data-room="Gym"]'); return RO.flipTile(t, true, { symbol: 'figure.walk.motion', subtitle: 'Occupied' }).then(function () { return Mock.sleep(500); }).then(function () { return RO.flipTile(t, false, { symbol: 'figure.stand', subtitle: 'Not Occupied' }); }); } });
+    if (kind === 'occupancy') out.push({ id: 'room-occupied', what: 'Someone walks into a clear room: the room moves to Occupied, fills green and shows the walking glyph',
+      token: 'live group and status update', state: 'default', source: 'ServerUIGridGroups.swift and UKServerUIPage.swift',
+      note: 'The mounted overview moves the room into Occupied and updates the navigation count; the demo illustrates the settled groups, not their measured timing.',
+      play: function (stage) {
+        var demo = RO.world('mixed'), sensor = rd(demo, groupOf(kind, 'Gym')[2][0][1]);
+        function change(active) {
+          var old = stage.querySelector('[data-room="Gym"]').closest('.ui-grid');
+          sensor.st = active ? 'on' : 'off';
+          old.replaceWith(RO.overviewGrid(kind, demo));
+          stage.querySelector('.ui-mhead .su').textContent = sheetSubtitle(kind, demo);
+        }
+        return Mock.sleep(400).then(function () { change(true); return Mock.sleep(700); }).then(function () { change(false); });
+      } });
     if (kind === 'contacts') out.push({ id: 'room-door-opens', what: 'A door opens: the card fills soft green, the door glyph opens and the state reads Door Open', token: 'state 0.6 s ease-in-out, colour only (0.2 s reduced); glyph swaps with .symbolEffect(.replace), not under Reduce Motion', state: 'default', source: src,
       reduce: 'colour still cross-fades at 0.2 s; the glyph swaps without the replace effect',
       play: function (stage) { var t = stage.querySelector('[data-room="Dining Room"]'); return RO.flipTile(t, true, { symbol: 'door.left.hand.open', subtitle: 'Door Open' }).then(function () { return Mock.sleep(500); }).then(function () { return RO.flipTile(t, false, { symbol: 'door.left.hand.closed', subtitle: 'Door Closed' }); }); } });
@@ -471,8 +501,8 @@
     var st = {};
     st['default'] = { title: name + ' overview, large (the one detent)', note: 'hassSheet(.page, height: .full): opens at large and never changes height; a page sheet (704 pt) on iPad and the unfolded Duo', render: S('mixed') };
     if (kind === 'lights' || kind === 'occupancy' || kind === 'contacts') st.quiet = { title: kind === 'lights' ? 'All lights off' : (kind === 'occupancy' ? 'All clear' : 'All closed'), note: kind === 'contacts' ? 'no filled card; every room reads closed' : 'the active section is dropped; the one section left keeps its heading', render: S('quiet') };
-    st.loading = { title: 'Store empty (first sign-in, before any state)', note: 'there is no spinner, pulse or skeleton: the sheet reads EntityStore, so a missing entity reads as off, clear, closed or unavailable', render: S('empty') };
-    st.error = { title: 'Entities unavailable', note: kind === 'airQuality' ? 'a room whose sensors are unavailable reads "Unavailable • Unavailable" on the teal fallback; there is no dimmed face' : 'the overview cards carry no unavailable face (only the pushed tiles dim); unavailable members read as off, clear, closed or fall back to their sensors', render: S('unavailable') };
+    st.loading = { title: 'Store empty (first sign-in, before any state)', note: kind === 'occupancy' ? 'no reading is confirmed: only the Unavailable section is shown, and rooms still open' : 'there is no spinner, pulse or skeleton: the sheet reads EntityStore, so a missing entity reads as off, clear, closed or unavailable', render: S('empty') };
+    st.error = { title: 'Entities unavailable', note: kind === 'occupancy' ? 'rooms without a confirmed active reading and with missing sensors move to Unavailable; confirmed rooms keep their own groups' : kind === 'airQuality' ? 'a room whose sensors are unavailable reads "Unavailable • Unavailable" on the teal fallback; there is no dimmed face' : 'the overview cards carry no unavailable face (only the pushed tiles dim); unavailable members read as off, clear, closed or fall back to their sensors', render: S('unavailable') };
     st.offline = { title: 'Over an offline Home', note: 'the sheet has no offline UI of its own: it keeps the last known state; the page behind carries the offline chip', render: S('mixed', { connection: 'offline' }) };
     st.reconnecting = { title: 'Over a reconnecting Home', note: 'the header arc sits on the page behind; the sheet is unchanged', render: S('mixed', { connection: 'reconnecting' }) };
     st['long-text'] = { title: 'xxxLarge text: names wrap, every card takes the tallest height', override: { ts: 'xxxl' }, render: S('mixed') };

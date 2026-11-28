@@ -16,6 +16,34 @@ public final class RoomDeviceCommands {
     /// A publication must retain this command source until both transport and feedback settle.
     public var hasPendingIntent: Bool { activeCallCount > 0 || !overlay.pending.isEmpty }
 
+    private static let submissionFailureKey = "room-device-submission"
+    private(set) var latestSubmissionID: UUID?
+    @ObservationIgnored private var latestCommits: [(String, Int)] = []
+
+    /// A transport attempt, independent of which entity values it changed optimistically.
+    @MainActor
+    public struct Submission {
+        fileprivate let commands: RoomDeviceCommands
+        fileprivate let id: UUID
+        fileprivate let commits: [(String, Int)]
+
+        /// True during the feedback interval if this exact attempt was refused.
+        public var isFailed: Bool {
+            commands.latestSubmissionID == id && commands.overlay.isFailed(RoomDeviceCommands.submissionFailureKey)
+        }
+
+        /// True until the optimistic value owned by this attempt is confirmed, replaced, refused or expired.
+        public func isPending(_ entityID: String) -> Bool {
+            guard let (_, generation) = commits.first(where: { $0.0 == entityID }) else { return false }
+            return commands.overlay.isPending(entityID, generation: generation)
+        }
+    }
+
+    func submission(after previous: UUID?) -> Submission? {
+        guard let id = latestSubmissionID, id != previous else { return nil }
+        return Submission(commands: self, id: id, commits: latestCommits)
+    }
+
     @ObservationIgnored private let caller: any HassServiceCalling
     @ObservationIgnored private let liveValue: @MainActor (String) -> String?
     @ObservationIgnored private var inFlight: [UUID: Task<Void, Never>] = [:]
@@ -62,6 +90,9 @@ public final class RoomDeviceCommands {
         }
         let caller = caller
         let callId = UUID()
+        latestCommits = commits
+        latestSubmissionID = callId
+        overlay.clearFailure(Self.submissionFailureKey)
         activeCallCount += 1
         inFlight[callId] = Task { @MainActor [self] in
             defer {
@@ -72,6 +103,7 @@ public final class RoomDeviceCommands {
                 try await caller.call(call)
             } catch {
                 for (entityId, generation) in commits { overlay.fail(entityId, generation: generation) }
+                if latestSubmissionID == callId { overlay.markFailed(Self.submissionFailureKey) }
             }
         }
     }
