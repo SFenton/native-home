@@ -2846,7 +2846,8 @@ struct ServerUICompositionCompiler {
                 case .notReadable?: add(.bindingType, sourcePointer)
                 case .issue(let code, let suffix)?: add(code, ref.pointer + suffix)
                 case .needs(let capability)?: requireRead(capability, sourceID: ref.sourceId, at: ref.pointer, path: ref.path)
-                case nil: break
+                case nil:
+                    if case .roomDevice = source { require("room-device-expressions") }
                 }
                 continue
             }
@@ -2884,10 +2885,6 @@ struct ServerUICompositionCompiler {
                 }
             case .roomNavigation, .deviceProvider:
                 add(.invalidReference, pointer + "/from/path")
-            case .roomDevice:
-                if read.path.count != 1 || !["stateText", "phase"].contains(read.path[0]) {
-                    add(.invalidReference, pointer + "/from/path")
-                } else if read.kind != .string { add(.bindingType, pointer + "/as") }
             case .sprinklerState:
                 let fields: [String: D.ScalarKind] = [
                     "status": .string, "mode": .string, "phase": .string,
@@ -2916,7 +2913,7 @@ struct ServerUICompositionCompiler {
                 } else if read.kind != .string {
                     add(.bindingType, pointer + "/as")
                 }
-            case .climate, .homeStatus, .homeWeather, .appState, .pipeline:
+            case .climate, .homeStatus, .homeWeather, .appState, .pipeline, .roomDevice:
                 switch ServerUIModelReads.check(source, path: read.path, kind: read.kind) {
                 case .issue(let code, let suffix)?: add(code, pointer + suffix)
                 case .needs(let capability)?: requireRead(capability, sourceID: read.sourceId, at: pointer, path: read.path)

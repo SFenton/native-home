@@ -48,7 +48,7 @@ enum ServerUIModelReads {
     static func fields(_ source: D.Source) -> [String: D.ScalarKind]? {
         switch source {
         case .powerToggle: ["stateText": .string, "isOn": .boolean, "phase": .string, "isError": .boolean]
-        case .inventorySummary, .todoCounts: ["stateText": .string, "phase": .string]
+        case .inventorySummary, .todoCounts, .roomDevice: ["stateText": .string, "phase": .string]
         case .homeStatus:
             ["stateText": .string, "phase": .string, "state": .string, "isActive": .boolean,
              "count": .number, "total": .number, "unavailableCount": .number]

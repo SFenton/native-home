@@ -3,6 +3,32 @@
   "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code. houseScripts lists the script service names the house document declares for its remotes.",
   "cases": [
     {
+      "file": "reject/pending-conditions-room-device-reads.json",
+      "outcome": "reject",
+      "note": "A room-device condition reads phase directly and stateText through a typed operand.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.room-device-expressions@1"
+      },
+      "pending": true
+    },
+    {
+      "file": "reject/conditions-room-device-wrong-kind.json",
+      "outcome": "reject",
+      "note": "A room-device phase cannot be read as a number.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/10",
+        "capability": "sh.room-device-expressions@1"
+      },
+      "pending": true,
+      "studioIssue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/visibleWhen/left/as"
+      }
+    },
+    {
       "file": "accept/fixture-composition-first-slice.json",
       "outcome": "accept",
       "note": "Shared fixture, byte-identical to the app test fixture."

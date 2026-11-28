@@ -16,6 +16,7 @@ public enum ServerUIIngestedCapabilities {
     public static let grammar: [String] = [
         "sh.conditions@1", "sh.app-state@1", "sh.home-status-counts@1", "sh.list-read@1", "sh.raw-state@1",
         "sh.bound-options-read@1", "sh.tile-disc-rules@1", "sh.grid-min-columns@1", "sh.bound-row-parts@1", "sh.check-face@1",
+        "sh.room-device-expressions@1",
     ]
     /// Components: component references and authored form and collection presentation.
     public static let components: [String] = [
