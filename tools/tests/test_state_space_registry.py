@@ -17,7 +17,9 @@ SPACE = ROOT / "apple/Tests/HassCoreTests/StateGolden/state-space.json"
 
 def native_node_types() -> set:
     text = SHAPE.read_text(encoding="utf-8")
-    return set(re.findall(r'^\s+"([a-z-]+)": node\("\1"', text, re.M))
+    # A component can use node(...) directly or in a named arm of a shape variant.
+    calls = re.findall(r'^ +(?:"([a-z-]+)"|[a-zA-Z]\w*): node\("([a-z-]+)"', text, re.M)
+    return {node_type for key, node_type in calls if not key or key == node_type}
 
 
 class RegistryAgainstSchemaTests(unittest.TestCase):

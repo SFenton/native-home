@@ -605,6 +605,7 @@
   "text",
   "tile-grid",
   "vacuum-control",
+  "video",
   "weather-panel"
  ],
  "node_types_unregistered_note": "Native composition node types with no registered kind yet (state-to-words logic not covered by a golden row). Listed so a new node type fails tools/tests/test_state_space_registry.py instead of slipping in; moving one into a kind is later-tranche work."

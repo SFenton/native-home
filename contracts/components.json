@@ -1225,7 +1225,7 @@
    "pattern": "thermostat-dial",
    "tests": {
     "swift": [
-     "DialControlMathTests",
+     "DialControlEditorTests",
      "ServerUIExpressionCorpusTests"
     ],
     "journeys": []
@@ -1238,7 +1238,7 @@
    "pattern": "thermostat-dial",
    "tests": {
     "swift": [
-     "DialControlMathTests",
+     "DialControlEditorTests",
      "ServerUIExpressionCorpusTests"
     ],
     "journeys": []
@@ -1251,7 +1251,7 @@
    "pattern": "thermostat-dial",
    "tests": {
     "swift": [
-     "DialControlMathTests",
+     "DialControlEditorTests",
      "ServerUIExpressionCorpusTests"
     ],
     "journeys": []

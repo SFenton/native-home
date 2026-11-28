@@ -304,7 +304,7 @@
   {
    "prefix": "apple/Sources/HassDesign/ThermostatDial/DialControlMath",
    "swift": [
-    "DialControlMathTests",
+    "DialControlEditorTests",
     "ServerUIExpressionCorpusTests"
    ],
    "journeys": [],
