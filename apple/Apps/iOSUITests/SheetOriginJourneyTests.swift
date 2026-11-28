@@ -73,7 +73,7 @@ final class SheetOriginJourneyTests: JourneyTestCase {
         XCTAssertFalse(app.buttons["quickLinks.open"].isHittable, "The second level draws Quick Links")
     }
 
-    /// Both authored header actions reopen after a completed swipe dismissal, even when the app resumed with the sheet open.
+    /// Both authored header actions reopen after a completed swipe dismissal, even when the app resumed and rotated with the sheet open.
     func testBothHeaderButtonsReopenAfterAppResumeAndSheetDismissal() {
         let app = launch()
         let window = app.windows.firstMatch
@@ -94,11 +94,23 @@ final class SheetOriginJourneyTests: JourneyTestCase {
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "The app did not resume")
             XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 10), "\(header) sheet lost Close after resume")
             if rotates {
+                for landscape in [true, false] {
+                    XCUIDevice.shared.orientation = landscape ? .landscapeLeft : .portrait
+                    settleScreen()
+                    let pose = landscape ? "rotate-in" : "rotate-out"
+                    let frame = window.frame
+                    XCTAssertTrue(landscape ? frame.width > frame.height : frame.height > frame.width, "\(header) did not \(pose)")
+                    XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 10), "\(header) sheet lost Close after \(pose)")
+                    XCTAssertTrue(app.buttons["node-palette-local"].exists, "\(header) sheet lost its content after \(pose)")
+                    keepScreenshot(app, "\(header)-\(pose)")
+                    let tree = XCTAttachment(string: "window \(frame)\n\(app.debugDescription)")
+                    tree.name = "\(header)-\(pose)-element-tree"
+                    tree.lifetime = .keepAlways
+                    add(tree)
+                }
                 // iPad's full-height form sheet supports swipe dismissal in landscape, not portrait.
                 XCUIDevice.shared.orientation = .landscapeLeft
                 settleScreen()
-                XCTAssertGreaterThan(window.frame.width, window.frame.height)
-                XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 10), "\(header) sheet lost Close after rotation")
             }
             let title = app.staticTexts["Palette"].firstMatch
             XCTAssertTrue(title.isHittable)
