@@ -1,0 +1,21 @@
+# command<TAB>expect<TAB>why<TAB>mode. Native Copilot child metadata is exercised in ReviewGuardTests.
+python3 tools/review/record.py verdict.json	block	ordinary child cannot record	agent
+python3 tools/review/record.py --post-check abc --repo SFenton/native-home	block	publishing uses the recorder	agent
+./tools/review/record.py verdict.json	block	direct script execution	agent
+python tools/review/record.py --pr 1	block	alternate interpreter	agent
+cd work && python3 tools/review/record.py verdict.json	block	changing directory grants no role	agent
+python3 tools/review/record.py --root elsewhere	block	choosing a root grants no role	agent
+cat > build/review/lane.json	block	redirect to a verdict	agent
+cp temp.json build/review/lane.json	block	replace a verdict	agent
+tee build/review/lane.json	block	write a verdict via tee	agent
+@write build/review/lane.json {}	block	a file edit cannot write the verdict	agent
+cat build/review/lane.json	allow	read a verdict
+ls build/review	allow	list recorded verdicts
+wc -l build/review/lane.json	allow	count lines
+grep verdict build/review/lane.json	allow	read the verdict outcome
+cat tools/review/record.py	allow	read recorder source
+head -20 tools/review/record.py	allow	inspect usage
+git diff -- tools/review/record.py	allow	review recorder changes
+git show HEAD:tools/review/record.py	allow	read trusted recorder revision
+git status --short	allow	inspect worktree state
+@write build/research/example.txt notes	allow	unrelated output path

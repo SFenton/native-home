@@ -137,6 +137,8 @@ def tool_payload(command):
     cwd = re.match(r"@cwd (\S+) (.*)\Z", command, re.S)
     if cwd:
         return {**tool_payload(cwd.group(2)), "cwd": cwd.group(1)}
+    if command.startswith(("@spawn ", "@copilot-spawn ")):
+        return {"tool_name": "Agent", "hook_event_name": "PreToolUse", "tool_input": json.loads(command.split(" ", 1)[1])}
     delegate = re.match(r"@delegate (\S+) (.*)\Z", command, re.S)
     if delegate:
         role, task = delegate.groups()
@@ -154,6 +156,8 @@ def replay(module, command, agent, home):
     if agent:
         payload.update({"agent_type": "coder", "agent_id": "a1"})
     env = {"PATH": os.environ.get("PATH", ""), "HOME": home, "LANG": "C"}
+    if command.startswith("@copilot-spawn "):
+        env["COPILOT_CLI"] = "1"
     with mock.patch.dict("os.environ", env, clear=True), mock.patch.object(sys, "stdin", io.StringIO(json.dumps(payload))), \
             mock.patch.object(sys, "stderr", io.StringIO()):
         if hasattr(module, "pr_origin"):

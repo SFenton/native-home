@@ -1,0 +1,21 @@
+# command<TAB>expect<TAB>why. Copilot passes agent_type in tool_input; Claude passes subagent_type.
+@copilot-spawn {"agent_type":"reviewer","prompt":"opus-ok: final review"}	allow	use the pinned native reviewer
+@copilot-spawn {"agent_type":"reviewer","model":"claude-opus-5.5","prompt":"opus-ok: final review"}	allow	explicit same model
+@copilot-spawn {"agent_type":"reviewer","prompt":"review this"}	block	missing review brief
+@copilot-spawn {"agent_type":"reviewer","prompt":"opus-ok"}	block	missing reason separator
+@copilot-spawn {"agent_type":"reviewer","model":"gpt-6.2-astra","prompt":"opus-ok: review"}	block	override does not match pinned profile
+@copilot-spawn {"agent_type":"reviewer","model":"auto","prompt":"opus-ok: review"}	block	no auto model selection
+@copilot-spawn {"agent_type":"reviewer","subagent_type":"coder","prompt":"opus-ok: review"}	block	conflicting role selectors
+@spawn {"subagent_type":"reviewer","prompt":"opus-ok: review"}	allow	legacy reviewer unchanged
+@spawn {"subagent_type":"reviewer","prompt":"review"}	block	legacy reviewer requires a reason
+@spawn {"agent_type":"reviewer","prompt":"opus-ok: review"}	block	native shape not admitted on other transport
+@spawn {"subagent_type":"coder"}	allow	pinned coder
+@spawn {"subagent_type":"menial"}	allow	pinned menial
+@spawn {"subagent_type":"researcher"}	allow	pinned researcher
+@spawn {"subagent_type":"designer"}	allow	pinned designer
+@spawn {"subagent_type":"Explore","model":"sonnet"}	allow	explicit economical model
+@spawn {"subagent_type":"Explore"}	block	no implicit premium inheritance
+@spawn {"subagent_type":"Plan"}	block	planner cannot inherit premium
+@spawn {"subagent_type":"reviewer","model":"fable","prompt":"opus-ok: review"}	block	no Fable reviewer
+@spawn {"subagent_type":"general-purpose","model":"opus"}	block	no unconditional premium override
+@spawn {"subagent_type":"general-purpose","model":"haiku"}	allow	explicit light helper
