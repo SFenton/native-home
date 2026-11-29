@@ -1,4 +1,4 @@
-import HassCore
+@testable import HassCore
 import HassDesign
 import UIKit
 import XCTest
@@ -58,7 +58,7 @@ struct HostedWeatherCollectionPage {
         let page = try XCTUnwrap(renderer.modal?.topViewController as? UKServerUIPage)
         let collection = try XCTUnwrap(page.nodes["record-list"]?.view as? UKServerUICollectionView)
         let scroll = try XCTUnwrap(collection.scrollerView)
-        guard page.pageScroll === scroll, HostedPage.until({ scroll.window != nil }) else {
+        guard page.pageScroll === scroll, HostedPage.until(5, { scroll.window != nil }) else {
             throw HostedWeatherFixtureError()
         }
         return try HostedWeatherCollectionPage(

@@ -1361,7 +1361,7 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
                 XCTAssertTrue(scroll.bounds.intersects(visible), "\(pose.name): \(control.accessibilityIdentifier ?? "control") is reachable")
                 let centre = control.convert(CGPoint(x: control.bounds.midX, y: control.bounds.midY), to: sheet.view)
                 let hit = sheet.view.hitTest(centre, with: nil)
-                XCTAssertTrue(hit === control || hit?.isDescendant(of: control) == true || control.isAccessibilityElement,
+                XCTAssertTrue(hit === control || hit?.isDescendant(of: control) == true,
                               "\(pose.name): the placed control remains reachable")
             }
             reveal(powerLine)
