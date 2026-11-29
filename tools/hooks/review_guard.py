@@ -20,6 +20,7 @@ writes ``recorded_by: runner`` (``lane_land.land``).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -102,7 +103,13 @@ def strip_prefixes(words: List[str]) -> List[str]:
 
 def agent_session(payload: dict) -> bool:
     """Is this an agent session (runner or headless, a ``--agent`` main thread, or a subagent)?"""
-    return os.environ.get("FENTON_HEADLESS") == "1" or bool(payload.get("agent_type")) or bool(payload.get("agent_id"))
+    return (copilot_event(payload) or os.environ.get("FENTON_HEADLESS") == "1"
+            or bool(payload.get("agent_type")) or bool(payload.get("agent_id")))
+
+
+def copilot_event(payload: dict) -> bool:
+    """Copilot delivers Claude-compatible events for hooks registered under ``PreToolUse``."""
+    return os.environ.get("COPILOT_CLI") == "1" and payload.get("hook_event_name") == "PreToolUse"
 
 
 def review_file(path: str, cwd: str) -> bool:
@@ -249,14 +256,35 @@ def only_reads(command: str) -> bool:
     return True
 
 
-def stamp(payload: dict, where: Optional[str] = None) -> None:
+def stamp(payload: dict, where: Optional[str] = None, binding: Optional[dict] = None) -> None:
     """Leave the identity of the reviewer about to run ``record.py`` (read by ``record.py``); ``where`` is the checkout it records for."""
     IDENT_PATH.parent.mkdir(parents=True, exist_ok=True)
     data = {"agent_type": payload.get("agent_type"), "session_id": str(payload.get("session_id") or ""),
             "agent_id": str(payload.get("agent_id") or ""), "cwd": os.path.realpath(where or str(payload.get("cwd") or os.getcwd())),
-            "at": time.time()}
+            "at": time.time(), **(binding or {})}
     IDENT_PATH.write_text(json.dumps(data))
     os.chmod(IDENT_PATH, 0o600)
+
+
+def copilot_record(payload: dict, command: str) -> Optional[str]:
+    """Only a native child can attest its own inline verdict, for one immutable PR head."""
+    if not all(isinstance(payload.get(key), str) and payload[key].strip()
+               for key in ("agent_id", "parent_agent_id", "session_id")):
+        return "Copilot recording requires a native reviewer subagent"
+    if os.environ.get("FENTON_HEADLESS") == "1":
+        return "the interactive Copilot reviewer route is not a registered triage route"
+    if re.fullmatch(r"python3 tools/review/record\.py --post-check [0-9a-f]{40} --repo SFenton/native-home", command):
+        return None  # Publishing reads a prior pass; it must not mint another stamp.
+    first, _, body = command.strip().partition("\n")
+    match = re.fullmatch(r"python3 tools/review/record\.py --pr ([1-9][0-9]*) --reviewed-head ([0-9a-f]{40})"
+                         r" <<'([A-Za-z_][A-Za-z0-9_]*)'", first)
+    if not match or not plain_record(command):
+        return "Copilot must record from the trusted base with --pr, --reviewed-head and a quoted verdict heredoc"
+    verdict, _, _ = body.rpartition("\n")
+    binding = {"provider": "github-copilot", "pr": match[1], "reviewed_head": match[2],
+               "verdict_sha256": hashlib.sha256(verdict.strip().encode()).hexdigest()}
+    stamp(payload, payload["cwd"], binding)
+    return None
 
 
 def reason(payload: dict) -> Optional[str]:
@@ -273,6 +301,8 @@ def reason(payload: dict) -> Optional[str]:
     if runs_record(command):
         if payload.get("agent_type") != "reviewer":
             return "tools/review/record.py run by a session that is not the reviewer"
+        if copilot_event(payload):
+            return copilot_record(payload, command)
         if not plain_record(command):
             return "tools/review/record.py with anything but plain arguments (no chain, redirect or substitution)"
         stamp(payload, record_dir(command, cwd))

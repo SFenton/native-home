@@ -5,6 +5,7 @@ Credentials, signing, the release pipeline (every file its jobs run) and the rev
 ``tools/go_public.sh``, interactive ``lane_land`` is pinned to the base copy, and a review verdict needs the reviewer's identity.
 """
 
+import hashlib
 import io
 import json
 import os
@@ -289,6 +290,36 @@ class ReviewGuardTests(unittest.TestCase):
                         self.assertEqual(review_guard.main(), 0, err.getvalue())
                     saved = json.loads(ident.read_text())
                     self.assertEqual((saved["agent_type"], saved["session_id"]), ("reviewer", "sess-9"))
+
+    def test_native_copilot_attests_the_pr_head_and_its_own_inline_verdict(self):
+        """Fails if: a parent or different agent can record, or the native child's grant is transferable to other input."""
+        sha = "a" * 40
+        verdict = json.dumps({"head": sha, "verdict": "pass", "findings": []})
+        command = f"python3 tools/review/record.py --pr 123 --reviewed-head {sha} <<'END'\n{verdict}\nEND"
+        event = {"hook_event_name": "PreToolUse", "cwd": str(ROOT), "tool_name": "Bash",
+                 "tool_input": {"command": command}, "session_id": "S", "agent_type": "reviewer",
+                 "agent_id": "A", "parent_agent_id": "P"}
+        with TemporaryDirectory() as name, mock.patch.dict(os.environ, {"COPILOT_CLI": "1"}, clear=True):
+            ident = Path(name) / "stamp"
+            with mock.patch.object(review_guard, "IDENT_PATH", ident):
+                for change in ({"agent_type": None, "agent_id": None}, {"agent_type": "coder"},
+                               {"agent_id": ""}, {"session_id": ""}, {"parent_agent_id": ""}):
+                    payload = {**event, **change}
+                    self.assertTrue(review_guard.agent_session(payload))
+                    self.assertIsNotNone(review_guard.reason(payload))
+                for bad in (command.replace("'END'", "END"), command + "\npwd",
+                            command.replace("--pr", "--root /tmp --pr"), "python3 tools/review/record.py old.json"):
+                    self.assertIsNotNone(review_guard.reason({**event, "tool_input": {"command": bad}}))
+                self.assertFalse(ident.exists())
+                self.assertIsNone(review_guard.reason(event))
+                sealed = json.loads(ident.read_text())
+                self.assertEqual((sealed["provider"], sealed["agent_id"], sealed["session_id"], sealed["pr"],
+                                  sealed["reviewed_head"], sealed["verdict_sha256"]),
+                                 ("github-copilot", "A", "S", "123", sha, hashlib.sha256(verdict.encode()).hexdigest()))
+                ident.unlink()
+                post = f"python3 tools/review/record.py --post-check {sha} --repo SFenton/native-home"
+                self.assertIsNone(review_guard.reason({**event, "tool_input": {"command": post}}))
+                self.assertFalse(ident.exists(), "publishing must not mint a recording grant")
 
     def test_the_reviewer_may_record_for_a_worktree_from_any_cwd_and_the_stamp_names_it(self):
         with TemporaryDirectory() as name:
