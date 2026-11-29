@@ -201,9 +201,11 @@ def merge_body(body: str, section: str) -> str:
     return pattern.sub(lambda _m: section, body) if pattern.search(body) else (body.rstrip() + "\n\n" + section + "\n")
 
 
-def reviewer_identity(path: Path = IDENT_PATH, now: Optional[float] = None, cwd: Optional[str] = None) -> Optional[Dict[str, str]]:
+def reviewer_identity(path: Path = IDENT_PATH, now: Optional[float] = None, cwd: Optional[str] = None,
+                      exact_cwd: bool = False) -> Optional[Dict[str, str]]:
     """Who is recording: the stamp ``review_guard`` leaves when the session whose ``agent_type`` is ``reviewer`` runs this script, or ``None``
-    (no stamp, a stale one, one for another directory, or one of another agent type). Verdicts without it are refused by the landers."""
+    (no stamp, a stale one, one for another directory, or one of another agent type). Optional provider metadata comes only from that stamp.
+    Verdicts without it are refused by the landers."""
     import os
     import time
     try:
@@ -215,9 +217,15 @@ def reviewer_identity(path: Path = IDENT_PATH, now: Optional[float] = None, cwd:
     if (time.time() if now is None else now) - float(stamp.get("at") or 0) > IDENT_MAX_AGE:
         return None
     where = os.path.realpath(cwd or os.getcwd())
-    if stamp.get("cwd") and os.path.realpath(str(stamp["cwd"])) != where and not where.startswith(os.path.realpath(str(stamp["cwd"])) + os.sep):
+    stamped_cwd = os.path.realpath(str(stamp.get("cwd") or "")) if stamp.get("cwd") else ""
+    if exact_cwd and stamped_cwd != where:
         return None
-    return {"agent_type": "reviewer", "session_id": str(stamp["session_id"]), "agent_id": str(stamp.get("agent_id") or "")}
+    if not exact_cwd and stamped_cwd and stamped_cwd != where and not where.startswith(stamped_cwd + os.sep):
+        return None
+    identity = {"agent_type": "reviewer", "session_id": str(stamp["session_id"]), "agent_id": str(stamp.get("agent_id") or "")}
+    if stamp.get("provider"):
+        identity["provider"] = str(stamp["provider"])
+    return identity
 
 
 def git(*args: str) -> str:
@@ -346,9 +354,14 @@ def record_pr(data: Any, args: argparse.Namespace) -> int:
     if incompatible:
         print(f"record: --pr --reviewed-head cannot be combined with {', '.join(incompatible)}", file=sys.stderr)
         return 2
-    identity = reviewer_identity()
+    identity = reviewer_identity(cwd=str(SCRIPT_ROOT.resolve()), exact_cwd=True)
     if identity is None:
-        print("record: no reviewer identity: only the reviewer (agent_type reviewer, through the review_guard hook) records a verdict",
+        print("record: no exact trusted-checkout reviewer identity: only the reviewer (agent_type reviewer, through the "
+              "review_guard hook) records a verdict",
+              file=sys.stderr)
+        return 2
+    if identity.get("provider") != "github-copilot" or not identity.get("agent_id"):
+        print("record: pinned PR review requires the stamped GitHub Copilot child reviewer identity with a nonempty agent_id",
               file=sys.stderr)
         return 2
     try:
@@ -406,6 +419,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return post_check_for(args.post_check, args.repo) if args.repo else 2
     if args.reviewed_head and not args.pr:
         print("record: --reviewed-head requires --pr", file=sys.stderr)
+        return 2
+    if args.reviewed_head and args.file != "-":
+        print("record: pinned --reviewed-head reviews accept the verdict only on stdin (FILE is -)", file=sys.stderr)
         return 2
     try:
         data = json.loads(sys.stdin.read() if args.file == "-" else Path(args.file).read_text())

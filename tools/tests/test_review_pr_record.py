@@ -19,7 +19,8 @@ import review_guard  # noqa: E402
 
 BASE = "b" * 40
 HEAD = "c" * 40
-IDENTITY = {"agent_type": "reviewer", "session_id": "review-session", "agent_id": "review-agent"}
+IDENTITY = {"agent_type": "reviewer", "session_id": "review-session", "agent_id": "review-agent",
+            "provider": "github-copilot"}
 
 
 class ProtectedRecordTests(unittest.TestCase):
@@ -76,10 +77,11 @@ class ProtectedRecordTests(unittest.TestCase):
             mock.patch.object(record.review_verdict, "reviews_dir", return_value=self.store),
             mock.patch.object(record, "post_check"),
             mock.patch.object(record, "SCRIPT_ROOT", self.root.resolve()),
+            mock.patch.object(record.sys, "stdin", io.StringIO(self.verdict.read_text())),
         ]
-        with patches[0], patches[1], patches[2], patches[3], patches[4] as post, patches[5]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4] as post, patches[5], patches[6]:
             with redirect_stderr(stderr), redirect_stdout(stdout):
-                code = record.main([str(self.verdict), "--pr", "17", "--reviewed-head", HEAD, *extra])
+                code = record.main(["-", "--pr", "17", "--reviewed-head", HEAD, *extra])
         return code, stderr.getvalue(), stdout.getvalue(), post
 
     def assert_no_records(self):
@@ -91,7 +93,8 @@ class ProtectedRecordTests(unittest.TestCase):
                            evidence={"claim": "not evidence"}, round_confirmation="forged",
                            findings=[{"severity": "minor", "rule": "style", "detail": "nit",
                                       "evidence": "forged", "reviewer": "forged"}])
-        with mock.patch.object(record.subprocess, "run", side_effect=AssertionError("unexpected external mutation")):
+        with mock.patch.object(record.subprocess, "run", side_effect=AssertionError("unexpected external mutation")), \
+                mock.patch.object(record.sys, "stdin", io.StringIO(self.verdict.read_text())):
             code, err, out, post = self.run_record()
         self.assertEqual(code, 0, err)
         local = self.root / "build" / "review" / "agents__native-review.json"
@@ -111,8 +114,9 @@ class ProtectedRecordTests(unittest.TestCase):
 
     def test_untrusted_caller_is_refused_before_github_or_any_write(self):
         with mock.patch.object(record, "authoritative_pr") as read_pr, mock.patch.object(record, "post_check") as post, \
-                mock.patch.object(record, "reviewer_identity", return_value=None), redirect_stderr(io.StringIO()):
-            code = record.main([str(self.verdict), "--pr", "17", "--reviewed-head", HEAD])
+                mock.patch.object(record, "reviewer_identity", return_value=None), \
+                mock.patch.object(record.sys, "stdin", io.StringIO(self.verdict.read_text())), redirect_stderr(io.StringIO()):
+            code = record.main(["-", "--pr", "17", "--reviewed-head", HEAD])
         self.assertEqual(code, 2)
         read_pr.assert_not_called()
         post.assert_not_called()
@@ -162,8 +166,9 @@ class ProtectedRecordTests(unittest.TestCase):
         with mock.patch.object(record, "reviewer_identity", return_value=IDENTITY), \
                 mock.patch.object(record, "authoritative_pr", return_value=self.metadata), \
                 mock.patch.object(record, "git", side_effect=self.fake_git), \
-                mock.patch.object(record, "SCRIPT_ROOT", Path(self.tmp.name) / "other"), redirect_stderr(stderr):
-            code = record.main([str(self.verdict), "--pr", "17", "--reviewed-head", HEAD])
+                mock.patch.object(record, "SCRIPT_ROOT", Path(self.tmp.name) / "other"), \
+                mock.patch.object(record.sys, "stdin", io.StringIO(self.verdict.read_text())), redirect_stderr(stderr):
+            code = record.main(["-", "--pr", "17", "--reviewed-head", HEAD])
         self.assertEqual(code, 2)
         self.assertIn("not running from the trusted main checkout", stderr.getvalue())
         self.assert_no_records()
@@ -180,10 +185,10 @@ class ProtectedRecordTests(unittest.TestCase):
                 code, _err, _out, _post = self.run_record(metadata=metadata)
                 self.assertEqual(code, 2)
                 self.assert_no_records()
-                self.metadata = self.pr(headRefName="agents__native-review")
-                code, _err, _out, _post = self.run_record()
-                self.assertEqual(code, 2)
-                self.assert_no_records()
+        self.metadata = self.pr(headRefName="agents__native-review")
+        code, _err, _out, _post = self.run_record()
+        self.assertEqual(code, 2)
+        self.assert_no_records()
         self.metadata = self.pr(headRefName="unsafe..branch")
         code, _err, _out, _post = self.run_record(
             git=lambda *args: (_ for _ in ()).throw(subprocess.CalledProcessError(1, ["git", *args]))
@@ -201,6 +206,38 @@ class ProtectedRecordTests(unittest.TestCase):
                 self.assertIn(flag, err)
                 self.assert_no_records()
                 post.assert_not_called()
+
+    def test_pinned_mode_requires_stamped_copilot_provider_and_agent_id_before_github(self):
+        for identity in ({**IDENTITY, "provider": "claude"}, {**IDENTITY, "provider": ""},
+                         {**IDENTITY, "agent_id": ""}, {k: v for k, v in IDENTITY.items() if k != "provider"}):
+            with self.subTest(identity=identity):
+                with mock.patch.object(record, "reviewer_identity", return_value=identity), \
+                        mock.patch.object(record, "authoritative_pr") as read_pr, \
+                        mock.patch.object(record.sys, "stdin", io.StringIO(self.verdict.read_text())), \
+                        redirect_stderr(io.StringIO()):
+                    code = record.main(["-", "--pr", "17", "--reviewed-head", HEAD])
+                self.assertEqual(code, 2)
+                read_pr.assert_not_called()
+                self.assert_no_records()
+
+    def test_pinned_mode_looks_up_identity_with_exact_trusted_checkout_cwd(self):
+        with mock.patch.object(record, "reviewer_identity", return_value=IDENTITY) as identity, \
+                mock.patch.object(record, "authoritative_pr", return_value=self.metadata), \
+                mock.patch.object(record, "git", side_effect=self.fake_git), \
+                mock.patch.object(record, "SCRIPT_ROOT", self.root.resolve()), \
+                mock.patch.object(record.review_verdict, "reviews_dir", return_value=self.store), \
+                mock.patch.object(record.sys, "stdin", io.StringIO(self.verdict.read_text())), \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(record.main(["-", "--pr", "17", "--reviewed-head", HEAD]), 0)
+        identity.assert_called_once_with(cwd=str(self.root.resolve()), exact_cwd=True)
+
+    def test_pinned_mode_rejects_a_verdict_file_before_reading_it(self):
+        with mock.patch.object(record, "reviewer_identity") as identity, redirect_stderr(io.StringIO()) as stderr:
+            code = record.main([str(self.verdict), "--pr", "17", "--reviewed-head", HEAD])
+        self.assertEqual(code, 2)
+        self.assertIn("only on stdin", stderr.getvalue())
+        identity.assert_not_called()
+        self.assert_no_records()
 
     def test_review_guard_accepts_the_plain_protected_invocation(self):
         command = f"python3 tools/review/record.py - --pr 17 --reviewed-head {HEAD}"
@@ -229,6 +266,36 @@ class AuthoritativeMetadataTests(unittest.TestCase):
                          ["gh", "pr", "view", "17", "--repo", "SFenton/native-home"])
         self.assertIn("headRefOid", command[-1])
         self.assertIn("baseRefOid", command[-1])
+
+
+class StampedIdentityTests(unittest.TestCase):
+    def test_provider_comes_only_from_stamp_and_exact_cwd_is_available_for_pinned_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            child = root / "child"
+            child.mkdir()
+            stamp = root / "identity.json"
+            now = 1234.0
+            data = {"agent_type": "reviewer", "session_id": "session-stamped",
+                    "agent_id": "agent-stamped", "provider": "github-copilot",
+                    "cwd": str(root), "at": now}
+            stamp.write_text(json.dumps(data))
+            identity = record.reviewer_identity(stamp, now=now, cwd=str(root), exact_cwd=True)
+            self.assertEqual(identity, {"agent_type": "reviewer", "session_id": "session-stamped",
+                                        "agent_id": "agent-stamped", "provider": "github-copilot"})
+            self.assertIsNone(record.reviewer_identity(stamp, now=now, cwd=str(child), exact_cwd=True))
+
+    def test_session_environment_does_not_replace_or_supply_stamped_provider(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stamp = root / "identity.json"
+            now = 1234.0
+            stamp.write_text(json.dumps({"agent_type": "reviewer", "session_id": "stamped",
+                                         "agent_id": "agent", "cwd": str(root), "at": now}))
+            with mock.patch.dict("os.environ", {"COPILOT_AGENT_SESSION_ID": "environment-value"}):
+                identity = record.reviewer_identity(stamp, now=now, cwd=str(root), exact_cwd=True)
+            self.assertNotIn("provider", identity)
+            self.assertEqual(identity["session_id"], "stamped")
 
 
 if __name__ == "__main__":
