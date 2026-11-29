@@ -43,11 +43,15 @@ struct HostedWeatherCollectionPage {
             EntityState(entityId: "sun.demo_sun", state: "above_horizon"),
         ])
         let source = ServerUIRecordFixtureSource(recipes: true, recipeCount: 12)
+        let reader = ServerUIWeatherReader(entityIds: ["weather.demo_home"]) { entity, _ in
+            .object([entity: .object(["forecast": .array([])])])
+        }
         let renderer = try UKServerUIRenderer(
             publication: publication,
             context: UKContext(store: store),
             backdrop: ServerUIRendererFixture.backdrop(),
-            records: UKServerUIRecords(collections: ["demo-items": source])
+            records: UKServerUIRecords(collections: ["demo-items": source]),
+            weatherReader: reader
         )
         let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
         let rootPage = try ServerUIRendererFixture.root(renderer)
@@ -162,7 +166,10 @@ final class UKHostedSharedWeatherViewsTests: XCTestCase {
         let hosted = try HostedWeatherCollectionPage.show()
         defer { hosted.window.isHidden = true }
         let decoration = try XCTUnwrap(hosted.atmosphere.subviews.first)
-        let falls = decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+        func rainPaths() -> [CAShapeLayer] {
+            decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+        }
+        let falls = rainPaths()
         let delegate = try XCTUnwrap(hosted.scroll.delegate)
         let recordController = try XCTUnwrap(hosted.collection.recordController)
         XCTAssertTrue(delegate === recordController, "the collection keeps its selection, prefetch and reuse delegate")
@@ -196,9 +203,12 @@ final class UKHostedSharedWeatherViewsTests: XCTestCase {
         let detail = try XCTUnwrap(hosted.renderer.modal?.topViewController as? UKServerUIPage)
         try hosted.renderer.perform(.back, from: detail)
         XCTAssertTrue(HostedPage.until(6, {
-            hosted.renderer.modal?.topViewController === hosted.page
+            // Going off-screen clears decoration; check the paths that are installed now.
+            let visiblePaths = rainPaths()
+            return hosted.renderer.modal?.topViewController === hosted.page
                 && !hosted.atmosphere.isHidden
-                && falls.allSatisfy { $0.animation(forKey: "fall") != nil }
+                && visiblePaths.count == 5
+                && visiblePaths.allSatisfy { $0.animation(forKey: "fall") != nil }
         }), "the same page resumes when it reappears and the real scroller is idle")
     }
 

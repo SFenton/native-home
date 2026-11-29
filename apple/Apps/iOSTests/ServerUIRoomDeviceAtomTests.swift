@@ -1260,9 +1260,13 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let url = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/component-example-humidifier-sheet.json")
         let authored = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
-        let body = try XCTUnwrap(authored["document"]?["pages"]?.array?[2]["components"]?.array?.first)
+        let components = try XCTUnwrap(authored["document"]?["pages"]?.array?[2]["components"]?.array)
+        let body = try XCTUnwrap(components.first)
         var fixture = try ServerUIRendererFixture.changing(
-            authored, path: "/document/modals/0/components", to: .array([body])
+            authored, path: "/document/pages/2/components", to: .array(Array(components.dropFirst()))
+        )
+        fixture = try ServerUIRendererFixture.changing(
+            fixture, path: "/document/modals/0/components", to: .array([body])
         )
         fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/modals/0/title", to: .string("Humidifier"))
         let publication = try ServerUIRendererFixture.publication(fixture)
@@ -1308,14 +1312,18 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
             renderer.view.layoutIfNeeded()
             let root = try ServerUIRendererFixture.root(renderer)
             try renderer.perform(.present(modalId: "modal-swatch", arguments: .init(), ifPresented: .reject), from: root)
-            XCTAssertTrue(HostedPage.until(6, {
-                renderer.modal?.topViewController is UKServerUIPage && renderer.modal?.transitionCoordinator == nil
-            }), pose.name)
+            let presented = await HostedPage.settle {
+                renderer.modal?.presentingViewController != nil && renderer.modal?.transitionCoordinator == nil
+            }
+            guard presented else { return XCTFail("\(pose.name): the sheet did not finish presenting") }
             let sheet = try XCTUnwrap(renderer.modal?.topViewController as? UKServerUIPage, pose.name)
-            await FeatureHost.settleAsync(0.2)
             let tabs = try XCTUnwrap(sheet.nodes["humidifier-body"]?.view as? UKServerUILocalTabs, pose.name)
             XCTAssertTrue(tabs.window === window, "\(pose.name): the compiled component is mounted through the page")
-            XCTAssertTrue(SplitPolicy.allowsSplit(size: pose.size, isRegularWidth: true), pose.name)
+            XCTAssertEqual(window.bounds.size, pose.size, pose.name)
+            XCTAssertEqual(tabs.traitCollection.preferredContentSizeCategory, .accessibilityExtraExtraExtraLarge, pose.name)
+            XCTAssertTrue(SplitPolicy.allowsSplit(
+                size: window.bounds.size, isRegularWidth: tabs.traitCollection.horizontalSizeClass == .regular
+            ), pose.name)
 
             func atom(_ control: ServerUIRoomDeviceControl.Kind) throws -> UKServerUIRoomDeviceAtom {
                 try XCTUnwrap(
@@ -1328,17 +1336,21 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
             let mode = try atom(.humidifierMode)
             let target = try atom(.humidifierTarget)
             let powerLine = try XCTUnwrap(HostedPage.descendants(of: power).compactMap { $0 as? UKToggleLine }.first)
-            let powerSwitch = try XCTUnwrap(HostedPage.descendants(of: power).compactMap { $0 as? UISwitch }.first)
+            let powerSwitch = powerLine.toggle
             let modeMenu = try XCTUnwrap(
                 HostedPage.descendants(of: mode).compactMap { $0 as? UIButton }.first { $0.menu != nil }
             )
             let dial = try XCTUnwrap(HostedPage.descendants(of: target).compactMap { $0 as? UKDialControlView }.first)
             let handle = try XCTUnwrap(dial.handleViews["value"])
 
-            XCTAssertTrue(powerSwitch.isOn && powerSwitch.isEnabled && powerSwitch.isAccessibilityElement, pose.name)
+            XCTAssertTrue(powerSwitch.isOn && powerSwitch.isEnabled, pose.name)
+            // Hosted tests cannot query UIKit's default accessibility element flags.
+            let powerElements = try XCTUnwrap(powerLine.accessibilityElements as? [UIView])
+            XCTAssertTrue(powerElements.contains { $0 === powerSwitch }, pose.name)
+            XCTAssertEqual(powerSwitch.accessibilityLabel, power.definition?.node.title, pose.name)
             XCTAssertGreaterThanOrEqual(powerSwitch.bounds.width, 44, pose.name)
             XCTAssertGreaterThanOrEqual(powerLine.bounds.height, 44, pose.name)
-            XCTAssertTrue(modeMenu.isEnabled && modeMenu.isAccessibilityElement, pose.name)
+            XCTAssertTrue(modeMenu.isEnabled && !modeMenu.isHidden && modeMenu.showsMenuAsPrimaryAction, pose.name)
             XCTAssertEqual(modeMenu.accessibilityLabel, "Mode", pose.name)
             XCTAssertEqual(modeMenu.accessibilityValue, "Target Humidity", pose.name)
             XCTAssertGreaterThanOrEqual(modeMenu.bounds.height, 44, pose.name)
@@ -1364,7 +1376,7 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
                 XCTAssertTrue(hit === control || hit?.isDescendant(of: control) == true,
                               "\(pose.name): the placed control remains reachable")
             }
-            reveal(powerLine)
+            reveal(powerSwitch)
             reveal(modeMenu)
             reveal(handle)
 
@@ -1379,7 +1391,6 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
             XCTAssertLessThan(modeFrame.maxX, tabs.bounds.maxX + 0.5, pose.name)
             XCTAssertLessThan(targetFrame.maxX, tabs.bounds.maxX + 0.5, pose.name)
             XCTAssertTrue(caller.calls.isEmpty, pose.name)
-            window.isHidden = true
         }
     }
 
