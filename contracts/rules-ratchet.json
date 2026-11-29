@@ -765,12 +765,12 @@
   ".agents/design/motion-components.md": {
    "forbidden": 6,
    "long_lines": 3,
-   "over_words": 1474
+   "over_words": 1471
   },
   ".agents/design/motion.md": {
-   "forbidden": 20,
+   "forbidden": 16,
    "long_lines": 8,
-   "over_words": 2104
+   "over_words": 1918
   },
   ".agents/design/profile-badge.md": {
    "forbidden": 14,
@@ -1192,7 +1192,7 @@
   ".agents/testing/apple/performance.md": {
    "forbidden": 26,
    "long_lines": 30,
-   "over_words": 8061,
+   "over_words": 7992,
    "structure": 3
   },
   ".agents/testing/apple/strategy.md": {

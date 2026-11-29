@@ -92,7 +92,7 @@ Owner, 2026-10-18: "make sure background color changes are animated, and that ev
 | **Home** `WeatherPagedCarousel` dots | page | Jumps | Fix | `quick` | `WeatherTests` |
 | **Home** `WeatherHourlyPanel`, `WeatherDailyPanel` | mode | 0.25 s | OK, move to token | `state` (colour) / `quick` (content) | existing |
 | **Home** `WeatherRail`, `WeatherCompass` | range, angle | 0.39 s smooth | OK (data viz, not layout), move to token | `standard` | existing |
-| **Home** `UKWeatherAtmosphereDecorationView` | rain, snow | Five compositor paths at 24 Hz; paused off screen, while scrolling/inactive, and under Reduce Motion | OK (bounded §9 exception) | `WeatherAtmosphereRun` | `UKHostedSharedWeatherViewsTests`, `UKHostedWeatherAtmospherePerformanceTests` |
+| **Home** `UKWeatherAtmosphereDecorationView` | rain, snow | 24 Hz compositor | [Bounded](motion.md#9-overkill-what-we-dont-do) | `WeatherAtmosphereRun` | [Hosted](../testing/apple/performance.md#weather-precipitation) |
 | **Home** other weather tiles and gauges | value | Ink fixed | Static | — | — |
 | **Inventory** `InventoryRow` | selected, busy | Selected fill jumps | Fix | `state` | `InventoryRowTests` |
 | **Inventory** `CameraStatusPill`, `ScanProductHeader`, `StateMessage` | none | — | Static | — | — |
