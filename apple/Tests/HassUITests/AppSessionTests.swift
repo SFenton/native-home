@@ -93,15 +93,45 @@ struct AppSessionTests {
 
     @Test func aRefusedTokenEndsTheSessionAndRemembersWhoItWas() throws {
         RememberedAccountStore(defaults: defaults).remember(username: "alex")
-        defaults.set("Alex Demo", forKey: RememberedAccountStore.nameKey)
         let session = session()
         try session.didSignIn(server: Self.server, tokens: Self.tokens)
-        session.connectionStatusChanged(.connecting)
+        guard case let .signedIn(connection, _) = session.phase else { Issue.record("not signed in"); return }
+        session.rememberVerifiedDisplayName("Alex Demo", connection: connection)
+        session.connectionStatusChanged(.connecting, from: connection)
         #expect(session.isSignedIn, "Other statuses are the connection's own business")
-        session.connectionStatusChanged(.rejected)
+        session.connectionStatusChanged(.rejected, from: connection)
         #expect(!session.isSignedIn && store.load() == nil)
         #expect(session.expiredAccount == RememberedAccount(username: "alex", name: "Alex Demo"))
         #expect(session.motion.hasPlayed(.intro) && !session.motion.hasPlayed(.signInArrival))
+    }
+
+    @Test func aLateRejectionCannotEndAReplacementSession() throws {
+        let session = session()
+        try session.didSignIn(server: Self.server, tokens: Self.tokens)
+        guard case let .signedIn(old, _) = session.phase else { Issue.record("not signed in"); return }
+        session.signOut()
+        let replacement = AuthTokens(accessToken: "replacement", expiresAt: .distantFuture, refreshToken: "replacement")
+        try session.didSignIn(server: Self.server, tokens: replacement)
+        defer { session.signOut() }
+        session.connectionStatusChanged(.rejected, from: old)
+        #expect(session.isSignedIn && session.expiredAccount == nil)
+        #expect(store.load()?.refreshToken == replacement.refreshToken)
+    }
+
+    @Test func aLateProfileFromTheOldConnectionCannotRenameTheNewAccount() throws {
+        let session = session()
+        let remembered = RememberedAccountStore(defaults: defaults)
+        remembered.remember(username: "alex")
+        try session.didSignIn(server: Self.server, tokens: Self.tokens)
+        guard case let .signedIn(old, _) = session.phase else { Issue.record("not signed in"); return }
+        session.signOut()
+        remembered.remember(username: "sam")
+        try session.didSignIn(server: Self.server, tokens: Self.tokens)
+        guard case let .signedIn(current, _) = session.phase else { Issue.record("not signed in"); return }
+        session.rememberVerifiedDisplayName("Sam Demo", connection: current)
+        session.rememberVerifiedDisplayName("Alex Demo", connection: old)
+        session.sessionExpired()
+        #expect(session.expiredAccount == RememberedAccount(username: "sam", name: "Sam Demo"))
     }
 
     @Test func useADifferentAccountForgetsTheExpiredOne() throws {

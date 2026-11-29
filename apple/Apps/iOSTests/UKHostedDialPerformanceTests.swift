@@ -1,4 +1,5 @@
 import HassCore
+import HassDesign
 import UIKit
 import XCTest
 @testable import HassUI
@@ -25,6 +26,69 @@ final class UKHostedDialPerformanceTests: XCTestCase {
 
     func testTwentyNeedlesTurningCostReduceMotion() {
         measureTurns(reduceMotion: true)
+    }
+
+    func testTwentyDialControlDragsCost() {
+        let controller = UIViewController()
+        let window = HostedPage.show(controller, size: CGSize(width: 393, height: 1_400))
+        defer { window.isHidden = true }
+        let source = DialControlMath.Input(
+            range: .init(min: 40, max: 80, step: 1),
+            stoppers: [.init(id: "target", value: 50)]
+        )
+        let content = UKDialControlContent(
+            nodeID: "performance-dial", title: "Target", size: .compact,
+            stoppers: [.init(id: "target", label: "Target", spokenValue: nil, ink: .systemBlue, trail: .fromStart, trailInk: nil)],
+            reading: nil, readingInk: nil, bands: [], ticks: 5,
+            center: .init(top: "Target", shows: "target", fractionDigits: 0, unit: "%", caption: .stoppers),
+            dimmed: false, mirrors: false, enabled: true, unavailableText: "Unavailable",
+            accessibilityLabel: "Target humidity", accessibilityValue: nil
+        )
+        let dials = (0..<Self.dialCount).map { index -> UKDialControlView in
+            let dial = UKDialControlView(frame: CGRect(x: 20 + CGFloat(index % 2) * 180,
+                                                      y: 10 + CGFloat(index / 2) * 132,
+                                                      width: 160, height: 120))
+            dial.apply(content, source: source)
+            controller.view.addSubview(dial)
+            return dial
+        }
+        controller.view.layoutIfNeeded()
+
+        func point(_ value: Double, in dial: UKDialControlView) -> CGPoint {
+            let face = dial.faceView
+            let radians = DialControlMath.angle(source.range, value) * .pi / 180
+            let radius = dial.dialSide * CGFloat(ThermostatDialGeometry.ringRadiusRatio)
+            return CGPoint(
+                x: face.bounds.midX + cos(radians) * radius,
+                y: face.bounds.midY + sin(radians) * radius
+            )
+        }
+
+        var destination = 55.0
+        func dragAll() {
+            destination = destination == 55 ? 62 : 55
+            for dial in dials {
+                let handle = try? XCTUnwrap(dial.handleViews["target"])
+                guard let handle else { continue }
+                handle.onDrag(point(destination - 1, in: dial))
+                handle.onDrag(point(destination, in: dial))
+                handle.onCancel?()
+            }
+        }
+
+        dragAll()
+        let draws = dials.map(\.drawCount)
+        let options = XCTMeasureOptions()
+        options.iterationCount = 3
+        let signpost = XCTOSSignpostMetric(
+            subsystem: "com.sfenton.home",
+            category: "Performance",
+            name: "DialDrag"
+        )
+        measure(metrics: [XCTCPUMetric(), signpost], options: options) {
+            for _ in 0..<Self.turnsPerIteration { dragAll() }
+        }
+        XCTAssertTrue(zip(dials, draws).allSatisfy { $0.drawCount > $1 }, "every dial repaints through the representative drag path")
     }
 
     // MARK: Private

@@ -13,8 +13,8 @@ struct ServerUIHomeTests {
     }
 
     private func configuration(_ projection: D.HomeStatus.Projection, ids: [String] = ["light.demo_a", "light.demo_b"],
-                               format: D.HomeStatus.Format = .summary) -> D.HomeStatus {
-        .init(projection: projection, format: format, entityIds: ids, rangeEntityId: nil, secondaryEntityId: nil,
+                               format: D.HomeStatus.Format = .summary, rangeID: String? = nil) -> D.HomeStatus {
+        .init(projection: projection, format: format, entityIds: ids, rangeEntityId: rangeID, secondaryEntityId: nil,
               alarmEntityId: "alarm_control_panel.demo_panel", awayEntityIds: ["input_boolean.demo_away"],
               labels: .init(idle: "Idle", active: "Detected", countSuffix: " Active", loading: "Reading",
                             unavailable: "Unavailable", empty: "No members", hidden: "Hidden"))
@@ -109,6 +109,71 @@ struct ServerUIHomeTests {
         #expect(vent.text == "Open · 65%" && vent.active && vent.color == nil)
     }
 
+    @Test(arguments: [D.HomeStatus.Format.room, .detail])
+    func climateGroupsPreferTheHelperThenUnitlessTemperatures(_ format: D.HomeStatus.Format) {
+        let low = "sensor.demo_low", high = "sensor.demo_high", vent = "cover.demo_vent", helper = "input_text.demo_range"
+        let climate = configuration(.climate, ids: [low, high, vent], format: format, rangeID: helper)
+        let readings = [
+            low: EntityState(entityId: low, state: "69.87"),
+            high: EntityState(entityId: high, state: "74.56"),
+            vent: EntityState(entityId: vent, state: "100")
+        ]
+        let range = ServerUIHomeStatus.project(climate) {
+            $0 == helper ? EntityState(entityId: helper, state: "65.18°F - 70.94°F") : readings[$0]
+        }
+        #expect(range.text == "65.1°F - 70.9°F")
+        let fallback = ServerUIHomeStatus.project(climate) {
+            $0 == helper ? EntityState(entityId: helper, state: "unknown") : readings[$0]
+        }
+        #expect(fallback.text == "69.8 - 74.5" && fallback.spoken == fallback.text && !fallback.unavailable)
+        let nonnumeric = ServerUIHomeStatus.project(climate) {
+            readings[$0].map { EntityState(entityId: $0.entityId, state: $0.domain == "cover" ? $0.state : "NaN") }
+        }
+        #expect(nonnumeric.text == "3 sensors" && !nonnumeric.unavailable)
+    }
+
+    @Test func climateGroupsKeepMemberCountWhenEveryReadingIsLost() {
+        let sensor = "sensor.demo_temp", vent = "cover.demo_vent"
+        let ids = [sensor, vent]
+        let read: (String) -> EntityState? = { $0 == sensor ? EntityState(entityId: sensor, state: "unknown") : nil }
+        let room = configuration(.climate, ids: ids, format: .room)
+        let tile = ServerUIHomeStatus.project(room, read: read)
+        #expect(tile.text == "2 sensors" && tile.spoken == "2 sensors, 2 sensors unavailable")
+        #expect(!tile.unavailable && !tile.active && tile.unavailableCount == 2)
+        #expect(ServerUIHomeStatus.project(room, pending: true, read: read).text == "Reading")
+        #expect(ServerUIHomeStatus.project(room, redacted: true, read: read).text == "Hidden")
+        let detail = ServerUIHomeStatus.project(configuration(.climate, ids: ids, format: .detail), read: read)
+        #expect(detail.text == "2 sensors" && !detail.unavailable)
+        for format in [D.HomeStatus.Format.summary, .item] {
+            let unavailable = ServerUIHomeStatus.project(configuration(.climate, ids: [sensor], format: format), read: read)
+            #expect(unavailable.unavailable && unavailable.text == "Unavailable")
+        }
+    }
+
+    @Test(arguments: [
+        ("unknown", "9.5", "Unknown • 9.5 µg/m³", false),
+        ("47.0", "unknown", "47 • Unknown", false),
+        ("unavailable", "9.5", "Unavailable • 9.5 µg/m³", false),
+        ("unknown", "unavailable", "Offline", true)
+    ])
+    func airQualityRoomDistinguishesUnknownReadingsWhileEitherMetricIsLive(
+        _ aqi: String, _ pm25: String, _ expected: String, _ unavailable: Bool
+    ) {
+        let primary = "sensor.demo_aqi", secondary = "sensor.demo_pm25"
+        let room = D.HomeStatus(projection: .airQuality, format: .room, entityIds: [primary], rangeEntityId: nil,
+                                secondaryEntityId: secondary, alarmEntityId: nil, awayEntityIds: [],
+                                labels: configuration(.airQuality).labels)
+        let value = ServerUIHomeStatus.project(room, words: .init(unavailable: "Offline")) { id in
+            switch id {
+            case primary: EntityState(entityId: id, state: aqi)
+            case secondary: EntityState(entityId: id, state: pm25, attributes: ["unit_of_measurement": .string("µg/m³")])
+            default: nil
+            }
+        }
+        #expect(value.text == expected && value.spoken == expected)
+        #expect(value.unavailable == unavailable)
+    }
+
     @Test func missingAndPartialSensorsNeverClaimAnAllClearHouse() {
         let c = configuration(.lights)
         #expect(ServerUIHomeStatus.project(c) { _ in nil }.unavailable)
@@ -120,6 +185,25 @@ struct ServerUIHomeTests {
         #expect(ServerUIHomeStatus.project(configuration(.lights, ids: [])) { _ in nil }.state == "empty")
         #expect(ServerUIHomeStatus.project(c, pending: true) { _ in nil }.text == "Reading")
         #expect(ServerUIHomeStatus.project(c, pending: true, redacted: true) { _ in nil }.text == "Hidden")
+    }
+
+    @Test func partialContactRoomNamesTheUnavailableSensorsOnlyInItsAccessibilityValue() {
+        let open = "binary_sensor.demo_window_1"
+        let offline = "binary_sensor.demo_window_2"
+        let closed = "binary_sensor.demo_window_3"
+        let room = configuration(.contacts, ids: [open, offline, closed], format: .room)
+        func read(_ id: String) -> EntityState? {
+            EntityState(entityId: id, state: id == open ? "on" : id == offline ? "unavailable" : "off")
+        }
+        let partial = ServerUIHomeStatus.project(room, read: read)
+        #expect(partial.text == "1 Window Open")
+        #expect(partial.spoken == "1 Window Open, 1 sensor unavailable")
+        #expect(ServerUIHomeStatus.project(room) { $0 == closed ? nil : read($0) }.spoken
+                == "1 Window Open, 2 sensors unavailable")
+        #expect(ServerUIHomeStatus.project(room, words: .init(unavailable: "Offline"), read: read).spoken
+                == "1 Window Open, 1 Offline")
+        let noClear = ServerUIHomeStatus.project(room) { $0 == offline ? read($0) : EntityState(entityId: $0, state: "off") }
+        #expect(noClear.unavailable && noClear.text == "Unavailable" && noClear.spoken == "Unavailable")
     }
 
     @Test(arguments: [

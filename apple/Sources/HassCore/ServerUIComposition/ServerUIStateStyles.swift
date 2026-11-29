@@ -5,6 +5,12 @@ import Foundation
 /// The capability name the Studio and the app negotiate state styles under.
 public let serverUIStateStyleCapability = "sh.state-style@1"
 
+/// The capability for a state tile whose face is supplied by a Bed side provider.
+public let serverUIBedSideTileFaceCapability = "sh.bedside-tile-face@1"
+
+/// The capability for a state tile whose face is supplied by a Wake provider.
+public let serverUIWakeTileFaceCapability = "sh.wake-tile-face@1"
+
 /// A document's style library: the saved styles a `state-tile` applies by id, decoded into the L7a ``StateStyle`` values.
 ///
 /// The wire shape is `{ "type": "state-styles@1", "styles": [{ id, name, base?, domain, actionId?, togglesDisc?, drawsErrorDisc?,
@@ -82,13 +88,31 @@ public struct ServerUIStateTileBinding: Equatable, Sendable {
     }
 }
 
-/// A tile whose look comes from a state style.
+/// A tile whose look comes from a state style or a model provider.
 extension ServerUICompositionDocument {
     /// The authored state tile.
     public struct StateTile: Equatable, Sendable {
+        /// Mutually exclusive sources of the face. The projected face has no entity-style actions.
+        public enum Binding: Equatable, Sendable {
+            case stateStyle(ServerUIStateTileBinding)
+            case bedSideFace(sourceId: String)
+            case wakeFace(sourceId: String, feedback: ProviderFeedback)
+
+            public var stateStyle: ServerUIStateTileBinding? {
+                if case .stateStyle(let style) = self { return style }
+                return nil
+            }
+        }
+
+        /// The provider's separate feedback line, not a subtitle or a body state.
+        public struct ProviderFeedback: Equatable, Sendable {
+            public let label: String
+            public let unavailableText: String
+        }
+
         public let node: Node
         public let icon: Symbol
-        public let binding: ServerUIStateTileBinding
+        public let binding: Binding
         /// The tile's own subtitle, progress and buttons (`sh.tile-parts@1`).
         public var parts = ServerUITileParts()
         /// Where a tap on the tile goes (`sh.tile-parts@1`).

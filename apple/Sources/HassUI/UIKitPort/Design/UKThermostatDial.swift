@@ -159,10 +159,11 @@ final class UKDialActionLabel: UILabel {
     }
 }
 
-/// The caption line (`72.0°F`, or a value dial's "Level 5 • 41% current"), below the numeral.
+/// The dial's supporting caption with an optional decorative symbol.
 final class UKDialCaptionView: UIStackView {
-    private let icon = UIImageView(image: UIImage(systemName: "thermometer.medium"))
+    private let icon = UIImageView()
     private let label = UILabel()
+    private var symbol: String?
 
     init() {
         super.init(frame: .zero)
@@ -170,30 +171,42 @@ final class UKDialCaptionView: UIStackView {
         alignment = .center
         spacing = 4
         icon.setContentHuggingPriority(.required, for: .horizontal)
-        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: UKFont.preferred(.footnote, bold: true))
         label.adjustsFontForContentSizeCategory = true
         label.textAlignment = .center
+        accessibilityElementsHidden = true
         addArrangedSubview(icon)
         addArrangedSubview(label)
+        updateFonts()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UKDialCaptionView, _) in
+            view.updateFonts()
+        }
     }
 
     @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
 
     func update(_ configuration: ThermostatDialConfiguration, displayed: ThermostatTargets?, surface: TileSurface) {
-        guard let caption = configuration.caption(for: displayed) else {
-            isHidden = true
-            return
-        }
-        isHidden = false
-        let ink = UKDialActionLabel.ink(surface)
+        let isValueStyle = configuration.valueStyle != nil
+        update(configuration.caption(for: displayed), symbol: isValueStyle ? nil : "thermometer.medium",
+               ink: UKDialActionLabel.ink(surface), numberOfLines: isValueStyle ? 2 : 1)
+    }
+
+    func update(_ caption: String?, symbol: String?, ink: UIColor, numberOfLines: Int) {
+        isHidden = caption == nil
         label.text = caption
         label.textColor = ink
         icon.tintColor = ink
-        label.font = UKFont.preferred(.footnote, monospacedDigit: true, bold: true)
-        // Value-style captions ("Level 5 • 41% current") run longer than a temperature; two lines keep them whole in a small dial.
-        let isValueStyle = configuration.valueStyle != nil
-        icon.isHidden = isValueStyle
-        label.numberOfLines = isValueStyle ? 2 : 1
+        if self.symbol != symbol {
+            self.symbol = symbol
+            icon.image = symbol.flatMap { UIImage(systemName: $0) }
+        }
+        icon.isHidden = icon.image == nil
+        label.numberOfLines = numberOfLines
+    }
+
+    private func updateFonts() {
+        label.font = UKFont.preferred(.footnote, monospacedDigit: true, bold: true, traits: traitCollection)
+        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(
+            font: UKFont.preferred(.footnote, bold: true, traits: traitCollection))
     }
 }
 
@@ -497,10 +510,12 @@ final class UKDialHandleView: UIView {
     let handle: ThermostatTargets.Handle
     var onDrag: (CGPoint) -> Void = { _ in }
     var onEnd: (CGPoint) -> Void = { _ in }
+    var onCancel: (() -> Void)?
     var onAdjust: (Bool) -> Void = { _ in }
     weak var coordinateSpaceView: UIView?
     private let knob = UIView()
     private let halo = UIView()
+    private var rimColor: UIColor?
     private var lastPoint = CGPoint.zero
 
     /// True while this handle is being dragged: it lifts with a larger shadow and a halo.
@@ -548,18 +563,39 @@ final class UKDialHandleView: UIView {
             UIAccessibilityCustomAction(name: ThermostatDialConfiguration.raiseActionName) { [weak self] _ in self?.onAdjust(true); return true },
             UIAccessibilityCustomAction(name: ThermostatDialConfiguration.lowerActionName) { [weak self] _ in self?.onAdjust(false); return true },
         ]
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) { (view: UKDialHandleView, _) in
+            view.paintRim(animated: false)
+        }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     func setRim(_ color: UIColor, animated: Bool) {
-        let resolved = color.resolvedColor(with: traitCollection).cgColor
-        if animated { UKMotion.fade(knob.layer, keyPath: "borderColor", to: resolved) } else { knob.layer.borderColor = resolved }
+        rimColor = color
+        paintRim(animated: animated)
+    }
+
+    private func paintRim(animated: Bool) {
+        guard let resolved = rimColor?.resolvedColor(with: traitCollection).cgColor,
+              knob.layer.borderColor != resolved else { return }
+        if animated {
+            UKMotion.fade(knob.layer, keyPath: "borderColor", to: resolved)
+        } else {
+            knob.layer.removeAnimation(forKey: "uk.fade.borderColor")
+            knob.layer.borderColor = resolved
+        }
     }
 
     func configureAccessibility(label: String, value: String) {
         accessibilityLabel = label
         accessibilityValue = value
+    }
+
+    func cancelTracking() {
+        guard let drag = gestureRecognizers?.first as? UILongPressGestureRecognizer,
+              drag.state == .began || drag.state == .changed else { return }
+        drag.isEnabled = false
+        drag.isEnabled = true
     }
 
     override func accessibilityIncrement() { onAdjust(true) }
@@ -575,7 +611,7 @@ final class UKDialHandleView: UIView {
         case .ended:
             onEnd(point)
         case .cancelled, .failed:
-            onEnd(lastPoint)
+            if let onCancel { onCancel() } else { onEnd(lastPoint) }
         default: break
         }
     }

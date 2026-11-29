@@ -337,7 +337,7 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
                     houseLayout: HouseLayoutSummary(hasDocument: document != nil, status: houseConfig.status, missing: missing),
                     account: user.map { HomeAssistantSettingsView.displayedName($0) } ?? "Loading",
                     role: user?.roleTitle, canAdminister: user?.isAdmin == true || user?.isOwner == true)
-            }, openHomeAssistantWeb: { _, page in refuse(page) })
+            }, openHomeAssistantWeb: { _, _, page in refuse(page) })
     }
 
     /// Feedback's form draws; filing is a write and is refused.

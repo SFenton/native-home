@@ -50,7 +50,7 @@ final class UKDeviceStatusPill: UIView, UKGridMeasuring {
         content.alignment = stacked ? .fill : .center
         icon.contentMode = stacked ? .left : .center
         content.spacing = stacked ? HassTokens.Spacing.s : HassTokens.Spacing.s
-        icon.image = UIImage(systemName: SymbolMap.symbol(for: item.icon), withConfiguration: UIImage.SymbolConfiguration(font: UKFont.preferred(.body)))
+        icon.image = UIImage(systemName: item.icon, withConfiguration: UIImage.SymbolConfiguration(font: UKFont.preferred(.body)))
         titleLabel.text = item.title
         valueLabel.text = item.value
         let tint = Self.color(item.tone)

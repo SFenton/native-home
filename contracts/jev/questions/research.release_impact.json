@@ -1,6 +1,6 @@
 {
   "id": "research.release_impact",
-  "version": 7,
+  "version": 8,
   "type": "noul-set",
   "mode": "shadow",
   "description": "Which parts of our surface (HA domains and services, HAKit APIs, imported frameworks) does a release note or changelog entry affect? One noul per generated entry.",
@@ -92,6 +92,7 @@
     "hakit:HAMockConnection": "the HAKit API `HAMockConnection` (the Swift client library for the Home Assistant websocket)",
     "hakit:HARequest": "the HAKit API `HARequest` (the Swift client library for the Home Assistant websocket)",
     "hakit:HARequestController": "the HAKit API `HARequestController` (the Swift client library for the Home Assistant websocket)",
+    "hakit:HAResponseCurrentUser": "the HAKit API `HAResponseCurrentUser` (the Swift client library for the Home Assistant websocket)",
     "hakit:HAResponseVoid": "the HAKit API `HAResponseVoid` (the Swift client library for the Home Assistant websocket)",
     "hakit:HATypedRequest": "the HAKit API `HATypedRequest` (the Swift client library for the Home Assistant websocket)",
     "hakit:HATypedSubscription": "the HAKit API `HATypedSubscription` (the Swift client library for the Home Assistant websocket)",

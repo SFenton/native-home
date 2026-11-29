@@ -85,6 +85,47 @@ final class ServerUIRoomDeviceSourceBranchTests {
         #expect(source.infoItem(.timer) == nil)
     }
 
+    @Test func authoredInfoProjectsLiveValuesWithoutBorrowingOtherReadings() throws {
+        let config = try DeviceLaneFixture.humidifier()
+        let store = makeStore([
+            config.powerEntityId: "off", config.humidifyingEntityId: "off",
+            config.waterLowEntityId: "on", config.tankRemovedEntityId: "on",
+            config.currentHumidityEntityId: "44.5", config.currentTemperatureEntityId: "21.5",
+            config.timerRemainingEntityId: "3601", config.mistLevelEntityId: "5",
+        ], attributes: [config.currentTemperatureEntityId: ["unit_of_measurement": .string("°C")]])
+        let caller = RecordingCaller()
+        let source = ServerUIRoomDeviceSource(descriptor: .humidifier(config), store: store, caller: caller)
+
+        func reading(_ field: String) throws -> HumidifierController.InfoItem? {
+            let atom = DeviceLaneFixture.humidifierInfo(field)
+            let publication = try ServerUICompositionPublication.decode(JSONEncoder().encode(DeviceLaneFixture.publication(atom: atom)))
+            guard case .roomDeviceControl(let control)? = publication.document.pages[0].surface.components.last else {
+                Issue.record("Expected a projected device cell")
+                throw DeviceLaneFixture.FixtureFailure()
+            }
+            return source.infoItem(try #require(control.info))
+        }
+
+        #expect(try reading("output")?.tone == .danger)
+        #expect(try reading("output")?.value == "Tank Removed")
+        #expect(try reading("mist")?.value == "Saved 5")
+        #expect(try reading("humidity")?.value == "45%")
+        #expect(try reading("temperature")?.value == "22°C")
+        #expect(try reading("timer")?.value == "1h 1m")
+
+        set(store, config.tankRemovedEntityId, "off")
+        #expect(try reading("output")?.value == "Water Low")
+        #expect(try reading("output")?.tone == .warning)
+        set(store, config.powerEntityId, "unknown")
+        set(store, config.currentTemperatureEntityId, "not a number")
+        #expect(try reading("output") == nil)
+        #expect(try reading("mist") == nil)
+        #expect(try reading("temperature") == nil)
+        #expect(try reading("humidity")?.value == "45%")
+        #expect(try reading("water")?.value == "Low")
+        #expect(caller.calls.isEmpty)
+    }
+
     // MARK: Gestures
 
     @Test func aKindFromAnotherModelIsRefused() throws {
@@ -152,6 +193,52 @@ final class ServerUIRoomDeviceSourceBranchTests {
         await #expect(throws: Failure.scheduleUnavailable) { try await source.loadSchedules() }
         #expect(throws: Failure.scheduleUnavailable) { try source.deletion(for: "any") }
         #expect(!source.schedulesLoadRequested)
+    }
+
+    @Test func authoredSchedulingUsesTheLoadedMasterWithoutGrantingActivityEdits() async throws {
+        let atom = DeviceLaneFixture.humidifierBoolean("scheduling")
+        let publication = try ServerUICompositionPublication.decode(JSONEncoder().encode(DeviceLaneFixture.publication(atom: atom)))
+        guard case .roomDeviceControl(let control)? = publication.document.pages[0].surface.components.last else {
+            Issue.record("Missing authored Scheduling control"); return
+        }
+        let config = try DeviceLaneFixture.humidifier()
+        let master = config.scheduleEnabledEntityId, vacation = config.vacationModeEntityId
+        let store = makeStore([master: "off", vacation: "off", config.powerEntityId: "off"])
+        let storage = MemoryScheduleStore([HassSchedule(id: config.scheduleId, name: "Synthetic")])
+        storage.admin = false
+        let caller = RecordingCaller()
+        let source = ServerUIRoomDeviceSource(descriptor: .humidifier(config), store: store, caller: caller,
+                                              storage: storage, scheduler: scheduler)
+        let schedules = try #require(source.schedules)
+        #expect(throws: Failure.scheduleUnavailable) { try source.perform(control.control, intent: .setOn(true)) }
+        try await source.loadSchedules()
+        #expect(throws: Failure.scheduleUnavailable) { try source.perform(control.control, intent: .setOn(true)) }
+
+        let rule = HumidifierScheduleRule.new(id: "night")
+        storage.schedules = [HassSchedule(id: config.scheduleId, name: "Synthetic", days: HumidifierSchedule.days(from: [rule]))]
+        try await source.loadSchedules()
+        #expect(!schedules.canEdit)
+        set(store, vacation, "on")
+        #expect(throws: Failure.scheduleUnavailable) { try source.perform(control.control, intent: .setOn(true)) }
+        set(store, vacation, "off")
+        set(store, master, "unavailable")
+        #expect(throws: Failure.scheduleUnavailable) { try source.perform(control.control, intent: .setOn(true)) }
+        set(store, master, "off")
+        #expect(caller.calls.isEmpty)
+
+        let expected = RecordingCaller.Call(domain: "input_boolean", service: "turn_on", data: ["entity_id": master])
+        caller.failNext = true
+        let refusedAttempt = try source.perform(control.control, intent: .setOn(true))
+        let refused = try #require(refusedAttempt)
+        await schedules.waitForCalls()
+        #expect(refused.isFailed && !schedules.enabled && caller.calls == [expected])
+
+        let acceptedAttempt = try source.perform(control.control, intent: .setOn(true))
+        let accepted = try #require(acceptedAttempt)
+        await schedules.waitForCalls()
+        #expect(accepted.isPending(master) && schedules.enabled && store.entity(master).state?.state == "off")
+        #expect(throws: Failure.busy) { try source.perform(control.control, intent: .setOn(false)) }
+        #expect(caller.calls == [expected, expected] && storage.updates.isEmpty)
     }
 
     @Test func aLoadedScheduleTogglesAndDeletesOnlyTheRuleThatTicketNamed() async throws {

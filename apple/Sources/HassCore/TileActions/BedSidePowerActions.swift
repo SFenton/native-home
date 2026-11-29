@@ -46,7 +46,7 @@ public struct BedSidePowerActions: TileActionProviding {
         return [TileActionSpec(
             id: Self.actionId, verb: on ? "Turn Off" : "Turn On", symbol: "power", isOn: on,
             phase: unavailable ? .unavailable : .ready, feedback: .optimistic, call: nil,
-            confirmation: on ? turnOffConfirmation : nil
+            confirmation: on ? turnOffConfirmation : nil, route: .bedSidePower(on: !on)
         )]
     }
 

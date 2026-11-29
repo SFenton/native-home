@@ -204,7 +204,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
                 .init(address: "Isolated gallery", connection: "No connection", version: nil,
                     houseLayout: .init(hasDocument: true, status: nil, missing: []), account: name,
                     role: configuration.administrator ? "Administrator" : "User", canAdminister: configuration.administrator)
-            }, openHomeAssistantWeb: { _, page in unavailable(page) })
+            }, openHomeAssistantWeb: { _, _, page in unavailable(page) })
     }
 }
 #endif

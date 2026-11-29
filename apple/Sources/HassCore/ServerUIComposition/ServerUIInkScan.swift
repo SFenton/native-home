@@ -21,4 +21,18 @@ enum ServerUIInkScan {
             return false
         }
     }
+
+    /// Whether `json` opts a dial ink into the system role outside any `literal`.
+    static func holdsDialSystemInk(_ json: JSONValue) -> Bool {
+        switch json {
+        case .object(let fields):
+            if fields["type"] == .string("literal") { return false }
+            if fields["type"] == .string("system-ink") { return true }
+            return fields.values.contains(where: holdsDialSystemInk)
+        case .array(let items):
+            return items.contains(where: holdsDialSystemInk)
+        default:
+            return false
+        }
+    }
 }

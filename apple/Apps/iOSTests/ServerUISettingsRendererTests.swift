@@ -15,10 +15,13 @@ final class ServerUISettingsRendererTests: XCTestCase {
 
     private func publication(kind: String = "household-toggle", item: String = "lamp", title: String = "Alpha",
                              domain: String = "household", controlTitle: String = "Demo Lamp",
-                             pageIndex: Int = 0, columns: Bool = false, systemRoute: Bool = false) throws -> ServerUICompositionPublication {
+                             subtitle: String = "",
+                             pageIndex: Int = 0, columns: Bool = false, systemRoute: Bool = false,
+                             grouped: Bool = false) throws -> ServerUICompositionPublication {
         var json = try ServerUIRendererFixture.json()
         json = try ServerUIRendererFixture.changing(json, path: "capabilities",
             to: .array((ServerUICompositionPublication.firstSliceCapabilities + ["sh.settings-controls@1"]
+                + (grouped ? ["sh.section@1", "sh.module-settings-rows@1"] : [])
                 + (columns ? ["sh.navigation-columns@1"] : [])
                 + (systemRoute ? ["sh.native-extensions@1"] : [])).sorted().map(JSONValue.string)))
         let sources = try XCTUnwrap(json["document"]?["dataSources"]?.array)
@@ -31,7 +34,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
             "layout": .object(["span": .number(1)]),
             "icon": .object(["type": .string("sf-symbol"), "name": .string("lightbulb"),
                              "rendering": .string("canonical"), "unavailable": .string("reject")]),
-            "props": .object(["sourceId": .string("settings"), "kind": .string(kind), "item": .string(item), "subtitle": .string("")]),
+            "props": .object(["sourceId": .string("settings"), "kind": .string(kind), "item": .string(item), "subtitle": .string(subtitle)]),
         ])
         let pages = try XCTUnwrap(json["document"]?["pages"]?.array)
         if systemRoute {
@@ -44,8 +47,14 @@ final class ServerUISettingsRendererTests: XCTestCase {
             ]))
         }
         let components = try XCTUnwrap(pages[pageIndex]["components"]?.array)
+        let component: JSONValue = grouped ? .object([
+            "id": "test-section", "title": "Server", "type": "section", "layout": .object(["span": .number(1)]),
+            "props": .object(["header": "Server", "footer": "", "style": "module-list", "density": "thin",
+                              "hasGlyphs": .bool(true), "spacing": .object(["type": "token", "name": "m"])]),
+            "children": .array([control]),
+        ]) : control
         json = try ServerUIRendererFixture.changing(json, path: "document/pages/\(pageIndex)/components",
-                                                   to: .array(components + [control]))
+                                                   to: .array(components + [component]))
         if columns {
             for index in pages.indices {
                 json = try ServerUIRendererFixture.changing(json, path: "document/pages/\(index)/navigation", to: .object([
@@ -126,6 +135,215 @@ final class ServerUISettingsRendererTests: XCTestCase {
                                                     backdrop: ServerUIRendererFixture.backdrop(), settingsProviders: ["private-settings": empty]))
         let stale = UKServerUIHouseholdProvider(id: "private-settings", targets: [:], isCurrentSession: { false })
         XCTAssertThrowsError(try UKServerUISettingsProviders.validate(publication.document, providers: ["private-settings": stale]))
+    }
+
+    /// The read-only Server and Account rows keep the grouped form's content inset, including when values stack at AX5.
+    func testHomeAssistantValueKeepsFormInsetsAndAccessibleValue() async throws {
+        let address = "replay.example"
+        let publication = try publication(kind: "ha-value", item: "address", domain: "profile", controlTitle: "Address", grouped: true)
+        for width in [402.0, 466.0, 834.0] {
+            for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+                let provider = UKServerUIProfileProvider(
+                    id: "private-settings", location: nil, people: [:], isCurrentSession: { true },
+                    signOut: {}, homeAssistant: { _ in }, homeAssistantSnapshot: {
+                        .init(address: address, connection: "Connected", version: nil,
+                              houseLayout: .init(hasDocument: true, status: .ready, missing: []),
+                              account: "Replay", role: "User", canAdminister: false)
+                    })
+                let renderer = try UKServerUIRenderer(
+                    publication: publication, context: UKContext(store: EntityStore()),
+                    backdrop: ServerUIRendererFixture.backdrop(), settingsProviders: ["private-settings": provider])
+                let window = HostedPage.show(renderer, size: CGSize(width: width, height: 840), inScene: false)
+                defer { window.isHidden = true }
+                window.traitOverrides.preferredContentSizeCategory = category
+                let page = try ServerUIRendererFixture.root(renderer)
+                await HostedPage.pump()
+                let row = try XCTUnwrap(HostedPage.descendants(of: page.view).compactMap { $0 as? UKRowView }
+                    .first { $0.accessibilityIdentifier == "test-control" })
+                let children = HostedPage.descendants(of: row)
+                let labels = children.compactMap { $0 as? UILabel }
+                let title = try XCTUnwrap(labels.first { $0.text == "Address" })
+                let value = try XCTUnwrap(labels.first { $0.text == address })
+                let titleFrame = title.convert(title.bounds, to: row)
+                let valueFrame = value.convert(value.bounds, to: row)
+                let context = "\(width) pt \(category.rawValue)"
+                XCTAssertEqual(titleFrame.minX, 16, accuracy: 0.5, context)
+                if category == .large {
+                    XCTAssertEqual(valueFrame.maxX, row.bounds.width - 16, accuracy: 0.5, context)
+                } else {
+                    XCTAssertEqual(valueFrame.minX, 16, accuracy: 0.5, context)
+                    XCTAssertGreaterThanOrEqual(valueFrame.minY, titleFrame.maxY, context)
+                }
+                let element = try XCTUnwrap(children.first { $0.isAccessibilityElement && $0.accessibilityLabel == "Address" })
+                XCTAssertEqual(element.accessibilityValue, address)
+                XCTAssertTrue(element.accessibilityTraits.contains(.staticText))
+            }
+        }
+    }
+
+    /// The authored description is visible and wraps inside the one actionable row, not a duplicate accessibility hint.
+    func testHomeAssistantWebLinkDrawsAndSpeaksAuthoredDescription() async throws {
+        let subtitle = "Manage language, theme, security, and notification preferences for this account."
+        let publication = try publication(kind: "ha-web", item: "profile", domain: "profile",
+                                          controlTitle: "Profile", subtitle: subtitle, grouped: true)
+        for width in [402.0, 466.0, 834.0] {
+            for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+                let provider = UKServerUIProfileProvider(
+                    id: "private-settings", location: nil, people: [:], isCurrentSession: { true },
+                    signOut: {}, homeAssistant: { _ in }, homeAssistantSnapshot: {
+                        .init(address: "replay.example", connection: "Connected", version: nil,
+                              houseLayout: .init(hasDocument: true, status: .ready, missing: []),
+                              account: "Replay", role: "User", canAdminister: false)
+                    }, openHomeAssistantWeb: { _, _, _ in })
+                let renderer = try UKServerUIRenderer(
+                    publication: publication, context: UKContext(store: EntityStore()),
+                    backdrop: ServerUIRendererFixture.backdrop(), settingsProviders: ["private-settings": provider])
+                let window = HostedPage.show(renderer, size: CGSize(width: width, height: 900), inScene: false)
+                defer { window.isHidden = true }
+                window.traitOverrides.preferredContentSizeCategory = category
+                let page = try ServerUIRendererFixture.root(renderer)
+                await HostedPage.pump()
+                let button = try XCTUnwrap(HostedPage.descendants(of: page.view).compactMap { $0 as? UKRowButton }
+                    .first { $0.accessibilityIdentifier == "test-control" })
+                let description = try XCTUnwrap(HostedPage.descendants(of: button).compactMap { $0 as? UILabel }
+                    .first { $0.text == subtitle })
+                let allocated = description.convert(description.bounds, to: button)
+                let needed = description.sizeThatFits(CGSize(width: allocated.width, height: .greatestFiniteMagnitude)).height
+                let context = "\(width) pt \(category.rawValue)"
+                XCTAssertFalse(description.isHidden, context)
+                XCTAssertGreaterThanOrEqual(allocated.height + 1, needed, context)
+                XCTAssertLessThanOrEqual(allocated.maxY, button.bounds.height + 0.5, context)
+                if category.isAccessibilityCategory {
+                    XCTAssertGreaterThan(allocated.height, description.font.lineHeight, context)
+                }
+                XCTAssertGreaterThanOrEqual(button.bounds.height, 44, context)
+                XCTAssertTrue(button.isAccessibilityElement && button.accessibilityTraits.contains(.button), context)
+                XCTAssertEqual(button.accessibilityLabel, "Profile, \(subtitle)", context)
+                XCTAssertNil(button.accessibilityHint, context)
+            }
+        }
+    }
+
+    func testHomeAssistantWebBackKeepsTheFormButCloseGuardsItsDraft() async throws {
+        var fixture = try ServerUIRendererFixture.json()
+        let link: JSONValue = .object([
+            "id": "test-web-link", "title": "Profile", "type": "settings-control", "layout": .object(["span": .number(1)]),
+            "icon": .object(["type": "sf-symbol", "name": "person.crop.circle", "rendering": "canonical", "unavailable": "reject"]),
+            "props": .object(["sourceId": "web-profile", "kind": "ha-web", "item": "profile", "subtitle": "Your account"]),
+        ])
+        let note: JSONValue = .object([
+            "id": "test-note", "title": "Description", "type": "settings-control", "layout": .object(["span": .number(1)]),
+            "icon": .object(["type": "sf-symbol", "name": "note.text", "rendering": "canonical", "unavailable": "reject"]),
+            "props": .object(["sourceId": "web-feedback", "kind": "feedback-field", "item": "description", "subtitle": ""]),
+        ])
+        let sources = try XCTUnwrap(fixture["document"]?["dataSources"]?.array)
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/dataSources", to: .array(sources + [
+            .object(["id": "web-profile", "kind": "model", "model": "settings-provider@1",
+                     "inputs": .object(["providerId": "web-profile", "domain": "profile"])]),
+            .object(["id": "web-feedback", "kind": "model", "model": "settings-provider@1",
+                     "inputs": .object(["providerId": "web-feedback", "domain": "feedback"])]),
+        ]))
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/modals/0/components", to: .array([link, note]))
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/modals/0/presentation/fullScreen", to: .bool(true))
+        let capabilities = ServerUICompositionPublication.firstSliceCapabilities
+            + ["sh.full-screen-modal@1", "sh.settings-controls@1"]
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
+        let publication = try ServerUIRendererFixture.publication(fixture)
+        let compatible = try ServerUIRendererFixture.publication(ServerUIRendererFixture.changing(
+            fixture, path: "/document/modals/0/title", to: "Settings Detail"))
+        let changed = try ServerUIRendererFixture.publication(ServerUIRendererFixture.changing(
+            fixture, path: "/document/modals/0/components/0/props/subtitle", to: "Updated account link"))
+
+        let session = AppSession(tokenStore: InMemoryTokenStore())
+        let store = EntityStore()
+        let connection = HassConnection(server: .example, tokens: TokenManager(store: InMemoryTokenStore()), store: store)
+        let context = UKContext(store: store)
+        for width in [402.0, 466.0, 834.0] {
+            let model = FeedbackFormModel(kind: .bug, services: FeedbackServices(filer: FeedbackFixtureFiler()))
+            let feedback = UKServerUIFeedbackProvider(id: "web-feedback", model: model, platform: .ios,
+                isCurrentSession: { true }) { _ in
+                FeedbackDiagnostics(app: "Test", system: "iOS", device: "Fixture", window: "Fixture",
+                                    homeAssistant: "Fixture", accessibility: "Default", locale: "en")
+            }
+            let profile = UKServerUIProfileProvider(
+                id: "web-profile", location: nil, people: [:], isCurrentSession: { true },
+                signOut: {}, homeAssistant: { _ in }, homeAssistantSnapshot: {
+                    .init(address: "replay.example", connection: "Connected", version: nil,
+                          houseLayout: .init(hasDocument: true, status: .ready, missing: []),
+                          account: "Replay", role: "User", canAdminister: false)
+                }, openHomeAssistantWeb: { destination, control, owner in
+                    let renderer = try XCTUnwrap(owner.renderer)
+                    XCTAssertTrue(try renderer.pushHomeAssistantWeb(control, from: owner) { close in
+                        UKHomeAssistantWebPageViewController(page: destination, session: session, connection: connection, close: close)
+                    })
+                })
+            let backdrop = try ServerUIRendererFixture.backdrop()
+            let renderer = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
+                settingsProviders: ["web-profile": profile, "web-feedback": feedback])
+            let window = HostedPage.show(renderer, size: CGSize(width: width, height: 900))
+            defer { window.isHidden = true }
+            let root = try ServerUIRendererFixture.root(renderer)
+            try renderer.perform(.present(modalId: publication.document.modals[0].id, arguments: .init(), ifPresented: .reject), from: root)
+            let shown = await FeatureHost.settleAsync(until: { renderer.modal?.view.window != nil && renderer.modal?.transitionCoordinator == nil })
+            XCTAssertTrue(shown)
+            let modal = try XCTUnwrap(renderer.modal)
+            let form = try XCTUnwrap(modal.topViewController as? UKServerUIPage)
+            let snapshot = renderer.navigation.snapshot
+
+            func linkButton() throws -> UKRowButton {
+                try XCTUnwrap(HostedPage.descendants(of: form.view).compactMap { $0 as? UKRowButton }
+                    .first { $0.accessibilityIdentifier == "test-web-link" })
+            }
+
+            func openWeb() async throws -> UKHomeAssistantWebPageViewController {
+                try linkButton().sendActions(for: .touchUpInside)
+                let pushed = await FeatureHost.settleAsync(until: {
+                    modal.topViewController is UKHomeAssistantWebPageViewController && modal.transitionCoordinator == nil
+                })
+                XCTAssertTrue(pushed)
+                let web = try XCTUnwrap(modal.topViewController as? UKHomeAssistantWebPageViewController)
+                XCTAssertNil(modal.presentedViewController)
+                XCTAssertTrue(modal.viewControllers.first === form)
+                XCTAssertEqual(renderer.navigation.snapshot, snapshot)
+                XCTAssertFalse(web.navigationItem.hidesBackButton)
+                XCTAssertEqual(web.navigationItem.rightBarButtonItems?.first?.accessibilityIdentifier, "haSettings.done")
+                XCTAssertNotNil(FeatureHost.barItem("haWeb.reload", on: web))
+                return web
+            }
+
+            let web = try await openWeb()
+            try renderer.apply(publication: compatible, backdrop: backdrop)
+            XCTAssertTrue(modal.topViewController === web, "Unrelated form copy must not reload the mounted WebView.")
+            try renderer.apply(publication: changed, backdrop: backdrop)
+            XCTAssertTrue(modal.topViewController === form, "An edited link must retire its old native detail.")
+            XCTAssertEqual(renderer.navigation.snapshot, snapshot)
+
+            let retainedButton = try linkButton()
+            let draft = "Keep this feedback until explicitly discarded."
+            model.descriptionText = draft
+            let draftWeb = try await openWeb()
+            XCTAssertTrue(modal.popViewController(animated: false) === draftWeb)
+            XCTAssertTrue(modal.topViewController === form)
+            XCTAssertTrue(try linkButton() === retainedButton)
+            XCTAssertEqual(renderer.navigation.snapshot, snapshot)
+            XCTAssertEqual(model.descriptionText, draft)
+
+            let closeWeb = try await openWeb()
+            let close = try XCTUnwrap(FeatureHost.barItem("haSettings.done", on: closeWeb))
+            XCTAssertTrue(FeatureHost.press(close))
+            let asked = await FeatureHost.settleAsync(until: {
+                guard let alert = FeatureHost.alert(on: renderer) else { return false }
+                return !alert.isBeingPresented && alert.transitionCoordinator == nil
+            })
+            XCTAssertTrue(asked)
+            XCTAssertEqual(model.descriptionText, draft)
+            XCTAssertTrue(FeatureHost.answer(try XCTUnwrap(FeatureHost.alert(on: renderer)), "Discard Changes", dismissing: false))
+            let closed = await FeatureHost.settleAsync(until: { renderer.modal == nil })
+            XCTAssertTrue(closed)
+            XCTAssertFalse(model.hasUnsavedInput)
+            XCTAssertTrue(renderer.navigation.snapshot.presentations.isEmpty)
+            window.isHidden = true
+        }
     }
 
     func testFeedbackFieldMeasuresRequestedWidthBeforeItsFrameCatchesUp() throws {

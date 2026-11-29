@@ -1,5 +1,6 @@
 #if os(iOS)
 import HassCore
+import HassDesign
 import UIKit
 
 // MARK: - Styled text (`sh.text-style@1`)
@@ -70,9 +71,18 @@ enum UKStyledText {
         let monospaced = look.digits == .monospaced
         let weight = look.weight.map(weight) ?? baseWeight
         if let scale = look.scale {
-            // Scaled as a label's font is (`UIFontMetrics.scaledFont`), which settles on the whole sizes the system draws.
-            let base = UIFont.systemFont(ofSize: CGFloat(scale.points), weight: weight ?? styleWeight(style, traits: traits))
-            let metrics = UIFontMetrics(forTextStyle: textStyle(scale.relativeTo))
+            let relativeStyle = textStyle(scale.relativeTo)
+            let defaultTraits = UITraitCollection(preferredContentSizeCategory: .large)
+            let resolvedWeight = weight ?? styleWeight(style, traits: traits)
+            let points = CGFloat(scale.points)
+            let base: UIFont
+            if style == relativeStyle, UIFont.preferredFont(forTextStyle: style, compatibleWith: defaultTraits).pointSize == points {
+                // Keep the text style's leading and optical metrics, not just its point size.
+                base = UKFont.preferred(style, weight: resolvedWeight, traits: defaultTraits)
+            } else {
+                base = UIFont.systemFont(ofSize: points, weight: resolvedWeight)
+            }
+            let metrics = UIFontMetrics(forTextStyle: relativeStyle)
             let font = scale.maxPoints.map { metrics.scaledFont(for: base, maximumPointSize: CGFloat($0), compatibleWith: traits) }
                 ?? metrics.scaledFont(for: base, compatibleWith: traits)
             return monospaced ? monospacingDigits(font) : font
@@ -86,6 +96,16 @@ enum UKStyledText {
             let color = ink.color(isDark: traits.userInterfaceStyle == .dark)
             return UIColor(red: CGFloat(color.rgb.red) / 255, green: CGFloat(color.rgb.green) / 255, blue: CGFloat(color.rgb.blue) / 255,
                            alpha: CGFloat(color.alpha))
+        }
+    }
+
+    /// The colour of a generic dial ink; exact document inks keep their existing representation and system ink uses the native token.
+    static func color(_ ink: ServerUIDialControl.Ink) -> UIColor {
+        switch ink {
+        case .exact(let exact):
+            color(exact)
+        case .system(.secondary):
+            UIColor(HassTokens.RGB.Ink.secondary)
         }
     }
 

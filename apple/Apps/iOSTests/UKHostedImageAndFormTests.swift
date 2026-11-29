@@ -220,6 +220,64 @@ final class UKHostedFormTests: DemoHouseTestCase {
         XCTAssertEqual(probe.sections.count, 4)
     }
 
+    func testFooterUsesReadableInkOnTheSheetGroundAtDefaultAndLargestText() throws {
+        let widths: [(String, CGFloat)] = [("iPhone", 402), ("Duo folded content", 374), ("Duo leading sheet", 425),
+                                          ("Duo portrait", 580), ("iPad form", 540)]
+        for (pose, width) in widths {
+            for style: UIUserInterfaceStyle in [.light, .dark] {
+                let scenario = "\(pose), \(style)"
+                let size = try assertReadableFooter(width: width, style: style, category: .large, scenario: scenario)
+                let ax5 = try assertReadableFooter(width: width, style: style, category: .accessibilityExtraExtraExtraLarge,
+                                                   scenario: "\(scenario), AX5")
+                XCTAssertGreaterThan(ax5, size * 1.35, scenario)
+            }
+        }
+    }
+
+    private func assertReadableFooter(width: CGFloat, style: UIUserInterfaceStyle, category: UIContentSizeCategory,
+                                      scenario: String) throws -> CGFloat {
+        let text = "These changes take effect immediately and apply to all selected items."
+        let probe = Probe()
+        probe.setSections([UKFormSection(id: "form", footer: text, footerIdentifier: "form.contrastFooter", rows: [
+            UKFormRow(id: "item", .text(placeholder: "Item", text: "") { _ in }),
+        ])])
+        probe.traitOverrides.userInterfaceStyle = style
+        probe.traitOverrides.preferredContentSizeCategory = category
+        let window = HostedPage.show(probe, size: CGSize(width: width, height: 700), inScene: false)
+        defer { window.isHidden = true }
+        let footer = try XCTUnwrap(probe.collectionView.supplementaryView(
+            forElementKind: UICollectionView.elementKindSectionFooter, at: IndexPath(item: 0, section: 0)), scenario)
+        XCTAssertEqual(footer.accessibilityIdentifier, "form.contrastFooter", scenario)
+        let label = try XCTUnwrap(HostedPage.descendants(of: footer).compactMap { $0 as? UILabel }.first { $0.text == text }, scenario)
+        let crop = label.convert(label.bounds, to: footer).integral
+        XCTAssertGreaterThan(crop.width, 0, scenario)
+        XCTAssertGreaterThan(crop.height, 0, scenario)
+        XCTAssertGreaterThanOrEqual(label.bounds.height + 1, label.sizeThatFits(
+            CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height, scenario)
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.preferredRange = .standard
+        let image = UIGraphicsImageRenderer(size: crop.size, format: format).image { renderer in
+            UKDesignSurface.systemGround.resolvedColor(with: footer.traitCollection).setFill()
+            renderer.fill(CGRect(origin: .zero, size: crop.size))
+            renderer.cgContext.translateBy(x: -crop.minX, y: -crop.minY)
+            footer.layer.render(in: renderer.cgContext)
+        }
+        let cg = try XCTUnwrap(image.cgImage, scenario)
+        let context = try XCTUnwrap(CGContext(data: nil, width: cg.width, height: cg.height, bitsPerComponent: 8,
+                                              bytesPerRow: cg.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), scenario)
+        context.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+        let pixels = try XCTUnwrap(context.data, scenario).assumingMemoryBound(to: UInt8.self)
+        let luminances = stride(from: 0, to: cg.width * cg.height * 4, by: 4).map { i in
+            ChipTint.luminance(UInt32(pixels[i]) << 16 | UInt32(pixels[i + 1]) << 8 | UInt32(pixels[i + 2]))
+        }
+        let contrast = (try XCTUnwrap(luminances.max(), scenario) + 0.05) / (try XCTUnwrap(luminances.min(), scenario) + 0.05)
+        XCTAssertGreaterThanOrEqual(contrast, 4.5, "\(scenario): rendered glyph against its ground")
+        return label.font.pointSize
+    }
+
     func testTheFormCanBeBuiltWithAContextAndShownBeforeItsRowsExist() {
         let probe = UKFormViewController(context: UKGalleryChrome.context())
         let window = HostedPage.show(probe)

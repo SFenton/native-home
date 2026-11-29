@@ -107,10 +107,14 @@ struct HassConnectionLivenessTests {
 
     // MARK: - Waiting for the socket
 
-    @Test func awaitConnectedReturnsOnceTheSocketIsReady() async throws {
-        let (connection, mock) = makeConnection()
+    @Test func awaitConnectedReturnsOnceTheSocketIsReady() async {
+        let (connection, _) = makeConnection()
         connection.connect(subscribingToStates: false)
+        // The mock has already authenticated. Deliver its state on the main actor rather than racing the
+        // notification queue against this test's timeout under coverage.
+        let ready = Task { connection.refreshStatus() }
         #expect(await connection.awaitConnected(timeout: .seconds(10)))
+        await ready.value
         if case .connected = connection.status {} else { Issue.record("Expected connected, got \(connection.status)") }
     }
 

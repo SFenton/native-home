@@ -5,10 +5,10 @@ import Testing
 
 // MARK: - Shared Studio and app corpus
 
-/// Runs the shared publication corpus (`ContractCorpus/`, copied byte for byte from the Studio) through the app compiler.
+/// Runs the Studio's shared publication fixtures through the app compiler.
 ///
-/// Every `accept/` file must decode; every `reject/` file must throw the first issue `index.json` records (code, pointer and
-/// capability); `capabilities.json` must equal the compiler's supported list. The corpus README says how to refresh the copy.
+/// The current reader checks ordinary cases and the staged capability handshake. A Studio-pending case
+/// whose capabilities the current reader supports must give the Studio's answer, except for the legacy chrome badges.
 @Suite(.timeLimit(.minutes(2)))
 @MainActor
 struct ServerUIContractCorpusTests {
@@ -24,6 +24,7 @@ struct ServerUIContractCorpusTests {
         let outcome: String
         let houseScripts: [String]?
         let issue: Issue?
+        let studioIssue: Issue?
         /// True for a case the Studio compiles that the app refuses until it ships the capability.
         let pending: Bool?
 
@@ -31,6 +32,9 @@ struct ServerUIContractCorpusTests {
     }
 
     private struct Index: Decodable { let format: Int; let cases: [Case] }
+    private struct Envelope: Decodable { let capabilities: [String] }
+
+    nonisolated static let supported = Set(ServerUICompositionPublication.supportedCapabilities)
 
     nonisolated static let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("ContractCorpus", isDirectory: true)
@@ -71,7 +75,7 @@ struct ServerUIContractCorpusTests {
     /// The refusals the Studio gives for a field of a capability the app has not ingested, written without declaring it
     /// (`capability_manifest_mismatch`), by file. A shipped app does not know the field, so it refuses earlier with its own
     /// structural issue; such a case cannot carry the pending refusal (`unsupported_capability`) because it declares no id. Each stays here
-    /// until its id is in ``ServerUIIngestedCapabilities``; from then on the exact first issue is checked like any other case.
+    /// until the current reader recognizes its id; from then on the exact first issue is checked like any other case.
     nonisolated static let undeclaredUseOfAPendingId: [String: String] = [
         "reject/component-values-capability-missing.json": "sh.component-values@1",
         "reject/component-values-key-capability-missing.json": "sh.component-values@1",
@@ -87,8 +91,21 @@ struct ServerUIContractCorpusTests {
 
     /// The cases above that are still held back.
     nonisolated static func isHeldBackUntilIngested(_ file: String) -> Bool {
-        undeclaredUseOfAPendingId[file].map { !ServerUIIngestedCapabilities.all.contains($0) } ?? false
+        undeclaredUseOfAPendingId[file].map { !supported.contains($0) } ?? false
     }
+
+    /// These witnesses use the legacy drawn badge that Native still reads without Studio's badge-node declaration.
+    private static let legacyChromeBadgeCases: Set<String> = [
+        "reject/pending-global-chrome-levels-two-levels.json",
+        "reject/pending-global-chrome-levels-shared.json",
+        "reject/pending-global-chrome-levels-and-pages.json",
+        "reject/pending-global-chrome-hides-tabs.json",
+        "reject/pending-global-chrome-hides-items.json",
+        "reject/pending-global-chrome-hides-both.json",
+        "reject/pending-global-chrome-hides-tabs-with-replace.json",
+        "reject/pending-global-chrome-tabs-visibility-always.json",
+        "reject/pending-global-chrome-tabs-visibility-root-only.json",
+    ]
 
     /// A pending id's field written without the id is still refused by the app (as an unknown field or variant), and every held-back case names a
     /// case the index lists, so a renamed file cannot slip out of the gate unnoticed.
@@ -106,28 +123,38 @@ struct ServerUIContractCorpusTests {
 
     @Test(arguments: cases)
     func fileDecodesWithTheRecordedOutcome(_ item: Case) throws {
-        // A pending case whose capability a lane has since ingested is checked by that lane's own corpus suite.
-        if item.pending == true, ServerUIIngestedCapabilities.all.contains(item.issue?.capability ?? "") { return }
         // The Studio's answer to an undeclared use of a pending id needs the id; until the app has it, `anUndeclaredUseOfAPendingIdIsStillRefused` holds the case.
         if Self.isHeldBackUntilIngested(item.file) { return }
         let bytes = try Data(contentsOf: Self.directory.appendingPathComponent(item.file))
+        let expected = try Self.expectedIssue(for: item, bytes: bytes, supported: Self.supported)
         let result: Result<ServerUICompositionPublication, any Error> = HouseConfigSource.$scoped.withValue(Self.house(for: item)) {
             Result { try ServerUICompositionPublication.decode(bytes) }
         }
-        switch item.outcome {
-        case "accept":
+        switch expected {
+        case nil:
             if case .failure(let error) = result { Issue.record("\(item.file) must decode, got \(error)") }
-        case "reject":
+        case .some(let expected):
             guard case .failure(let error) = result else {
                 Issue.record("\(item.file) must be rejected")
                 return
             }
             let thrown = try #require(error as? ServerUICompositionError, "\(item.file) threw \(error)")
-            #expect(Case.Issue(code: thrown.code.rawValue, pointer: thrown.pointer, capability: thrown.capability) == item.issue,
-                    "\(item.file) threw \(thrown)")
-        default:
-            Issue.record("\(item.file) has unknown outcome \(item.outcome)")
+            #expect(Case.Issue(code: thrown.code.rawValue, pointer: thrown.pointer, capability: thrown.capability) == expected,
+                    "\(item.file) threw \(thrown); expected \(expected)")
         }
+    }
+
+    /// Old and current readers may refuse the same fixture for different capabilities.
+    static func expectedIssue(for item: Case, bytes: Data, supported: Set<String>) throws -> Case.Issue? {
+        guard item.pending == true else { return item.issue }
+        let declared = try JSONDecoder().decode(Envelope.self, from: bytes).capabilities
+        if let missing = declared.firstIndex(where: { !supported.contains($0) }) {
+            return Case.Issue(code: "unsupported_capability", pointer: "/capabilities/\(missing)", capability: declared[missing])
+        }
+        if legacyChromeBadgeCases.contains(item.file),
+           item.studioIssue == Case.Issue(code: "capability_manifest_mismatch", pointer: "/capabilities", capability: nil),
+           !supported.contains("sh.badge-nodes@1") { return nil }
+        return item.studioIssue
     }
 
     /// Two decodes of the same bytes are the same document, member by member.

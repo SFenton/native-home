@@ -38,6 +38,19 @@ final class ServerUIDeviceGapHostedTests: XCTestCase {
 
     // MARK: Symbols
 
+    func testRoomDeviceStatusPillDrawsTheResolvedSymbol() throws {
+        let symbol = "thermometer.medium"
+        let pill = UKDeviceStatusPill(item: .init(title: "Temperature", icon: symbol, value: "72°F", tone: .neutral))
+        let glyph = try XCTUnwrap(HostedPage.descendants(of: pill).compactMap { $0 as? UIImageView }.first)
+        let configuration = UIImage.SymbolConfiguration(font: UKFont.preferred(.body))
+        XCTAssertEqual(glyph.image, try XCTUnwrap(UIImage(systemName: symbol, withConfiguration: configuration)))
+
+        let fallback = Self.fallback
+        pill.update(.init(title: "Temperature", icon: fallback, value: "Unavailable", tone: .unavailable))
+        XCTAssertEqual(glyph.image, try XCTUnwrap(UIImage(systemName: fallback, withConfiguration: configuration)))
+        XCTAssertEqual(pill.accessibilityValue, "Unavailable")
+    }
+
     func testASymbolTheOSCannotDrawDrawsTheFallbackAndTheLayoutCommits() async throws {
         UKServerUIPreflight.override = facts(draws: { $0 == Self.fallback })
         let publication = try Fixture.publication()
@@ -189,12 +202,13 @@ final class ServerUIDeviceGapHostedTests: XCTestCase {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf:
             apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/state-style-built-in-only-tile.json")))
-        let binding = "/document/pages/2/components/0/binding"
-        json = try Fixture.changing(json, path: binding + "/entityId", to: .string("lock.demo_front"))
-        json = try Fixture.changing(json, path: binding + "/builtIn", to: .string("lock"))
+        let bindingPath = "/document/pages/2/components/0/binding"
+        json = try Fixture.changing(json, path: bindingPath + "/entityId", to: .string("lock.demo_front"))
+        json = try Fixture.changing(json, path: bindingPath + "/builtIn", to: .string("lock"))
         let publication = try Fixture.publication(json)
         guard case .stateTile(let tile) = publication.document.pages[2].surface.components[0] else { return XCTFail("no state tile") }
-        let face = UKServerUIStateTileViews.face(for: tile, library: publication.document.stateStyles, capability: true,
+        let binding = try XCTUnwrap(tile.binding.stateStyle)
+        let face = UKServerUIStateTileViews.face(for: tile, binding: binding, library: publication.document.stateStyles, capability: true,
                                                  state: EntityState(entityId: "lock.demo_front", state: "locked"),
                                                  request: .init(isInFlight: false, failed: false, isUnknown: false))
         let spec = try XCTUnwrap(face.spec)

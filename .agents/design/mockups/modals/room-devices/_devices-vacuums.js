@@ -95,10 +95,11 @@
     '.dv-pickrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; color: var(--ink); font-size: var(--fs-body); flex-wrap: wrap; }',
     '.dv-pickrow .v { background: var(--fill-tertiary); border-radius: 8px; padding: 6px 12px; font-variant-numeric: tabular-nums; }',
     '.dv-menu { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-action); }',
-    '.dv-stepper { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); font-size: var(--fs-body); flex-wrap: wrap; }',
-    '.dv-stepper .lb { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 12px; } .dv-stepper .lb .v { color: var(--ink-sheet-2); font-variant-numeric: tabular-nums; }',
-    '.dv-stepper .pm { display: flex; border-radius: 9px; background: var(--fill-tertiary); overflow: hidden; } .dv-stepper .pm button { width: 47px; min-height: 44px; border: 0; background: none; color: var(--ink); display: grid; place-items: center; cursor: pointer; } .dv-stepper .pm button + button { border-left: .5px solid var(--sep); }',
+    '.dv-stepper { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); font-size: var(--fs-body); }',
+    '.dv-stepper .lb { flex: 1; min-width: 0; }',
+    '.dv-stepper .pm { display: flex; flex: none; gap: 4px; } .dv-stepper .pm button { width: 44px; height: 44px; border: 0; border-radius: 16px; background: var(--fill-tertiary); color: var(--ink); display: grid; place-items: center; cursor: pointer; }',
     '.dv-stepper .pm button[disabled] { opacity: .35; }',
+    '.ts-ax5 .dv-stepper { flex-direction: column; align-items: flex-end; } .ts-ax5 .dv-stepper .lb { flex: none; width: 100%; }',
     /* the dial */
     '.dv-dialwrap { display: flex; justify-content: center; }',
     '.dv-dial { position: relative; display: block; flex: none; } .dv-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }',
@@ -108,6 +109,11 @@
     '.dv-dial .cap { font-size: var(--fs-foot); font-weight: 700; color: var(--ink-sheet-2); font-variant-numeric: tabular-nums; line-height: 1.2; }',
     '.dv-dial.inactive svg { opacity: .45; filter: saturate(0); }',
     '.ts-ax5 .dv-dial .act, .ts-ax5 .dv-dial .cap { font-size: calc(var(--d, 300px) * .075); } .ts-ax5 .dv-dial .big { font-size: calc(var(--d, 300px) * .2); }',
+    '.dv-prominent-readout { display: grid; justify-items: center; min-width: 0; text-align: center; } .dv-dial.prominent { container-type: inline-size; }',
+    '.dv-dial.prominent .big { font-size: min(calc(76px * var(--sc)), 54cqi); }',
+    '.dv-dial-ax-lines { display: none; } .ts-ax5 .dv-dial-ax-lines { display: grid; gap: 4px; margin-top: 12px; color: var(--ink-sheet-2); }',
+    '.ts-ax5 .dv-dial.prominent .act, .ts-ax5 .dv-dial.prominent .cap { display: none; }',
+    '.dv-dial-ax-lines .act { font-size: var(--fs-sub); font-weight: 700; } .dv-dial-ax-lines .cap { font-size: var(--fs-foot); }',
     /* hero and two columns */
     '.dv-hero { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; } .dv-hero .hint { margin: 0; text-align: center; font-size: var(--fs-foot); color: var(--ink-sheet-2); }',
     '.dv-two { display: flex; align-items: flex-start; } .dv-two > div { flex: 1 1 0; min-width: 0; padding: 0 16px; }',
@@ -167,8 +173,9 @@
   };
   dv.stepper = function (label, value, o) {
     o = o || {};
-    return h('div.dv-stepper', { role: 'group', 'aria-label': label + ', ' + value }, h('div.lb', h('span', label), h('span.v', value)),
-      h('div.pm', h('button', { type: 'button', 'aria-label': 'Decrement', html: I('minus', { weight: 2.2 }), disabled: !!o.minDisabled }), h('button', { type: 'button', 'aria-label': 'Increment', html: I('plus', { weight: 2.2 }) })));
+    return h('div.dv-stepper', h('div.lb', { 'aria-hidden': 'true' }, label + ', ' + value),
+      h('div.pm', h('button', { type: 'button', 'aria-label': label + ', Decrement, ' + value, html: I('minus', { weight: 2.2 }), disabled: !!o.minDisabled }),
+        h('button', { type: 'button', 'aria-label': label + ', Increment, ' + value, html: I('plus', { weight: 2.2 }), disabled: !!o.maxDisabled })));
   };
   /** DeviceStatusPill. tone: neutral|ok|active|warning|danger|unavailable. */
   dv.statusPill = function (p) {
@@ -205,7 +212,7 @@
   /* ---------------------------------------------------------------- dial (ThermostatDial with DialValueStyle: one handle, optional trails) */
   function pt(cx, cy, r, deg) { var a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
   function arc(cx, cy, r, d0, d1) { var a = pt(cx, cy, r, d0), b = pt(cx, cy, r, d1); return 'M' + a[0].toFixed(2) + ' ' + a[1].toFixed(2) + ' A' + r + ' ' + r + ' 0 ' + (d1 - d0 > 180 ? 1 : 0) + ' 1 ' + b[0].toFixed(2) + ' ' + b[1].toFixed(2); }
-  /** o: {min,max,value,current?,tint,trails?:[{from,to,tint}],action,big,unit?,caption?,inactive?,size?,label}  tint is a css colour. */
+  /** o: {min,max,value,current?,tint,trails?:[{from,to,tint}],action,big,unit?,caption?,inactive?,size?,label,prominent?,readOnly?,pending?}  tint is a css colour. */
   dv.dial = function (o) {
     var size = o.size || 300, min = o.min, max = o.max;
     function deg(v) { return 135 + Math.min(Math.max((v - min) / (max - min), 0), 1) * 270; }
@@ -214,11 +221,17 @@
     (o.trails || []).forEach(function (t) { svg += '<path d="' + arc(cx, cy, r, deg(t.from), deg(t.to)) + '" fill="none" stroke="' + t.tint + '" stroke-width="' + lw + '" stroke-linecap="round"/>'; });
     if (o.current != null) { var d = pt(cx, cy, r, deg(o.current)); svg += '<circle cx="' + d[0] + '" cy="' + d[1] + '" r="9" fill="' + o.tint + '" stroke="#141414" stroke-width="3"/>'; }
     var k = pt(cx, cy, r, deg(o.value));
-    svg += '<circle class="hd" cx="' + k[0] + '" cy="' + k[1] + '" r="14" fill="#fff" stroke="' + o.tint + '" stroke-width="4" style="filter:drop-shadow(0 3px 5px rgba(0,0,0,.3))"/></svg>';
+    if (o.pending) svg += '<circle cx="' + k[0] + '" cy="' + k[1] + '" r="' + (3200 / size) + '" fill="#fff" stroke="' + o.tint + '" stroke-width="4" vector-effect="non-scaling-stroke"/>';
+    else if (!o.readOnly) svg += '<circle class="hd" cx="' + k[0] + '" cy="' + k[1] + '" r="14" fill="#fff" stroke="' + o.tint + '" stroke-width="4" style="filter:drop-shadow(0 3px 5px rgba(0,0,0,.3))"/>';
+    svg += '</svg>';
     var label = o.label || (o.action + ' ' + o.big + (o.unit || ''));
-    return h('div.dv-dial' + (o.inactive ? '.inactive' : ''), { role: 'slider', 'aria-label': o.action, 'aria-valuetext': label + (o.caption ? ', ' + o.caption : ''), style: { width: size + 'px', height: size + 'px', '--d': size + 'px', maxWidth: '100%' } },
+    var spoken = label + (o.caption ? ', ' + o.caption : '');
+    var ax = o.readOnly ? { role: 'img', 'aria-label': spoken } : { role: 'slider', 'aria-label': o.action, 'aria-valuetext': spoken };
+    var face = h('div.dv-dial' + (o.inactive ? '.inactive' : '') + (o.prominent ? '.prominent' : ''), Object.assign(ax, { style: { width: size + 'px', height: size + 'px', '--d': size + 'px', maxWidth: '100%' } }),
       h('div', { html: svg, style: { position: 'absolute', inset: 0 } }),
       h('div.mid', h('span.act', o.action), h('span.big', o.big, o.unit ? h('sup', o.unit) : null), o.caption ? h('span.cap', o.caption) : null));
+    return o.prominent ? h('div.dv-prominent-readout', face, h('div.dv-dial-ax-lines', { 'aria-hidden': 'true' },
+      h('span.act', o.action), o.caption ? h('span.cap', o.caption) : null)) : face;
   };
   /** Move a dial's handle and current dot to a new value along the arc: `quick` 0.2 s easeOut, none under Reduce Motion (ThermostatDial .animation(quick, value: displayed)). */
   dv.moveHandle = function (dialEl, min, max, from, to) {
@@ -233,13 +246,15 @@
     mist: function (H, size) {
       var off = !H.power, sleep = H.mode === 'Sleep', current = !off && !H.blocked ? H.currentMist : null;
       return dv.dial({ min: 0, max: 9, value: off ? 0 : H.mist, current: current, tint: WATER, action: 'Mist Level', size: size || 300, inactive: off || sleep || H.unavailable,
+        readOnly: !!H.pendingDial, pending: H.pendingDial === 'mist',
         big: H.unavailable ? 'Off' : sleep ? 'Sleep' : off ? 'Off' : String(H.mist), caption: off ? null : (current != null ? 'Level ' + current + ' • ' : '') + H.humidity + '% current',
         label: 'Humidifier mist level ' + (sleep ? 'Sleep' : off ? 'Off' : H.mist) });
     },
     target: function (v, o) {
       o = o || {};
       return dv.dial({ min: 40, max: 80, value: v, current: o.current == null ? null : o.current, tint: WATER, action: o.action || 'Target Humidity', size: o.size || 250, big: String(v), unit: '%',
-        trails: [{ from: 40, to: 50, tint: COMFORT }, { from: 60, to: 80, tint: HIGH }], caption: o.caption, label: (o.action || 'Target humidity') + ' ' + v + ' percent' });
+        trails: [{ from: 40, to: 50, tint: COMFORT }, { from: 60, to: 80, tint: HIGH }], caption: o.caption, prominent: o.prominent,
+        readOnly: o.readOnly, pending: o.pending, label: (o.action || 'Target humidity') + ' ' + v + ' percent' });
     },
     scheduledMist: function (v) { return dv.dial({ min: 1, max: 9, value: v, tint: WATER, action: 'Mist Level', size: 250, big: String(v), label: 'Scheduled mist level ' + v }); },
   };
@@ -370,12 +385,13 @@
       dv.section('Mist Output', { footnote: 'Use the dial for exact levels, or choose a quick preset.' }, seg('Mist output', presets, H.power ? pv : null, blocked || sleep))];
     if (H.mode === 'Target Humidity') {
       kids.push(dv.section('Target Humidity', [H.targetInvalid ? K().InlineAlert({ message: 'Choose a target before relying on Auto Humidity.' }) : null,
-        h('div.dv-dialwrap', dv.dials.target(H.target, { current: blocked ? null : H.humidity, caption: H.humidity + '% current' })),
+        h('div.dv-dialwrap', dv.dials.target(H.target, { current: blocked ? null : H.humidity, caption: H.humidity + '% current', prominent: true,
+          readOnly: !!H.pendingDial, pending: H.pendingDial === 'target' })),
         H.target > 60 ? K().InlineAlert({ message: 'Targets above 60% can encourage condensation and mold.' }) : h('p.dv-foot', '40–50% is the recommended comfort range for most homes.')]));
     }
     kids.push(dv.section('Warm Mist', seg('Warm mist', ['Off', 'Low', 'Medium', 'High'], ['Off', 'Low', 'Medium', 'High'][H.warm], blocked || sleep)));
     if (H.power) {
-      kids.push(dv.section('Device Timer', { footnote: 'This one-shot timer turns the humidifier off. Recurring activities live in Schedules.' }, [dv.stepper('Turn Off In', minutes(H.timer)),
+      kids.push(dv.section('Device Timer', { footnote: 'This one-shot timer turns the humidifier off. Recurring activities live in Schedules.' }, [dv.stepper('Turn Off In', minutes(H.timer), { minDisabled: H.timer <= 0, maxDisabled: H.timer >= 720 }),
         H.remaining > 0 ? dv.bordered('Cancel Timer · ' + minutes(Math.max(1, Math.ceil(H.remaining / 60))) + ' Remaining', { block: true, danger: true, symbol: 'xmark' }) : null]));
       kids.push(dv.section('Display', dv.switchRow('Display', { symbol: 'display', on: H.display, disabled: blocked || sleep })));
     }

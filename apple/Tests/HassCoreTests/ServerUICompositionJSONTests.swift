@@ -27,6 +27,11 @@ import Testing
         #expect(throws: ServerUICompositionError(.duplicateKey, "/a")) { try parse(#"{"a":1,"a":2}"#) }
     }
 
+    @Test func diagnosticEscapesPointerCharactersEvenWithCombiningMarks() {
+        let json = #"{"items":[{"/\u0301~\u0301":0,"\/\u0301\u007e\u0301":1}]}"#
+        #expect(throws: ServerUICompositionError(.duplicateKey, "/items/0/~1\u{301}~0\u{301}")) { try parse(json) }
+    }
+
     // MARK: Strings
 
     @Test func plainEscapedAndNonASCIIStringsDecodeToTheSameValues() throws {
@@ -53,5 +58,16 @@ import Testing
     @Test func canonicalFormIsKeyOrderedAndStable() {
         let value: JSONValue = .object(["b": .number(1), "a": .array([.string("x"), .null, .bool(true)]), "c": .number(0.5)])
         #expect(ServerUICompositionJSON.canonical(value) == #"{"a":["x",null,true],"b":1,"c":0.5}"#)
+    }
+
+    @Test func canonicalStringsPreserveExactUTF8Bytes() {
+        let value: JSONValue = .object([
+            "\r": .string("plain é e\u{301} /"),
+            "😀": .string("quote\" slash/ backslash\\"),
+            "\u{E000}": .string("\u{0}\u{1}\u{8}\u{9}\n\u{B}\u{C}\u{D}\u{1F}")
+        ])
+        let expected = Data(#"{"\r":"plain é é /","😀":"quote\" slash/ backslash\\","":"\u0000\u0001\b\t\n\u000b\f\r\u001f"}"#.utf8)
+
+        #expect(Data(ServerUICompositionJSON.canonical(value).utf8) == expected)
     }
 }

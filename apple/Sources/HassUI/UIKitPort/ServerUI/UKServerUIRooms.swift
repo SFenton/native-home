@@ -24,7 +24,7 @@ extension UKServerUIBindings {
 
     func roomHasPendingCommand(_ component: D.Component) -> Bool {
         if component.ownActions.contains(where: {
-            if case .domain(let action) = $0 { return powers[action.sourceId]?.hasPendingIntent == true }
+            if case .domain(let action) = $0 { return hasPendingDomainIntent(action.sourceId) }
             return false
         }) { return true }
         switch component {
@@ -198,6 +198,13 @@ final class UKServerUIRoomNavigationGrid: UKRoomsGrid {
     func bind(_ definition: ServerUICompositionDocument.RoomNavigationGrid, entry: UKServerUINode, page: UKServerUIPage) {
         guard let renderer = page.renderer,
               case .roomNavigation(_, let configuration) = renderer.bindings.definitions[definition.sourceId] else { return }
+        var metrics = self.configuration
+        metrics.maxColumns = definition.maxColumns
+        metrics.spacing = CGFloat(definition.spacing.points)
+        metrics.equalRowHeights = definition.equalRowHeights
+        metrics.fill = definition.shortRow == .share ? .share : .none
+        self.configuration = metrics
+        avoidsHinge = definition.fold == .page && !page.isSheet && !page.context.isPane
         accessibilityLabel = definition.node.title
         var environment = UKTileEnvironment(context: page.context)
         environment.layout = .anchoredBottom

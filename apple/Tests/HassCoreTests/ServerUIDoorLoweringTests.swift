@@ -53,7 +53,7 @@ struct ServerUIDoorLoweringTests {
             #expect(spec?.verb == verb, "\(state)")
             if state != "opening" && state != "closing" { #expect(resolution.glyph == glyph, "\(state)") }
         }
-        #expect(tile.binding.entityId == id && tile.binding.styleId == style.id)
+        #expect(tile.binding.stateStyle?.entityId == id && tile.binding.stateStyle?.styleId == style.id)
         #expect(style.request?.pendingWords["open_cover"] == "Sending Open..." && style.request?.pendingWords["close_cover"] == "Sending Close...")
         #expect(style.request?.errorWords == "Error")
         #expect(style.request?.pendingStates == StateStyle.garageDoor.request?.pendingStates, "the optimistic travel states are the built-in's")

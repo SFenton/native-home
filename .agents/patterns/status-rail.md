@@ -53,7 +53,9 @@ change-announcement policy and optional navigation destination. The source owns
 loading, empty, unavailable and privacy-redacted values; missing inactive members
 must not produce an all-clear summary. There is no house-config lookup in this path.
 
-`status-rail` contains only status chips and reuses `UKChipRailView`. Keyed updates
+`status-rail` contains status or room chips and reuses `UKChipRailView`. In Studio,
+add a Status rail, then add a Status chip inside it and choose a Home Status model.
+The chip's source, appearances and optional navigation remain editable. Keyed updates
 retain the rail and its scroller; only a changed child identity/order calls
 `setChips`. Typography / Supporting Dynamic Type: "Make sure your layout adapts to
 all font sizes" remains the rule; the existing AX-size wrap and native chip

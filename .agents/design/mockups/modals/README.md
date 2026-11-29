@@ -10,7 +10,7 @@
 | [Bed alarm editor (pushed)](bedroom/bed-alarm-editor/bed-alarm-editor.html) | `bed-alarm-editor` | shipped | iphone, duo, ipad | from `bed-side-sheet`; opens `schedule-delete-dialog` |
 | [Bed side sheet (Temperature, Special Modes, Alarms, Status)](bedroom/bed-side-sheet/bed-side-sheet.html) | `bed-side-sheet` | shipped | iphone, duo, ipad | from `room-master-bedroom`, `wake-light-sheet`; opens `bed-alarm-day-page`, `bed-alarm-editor`, `bed-temperature-scope-sheet`, `bed-power-off-dialog` |
 | [Delete alarm or activity? (confirmation dialogs)](bedroom/schedule-delete-dialog/schedule-delete-dialog.html) | `schedule-delete-dialog` | shipped | iphone, duo, ipad | from `wake-light-editor`, `bed-alarm-editor`, `humidifier-activity-editor` |
-| [Tonight or All Nights? (scope sheet)](bedroom/bed-temperature-scope-sheet/bed-temperature-scope-sheet.html) | `bed-temperature-scope-sheet` | shipped | iphone, duo, ipad | from `bed-side-sheet` |
+| [Tonight or All Nights?](bedroom/bed-temperature-scope-sheet/bed-temperature-scope-sheet.html) | `bed-temperature-scope-sheet` | shipped | iphone, duo, ipad | from `bed-side-sheet` |
 | [Turn off bed side? (confirmation dialog)](bedroom/bed-power-off-dialog/bed-power-off-dialog.html) | `bed-power-off-dialog` | shipped | iphone, duo, ipad | from `bed-side-sheet` |
 | [Wake alarm editor (pushed)](bedroom/wake-light-editor/wake-light-editor.html) | `wake-light-editor` | shipped | iphone, duo, ipad | from `wake-light-sheet`; opens `schedule-delete-dialog` |
 | [Wake light sheet (Wake Alarms, Defaults)](bedroom/wake-light-sheet/wake-light-sheet.html) | `wake-light-sheet` | shipped | iphone, duo, ipad | from `room-master-bedroom`; opens `wake-light-editor`, `bed-side-sheet` |

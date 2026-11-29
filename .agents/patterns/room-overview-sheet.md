@@ -34,15 +34,35 @@ Home (`HomeScreen` chip sheets), Security (`SecurityPage` Contact Sensors chip),
 Schema-2 `room-overview-tile` binds a `home-status@1` room projection to the
 canonical glass tile, with authored appearance/navigation and optional contact
 subtitle suppression. Loading, redaction and unavailable copy remain visible
-even when the ordinary contact subtitle is suppressed. Projection membership is
+even when the ordinary contact subtitle is suppressed. Room and sensor tiles
+without a power control wrap long readings rather than claiming extra grid
+tracks; the track minimum still scales with Dynamic Type (HIG Layout and
+Typography). A tile that pushes a room detail remains navigable
+when its reading is unavailable; this does not enable unavailable device
+commands. Projection membership is
 injected, never reconstructed with `RoomOverview.groups` or room ranking.
+When a contact room has known open sensors and some unavailable members,
+its default accessibility value names the missing sensors (e.g. "1 Window
+Open, 1 sensor unavailable") without changing visible copy. Authored
+unavailable words retain their existing copy.
 `format: item` requires one member and reuses canonical contact, occupancy,
 temperature and vent copy. Contact members may supply explicit door/window
-kind and physical count. Climate status chips use the existing helper/gradient;
-AQI overview cards tint their glyph/rim, not their background. Temperature
-detail tiles keep their dark family face.
-`format: detail` uses the canonical occupied-sensor count rather than the
-overview's room occupancy label.
+kind and physical count. Climate status chips use the existing helper/gradient.
+Climate room and detail text prefer the normalized helper, then the range of
+finite temperature readings (including unitless readings), then the total
+member count. A room with no readings still opens its sensors and vents; its
+default spoken value also names how many members are unavailable.
+Read-only AQI room cards with the standard face tint their glyph/rim, not their
+background. With one live metric, keep `Unknown` distinct from `Unavailable`;
+with neither live, show the single unavailable label. Temperature detail
+tiles keep their dark family face.
+Occupancy groups live rooms as Occupied, Clear, then Unavailable, omitting
+empty groups. The navigation subtitle counts confirmed occupied rooms; it
+says All Clear only when every room is known idle. Missing readings with no
+confirmed occupancy are Unavailable, not Clear. `format: detail` counts
+occupied sensors, not rooms. In screenshot-redacted Debug builds, one Rooms
+group replaces the live groups and the Home chip, navigation subtitle, room
+and detail readings are Hidden.
 `home-light@1` plus `light-group-tile` adapts `UKLightGroupTileView` and
 `LightControl`, retaining explicit on/off, dimming, optimism, rollback and native
 failure feedback. A rejected call after the optimistic timeout still shows the
@@ -54,11 +74,12 @@ must match the room status source's target and exact membership. It uses
 optimistic path updates the overview, group slider and member lights together;
 real call lifetime still pins the source after the overlay expires.
 
-The full domain fixture includes overview and member/detail recipes. Live
-active/inactive keyed collections and live sheet navigation subtitles still
-require Shell integration. Full overview recipes remain uncertified until
-those interfaces and device evidence are integrated. Their modal/local
-push uses the existing sheet contract, preserving HIG Sheets / Anatomy:
+The full domain fixture includes overview and member/detail recipes. A modal
+root can bind its navigation subtitle to the live summary's `stateText` with
+`sh.sheet-subtitle@1`; the pushed detail binds its first body text to the room's
+`stateText`. Keyed groups update in the mounted sheet. Their modal/local
+push uses the existing sheet contract,
+preserving HIG Sheets / Anatomy:
 "Previous step or parent view; not for dismissing" for Back.
 `UKServerUIBindings.homeOverviewSubtitle(_:sourceIds:)` is the narrow navigation
 subtitle seam: it validates compatible room sources and uses the injected-group

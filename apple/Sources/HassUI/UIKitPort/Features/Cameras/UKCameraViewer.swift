@@ -386,7 +386,7 @@ final class UKCameraControlButton: UIControl {
         var tint: UIColor
         var pulses: Bool
         var accessibilityLabel: String
-        var accessibilityValue: String
+        var accessibilityValue: String?
         var isToggle: Bool
         var identifier: String
         var isEnabled = true
@@ -453,7 +453,11 @@ final class UKCameraControlButton: UIControl {
         label.text = model.title
         isEnabled = model.isEnabled
         accessibilityLabel = model.accessibilityLabel
-        accessibilityValue = model.accessibilityValue
+        if let value = model.accessibilityValue, !value.isEmpty {
+            accessibilityValue = value
+        } else {
+            accessibilityValue = nil
+        }
         accessibilityIdentifier = model.identifier
         accessibilityUserInputLabels = [model.accessibilityLabel, model.title]
         accessibilityTraits = model.isToggle ? [.button, .toggleButton] : [.button]

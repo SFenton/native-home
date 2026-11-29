@@ -49,6 +49,7 @@ public final class HassConnection {
     // MARK: - Private
 
     @ObservationIgnored let connection: HAConnection
+    @ObservationIgnored var commandSleeper: @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     @ObservationIgnored private let snapshotCache: EntitySnapshotCache
     @ObservationIgnored private var statesSubscription: HACancellable?
     // Read in `deinit`, which is nonisolated; only the main actor writes it.
@@ -68,6 +69,7 @@ public final class HassConnection {
     @ObservationIgnored private let deltaQueue = DispatchQueue(label: "com.sfenton.home.entity-delta", qos: .userInitiated)
     /// The app wants the socket open (between ``connect(subscribingToStates:)`` and ``disconnect()``).
     @ObservationIgnored var wantsConnection = false
+    @ObservationIgnored private var refreshRejected = false
     @ObservationIgnored private var routeTask: Task<Void, Never>?
     /// Waits for the user to stop scrolling before moving a working public socket to the home address.
     @ObservationIgnored private var switchTask: Task<Void, Never>?
@@ -101,24 +103,24 @@ public final class HassConnection {
     public convenience init(server: HassServer, tokens: TokenManager, store: EntityStore, snapshotCache: EntitySnapshotCache = .init(),
                             route: LocalServerRoute? = nil, reachability: (any NetworkReachability)? = nil) {
         let socketURL = SocketURLRecord()
+        let authentication = SocketAuthentication()
         let configuration = HAConnectionConfiguration(
             connectionInfo: { HassConnection.connectionInfo(server: server, route: route, recordingIn: socketURL) },
             fetchAuthToken: { completion in
                 nonisolated(unsafe) let completion = completion
-                Task {
-                    do {
-                        completion(.success(try await tokens.validAccessToken()))
-                    } catch {
-                        completion(.failure(error))
-                    }
+                Task { @MainActor in
+                    await authentication.fetchToken(from: tokens, completion: completion)
                 }
             }
         )
+        let socket = HAKit.connection(configuration: configuration, connectAutomatically: false)
         self.init(
             server: server, store: store, snapshotCache: snapshotCache,
-            connection: HAKit.connection(configuration: configuration, connectAutomatically: false),
+            connection: socket,
             route: route, reachability: reachability, socketURL: socketURL
         )
+        authentication.socket = socket
+        authentication.owner = self
     }
 
     /// Creates a connection over a given HAKit connection (tests pass `HAMockConnection`).
@@ -198,6 +200,7 @@ public final class HassConnection {
     /// - Parameter subscribingToStates: Also subscribe to every entity's state. A notification extension that only
     ///   sends a command (a camera's stream) passes false, so it stays inside its memory limit.
     public func connect(subscribingToStates: Bool = true) {
+        guard !refreshRejected else { return }
         wantsConnection = true
         if !isOffline {
             if case .disconnected(reason: .disconnected) = connection.state {
@@ -550,6 +553,7 @@ public final class HassConnection {
     }
 
     func refreshStatus() {
+        guard !refreshRejected else { return }
         let next: Status
         var failed = false
         switch connection.state {
@@ -568,6 +572,18 @@ public final class HassConnection {
         }
         guard status != next else { return }
         defer { if failed { feed { $0.socketFailed() } } }
+        updateStatus(next)
+    }
+
+    fileprivate func rejectRefresh() {
+        guard wantsConnection else { return }
+        refreshRejected = true
+        wantsConnection = false
+        updateStatus(.rejected)
+    }
+
+    private func updateStatus(_ next: Status) {
+        guard status != next else { return }
         let previous = status
         status = next
         PushTrace.shared.record("connection: \(previous) -> \(next)")
@@ -583,6 +599,36 @@ public final class HassConnection {
             // The full set follows: what it changes is a reapply, not something that happened on screen.
             store.noteReapply()
             NotificationCenter.default.post(name: Self.didBecomeReadyNotification, object: self)
+        }
+    }
+}
+
+// MARK: - SocketAuthentication
+
+/// Resolves HAKit's auth callback on the main actor, without keeping the owning connection alive during a refresh.
+@MainActor
+private final class SocketAuthentication {
+    weak var socket: (any HAConnection)?
+    weak var owner: HassConnection?
+
+    func fetchToken(from tokens: TokenManager, completion: (Result<String, Error>) -> Void) async {
+        let result: Result<String, Error>
+        if owner?.wantsConnection == true {
+            do { result = .success(try await tokens.validAccessToken()) }
+            catch { result = .failure(error) }
+        } else {
+            result = .failure(CancellationError())
+        }
+        guard let owner, owner.wantsConnection else {
+            completion(.failure(CancellationError()))
+            socket?.disconnect()
+            return
+        }
+        completion(result)
+        if case let .failure(error) = result, (error as? TokenManager.SignedOut) == .refreshRejected {
+            // HAKit first schedules a retry for the callback's failure; stop it before publishing rejection.
+            socket?.disconnect()
+            owner.rejectRefresh()
         }
     }
 }

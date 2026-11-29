@@ -153,6 +153,10 @@ extension ServerUICompositionShape {
         object(["loadingText": title, "errorText": title])
     }()
 
+    static let appFaceFields: [String: Shape] = [
+        "key": label, "artwork": .choice(["none", "provider"]), "whiteBackground": .bool, "activeText": title
+    ]
+
     static let remoteKey: Shape = {
         object([
             "position": .number(0, 8, integer: true),
@@ -195,8 +199,7 @@ extension ServerUICompositionShape {
             "keyboard": atom("keyboard", [
                 "label": label, "placeholder": label, "sendLabel": label, "cancelLabel": label, "errorText": title
             ]),
-            "app": atom("app", ["key": label, "icon": symbol, "artwork": .choice(["none", "provider"]),
-                                 "whiteBackground": .bool, "activeText": title]),
+            "app": atom("app", appFaceFields.merging(["icon": symbol]) { _, icon in icon }),
             "device": atom("device", stateFields.merging([
                 "presentation": .optional(.choice(["row", "tile"])),
                 "family": .optional(.choice(["media", "power"])),

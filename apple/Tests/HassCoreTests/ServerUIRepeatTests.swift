@@ -30,6 +30,15 @@ struct ServerUIRepeatTests {
         #expect(Self.paging.pageSize(isRegular: false, textStep: 9) == 4, "a step with no factor keeps the count")
     }
 
+    @Test func windowClassRoundsWhereOrdinaryRepeatStillFloors() {
+        let factors = [1.0, 0.8, 0.5, 0.34]
+        let sized = ServerUIRepeat.Paging(compact: 6, regular: 9, scaleByTextSize: factors, minimum: 2, sizing: .windowClass)
+        let ordinary = ServerUIRepeat.Paging(compact: 6, regular: 9, scaleByTextSize: factors, minimum: 2)
+        #expect(factors.indices.map { sized.pageSize(isRegular: false, textStep: $0) } == [6, 5, 3, 2])
+        #expect(factors.indices.map { sized.pageSize(isRegular: true, textStep: $0) } == [9, 7, 5, 3])
+        #expect(factors.indices.map { ordinary.pageSize(isRegular: true, textStep: $0) } == [9, 7, 4, 3])
+    }
+
     @Test func theTextStepFollowsTheScaleThresholds() {
         #expect(ServerUIRepeat.textStep(scale: 1) == 0)
         #expect(ServerUIRepeat.textStep(scale: 1.1) == 1)

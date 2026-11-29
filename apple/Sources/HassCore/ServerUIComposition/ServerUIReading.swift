@@ -68,6 +68,8 @@ public protocol ServerUIReading {
     func viewerPersonState() -> ServerUIReadResult
     /// The new value of the control that sent the action being resolved; `nil` outside an action.
     var controlValue: JSONValue? { get }
+    /// The values of a dial control's stoppers, keyed by authored id; empty outside a dial action.
+    var controlValues: [String: JSONValue] { get }
     /// The clock the `clock` and `date` operands and the relative date styles use; `nil` makes them unavailable.
     var clock: ServerUIClock? { get }
     /// The clock `now-second` reads (`sh.countdown@1`): the wall time to the second. The app publishes it once a second, and only from the first read until one
@@ -94,6 +96,7 @@ public extension ServerUIReading {
     func readRaw(sourceId: String) -> ServerUIReadResult { .unavailable }
     func readChanged(sourceId: String) -> ServerUIReadResult { .unavailable }
     var controlValue: JSONValue? { nil }
+    var controlValues: [String: JSONValue] { [:] }
     var clock: ServerUIClock? { nil }
     var secondClock: ServerUIClock? { clock }
     var item: JSONValue? { nil }

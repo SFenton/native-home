@@ -61,9 +61,11 @@ public enum ServerUIHomeStatus {
         if c.entityIds.isEmpty { return value("empty", c.labels.empty) }
         let entities = c.entityIds.map(read)
         let missing = entities.count { $0?.isUnavailable ?? true }
-        let hasSecondaryAir = c.projection == .airQuality && c.secondaryEntityId.flatMap(read)?.isUnavailable == false
-        let hasClimateRange = c.projection == .climate && c.rangeEntityId.flatMap(read)?.isUnavailable == false
-        guard missing < entities.count || hasSecondaryAir || hasClimateRange else {
+        let secondaryAir = c.projection == .airQuality ? c.secondaryEntityId.flatMap(read) : nil
+        let hasSecondaryAir = secondaryAir?.isUnavailable == false
+        let climateGroup = c.projection == .climate && (c.format == .room || c.format == .detail)
+        let hasClimateRange = c.projection == .climate && !climateGroup && c.rangeEntityId.flatMap(read)?.isUnavailable == false
+        guard missing < entities.count || hasSecondaryAir || hasClimateRange || climateGroup else {
             return value("unavailable", unavailableWord, unavailable: true)
         }
         // A partial sensor set cannot vouch for a closed/unoccupied/off house.
@@ -128,20 +130,25 @@ public enum ServerUIHomeStatus {
                     return value("unavailable", unavailableWord, unavailable: true)
                 }
                 text = state
-            } else if let range = c.rangeEntityId.flatMap({ safeRead($0)?.state }).flatMap(RoomOverview.normalizedRange) {
-                text = range
             } else {
-                let sensors = c.entityIds.compactMap(safeRead).filter { $0.attributes["unit_of_measurement"]?.string != nil && Double($0.state)?.isFinite == true }
-                guard !sensors.isEmpty else { return value("unavailable", unavailableWord, unavailable: true) }
-                text = RoomOverview.climateSubtitle(group, read: safeRead)
+                text = RoomOverview.climateSubtitle(group, read: read)
             }
         case .airQuality:
             active = false
-            let aqi = c.entityIds.first.flatMap(safeRead), pm25 = c.secondaryEntityId.flatMap(safeRead)
-            text = c.format == .summary ? RoomOverview.airQualityChipSummary(aqi: aqi, pm25: pm25)
-                : RoomFormat.airSummary(aqi: aqi, pm25: pm25)
+            let aqi = entities.first ?? nil
+            if c.format == .summary {
+                text = RoomOverview.airQualityChipSummary(aqi: aqi?.isUnavailable == false ? aqi : nil,
+                                                         pm25: hasSecondaryAir ? secondaryAir : nil)
+            } else {
+                text = RoomFormat.airSummary(aqi: aqi, pm25: secondaryAir)
+            }
         }
-        let spoken = missing > 0 && c.projection != .airQuality ? "\(text), \(missing) \(unavailableWord)" : text
+        let spoken: String
+        if missing > 0 && c.format == .room && (c.projection == .contacts || climateGroup) && unavailableWord == "Unavailable" {
+            spoken = RoomOverview.addingUnavailableSensorCount(missing, to: text)
+        } else {
+            spoken = missing > 0 && c.projection != .airQuality ? "\(text), \(missing) \(unavailableWord)" : text
+        }
         return value(state, text, active: active, spoken: spoken)
     }
 }

@@ -16,9 +16,12 @@ public enum ServerUIIngestedCapabilities {
     public static let grammar: [String] = [
         "sh.conditions@1", "sh.app-state@1", "sh.home-status-counts@1", "sh.list-read@1", "sh.raw-state@1",
         "sh.bound-options-read@1", "sh.tile-disc-rules@1", "sh.grid-min-columns@1", "sh.bound-row-parts@1", "sh.check-face@1",
+        "sh.room-device-expressions@1",
     ]
-    /// Components: tab bar, badges, list and tile parts (lane L2).
-    public static let components: [String] = ["sh.component-ref@1"]
+    /// Components: component references and authored form and collection presentation.
+    public static let components: [String] = [
+        "sh.collection-list-appearance@1", "sh.component-ref@1", "sh.form-presentation@1"
+    ]
     /// Layout: tab blocks, fallbacks and status counts (lane L3).
     public static let layout: [String] = [
         "sh.tab-blocks@1", "sh.tab-bar@1", "sh.tab-fallback@1", "sh.overlay@1", "sh.tile-parts@1", "sh.tile-look@1", "sh.badges@1"
@@ -45,16 +48,22 @@ public enum ServerUIIngestedCapabilities {
     /// A state style rule's icon colour (`glyphTint`), drawn where a tile's own `glyphTint` draws.
     public static let styleGlyphTint: [String] = ["sh.state-style-glyph-tint@1"]
 
-    /// A picture's orientation and corner buttons, and a sheet's grouped root reveal.
-    public static let surface: [String] = ["sh.surface-orientation@1", "sh.surface-controls@1", "sh.sheet-reveal@1"]
+    /// A picture's flip and corner buttons, and a sheet's Weather ground, forecast mode lifetime, subtitle and grouped reveal.
+    public static let surface: [String] = [
+        "sh.surface-orientation@1", "sh.surface-controls@1", "sh.surface-ground@1", "sh.weather-mode-scope@1",
+        "sh.sheet-subtitle@1", "sh.sheet-reveal@1"
+    ]
 
     /// The style parts (lane `ni-wgstyle`): a text's font, ink, lines, alignment and ticker with the `rgba` colour, the `stack` and `shape` nodes, the
     /// `symbol` node, and a symbol and a hint on the options of a segmented choice.
-    public static let styleParts: [String] = ["sh.text-style@1", "sh.stack@1", "sh.symbol-part@1", "sh.choice-icons@1"]
+    public static let styleParts: [String] = [
+        "sh.text-style@1", "sh.stack@1", "sh.symbol-part@1", "sh.choice-icons@1",
+        "sh.stack-background-action@1", "sh.text-ticker-wrap@1"
+    ]
 
     /// The repeat and the flow extras (lane `ni-wgflow`): a flow that gives records and the `repeat` node that draws one cell for each, with `item` and
     /// `index`; the steps `min`, `max`, `running-sum` and `annotate`, the date styles `hour` and `weekday`, and the `progress` operation of a `date` operand.
-    public static let flowRepeat: [String] = ["sh.repeat@1", "sh.flow-extras@1"]
+    public static let flowRepeat: [String] = ["sh.repeat@1", "sh.flow-extras@1", "sh.repeat-paging-options@1", "sh.repeat-presentation@1"]
 
     /// The `average` step of a Data Flow (lane `native-flow-average`): the mean of the finite numbers an operand gives over a list, `null` when there is none.
     public static let flowAverage: [String] = ["sh.flow-average@1"]
@@ -72,6 +81,46 @@ public enum ServerUIIngestedCapabilities {
     /// The circular gauge and the arc with a marker (lane `ne-dial-arc`): ticks, letters, a flag and a pointer on a sweep with text in the middle, and
     /// a curve with a horizon and a marker; the weather panel's compass, barometer and sun arc draw through them.
     public static let gaugeParts: [String] = ["sh.dial@1", "sh.arc-track@1"]
+
+    /// The authored control, provider-owned bed target, and opt-in formatting, system ink and typed command extensions.
+    public static let dialControl: [String] = [
+        "sh.dial-caption-context@1", "sh.dial-control@1", "sh.dial-system-ink@1",
+        "sh.dial-temperature-command@1", "sh.dial-bed-side-target@1", "sh.dial-humidifier-number@1"
+    ]
+
+    /// The canonical Climate faces carried by generic, model-bound nodes.
+    public static let climatePresentation = ["sh.bound-climate-toggle@1", "sh.bound-climate-menus@1", "sh.inline-alert-climate-away@1"]
+    /// The canonical room face carried by an authored State Tile.
+    public static let roomTileFace = ["sh.room-tile-face@1"]
+    /// The canonical light level and Power face carried by an authored State Tile.
+    public static let lightTileFace = ["sh.light-tile-face@1"]
+    /// The canonical status overview face carried by an authored State Tile.
+    public static let overviewTileFace = ["sh.overview-tile-face@1"]
+    /// The existing camera preview face carried by an authored State Tile.
+    public static let cameraTileFace = ["sh.camera-tile-face@1"]
+    /// A Tile Grid populated by a typed navigation collection.
+    public static let navigationItemsGrid = ["sh.grid-navigation-items@1"]
+    /// A Video with an optional provider-owned control strip.
+    public static let videoCameraSource = ["sh.video-camera-source@1"]
+    public static let weatherCurrentReads = ["sh.weather-current-reads@1"]
+    public static let weatherForecastReads = ["sh.weather-forecast-reads@1"]
+    /// Generic reads of the frozen briefing and its ordered sentence records.
+    public static let weatherBriefingReads = ["sh.weather-briefing-reads@1"]
+    /// Generic repeats over the existing hourly forecast (`home-weather@1`).
+    public static let weatherProjections = ["sh.weather-hourly-records@1", "sh.weather-summary-reads@1"]
+    /// The existing remote app face carried by a typed Action Tile projection.
+    public static let appLaunchTile = ["sh.app-launch-tile@1"]
+    /// Closed humidifier booleans carried by `bound-control`; Scheduling requires a newer reader.
+    public static let boundHumidifierBoolean: [String] = ["sh.bound-humidifier-boolean@1", "sh.bound-humidifier-scheduling@1"]
+
+    /// The typed choice projection is negotiated independently of the boolean controls.
+    public static let boundHumidifierChoice = ["sh.bound-humidifier-choice@1"]
+
+    /// The provider-owned Humidifier Timer carried by a bound Stepper.
+    public static let boundHumidifierTimer = ["sh.bound-humidifier-timer@1"]
+
+    /// The existing passive fault face carried by an Inline Alert.
+    public static let humidifierFaultAlert = ["sh.inline-alert-humidifier-fault@1"]
 
     /// The edge-logic operands (lane `ne-operands`): when an entity's state last changed (`last-changed`), the seconds between two moments and the clock to the
     /// second (`seconds-between`, `now-second`), a duration drawn as `30m`, `05:00`, `4:30` or `3 days`, and a number truncated toward zero.
@@ -93,5 +142,5 @@ public enum ServerUIIngestedCapabilities {
     public static let pageChrome: [String] = ["sh.page-chrome-hide@1", "sh.tabs-visibility@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + styleGlyphTint + surface + styleParts + tileContract + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + edgeOperands + counting + sheetLevels + foldSides + pageChrome }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + styleGlyphTint + surface + styleParts + tileContract + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + lightTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + boundHumidifierBoolean + boundHumidifierChoice + boundHumidifierTimer + humidifierFaultAlert + edgeOperands + counting + sheetLevels + foldSides + pageChrome }
 }

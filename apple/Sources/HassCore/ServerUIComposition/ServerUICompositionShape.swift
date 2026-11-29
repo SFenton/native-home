@@ -12,7 +12,7 @@ enum ServerUICompositionShape {
         case text(Int, blank: Bool)
         case pattern(String, Int)
         case dictionary(Shape, Shape, Int)
-        case identifier, hash, bool, nullableID
+        case identifier, hash, bool, trueOnly, nullableID
         /// A number between the bounds, or `null` (`sh.chart@1` literal points: a value not known).
         case nullableNumber(Double, Double)
         case number(Double, Double, integer: Bool)
@@ -31,8 +31,27 @@ enum ServerUICompositionShape {
         /// `cases`, which is a limit of its own. This is how the Studio reports a rule inside a union of plain and ruled forms.
         case collapsed(Shape)
         case component
+        case actionTile(power: Shape, appLaunch: Shape)
+        case stateTile(ordinary: Shape, wake: Shape, room: Shape, light: Shape, overview: Shape, camera: Shape)
+        case statusPill(ordinary: Shape, humidifierInfo: Shape)
+        case inlineAlert(humidifier: Shape, climateAway: Shape)
+        case dialControl(ordinary: Shape, bedSideTarget: Shape, humidifierMist: Shape, humidifierTarget: Shape)
+        case boundControl(
+            ordinary: Shape,
+            climateToggle: Shape,
+            climateMenus: Shape,
+            humidifierChoice: Shape,
+            humidifierTimer: Shape,
+            humidifierPowerSwitch: Shape,
+            humidifierPowerCapsule: Shape,
+            humidifierDisplaySwitch: Shape,
+            humidifierDisplayCapsule: Shape,
+            humidifierSchedulingSwitch: Shape,
+            humidifierSchedulingCapsule: Shape
+        )
+        case stateTileBinding
         /// An authored operand, predicate or `call-service` action, checked by ``ServerUIExpressionParser``.
-        case operand, predicate, callService
+        case operand, dialOperand, predicate, callService, dialCallService
         /// The text `all`, or a list of one to `maximum` identifiers (`sh.tab-blocks@1`).
         case allOrIdentifiers(Int)
         /// An operand or a condition inside a Data Flow, where `item` and `param` may stand (`sh.pipeline@1`); the flow compiler types them.
@@ -223,19 +242,26 @@ enum ServerUICompositionShape {
     static let body: Shape = { body(page: false) }()
     /// A page's column carries the `foldSides` switch (`sh.fold-sides@1`); a sheet's and a level's does not.
     static let pageBody: Shape = { body(page: true) }()
-    private static func body(page: Bool) -> Shape {
+    /// Only a sheet root can replace its host ground with a scene (`sh.surface-ground@1`).
+    static let modalBody: Shape = { body(page: false, modal: true) }()
+    private static func body(page: Bool, modal: Bool = false) -> Shape {
         var fields: [String: Shape] = [
             "type": fixed("column"), "padding": insets, "spacing": space, "maxWidth": width,
-            "scroll": fixed("content-fit@1"), "chrome": fixed("canonical-page@1"), "ground": fixed("host")
+            "scroll": fixed("content-fit@1"), "chrome": fixed("canonical-page@1"), "ground": .collapsed(fixed("host"))
         ]
         if page { fields["foldSides"] = .optional(.choice(["auto"])) }
+        if modal {
+            fields["ground"] = .either(text: fixed("host"), object: .variant("type", [
+                "scene": object(["type": fixed("scene"), "preset": fixed("weather-atmosphere@1"), "sourceId": id])
+            ]))
+        }
         return object(fields)
     }
     /// A surface's shape: a page by default, a modal with `modal`, a level of a sheet with `level` (no route style, no presentation, no page-only fields).
     static func surface(modal: Bool = false, level: Bool = false) -> Shape {
         var fields: [String: Shape] = [
             "id": id, "title": title, "icon": symbol, "parameters": arguments,
-            "layout": modal || level ? body : pageBody, "toolbar": toolbar, "components": array(.component, 100),
+            "layout": modal ? modalBody : level ? body : pageBody, "toolbar": toolbar, "components": array(.component, 100),
             "titleSourceId": .optional(id)
         ]
         if modal {
@@ -256,6 +282,8 @@ enum ServerUICompositionShape {
                 "type": fixed("sheet"), "width": .choice(["form", "page"]),
                 "adaptive": .optional(.bool), "fullScreen": .optional(.bool),
                 "reveal": .optional(.choice(["grouped"])),
+                "weatherModeScope": .optional(.choice(["presentation"])),
+                "subtitle": .optional(textValue(.text(240, blank: true))),
                 "height": .variant("type", [
                     "full": object(["type": fixed("full")]),
                     "fitted": object([
@@ -627,7 +655,13 @@ enum ServerUICompositionShape {
             "alarm-panel": node("alarm-panel", ["props": alarmPanelProps]),
             "door-tile": node("door-tile", ["props": doorTileProps]),
             "climate-control": node("climate-control", ["props": climateProps, "action": .optional(homeNavigationAction)]),
+            "dial-control": .dialControl(
+                ordinary: dialControlNode(base, title: "dial-control"),
+                bedSideTarget: dialBedSideTargetNode(base),
+                humidifierMist: dialHumidifierNumberNode(base, command: "mist"),
+                humidifierTarget: dialHumidifierNumberNode(base, command: "target-humidity")),
             "room-device-control": roomDeviceControl,
+            "inline-alert": .inlineAlert(humidifier: humidifierFaultAlert, climateAway: climateAwayAlertNode(base)),
             "humidifier-schedule-field": .unsupported("sh.humidifier-schedule-editor@1"),
             "humidifier-schedule-activities": .unsupported("sh.collections@1"),
             "remote-control": node("remote-control", [
@@ -646,12 +680,16 @@ enum ServerUICompositionShape {
             "camera-viewer": node("camera-viewer", [
                 "props": object(["sourceId": id, "controls": array(cameraControl, 3, minimum: 1)])
             ]),
+            "video": node("video", [
+                "binding": object(["sourceId": id, "projection": fixed("camera-live@1")]),
+                "props": object(["controls": .optional(array(cameraControl, 3, minimum: 1))])
+            ]),
             "text": node("text", [
                 "props": object([
                     "value": textValue(.text(16_384, blank: true)),
                     "style": .choice(ServerUICompositionDocument.TextStyle.allCases.map(\.rawValue)),
                     "unavailableText": .text(16_384, blank: false)
-                ].merging(textLookFields) { _, rhs in rhs })
+                ].merging(textLookFields(adaptiveTicker: true)) { _, rhs in rhs })
             ]),
             "account-header": node("account-header", [
                 "binding": object(["sourceId": id, "projection": fixed("profile-account@1")]),
@@ -677,6 +715,7 @@ enum ServerUICompositionShape {
                 "action": action
             ]),
             "tile-grid": node("tile-grid", [
+                "binding": .optional(object(["sourceId": id, "projection": fixed("navigation-items@1")])),
                 "props": object([
                     "minimum": .choice(["tile@1", "tile-dynamic-type@1", "section-wide@1"]), "maxColumns": .number(1, 4, integer: true),
                     "spacing": space, "equalRowHeights": .bool, "shortRow": .choice(["share", "leading"]),
@@ -688,12 +727,14 @@ enum ServerUICompositionShape {
                 "props": object(["message": textValue(.text(2_000, blank: true)), "tone": .choice(["neutral", "success"]),
                                  "unavailableText": label])
             ]),
-            "status-pill": node("status-pill", [
-                "icon": symbol, "props": object([
-                    "value": textValue(.text(2_000, blank: true)), "detail": textValue(.text(2_000, blank: true)),
-                    "tone": toneSlot, "unavailableText": label
-                ])
-            ]),
+            "status-pill": .statusPill(
+                ordinary: node("status-pill", [
+                    "icon": symbol, "props": object([
+                        "value": textValue(.text(2_000, blank: true)), "detail": textValue(.text(2_000, blank: true)),
+                        "tone": toneSlot, "unavailableText": label
+                    ])
+                ]),
+                humidifierInfo: node("status-pill", humidifierInfoPillFields)),
             "paged-row": node("paged-row", [
                 "props": object(["perPage": .number(1, 8, integer: true), "pageLabel": label, "showsIndicator": .bool]),
                 "children": array(.component, 100)
@@ -720,17 +761,53 @@ enum ServerUICompositionShape {
             "notification-permission-banner": node("notification-permission-banner", [
                 "props": object(["message": .text(2_000, blank: false), "enableLabel": label, "dismissLabel": label])
             ]),
-            "state-tile": node("state-tile", ["icon": symbol, "props": tileParts, "binding": stateTileBinding,
+            "state-tile": .stateTile(
+                ordinary: node("state-tile", ["icon": symbol, "props": tileParts, "binding": .stateTileBinding,
                                               "enabledWhen": .optional(enabledWhen)].merging(stateTileFields)),
-            "action-tile": node("action-tile", [
-                "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("power-tile@1")]),
-                "props": object([
-                    "family": .choice(["neutral", "lights", "occupancy"]), "bodyActionId": fixed("power"),
-                    "actionOrder": .array(fixed("power"), 1, 1), "stateText": fixed("provider"), "feedback": fixed("policy"),
-                    "powerLabels": .optional(object(["on": title, "off": title]))
+                wake: node("state-tile", [
+                    "icon": symbol, "binding": wakeFaceBinding, "action": navigationAction,
+                    "props": object(["providerFeedback": object(["label": title, "unavailableText": title])])
                 ]),
-                "action": domainAction
-            ]),
+                room: node("state-tile", [
+                    "icon": symbol, "badge": .optional(badge),
+                    "binding": object(["sourceId": id, "projection": fixed("room-state@1")]),
+                    "props": object(["roomFace": roomCardProps])
+                ]),
+                light: node("state-tile", [
+                    "badge": .optional(badge),
+                    "binding": object(["sourceId": id, "projection": fixed("light-level@1")]),
+                    "props": object(["swipe": .optional(tileSwipe), "words": .optional(stateWords)])
+                ]),
+                overview: node("state-tile", [
+                    "badge": .optional(badge),
+                    "binding": object(["sourceId": id, "projection": fixed("status-overview@1")]),
+                    "props": object([
+                        "overviewFace": object(statusProps.filter { $0.key != "sourceId" }.merging([
+                            "hidesContactSubtitle": .bool, "powerSourceId": .optional(id),
+                            "action": .optional(ruledHomeNavigationAction)
+                        ])),
+                        "words": .optional(stateWords)
+                    ])
+                ]),
+                camera: node("state-tile", [
+                    "binding": object(["sourceId": id, "projection": fixed("camera-preview@1")]),
+                    "props": object(["openHint": title]),
+                    "action": object(["type": fixed("present"), "modalId": id, "arguments": object([:]), "ifPresented": fixed("reject")])
+                ])),
+            "action-tile": .actionTile(
+                power: node("action-tile", [
+                    "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("power-tile@1")]),
+                    "props": object([
+                        "family": .choice(["neutral", "lights", "occupancy"]), "bodyActionId": fixed("power"),
+                        "actionOrder": .array(fixed("power"), 1, 1), "stateText": fixed("provider"), "feedback": fixed("policy"),
+                        "powerLabels": .optional(object(["on": title, "off": title]))
+                    ]),
+                    "action": domainAction
+                ]),
+                appLaunch: node("action-tile", [
+                    "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("app-launch@1")]),
+                    "props": object(["appFace": object(appFaceFields)]), "feedback": remoteFeedback
+                ])),
             "room-card": node("room-card", [
                 "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("room-state@1")]),
                 "props": roomCardProps
@@ -801,28 +878,43 @@ enum ServerUICompositionShape {
     static func validID(_ value: String) -> Bool {
         !ServerUICompositionJSON.reserved.contains(value) && matches(value, "^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
     }
+
+    private typealias Visit = (value: JSONValue, shape: Shape, pointer: String)
+
     private static func walk(_ value: JSONValue, shape: Shape, pointer: String,
                              issues: inout [Issue], unsupported: inout [Issue]) {
+        // A component layer traverses several shape layers. Keep that traversal off the thread stack.
+        var pending: [Visit] = [(value, shape, pointer)]
+        while let (value, shape, pointer) = pending.popLast() {
+            check(value, shape: shape, pointer: pointer, pending: &pending, issues: &issues, unsupported: &unsupported)
+        }
+    }
+
+    private static func check(_ value: JSONValue, shape: Shape, pointer: String, pending: inout [Visit],
+                              issues: inout [Issue], unsupported: inout [Issue]) {
         func issue(_ code: Issue.Code, _ at: String? = nil) { issues.append(Issue(code, at ?? pointer)) }
+        func visit(_ value: JSONValue, _ shape: Shape, at path: String? = nil) {
+            pending.append((value, shape, path ?? pointer))
+        }
         switch shape {
         case .object(let fields):
             guard case .object(let object) = value else { issue(.invalidValue); return }
             for key in object.keys where fields[key] == nil { issue(.unknownField, ServerUICompositionJSON.pointer(pointer, key)) }
-            for (key, field) in fields {
+            for (key, field) in fields.reversed() {
                 let path = ServerUICompositionJSON.pointer(pointer, key)
                 guard let child = object[key] else {
                     if case .optional = field {} else { issue(.missingRequired, path) }
                     continue
                 }
-                walk(child, shape: field, pointer: path, issues: &issues, unsupported: &unsupported)
+                visit(child, field, at: path)
             }
         case .optional(let field):
-            walk(value, shape: field, pointer: pointer, issues: &issues, unsupported: &unsupported)
+            visit(value, field)
         case .array(let item, let minimum, let maximum):
             guard case .array(let array) = value else { issue(.invalidValue); return }
             if array.count < minimum || array.count > maximum { issue(.limitExceeded) }
-            for (index, child) in array.enumerated() {
-                walk(child, shape: item, pointer: "\(pointer)/\(index)", issues: &issues, unsupported: &unsupported)
+            for index in array.indices.reversed() {
+                visit(array[index], item, at: "\(pointer)/\(index)")
             }
         case .text(let maximum, let blank):
             guard case .string(let text) = value else { issue(.invalidValue); return }
@@ -835,21 +927,23 @@ enum ServerUICompositionShape {
         case .dictionary(let keyShape, let childShape, let maximum):
             guard case .object(let values) = value else { issue(.invalidValue); return }
             if values.count > maximum { issue(.limitExceeded) }
-            for (key, child) in values {
+            for (key, child) in values.reversed() {
                 let path = ServerUICompositionJSON.pointer(pointer, key)
-                walk(.string(key), shape: keyShape, pointer: path, issues: &issues, unsupported: &unsupported)
-                walk(child, shape: childShape, pointer: path, issues: &issues, unsupported: &unsupported)
+                visit(child, childShape, at: path)
+                visit(.string(key), keyShape, at: path)
             }
         case .identifier:
             guard case .string(let text) = value, validID(text) else { issue(.invalidValue); return }
         case .nullableID:
-            if value != .null { walk(value, shape: .identifier, pointer: pointer, issues: &issues, unsupported: &unsupported) }
+            if value != .null { visit(value, .identifier) }
         case .nullableNumber(let minimum, let maximum):
-            if value != .null { walk(value, shape: .number(minimum, maximum, integer: false), pointer: pointer, issues: &issues, unsupported: &unsupported) }
+            if value != .null { visit(value, .number(minimum, maximum, integer: false)) }
         case .hash:
             guard case .string(let text) = value, matches(text, "^[0-9a-f]{64}$") else { issue(.invalidValue); return }
         case .bool:
             guard case .bool = value else { issue(.invalidValue); return }
+        case .trueOnly:
+            if value != .bool(true) { issue(.invalidValue) }
         case .number(let minimum, let maximum, let integer):
             guard case .number(let number) = value, number.isFinite else { issue(.invalidValue); return }
             if integer, number.rounded() != number { issue(.invalidValue) }
@@ -868,7 +962,7 @@ enum ServerUICompositionShape {
             } else if case .unsupportedNode(let capability) = variant {
                 unsupported.append(Issue(.unsupportedCapability, pointer, capability: capability))
             } else {
-                walk(value, shape: variant, pointer: pointer, issues: &issues, unsupported: &unsupported)
+                visit(value, variant)
             }
         case .closedVariant(let key, let variants):
             guard case .object(let object) = value else { issue(.invalidValue); return }
@@ -876,7 +970,7 @@ enum ServerUICompositionShape {
             guard let tag = object[key] else { issue(.missingRequired, path); return }
             guard case .string(let text) = tag else { issue(.invalidValue, path); return }
             guard let variant = variants[text] else { issue(.unknownVariant); return }
-            walk(value, shape: variant, pointer: pointer, issues: &issues, unsupported: &unsupported)
+            visit(value, variant)
         case .emptyObject(let capability, let maximum):
             guard case .object(let object) = value else { issue(.invalidValue); return }
             if object.count > maximum { issue(.limitExceeded) }
@@ -895,14 +989,134 @@ enum ServerUICompositionShape {
             } else { issue(.unknownVariant) }
         case .either(let text, let object):
             if case .string = value {
-                walk(value, shape: text, pointer: pointer, issues: &issues, unsupported: &unsupported)
+                visit(value, text)
             } else {
-                walk(value, shape: object, pointer: pointer, issues: &issues, unsupported: &unsupported)
+                visit(value, object)
             }
         case .component:
-            walk(value, shape: component, pointer: pointer, issues: &issues, unsupported: &unsupported)
+            visit(value, component)
+        case .actionTile(let power, let appLaunch):
+            let projection = value["binding"]?["projection"]?.string
+            let isApp = projection == "app-launch@1" || (projection == nil && value["props"]?["appFace"] != nil)
+            visit(value, isApp ? appLaunch : power)
+        case .stateTile(let ordinary, let wake, let room, let light, let overview, let camera):
+            let projection = value["binding"]?["projection"]?.string
+            let tile = if projection == "wake-tile-face@1" { wake }
+                else if projection == "room-state@1" { room }
+                else if projection == "light-level@1" { light }
+                else if projection == "status-overview@1" { overview }
+                else if projection == "camera-preview@1" { camera }
+                else { ordinary }
+            visit(value, tile)
+        case .statusPill(let ordinary, let humidifierInfo):
+            let props = value["props"]
+            let projected = value["binding"] != nil || props?["labels"] != nil || props?["faultFeedback"] != nil
+            visit(value, projected ? humidifierInfo : ordinary)
+        case .inlineAlert(let humidifier, let climateAway):
+            let projection = value["binding"]?["projection"]
+            let isClimate = projection == .string("climate-away@1")
+                || (projection != .string("humidifier-fault@1") && value["props"]?["notice"] != nil)
+            visit(value, isClimate ? climateAway : humidifier)
+        case .dialControl(let ordinary, let bedSideTarget, let humidifierMist, let humidifierTarget):
+            guard let binding = value["binding"] else {
+                visit(value, ordinary)
+                return
+            }
+            let bindingPath = ServerUICompositionJSON.pointer(pointer, "binding")
+            guard case .object = binding else { issue(.invalidValue, bindingPath); return }
+            let projectionPath = ServerUICompositionJSON.pointer(bindingPath, "projection")
+            guard let projection = binding["projection"] else { issue(.missingRequired, projectionPath); return }
+            guard case .string(let projection) = projection else { issue(.invalidValue, projectionPath); return }
+            let dial: Shape
+            switch projection {
+            case "bed-side-target@1":
+                dial = bedSideTarget
+            case "humidifier-number@1":
+                let commandPath = ServerUICompositionJSON.pointer(bindingPath, "command")
+                guard let command = binding["command"] else { issue(.missingRequired, commandPath); return }
+                guard case .string(let command) = command else { issue(.invalidValue, commandPath); return }
+                switch command {
+                case "mist": dial = humidifierMist
+                case "target-humidity": dial = humidifierTarget
+                default: issue(.unknownVariant, commandPath); return
+                }
+            default:
+                issue(.unknownVariant, projectionPath); return
+            }
+            visit(value, dial)
+        case .boundControl(
+            let ordinary,
+            let climateToggle,
+            let climateMenus,
+            let humidifierChoice,
+            let humidifierTimer,
+            let humidifierPowerSwitch,
+            let humidifierPowerCapsule,
+            let humidifierDisplaySwitch,
+            let humidifierDisplayCapsule,
+            let humidifierSchedulingSwitch,
+            let humidifierSchedulingCapsule
+        ):
+            guard let binding = value["binding"] else {
+                let props = value["props"]
+                let projectedClimate = props?["kind"] == .string("toggle")
+                    && (props?["loadingText"] != nil || props?["errorText"] != nil)
+                let projectedMenus = props?["menus"] != nil
+                let projectedChoice = props?["kind"] == .string("choice")
+                    && (props?["labels"] != nil || props?["faultFeedback"] != nil)
+                let projectedTimer = props?["kind"] == .string("stepper")
+                    && (props?["labels"] != nil || props?["faultFeedback"] != nil)
+                let shape = projectedClimate ? climateToggle : projectedMenus ? climateMenus
+                    : projectedChoice ? humidifierChoice : projectedTimer ? humidifierTimer : ordinary
+                visit(value, shape)
+                return
+            }
+            let bindingPath = ServerUICompositionJSON.pointer(pointer, "binding")
+            guard case .object = binding else { issue(.invalidValue, bindingPath); return }
+            let projectionPath = ServerUICompositionJSON.pointer(bindingPath, "projection")
+            guard let projection = binding["projection"] else { issue(.missingRequired, projectionPath); return }
+            guard case .string(let projection) = projection else { issue(.invalidValue, projectionPath); return }
+            if projection == "climate-toggle@1" {
+                visit(value, climateToggle)
+                return
+            }
+            if projection == "climate-menus@1" {
+                visit(value, climateMenus)
+                return
+            }
+            if projection == "humidifier-choice@1" {
+                visit(value, humidifierChoice)
+                return
+            }
+            if projection == "humidifier-timer@1" {
+                visit(value, humidifierTimer)
+                return
+            }
+            guard projection == "humidifier-boolean@1" else {
+                issue(.unknownVariant, projectionPath)
+                return
+            }
+            let commandPath = ServerUICompositionJSON.pointer(bindingPath, "command")
+            guard let command = binding["command"] else { issue(.missingRequired, commandPath); return }
+            guard case .string(let command) = command else { issue(.invalidValue, commandPath); return }
+            let capsule = value["props"]?["presentation"]?["type"] == .string("capsule")
+            let projected: Shape
+            switch command {
+            case "power": projected = capsule ? humidifierPowerCapsule : humidifierPowerSwitch
+            case "display": projected = capsule ? humidifierDisplayCapsule : humidifierDisplaySwitch
+            case "scheduling": projected = capsule ? humidifierSchedulingCapsule : humidifierSchedulingSwitch
+            default: issue(.unknownVariant, commandPath); return
+            }
+            visit(value, projected)
+        case .stateTileBinding:
+            let binding = value["projection"] != nil || value["sourceId"] != nil ? bedSideFaceBinding : stateStyleBinding
+            visit(value, binding)
         case .operand:
             var parser = ServerUIExpressionParser(allowControl: true, scope: .lenient)
+            _ = parser.operand(value, at: pointer)
+            issues += parser.issues
+        case .dialOperand:
+            var parser = ServerUIExpressionParser(scope: .lenient)
             _ = parser.operand(value, at: pointer)
             issues += parser.issues
         case .predicate:
@@ -911,6 +1125,10 @@ enum ServerUICompositionShape {
             issues += parser.issues
         case .callService:
             var parser = ServerUIExpressionParser(allowControl: true, scope: .lenient)
+            _ = parser.callService(value, at: pointer)
+            issues += parser.issues
+        case .dialCallService:
+            var parser = ServerUIExpressionParser(allowControl: true, evaluationOnly: true, scope: .lenient)
             _ = parser.callService(value, at: pointer)
             issues += parser.issues
         case .flowOperand:
@@ -925,7 +1143,7 @@ enum ServerUICompositionShape {
             issues += ServerUIFlowShape.issues(in: value, at: pointer)
         case .allOrIdentifiers(let maximum):
             if value == .string("all") { return }
-            walk(value, shape: .array(.identifier, 1, maximum), pointer: pointer, issues: &issues, unsupported: &unsupported)
+            visit(value, .array(.identifier, 1, maximum))
         }
     }
 }
@@ -978,7 +1196,7 @@ extension ServerUICompositionShape {
             ]), 32)
         ])
     }()
-    static let stateTileBinding: Shape = {
+    private static let stateStyleBinding: Shape = {
         object([
             "entityId": entityId, "styleId": .optional(id), "builtIn": .optional(.choice(StateStyle.builtIn.map(\.id))),
             "overrides": .optional(array(object([
@@ -988,4 +1206,6 @@ extension ServerUICompositionShape {
             ]), 32))
         ])
     }()
+    private static let bedSideFaceBinding = object(["sourceId": id, "projection": fixed("tile-face@1")])
+    private static let wakeFaceBinding = object(["sourceId": id, "projection": fixed("wake-tile-face@1")])
 }

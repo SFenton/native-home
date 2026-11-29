@@ -27,19 +27,22 @@ extension ServerUICompositionShape {
     // MARK: Text
 
     /// The fields a text carries beyond its value and style (`sh.text-style@1`), each optional.
-    static let textLookFields: [String: Shape] = [
-        "font": .optional(object([
-            "weight": .optional(.choice(ServerUITextLook.Weight.allCases.map(\.rawValue))),
-            "digits": .optional(.choice(ServerUITextLook.Digits.allCases.map(\.rawValue))),
-            "scale": .optional(object([
-                "points": .number(8, 160, integer: false), "relativeTo": .choice(ServerUITextSize.allCases.map(\.rawValue)),
-                "maxPoints": .optional(.number(8, 240, integer: false))
-            ]))
-        ])),
-        "ink": .optional(inkSlot), "lines": .optional(.number(0, 12, integer: true)),
-        "align": .optional(.choice(ServerUITextLook.Align.allCases.map(\.rawValue))),
-        "overflow": .optional(.choice(ServerUITextLook.Overflow.allCases.map(\.rawValue)))
-    ]
+    static func textLookFields(adaptiveTicker: Bool = false) -> [String: Shape] {
+        let overflow = ServerUITextLook.Overflow.allCases.filter { adaptiveTicker || $0 != .tickerWrap }
+        return [
+            "font": .optional(object([
+                "weight": .optional(.choice(ServerUITextLook.Weight.allCases.map(\.rawValue))),
+                "digits": .optional(.choice(ServerUITextLook.Digits.allCases.map(\.rawValue))),
+                "scale": .optional(object([
+                    "points": .number(8, 160, integer: false), "relativeTo": .choice(ServerUITextSize.allCases.map(\.rawValue)),
+                    "maxPoints": .optional(.number(8, 240, integer: false))
+                ]))
+            ])),
+            "ink": .optional(inkSlot), "lines": .optional(.number(0, 12, integer: true)),
+            "align": .optional(.choice(ServerUITextLook.Align.allCases.map(\.rawValue))),
+            "overflow": .optional(.choice(overflow.map(\.rawValue)))
+        ]
+    }
 
     // MARK: Choice options
 
@@ -59,6 +62,7 @@ extension ServerUICompositionShape {
         "axis": .choice(ServerUIStack.Axis.allCases.map(\.rawValue)), "spacing": space, "padding": .optional(insets),
         "align": .optional(alignment), "distribution": .optional(.choice(ServerUIStack.Distribution.allCases.map(\.rawValue))),
         "groups": .optional(array(stackGroup, 16)),
+        "actionScope": .optional(.choice(ServerUIStack.ActionScope.allCases.map(\.rawValue))),
         "collapse": .optional(object([
             "to": fixed("vertical"), "when": array(.choice(ServerUIStack.Trigger.allCases.map(\.rawValue)), 2, minimum: 1),
             "fits": .optional(array(id, 16)), "spacing": .optional(space), "groups": .optional(array(stackGroup, 16))

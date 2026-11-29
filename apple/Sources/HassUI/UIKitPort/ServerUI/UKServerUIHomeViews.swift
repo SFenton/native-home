@@ -65,12 +65,14 @@ final class UKServerUIWeatherPanel: UIView, UKGridMeasuring {
     typealias D = ServerUICompositionDocument
     private(set) var definition: D.WeatherPanel
     private var source: UKServerUIWeatherSource?
+    private let forecastOwner = UUID()
     private let bag = UKObservationBag()
     private let column = UKColumnView(spacing: HassTokens.Spacing.m)
     private let notice = UILabel.uk(.subheadline, ink: UKWeatherInk.onDarkSecondary)
     private let child: UIView
     private let fitting: UIView & UKGridMeasuring
     private var action: (() -> Void)?
+    private var modeSelection: UKServerUIWeatherModeSelection?
     private struct Snapshot: Equatable {
         let definition: D.WeatherPanel
         let current: WeatherCurrent
@@ -120,22 +122,25 @@ final class UKServerUIWeatherPanel: UIView, UKGridMeasuring {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func bind(_ definition: D.WeatherPanel, source: UKServerUIWeatherSource, action: (() -> Void)?) {
+    func bind(_ definition: D.WeatherPanel, source: UKServerUIWeatherSource,
+              modeSelection: UKServerUIWeatherModeSelection, action: (() -> Void)?) {
         if self.source !== source {
-            self.source?.setVisible(self, false)
+            self.source?.setVisible(forecastOwner, false)
             self.source = source
             last = nil
-            source.setVisible(self, window != nil)
+            source.setVisible(forecastOwner, window != nil)
         }
         self.definition = definition
+        self.modeSelection = modeSelection
         self.action = action
+        (child as? UKWeatherHourlyPanel)?.onModeChange = { [weak modeSelection] in modeSelection?.mode = $0 }
         bag.removeAll()
         bag.observe { [weak self] in self?.reload() }
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        source?.setVisible(self, window != nil)
+        source?.setVisible(forecastOwner, window != nil)
         (child as? UKWeatherCardContentView)?.setSectionOnScreen(window != nil)
     }
 
@@ -149,7 +154,7 @@ final class UKServerUIWeatherPanel: UIView, UKGridMeasuring {
         if daily.error != nil { daily.error = definition.labels.error }
         let initial = WeatherHourlyMode(rawValue: definition.initialMode.rawValue) ?? .condition
         let modes = definition.modes.compactMap { WeatherHourlyMode(rawValue: $0.rawValue) }
-        let selected = source.selectedMode.flatMap { modes.contains($0) ? $0 : nil } ?? initial
+        let selected = modeSelection?.mode.flatMap { modes.contains($0) ? $0 : nil } ?? initial
         let briefing = source.briefing, airQuality = source.airQuality
         let snapshot = Snapshot(definition: definition, current: current, sun: sun, hourly: hourly, daily: daily,
                                 briefing: briefing, airQuality: airQuality, selected: selected,
@@ -168,7 +173,6 @@ final class UKServerUIWeatherPanel: UIView, UKGridMeasuring {
         } else if let panel = child as? UKWeatherHourlyPanel {
             panel.configure(title: definition.node.title, modes: modes, compactHours: definition.compactHours,
                             regularHours: definition.regularHours, loading: definition.labels.loading, empty: definition.labels.empty)
-            panel.onModeChange = { [weak source] in source?.selectedMode = $0 }
             panel.update(feed: hourly, current: current, mode: selected)
         } else if let panel = child as? UKWeatherDailyPanel {
             panel.titleText = definition.node.title
@@ -190,13 +194,13 @@ final class UKServerUIWeatherPanel: UIView, UKGridMeasuring {
         let childShowsLoading = panel == .summary || panel == .hourly || panel == .daily
         let childShowsError = panel == .hourly || panel == .daily && daily.forecasts.isEmpty
             || panel == .summary && hourly.forecasts.isEmpty && hourly.error != nil
-        if feeds.contains(where: { $0.error != nil }) {
-            notice.text = childShowsError ? nil : definition.labels.error
-        } else if feeds.contains(where: { source.isStale($0) }) {
-            notice.text = definition.labels.stale
-        } else if feeds.allSatisfy(\.forecasts.isEmpty), !childShowsLoading {
-            notice.text = feeds.contains(where: { $0.isPending || $0.refreshing }) ? definition.labels.loading : definition.labels.empty
-        } else { notice.text = nil }
+        notice.text = switch WeatherForecastFeed.PresentationStatus(feeds, isStale: { source.isStale($0) }) {
+        case .error where !childShowsError: definition.labels.error
+        case .stale: definition.labels.stale
+        case .loading where !childShowsLoading: definition.labels.loading
+        case .empty where !childShowsLoading: definition.labels.empty
+        default: nil
+        }
         notice.isHidden = notice.text == nil
         column.views.last?.isHidden = notice.isHidden
         ukRemeasureContainers(includingSelf: true)

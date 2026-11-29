@@ -35,8 +35,7 @@ public struct RememberedAccount: Equatable, Sendable {
 public struct RememberedAccountStore: @unchecked Sendable {
     /// The key for the last username.
     public static let usernameKey = "signin.lastUsername"
-    /// The key for the person's display name. The profile button keeps its name here too (`ShellNavigator.profileName`), so
-    /// the name is current without a second write.
+    /// The key for the display name, kept compatible with names saved by the compiled shell.
     public static let nameKey = "shell.profileName"
 
     /// The key for the last server signed in to, as a URL string.
@@ -64,7 +63,17 @@ public struct RememberedAccountStore: @unchecked Sendable {
 
     /// Remembers the username after a successful sign-in.
     public func remember(username: String) {
+        if self.username != username { defaults.removeObject(forKey: Self.nameKey) }
         defaults.set(username, forKey: Self.usernameKey)
+    }
+
+    /// Keeps the verified display name for recovery; no name means the greeting falls back to the username.
+    public func remember(displayName: String?) {
+        guard username != nil else { return }
+        let trimmed = displayName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmed?.isEmpty == false ? trimmed : nil
+        guard defaults.string(forKey: Self.nameKey) != name else { return }
+        defaults.set(name, forKey: Self.nameKey)
     }
 
     /// The last server signed in to successfully, if any. Not a secret, so `UserDefaults`.
@@ -75,6 +84,7 @@ public struct RememberedAccountStore: @unchecked Sendable {
 
     /// Remembers the server after a successful sign-in.
     public func remember(server: HassServer) {
+        if let previous = self.server, previous != server { defaults.removeObject(forKey: Self.nameKey) }
         defaults.set(server.baseURL.absoluteString, forKey: Self.serverKey)
     }
 

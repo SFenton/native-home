@@ -62,8 +62,11 @@ enum ServerUIClimateValidation {
         return issues
     }
 
-    static func control(_ control: ServerUIClimateControl, source: ServerUIClimateSource, at path: String) -> [E] {
+    static func control(_ control: ServerUIClimateControl, source: ServerUIClimateSource, at path: String,
+                        sourceAt: String? = nil, menusAt: String? = nil) -> [E] {
         let props = control.props
+        let sourcePointer = sourceAt ?? path + "/sourceId"
+        let menusPointer = menusAt ?? path + "/hub"
         let domains: [String]
         switch props.kind {
         case .dial, .mode, .fan, .preset, .hub, .notice, .roomTile: domains = ["climate"]
@@ -73,17 +76,17 @@ enum ServerUIClimateValidation {
         case .status, .link: domains = ["climate", "switch", "input_boolean", "select", "sensor", "binary_sensor", "cover"]
         }
         var issues: [E] = []
-        if props.kind == .notice, source.homeAway == nil { issues.append(E(.bindingType, path + "/sourceId")) }
+        if props.kind == .notice, source.homeAway == nil { issues.append(E(.bindingType, sourcePointer)) }
         if props.kind == .roomTile, source.sensorEntityId == nil || source.occupancyEntityId == nil {
-            issues.append(E(.bindingType, path + "/sourceId"))
+            issues.append(E(.bindingType, sourcePointer))
         }
         if let projection = props.status?.projection, [.trackingSelected, .trackingCritical, .trackingOccupiedOnly].contains(projection),
-           source.tracking == nil { issues.append(E(.bindingType, path + "/sourceId")) }
+           source.tracking == nil { issues.append(E(.bindingType, sourcePointer)) }
         if source.effectiveAway != nil, props.kind != .dial && props.kind != .status && props.kind != .notice {
-            issues.append(E(.invalidCombination, path + "/sourceId"))
+            issues.append(E(.invalidCombination, sourcePointer))
         }
         if !domains.contains(String(source.entityId.prefix(while: { $0 != "." }))) {
-            issues.append(E(.bindingType, path + "/sourceId"))
+            issues.append(E(.bindingType, sourcePointer))
         }
         if let dial = props.dial, dial.maximum <= dial.minimum || dial.step > dial.maximum - dial.minimum {
             issues.append(E(.invalidCombination, path + "/dial"))
@@ -92,8 +95,8 @@ enum ServerUIClimateValidation {
             issues.append(E(.invalidCombination, path + "/choices"))
         }
         if let hub = props.hub {
-            if Set(hub.modes.map(\.value)).count != hub.modes.count { issues.append(E(.invalidCombination, path + "/hub/modes")) }
-            if Set(hub.fans.map(\.value)).count != hub.fans.count { issues.append(E(.invalidCombination, path + "/hub/fans")) }
+            if Set(hub.modes.map(\.value)).count != hub.modes.count { issues.append(E(.invalidCombination, menusPointer + "/modes")) }
+            if Set(hub.fans.map(\.value)).count != hub.fans.count { issues.append(E(.invalidCombination, menusPointer + "/fans")) }
         }
         if let status = props.status, Set(status.states.map(\.state)).count != status.states.count {
             issues.append(E(.invalidCombination, path + "/status/states"))

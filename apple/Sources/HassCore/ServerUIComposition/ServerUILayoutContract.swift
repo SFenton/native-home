@@ -2,6 +2,9 @@ import Foundation
 
 // MARK: - Layout contract (L3)
 
+/// A `state-tile` disc that routes a `bedroom-provider@1` Power intent through the attached bed controller.
+public let serverUIBedSidePowerDiscCapability = "sh.bedside-power-disc@1"
+
 /// Where a tab container's bar sits and how it labels its tabs (`sh.tab-bar@1`).
 ///
 /// HIG, Tab bars: a tab bar at the bottom of the screen switches between top-level sections, and a segmented control at the head of

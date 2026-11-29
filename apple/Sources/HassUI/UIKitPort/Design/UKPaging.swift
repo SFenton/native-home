@@ -148,11 +148,14 @@ public final class UKPagedRowView: UIScrollView, UIScrollViewDelegate {
     public private(set) var itemCount: Int
     public private(set) var perPage: Int
     public var animatesPaging: Bool
+    /// Keep the anchored cell on screen when the viewport or page size changes, without animating a layout change.
+    var retainsAnchorOnReflow = false
     private let cellProvider: (Int) -> UIView
     private var cells: [UIView] = []
     private var measuredHeight: CGFloat = 0
     private var measuredWidth: CGFloat = 0
     private var isMovingToPage = false
+    private var isReflowing = false
     private var announcedPage: Int? = 0
     /// Called once per page the row settles on or passes, with ``firstVisible`` already updated.
     public var onFirstVisibleChange: () -> Void = {}
@@ -199,9 +202,11 @@ public final class UKPagedRowView: UIScrollView, UIScrollViewDelegate {
     public func reload(itemCount newCount: Int? = nil, perPage newPerPage: Int? = nil) {
         if let newCount { itemCount = newCount }
         if let newPerPage { perPage = max(1, newPerPage) }
-        cells.forEach { $0.removeFromSuperview() }
-        cells = (0..<max(0, itemCount)).map(cellProvider)
-        cells.forEach(addSubview)
+        if newCount != nil || newPerPage == nil {
+            cells.forEach { $0.removeFromSuperview() }
+            cells = (0..<max(0, itemCount)).map(cellProvider)
+            cells.forEach(addSubview)
+        }
         measuredWidth = 0
         setNeedsLayout()
         invalidateIntrinsicContentSize()
@@ -224,6 +229,9 @@ public final class UKPagedRowView: UIScrollView, UIScrollViewDelegate {
     public override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0 else { return }
+        let reflow = retainsAnchorOnReflow && measuredWidth != bounds.width && !isTracking && !isDecelerating
+        isReflowing = reflow
+        defer { isReflowing = false }
         let cellWidth = bounds.width / CGFloat(perPage)
         if measuredWidth != bounds.width {
             measuredWidth = bounds.width
@@ -237,8 +245,17 @@ public final class UKPagedRowView: UIScrollView, UIScrollViewDelegate {
             cell.frame = CGRect(x: CGFloat(index) * cellWidth, y: 0, width: cellWidth, height: measuredHeight)
         }
         let size = CGSize(width: cellWidth * CGFloat(cells.count), height: measuredHeight)
-        if contentSize != size {
-            contentSize = size
+        let sizeChanged = contentSize != size
+        if sizeChanged { contentSize = size }
+        if reflow {
+            let wanted = PagedRowMetrics.page(containing: firstVisible, perPage: perPage, pageCount: pageCount)
+            let offset = PagedRowMetrics.offset(ofPage: wanted, viewport: bounds.width, contentWidth: size.width)
+            if contentOffset.x != offset || isMovingToPage {
+                isMovingToPage = false
+                setContentOffset(.init(x: offset, y: 0), animated: false)
+            }
+            onFirstVisibleChange()
+        } else if sizeChanged {
             followBinding()
         }
     }
@@ -248,6 +265,7 @@ public final class UKPagedRowView: UIScrollView, UIScrollViewDelegate {
     /// Moves to the page the binding names when it is not the page on screen.
     private func followBinding() {
         guard bounds.width > 0, contentSize.width > 0, !isTracking, !isDecelerating, !isMovingToPage else { return }
+        guard !retainsAnchorOnReflow || measuredWidth == bounds.width else { return }
         let wanted = PagedRowMetrics.page(containing: firstVisible, perPage: perPage, pageCount: pageCount)
         guard wanted != currentPage else { return }
         let target = CGPoint(x: PagedRowMetrics.offset(ofPage: wanted, viewport: bounds.width, contentWidth: contentSize.width), y: 0)
@@ -261,7 +279,8 @@ public final class UKPagedRowView: UIScrollView, UIScrollViewDelegate {
 
     /// Writes the page on screen into ``firstVisible``, once per page.
     private func reportPage() {
-        guard bounds.width > 0, !isMovingToPage else { return }
+        guard bounds.width > 0, !isMovingToPage, !isReflowing,
+              !retainsAnchorOnReflow || measuredWidth == bounds.width else { return }
         let first = PagedRowMetrics.firstIndex(ofPage: currentPage, itemCount: itemCount, perPage: perPage)
         if firstVisible != first {
             firstVisible = first

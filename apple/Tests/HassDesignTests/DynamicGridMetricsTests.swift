@@ -32,9 +32,9 @@ struct DynamicGridMetricsTests {
         #expect(placements.last?.column == 0)
     }
 
-    /// An unbounded size probe (`.infinity`) must not trap converting the column count to `Int`.
+    /// An unbounded size probe must not trap converting the column count to `Int`.
     @Test func unboundedWidthUsesEveryColumnAtMinimumWidth() {
-        for width in [CGFloat.infinity, .nan] {
+        for width in [CGFloat.infinity, .nan, .greatestFiniteMagnitude] {
             let metrics = DynamicGridMetrics(width: width, minCellWidth: 160, maxColumns: 4, spacing: 12)
             #expect(metrics.columns == 4)
             #expect(metrics.cellWidth == 160)

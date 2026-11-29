@@ -27,7 +27,7 @@ extension ServerUICompositionShape {
         "value": textValue(.text(16_384, blank: true)),
         "style": .choice(ServerUICompositionDocument.TextStyle.allCases.map(\.rawValue)),
         "unavailableText": .text(16_384, blank: false)
-    ].merging(textLookFields) { _, rhs in rhs })
+    ].merging(textLookFields()) { _, rhs in rhs })
 
     private static let meterAccessibility: Shape = .variant("element", [
         "hidden": object(["element": fixed("hidden")]),

@@ -66,6 +66,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             let user = try await connection.currentUser()
             guard let session, session.isCurrentConnection(connection) else { return }
             guard recordUserID == nil || recordUserID == user.id else { session.sessionExpired(); return }
+            session.rememberVerifiedDisplayName(user.name, connection: connection)
             if self.user?.isAdmin != user.isAdmin { generation += 1 }
             self.user = user
             accountUnavailable = false
@@ -300,8 +301,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         let people = Dictionary(uniqueKeysWithValues: (session.houseConfig?.current?.chores.people ?? []).map { person in
             (person.personEntityId, { project(person.personEntityId) })
         })
-        let open: (HomeAssistantSettingsView.WebPage, UIViewController) -> Void = { [weak session, connection] destination, presenter in
-            guard let session, current() else { return }
+        let openStandalone: (HomeAssistantSettingsView.WebPage, AppSession, UIViewController) -> Void = { [connection] destination, session, presenter in
             let page = UKHomeAssistantWebPageViewController(page: destination, session: session, connection: connection) { [weak presenter] in
                 presenter?.dismiss(animated: true)
             }
@@ -325,7 +325,10 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         }, supportsLocation: session.location != nil, isCurrentSession: current, signOut: { [weak session] in
             guard let session, current() else { throw CancellationError() }
             try await session.confirmedSignOut()
-        }, homeAssistant: { open(.settings, $0) }, homeAssistantSnapshot: { [weak self, weak session, connection] in
+        }, homeAssistant: { [weak session] presenter in
+            guard let session, current() else { return }
+            openStandalone(.settings, session, presenter)
+        }, homeAssistantSnapshot: { [weak self, weak session, connection] in
             let document = session?.houseConfig?.current
             let missing = document?.missingEntityIds(hasReceivedFirstState: connection.store.hasReceivedFirstState) {
                 connection.store.value($0)
@@ -337,7 +340,13 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
                 houseLayout: HouseLayoutSummary(hasDocument: document != nil, status: session?.houseConfig?.status, missing: missing),
                 account: user.map { HomeAssistantSettingsView.displayedName($0) } ?? (self?.accountUnavailable == true ? "Unavailable offline" : "Loading"),
                 role: user?.roleTitle, canAdminister: current() && (user?.isAdmin == true || user?.isOwner == true))
-        }, openHomeAssistantWeb: open)
+        }, openHomeAssistantWeb: { [weak session, connection] destination, control, page in
+            guard let session, current(), let renderer = page.renderer else { throw HouseholdSettingsTarget.Failure.unavailable }
+            if try renderer.pushHomeAssistantWeb(control, from: page, makePage: { close in
+                UKHomeAssistantWebPageViewController(page: destination, session: session, connection: connection, close: close)
+            }) { return }
+            openStandalone(destination, session, page)
+        })
     }
 
     func adoptPreferences(sceneID: UUID, blur: BackdropBlurSettings) {

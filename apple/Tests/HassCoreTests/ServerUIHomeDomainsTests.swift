@@ -39,6 +39,49 @@ struct ServerUIHomeDomainsTests {
         }
     }
 
+    @Test func genericStatusOverviewRetainsNavigationAndValidatesIndependentPower() throws {
+        typealias Publication = ServerUICompositionPublication
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory
+            .appendingPathComponent("reject/pending-overview-tile-face.json"))
+        let generic = try Publication.decode(bytes)
+        let original = try JSONDecoder().decode(JSONValue.self, from: bytes)
+        guard case .object(var envelope) = original, case .object(var doc) = envelope["document"],
+              case .array(var pages) = doc["pages"], case .object(var page) = pages[0],
+              case .object(let tile) = page["components"]?.array?.first, case .object(let props) = tile["props"],
+              case .object(let face) = props["overviewFace"] else { throw CocoaError(.fileReadCorruptFile) }
+
+        func read(_ node: [String: JSONValue], capabilities: [String] = generic.capabilities) throws -> Publication {
+            page["components"] = .array([.object(node)])
+            pages[0] = .object(page)
+            doc["pages"] = .array(pages)
+            envelope["document"] = .object(doc)
+            envelope["capabilities"] = .array(capabilities.map(JSONValue.string))
+            return try Publication.decode(JSONEncoder().encode(JSONValue.object(envelope)))
+        }
+        var old = tile, legacyProps = face
+        legacyProps["sourceId"] = old.removeValue(forKey: "binding")?["sourceId"]
+        old["action"] = legacyProps.removeValue(forKey: "action")
+        legacyProps["words"] = props["words"]
+        old["props"] = .object(legacyProps)
+        old["type"] = .string("room-overview-tile")
+        let oldCapabilities = (generic.capabilities.filter { !["sh.tiles@1", "sh.overview-tile-face@1"].contains($0) } + ["sh.room-overview-tile@1"]).sorted()
+        #expect(try read(old, capabilities: oldCapabilities).document == generic.document)
+
+        for changes: [String: JSONValue?] in [["powerSourceId": .string("unrelated")], ["action": nil]] {
+            var invalid = tile, invalidProps = props, invalidFace = face
+            for (key, value) in changes { invalidFace[key] = value }
+            invalidProps["overviewFace"] = .object(invalidFace)
+            invalid["props"] = .object(invalidProps)
+            do {
+                _ = try read(invalid)
+                Issue.record("Power requires navigation and the exact aggregate membership.")
+            } catch let error as ServerUICompositionError {
+                #expect(error.code == .invalidCombination)
+                #expect(error.pointer == "/document/pages/0/components/0/props/overviewFace/powerSourceId")
+            }
+        }
+    }
+
     @Test func occupancyDetailUsesSensorCountRatherThanRoomSummary() throws {
         let publication = try ServerUICompositionPublication.decode(Self.fixture())
         let configuration = try #require(publication.document.dataSources.compactMap { source -> ServerUICompositionDocument.HomeStatus? in

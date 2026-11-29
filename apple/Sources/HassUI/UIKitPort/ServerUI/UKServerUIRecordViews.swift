@@ -32,6 +32,7 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
     private var definition: ServerUICompositionDocument.Collection?
     private weak var page: UKServerUIPage?
     private var loadingTask: Task<Void, Never>?
+    private var initialLoadPending = false
     private var nestedRows: [String: UIView] = [:]
     /// The record views by key: every retained row in a column, or the views of the visible cells when ``scrolling``.
     var rows: [String: UIView] { scroller?.visibleViews ?? nestedRows }
@@ -48,6 +49,10 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
     var scrollerView: UIScrollView? { scrolling ? scroller?.collectionView : nil }
     /// The record controller, exposed to tests.
     var recordController: UKRecordCollectionController? { scroller }
+    /// Receives the collection's scroll lifecycle without replacing its collection delegate.
+    func setScrollLifecycleDelegate(_ delegate: (any UIScrollViewDelegate)?) {
+        scroller?.scrollLifecycleDelegate = delegate
+    }
 
     /// Whether `definition` may be hosted as a page scroller: a list of rows or a grid of cards, never a carousel or a row collection.
     static func hostsScroller(_ template: ServerUICompositionDocument.Collection.Template) -> Bool {
@@ -82,6 +87,7 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
         let changed = self.provider !== provider || self.scrolling != scrolling
         if changed {
             loadingTask?.cancel()
+            initialLoadPending = true
             retainedRecords = []; retainedSections = []; nestedRows = [:]; shownRecords = [:]; recordsByKey = [:]
             sectionLists = [:]; sectionHeaders = [:]; headerViews = [:]; builtDefinition = nil; builtSurface = nil
             commandError = nil
@@ -94,17 +100,24 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
             let content: UIView = scrolling ? makeScrollerBody(for: definition) : column
             let gate = UKContentGateView(page: definition.node.id, isReady: definition.template == .carousel || !provider.loading || !provider.records.isEmpty,
                 label: definition.loadingText, content: content)
+            gate.onWindowAttachment = { [weak self] in self?.loadIfAttached() }
             self.gate = gate
             if !scrolling { addSubview(gate) }
         }
+        scroller?.listAppearance = definition.listAppearance == .insetGrouped ? .insetGrouped : .plain
         bag.removeAll()
         bag.observe { [weak self] in self?.render() }
-        if changed {
-            loadingTask = Task { [weak self] in
-                do { try await provider.load() }
-                catch {
-                    if self?.provider === provider { self?.report(error) }
-                }
+        loadIfAttached()
+    }
+
+    private func loadIfAttached() {
+        guard initialLoadPending, gate?.window != nil, let provider else { return }
+        initialLoadPending = false
+        loadingTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            do { try await provider.load() }
+            catch {
+                if self?.provider === provider { self?.report(error) }
             }
         }
     }
@@ -769,7 +782,11 @@ final class UKServerUIRecipePartView: UKServerUIFittingView {
             if chrome != shownChrome {
                 shownChrome = chrome
                 if let title = chrome.title { page?.title = title }
-                if chrome.title != nil, let item = page?.navigationItem { UKSheetSubtitle.apply(chrome.subtitle, to: item) }
+                if chrome.title != nil {
+                    page?.setNavigationSubtitleOverride(chrome.subtitle, for: .recordCoverage)
+                } else {
+                    page?.removeNavigationSubtitleOverride(for: .recordCoverage)
+                }
                 scheduleChrome(page)
             }
             guard let model else {

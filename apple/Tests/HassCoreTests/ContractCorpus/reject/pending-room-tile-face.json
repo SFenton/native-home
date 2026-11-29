@@ -1,0 +1,29 @@
+{
+  "envelopeVersion": "2.0", "publisherId": "publisher-demo", "revision": 22,
+  "updatedAt": "2026-11-13T16:00:00Z", "publishedAt": "2026-11-13T16:01:00Z",
+  "assetManifestSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "capabilities": ["sh.actions.navigation@1", "sh.backdrop@1", "sh.bindings@1", "sh.chrome@1", "sh.composition@1", "sh.page@1", "sh.power-toggle@1", "sh.room-tile-face@1", "sh.room-visibility@1", "sh.shell@1", "sh.symbols@1", "sh.tiles@1"],
+  "document": {
+    "schemaVersion": "2.0", "id": "document-demo", "name": "Room face",
+    "theme": {"appearance":"dark","tokens":"canonical@1","typography":"dynamic-type@1","background":{"type":"solid","token":"shell-base@1"}},
+    "navigation": {
+      "initialPageId":"page-home","initialTabId":null,"initialArguments":{},"tabs":[],
+      "policy":{"type":"canonical-shell@1","tabSwitch":"preserve-cut@1","reselect":"pop-root-then-scroll@1","stackMotion":"canonical-stack@1","restoration":"scene@1","selectionWhileModal":"reject"},
+      "chrome":{"groups":[{"id":"group-shell","placement":"leading","horizontal":"separate-circles@1","vertical":"shared@1","items":[{"id":"item-menu","type":"shell-menu","label":"Sections","icon":{"type":"sf-symbol","name":"line.3.horizontal","rendering":"canonical","unavailable":"fallback"},"visibility":"root-when-menu-available"}]}]}
+    },
+    "pages": [{
+      "id":"page-home","title":"Home","icon":{"type":"sf-symbol","name":"house","rendering":"canonical","unavailable":"fallback"},"parameters":{},"toolbar":{"type":"inherit"},"navigation":{"type":"stack"},
+      "layout":{"type":"column","padding":{"top":{"type":"token","name":"m"},"leading":{"type":"token","name":"m"},"bottom":{"type":"token","name":"m"},"trailing":{"type":"token","name":"m"}},"spacing":{"type":"token","name":"m"},"maxWidth":{"type":"unbounded"},"scroll":"content-fit@1","chrome":"canonical-page@1","ground":"host"},
+      "components": [{
+        "id":"room-face","title":"Demo device","type":"state-tile","layout":{"span":1},"icon":{"type":"sf-symbol","name":"power","rendering":"canonical","unavailable":"fallback"},
+        "binding":{"sourceId":"state","projection":"room-state@1"},
+        "props":{"roomFace":{"kind":"power","showState":true,"subtitleSourceIds":[],"activeStates":["on"],"disabledStates":["locked"],"stateLabels":[{"state":"on","label":"Running"}],
+          "visibility":{"sourceId":"visible","states":["on"]},
+          "action":{"type":"push","pageId":"page-home","arguments":{},"origin":"sender","duplicate":"reuse-nearest"},
+          "power":{"type":"domain","sourceId":"power","intent":"power.toggle","feedback":"policy","confirmation":{"type":"policy"}}}}
+      }]
+    }],
+    "modals":[],"variables":{},"assets":[],"liveActivities":[],
+    "dataSources":[{"id":"state","kind":"ha-entity","entityId":{"type":"literal","value":"sensor.demo_state"}},{"id":"visible","kind":"ha-entity","entityId":{"type":"literal","value":"input_boolean.demo_visible"}},{"id":"power","kind":"model","model":"power-toggle@1","inputs":{"entityId":{"type":"literal","value":"switch.demo_power"}}}]
+  }
+}

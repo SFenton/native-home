@@ -49,7 +49,7 @@ final class UKCameraTileView: UIControl, UKGridMeasuring {
         addSubview(name)
         isAccessibilityElement = true
         accessibilityTraits = .button
-        accessibilityLabel = configuration == nil ? "\(camera.title) camera" : camera.title
+        accessibilityLabel = "\(camera.title) camera"
         accessibilityHint = openHint ?? "Opens the camera"
         accessibilityIdentifier = identifier
         name.configure(title: camera.title)
@@ -85,6 +85,12 @@ final class UKCameraTileView: UIControl, UKGridMeasuring {
 
     @objc private func tapped() {
         onOpen?(self)
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard isEnabled, let onOpen else { return false }
+        onOpen(self)
+        return true
     }
 
     /// `.buttonStyle(.plain)` dims the card while it is pressed.

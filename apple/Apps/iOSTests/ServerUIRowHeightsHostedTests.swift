@@ -26,10 +26,11 @@ final class ServerUIRowHeightsHostedTests: DemoHouseTestCase {
     // MARK: Hosting
 
     /// Puts `holder` in a window of `size`, inset like a page, and lays it out a few times.
-    private func host(_ holder: UKServerUIFittingView, size: CGSize) -> UIWindow {
+    private func host(_ holder: UKServerUIFittingView, size: CGSize, category: UIContentSizeCategory? = nil) -> UIWindow {
         // The holder sits in a `UKColumnView`, as it does on the real page: the column measures it at its width on every layout pass and
         // places it; this test never sets the holder's height itself.
         let controller = UIViewController()
+        if let category { controller.traitOverrides.preferredContentSizeCategory = category }
         let column = UKColumnView(insets: UIEdgeInsets(top: 60, left: HassTokens.Spacing.l, bottom: 0, right: HassTokens.Spacing.l))
         column.setViews([holder])
         column.frame = CGRect(x: 0, y: 0, width: size.width, height: size.height)
@@ -97,6 +98,42 @@ final class ServerUIRowHeightsHostedTests: DemoHouseTestCase {
         XCTAssertGreaterThanOrEqual(holder.gridHeight(forWidth: 390 - 32), 4 * 44)
     }
 
+    /// A grouped Server form does not compress its stacked labels or values to fit the card.
+    func testAccessibilitySizeGroupedValuesFitWithoutClipping() throws {
+        let fields = [("Address", "127.0.0.1:41873"), ("Connection", "Connected"),
+                      ("Version", "2026.11.0-replay"), ("House Layout", "Loaded")]
+        for size in [CGSize(width: 402, height: 874)] + Self.sizes.dropFirst() {
+            let rows = fields.map { title, value in
+                var content = UKRowContent(title, value: value, style: .form)
+                content.horizontalPadding = HassTokens.Spacing.l
+                return UKRowView(content, surface: .sheet)
+            }
+            let atoms = rows.enumerated().map { index, row in
+                let atom = UKServerUISettingsAtom()
+                atom.install(row, identifier: "form-row-\(index)")
+                return atom
+            }
+            let holder = UKServerUIFittingView.wrapping(UKModuleListView(.thin, hasGlyphs: false, surface: .sheet, rows: atoms))
+            let window = host(holder, size: size, category: .accessibilityExtraExtraExtraLarge)
+            defer { window.isHidden = true }
+            for (row, field) in zip(rows, fields) {
+                let labels = HostedPage.descendants(of: row).compactMap { $0 as? UILabel }
+                let title = try XCTUnwrap(labels.first { $0.text == field.0 })
+                let value = try XCTUnwrap(labels.first { $0.text == field.1 })
+                let titleFrame = title.convert(title.bounds, to: row)
+                let valueFrame = value.convert(value.bounds, to: row)
+                let context = "\(size.width) pt \(field.0)"
+                for label in [title, value] {
+                    XCTAssertGreaterThan(label.bounds.width, 0, context)
+                    let natural = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+                    XCTAssertGreaterThanOrEqual(label.bounds.height + 0.5, natural.height, context)
+                }
+                XCTAssertGreaterThanOrEqual(valueFrame.minY + 0.5, titleFrame.maxY, context)
+                XCTAssertLessThanOrEqual(valueFrame.maxY, row.bounds.maxY + 0.5, context)
+            }
+        }
+    }
+
     /// Accessibility: each link is one button with its title and subtitle, at least 44 pt tall, and never a sliver.
     func testSettingsLinkElementsAreNamedButtonsAtLeast44PointTallAtEveryFamilyWidth() throws {
         for size in Self.sizes {
@@ -162,19 +199,12 @@ final class ServerUIRowHeightsHostedTests: DemoHouseTestCase {
 
     // MARK: Bedroom tiles
 
-    private func wakeTile() -> UKBedroomTile {
-        let store = EntityStore()
-        let controller = WakeLightController(config: DemoHouse.config.bedroom.wakeLight, store: store,
-                                             caller: BedroomGalleryRecorder(store: store), canEdit: true)
-        return UKBedroomTile.wakeLight(controller, context: UKContext(store: store, caller: BedroomGalleryRecorder(store: store)), action: {})
-    }
-
-    private func bedTile(_ index: Int) throws -> UKBedroomTile {
-        let store = EntityStore()
+    private func bedTile(_ index: Int) throws -> UKGlassTileView {
         let beds = DemoHouse.config.bedroom.beds
-        let controller = BedSideController(config: try XCTUnwrap(beds.indices.contains(index) ? beds[index] : beds.first),
-                                           store: store, caller: BedroomGalleryRecorder(store: store))
-        return UKBedroomTile.bedSide(controller, context: UKContext(store: store, caller: BedroomGalleryRecorder(store: store)), action: {})
+        let config = try XCTUnwrap(beds.indices.contains(index) ? beds[index] : beds.first)
+        return UKGlassTileView(model: UKGlassTileModel(title: config.title, subtitle: "Heating", symbol: "bed.double",
+                                                       family: .heating, isActive: true, kind: .navigate,
+                                                       identifier: "room.card.\(config.title)"))
     }
 
     /// UX: a tile inside the measured host reports the tracks it needs (the grid reads it), as a tile placed directly does.

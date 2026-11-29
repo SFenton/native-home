@@ -61,7 +61,8 @@ private func table(_ vacuum: String?, battery: String? = "87", error: String? = 
     @Test func aCardIsAStateTileWithPartsAndLook() throws {
         let tile = try tile()
         #expect(tile.node.id == "robot-control" && tile.node.title == "Configured Robot")
-        #expect(tile.binding.entityId == F.vacuum && tile.binding.builtIn == "robot" && tile.binding.styleId == "lowered.robot")
+        let binding = try #require(tile.binding.stateStyle)
+        #expect(binding.entityId == F.vacuum && binding.builtIn == "robot" && binding.styleId == "lowered.robot")
         #expect(tile.parts.discs.map(\.id) == ["start_pause", "dock"])
         #expect(tile.parts.subtitle != nil && tile.parts.progress != nil)
         #expect(tile.look.activeWhen != nil && tile.look.errorWhen != nil && tile.look.filledWhen == nil)

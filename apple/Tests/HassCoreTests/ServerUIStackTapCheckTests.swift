@@ -64,6 +64,33 @@ struct ServerUIStackTapCheckTests {
         #expect(pointers(try issues(stack(stack(Self.text)))) == ["/document/pages/0/components/0/children/0/type"])
     }
 
+    @Test func backgroundScopePermitsIndependentActionsButDoesNotChangeANestedGroupedAction() throws {
+        let scoped = #"{"id":"passive","type":"stack","props":{"actionScope":"background"},"action":{"type":"back"},"children":[\#(Self.button)]}"#
+        #expect(try issues(scoped).isEmpty)
+        #expect(pointers(try issues(stack(scoped))) == ["/document/pages/0/components/0/children/0/type"])
+        let nested = scoped.replacingOccurrences(of: Self.button, with: stack(Self.button))
+        #expect(pointers(try issues(nested)) == ["/document/pages/0/components/0/children/0/children/0/type"])
+    }
+
+    @Test func sharedBackgroundActionContract() throws {
+        let directory = ServerUIContractCorpusTests.directory.appendingPathComponent("reject")
+        func read(_ name: String) throws -> Data { try Data(contentsOf: directory.appendingPathComponent("\(name).json")) }
+        _ = try ServerUICompositionPublication.decode(read("pending-stack-background-action-independent-children"))
+        for (file, code, pointer): (String, ServerUICompositionError.Code, String) in [
+            ("stack-background-action-without-action", .invalidCombination, "/document/pages/2/components/0/props/actionScope"),
+            ("stack-background-action-undeclared", .capabilityManifestMismatch, "/capabilities"),
+        ] {
+            let bytes = try read(file)
+            do {
+                _ = try ServerUICompositionPublication.decode(bytes)
+                Issue.record("\(file) should be refused")
+            } catch let error as ServerUICompositionError {
+                #expect(error.code == code)
+                #expect(error.pointer == pointer)
+            }
+        }
+    }
+
     @Test func aStackInAReferenceBodyIsCheckedAtTheLibraryPointer() throws {
         let body = stack(Self.button)
         let library = #"[{"id":"entry","node":\#(body)}]"#

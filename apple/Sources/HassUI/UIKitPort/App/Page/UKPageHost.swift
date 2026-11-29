@@ -45,6 +45,7 @@ final class UKPageHost: UKPageViewController, UKSheetFitting {
     // MARK: UKSheetFitting
 
     var sheetFitScrollView: UIScrollView? { (child as? UKSheetFitting)?.sheetFitScrollView }
+    var sheetFitViewportHeight: CGFloat? { (child as? UKSheetFitting)?.sheetFitViewportHeight }
     var sheetHeaderIsStandard: Bool { (child as? UKSheetFitting)?.sheetHeaderIsStandard ?? true }
 
     // MARK: View

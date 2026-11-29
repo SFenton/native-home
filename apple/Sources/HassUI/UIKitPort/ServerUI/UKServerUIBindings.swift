@@ -427,6 +427,26 @@ final class UKServerUIBindings {
             case .unavailable: return .unavailable
             }
         }
+        if case .homeWeather(_, let configuration) = source {
+            if let projected = weather[read.sourceId]?.projectedValue(read.path) { return projected }
+            if context.valuesPending {
+                return read.path == ["phase"] ? .ready(.string("loading")) : .loading
+            }
+            guard let entity = context.store.entity(configuration.weatherEntityId).state,
+                  !entity.isUnavailable, !entity.state.isEmpty else {
+                return read.path == ["phase"] ? .ready(.string("unavailable")) : .unavailable
+            }
+            if read.path == ["phase"] { return .ready(.string("ready")) }
+            let current = WeatherCurrent(entity: entity)
+            switch read.path {
+            case ["conditionText"]: return .ready(.string(current.conditionLabel))
+            case ["temperature"]: return current.temperature.map { .ready(.number($0)) } ?? .unavailable
+            case ["degreeText"]:
+                let words = current.degreeText
+                return words == "--" ? .unavailable : .ready(.string(words))
+            default: return .unavailable
+            }
+        }
         if case .todoCounts(_, let configuration) = source {
             let key = SharedKey(sourceId: read.sourceId, generation: sourceGeneration, redacted: false)
             let words = sharedTodoWords.value(for: key) { [weak self] in
@@ -564,6 +584,9 @@ final class UKServerUIBindings {
             guard read.path.count == 1, let climate = climates[read.sourceId] else { return .unavailable }
             if read.path != ["phase"] {
                 if context.valuesPending { return .loading }
+                if read.path[0].hasPrefix("dial") {
+                    return climate.dialValue(read.path[0]).map { .ready($0) } ?? .unavailable
+                }
                 return climate.trackingValue(read.path[0]).map { .ready($0) } ?? .unavailable
             }
             return .ready(.string(context.valuesPending ? "loading" : climate.hasPendingIntent ? "inFlight" : climate.isEnabled ? "ready" : "unavailable"))
@@ -624,6 +647,10 @@ final class UKServerUIBindings {
     func bedroom(_ sourceId: String) -> UKServerUIBedroomProvider? {
         guard case .bedroom(_, let id, _) = definitions[sourceId] else { return nil }
         return bedroomProviders[id]
+    }
+
+    func hasPendingDomainIntent(_ sourceId: String) -> Bool {
+        powers[sourceId]?.hasPendingIntent == true || bedroom(sourceId)?.protectsPublication == true
     }
 
     func install(_ prepared: UKServerUIDeviceProviders) {

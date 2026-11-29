@@ -15,6 +15,8 @@ public struct ServerUIStack: Equatable, Sendable {
     public enum Align: String, CaseIterable, Sendable { case start, center, end }
     /// How the children share the room along the axis: at their natural size, or with the room between them.
     public enum Distribution: String, CaseIterable, Sendable { case natural, spread }
+    /// Extends the action to passive space without taking over its children's controls or accessibility.
+    public enum ActionScope: String, CaseIterable, Sendable { case background }
     /// What makes a horizontal stack lay itself out vertically.
     public enum Trigger: String, CaseIterable, Sendable {
         /// The text size is an accessibility size.
@@ -33,7 +35,7 @@ public struct ServerUIStack: Equatable, Sendable {
         public var distribution: Distribution
         /// How the group's children line up across its own axis.
         public var align: Align
-        /// Whether the group takes the room the others leave.
+        /// Whether the group takes the remaining width as a column, or gives it to flexible children as a row.
         public var grow: Bool
 
         /// Creates a group with the defaults the document gives: natural, start, no growth.
@@ -148,6 +150,8 @@ public struct ServerUIStack: Equatable, Sendable {
     public var surface: Surface?
     /// What a tap runs, or `nil` when the stack is not a button.
     public var action: ServerUICompositionDocument.Action?
+    /// A background action exposes a single button on the first visible child and leaves the children readable.
+    public var actionScope: ActionScope?
     /// The accessibility description, or `nil` for the default.
     public var accessibility: Accessibility?
     /// The children, in document order.

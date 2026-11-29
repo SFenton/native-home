@@ -134,7 +134,8 @@ final class UKServerUICameraControls: UIView, UKGridMeasuring {
             button.configure(.init(title: title, symbol: symbol,
                                    isActive: !concealed && (active || busy), tint: control.tint == .danger ? UKInk.danger : UKInk.action,
                                    pulses: !concealed && (busy || (control.intent == .record && active)),
-                                   accessibilityLabel: control.title, accessibilityValue: enabled || busy ? title : source.status,
+                                   accessibilityLabel: accessibilityLabel(for: control.intent),
+                                   accessibilityValue: accessibilityValue(for: control.intent, isEnabled: enabled),
                                    isToggle: control.intent != .snapshot, identifier: "\(controls.node.id).\(control.intent.rawValue)",
                                    isEnabled: enabled))
         }
@@ -146,6 +147,34 @@ final class UKServerUICameraControls: UIView, UKGridMeasuring {
         } else { lastAnnouncement = nil }
         if source.photosDenied, !presentingDenied, window != nil { presentDenied() }
         ukRemeasureContainers(includingSelf: true)
+    }
+
+    private func accessibilityLabel(for intent: ServerUICompositionDocument.CameraIntent) -> String {
+        switch intent {
+        case .snapshot: "Snapshot"
+        case .sound: "Sound"
+        case .record: "Record"
+        }
+    }
+
+    private func accessibilityValue(for intent: ServerUICompositionDocument.CameraIntent, isEnabled: Bool) -> String? {
+        guard source.isAvailable else {
+            return source.isPrivate || source.context.valuesPending
+                ? source.status
+                : source.configuration.labels.unavailable
+        }
+        switch intent {
+        case .snapshot:
+            if source.photosDenied { return source.configuration.labels.photosTitle }
+            let value = source.snapshot.accessibilityValue
+            return value.isEmpty ? nil : value
+        case .sound:
+            return source.model.isMuted ? "Off" : "On"
+        case .record:
+            if source.recordingInFlight { return "Changing recording" }
+            guard isEnabled else { return "Unavailable" }
+            return source.isRecording ? "Recording" : "Not recording"
+        }
     }
 
     private func presentDenied() {

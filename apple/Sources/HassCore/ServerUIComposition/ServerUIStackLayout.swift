@@ -110,20 +110,23 @@ public enum ServerUIStackLayout {
     /// Whether the children that must fit do not, side by side.
     ///
     /// A group needs the widest of the children it counts: the ones `fits` names, or, in a group that names none, the ones that cannot give
-    /// room. The groups need their widths plus the spacing between them. If `fits` is named and every named width is 0 there is no overflow.
+    /// room. Visible groups need their widths plus the spacing between them. If `fits` is named and every named width is 0 there is no overflow.
     public static func overflows(_ input: Input) -> Bool {
         let named = Set(input.collapse?.fits ?? [])
         let byID = Dictionary(input.children.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let base = input.groups ?? input.children.map { ServerUIStack.Group(children: [$0.id]) }
         if !named.isEmpty, !named.contains(where: { (byID[$0]?.width ?? 0) > 0 }) { return false }
         var need = 0.0
+        var shown = 0
         for group in base {
             let members = group.children.compactMap { byID[$0] }
+            guard !members.isEmpty else { continue }
+            shown += 1
             let hasNamed = members.contains { named.contains($0.id) }
             let counted = members.filter { named.contains($0.id) || (!hasNamed && !$0.shrinks) }
             need += max(0, counted.map(\.width).max() ?? 0)
         }
-        need += input.spacing.points * Double(max(0, base.count - 1))
+        need += input.spacing.points * Double(max(0, shown - 1))
         return need > input.width + overflowTolerance
     }
 

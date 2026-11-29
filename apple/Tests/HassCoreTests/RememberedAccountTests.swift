@@ -19,13 +19,30 @@ struct RememberedAccountTests {
     }
 
     @Test func rememberingKeepsTheUsernameAndPicksUpTheName() throws {
-        let (store, defaults) = try store()
+        let (store, _) = try store()
         store.remember(username: "alex")
         #expect(store.account == RememberedAccount(username: "alex", name: nil))
-        defaults.set("Alex Demo", forKey: RememberedAccountStore.nameKey)
+        store.remember(displayName: " Alex Demo ")
         #expect(store.account == RememberedAccount(username: "alex", name: "Alex Demo"))
-        defaults.set("", forKey: RememberedAccountStore.nameKey)
+        store.remember(displayName: " ")
         #expect(store.account?.name == nil, "an empty name is no name")
+    }
+
+    @Test func aDifferentUsernameOrServerCannotInheritThePreviousDisplayName() throws {
+        let (store, _) = try store()
+        let first = HassServer(baseURL: try #require(URL(string: "https://first.example.com")))
+        let second = HassServer(baseURL: try #require(URL(string: "https://second.example.com")))
+        store.remember(username: "alex")
+        store.remember(server: first)
+        store.remember(displayName: "Alex Demo")
+        store.remember(username: "alex")
+        store.remember(server: first)
+        #expect(store.account?.name == "Alex Demo", "the same credentials keep their verified name before a new response")
+        store.remember(username: "sam")
+        #expect(store.account?.name == nil)
+        store.remember(displayName: "Sam Demo")
+        store.remember(server: second)
+        #expect(store.account?.name == nil)
     }
 
     @Test func forgettingClearsBoth() throws {

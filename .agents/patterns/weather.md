@@ -13,7 +13,7 @@ Web source: `ha-sfenton-react-dash@f5a7bf9` `src/components/hass/WeatherSummary.
 | Presentation | `WeatherPresentation`, `WeatherFormat`, `WeatherCondition*`, `WeatherHighlights`, `WeatherRails` | Direct ports; thresholds and marker maths match the web tests. |
 | Today briefing | `WeatherDayBriefingGenerator`, `WeatherBriefingPlanner` | Structured copy references rendered by `WeatherBriefingRenderer`; frozen once per local day at or after 00:01 and stored in the disk snapshot. |
 | Card | `WeatherSummaryCard` (wiring) + `WeatherCardContent` | Wiring: appear/disappear, entity revision, websocket ready, scene phase, 30 s briefing check. The gallery injects `\.weatherForecastStore` and `\.weatherForecastCaller`. |
-| Carousel | `WeatherPagedCarousel`, `WeatherCarouselPaging` | Pages of whole hours (`scrollTargetBehavior(.paging)`). Hours per page come from the size class and text size, not from measuring (a measured width never reached state in the hosted test host); hour labels scale freely (a `minimumScaleFactor` made the AX5 audit flag them). The page indicator is the shared `PageIndicator` ([page-indicator](page-indicator.md)): tap either half to move, adjustable for VoiceOver, "n of N" past ten pages. Regular layouts add 44 pt Previous/Next buttons (the web shows them for pointer devices); at the ends they fade once, to 55%, through `WeatherCarouselControlStyle`, never `.plain` plus an opacity ([chevron contrast](../design/weather-chevron-contrast.md)). The hourly Conditions switcher is a system segmented control of the three mode icons, each segment named and hinted for VoiceOver. |
+| Carousel | `WeatherPagedCarousel`, `WeatherCarouselPaging` | Whole hours per page from window size class and text size. Labels scale freely. Use the shared [page indicator](page-indicator.md) and a named system mode selector. |
 | Sheet | `WeatherSheet` and the `Weather*Panel` views | Dark appearance, condition gradient as the sheet background, panels as a darkening wash (no blur, so Reduce Transparency changes nothing). |
 | Highlights | `WeatherHighlightsPanel` on `DynamicGridLayout` | Wide tiles `gridSpan(2)`; the grid minimum cell width scales with text size so it reflows to one column at AX5. |
 | Gallery | `Gallery/WeatherGallery` (`FENTON_GALLERY=weather`) | `FENTON_GALLERY_WEATHER_CONDITION`, `_NIGHT`, `_STATE=loading|error|empty`, `_OPEN`, `_NOAQI`, `_FILL=<points>` (padding so the page scrolls). Debug only. |
@@ -38,26 +38,28 @@ Web source: `ha-sfenton-react-dash@f5a7bf9` `src/components/hass/WeatherSummary.
 
 ## House config
 
-The weather, air-quality and sun entity ids (`WeatherEntities.weather`, `.airQuality`, `.sun`; document paths `home.weatherEntityId`, `home.airQualityEntityId`, `home.sunEntityId`, the last two optional) are facades over the loaded house document; with no document they answer empty (architecture.md, "House config facades"). `WeatherForecastStore` reads the id each time a fetch is due, never at creation, so a document that arrives after the card is built (a first sign-in) reaches it: the card's driver tracks the id and starts the first fetch. While the id is empty the store sends no call, arms no timer and leaves both feeds pending, so the card shows its placeholders. A failed fetch shows the deck line (`WeatherCopy.forecastFailure`), never Home Assistant's own text; the server's reason goes to Telemetry only (`weather.forecastFailed`). The rules above still hold.
+`WeatherEntities` reads the loaded house document. `WeatherForecastStore` reads
+the current weather ID on each fetch, not on creation; an empty ID leaves
+both feeds pending without a call or timer. Failure uses `WeatherCopy.forecastFailure`;
+the server reason goes only to Telemetry.
 
 ## Configured UIKit consumers
 
-`UKWeatherCardContentView` takes current conditions, night, forecast feeds,
-today and briefing values plus an optional open closure. `UKWeatherCardView` is
-the house-facade binding: it supplies the forecast store,
-appear/disappear/reconnect wiring, narrow layout, starts-open behavior and sheet.
-The canonical sheet and compositions share `UKWeatherHeroView`; hourly mode order,
-panel headings, page sizes, empty/loading copy and highlight order are configurable
-without copying their presentation or chart/VoiceOver implementations.
+Compose Summary, Hero and Briefing from shared nodes bound to `home-weather@1`.
+Current reads need no lease; forecast range, briefing and hourly conditions
+share one forecast demand per visible surface and source. Keep saved forecasts
+and the pager on refresh. Briefing glyphs are decorative; hourly `spoken`
+includes the provider unit. Legacy panels remain readable.
 
-The schema-2 `home-weather@1` source injects weather, optional sun and optional AQI
-targets into `UKWeatherForecastDriver.Inputs`; only the legacy binding uses house
-facades. `weather-panel` composes summary, hero, briefing, hourly, daily and
-highlights independently. All panels using one source retain one driver/store and
-selected mode, with balanced visible consumers. Identical publications do not
-rebuild their cells. Cache/error/offline values remain visible, with authored
-stale/error notices; absence of a forecast caller is explicitly unavailable.
-`units: source@1` means provider units: there is no label-only unit conversion.
+Independent `weather-panel` parts share one driver/store and, by default, one
+mode per source. `presentation.weatherModeScope: "presentation"`
+(`sh.weather-mode-scope@1`) scopes that mode to a modal and its pushed levels.
+Only a fresh presentation uses `initialMode`; Back, canceled dismissal,
+reparenting, reconnect and compatible publications preserve selection.
+Identical publications keep cells; stale/error notices keep cached values visible.
+Home retains the hourly cells when header values or refresh metadata change
+without changing the forecasts, spoken temperature unit, time zone or page geometry.
+An absent forecast caller is unavailable. `units: source@1` uses provider units.
 
 An isolated preview injects `ServerUIWeatherReader` into the renderer's
 `weatherReader` argument. The reader permits only hourly/daily
@@ -67,10 +69,11 @@ an arbitrary service caller.
 Missing or out-of-scope readers reject adoption before replacing last-good.
 Tests may inject typed forecast/readiness closures without network access.
 
-No whole Weather controller is embedded. The parent recipe still requires Shell's
-condition-gradient backdrop and motion/scroll attachments; the primitives alone
-are not weather-sheet parity certification. The inherited HIG Charting data rule
-"Make every chart accessible" continues through the canonical spoken chart series.
+On a dark, non-adaptive sheet root, `layout.ground` accepts
+`{type: "scene", preset: "weather-atmosphere@1", sourceId: "…"}` (`sh.surface-ground@1`).
+The decorative [ground](modal-sheet.md) follows authored condition and optional
+sun, never forecasts; unknown conditions use a neutral gradient. The lower stop
+sets the flat ground. Hidden or inactive sheets keep the gradient without effects.
 
 ## Guards
 

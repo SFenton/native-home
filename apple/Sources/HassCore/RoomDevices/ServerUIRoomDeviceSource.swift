@@ -22,8 +22,11 @@ public final class ServerUIRoomDeviceSource {
     public let controller: Controller
     public let schedules: HumidifierScheduleController?
     public private(set) var schedulesLoadRequested = false
+    /// Last-good passive rows belong to this source instance, never to its authored provider ID.
+    @ObservationIgnored public private(set) lazy var scheduleActivityRows = ServerUIRowCollection()
     private var schedulesLoading = false
     @ObservationIgnored private let store: EntityStore
+    @ObservationIgnored private let scheduleSourceID = UUID()
 
     /// Creates a server uiroom device source.
     public init(descriptor: ServerUIRoomDeviceDescriptor, store: EntityStore, caller: any HassServiceCalling,
@@ -75,6 +78,12 @@ public final class ServerUIRoomDeviceSource {
         }
     }
 
+    /// The controller's fault is independent of Power availability and the mounted controls.
+    public var humidifierFault: HumidifierController.Fault? {
+        guard case .humidifier(let model) = controller else { return nil }
+        return model.fault
+    }
+
     /// Missing individual sensors must not inherit the controller's legacy OK/Off display defaults.
     public func infoItem(_ info: ServerUIRoomDeviceControl.Info) -> HumidifierController.InfoItem? {
         guard case .humidifier(let model) = controller else { return nil }
@@ -101,10 +110,13 @@ public final class ServerUIRoomDeviceSource {
         return items[index]
     }
 
-    /// Rechecks the current entity boxes, capability and value at gesture time.
-    public func perform(_ kind: ServerUIRoomDeviceControl.Kind, intent: Intent, detailEntityId: String? = nil) throws {
-        guard kind.model == descriptor.model else { throw Failure.invalidIntent }
+    /// Rechecks the entity boxes, capability and value at gesture time, returning the attempt when a call was sent.
+    @discardableResult
+    public func perform(_ kind: ServerUIRoomDeviceControl.Kind, intent: Intent, detailEntityId: String? = nil) throws -> RoomDeviceCommands.Submission? {
+        guard kind.model == descriptor.model, kind != .humidifierFaultNotice else { throw Failure.invalidIntent }
         guard !hasPendingIntent else { throw Failure.busy }
+        let commandSource = kind == .humidifierScheduling ? schedules?.commands : commands
+        let previous = commandSource?.latestSubmissionID
         func available(_ id: String) throws {
             guard !EntityState.isUnavailable(store.entity(id).state?.state) else { throw Failure.unavailable }
         }
@@ -182,40 +194,100 @@ public final class ServerUIRoomDeviceSource {
             guard !model.isBlocked, model.powerOn else { throw Failure.unavailable }
             model.setTimerMinutes(Int(value.rounded()))
         case let (.humidifier, .humidifierScheduling, .setOn(on)):
-            guard let schedules, !schedules.loading, schedules.ready, !schedules.toggleDisabled else { throw Failure.scheduleUnavailable }
+            guard let schedules, !schedules.toggleDisabled else { throw Failure.scheduleUnavailable }
             if schedules.enabled != on { schedules.toggleEnabled() }
         default: throw Failure.invalidIntent
         }
+        return commandSource?.submission(after: previous)
+    }
+
+    /// The switch and passive rows share one initial load even if they mount in the same turn.
+    public func loadSchedulesIfNeeded() async throws {
+        guard schedules != nil, !schedulesLoadRequested else { return }
+        try await loadSchedules()
+    }
+
+    /// Passive activities without a role, master, power or vacation gate.
+    public var scheduleActivities: (items: [ServerUIRowItem]?, phase: ServerUIRowCollection.Phase) {
+        guard let schedules else { return (nil, .unavailable) }
+        if schedules.loading { return (nil, .loading) }
+        switch schedules.readFailure {
+        case .missingHelper: return (nil, .unavailable)
+        case .refused: return (nil, .failed)
+        case .unconfirmedUpdate: return (nil, .stale)
+        case nil: break
+        }
+        let rows = schedules.rules.map { rule in
+            let when = "\(HumidifierSchedule.formatDays(rule.days)) · \(HumidifierSchedule.formatTimes(start: rule.start, end: rule.end))"
+            let profile = HumidifierSchedule.profileSummary(rule) + (schedules.isRunning(rule) ? " • Active now" : "")
+            return ServerUIRowItem(id: rule.id, title: rule.label, subtitle: "\(when)\n\(profile)")
+        }
+        return (rows, .ready)
     }
 
     /// Explicit load; the parent injects the shared connection as schedule storage.
     public func loadSchedules() async throws {
         guard let schedules else { throw Failure.scheduleUnavailable }
-        guard !schedulesLoading else { throw Failure.busy }
+        guard !schedulesLoading, !schedules.saving else { throw Failure.busy }
         schedulesLoadRequested = true
         schedulesLoading = true
         defer { schedulesLoading = false }
         await schedules.load()
-        guard schedules.error == nil else { throw Failure.scheduleUnavailable }
+        guard schedules.ready, schedules.readFailure == nil else { throw Failure.scheduleUnavailable }
     }
 
-    /// The immutable deletion question is tied to a source and exact rule, not a row index.
+    func editableSchedules() throws(Failure) -> HumidifierScheduleController {
+        guard let schedules, !schedules.loading, schedules.ready, schedules.readFailure == nil else { throw .scheduleUnavailable }
+        guard schedules.roleVerified, schedules.canEdit else { throw .notAdministrator }
+        guard !hasPendingIntent else { throw .busy }
+        return schedules
+    }
+
+    /// Opens a draft for this source using a saved rule ID, or seeds a new activity from the device once.
+    public func activityDraft(for ruleID: String? = nil) throws -> ServerUIHumidifierActivityDraft {
+        let schedules = try editableSchedules()
+        if let ruleID {
+            guard let rule = schedules.rules.first(where: { $0.id == ruleID }) else { throw Failure.staleConfirmation }
+            return ServerUIHumidifierActivityDraft(source: self, rule: rule, isNew: false)
+        }
+        guard case .humidifier(let model) = controller else { throw Failure.scheduleUnavailable }
+        let range = HumidifierController.targetRange, step = HumidifierController.targetStep
+        let target = min(range.upperBound, max(range.lowerBound, model.targetHumidity))
+        let rule = HumidifierScheduleRule.new(
+            mode: model.mode, mistLevel: min(HumidifierController.mistRange.upperBound, max(1, model.mistLevel)),
+            targetHumidity: (target + step / 2) / step * step, warmLevel: min(3, max(0, model.warmLevel)),
+            display: !model.isSleep && model.displayOn)
+        return ServerUIHumidifierActivityDraft(source: self, rule: rule, isNew: true)
+    }
+
+    /// The immutable deletion question is tied to a source instance and exact saved rule, not a row index.
     public struct DeleteTicket: Equatable, Sendable {
         public let descriptor: ServerUIRoomDeviceDescriptor
         public let rule: HumidifierScheduleRule
+        fileprivate let sourceID: UUID
+        fileprivate let version: HumidifierScheduleController.ActivityVersion
     }
     /// A ticket that confirms deleting the entry with this id.
     public func deletion(for id: String) throws -> DeleteTicket {
-        guard let schedules, schedules.ready, !schedules.loading else { throw Failure.scheduleUnavailable }
-        guard schedules.roleVerified, schedules.canEdit else { throw Failure.notAdministrator }
-        guard !hasPendingIntent else { throw Failure.busy }
+        let schedules = try editableSchedules()
         guard let rule = schedules.rules.first(where: { $0.id == id }) else { throw Failure.staleConfirmation }
-        return DeleteTicket(descriptor: descriptor, rule: rule)
+        return DeleteTicket(descriptor: descriptor, rule: rule, sourceID: scheduleSourceID, version: schedules.activityVersion(id))
     }
     /// Deletes the entry the ticket names.
     public func delete(_ ticket: DeleteTicket) async throws {
-        guard descriptor == ticket.descriptor, try deletion(for: ticket.rule.id) == ticket else { throw Failure.staleConfirmation }
-        guard let schedules, await schedules.delete(ticket.rule.id) else { throw Failure.scheduleUnavailable }
+        guard scheduleSourceID == ticket.sourceID else { throw Failure.staleConfirmation }
+        let schedules = try editableSchedules()
+        guard schedules.activityVersion(ticket.rule.id) == ticket.version else { throw Failure.staleConfirmation }
+        do {
+            try await schedules.editActivity(ticket.version, replacement: nil)
+        } catch {
+            switch error {
+            case .notAdministrator: throw Failure.notAdministrator
+            case .busy: throw Failure.busy
+            case .staleActivity: throw Failure.staleConfirmation
+            default: throw Failure.scheduleUnavailable
+            }
+        }
     }
 }
 
@@ -234,39 +306,60 @@ public final class ServerUIHumidifierActivityDraft {
         }
     }
     public private(set) var error: String?
+    private let originalVersion: HumidifierScheduleController.ActivityVersion?
+    private var committed: HumidifierScheduleRule?
 
     init(source: ServerUIRoomDeviceSource, rule: HumidifierScheduleRule, isNew: Bool) {
         self.source = source
         initial = rule
         value = rule
         self.isNew = isNew
+        originalVersion = isNew ? .init(id: rule.id, blocks: [:]) : source.schedules?.activityVersion(rule.id)
     }
 
-    public var isDirty: Bool { value != initial }
-    public var isBusy: Bool { source.hasPendingIntent }
+    public var isDirty: Bool { value != (committed ?? initial) }
+    /// The editor waits for the helper write, not the master switch's separate feedback.
+    public var isBusy: Bool { source.schedules?.saving == true }
     public var conflict: ScheduleConflict? { source.schedules?.conflict(for: value) }
-    public var canSave: Bool {
-        guard let schedules = source.schedules, schedules.ready, !schedules.loading, schedules.roleVerified, schedules.canEdit else { return false }
+
+    private func selectionMatches(_ schedules: HumidifierScheduleController) -> Bool {
         let current = schedules.rules.first { $0.id == initial.id }
-        return !isBusy && value.id == initial.id && (isNew ? current == nil : current == initial)
-            && value.isComplete && value.label.count <= 40 && Set(value.days).count == value.days.count
-            && (1...9).contains(value.mistLevel) && (40...80).contains(value.targetHumidity)
-            && value.targetHumidity % 5 == 0 && (0...3).contains(value.warmLevel) && conflict == nil
+        return (isNew ? current == nil : current == initial) && schedules.activityVersion(initial.id) == originalVersion
+    }
+
+    public var canSave: Bool {
+        guard committed == nil, value.id == initial.id, value.isValidForSave, conflict == nil,
+              let schedules = try? source.editableSchedules() else { return false }
+        return selectionMatches(schedules)
     }
 
     /// Saves the draft to Home Assistant.
     @discardableResult
     public func save() async -> Bool {
-        guard canSave, let schedules = source.schedules else {
-            error = "This activity cannot be saved. Check permissions, fields and schedule conflicts."
+        do throws(HumidifierScheduleController.EditFailure) {
+            let schedules: HumidifierScheduleController
+            do {
+                schedules = try source.editableSchedules()
+            } catch {
+                switch error {
+                case .notAdministrator: throw HumidifierScheduleController.EditFailure.notAdministrator
+                case .busy: throw HumidifierScheduleController.EditFailure.busy
+                default: throw HumidifierScheduleController.EditFailure.unavailable
+                }
+            }
+            guard committed == nil, let originalVersion, selectionMatches(schedules) else {
+                throw HumidifierScheduleController.EditFailure.staleActivity
+            }
+            guard value.id == initial.id, value.isValidForSave else { throw HumidifierScheduleController.EditFailure.invalidActivity }
+            if let conflict { throw HumidifierScheduleController.EditFailure.overlap(conflict.day) }
+            let snapshot = value
+            try await schedules.editActivity(originalVersion, replacement: snapshot)
+            committed = snapshot
+            error = nil
+            return true
+        } catch {
+            self.error = error.message
             return false
         }
-        let snapshot = value
-        guard await schedules.save(snapshot) else {
-            error = schedules.error ?? "Could not save scheduled activities."
-            return false
-        }
-        error = nil
-        return true
     }
 }

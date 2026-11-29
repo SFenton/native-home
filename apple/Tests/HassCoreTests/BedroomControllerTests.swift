@@ -21,8 +21,8 @@ func update(_ store: EntityStore, _ id: String, _ change: (inout EntityState) ->
 
 /// Alex's side on, in the asleep stage, at +3, with Monday and Tuesday 07:00 alarms.
 @MainActor
-func bedEntities(phase: String = "asleep", away: EntityState? = nil) -> [EntityState] {
-    let bed = MasterBedroom.bed(.left)
+func bedEntities(phase: String = "asleep", away: EntityState? = nil, side: BedSide = .left) -> [EntityState] {
+    let bed = MasterBedroom.bed(side)
     let range: [String: JSONValue] = ["min": .number(-10), "max": .number(10), "step": .number(1)]
     func alarm(_ time: String) -> JSONValue { .object(["time": .string(time), "enabled": true]) }
     var entities = [
@@ -194,11 +194,56 @@ struct BedSideControllerTests {
         #expect(bed.alarmState == .idle)
     }
 
-    @Test func targetDuringAStageSetsTonightThenAsks() async {
+    @Test(arguments: BedSide.allCases)
+    func scopeRequestCapturesTheNativeProviderSideAndTitle(_ side: BedSide) async throws {
+        let config = MasterBedroom.bed(side)
+        let store = bedroomStore(bedEntities(side: side))
+        let bed = BedSideController(config: config, store: store, caller: caller, scheduler: scheduler, requestId: { "req" })
+        bed.setTarget(5)
+        let request = try #require(bed.scopeRequest)
+        #expect(request.side == side)
+        #expect(request.bedTitle == config.title)
+        #expect(request.phase == .asleep)
+        #expect(request.targetText == "+5")
+        await bed.waitForCalls()
+    }
+
+    @Test func scopeMessageSubstitutesOnlyTokensInTheAuthoredTemplate() async throws {
+        var config = MasterBedroom.bed(.left)
+        config.title = "Bed {phase} {target} $&"
+        let store = bedroomStore(bedEntities())
+        let bed = BedSideController(config: config, store: store, caller: caller, scheduler: scheduler, requestId: { "req" })
+        bed.setTarget(-2)
+        let request = try #require(bed.scopeRequest)
+        let scope = ServerUIBedroomControl.Scope(
+            title: "Set Bed Temperature",
+            message: "{bed} • {phase} • {target}\nAll Nights also becomes the {phase} setting.",
+            tonightLabel: "Tonight", allNightsLabel: "All Nights", cancelLabel: "Cancel", messageFormat: .bedScope)
+        #expect(scope.message(for: request) == "Bed {phase} {target} $& • Asleep • -2\nAll Nights also becomes the Asleep setting.")
+        await bed.waitForCalls()
+    }
+
+    @Test func targetDuringAStageSetsTonightThenAsks() async throws {
         let (bed, store) = make()
         bed.setTarget(5.2)
         #expect(bed.displayedTarget == 5)
-        #expect(bed.scopeRequest == BedSideController.ScopeRequest(phase: .asleep, level: 5, targetText: "+5"))
+        #expect(bed.scopeRequest?.phase == .asleep)
+        #expect(bed.scopeRequest?.level == 5)
+        #expect(bed.scopeRequest?.targetText == "+5")
+        #expect(bed.scopeRequest?.bedTitle == "Alex's Bed")
+        #expect(bed.scopeRequest?.side == .left)
+        #expect(bed.scopeRequest?.fromTarget == true)
+        let request = try #require(bed.scopeRequest)
+        let scope = ServerUIBedroomControl.Scope(
+            title: "Set Bed Temperature",
+            message: "{bed} • {phase} • {target}\nTonight changes the current Pod target only. "
+                + "All Nights also becomes the {phase} setting for future nights. "
+                + "Cancel keeps the new target for tonight only.",
+            tonightLabel: "Tonight", allNightsLabel: "All Nights", cancelLabel: "Cancel",
+            messageFormat: .bedScope)
+        #expect(scope.message(for: request) == "Alex's Bed • Asleep • +5\n"
+            + "Tonight changes the current Pod target only. All Nights also becomes the Asleep setting for future nights. "
+            + "Cancel keeps the new target for tonight only.")
         await bed.waitForCalls()
         #expect(caller.names == ["script.\(MasterBedroom.bed(.left).tonightScript)"])
         #expect(caller.calls[0].data["level"] as? Double == 5)
@@ -236,6 +281,177 @@ struct BedSideControllerTests {
         #expect(caller.calls.count == 1)
     }
 
+    @Test func mountedTargetScopePinsItsOwnerAndSendsTonightOnlyForALiveDifference() async throws {
+        let (bed, store) = make()
+        let edit = try #require(bed.targetEdit())
+        #expect(bed.submitTarget(edit, value: 3, ownerId: "dial-a"))
+        let current = try #require(bed.scopeRequest)
+        #expect(!bed.chooseScope(.allNights, expecting: current, ownerId: "dial-b"))
+        #expect(bed.chooseScope(.tonight, expecting: current, ownerId: "dial-a"))
+        #expect(caller.names.isEmpty, "the live value needs no Tonight write")
+
+        #expect(bed.submitTarget(edit, value: 4, ownerId: "dial-a"))
+        let changed = try #require(bed.scopeRequest)
+        #expect(!bed.dismissScope(expecting: changed, ownerId: "dial-b"))
+        #expect(bed.dismissScope(expecting: changed, ownerId: "dial-a"))
+        await bed.waitForCalls()
+        #expect(caller.names == ["script.\(MasterBedroom.bed(.left).tonightScript)"])
+
+        update(store, MasterBedroom.bed(.left).targetLevelEntityId) { $0.state = "4" }
+        bed.liveDidChange()
+        #expect(bed.displayedTarget == 4, "the echo settles the optimistic read")
+        #expect(caller.names.count == 1, "the echo cannot replay the command")
+    }
+
+    @Test func mountedTargetTransportAndRefusalStayWithTheSubmittingDial() async throws {
+        let transportCaller = ResponseCaller()
+        transportCaller.hold = true
+        let store = bedroomStore(bedEntities(away: soloTrip()))
+        let bed = BedSideController(config: MasterBedroom.bed(.left), store: store,
+                                    caller: transportCaller, scheduler: scheduler)
+        let edit = try #require(bed.targetEdit())
+        #expect(bed.submitTarget(edit, value: 5, ownerId: "dial-a"))
+        for _ in 0..<50 where transportCaller.calls.isEmpty { await Task.yield() }
+        #expect(bed.hasTargetTransport(ownerId: "dial-a"))
+        #expect(!bed.hasTargetTransport(ownerId: "dial-b"))
+        transportCaller.release()
+        await bed.waitForCalls()
+        #expect(!bed.hasTargetTransport(ownerId: "dial-a"))
+
+        let refusalCaller = ResponseCaller()
+        refusalCaller.fail = true
+        let refusedStore = bedroomStore(bedEntities())
+        let refused = BedSideController(config: MasterBedroom.bed(.left), store: refusedStore,
+                                        caller: refusalCaller, scheduler: scheduler)
+        let refusedEdit = try #require(refused.targetEdit())
+        #expect(refused.submitTarget(refusedEdit, value: 6, ownerId: "dial-refused"))
+        await refused.waitForCalls()
+        #expect(refused.targetFailureOwnerId == "dial-refused")
+        #expect(refused.targetFailureOwnerId != "dial-other")
+    }
+
+    @Test func olderTargetRefusalDoesNotReportAgainstTheNewQuestion() async throws {
+        let transport = ResponseCaller()
+        transport.hold = true
+        transport.fail = true
+        let store = bedroomStore(bedEntities(away: soloTrip()))
+        let bed = BedSideController(config: MasterBedroom.bed(.left), store: store, caller: transport, scheduler: scheduler)
+        let edit = try #require(bed.targetEdit())
+        #expect(bed.submitTarget(edit, value: 5, ownerId: "dial"))
+        for _ in 0..<50 where transport.calls.isEmpty { await Task.yield() }
+        #expect(bed.hasTargetTransport(ownerId: "dial"))
+        #expect(bed.submitTarget(edit, value: 3, ownerId: "dial"))
+        let replacement = try #require(bed.scopeRequest)
+        #expect(replacement.level == 3)
+
+        transport.release()
+        await bed.waitForCalls()
+        #expect(transport.names.count == 1, "returning to the live target does not send Tonight again")
+        #expect(bed.scopeRequest == replacement)
+        #expect(bed.targetFailureOwnerId == nil)
+        #expect(bed.commandError == nil)
+        #expect(bed.displayedTarget == 3)
+    }
+
+    @Test func targetEditRevalidatesPhaseRangeAndOneSubmission() async throws {
+        let (bed, store) = make(bedEntities(phase: "outside"))
+        let edit = try #require(bed.targetEdit())
+        #expect(edit.range == -10...10)
+        #expect(edit.step == 1)
+        #expect(edit.unit == "")
+        #expect(bed.submitTarget(edit, value: 4))
+        await bed.waitForCalls()
+        #expect(caller.names == ["script.\(MasterBedroom.bed(.left).outsideScheduleScript)"])
+        #expect(caller.calls.first?.data["level"] as? Double == 4)
+
+        let moved = try #require(bed.targetEdit())
+        update(store, MasterBedroom.bed(.left).schedulePhaseEntityId) { $0.state = "dawn" }
+        bed.liveDidChange()
+        #expect(!bed.submitTarget(moved, value: 5))
+        #expect(caller.calls.count == 1, "a stale phase never dispatches")
+        let current = try #require(bed.targetEdit())
+        #expect(!bed.submitTarget(current, value: 5.5))
+        #expect(caller.calls.count == 1, "an off-grid level never dispatches")
+    }
+
+    @Test func anOlderRefusalDoesNotClearAnIdenticalNewScopeQuestion() async throws {
+        let (bed, store) = make(bedEntities(away: soloTrip()))
+        caller.hold = true
+        caller.responses = [.object(["outcome": "rejected"])]
+        bed.setTarget(5)
+        let first = try #require(bed.scopeRequest)
+        for _ in 0..<50 where caller.calls.isEmpty { await Task.yield() }
+
+        update(store, MasterBedroom.bed(.left).targetLevelEntityId) { $0.state = "5" }
+        bed.liveDidChange()
+        bed.setTarget(5)
+        let second = try #require(bed.scopeRequest)
+        #expect(second.level == first.level && second.phase == first.phase)
+        #expect(!bed.chooseScope(.allNights, expecting: first))
+        caller.release()
+        await bed.waitForCalls()
+
+        #expect(bed.scopeRequest == second)
+        #expect(bed.chooseScope(.allNights, expecting: second))
+        await bed.waitForCalls()
+        #expect(caller.calls.compactMap { $0.data["action"] as? String } == ["set_tonight_level", "set_stage_level"])
+        #expect(caller.calls.last?.data["expected_revision"] as? Int == 5)
+    }
+
+    @Test func scopeQuestionCannotSwitchFromTonightToANewSoloTripRevision() async throws {
+        let (bed, store) = make(bedEntities(away: soloTrip()))
+        let edit = try #require(bed.targetEdit())
+        #expect(bed.submitTarget(edit, value: 5))
+        let request = try #require(bed.scopeRequest)
+        update(store, MasterBedroom.householdAwayEntityId) { $0.attributes["revision"] = .number(6) }
+        bed.liveDidChange()
+        #expect(bed.scopeRequest == nil)
+        #expect(!bed.chooseScope(.allNights, expecting: request))
+        await bed.waitForCalls()
+        #expect(caller.calls.compactMap { $0.data["action"] as? String } == ["set_tonight_level"])
+        #expect(caller.calls.first?.data["expected_revision"] as? Int == 5)
+    }
+
+    @Test func targetEditingProtectsRebindAndFailedCallsRollBack() async {
+        let (bed, _) = make(bedEntities(phase: "outside"))
+        bed.setTargetEditing(true, controlID: "bed-target")
+        #expect(bed.hasPendingCommands)
+        bed.setTargetEditing(false, controlID: "bed-target")
+        #expect(!bed.hasPendingCommands)
+
+        caller.fail = true
+        bed.setTarget(6)
+        #expect(bed.displayedTarget == 6)
+        await bed.waitForCalls()
+        #expect(bed.displayedTarget == 3)
+        #expect(bed.commandError == "The bed did not respond. Try again.")
+        #expect(caller.names == ["script.\(MasterBedroom.bed(.left).outsideScheduleScript)"])
+    }
+
+    @Test func failedTonightCommitClearsOnlyItsScopeQuestion() async {
+        let (bed, _) = make()
+        caller.fail = true
+        bed.setTarget(5)
+        #expect(bed.scopeRequest != nil)
+        await bed.waitForCalls()
+        #expect(bed.displayedTarget == 3)
+        #expect(bed.scopeRequest == nil)
+        #expect(caller.names == ["script.\(MasterBedroom.bed(.left).tonightScript)"])
+    }
+
+    @Test func staleScopeChoiceCannotWriteTheStage() async {
+        let (bed, store) = make()
+        bed.setTarget(5)
+        let request = bed.scopeRequest
+        update(store, MasterBedroom.bed(.left).schedulePhaseEntityId) { $0.state = "dawn" }
+        bed.liveDidChange()
+        #expect(request != nil)
+        if let request { #expect(!bed.chooseScope(.allNights, expecting: request)) }
+        await bed.waitForCalls()
+        #expect(caller.names == ["script.\(MasterBedroom.bed(.left).tonightScript)"])
+        #expect(bed.stageLevel(.asleep) == 3)
+    }
+
     @Test func phaseChangeDropsThePendingTargetAndQuestion() {
         let (bed, store) = make()
         bed.setTarget(6)
@@ -255,6 +471,49 @@ struct BedSideControllerTests {
         #expect(bed.isOn)
         #expect(caller.calls[0].data["action"] as? String == "power_off")
         #expect(caller.calls[0].data["side"] as? String == "left")
+    }
+
+    @Test func aReservedPowerIntentRevalidatesPhaseScopeAndCurrentPower() throws {
+        for change in ["phase", "scope", "power"] {
+            let (bed, store) = make(bedEntities(away: change == "scope" ? soloTrip() : nil))
+            let intent = try #require(bed.reservePower(on: false))
+            #expect(bed.hasPendingCommands)
+            switch change {
+            case "phase":
+                update(store, MasterBedroom.bed(.left).schedulePhaseEntityId) { $0.state = "dawn" }
+            case "scope":
+                update(store, MasterBedroom.householdAwayEntityId) { $0.attributes["revision"] = .number(6) }
+            default:
+                update(store, MasterBedroom.bed(.left).climateEntityId) { $0.state = "off" }
+            }
+            bed.liveDidChange()
+            #expect(!bed.submitPower(intent), "\(change) changed")
+            #expect(!bed.hasPendingCommands)
+            #expect(caller.calls.isEmpty)
+        }
+    }
+
+    @Test func aReservedPowerIntentUsesTheCanonicalControllerRoute() async throws {
+        let (bed, _) = make()
+        let intent = try #require(bed.reservePower(on: false))
+        #expect(bed.submitPower(intent))
+        #expect(!bed.isOn)
+        await bed.waitForCalls()
+        #expect(caller.names == ["script.\(MasterBedroom.hotFlashBrokerScript)"])
+        let call = try #require(caller.calls.first)
+        #expect(call.data["action"] as? String == "power_off")
+        #expect(call.data["side"] as? String == "left")
+    }
+
+    @Test func anUnavailableOrReadOnlySideCannotReservePower() {
+        var unavailable = bedEntities()
+        unavailable.removeAll { $0.entityId == MasterBedroom.bed(.left).climateEntityId }
+        let (missing, _) = make(unavailable)
+        #expect(missing.reservePower(on: false) == nil)
+
+        let (traveler, _) = make(bedEntities(away: soloTrip(home: "sam")))
+        #expect(traveler.reservePower(on: false) == nil)
+        #expect(!traveler.hasPendingCommands)
     }
 
     @Test func unavailableSideHoldsBrieflyThenLocks() {
@@ -298,6 +557,7 @@ struct BedSideControllerTests {
         await bed.waitForCalls()
         #expect(caller.names == ["script.\(MasterBedroom.bed(.left).tonightScript)"])
         #expect(bed.scopeRequest?.level == 2)
+        #expect(bed.scopeRequest?.fromTarget == false)
     }
 
     @Test func hotFlashShowsTheBottomOfTheScale() async {
@@ -528,6 +788,7 @@ struct BedSideControllerEdgeTests {
         #expect(bed.hotFlashCountdown(now: .now) == nil)
         holdingHotFlash(bed, store) { $0.attributes["remaining"] = "0:02:05" }
         #expect(bed.hotFlashCountdown(now: .now) == "2:05")
+        #expect(bed.tileCountdownSizingText() == nil, "a reported duration does not start a clock")
     }
 
     @Test func hotFlashCountdownFallsBackToTheRestoreTimestamp() {
@@ -542,6 +803,9 @@ struct BedSideControllerEdgeTests {
         }
         #expect(bed.hotFlashCountdown(now: now) == "1:35")
         #expect(bed.tileSubtitle(now: now) == "1:35 Remaining")
+        let sizingText = bed.tileCountdownSizingText(now: now)
+        #expect(sizingText != nil && bed.tileCountdownSizingText(now: now.addingTimeInterval(1)) == sizingText)
+        #expect(bed.tileCountdownSizingText(now: now.addingTimeInterval(95)) == nil, "stop at the reported finish")
     }
 
     @Test func hotFlashCountdownFallsBackToTheRestoreLocalTime() {

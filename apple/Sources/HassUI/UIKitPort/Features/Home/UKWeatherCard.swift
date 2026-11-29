@@ -152,6 +152,12 @@ final class UKWeatherCardContentView: UIView, UKGridMeasuring {
         }
     }
     private var lastFeed: WeatherForecastFeed?
+    private struct HourContent: Equatable {
+        let forecasts: [WeatherForecast]
+        let temperatureUnit: String?
+        let timeZone: TimeZone
+    }
+    private var renderedHours: HourContent?
 
     private var current = WeatherCurrent(entity: nil)
     private var night = false
@@ -236,7 +242,7 @@ final class UKWeatherCardContentView: UIView, UKGridMeasuring {
             if todayLabel.text != text { changedHeight = true }
             todayLabel.text = text
             rangeMeasure.text = text
-            todayLabel.accessibilityLabel = "Today \(WeatherConditionInfo(today.condition).label) \(text)"
+            todayLabel.accessibilityLabel = WeatherCardContent.todayLabel(today)
             todayLabel.isAccessibilityElement = true
         } else {
             todayLabel.text = " "
@@ -257,6 +263,7 @@ final class UKWeatherCardContentView: UIView, UKGridMeasuring {
         let regular = isNarrow ? compactHours : regularHours
         if feed.showsPlaceholders {
             hourlyMessage = nil
+            renderedHours = nil
             let kind = "placeholder"
             if carouselKind != kind {
                 install(UKWeatherCarouselView(cells: (0..<24).map { _ in UKWeatherCardHourPlaceholder() }, compactPerPage: compactHours, regularPerPage: regular,
@@ -268,17 +275,24 @@ final class UKWeatherCardContentView: UIView, UKGridMeasuring {
             carousel?.removeFromSuperview()
             carousel = nil
             carouselKind = ""
+            renderedHours = nil
             let text = feed.error ?? emptyLabel ?? WeatherCopy.text("forecast.hourlyEmpty")
             if hourlyMessage != text { hourlyMessage = text; message.text = text; ukSetNeedsLayoutUpward() }
         } else {
             hourlyMessage = nil
-            let cells = feed.forecasts.enumerated().map { UKWeatherCardHourCell(forecast: $1, index: $0, current: current) }
             let kind = "hours"
-            if carouselKind == kind, let carousel {
-                carousel.setCells(cells)
-            } else {
-                install(UKWeatherCarouselView(cells: cells, compactPerPage: compactHours, regularPerPage: regular, label: WeatherCopy.text("carousel.forecast"),
-                                              identifier: "home.weather"), kind: kind)
+            let hours = HourContent(forecasts: feed.forecasts, temperatureUnit: current.temperatureUnit, timeZone: .current)
+            if carouselKind != kind || renderedHours != hours {
+                let cells = hours.forecasts.enumerated().map {
+                    UKWeatherCardHourCell(forecast: $1, index: $0, temperatureUnit: hours.temperatureUnit, timeZone: hours.timeZone)
+                }
+                if carouselKind == kind, let carousel {
+                    carousel.setCells(cells)
+                } else {
+                    install(UKWeatherCarouselView(cells: cells, compactPerPage: compactHours, regularPerPage: regular,
+                                                  label: WeatherCopy.text("carousel.forecast"), identifier: "home.weather"), kind: kind)
+                }
+                renderedHours = hours
             }
             carousel?.isAccessibilityElement = false
             carousel?.accessibilityLabel = nil

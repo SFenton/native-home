@@ -18,6 +18,10 @@ enum UKServerUIStateTileParts {
 
     /// The item id of an authored disc, kept apart from the style's own action ids.
     static func itemID(_ disc: ServerUITileParts.Disc) -> String { "disc:" + disc.id }
+    /// The attachment key a provider-owned disc keeps while a confirmation is outstanding.
+    static func site(_ surfaceID: String, tile: D.StateTile, disc: ServerUITileParts.Disc) -> String {
+        surfaceID + "." + tile.node.id + ".disc." + disc.id
+    }
 
     /// Applies the tile's parts and faces to `model`.
     /// - Parameters:
@@ -30,10 +34,13 @@ enum UKServerUIStateTileParts {
     ///   - read: Reads a typed value for a disc's label that is a text slot.
     ///   - memory: What the tile's discs last showed: for `whenUnknown: keep`, and the symbol and words of a rule that is still loading.
     static func apply(_ tile: D.StateTile, to model: inout UKGlassTileModel, reader: some ServerUIReading, subtitle: String?, unknown: Bool,
-                      busy: Bool, read: (D.Read) -> ServerUIReadResult = { _ in .unavailable }, memory: inout UKServerUILayoutMemory) {
+                      busy: Bool, read: (D.Read) -> ServerUIReadResult = { _ in .unavailable },
+                      memory: inout UKServerUILayoutMemory,
+                      subtitleSizingText: String? = nil,
+                      domainSpec: (D.PowerAction) -> TileActionSpec? = { _ in nil }) -> [String: TileActionSpec] {
         if let subtitle {
             model.subtitle = subtitle.isEmpty ? nil : subtitle
-            model.stateCandidates.append(subtitle)
+            model.stateCandidates.append(subtitleSizingText ?? subtitle)
         }
         if tile.parts.progress != nil { model.progress = ServerUILayoutRules.progress(tile.parts.progress, in: reader) }
         var shown: [String: Bool] = [:]
@@ -51,6 +58,7 @@ enum UKServerUIStateTileParts {
             shown[key] = answer
         }
         memory.discs = shown
+        var specs: [String: TileActionSpec] = [:]
         model.actions += discs.map { disc in
             // A rule that is still loading keeps what the disc last showed; one that cannot answer shows its `otherwise` (the authored words).
             let symbol = disc.resolvedIcon(in: reader, keeping: memory.discSymbols[disc.id])
@@ -59,16 +67,34 @@ enum UKServerUIStateTileParts {
             memory.discLabelText[disc.id] = text
             memory.discSymbols[disc.id] = symbol
             memory.discLabels[disc.id] = words
-            return TileActionItem(id: itemID(disc), verb: words, symbol: ServerUISymbolFallback.resolve(symbol.name),
+            let identifier = itemID(disc)
+            if case .domain(let action) = disc.action, var spec = domainSpec(action) {
+                if unknown || allowed[disc.id] == false { spec = spec.with(phase: .unavailable) }
+                else if busy, spec.phase == .ready { spec = spec.with(phase: .inFlight) }
+                specs[identifier] = spec
+                var item = TileActionItem(spec)
+                item.id = identifier
+                // The typed renderer reserves the intent before it asks for confirmation.
+                item.confirmation = nil
+                return item
+            }
+            return TileActionItem(id: identifier, verb: words, symbol: ServerUISymbolFallback.resolve(symbol.name),
                                   phase: unknown || allowed[disc.id] == false ? .unavailable : busy ? .inFlight : .ready, feedback: .momentary,
                                   // The tile's own title follows the words ("Start Main Floor"); otherwise the words are the whole label.
                                   label: disc.namesTile ? nil : words)
+        }
+        if !specs.isEmpty {
+            let refusal = "Didn't Respond"
+            model.stateCandidates.append(refusal)
+            if specs.values.contains(where: { $0.phase == .ready && $0.isError }) {
+                model.subtitle = refusal
+            }
         }
         if tile.action != nil {
             model.behavior = .navigate
             model.kind = .navigate
         }
-        guard !tile.look.isEmpty, !unknown else { return }
+        guard !tile.look.isEmpty, !unknown else { return specs }
         let faces = ServerUILayoutRules.faces(tile.look, in: reader)
         if let active = faces.active {
             model.isActive = active
@@ -85,6 +111,7 @@ enum UKServerUIStateTileParts {
             model.look?.stateClass = .error
             model.look?.colour.stateClass = .error
         }
+        return specs
     }
 }
 #endif

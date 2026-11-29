@@ -218,7 +218,7 @@ struct HomeAssistantPushClientTests {
         let cancelled = StubHTTPTransport([])
         cancelled.error = CancellationError()
         await #expect(throws: CancellationError.self) { try await client(cancelled).config() }
-        let signedOut = HomeAssistantPushClient(server: server, accessToken: { throw TokenManager.SignedOut() },
+        let signedOut = HomeAssistantPushClient(server: server, accessToken: { throw TokenManager.SignedOut.missingCredentials },
                                                 transport: StubHTTPTransport([]))
         await #expect(throws: PushClientError.signedOut) { try await signedOut.config() }
         let cancelledToken = HomeAssistantPushClient(server: server, accessToken: { throw CancellationError() },

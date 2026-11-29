@@ -38,7 +38,7 @@ final class UKServerUICellScope {
     let index: Int
     /// The list the cell's repeat draws, so a chart in the cell with no flow of its own reads the whole list (`sh.chart@1`). Reading its records
     /// inside an observation follows the list; the scope itself is not woken by a change of the list.
-    @ObservationIgnored var list: ServerUIRowCollection?
+    @ObservationIgnored var listRecords: (() -> [JSONValue])?
 
     /// Creates the scope of the cell at `index`.
     init(index: Int, record: JSONValue? = nil) {
@@ -59,6 +59,12 @@ final class UKServerUICellHost: UIView, UKGridMeasuring {
     let scope: UKServerUICellScope
     /// The template's view for this cell.
     let content: UIView
+    var minHeight: CGFloat? {
+        didSet { if oldValue != minHeight { setNeedsLayout() } }
+    }
+    var centersDecorativeTemplate = false {
+        didSet { if oldValue != centersDecorativeTemplate { setNeedsLayout() } }
+    }
 
     /// Creates a host around the cell's view.
     init(scope: UKServerUICellScope, content: UIView) {
@@ -73,6 +79,15 @@ final class UKServerUICellHost: UIView, UKGridMeasuring {
 
     /// The height of the cell at `width`.
     func gridHeight(forWidth width: CGFloat) -> CGFloat {
+        max(minHeight ?? 0, contentHeight(forWidth: templateWidth(in: width)))
+    }
+
+    private func templateWidth(in width: CGFloat) -> CGFloat {
+        guard centersDecorativeTemplate, let template = content as? any UKStackMeasuring else { return width }
+        return max(width, template.stackNaturalWidth)
+    }
+
+    private func contentHeight(forWidth width: CGFloat) -> CGFloat {
         if let content = content as? any UKGridMeasuring { return content.gridHeight(forWidth: width) }
         return content.systemLayoutSizeFitting(.init(width: width, height: UIView.layoutFittingCompressedSize.height),
             withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
@@ -85,7 +100,12 @@ final class UKServerUICellHost: UIView, UKGridMeasuring {
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize { .init(width: size.width, height: gridHeight(forWidth: size.width)) }
-    override func layoutSubviews() { super.layoutSubviews(); content.frame = bounds }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let width = templateWidth(in: bounds.width)
+        let height = minHeight == nil ? bounds.height : contentHeight(forWidth: width)
+        content.frame = .init(x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: height)
+    }
 }
 
 // MARK: - The repeat
@@ -94,7 +114,7 @@ final class UKServerUICellHost: UIView, UKGridMeasuring {
 ///
 /// It is the app's one paging row (``UKServerUIPagedRow`` and ``UKPageIndicator``) for pages, and a plain column or a scrolling row
 /// otherwise; it holds values and closures only. The page builds the cells (one keyed copy of the template per record) and hands them
-/// in with ``apply(_:cells:word:footnote:)``; the view lays them out, counts a page by the window and the text size
+/// in with ``apply(_:cells:word:footnote:isPlaceholder:)``; the view lays them out, counts a page by the window and the text size
 /// (``ServerUIRepeat/Paging/pageSize(isRegular:textStep:)``), and draws previous and next buttons at regular width when the paging asks.
 @MainActor
 final class UKRepeatView: UIView, UKGridMeasuring {
@@ -114,14 +134,28 @@ final class UKRepeatView: UIView, UKGridMeasuring {
     private var awaitsFirstRows = false
     private let pager = UKServerUIPagedRow()
     private let flow = UIScrollView()
-    private let wordLabel = UILabel()
+    private let defaultWordLabel = UILabel()
+    private var leadingWordLabel: UILabel?
+    private var wordLabel: UILabel {
+        if cells.isEmpty, definition?.presentation.messageStyle == .leadingFootnote, let leadingWordLabel { return leadingWordLabel }
+        return defaultWordLabel
+    }
     private let footnote = UILabel()
+    private static let leadingMessageInk = UIColor.ukDynamic(light: .secondaryLabel, dark: UKInk.onDarkSecondary)
+    private lazy var loadingElement: UIAccessibilityElement = {
+        let element = UIAccessibilityElement(accessibilityContainer: self)
+        element.accessibilityTraits = .staticText
+        return element
+    }()
+    private var decorativeLoading = false
     // A custom button draws its image as it is when disabled, so the one fade below is the only one (`weather-chevron-contrast.md`).
     private let previousButton = UIButton(type: .custom)
     private let nextButton = UIButton(type: .custom)
     private var pagerKey: String?
+    private var edgeStyleApplied = false
+    private static let edgeInset = HassTokens.minTarget + HassTokens.Spacing.s
 
-    /// Reports the readiness of the rows this view laid out, only while mounted.
+    /// Reports the state of the rows this view has laid out, not that of an inactive tab.
     func reportSheetWait(_ waiting: Bool, to readiness: UKServerUISheetReadiness?) {
         guard let readiness else { return }
         sheetReadiness = readiness
@@ -174,6 +208,13 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         pager.ink = .label
         pager.onPageChange = { [weak self] in self?.refreshButtons() }
         [pager, flow, wordLabel, footnote, previousButton, nextButton].forEach(addSubview)
+        registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self]) { (view: UKRepeatView, _) in
+            if view.edgeButtons { view.applyButtonStyle() }
+            if view.edgeButtons || view.definition?.paging?.sizing == .windowClass || view.definition?.presentation.cellMinHeight != nil
+                || view.definition?.presentation.messageStyle != nil || view.definition?.presentation.messageMinHeight != nil {
+                view.ukRemeasureContainers(includingSelf: true)
+            }
+        }
     }
 
     @available(*, unavailable)
@@ -194,14 +235,37 @@ final class UKRepeatView: UIView, UKGridMeasuring {
     ///   - cells: One host for each cell to draw (a record, or a placeholder while the flow has not answered).
     ///   - word: What shows with no cells, and under placeholders (the loading word); `nil` for none.
     ///   - footnote: The line under a kept list that is out of date; `nil` for none.
-    func apply(_ value: ServerUIRepeat, cells: [UKServerUICellHost], word: String?, footnote note: String?) {
+    ///   - isPlaceholder: Whether the cells are copies of the loading template.
+    func apply(_ value: ServerUIRepeat, cells: [UKServerUICellHost], word: String?, footnote note: String?, isPlaceholder: Bool = false) {
+        let previousWordLabel = wordLabel
+        if value.presentation.messageStyle == .leadingFootnote, leadingWordLabel == nil {
+            let label = UILabel.uk(.footnote, ink: Self.leadingMessageInk)
+            label.isHidden = true
+            addSubview(label)
+            leadingWordLabel = label
+        }
+        let wasDecorative = decorativeLoading
         definition = value
+        decorativeLoading = isPlaceholder && value.presentation.placeholder == .decorative
+        if decorativeLoading { loadingElement.accessibilityLabel = word }
+        if edgeStyleApplied != edgeButtons { applyButtonStyle() }
+        previousButton.accessibilityLabel = value.paging?.previousLabel ?? "Previous page"
+        nextButton.accessibilityLabel = value.paging?.nextLabel ?? "Next page"
         let views = cells.map { ObjectIdentifier($0) }
         let changed = self.cells.map { ObjectIdentifier($0) } != views
         let departed = self.cells
         self.cells = cells
-        wordLabel.text = word
-        wordLabel.isHidden = word == nil
+        if previousWordLabel !== wordLabel {
+            previousWordLabel.isHidden = true
+            previousWordLabel.text = nil
+        }
+        for cell in cells {
+            cell.minHeight = value.presentation.cellMinHeight.map { CGFloat($0) }
+            cell.centersDecorativeTemplate = decorativeLoading && value.axis == .horizontal && value.paging != nil
+            cell.isUserInteractionEnabled = !decorativeLoading
+        }
+        wordLabel.text = decorativeLoading ? nil : word
+        wordLabel.isHidden = wordLabel.text == nil
         footnote.text = note
         footnote.isHidden = note == nil
         if changed {
@@ -217,55 +281,106 @@ final class UKRepeatView: UIView, UKGridMeasuring {
             let parent: UIView = value.axis == .vertical ? self : flow
             for cell in cells where cell.superview !== parent { parent.addSubview(cell) }
         }
-        syncPager(width: bounds.width)
-        updateElements()
+        syncPager(width: bounds.width, resetPosition: wasDecorative && !decorativeLoading)
+        refreshButtons()
         ukRemeasureContainers()
         setNeedsLayout()
     }
 
     private var isPaged: Bool { definition?.axis == .horizontal && definition?.paging != nil && !cells.isEmpty }
 
-    private func isRegular(width: CGFloat) -> Bool { width >= Self.regularWidth }
+    private func isRegular(width: CGFloat) -> Bool {
+        if definition?.paging?.sizing == .windowClass { return traitCollection.horizontalSizeClass == .regular }
+        return width >= Self.regularWidth
+    }
 
     /// The cells one page holds at this width and text size.
     private func pageSize(width: CGFloat) -> Int {
         guard let paging = definition?.paging else { return 1 }
-        let scale = UIFontMetrics(forTextStyle: .body).scaledValue(for: 1, compatibleWith: traitCollection)
-        return paging.pageSize(isRegular: isRegular(width: width), textStep: ServerUIRepeat.textStep(scale: Double(scale)))
+        let step: Int
+        if paging.sizing == .windowClass {
+            step = switch traitCollection.preferredContentSizeCategory {
+            case .extraLarge, .extraExtraLarge, .extraExtraExtraLarge: 1
+            case .accessibilityMedium, .accessibilityLarge: 2
+            case .accessibilityExtraLarge, .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge: 3
+            default: 0
+            }
+        } else {
+            let scale = UIFontMetrics(forTextStyle: .body).scaledValue(for: 1, compatibleWith: traitCollection)
+            step = ServerUIRepeat.textStep(scale: Double(scale))
+        }
+        return paging.pageSize(isRegular: isRegular(width: width), textStep: step)
     }
 
-    private var showsButtons: Bool {
+    private var edgeButtons: Bool { definition?.paging?.buttonPlacement == .edges }
+
+    private func showsButtons(width: CGFloat) -> Bool {
         guard let paging = definition?.paging else { return false }
-        return paging.buttons == .regularWidth && isRegular(width: bounds.width) && pager.pageCount > 1
+        return paging.buttons == .regularWidth && isRegular(width: width) && cells.count > pageSize(width: width)
+            && (!edgeButtons || width >= Self.edgeInset * 2 + HassTokens.minTarget)
     }
 
     /// Hands the pager the cells, and again when the page size or the label changes with the window or the text.
-    private func syncPager(width: CGFloat) {
+    private func syncPager(width: CGFloat, resetPosition: Bool = false) {
         guard isPaged, let definition, let paging = definition.paging else { return }
         let size = pageSize(width: width)
         let label = paging.label ?? definition.node.title
+        pager.stripInset = edgeButtons && showsButtons(width: width) ? Self.edgeInset : 0
+        pager.indicatorGap = edgeButtons ? HassTokens.Spacing.xs : 0
+        pager.retainsAnchorOnReflow = edgeButtons || paging.sizing == .windowClass
         let key = "\(size)|\(label)|\(paging.indicator)|\(definition.spacing.points)"
         guard key != pagerKey else { return }
         pagerKey = key
         pager.cellInset = definition.spacing.points / 2
-        pager.apply(.init(node: definition.node, perPage: size, pageLabel: label, showsIndicator: paging.indicator), children: cells)
+        pager.apply(.init(node: definition.node, perPage: size, pageLabel: label, showsIndicator: paging.indicator),
+                    children: cells, resetPosition: resetPosition)
     }
 
     private func refreshButtons() {
-        let show = showsButtons
+        let show = showsButtons(width: bounds.width)
         previousButton.isHidden = !show
         nextButton.isHidden = !show
-        previousButton.isEnabled = pager.currentPage > 0
-        nextButton.isEnabled = pager.currentPage < pager.pageCount - 1
-        for button in [previousButton, nextButton] { Self.glyph(of: button)?.alpha = button.isEnabled ? 1 : Self.disabledAlpha }
+        let previousEnabled = pager.currentPage > 0
+        let nextEnabled = pager.currentPage < pager.pageCount - 1
+        let changed = previousButton.isEnabled != previousEnabled || nextButton.isEnabled != nextEnabled
+        UKMotion.quick(animated: edgeButtons && show && changed && window != nil) {
+            previousButton.isEnabled = previousEnabled
+            nextButton.isEnabled = nextEnabled
+            for button in [previousButton, nextButton] {
+                button.alpha = self.edgeButtons && !button.isEnabled ? 0.4 : 1
+                Self.glyph(of: button)?.alpha = self.edgeButtons || button.isEnabled ? 1 : Self.disabledAlpha
+            }
+        }
         updateElements()
+    }
+
+    private func applyButtonStyle() {
+        edgeStyleApplied = edgeButtons
+        for (button, name) in [(previousButton, "chevron.left"), (nextButton, "chevron.right")] {
+            let glyph = Self.glyph(of: button)
+            button.backgroundColor = edgeButtons ? UIColor.black.withAlphaComponent(0.35) : .clear
+            button.layer.borderWidth = edgeButtons ? 1 : 0
+            button.layer.borderColor = edgeButtons ? UIColor.label.resolvedColor(with: traitCollection).withAlphaComponent(0.25).cgColor : nil
+            button.layer.cornerRadius = edgeButtons ? HassTokens.minTarget / 2 : 0
+            glyph?.image = edgeButtons ? UKFont.symbol(name, style: .body, weight: .semibold, traits: traitCollection) : UIImage(systemName: name)
+        }
     }
 
     /// The order VoiceOver reads in: the cells along the axis (or the pages), then the previous and next buttons, then the words.
     private func updateElements() {
+        if decorativeLoading {
+            loadingElement.accessibilityFrameInContainerSpace = bounds
+            accessibilityElements = [loadingElement]
+            return
+        }
         var elements: [Any] = []
-        if isPaged { elements.append(pager) } else if definition?.axis == .vertical { elements += cells } else if !cells.isEmpty { elements.append(flow) }
+        if isPaged && edgeButtons {
+            if let strip = pager.stripElement { elements.append(strip) }
+        } else if isPaged { elements.append(pager) }
+        else if definition?.axis == .vertical { elements += cells }
+        else if !cells.isEmpty { elements.append(flow) }
         if !previousButton.isHidden { elements += [previousButton, nextButton] }
+        if isPaged && edgeButtons, let indicator = pager.indicatorElement { elements.append(indicator) }
         if !wordLabel.isHidden { elements.append(wordLabel) }
         if !footnote.isHidden { elements.append(footnote) }
         accessibilityElements = elements
@@ -276,9 +391,16 @@ final class UKRepeatView: UIView, UKGridMeasuring {
 
     // MARK: Measuring
 
+    private func wordHeight(forWidth width: CGFloat) -> CGFloat {
+        guard !wordLabel.isHidden else { return 0 }
+        let measured = ceil(wordLabel.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude)).height)
+        let minimum = cells.isEmpty ? definition?.presentation.messageMinHeight ?? 0 : 0
+        return max(measured, CGFloat(minimum))
+    }
+
     /// A buttons-only footer needs its own row; with the indicator the buttons sit on the indicator's strip.
-    private var footerHeight: CGFloat {
-        guard showsButtons, definition?.paging?.indicator != true else { return 0 }
+    private func footerHeight(width: CGFloat) -> CGFloat {
+        guard !edgeButtons, showsButtons(width: width), definition?.paging?.indicator != true else { return 0 }
         return Self.footer
     }
 
@@ -286,12 +408,12 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         guard let definition else { return 0 }
         syncPager(width: width)
         let note = footnote.isHidden ? 0 : ceil(footnote.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude)).height) + 4
-        let wordHeight = wordLabel.isHidden ? 0 : ceil(wordLabel.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude)).height)
+        let wordHeight = wordHeight(forWidth: width)
         if cells.isEmpty { return wordHeight + note }
         let gap = CGFloat(definition.spacing.points)
         let body: CGFloat
         if isPaged {
-            body = pager.gridHeight(forWidth: width) + footerHeight
+            body = pager.gridHeight(forWidth: width) + footerHeight(width: width)
         } else if definition.axis == .vertical {
             body = cells.reduce(0) { $0 + $1.gridHeight(forWidth: width) } + gap * CGFloat(max(0, cells.count - 1))
         } else {
@@ -310,7 +432,8 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         let width = bounds.width
         syncPager(width: width)
         let note = footnote.isHidden ? 0 : ceil(footnote.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude)).height)
-        let wordHeight = wordLabel.isHidden ? 0 : ceil(wordLabel.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude)).height)
+        let wordHeight = wordHeight(forWidth: width)
+        if decorativeLoading { loadingElement.accessibilityFrameInContainerSpace = bounds }
         var y: CGFloat = 0
         let gap = CGFloat(definition.spacing.points)
         if cells.isEmpty {
@@ -321,13 +444,19 @@ final class UKRepeatView: UIView, UKGridMeasuring {
             pager.frame = .init(x: 0, y: 0, width: width, height: height)
             y = height
             refreshButtons()
-            // The Studio's footer: previous, dots, next, centred as a group with a gap between (`repeat.tsx`, `sh-repeat-footer`).
-            let rowY = y - (definition.paging?.indicator == true ? Self.footer : 0)
-            let dots = definition.paging?.indicator == true ? pager.marksWidth : 0
-            let gap = dots > 0 ? Self.buttonGap : Self.buttonGap / 2
-            previousButton.frame = .init(x: width / 2 - dots / 2 - gap - Self.footer, y: rowY, width: Self.footer, height: Self.footer)
-            nextButton.frame = .init(x: width / 2 + dots / 2 + gap, y: rowY, width: Self.footer, height: Self.footer)
-            y += footerHeight
+            if edgeButtons {
+                let stripHeight = height - (pager.indicatorElement == nil ? 0 : pager.indicatorGap + HassTokens.minTarget)
+                let rowY = (stripHeight - HassTokens.minTarget) / 2
+                previousButton.frame = .init(x: 0, y: rowY, width: HassTokens.minTarget, height: HassTokens.minTarget)
+                nextButton.frame = .init(x: width - HassTokens.minTarget, y: rowY, width: HassTokens.minTarget, height: HassTokens.minTarget)
+            } else {
+                let rowY = y - (definition.paging?.indicator == true ? Self.footer : 0)
+                let dots = definition.paging?.indicator == true ? pager.marksWidth : 0
+                let gap = dots > 0 ? Self.buttonGap : Self.buttonGap / 2
+                previousButton.frame = .init(x: width / 2 - dots / 2 - gap - Self.footer, y: rowY, width: Self.footer, height: Self.footer)
+                nextButton.frame = .init(x: width / 2 + dots / 2 + gap, y: rowY, width: Self.footer, height: Self.footer)
+                y += footerHeight(width: width)
+            }
         } else if definition.axis == .vertical {
             for cell in cells {
                 let height = cell.gridHeight(forWidth: width)

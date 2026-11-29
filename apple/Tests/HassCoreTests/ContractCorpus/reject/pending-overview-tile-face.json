@@ -1,0 +1,38 @@
+{
+  "envelopeVersion": "2.0", "publisherId": "publisher-demo", "revision": 24,
+  "updatedAt": "2026-11-13T16:00:00Z", "publishedAt": "2026-11-13T16:01:00Z",
+  "assetManifestSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "capabilities": ["sh.actions.navigation@1", "sh.backdrop@1", "sh.bindings@1", "sh.chrome@1", "sh.composition@1", "sh.home-light@1", "sh.home-status@1", "sh.overview-tile-face@1", "sh.page@1", "sh.room-light-power@1", "sh.shell@1", "sh.state-words@1", "sh.symbols@1", "sh.tiles@1"],
+  "document": {
+    "schemaVersion": "2.0", "id": "document-demo", "name": "Status overview",
+    "theme": {"appearance":"dark","tokens":"canonical@1","typography":"dynamic-type@1","background":{"type":"solid","token":"shell-base@1"}},
+    "navigation": {
+      "initialPageId":"page-home","initialTabId":null,"initialArguments":{},"tabs":[],
+      "policy":{"type":"canonical-shell@1","tabSwitch":"preserve-cut@1","reselect":"pop-root-then-scroll@1","stackMotion":"canonical-stack@1","restoration":"scene@1","selectionWhileModal":"reject"},
+      "chrome":{"groups":[{"id":"group-shell","placement":"leading","horizontal":"separate-circles@1","vertical":"shared@1","items":[{"id":"item-menu","type":"shell-menu","label":"Sections","icon":{"type":"sf-symbol","name":"line.3.horizontal","rendering":"canonical","unavailable":"fallback"},"visibility":"root-when-menu-available"}]}]}
+    },
+    "pages": [{
+      "id":"page-home","title":"Home","icon":{"type":"sf-symbol","name":"house","rendering":"canonical","unavailable":"fallback"},"parameters":{},"toolbar":{"type":"inherit"},"navigation":{"type":"stack"},
+      "layout":{"type":"column","padding":{"top":{"type":"token","name":"m"},"leading":{"type":"token","name":"l"},"bottom":{"type":"token","name":"m"},"trailing":{"type":"token","name":"l"}},"spacing":{"type":"token","name":"m"},"maxWidth":{"type":"unbounded"},"scroll":"content-fit@1","chrome":"canonical-page@1","ground":"host"},
+      "components": [{
+        "id":"overview","title":"Demo Room","type":"state-tile","layout":{"span":1},
+        "binding":{"sourceId":"status","projection":"status-overview@1"},
+        "props":{"words":{"count":"{count} glowing","off":"Dark"},"overviewFace":{
+          "states":[],"fallback":{"icon":{"type":"sf-symbol","name":"lightbulb.2","rendering":"canonical","unavailable":"fallback"},"fill":{"type":"standard"}},
+          "announcement":"none","hidesContactSubtitle":false,"powerSourceId":"lights",
+          "action":{"type":"push","pageId":"page-detail","arguments":{},"origin":"sender","duplicate":"reuse-nearest"}
+        }}
+      }]
+    },{
+      "id":"page-detail","title":"Lights","icon":{"type":"sf-symbol","name":"lightbulb","rendering":"canonical","unavailable":"fallback"},"parameters":{},"toolbar":{"type":"inherit"},"navigation":{"type":"stack"},
+      "layout":{"type":"column","padding":{"top":{"type":"token","name":"m"},"leading":{"type":"token","name":"l"},"bottom":{"type":"token","name":"m"},"trailing":{"type":"token","name":"l"}},"spacing":{"type":"token","name":"m"},"maxWidth":{"type":"unbounded"},"scroll":"content-fit@1","chrome":"canonical-page@1","ground":"host"},
+      "components":[]
+    }],
+    "modals":[],"variables":{},"assets":[],"liveActivities":[],
+    "dataSources":[
+      {"id":"status","kind":"model","model":"home-status@1","inputs":{"projection":"lights","format":"room","rangeEntityId":{"type":"literal","value":"light.demo_group"},"entityIds":[{"type":"literal","value":"light.demo_first"},{"type":"literal","value":"light.demo_second"}],"awayEntityIds":[]},"labels":{"loading":"Loading","empty":"Empty","hidden":"Hidden","active":"On","idle":"Off","unavailable":"Unavailable","countSuffix":" On"}},
+      {"id":"lights","kind":"model","model":"home-light@1","inputs":{"entityId":{"type":"literal","value":"light.demo_group"},"memberEntityIds":[{"type":"literal","value":"light.demo_first"},{"type":"literal","value":"light.demo_second"}]}},
+      {"id":"unrelated","kind":"model","model":"home-light@1","inputs":{"entityId":{"type":"literal","value":"light.demo_second"}}}
+    ]
+  }
+}

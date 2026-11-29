@@ -145,14 +145,23 @@ enum UKSymbolInk {
         if let known = memo[key] { return known }
         let scale: CGFloat = 4
         let width = Int(ceil(image.size.width * scale)), height = Int(ceil(image.size.height * scale))
-        guard width > 0, height > 0, let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
-                                                              space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue),
-              let cgImage = image.cgImage else { return 0 }
+        let stride = width * 4
+        let bitmap = CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
+        guard width > 0, height > 0,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: stride,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: bitmap) else { return 0 }
+        // SF Symbols are vector images and do not necessarily vend a CGImage.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        let raster = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.withRenderingMode(.alwaysOriginal).draw(at: .zero)
+        }
+        guard let cgImage = raster.cgImage else { return 0 }
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
         guard let data = context.data?.assumingMemoryBound(to: UInt8.self) as UnsafeMutablePointer<UInt8>? else { return 0 }
         var first = width
         for column in 0..<width where first == width {
-            for row in 0..<height where data[row * width + column] > 8 { first = column; break }
+            for row in 0..<height where data[row * stride + 4 * column + 3] > 8 { first = column; break }
         }
         let inset = first == width ? 0 : CGFloat(first) / scale
         memo[key] = inset

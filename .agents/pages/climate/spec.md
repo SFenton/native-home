@@ -56,6 +56,13 @@ SF Symbols, choice order, dial bounds/step/unit and explicit fanout are authored
 Menus intersect authored choices with live supported options and revalidate at dispatch.
 Units are not silently converted or relabeled.
 
+Studio can author the Automatic Thermostat and tracking switches as bound
+Toggles (`climate-toggle@1`), the hub menus as a bound Choice (`climate-menus@1`),
+and the Away notice as an Inline Alert (`climate-away@1`). These bindings reuse
+the canonical views, with model-owned eligibility, typed commands and notice
+visibility. Legacy nodes remain readable; conversion keeps their identity,
+placement and authored copy.
+
 The canonical hub accepts values/closures while retaining its existing controller
 initializer. The dial keeps its editor, hit testing, haptics, adjustable elements
 and late-failure rollback; publication is blocked during a gesture or actual

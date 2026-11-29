@@ -140,7 +140,7 @@ struct ServerUIStateStyleTests {
     @Test func aTileResolvesItsAuthoredStyleWithItsOverridesApplied() throws {
         let publication = try Self.publication("authored-vacuum")
         let tile = try Self.tile(publication)
-        let style = try #require(tile.binding.resolve(in: publication.document.stateStyles))
+        let style = try #require(tile.binding.stateStyle?.resolve(in: publication.document.stateStyles))
         #expect(style.id == "tidy-vacuum")
         let cleaning = style.resolve(Self.entity("vacuum.demo_robot", "cleaning"), entityId: "vacuum.demo_robot")
         #expect(cleaning.words == "Vacuuming" && cleaning.indicator == .pulse, "the override beats the rule; the rule's icon stays")
@@ -153,16 +153,17 @@ struct ServerUIStateStyleTests {
     @Test func anUnknownStyleIdFallsBackToTheTilesBuiltInStyle() throws {
         let publication = try Self.publication("unknown-style-id-falls-back")
         let tile = try Self.tile(publication)
-        #expect(tile.binding.styleId == "removed-style")
-        let style = try #require(tile.binding.resolve(in: publication.document.stateStyles))
-        #expect(style == StateStyle.robot.applying(tile.binding.overrides))
+        let binding = try #require(tile.binding.stateStyle)
+        #expect(binding.styleId == "removed-style")
+        let style = try #require(binding.resolve(in: publication.document.stateStyles))
+        #expect(style == StateStyle.robot.applying(binding.overrides))
         #expect(style.id == "robot")
     }
 
     @Test func aDeviceWithoutTheCapabilityKeepsTheBuiltInStyleAlone() throws {
         let publication = try Self.publication("authored-vacuum")
         let tile = try Self.tile(publication)
-        let style = try #require(tile.binding.resolve(in: publication.document.stateStyles, capability: false))
+        let style = try #require(tile.binding.stateStyle?.resolve(in: publication.document.stateStyles, capability: false))
         #expect(style == StateStyle.robot, "no authored style and no override reaches a device that lacks the capability")
         let cleaning = style.resolve(Self.entity("vacuum.demo_robot", "cleaning"), entityId: "vacuum.demo_robot")
         #expect(cleaning.words == "Cleaning" && cleaning.indicator == .breathe)
@@ -171,17 +172,18 @@ struct ServerUIStateStyleTests {
     @Test func aTileWithNoStyleAtAllResolvesToNothingAndNeverRejects() throws {
         let publication = try Self.publication("style-without-base-or-built-in")
         let tile = try Self.tile(publication)
-        #expect(tile.binding.builtIn == nil)
-        #expect(tile.binding.resolve(in: publication.document.stateStyles) != nil)
-        #expect(tile.binding.resolve(in: nil) == nil, "a style id with no library and no built-in style: the tile draws the unknown look")
-        #expect(tile.binding.resolve(in: publication.document.stateStyles, capability: false) == nil)
+        let binding = try #require(tile.binding.stateStyle)
+        #expect(binding.builtIn == nil)
+        #expect(binding.resolve(in: publication.document.stateStyles) != nil)
+        #expect(binding.resolve(in: nil) == nil, "a style id with no library and no built-in style: the tile draws the unknown look")
+        #expect(binding.resolve(in: publication.document.stateStyles, capability: false) == nil)
     }
 
     @Test func aBuiltInOnlyTileNeedsNoLibrary() throws {
         let publication = try Self.publication("built-in-only-tile")
         #expect(publication.document.stateStyles == nil)
         let tile = try Self.tile(publication)
-        #expect(tile.binding.resolve(in: nil) == StateStyle.robot)
+        #expect(tile.binding.stateStyle?.resolve(in: nil) == StateStyle.robot)
         #expect(publication.capabilities.contains(serverUIStateStyleCapability))
     }
 

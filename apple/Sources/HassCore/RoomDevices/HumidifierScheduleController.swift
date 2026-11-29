@@ -19,6 +19,42 @@ public protocol HassScheduleStoring: AnyObject {
 @MainActor
 @Observable
 public final class HumidifierScheduleController {
+    /// Why the current helper contents could not be confirmed.
+    public enum ReadFailure: Error, Equatable, Sendable {
+        case missingHelper, refused, unconfirmedUpdate
+
+        var message: String {
+            switch self {
+            case .missingHelper: "The humidifier schedule helper was not found."
+            case .refused: "Could not load scheduled activities."
+            case .unconfirmedUpdate: "Could not confirm the schedule change. Reload scheduled activities before editing."
+            }
+        }
+    }
+
+    struct ActivityVersion: Equatable, Sendable {
+        let id: String
+        let blocks: [Weekday: [HassScheduleBlock]]
+    }
+
+    enum EditFailure: Error {
+        case unavailable, notAdministrator, busy, staleActivity, invalidActivity, unsupportedBlocks, overlap(Weekday), refused, unconfirmed
+
+        var message: String {
+            switch self {
+            case .unavailable: "Reload scheduled activities before editing."
+            case .notAdministrator: "Only a confirmed administrator can edit scheduled activities."
+            case .busy: "Wait for the current schedule update to finish."
+            case .staleActivity: "This activity changed. Reopen it before editing."
+            case .invalidActivity: "Check the activity's fields before saving."
+            case .unsupportedBlocks: "This schedule contains blocks the app cannot safely edit."
+            case .overlap(let day): "This activity overlaps another activity on \(day.title)."
+            case .refused: "Could not save scheduled activities."
+            case .unconfirmed: ReadFailure.unconfirmedUpdate.message
+            }
+        }
+    }
+
     public let config: HumidifierConfig
     public let commands: RoomDeviceCommands
 
@@ -26,11 +62,14 @@ public final class HumidifierScheduleController {
     public private(set) var loading = true
     public private(set) var saving = false
     public private(set) var error: String?
-    /// Only administrators edit (web: `is_admin !== false`, so unknown counts as allowed).
+    /// Read status is separate from edit errors and survives clearing their visible copy.
+    public private(set) var readFailure: ReadFailure?
+    /// Last-known role; pair with ``roleVerified`` before allowing edits.
     public private(set) var canEdit = true
-    /// New composition adapters require a confirmed administrator, not the legacy unknown-role allowance.
+    /// Whether the last role request succeeded.
     public private(set) var roleVerified = false
     private var schedule: HassSchedule?
+    @ObservationIgnored private var reading = false
 
     @ObservationIgnored private let storage: any HassScheduleStoring
 
@@ -72,8 +111,10 @@ public final class HumidifierScheduleController {
         return "\(rules.count) \(rules.count == 1 ? "activity" : "activities") configured"
     }
 
-    /// The switch is locked: nothing to schedule, vacation, or no helper.
-    public var toggleDisabled: Bool { !masterAvailable || rules.isEmpty || vacationActive }
+    /// Only a successfully loaded helper with activities can be toggled.
+    public var toggleDisabled: Bool {
+        loading || saving || !ready || readFailure != nil || !masterAvailable || rules.isEmpty || vacationActive
+    }
 
     /// The rules the editor would save: `draft` replacing its original, or appended when new.
     public func rules(saving draft: HumidifierScheduleRule) -> [HumidifierScheduleRule] {
@@ -89,32 +130,53 @@ public final class HumidifierScheduleController {
 
     /// Loads the helper and the user's role. Safe to call again (pull to refresh).
     public func load() async {
+        guard !reading, !saving else { return }
+        reading = true
         loading = true
-        defer { loading = false }
+        roleVerified = false
+        defer { reading = false }
+        async let role: Void = refreshRole()
+        do {
+            try await refreshHelper()
+            error = nil
+        } catch {
+            self.error = error.message
+        }
+        loading = false
+        await role
+    }
+
+    private func refreshRole() async {
         do {
             canEdit = try await storage.userIsAdmin()
             roleVerified = true
         } catch {
             roleVerified = false
         }
+    }
+
+    private func refreshHelper() async throws(ReadFailure) {
+        let fetched: [HassSchedule]
         do {
-            guard let found = try await storage.listSchedules().first(where: { $0.id == config.scheduleId }) else {
-                error = "The humidifier schedule helper was not found."
-                return
-            }
-            schedule = found
-            rules = HumidifierSchedule.rules(from: found)
-            error = nil
+            fetched = try await storage.listSchedules()
         } catch {
-            self.error = "Could not load scheduled activities."
+            readFailure = .refused
+            throw .refused
         }
+        guard let found = fetched.first(where: { $0.id == config.scheduleId }) else {
+            readFailure = .missingHelper
+            throw .missingHelper
+        }
+        schedule = found
+        rules = HumidifierSchedule.rules(from: found)
+        readFailure = nil
     }
 
     // MARK: - Actions
 
     /// Turns scheduling on or off.
     public func toggleEnabled() {
-        guard masterAvailable else { return }
+        guard !toggleDisabled else { return }
         setEnabled(!enabled)
     }
 
@@ -126,44 +188,93 @@ public final class HumidifierScheduleController {
     /// Saves `draft` (new or edited). Returns whether it saved.
     @discardableResult
     public func save(_ draft: HumidifierScheduleRule) async -> Bool {
-        var draft = draft
-        draft.label = draft.label.trimmingCharacters(in: .whitespaces)
-        return await save(rules: rules(saving: draft))
+        do {
+            try await editActivity(activityVersion(draft.id), replacement: draft)
+            return true
+        } catch { return false } // editActivity retains the failure for the caller.
     }
 
     /// Deletes the rule with `id`. Returns whether it saved.
     @discardableResult
     public func delete(_ id: String) async -> Bool {
-        await save(rules: rules.filter { $0.id != id })
+        do {
+            try await editActivity(activityVersion(id), replacement: nil)
+            return true
+        } catch { return false }
     }
 
     /// Clears the error line (opening the editor).
     public func clearError() { error = nil }
 
-    /// Writes `next`, then turns scheduling on for the first activity or off when the last is removed (web `saveRules`).
-    func save(rules next: [HumidifierScheduleRule]) async -> Bool {
-        guard let schedule else { return false }
-        if let conflict = HumidifierSchedule.conflicts(in: next).first {
-            error = conflict.message
-            return false
+    func activityVersion(_ id: String) -> ActivityVersion {
+        ActivityVersion(id: id, blocks: schedule?.activityBlocks(id) ?? [:])
+    }
+
+    /// Checks the selected activity against a fresh helper and role before writing the merged week.
+    func editActivity(_ expected: ActivityVersion, replacement: HumidifierScheduleRule?) async throws(EditFailure) {
+        guard !saving, !reading else {
+            error = EditFailure.busy.message
+            throw .busy
         }
         saving = true
         error = nil
         defer { saving = false }
         do {
-            let updated = try await storage.updateSchedule(HumidifierSchedule.updateMessage(schedule, rules: next))
-            let hadRules = !rules.isEmpty
-            self.schedule = updated
-            rules = HumidifierSchedule.rules(from: updated)
-            if !hadRules, !next.isEmpty, !enabled, !vacationActive, masterAvailable {
-                setEnabled(true)
-            } else if next.isEmpty, enabled, masterAvailable {
-                setEnabled(false)
-            }
-            return true
+            try await commitActivity(expected, replacement: replacement)
+            error = nil
         } catch {
-            self.error = "Could not save scheduled activities."
-            return false
+            self.error = error.message
+            throw error
+        }
+    }
+
+    private func commitActivity(_ expected: ActivityVersion, replacement: HumidifierScheduleRule?) async throws(EditFailure) {
+        guard ready, readFailure == nil else { throw .unavailable }
+        guard roleVerified, canEdit else { throw .notAdministrator }
+        var replacement = replacement
+        if let value = replacement {
+            guard value.id == expected.id, value.isValidForSave else { throw .invalidActivity }
+            replacement?.label = value.label.trimmingCharacters(in: .whitespaces)
+        } else if expected.blocks.isEmpty {
+            throw .staleActivity
+        }
+        await refreshRole()
+        guard roleVerified, canEdit else { throw .notAdministrator }
+        do {
+            try await refreshHelper()
+        } catch { throw .unavailable }
+        guard let schedule, activityVersion(expected.id) == expected else { throw .staleActivity }
+        let blocks: [Weekday: [HassScheduleBlock]]
+        do {
+            blocks = try HumidifierSchedule.replacingActivity(in: schedule, id: expected.id, with: replacement)
+        } catch {
+            switch error {
+            case .unsupported: throw .unsupportedBlocks
+            case .overlap(let day): throw .overlap(day)
+            }
+        }
+
+        // Home Assistant has no version precondition for this full-week write.
+        let updated: HassSchedule
+        do {
+            updated = try await storage.updateSchedule(HumidifierSchedule.updateMessage(schedule, blocks: blocks))
+        } catch {
+            if error is CommandTimeout || error is HassConnection.UnexpectedSchedule || error is CancellationError {
+                readFailure = .unconfirmedUpdate
+                throw .unconfirmed
+            }
+            throw .refused
+        }
+        guard HumidifierSchedule.confirmsUpdate(updated, to: schedule, blocks: blocks) else {
+            readFailure = .unconfirmedUpdate
+            throw .unconfirmed
+        }
+        self.schedule = updated
+        rules = HumidifierSchedule.rules(from: updated)
+        if !schedule.hasBlocks, updated.hasBlocks, !enabled, !vacationActive, masterAvailable {
+            setEnabled(true)
+        } else if schedule.hasBlocks, !updated.hasBlocks, enabled, masterAvailable {
+            setEnabled(false)
         }
     }
 
@@ -174,22 +285,33 @@ public final class HumidifierScheduleController {
 // MARK: - Home Assistant
 
 extension HassConnection: HassScheduleStoring {
-    /// Error for a schedule response that isn't a schedule.
+    /// A schedule response with an invalid shape or ambiguous identity.
     public struct UnexpectedSchedule: Error, Equatable {}
 
+    private static let scheduleCommandTimeout: Duration = .seconds(10)
+
     public func listSchedules() async throws -> [HassSchedule] {
-        let result = try await requestJSON("schedule/list", data: [:])
-        return (result.array ?? []).compactMap(HassSchedule.init(json:))
+        let response = try await sendCommand("schedule/list", data: [:], timeout: Self.scheduleCommandTimeout)
+        guard let items = JSONValue(haData: response).array else { throw UnexpectedSchedule() }
+        var ids = Set<String>()
+        return try items.map { item in
+            guard let schedule = HassSchedule(json: item), ids.insert(schedule.id).inserted else { throw UnexpectedSchedule() }
+            return schedule
+        }
     }
 
     public func updateSchedule(_ message: [String: JSONValue]) async throws -> HassSchedule {
         var data = message
         data["type"] = nil
-        guard let schedule = HassSchedule(json: try await requestJSON("schedule/update", data: data.mapValues(\.foundationValue))) else {
+        let response = try await sendCommand("schedule/update", data: data.mapValues(\.foundationValue), timeout: Self.scheduleCommandTimeout)
+        guard let schedule = HassSchedule(json: JSONValue(haData: response)) else {
             throw UnexpectedSchedule()
         }
         return schedule
     }
 
-    public func userIsAdmin() async throws -> Bool { try await currentUser().isAdmin }
+    public func userIsAdmin() async throws -> Bool {
+        let response = try await sendCommand("auth/current_user", data: [:], timeout: Self.scheduleCommandTimeout)
+        return try HAResponseCurrentUser(data: response).isAdmin
+    }
 }

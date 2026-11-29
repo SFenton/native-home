@@ -6,10 +6,50 @@ a line here when the Studio takes the change.
 
 | File | Departure |
 |---|---|
-| `capabilities.json` | Adds `sh.flow-average@1`, `sh.fold-sides@1`, `sh.text-keep@1` and `sh.tile-ink-default@1`, the four ids the app lists that the Studio still marks pending, and `sh.sheet-levels@1`, which the Studio does not carry (its cases are in `GlobalChromeCorpus/`). It is regenerated from the app's list (`FENTON_REGEN_CAPABILITIES=1`), so it is sorted; the Studio's copy puts `sh.check-face@1` before `sh.chart@1`. |
-| `capabilities.pending.json` | Drops those ids it lists, `sh.fold-sides@1` among them. |
+| `capabilities.json`, `capabilities.pending.json` | Native ships 36 ids that the Studio copy still marks pending. Thirteen are the Studio counterpart's **NEW** ids relative to its RELEASED Native reader; #245 implements them in Native, so none is removed from `supportedCapabilities`. `sh.sheet-levels@1` is also a Native departure whose scope cases live in `GlobalChromeCorpus/`. |
 | `index.json`, `accept/fold-sides-*` (nine, moved from `reject/pending-fold-sides-*`) and the `fold-sides-*` entries (the Studio branch of its promotion PR #35 records them, until it merges), `accept/flow-average-numbers.json`, `accept/tile-ink-default-*.json`, `accept/text-keep-*.json`, `reject/flow-average-*.json`, `reject/text-keep-*-invalid-policy.json`, `reject/text-keep-on-literal.json` | The promotion the corpus README describes: a compiled pending case moves to `accept/` with the `pending-` prefix dropped; a refused one keeps its file and takes the Studio's first issue as `issue`. |
 | `state-styles/built-in.json` | The app's version. The Studio's copy has none of the Robot's per-state icons (`house` when docked, `robotic.vacuum` otherwise), which the app has drawn since #122, so `ServerUIStateStyleTests` fails against it. |
+
+The Native-ahead pending ids, intentionally retained in the Studio handshake until its counterpart lands, are:
+
+```
+sh.app-launch-tile@1
+sh.bedside-tile-face@1
+sh.bound-climate-menus@1
+sh.bound-climate-toggle@1
+sh.bound-humidifier-boolean@1
+sh.bound-humidifier-choice@1
+sh.bound-humidifier-scheduling@1
+sh.bound-humidifier-timer@1
+sh.camera-tile-face@1
+sh.dial-bed-side-target@1
+sh.dial-humidifier-number@1
+sh.grid-navigation-items@1
+sh.humidifier-fault-notice@1
+sh.inline-alert-climate-away@1
+sh.inline-alert-humidifier-fault@1
+sh.light-tile-face@1
+sh.overview-tile-face@1
+sh.page-chrome-hide@1
+sh.repeat-paging-options@1
+sh.repeat-presentation@1
+sh.room-device-expressions@1
+sh.room-tile-face@1
+sh.row-humidifier-activities@1
+sh.sheet-levels@1
+sh.sheet-reveal@1
+sh.stack-background-action@1
+sh.status-pill-humidifier-info@1
+sh.tabs-visibility@1
+sh.text-ticker-wrap@1
+sh.video-camera-source@1
+sh.wake-tile-face@1
+sh.weather-briefing-reads@1
+sh.weather-current-reads@1
+sh.weather-forecast-reads@1
+sh.weather-hourly-records@1
+sh.weather-summary-reads@1
+```
 
 Cases the Studio compiles or refuses for ids the app has not ingested stay in the corpus. The tests hold them back by name until the id is in
 `ServerUIIngestedCapabilities`: the `dialctl-*`, `dial-text-place-*` and `badge-spoken-*` evaluation cases

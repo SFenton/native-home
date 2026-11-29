@@ -26,7 +26,7 @@ private func assertContract(_ specs: [TileActionSpec], sourceLocation: SourceLoc
 struct TileActionSpecExtrasTests {
     @Test func aSpecDefaultsToNoConfirmationSelectionLabelOrTracking() {
         let spec = TileActionSpec(id: "a", verb: "Go", symbol: "bolt", feedback: .momentary)
-        #expect(spec.confirmation == nil && spec.selection == nil && spec.label == nil && spec.tracking.isEmpty)
+        #expect(spec.confirmation == nil && spec.selection == nil && spec.label == nil && spec.tracking.isEmpty && spec.route == nil)
     }
 
     @Test func aConfirmationCanBeAddedWithoutChangingTheRest() {
@@ -268,6 +268,7 @@ struct BedSidePowerActionsTests {
         for state in ["heat", "cool", "heat_cool", "on"] {
             let s = try spec(state)
             #expect(s.verb == "Turn Off" && s.isOn == true && s.phase == .ready && s.id == "power", "\(state)")
+            #expect(s.route == .bedSidePower(on: false))
             let ask = try #require(s.confirmation)
             #expect(ask.title == "Turn off Alex's Bed?" && ask.confirmVerb == "Turn Off" && ask.isDestructive && ask.style == .dialog)
         }
@@ -276,6 +277,7 @@ struct BedSidePowerActionsTests {
     @Test func offOffersATurnOnWithNoQuestion() throws {
         let s = try spec("off")
         #expect(s.verb == "Turn On" && s.isOn == false && s.phase == .ready && s.confirmation == nil)
+        #expect(s.route == .bedSidePower(on: true))
     }
 
     @Test func theTravelersSideAndAnUnavailableSideDimInPlace() throws {

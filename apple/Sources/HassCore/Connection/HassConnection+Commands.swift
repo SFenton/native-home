@@ -27,8 +27,8 @@ extension HassConnection {
                 }
             }
             guard let timeout else { return }
-            Task {
-                try? await Task.sleep(for: timeout)
+            Task { [commandSleeper] in
+                try? await commandSleeper(timeout)
                 guard answered.claim() else { return }
                 pending.cancel()
                 continuation.resume(throwing: CommandTimeout(command: command))

@@ -71,9 +71,11 @@ enum UKServerUISettingsProviders {
 /// ``gridHeight(forWidth:)``. A settings row in a module list (a `UIStackView` of rows, sized by system fitting) would otherwise have
 /// no size of its own and collapse to a hairline: the 350x1 rows of the preview's Settings page.
 @MainActor
-final class UKServerUISettingsAtom: UIView, UKGridMeasuring, UKSeparatorInsetDeclaring {
+final class UKServerUISettingsAtom: UIView, UKGridMeasuring, UKSeparatorInsetDeclaring, UKServerUISectionFooterContributing {
     let bag = UKObservationBag()
     private(set) var content: UIView?
+    private(set) var sectionFooterContribution: UKServerUISectionFooterContribution?
+    var sectionFooterContributionDidChange: (@MainActor () -> Void)?
 
     /// The hairline under the atom is the control's to declare (the preferences rows do); other providers keep the list's own.
     var separatorInsets: UKSeparatorInsets? {
@@ -92,10 +94,18 @@ final class UKServerUISettingsAtom: UIView, UKGridMeasuring, UKSeparatorInsetDec
         try provider.requireCurrent()
         bag.removeAll()
         content?.removeFromSuperview()
+        setSectionFooterContribution(nil)
         settingsKind = nil
         definition = control
         self.provider = provider
         install(try provider.make(control, host: self, page: page), identifier: control.node.id)
+    }
+
+    /// Publishes native feedback without rebuilding the settings control or observing clipboard state globally.
+    func setSectionFooterContribution(_ contribution: UKServerUISectionFooterContribution?) {
+        guard sectionFooterContribution != contribution else { return }
+        sectionFooterContribution = contribution
+        sectionFooterContributionDidChange?()
     }
 
     /// Shows `view` as the atom's child, pinned to its edges.

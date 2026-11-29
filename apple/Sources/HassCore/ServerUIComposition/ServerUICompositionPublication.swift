@@ -78,15 +78,15 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.grid-dynamic-type@1", "sh.sheet-fit@1", "sh.tile-presentation@1",
         "sh.alarm-mode@1", "sh.inventory-summary@1", "sh.section@1",
         "sh.rows@1", "sh.local-tabs@1", "sh.local-state@1",
-        "sh.local-controls@1", "sh.primary-button@1", "sh.row-collection@1",
-        "sh.collection@1", "sh.form@1", "sh.recipe-part@1", "sh.pinned-actions@1",
+        "sh.local-controls@1", "sh.primary-button@1", "sh.row-collection@1", "sh.row-humidifier-activities@1",
+        "sh.collection@1", "sh.form@1", "sh.recipe-part@1", "sh.pinned-actions@1", "sh.pinned-create-actions@1",
         "sh.modal-handoff@1", "sh.bedroom-collection-links@1",
         "sh.navigation-columns@1",
         "sh.adaptive-presentation@1",
         "sh.pinned-tabs@1",
         "sh.shell-header@1",
         "sh.collection-navigation@1",
-        "sh.info-box@1", "sh.status-pill@1", "sh.paged-row@1",
+        "sh.info-box@1", "sh.status-pill@1", "sh.status-pill-humidifier-info@1", "sh.paged-row@1",
         "sh.schedule-date-fields@1",
         "sh.presentation-providers@1", "sh.pinned-form-actions@1", "sh.section-grid@1", "sh.full-screen-modal@1", "sh.module-settings-rows@1",
         "sh.home-status@1", "sh.status-chip@1", "sh.status-rail@1",
@@ -99,7 +99,8 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.todo-counts@1", "sh.settings-link@1", "sh.room-navigation@1",
         "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1",
         "sh.room-visibility@1", "sh.air-purifier@1", "sh.bathroom-fan@1",
-        "sh.grill@1", "sh.humidifier@1", "sh.humidifier-scheduling@1",
+        "sh.grill@1", "sh.humidifier@1", "sh.humidifier-fault-notice@1",
+        "sh.humidifier-scheduling@1", "sh.room-device-presentation@1",
         "sh.media-remote@1", "sh.remote-keys@1", "sh.remote-volume@1",
         "sh.remote-keyboard@1", "sh.remote-app@1", "sh.remote-device@1",
         "sh.remote-hue-toggle@1", "sh.remote-hue-choice@1", "sh.remote-hue-brightness@1",
@@ -117,7 +118,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         // The record pages house configuration used to define; a document requires it only when it declares one.
         "sh.todo-collection@1",
         // Authored state styles: a document-level library and the `state-tile` node; required only when a document uses them.
-        serverUIStateStyleCapability,
+        serverUIStateStyleCapability, serverUIBedSidePowerDiscCapability, serverUIBedSideTileFaceCapability, serverUIWakeTileFaceCapability,
     ] + ServerUIBedroomControl.capabilities + ServerUIIngestedCapabilities.all
 
     /// Every capability the compiler accepts in a manifest: the published ``supportedCapabilities``, plus the unpublished global-chrome ids while

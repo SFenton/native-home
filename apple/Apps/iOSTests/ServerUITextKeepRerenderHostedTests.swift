@@ -33,7 +33,7 @@ final class ServerUITextKeepRerenderHostedTests: XCTestCase {
         shown.store.apply([gone])
         shown.settle()
         try check()
-        shown.page.update(shown.page.definition, inheritedGroups: [], close: nil)
+        shown.page.update(shown.page.definition, inheritedGroups: [], close: nil, authoredSheetSubtitle: nil)
         shown.settle()
         try check()
         shown.window.traitOverrides.preferredContentSizeCategory = .accessibilityLarge

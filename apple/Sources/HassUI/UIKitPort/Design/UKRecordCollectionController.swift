@@ -83,6 +83,11 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
         /// Equal-width cards in as many columns as fit (Recipes).
         case grid
     }
+    /// The UIKit list treatment. Plain preserves existing authored pages; inset-grouped uses the system's environment margins.
+    enum ListAppearance {
+        case plain
+        case insetGrouped
+    }
 
     /// One section's role in the layout.
     private enum Block: Equatable {
@@ -92,7 +97,12 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
     }
 
     let shape: Shape
+    var listAppearance = ListAppearance.plain {
+        didSet { if listAppearance != oldValue { collectionView.collectionViewLayout.invalidateLayout() } }
+    }
     weak var owner: (any UKRecordCollectionOwner)?
+    /// The page receives scroll edges from a collection it hosts as its scroller; UIKit keeps this controller as the collection delegate.
+    weak var scrollLifecycleDelegate: (any UIScrollViewDelegate)?
     /// Called with a record's key each time its cell is configured; tests use it to prove only changed rows reconfigure.
     var configured: ((String) -> Void)?
     /// The page body's padding. The content is inset by it and centred up to ``maxWidth``.
@@ -317,14 +327,19 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
         let trailing = max(0, width - place.leading - place.width)
         let top: CGFloat
         if index == 0 { top = padding.top }
-        else { top = blocks[index - 1] == .auxiliary ? 0 : HassTokens.Spacing.m }
+        else {
+            top = blocks[index - 1] == .auxiliary ? 0
+                : listAppearance == .insetGrouped ? HassTokens.Spacing.s : HassTokens.Spacing.m
+        }
         let bottom: CGFloat = index == blocks.count - 1 ? padding.bottom : 0
         let insets = NSDirectionalEdgeInsets(top: top, leading: rightToLeft ? trailing : place.leading, bottom: bottom,
                                              trailing: rightToLeft ? place.leading : trailing)
         if shape == .grid, blocks[index] == .records {
             return gridSection(inner: place.width, leading: place.leading, insets: insets, environment: environment)
         }
-        var configuration = UICollectionLayoutListConfiguration(appearance: .plain)
+        let systemAppearance: UICollectionLayoutListConfiguration.Appearance =
+            listAppearance == .insetGrouped ? .insetGrouped : .plain
+        var configuration = UICollectionLayoutListConfiguration(appearance: systemAppearance)
         configuration.showsSeparators = false
         configuration.backgroundColor = .clear
         if blocks[index] == .records {
@@ -332,7 +347,14 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             configuration.trailingSwipeActionsConfigurationProvider = { [weak self] path in self?.swipe(at: path, leading: false) }
         }
         let section = NSCollectionLayoutSection.list(using: configuration, layoutEnvironment: environment)
-        section.contentInsets = insets
+        if listAppearance == .insetGrouped {
+            let system = section.contentInsets
+            section.contentInsets = NSDirectionalEdgeInsets(
+                top: top, leading: max(insets.leading, system.leading), bottom: bottom,
+                trailing: max(insets.trailing, system.trailing))
+        } else {
+            section.contentInsets = insets
+        }
         return section
     }
 
@@ -390,6 +412,24 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
     /// A change of fold re-tracks the cards one turn after it is published, so the reflow runs inside ``UKReflow``'s animation.
     @objc private func foldChanged() {
         DispatchQueue.main.async { [weak self] in self?.collectionView.collectionViewLayout.invalidateLayout() }
+    }
+
+    // MARK: Scrolling
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        scrollLifecycleDelegate?.scrollViewWillBeginDragging?(scrollView)
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        scrollLifecycleDelegate?.scrollViewDidEndDragging?(scrollView, willDecelerate: decelerate)
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        scrollLifecycleDelegate?.scrollViewDidEndDecelerating?(scrollView)
+    }
+
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        scrollLifecycleDelegate?.scrollViewDidEndScrollingAnimation?(scrollView)
     }
 
     // MARK: Interaction

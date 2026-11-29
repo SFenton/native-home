@@ -29,6 +29,24 @@ extension ServerUICompositionShape {
         func node(_ type: String, _ extra: [String: Shape]) -> Shape {
             object(base.merging(["type": fixed(type)]) { _, rhs in rhs }.merging(extra) { _, rhs in rhs })
         }
+        let boundControl = node("bound-control", [
+            "icon": .optional(symbol),
+            "props": object([
+                "kind": .choice(ServerUICompositionDocument.BoundControl.Kind.allCases.map(\.rawValue)),
+                "surface": .optional(.choice(["row", "tile"])),
+                "isOn": .optional(predicate), "value": .optional(operand),
+                "range": .optional(object(["min": .number(-1_000_000, 1_000_000, integer: true),
+                                           "max": .number(-1_000_000, 1_000_000, integer: true),
+                                           "step": .number(1, 1_000_000, integer: true)])),
+                "format": .optional(.text(240, blank: false)),
+                "options": .optional(array(object(["id": id, "label": label, "selectedWhen": predicate,
+                                                    "action": callService]), 12)),
+                "optionsFrom": .optional(optionsFrom),
+                "unavailableText": title
+            ].merging(boundRowParts) { lhs, _ in lhs }),
+            "onAction": .optional(callService), "offAction": .optional(callService), "action": .optional(callService),
+            "enabledWhen": .optional(enabledWhen)
+        ])
         return [
             "section": node("section", [
                 "props": object(["header": .text(240, blank: true), "footer": .text(2_000, blank: true),
@@ -58,29 +76,24 @@ extension ServerUICompositionShape {
                 "props": object(["stateId": id, "kind": .choice(["toggle", "stepper", "choice", "text-field", "segmented-choice"]),
                                  "placeholder": .text(240, blank: true)])
             ]),
-            "bound-control": node("bound-control", [
-                "icon": .optional(symbol),
-                "props": object([
-                    "kind": .choice(ServerUICompositionDocument.BoundControl.Kind.allCases.map(\.rawValue)),
-                    "surface": .optional(.choice(["row", "tile"])),
-                    "isOn": .optional(predicate), "value": .optional(operand),
-                    "range": .optional(object(["min": .number(-1_000_000, 1_000_000, integer: true),
-                                               "max": .number(-1_000_000, 1_000_000, integer: true),
-                                               "step": .number(1, 1_000_000, integer: true)])),
-                    "format": .optional(.text(240, blank: false)),
-                    "options": .optional(array(object(["id": id, "label": label, "selectedWhen": predicate,
-                                                        "action": callService]), 12)),
-                    "optionsFrom": .optional(optionsFrom),
-                    "unavailableText": title
-                ].merging(boundRowParts) { lhs, _ in lhs }),
-                "onAction": .optional(callService), "offAction": .optional(callService), "action": .optional(callService),
-                "enabledWhen": .optional(enabledWhen)
-            ]),
+            "bound-control": .boundControl(
+                ordinary: boundControl,
+                climateToggle: boundClimateToggleNode(base),
+                climateMenus: boundClimateMenusNode(base),
+                humidifierChoice: boundHumidifierChoiceNode(base),
+                humidifierTimer: boundHumidifierTimerNode(base),
+                humidifierPowerSwitch: boundHumidifierBooleanNode(base, command: "power", capsule: false),
+                humidifierPowerCapsule: boundHumidifierBooleanNode(base, command: "power", capsule: true),
+                humidifierDisplaySwitch: boundHumidifierBooleanNode(base, command: "display", capsule: false),
+                humidifierDisplayCapsule: boundHumidifierBooleanNode(base, command: "display", capsule: true),
+                humidifierSchedulingSwitch: boundHumidifierBooleanNode(base, command: "scheduling", capsule: false),
+                humidifierSchedulingCapsule: boundHumidifierBooleanNode(base, command: "scheduling", capsule: true)),
             "primary-button": node("primary-button", ["props": object([:]), "icon": .optional(symbol), "action": ruledAction,
                                                        "enabledWhen": .optional(enabledWhen)]),
             "row-collection": node("row-collection", [
                 "props": object(["providerId": id, "loadingText": title, "emptyText": title,
                                  "unavailableText": title, "errorText": title, "staleText": title,
+                                 "projection": .optional(.choice(["humidifier-activities@1"])),
                                  // The list's own parts (`sh.list-parts@1`), each optional.
                                  "rowAction": .optional(ruledAction), "refreshable": .optional(.bool),
                                  "emptyMessage": .optional(textValue(.text(2_000, blank: true)))])
@@ -88,12 +101,18 @@ extension ServerUICompositionShape {
             "collection": node("collection", [
                 "props": object(["providerId": id, "template": .choice(["rows", "todo", "inventory", "recipes", "carousel"]),
                                  "loadingText": title, "emptyText": title, "pullToRefresh": .optional(.bool),
+                                 "listAppearance": .optional(.choice(["inset-grouped"])),
                                  "bedroomLinks": .optional(array(object(["side": .choice(["left", "right"]), "label": title,
                                                                           "action": navigationAction]), 2, minimum: 1))]),
                 "selection": .optional(action)
             ]),
             "form": node("form", [
                 "props": object(["providerId": id, "saveLabel": label, "selectionOnly": .bool,
+                                 "presentation": .optional(object([
+                                    "initialFocus": .optional(id), "sectionHeader": .optional(title),
+                                    "sectionFooter": .optional(.text(500, blank: false)), "subtitle": .optional(title),
+                                    "submitOnReturn": .optional(.trueOnly)
+                                 ])),
                                  "fields": array(object(["key": id, "label": label,
                                     "control": .choice(["text", "multiline", "number", "toggle", "choice",
                                                         "date", "time", "weekdays", "attachment", "options", "percent", "segmented", "scan-camera", "schedule-date-time"])]), 32, minimum: 1)]),

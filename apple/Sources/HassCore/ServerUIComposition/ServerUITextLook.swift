@@ -24,6 +24,8 @@ public struct ServerUITextLook: Equatable, Sendable {
         case truncate
         /// Slide as a ticker, one line only. It holds still under Reduce Motion.
         case ticker
+        /// Slide, but wrap at accessibility text sizes or when Reduce Motion is on.
+        case tickerWrap = "ticker-wrap"
     }
     /// A fixed point size that scales as a text style does, up to a cap.
     public struct Scale: Equatable, Sendable {
@@ -63,10 +65,10 @@ public struct ServerUITextLook: Equatable, Sendable {
     public init() {}
 
     /// Whether the text slides as a ticker.
-    public var isTicker: Bool { overflow == .ticker }
+    public var isTicker: Bool { overflow == .ticker || overflow == .tickerWrap }
 
     /// Whether the text can give room to a neighbour: a line cut or slid does, a wrapped one asks for its whole width.
-    public var shrinks: Bool { overflow == .truncate || overflow == .ticker }
+    public var shrinks: Bool { overflow == .truncate || isTicker }
 }
 
 /// The eleven text styles a size can follow (`sh.text-style@1`), named as the document names them.

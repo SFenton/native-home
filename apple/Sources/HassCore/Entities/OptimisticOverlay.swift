@@ -117,6 +117,11 @@ public final class OptimisticOverlay {
     /// The value to show: the pending value, else `live`.
     public func displayed(_ key: String, live: String?) -> String? { pending[key] ?? live }
 
+    /// Whether this exact commit still owns the displayed optimistic value.
+    func isPending(_ key: String, generation: Int) -> Bool {
+        pending[key] != nil && generations[key] == generation
+    }
+
     /// Whether a pending value differs from `live`.
     public func hasOverride(_ key: String, live: String?) -> Bool {
         guard let value = pending[key] else { return false }

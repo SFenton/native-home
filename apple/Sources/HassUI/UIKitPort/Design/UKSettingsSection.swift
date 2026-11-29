@@ -8,19 +8,23 @@ import UIKit
 /// read as "Warning: …"; an error is red text with no box, read as "Error: …".
 final class UKInlineAlertView: UIView {
     typealias Severity = InlineAlert.Severity
+    private let icon = UIImageView()
+    private let text: UILabel
+    private let inset: CGFloat
 
-    init(_ message: String, symbol: String? = nil, severity: Severity = .warning) {
+    init(_ message: String, symbol: String? = nil, severity: Severity = .warning,
+         alignment: UIStackView.Alignment = .firstBaseline) {
+        text = UILabel.uk(.subheadline, ink: severity == .error ? UKDesignInk.error : UKDesignInk.primary)
+        inset = severity == .warning ? HassTokens.Spacing.m : 0
         super.init(frame: .zero)
         let symbolName = symbol ?? (severity == .error ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill")
-        let icon = UIImageView()
         icon.isAccessibilityElement = false
         icon.setContentHuggingPriority(.required, for: .horizontal)
         icon.setContentCompressionResistancePriority(.required, for: .horizontal)
-        let text = UILabel.uk(.subheadline, ink: severity == .error ? UKDesignInk.error : UKDesignInk.primary)
         text.text = message
         let stack = UIStackView(arrangedSubviews: [icon, text])
         stack.axis = .horizontal
-        stack.alignment = .firstBaseline
+        stack.alignment = alignment
         stack.spacing = HassTokens.Spacing.s
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
@@ -28,7 +32,6 @@ final class UKInlineAlertView: UIView {
         case .warning:
             icon.image = UIImage(systemName: symbolName, withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.body)))
             icon.tintColor = UKDesignInk.warning
-            let inset = HassTokens.Spacing.m
             NSLayoutConstraint.activate([
                 stack.topAnchor.constraint(equalTo: topAnchor, constant: inset), stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
                 stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset), stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
@@ -51,6 +54,14 @@ final class UKInlineAlertView: UIView {
         isAccessibilityElement = false
         accessibilityContainerType = .semanticGroup
         text.isAccessibilityElement = true
+    }
+
+    /// The wrapped message must fit after subtracting the symbol and warning margins.
+    func fittedHeight(forWidth width: CGFloat) -> CGFloat {
+        let iconSize = icon.intrinsicContentSize
+        let textWidth = max(1, width - 2 * inset - max(0, iconSize.width) - HassTokens.Spacing.s)
+        let textSize = text.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude))
+        return ceil(2 * inset + max(iconSize.height, textSize.height))
     }
 
     @available(*, unavailable)

@@ -23,7 +23,7 @@ public extension ServerUIOperand {
         func add(_ operand: ServerUIOperand) { if total < cap { total += operand.readSites(upTo: cap - total) } }
         switch self {
         case .read, .rawState, .lastChanged, .listCount: return 1
-        case .literal, .control, .viewer, .item, .index, .param, .clock: return 0
+        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock: return 0
         case .listIncludes(_, _, let value): return 1 + value.readSites(upTo: cap)
         case .count(let entries): for entry in entries where total < cap { total += entry.test.readSites(upTo: cap - total) }
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): add(from); add(to)
@@ -47,7 +47,7 @@ public extension ServerUIOperand {
 
     fileprivate var isScopeFree: Bool {
         switch self {
-        case .item, .index, .param, .control: false
+        case .item, .index, .param, .control, .controlStopper: false
         case .literal, .read, .viewer, .clock, .rawState, .lastChanged, .listCount: true
         case .listIncludes(_, _, let value): value.isScopeFree
         case .count(let entries): entries.allSatisfy { $0.test.isScopeFree }

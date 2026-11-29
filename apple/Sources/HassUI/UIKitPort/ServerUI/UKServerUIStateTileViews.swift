@@ -19,6 +19,7 @@ enum UKServerUIStateTileViews {
     struct Face {
         var model: UKGlassTileModel
         var spec: TileActionSpec?
+        var discSpecs: [String: TileActionSpec] = [:]
     }
 
     /// The face for `tile` now.
@@ -31,10 +32,10 @@ enum UKServerUIStateTileViews {
     ///     while the disc and the words of a call in flight still follow the live state.
     ///   - hidden: Whether the screen redacts its values, which shows the style's hidden words.
     ///   - sending: Whether the call is on the wire, which is when the pending words show; defaults to `request.isInFlight`.
-    static func face(for tile: D.StateTile, library: ServerUIStateStyleLibrary?, capability: Bool, state: EntityState?,
+    static func face(for tile: D.StateTile, binding: ServerUIStateTileBinding, library: ServerUIStateStyleLibrary?, capability: Bool, state: EntityState?,
                      request: UKStateTileLooks.Request, shown: String? = nil, sending: Bool? = nil, hidden: Bool = false) -> Face {
-        let entityId = tile.binding.entityId
-        guard let style = tile.binding.resolve(in: library, capability: capability) else {
+        let entityId = binding.entityId
+        guard let style = binding.resolve(in: library, capability: capability) else {
             // No authored style and no built-in one: the tile is unavailable, with the node's own icon.
             var look = StateTileLook(icon: tile.icon.drawn, colour: .init(.unknown, active: false), text: "Unavailable", hasAction: false)
             look.indicator = .none
@@ -83,37 +84,108 @@ enum UKServerUIStateTileViews {
         return Face(model: model, spec: spec)
     }
 
-    static func bind(_ tile: D.StateTile, view: UKGlassTileView, bag: UKObservationBag, page: UKServerUIPage, renderer: UKServerUIRenderer,
-                     node: UKServerUINode? = nil) {
+    static func bind(_ tile: D.StateTile, entry: UKServerUINode, page: UKServerUIPage, renderer: UKServerUIRenderer,
+                     feedbackSources: Set<String>) {
+        if case let .wakeFace(sourceId, feedback) = tile.binding {
+            guard let view = entry.view as? UKServerUIStateTileWithFeedback else { return }
+            guard case .wake(let wake)? = renderer.bindings.bedroom(sourceId), let destination = tile.action else {
+                view.showMissing(feedback.label + ": " + feedback.unavailableText)
+                renderer.onError(.init(code: .unavailableSource, pointer: "/document/dataSources"))
+                return
+            }
+            let sharedFeedback = feedbackSources.contains(sourceId)
+            let open: () -> Void = { [weak view, weak page, weak renderer] in
+                guard let view, let page else { return }
+                renderer?.activate(destination, from: page, source: view)
+            }
+            entry.bag.observe { [weak view, weak page] in
+                guard let view, let page else { return }
+                let model = UKServerUIBedroomProvider.tileFace(wake, symbol: tile.icon.drawn)
+                let message = sharedFeedback ? nil : wake.error ?? (wake.live.available ? nil : feedback.unavailableText)
+                view.apply(model, message: message, context: page.context, action: open)
+            }
+            return
+        }
+        guard let view = entry.view as? UKGlassTileView else { return }
+        bindEntityOrBed(tile, view: view, bag: entry.bag, page: page, renderer: renderer, node: entry)
+    }
+
+    private static func bindEntityOrBed(_ tile: D.StateTile, view: UKGlassTileView, bag: UKObservationBag, page: UKServerUIPage,
+                                        renderer: UKServerUIRenderer, node: UKServerUINode? = nil) {
         var first = true
+        var lastCountdownSize = CGSize.zero
         let memories = node?.textMemories ?? UKServerUITextMemories()  // the subtitle's last answer (`sh.text-keep@1`)
         let swipe = UKServerUITileSwipeBinding(tile: tile, view: view, page: page, renderer: renderer)
         bag.observe { [weak view, weak page, weak renderer] in
             guard let view, let page, let renderer else { return }
-            let state = page.context.store.entity(tile.binding.entityId).state
             let hidden = ScreenshotPrivacy.isRedacting
             let loading = page.context.valuesPending
-            let unavailable = state?.isUnavailable != false
             let busy = renderer.callRunner.isBusy(node: tile.node.id)
-            let sending = renderer.callRunner.isSending(node: tile.node.id)
             let failed = renderer.callRunner.isFailed(node: tile.node.id)
-            var face = face(for: tile, library: renderer.publication.document.stateStyles, capability: renderer.stateStylesEnabled, state: state,
-                            request: .init(isInFlight: busy, failed: !hidden && failed, isUnknown: hidden || loading || unavailable),
-                            shown: busy ? renderer.callRunner.pendingState(tile.binding.entityId) : nil, sending: sending, hidden: hidden)
+            let allowed = renderer.isEnabled(node: tile.node)
+            let unavailable: Bool
+            let isProjected: Bool
+            var face: Face
+            var countdownSizing: String?
+            switch tile.binding {
+            case .stateStyle(let style):
+                isProjected = false
+                let state = page.context.store.entity(style.entityId).state
+                unavailable = state?.isUnavailable != false
+                face = Self.face(for: tile, binding: style, library: renderer.publication.document.stateStyles,
+                                 capability: renderer.stateStylesEnabled, state: state,
+                                 request: .init(isInFlight: busy, failed: !hidden && failed, isUnknown: hidden || loading || unavailable),
+                                 shown: busy ? renderer.callRunner.pendingState(style.entityId) : nil,
+                                 sending: renderer.callRunner.isSending(node: tile.node.id), hidden: hidden)
+            case .bedSideFace(let sourceId):
+                isProjected = true
+                let bed: BedSideController?
+                if !hidden, !loading, case .bed(let controller)? = renderer.bindings.bedroom(sourceId) { bed = controller }
+                else { bed = nil }
+                unavailable = bed?.sideAvailable != true
+                let projected = bed.map { UKServerUIBedroomProvider.tileFace($0, isAvailable: !unavailable) }
+                var model = UKGlassTileModel(title: tile.node.title, symbol: tile.icon.drawn, family: projected?.family ?? .neutral,
+                                             isActive: projected?.isActive ?? false, isUnavailable: unavailable,
+                                             kind: .state, identifier: tile.node.id)
+                model.navigationEnabled = allowed && bed?.tileBodyAvailable == true
+                UKServerUITileInk.apply(tile.ink, fillInk: nil, to: &model)
+                face = Face(model: model, spec: nil)
+                if case .read(let read, _, _)? = tile.parts.subtitle, read.sourceId == sourceId, read.path == ["stateText"],
+                   tile.node.visibleWhen?.isShown(renderer.reader(), previous: node?.shown) != false {
+                    countdownSizing = bed?.tileCountdownSizingText()
+                }
+            case .wakeFace:
+                assertionFailure("Wake projections have a separate feedback host")
+                return
+            }
             face.model.reapplyGeneration = page.context.store.reapplyGeneration
             // `enabledWhen`: while it says no, the action's disc dims in place and the taps do nothing.
-            let allowed = renderer.isEnabled(node: tile.node)
             if !allowed, let spec = face.spec {
                 face.spec = spec.with(phase: .unavailable)
                 face.model.actions = face.spec.map { [$0].items } ?? []
             }
             var subtitle: String?
-            if let value = tile.parts.subtitle, case .ready(let text) = memories.string(value, slot: "subtitle", bindings: renderer.bindings) { subtitle = text }
+            if !isProjected || !hidden, let value = tile.parts.subtitle {
+                switch memories.string(value, slot: "subtitle", bindings: renderer.bindings) {
+                case .ready(let text): subtitle = text
+                case .loading where isProjected && loading: subtitle = "Loading"
+                case .loading, .unavailable: break
+                }
+            }
             var discMemory = node?.layoutMemory ?? UKServerUILayoutMemory()
-            UKServerUIStateTileParts.apply(tile, to: &face.model, reader: renderer.reader(), subtitle: subtitle,
-                                           unknown: hidden || loading || unavailable, busy: busy,
-                                           read: { renderer.bindings.textResult($0) }, memory: &discMemory)
+            face.discSpecs = UKServerUIStateTileParts.apply(tile, to: &face.model, reader: renderer.reader(), subtitle: subtitle,
+                unknown: hidden || loading || unavailable || (isProjected && !allowed), busy: busy,
+                read: { renderer.bindings.textResult($0) }, memory: &discMemory, subtitleSizingText: countdownSizing,
+                domainSpec: { action in
+                    if isProjected && (hidden || loading) { return nil }
+                    return renderer.bindings.bedroom(action.sourceId)?.powerSpec()
+                })
             node?.layoutMemory = discMemory
+            let ticks = countdownSizing != nil && subtitle != nil && face.model.subtitle == subtitle
+            if ticks {
+                _ = renderer.bindings.appState.secondClockForReading()
+                face.model.updatesSubtitleFrequently = true
+            }
             swipe?.apply(to: &face.model, allowed: allowed, unknown: hidden || loading || unavailable, failed: failed)
             // A drag holds its tile: the latest model waits for the finger to lift (C8).
             let configure: () -> Void = { [first] in view.configure(face.model, environment: UKTileEnvironment(context: page.context), animated: !first,
@@ -122,28 +194,87 @@ enum UKServerUIStateTileViews {
                                renderer?.activate(destination, from: page, source: view)
                            } },
                            perform: { [weak page, weak renderer, weak view] id in
-                guard let page, let renderer, allowed else { return }
+                guard let page, let renderer, let view, allowed else { return }
                 if let disc = tile.parts.discs.first(where: { UKServerUIStateTileParts.itemID($0) == id }) {
+                    if case .domain(let action) = disc.action, let expected = face.discSpecs[id] {
+                        renderer.activateBedSidePower(action, expected: expected,
+                                                      site: UKServerUIStateTileParts.site(page.surfaceID, tile: tile, disc: disc),
+                                                      from: page, source: view)
+                        return
+                    }
                     renderer.activate(disc.action, from: page, source: view)
                     return
                 }
-                guard let call = face.spec?.call else { return }
+                guard let style = tile.binding.stateStyle, let call = face.spec?.call else { return }
                 // The tile asked the question it carries before this runs.
                 // The style's own feedback: the state the entity shows once the call is on its way, until the real one arrives.
-                let request = tile.binding.resolve(in: renderer.publication.document.stateStyles, capability: renderer.stateStylesEnabled)?.request
+                let request = style.resolve(in: renderer.publication.document.stateStyles, capability: renderer.stateStylesEnabled)?.request
                 let optimistic = request?.pendingStates[call.service].map {
-                    [ServerUICallService.Optimistic(sourceId: tile.binding.entityId, value: $0,
+                    [ServerUICallService.Optimistic(sourceId: style.entityId, value: $0,
                                                     revertAfterSeconds: Double(request?.settleTimeout.components.seconds ?? 45),
                                                     failsOnTimeout: request?.onTimeout == .error)]
                 } ?? []
                 let authored = ServerUICallService(domain: call.domain, service: call.service,
-                                                   target: ["entity_id": .literal(.string(tile.binding.entityId))], optimistic: optimistic)
+                                                   target: ["entity_id": .literal(.string(style.entityId))], optimistic: optimistic)
                 renderer.activate(.callService(authored), from: page, source: view, site: tile.node.id, confirmed: true)
             }) }
             if swipe?.controller.hold(configure) != true { configure() }
             first = false
-            view.ukRemeasureContainers()
+            if ticks {
+                let width = view.bounds.width
+                view.ukRemeasureContainers(ifSizeChangedFrom: &lastCountdownSize, atWidth: width > 0 ? width : 10_000)
+            } else {
+                lastCountdownSize = .zero
+                view.ukRemeasureContainers()
+            }
         }
+    }
+}
+
+// MARK: - Tile with a separate provider feedback line
+
+/// The tile stays a navigation button; the provider's footnote is its own reading stop.
+@MainActor
+final class UKServerUIStateTileWithFeedback: UKServerUIFittingView {
+    var tile: UKGlassTileView { measured.content }
+    private let measured: UKMeasuredView<UKGlassTileView>
+    private let feedback = UILabel.uk(.footnote, ink: UKDesignInk.primary)
+
+    init(_ definition: ServerUICompositionDocument.StateTile) {
+        let id = definition.node.id
+        measured = UKMeasuredView(UKGlassTileView(model: .init(title: definition.node.title, symbol: definition.icon.drawn,
+                                                              isActive: false, kind: .navigate, identifier: id)))
+        super.init(frame: .zero)
+        measured.accessibilityIdentifier = id + ".input"
+        feedback.accessibilityIdentifier = id + ".error"
+        feedback.isHidden = true
+        let column = UIStackView(arrangedSubviews: [measured, feedback])
+        column.axis = .vertical
+        column.spacing = HassTokens.Spacing.s
+        addSubview(column)
+        column.ukPin(to: self)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var gridMinimumWidth: CGFloat { measured.isHidden ? 0 : measured.gridMinimumWidth }
+
+    func apply(_ model: UKGlassTileModel, message: String?, context: UKContext, action: @escaping () -> Void) {
+        measured.isHidden = false
+        tile.configure(model, environment: UKTileEnvironment(context: context), action: action)
+        showFeedback(message)
+    }
+
+    func showMissing(_ message: String) {
+        measured.isHidden = true
+        showFeedback(message)
+    }
+
+    private func showFeedback(_ message: String?) {
+        feedback.text = message
+        feedback.isHidden = message == nil
+        ukRemeasureContainers(includingSelf: true)
     }
 }
 #endif

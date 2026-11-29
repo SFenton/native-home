@@ -46,7 +46,7 @@
       },
       {
             "rule": "Equal heights and Dynamic Type",
-            "note": "Every card has the height of the tallest, measured on each layout pass. The minimum width scales (140 pt at Large); at AX5 it is one column of stacked tiles."
+            "note": "Every card has the height of the tallest. The grid uses a scaled 150 pt track minimum and at most four columns; titles and live readings wrap without moving other cards to new tracks. At AX5 a phone shows one column of stacked tiles."
       },
       {
             "rule": "Close",
@@ -66,7 +66,7 @@
         { rule: "Sheets: consider medium for progressive disclosure; full height where content is more useful there", verdict: 'departure', note: "Opens at large only (HomeScreen.swift:38, .hassSheet(.page, height: .full)) because the sheet pushes pages and its height must not change on a push (hassSheet doc, HassModal.swift:132-136, owner 2026-10-16).", by: 'apple-hig skill' },
         { rule: "Color: climate cards never fill, so state is words", verdict: 'pass', note: "Climate is 'active' whenever it reports, so cards stay dark with the family glyph and print the range as text (RoomOverviewStyle.swift:21-27); nothing depends on colour.", by: 'apple-hig skill' },
         { rule: "Writing: grammatical copy", verdict: 'pass', note: "RoomOverview.climateSubtitle and ClimateLogic.criticalSubtitle use PluralCopy.count: \"1 sensor\", \"1 room forced\".", by: 'apple-hig skill' },
-        { rule: "Layout: scaled minimum and equal heights", verdict: 'pass', note: "Same RoomOverviewGrid, @ScaledMetric 140, equal heights (RoomOverviewGrid.swift:11-31).", by: 'apple-hig skill' },
+        { rule: "Layout: scaled minimum and equal heights", verdict: 'pass', note: "The configured room grid uses the shared 150 pt minimum at Large and equal tile heights. A reading can increase height, not span.", by: 'apple-hig skill' },
         { rule: "Lists and tables: a chevron for drill-down", verdict: 'pass', note: "kind .navigate with hint 'Opens <room> Climate' (RoomOverviewTile.swift:23-26).", by: 'apple-hig skill' },
         { rule: "Sheets: Cancel or Close on the leading edge of a single-view sheet, Done trailing", verdict: 'departure', note: "Every modal carries the circle-X Close at the trailing edge (owner, 2026-10-13: 'Done button in top right can just be circle X close button', HassModal.swift:5-9, patterns/modal-sheet.md); a saving sheet keeps its own confirm.", by: 'apple-hig skill' },
 

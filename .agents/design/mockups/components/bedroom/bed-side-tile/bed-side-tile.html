@@ -35,11 +35,14 @@
     return CM.grid(ctx, [
       { label: 'Armed: next alarm', node: WT() },
       { label: 'Active (ramping 42%)', node: WT({ phase: 'ramping', brightness: 42 }) },
+      { label: 'Snoozed: holding brightness', node: WT({ phase: 'snoozed' }) },
       { label: 'Waiting to resume', node: WT({ phase: 'recovering' }) },
       { label: 'No alarm enabled (off)', node: WT({ alarms: B.wake().alarms.map(function (a) { return Object.assign({}, a, { enabled: false }); }) }) },
       { label: 'Execution blocked', node: WT({ blockers: ['x'] }) },
       { label: 'Vacation Mode blocks runs', node: WT({ vacation: 'on' }) },
-      { label: 'Unavailable (Setup · Unavailable)', node: WT({ available: false }) },
+      { label: 'Unavailable: still opens', node: h('div', {},
+        WT({ available: false }),
+        h('div', { style: 'margin-top:.5rem;font-size:.8125em' }, 'Wake controller unavailable')) },
     ], { surfaces: PAGE, min: 200 });
   }
   function inContext(ctx) {
@@ -49,11 +52,19 @@
       { label: 'iPad portrait width (3 columns)', node: grid(), w: 802 },
     ], { surfaces: PAGE });
   }
+  function powerRefused(ctx) {
+    var left = T(B.bed('left'), "Didn't Respond");
+    left.querySelector('[data-action="power"]').style.color = 'var(--ink-error)';
+    return CM.grid(ctx, [
+      { label: 'Off refused: live Power remains on', node: left },
+      { label: 'Other bed is unchanged', node: T(B.bed('right')) },
+    ], { surfaces: PAGE, min: 200 });
+  }
   var heating = function () { return B.bed('left'); };
   Mock.mount({
     kind: 'component', id: 'bed-side-tile', title: 'Bed side and wake light tiles', area: 'bedroom', status: 'in-flight:claude/tile-rollout', frame: false,
-    summary: 'The two room tiles of the Bedroom 1\'s Sleep & Wake group, drawn by the room page\'s RoomCardView (the dedicated BedSideTile and WakeLightTile views are deleted; the Bedroom Devices gallery renders the same cards). A bed side is a navigation tile in the heating or cooling family with a Power disc left of the chevron (turning off asks first); the wake light is the lights-family navigation tile. The bed tile ticks once a second for countdowns.',
-    source: ['apple/Sources/HassUI/UIKitPort/Design/UKGlassTileView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileFaceView.swift', 'apple/Sources/HassDesign/ThermostatTileFace.swift', 'apple/Sources/HassUI/Features/Gallery/BedroomGallery.swift'],
+    summary: 'The Bedroom 1 Sleep & Wake tiles. A bed side uses the heating or cooling family and has a Power disc. The provider-backed Wake state tile has the lights family and no disc. With an attached but unavailable controller it still opens, and its feedback is separate from the tile.',
+    source: ['apple/Sources/HassUI/UIKitPort/Design/UKGlassTileView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileFaceView.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileParts.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift', 'apple/Sources/HassDesign/ThermostatTileFace.swift', 'apple/Sources/HassUI/Features/Gallery/BedroomGallery.swift'],
     spec: ['.agents/patterns/bedroom-devices.md', '.agents/patterns/entity-tile.md'],
     patterns: ['bedroom-devices', 'entity-tile', 'motion'],
     hig: ['Buttons', 'Color', 'Dynamic Type'],
@@ -62,6 +73,7 @@
     devices: ['iphone', 'duo-folded', 'duo-unfolded-portrait', 'duo-unfolded-landscape', 'ipad-portrait', 'ipad-landscape'],
     states: {
       'default': { title: 'Bed side tile states', render: bedStates },
+      'power-refused': { title: 'Power refusal on an authored disc', render: powerRefused },
       'wake-light': { title: 'Wake light tile states', render: wakeStates },
       'in-context': { title: 'In the Sleep & Wake grid', note: 'DynamicGridLayout(minCellWidth: 160, maxColumns: 3) as in the gallery; the room page itself belongs to the rooms batch', render: inContext },
       'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, note: 'tiles stack glyph over text and take one column', render: function (ctx) { return CM.grid(ctx, [{ label: 'Bed side (heating)', node: T(heating()) }, { label: 'Wake light', node: WT() }], { surfaces: PAGE, min: 340 }); } },
@@ -100,7 +112,7 @@
       'Docs versus code (idle): ThermostatTileFace.bedSide returns isActive true for idle, so an idle side is filled; direction-g.md and the BedroomStyle.face comment say idle and off keep the glyph on the dark face. The code is drawn.',
       'Docs versus code (ringing): the catalog says the tile shows the alarm; BedSideTile does not read alarmState. Only the sheet shows it.',
       'Unavailable bed: the tile is not marked unavailable; it takes the neutral face, inactive, and reads "Off".',
-      'Wake tile active means "available and some alarm enabled" (not "running"); a blocked or vacation-blocked wake light still shows as active with its blocker text.',
+      'The provider fills the Wake tile only while ramping, holding or snoozed. Waiting, blocked, vacation and unavailable stay dark.',
       'This is a component mockup (no device frame): Device selects the size class (iPhone compact, iPad regular).',
     ],
     changelog: [{ date: '2026-10-23', note: 'First pass.' }],

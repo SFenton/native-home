@@ -12,11 +12,15 @@ extension ServerUICompositionDocument {
         public let emptyText: String
         public let selection: Action?
         public var bedroomLinks: [BedroomLink] = []
+        /// Opt-in list geometry (`sh.collection-list-appearance@1`); nil preserves the plain list renderer.
+        public var listAppearance: ListAppearance? = nil
         /// Whether the page offers pull-to-refresh for this collection. Off unless the document opts in, so a
         /// collection the former compiled screen did not refresh (Chores, Recipes) never gains the gesture.
         public var pullsToRefresh: Bool = false
         /// The authored template choices.
         public enum Template: String, Sendable { case rows, todo, inventory, recipes, carousel }
+        /// System list appearances available to a native scrolling collection.
+        public enum ListAppearance: String, Sendable { case insetGrouped = "inset-grouped" }
         /// A mirrored alarm keeps its originating bed and authored navigation separate from its link toggle.
         public struct BedroomLink: Equatable, Sendable {
             public let side: BedSide
@@ -33,6 +37,21 @@ extension ServerUICompositionDocument {
         public let saveLabel: String
         public let selectionOnly: Bool
         public let success: Action?
+        public var presentation: Presentation? = nil
+
+        /// Optional chrome and keyboard behavior for a form supplied as a single stable group.
+        public struct Presentation: Equatable, Sendable {
+            public let initialFocus: String?
+            public let sectionHeader: String?
+            public let sectionFooter: String?
+            public let subtitle: String?
+            public let submitOnReturn: Bool
+
+            /// These options must not be applied to an arbitrary group in a repeated form.
+            public var requiresSingleGroup: Bool {
+                initialFocus != nil || sectionHeader != nil || sectionFooter != nil
+            }
+        }
 
         /// The authored field.
         public struct Field: Equatable, Sendable {

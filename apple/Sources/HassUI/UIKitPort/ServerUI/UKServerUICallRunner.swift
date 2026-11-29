@@ -15,9 +15,18 @@ import Observation
 @MainActor
 @Observable
 final class UKServerUICallRunner {
+    private struct FailureSlot {
+        let id: Int
+        let site: String
+        let key: String
+        let optimisticKeys: Set<String>
+    }
+
     @ObservationIgnored private let context: UKContext
     private var models: [String: OptimisticActions] = [:]
     private var calls: [String: Int] = [:]
+    private var failureSlots: [String: FailureSlot] = [:]
+    @ObservationIgnored private var nextFailureID = 0
     /// Calls that were sent, by site, for tests and diagnostics.
     @ObservationIgnored private(set) var sentCount = 0
     @ObservationIgnored private var finishers: [Task<Void, Never>] = []
@@ -45,22 +54,35 @@ final class UKServerUICallRunner {
         calls.contains { ($0.key == node || $0.key.hasPrefix(node + "#")) && $0.value > 0 }
     }
 
-    /// Whether the last call from `node` failed and the failed face is still showing.
-    func isFailed(node: String) -> Bool {
-        models.contains { site, model in
-            (site == node || site.hasPrefix(node + "#"))
-                && (model.isFailed(site) || model.overlay.trackedKeys.contains { model.isFailed($0) })
-        }
+    /// Identifies every failed attempt from `node` that is still reporting a failure, including timed-out optimistic intents.
+    ///
+    /// Older attempts keep their own failure slots, but can neither replace nor clear the current slot.
+    func failureIDs(node: String) -> [Int] {
+        failureSlots.values
+            .filter { $0.site == node || $0.site.hasPrefix(node + "#") }
+            .filter { slot in
+                guard let model = models[slot.site] else { return false }
+                return model.isFailed(slot.key)
+                    || slot.optimisticKeys.contains { model.isFailed($0) }
+            }
+            .map(\.id)
+            .sorted()
     }
 
-    /// Sends one resolved call. Returns `false` when there is no connection to send it on.
+    /// The latest active failure id for generic failed-face consumers.
+    func failureID(node: String) -> Int? { failureIDs(node: node).last }
+
+    /// Whether the last call from `node` failed and the failed face is still showing.
+    func isFailed(node: String) -> Bool { failureID(node: node) != nil }
+
+    /// Sends one resolved call. Returns its exact attempt id, or `nil` when there is no connection to send it on.
     /// - Parameters:
     ///   - site: The call site (`"<node id>"` or `"<node id>#<slot>"`).
     ///   - entities: The entity each declared optimistic value belongs to.
     @discardableResult
     func run(site: String, call: ServerUICallService, resolved: ServerUICallService.Resolved,
-             entities: [(entityID: String, value: ServerUICallService.Optimistic)]) -> Bool {
-        guard let caller = context.caller else { return false }
+             entities: [(entityID: String, value: ServerUICallService.Optimistic)]) -> Int? {
+        guard let caller = context.caller else { return nil }
         var seen = Set<String>()
         let unique = entities.filter { seen.insert($0.entityID).inserted }
         let keys = Set(unique.map(\.entityID))
@@ -72,6 +94,14 @@ final class UKServerUICallRunner {
                                       caller: caller)
             models[site] = model
         }
+        if let previous = failureSlots[site] { model.overlay.clearFailure(previous.key) }
+        nextFailureID += 1
+        let slot = FailureSlot(
+            id: nextFailureID,
+            site: site,
+            key: site + "#attempt-\(nextFailureID)",
+            optimisticKeys: keys)
+        failureSlots[site] = slot
         let intents = unique.map {
             OptimisticIntent($0.entityID, $0.value.value, revertAfter: .seconds($0.value.revertAfterSeconds),
                              failsOnTimeout: $0.value.failsOnTimeout)
@@ -79,13 +109,13 @@ final class UKServerUICallRunner {
         calls[site, default: 0] += 1
         sentCount += 1
         let task = model.perform(resolved.domain, resolved.service, data: resolved.data.mapValues(\.foundationValue),
-                                 showing: intents, failing: site)
+                                 showing: intents, failing: slot.key)
         finishers.append(Task { [weak self] in
             await task.value
             self?.calls[site, default: 1] -= 1
         })
         if finishers.count > 64 { finishers.removeFirst(finishers.count - 63) }
-        return true
+        return slot.id
     }
 
     /// Waits for every call started so far (tests).

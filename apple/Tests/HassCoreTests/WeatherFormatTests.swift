@@ -18,8 +18,21 @@ struct WeatherFormatTests {
         #expect(WeatherFormat.temperature(20, unit: nil) == "20°F")
         #expect(WeatherFormat.temperature(20, unit: "  ") == "20°F")
         #expect(WeatherFormat.temperature(nil, unit: "°F") == "--")
+        #expect(WeatherFormat.temperature(.infinity, unit: "°F") == "--")
+        #expect(WeatherFormat.temperature(.greatestFiniteMagnitude, unit: "°C") == "--")
         #expect(WeatherFormat.degree(70.4) == "70°")
         #expect(WeatherFormat.degree(nil) == "--")
+    }
+
+    @Test func summaryHourKeepsTheVisualDegreeAndSpeaksTheSourceUnit() {
+        let forecast = WeatherForecast(datetime: "2026-09-06T02:00:00Z", condition: "snowy-rainy", temperature: -2.5)
+        let pacific = TimeZone(identifier: "America/Los_Angeles")!
+        let hour = WeatherFormat.summaryHour(forecast, index: 1, temperatureUnit: "°C", timeZone: pacific)
+        #expect(hour.time == "7 PM")
+        #expect(hour.degree == "-2°")
+        #expect(hour.spoken == "7 PM Wintry Mix -2°C")
+        let partial = WeatherFormat.summaryHour(.init(temperature: 1e100), index: 2, temperatureUnit: "°C", timeZone: utc)
+        #expect(partial.spoken == "2h Weather Unavailable --")
     }
 
     @Test func formatsNumbersAndMeasures() {

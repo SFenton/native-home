@@ -8,13 +8,14 @@ import XCTest
 @MainActor
 final class HostedScrollPage: UKPageViewController {
     let scroll = UIScrollView()
+    var contentHeight: CGFloat = 3000
     var opened: [String] = []
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        let tall = UIView(frame: CGRect(x: 0, y: 0, width: 300, height: 3000))
+        let tall = UIView(frame: CGRect(x: 0, y: 0, width: 300, height: contentHeight))
         scroll.addSubview(tall)
-        scroll.contentSize = CGSize(width: 393, height: 3000)
+        scroll.contentSize = CGSize(width: 393, height: contentHeight)
         install(scrollView: scroll)
     }
 
@@ -148,6 +149,37 @@ final class UKHostedPageBaseTests: DemoHouseTestCase {
         XCTAssertLessThan(heading?.alpha ?? 1, 0.01, "scrolled away, the heading fades out before it meets the header")
         columns.setWide(false)
         HostedPage.wait(0.3)
+    }
+
+    func testShortColumnPageStartsBelowTheTitleAndSharedChrome() throws {
+        var sheetContext = context()
+        sheetContext.surface = .sheet
+        let page = HostedScrollPage(context: sheetContext, title: "New Task")
+        page.contentHeight = 110
+        let columns = UKColumnsViewController(rootController: HostedScrollPage(context: context(), title: "Root"), shell: nil) {
+            UKPanePlaceholderViewController(symbol: "gearshape", text: "Select an item", identifier: "pane.empty")
+        }
+        let (navigation, window) = host(columns, size: CGSize(width: 1210, height: 834))
+        defer { window.isHidden = true }
+        navigation.additionalSafeAreaInsets.top = 80
+        columns.setWide(true)
+        columns.open(page, tag: nil, animated: false)
+        HostedPage.wait(0.3)
+        let heading = try XCTUnwrap(HostedPage.descendants(of: page.view).compactMap { $0 as? UKColumnTitleHeader }.first)
+        let headingFrame = try XCTUnwrap(heading.superview).convert(heading.frame, to: window)
+        let bodyStart = page.scroll.convert(CGPoint.zero, to: window)
+        XCTAssertGreaterThan(page.view.safeAreaInsets.top, heading.bounds.height)
+        XCTAssertLessThan(page.scroll.contentSize.height, page.scroll.bounds.height - page.view.safeAreaInsets.top)
+        XCTAssertGreaterThanOrEqual(bodyStart.y + 0.5, headingFrame.maxY,
+                                    "The title must not overlap a page that is too short to scroll.")
+        XCTAssertEqual(bodyStart.y, headingFrame.maxY, accuracy: 1, "The title's height is applied only once.")
+
+        columns.closeAll(animated: false)
+        HostedPage.wait(0.3)
+        XCTAssertNil(page.parent)
+        XCTAssertNil(heading.superview, "A removed column no longer reserves its heading.")
+        XCTAssertEqual(page.additionalSafeAreaInsets.top, 0)
+        XCTAssertEqual(page.scroll.contentInsetAdjustmentBehavior, .automatic, "The page can drive a sheet's own bar again.")
     }
 
     func testVerticalBarKeepsAFixedBarTitleAndRestoresIt() {

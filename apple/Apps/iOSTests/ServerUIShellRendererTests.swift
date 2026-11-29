@@ -18,6 +18,23 @@ private final class ShellPresentationState {
     var busy = false
 }
 
+@MainActor
+private final class EmbeddedFormOpenGate {
+    private var released = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func wait() async {
+        guard !released else { return }
+        await withCheckedContinuation { continuation = $0 }
+    }
+
+    func release() {
+        released = true
+        continuation?.resume()
+        continuation = nil
+    }
+}
+
 /// Hosted, synthetic-only journeys; run unchanged on the parent's iPhone, Duo and iPad destinations.
 @MainActor
 final class ServerUIShellRendererTests: XCTestCase {
@@ -228,13 +245,21 @@ final class ServerUIShellRendererTests: XCTestCase {
         let (host, page, _) = try host()
         host.setOverrideTraitCollection(UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge),
                                         forChild: host.tabController)
+        page.view.traitOverrides.layoutDirection = .rightToLeft
         page.view.semanticContentAttribute = .forceRightToLeft
         page.view.layoutIfNeeded()
         let toggle = try XCTUnwrap(find(UISwitch.self, in: XCTUnwrap(page.nodes["shell-toggle"]?.view)))
         XCTAssertEqual(toggle.accessibilityLabel, "Enabled")
-        let stepper = try XCTUnwrap(find(UIStepper.self, in: XCTUnwrap(page.nodes["shell-stepper"]?.view)))
-        XCTAssertEqual(stepper.accessibilityLabel, "Count")
-        XCTAssertEqual(stepper.accessibilityValue, "2")
+        let stepper = try XCTUnwrap(find(UKControllerStepper.self, in: XCTUnwrap(page.nodes["shell-stepper"]?.view)))
+        let actions = HostedPage.descendants(of: stepper).compactMap { $0 as? UIButton }
+        let decrement = try XCTUnwrap(actions.first { $0.accessibilityIdentifier == "Decrement" })
+        let increment = try XCTUnwrap(actions.first { $0.accessibilityIdentifier == "Increment" })
+        XCTAssertEqual(decrement.accessibilityLabel, "Count, Decrement")
+        XCTAssertEqual(increment.accessibilityLabel, "Count, Increment")
+        XCTAssertEqual(decrement.accessibilityValue, "2")
+        XCTAssertEqual(increment.accessibilityValue, "2")
+        XCTAssertEqual(stepper.traitCollection.layoutDirection, .rightToLeft)
+        XCTAssertLessThan(increment.convert(increment.bounds, to: stepper).minX, decrement.convert(decrement.bounds, to: stepper).minX)
         let button = try XCTUnwrap((page.nodes["shell-button"]?.view as? UKServerUIPrimaryButton)?.button)
         XCTAssertEqual(button.accessibilityLabel, "Enable sample")
         XCTAssertEqual(button.accessibilityIdentifier, "shell-button")
@@ -247,6 +272,25 @@ final class ServerUIShellRendererTests: XCTestCase {
         }
         XCTAssertTrue(field.isFirstResponder)
         field.resignFirstResponder()
+    }
+
+    func testLocalStepperWritesAnAcceptedValueBeforeTheNextAction() throws {
+        let (host, page, _) = try host()
+        let stepper = try XCTUnwrap(find(UKControllerStepper.self, in: XCTUnwrap(page.nodes["shell-stepper"]?.view)))
+        let actions = HostedPage.descendants(of: stepper).compactMap { $0 as? UIButton }
+        let decrement = try XCTUnwrap(actions.first { $0.accessibilityIdentifier == "Decrement" })
+        let increment = try XCTUnwrap(actions.first { $0.accessibilityIdentifier == "Increment" })
+
+        decrement.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(host.localState.values["count"], .number(0))
+        XCTAssertFalse(decrement.isEnabled)
+        XCTAssertEqual(increment.accessibilityValue, "0")
+
+        increment.sendActions(for: .primaryActionTriggered)
+        increment.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(host.localState.values["count"], .number(4))
+        XCTAssertTrue(decrement.isEnabled)
+        XCTAssertEqual(decrement.accessibilityValue, "4")
     }
 
     func testLocalTabSwapRetainsNodesAndExcludesHiddenPanelsFromAccessibility() throws {
@@ -293,6 +337,38 @@ final class ServerUIShellRendererTests: XCTestCase {
             XCTAssertEqual(menuButton.menu?.children.compactMap { $0 as? UIAction }
                 .filter { $0.state == .on }.map(\.title), ["Options"])
             XCTAssertTrue(HostedPage.until(2) { page.nodes["shell-choice"]?.view.window != nil })
+            HostedPage.hideTracked()
+        }
+    }
+
+    func testPinnedTabPaddingLetsAVisibleControlReceiveTouchesWithoutCoveringTheTabs() throws {
+        for width in [390.0, 744.0, 1024.0] {
+            let rows = ServerUIRowCollection()
+            try rows.apply([], phase: .ready)
+            let host = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(fixture(pinned: true)),
+                context: UKContext(store: EntityStore()), backdrop: ServerUIRendererFixture.backdrop(), collections: ["sample-items": rows])
+            _ = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: width, height: 844)))
+            let page = try ServerUIRendererFixture.root(host)
+            for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+                page.view.traitOverrides.preferredContentSizeCategory = category
+                page.view.layoutIfNeeded()
+                let control = try XCTUnwrap(FeatureHost.view("shell-panels.tabs", in: page.view))
+                var wrapper = control
+                while let parent = wrapper.superview, parent !== page.view { wrapper = parent }
+                XCTAssertTrue(wrapper.superview === page.view)
+                let capsule = try XCTUnwrap(wrapper.subviews.first)
+                let capsuleFrame = capsule.convert(capsule.bounds, to: page.view)
+                let padPoint = CGPoint(x: capsuleFrame.midX, y: capsuleFrame.minY - 1)
+                XCTAssertTrue(wrapper.frame.contains(padPoint), "The probe must be in the pinned bar's transparent padding")
+
+                let underlying = UIButton(type: .system)
+                underlying.frame = CGRect(x: padPoint.x - 22, y: padPoint.y - 42, width: 44, height: 44)
+                page.view.insertSubview(underlying, belowSubview: wrapper)
+                XCTAssertTrue(page.view.hitTest(padPoint, with: nil) === underlying, "Clear padding must not swallow a tap")
+                let center = control.convert(CGPoint(x: control.bounds.midX, y: control.bounds.midY), to: page.view)
+                XCTAssertTrue(page.view.hitTest(center, with: nil)?.isDescendant(of: control) == true, "The native tab control still owns its face")
+                underlying.removeFromSuperview()
+            }
             HostedPage.hideTracked()
         }
     }
@@ -613,6 +689,62 @@ final class ServerUIShellRendererTests: XCTestCase {
         XCTAssertTrue(host.stacks[root.root]?.topViewController === detail)
     }
 
+    func testSharedCreateBarUsesTheVisiblePageForWideAndNarrowPresentations() async throws {
+        for wide in [true, false] {
+            let publication = try ServerUIRendererFixture.publication(columnCreateFixture())
+            let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()),
+                backdrop: ServerUIRendererFixture.backdrop())
+            let size = wide ? HostedPage.splitSize : HostedPage.inScene(.init(width: 390, height: 844))
+            let window = HostedPage.show(host, size: size)
+            if wide {
+                host.setOverrideTraitCollection(UITraitCollection(horizontalSizeClass: .regular), forChild: host.tabController)
+                await FeatureHost.settleAsync(0.1)
+            }
+            let root = try ServerUIRendererFixture.root(host)
+            try host.perform(.push(.init(pageId: "page-echo", arguments: .init(),
+                origin: .sender, duplicate: .reuseNearest)), from: root)
+            let detailOpened = await FeatureHost.settleAsync(until: {
+                if wide { return root.columns?.entries.last?.controller is UKServerUIPage }
+                return host.stacks[root.root]?.topViewController is UKServerUIPage
+            })
+            XCTAssertTrue(detailOpened)
+            if wide { host.columnGeometryChanged() }
+
+            func exposed(_ view: UIView) -> Bool {
+                guard view.window != nil else { return false }
+                var ancestor: UIView? = view
+                while let current = ancestor {
+                    if current.isHidden || current.alpha < 0.01 || current.accessibilityElementsHidden { return false }
+                    ancestor = current.superview
+                }
+                return true
+            }
+            let identifiers = { HostedPage.descendants(of: host.view)
+                .filter { exposed($0) && $0.accessibilityIdentifier?.hasPrefix("fab.") == true }
+                .compactMap(\.accessibilityIdentifier) }
+            let settledBar = await FeatureHost.settleAsync(until: { identifiers() == ["fab.detail-add"] })
+            XCTAssertTrue(settledBar, "wide \(wide), identifiers \(identifiers())")
+            XCTAssertEqual(identifiers(), ["fab.detail-add"])
+
+            let detail = try XCTUnwrap(
+                wide ? root.columns?.entries.last?.controller as? UKServerUIPage : host.stacks[root.root]?.topViewController as? UKServerUIPage)
+            XCTAssertEqual(detail.surfaceID, "page-echo")
+            let control = try XCTUnwrap(HostedPage.descendants(of: host.view)
+                .first { exposed($0) && $0.accessibilityIdentifier == "fab.detail-add" } as? UKBarGlassControl)
+            XCTAssertTrue(control.accessibilityActivate())
+            let presented = await FeatureHost.settleAsync(until: {
+                (host.modal?.topViewController as? UKServerUIPage)?.surfaceID == "modal-detail"
+            })
+            XCTAssertTrue(presented, "The visible page, not the columns host, owns the Add/Edit presentation")
+            XCTAssertNotNil(host.modal, "Canonical placement stays a UIKit sheet rather than an adaptive column")
+            if wide {
+                XCTAssertTrue(root.columns?.entries.last?.controller === detail,
+                              "The trailing page remains mounted while the leading sheet is presented")
+            }
+            window.isHidden = true
+        }
+    }
+
     func testAdaptiveFormKeepsItsDraftAndInstanceAcrossSheetAndColumnHandoff() async throws {
         var fixture = try recordFixture()
         let components = try XCTUnwrap(fixture["document"]?["pages"]?.array?.first?["components"]?.array)
@@ -653,8 +785,19 @@ final class ServerUIShellRendererTests: XCTestCase {
         let detail = try XCTUnwrap(root.columns?.entries.last?.controller as? UKServerUIPage)
         XCTAssertTrue(detail.formView?.session === draft)
         let instance = try XCTUnwrap(host.navigation.snapshot.presentations.first?.id)
+        let stack = try XCTUnwrap(host.stacks[root.root])
         try draft.set(.string("Retained"), group: "item", field: "name")
         for size in [HostedPage.inScene(CGSize(width: 390, height: 844)), HostedPage.splitSize] {
+            if size.width > size.height {
+                let sheet = try XCTUnwrap(host.modal)
+                // The stack gets landscape geometry before the page underneath the presented sheet.
+                stack.view.bounds.size = size
+                XCTAssertFalse(root.wantsColumns)
+                host.columnGeometryChanged()
+                XCTAssertTrue(root.columns?.isWide == true)
+                XCTAssertTrue(sheet.isBeingDismissed || sheet.presentingViewController == nil,
+                              "The sheet should start handing off before the owner view lays out.")
+            }
             window.frame.size = size
             host.view.setNeedsLayout()
             window.layoutIfNeeded()
@@ -694,6 +837,178 @@ final class ServerUIShellRendererTests: XCTestCase {
         XCTAssertFalse(root.columns?.isWide == true)
     }
 
+    func testEmbeddedFormSupplementariesKeepTheGroupedSizingInsideNativeChrome() async throws {
+        let longFooter = "A wrapped explanation that stays readable when the pane is narrow, the draft contains several lines, and the system text size grows."
+        let sections = [
+            UKFormSection(id: "details", header: "Task Details", footer: longFooter, headerStyle: .system,
+                          rows: [UKFormRow(id: "name", .text(placeholder: "Task Name", text: "Clean the kitchen") { _ in }),
+                                 UKFormRow(id: "description", .text(placeholder: "Description", text: "") { _ in })]),
+            UKFormSection(id: "people", header: "People", footer: longFooter, headerStyle: .system,
+                          rows: [UKFormRow(id: "assignee", .text(placeholder: "Assignee", text: "Alex") { _ in })]),
+        ]
+
+        func supplementarySizes(_ controller: UKFormViewController) throws -> [(header: CGFloat, footer: CGFloat)] {
+            controller.view.layoutIfNeeded()
+            return try (0..<controller.collectionView.numberOfSections).map { section in
+                let header = try XCTUnwrap(controller.collectionView.collectionViewLayout.layoutAttributesForSupplementaryView(
+                    ofKind: UICollectionView.elementKindSectionHeader, at: IndexPath(item: 0, section: section)))
+                let footer = try XCTUnwrap(controller.collectionView.collectionViewLayout.layoutAttributesForSupplementaryView(
+                    ofKind: UICollectionView.elementKindSectionFooter, at: IndexPath(item: 0, section: section)))
+                return (header.size.height, footer.size.height)
+            }
+        }
+
+        var ordinaryWidth: CGFloat?
+        for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+            var fixture = try recordFixture()
+            let components = try XCTUnwrap(fixture["document"]?["pages"]?.array?.first?["components"]?.array)
+            var form = try XCTUnwrap(components.first { $0["type"]?.string == "form" })
+            form = try ServerUIRendererFixture.changing(form, path: "/props/fields", to: .array([
+                .object(["key": .string("name"), "label": .string("Task Name"), "control": .string("text")]),
+                .object(["key": .string("description"), "label": .string("Description"), "control": .string("multiline")]),
+                .object(["key": .string("assignee"), "label": .string("Assignee"), "control": .string("text")]),
+            ]))
+            form = try ServerUIRendererFixture.changing(form, path: "/success", to: .object([
+                "type": .string("dismiss"), "scope": .string("current-modal"),
+            ]))
+            fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/0/components",
+                to: .array(components.filter { $0["type"]?.string != "form" }))
+            fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/0/navigation", to: .object([
+                "type": .string("navigation-columns"), "placeholder": .string("Select an Item"),
+                "standalone": .bool(false), "onDemand": .bool(true),
+            ]))
+            fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/modals/0/components", to: .array([form]))
+            fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/modals/0/presentation/adaptive", to: .bool(true))
+            fixture = try ServerUIRendererFixture.changing(fixture, path: "/capabilities",
+                to: .array(((try XCTUnwrap(fixture["capabilities"]?.array)).compactMap(\.string)
+                    + ["sh.navigation-columns@1", "sh.adaptive-presentation@1"]).sorted().map(JSONValue.string)))
+            let draft = try ServerUIValueForm(identity: .init(ownerId: "demo", recordId: "item"), fields: [
+                .text("name", "Task Name", "Clean the kitchen", required: true),
+                .text("description", "Description", "Wipe the counters\nSweep the floor\nPut the dishes away.", multiline: true),
+                .text("assignee", "Assignee", "Alex"),
+            ], grouping: { fields in
+                [
+                    .init(id: "details", title: "Task Details", footer: longFooter,
+                          fields: fields.filter { $0.key != "assignee" }),
+                    .init(id: "people", title: "People", footer: longFooter,
+                          fields: fields.filter { $0.key == "assignee" }),
+                ]
+            }) { _ in }
+            let gate = EmbeddedFormOpenGate()
+            let records = UKServerUIRecords(collections: ["demo-items": ShellRecordSource()], forms: [
+                "demo-edit": .init(fields: ["name": .text, "description": .multiline, "assignee": .text],
+                                   selectionOnly: false, open: { await gate.wait(); return draft }),
+            ])
+            let publication = try ServerUIRendererFixture.publication(fixture)
+            let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()),
+                backdrop: ServerUIRendererFixture.backdrop(), records: records)
+            host.traitOverrides.preferredContentSizeCategory = category
+            let window = HostedPage.show(host, size: HostedPage.splitSize)
+            host.setOverrideTraitCollection(UITraitCollection(horizontalSizeClass: .regular), forChild: host.tabController)
+            await FeatureHost.settleAsync(0.1)
+            host.columnGeometryChanged()
+            let root = try ServerUIRendererFixture.root(host)
+            try host.perform(.present(modalId: publication.document.modals[0].id, arguments: .init(), ifPresented: .reject), from: root)
+            let mounted = await FeatureHost.settleAsync(until: {
+                guard let page = root.columns?.entries.last?.controller as? UKServerUIPage,
+                      let form = page.formView, form.opening,
+                      page.children.contains(where: { $0 is UKFormViewController }) else { return false }
+                return true
+            })
+            XCTAssertTrue(mounted)
+            let page = try XCTUnwrap(root.columns?.entries.last?.controller as? UKServerUIPage)
+            let nativeForm = try XCTUnwrap(page.formView)
+            let formController = try XCTUnwrap(page.children.compactMap { $0 as? UKFormViewController }.first)
+            let collection = formController.collectionView!
+            formController.view.bounds.size.height = 1
+            formController.view.layoutIfNeeded()
+            gate.release()
+            let opened = await FeatureHost.settleAsync(until: { nativeForm.session === draft })
+            XCTAssertTrue(opened)
+            XCTAssertFalse(collection.isScrollEnabled)
+            XCTAssertEqual(collection.contentInsetAdjustmentBehavior, .never)
+            XCTAssertTrue(page.contentScrollView !== collection)
+            XCTAssertGreaterThan(page.view.safeAreaInsets.top, 0)
+            XCTAssertGreaterThan(page.view.safeAreaInsets.bottom, 0)
+            XCTAssertEqual(HostedPage.descendants(of: page.view).compactMap { $0 as? UKColumnTitleHeader }.first?.text, page.title)
+            XCTAssertEqual(ServerUIRendererFixture.barItems(root).first {
+                $0.accessibilityIdentifier == "split.close"
+            }?.accessibilityLabel, "Close")
+
+            let reference = UKFormViewController(context: UKGalleryChrome.context())
+            reference.traitOverrides.preferredContentSizeCategory = category
+            reference.setSections(sections)
+            let measuredWidth = collection.bounds.width
+            XCTAssertGreaterThan(measuredWidth, 1)
+            let referenceWindow = HostedPage.show(reference,
+                size: CGSize(width: measuredWidth, height: 1_800), inScene: false)
+            await HostedPage.pump(passes: 5)
+            let firstFit = try supplementarySizes(formController)
+            XCTAssertEqual(collection.bounds.width, reference.collectionView.bounds.width, accuracy: 0.5)
+            ordinaryWidth = ordinaryWidth ?? collection.bounds.width
+            XCTAssertEqual(collection.bounds.width, try XCTUnwrap(ordinaryWidth), accuracy: 0.5,
+                           "Changing text size must keep the pane's fitting width stable")
+
+            let embedded = try supplementarySizes(formController)
+            let system = try supplementarySizes(reference)
+            for section in 0..<embedded.count {
+                let scenario = "\(category), section \(section)"
+                XCTAssertEqual(firstFit[section].header, system[section].header, accuracy: 0.5,
+                               "\(scenario): first-fit header embedded \(firstFit[section].header), system \(system[section].header)")
+                XCTAssertEqual(firstFit[section].footer, system[section].footer, accuracy: 0.5,
+                               "\(scenario): first-fit footer embedded \(firstFit[section].footer), system \(system[section].footer)")
+                let header = try XCTUnwrap(collection.supplementaryView(
+                    forElementKind: UICollectionView.elementKindSectionHeader,
+                    at: IndexPath(item: 0, section: section)), scenario)
+                let footer = try XCTUnwrap(collection.supplementaryView(
+                    forElementKind: UICollectionView.elementKindSectionFooter,
+                    at: IndexPath(item: 0, section: section)), scenario)
+                for (kind, supplementary) in [
+                    (UICollectionView.elementKindSectionHeader, header),
+                    (UICollectionView.elementKindSectionFooter, footer),
+                ] {
+                    let embeddedCell = try XCTUnwrap(supplementary as? UICollectionViewListCell, scenario)
+                    let referenceCell = try XCTUnwrap(reference.collectionView.supplementaryView(
+                        forElementKind: kind, at: IndexPath(item: 0, section: section)) as? UICollectionViewListCell, scenario)
+                    XCTAssertFalse(embeddedCell.contentView.insetsLayoutMarginsFromSafeArea, scenario)
+                    XCTAssertTrue(referenceCell.contentView.insetsLayoutMarginsFromSafeArea, scenario)
+                    let label = try XCTUnwrap(HostedPage.descendants(of: supplementary)
+                        .compactMap { $0 as? UILabel }
+                        .first { $0.text?.isEmpty == false }, scenario)
+                    let fitted = label.sizeThatFits(
+                        CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude))
+                    XCTAssertLessThanOrEqual(fitted.height, label.bounds.height + 1, scenario)
+                }
+                let footerLabel = try XCTUnwrap(HostedPage.descendants(of: footer).compactMap { $0 as? UILabel }
+                    .first { $0.text == longFooter }, scenario)
+                XCTAssertGreaterThan(footerLabel.bounds.height, footerLabel.font.lineHeight, scenario)
+            }
+            let settled = try supplementarySizes(formController)
+            for section in 0..<settled.count {
+                XCTAssertEqual(settled[section].header, system[section].header, accuracy: 0.5,
+                               "\(category), section \(section): settled header")
+                XCTAssertEqual(settled[section].footer, system[section].footer, accuracy: 0.5,
+                               "\(category), section \(section): settled footer")
+            }
+
+            let fields = HostedPage.descendants(of: nativeForm).compactMap { $0 as? UITextField }
+            let task = try XCTUnwrap(fields.first { $0.accessibilityIdentifier?.hasSuffix(".name") == true })
+            let assignee = try XCTUnwrap(fields.first { $0.accessibilityIdentifier?.hasSuffix(".assignee") == true })
+            let taskFrame = collection.convert(task.bounds, from: task)
+            let assigneeFrame = collection.convert(assignee.bounds, from: assignee)
+            XCTAssertEqual(taskFrame.minX, assigneeFrame.minX, accuracy: 0.5)
+            XCTAssertEqual(taskFrame.width, assigneeFrame.width, accuracy: 0.5)
+            let multiline = try XCTUnwrap(HostedPage.descendants(of: nativeForm).compactMap { $0 as? UITextView }.first)
+            XCTAssertTrue(multiline.text.contains("\n"))
+            XCTAssertGreaterThan(multiline.bounds.height, multiline.font?.lineHeight ?? 0)
+            try draft.discard()
+            referenceWindow.isHidden = true
+            referenceWindow.rootViewController = nil
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+    }
+
     private func recordFixture() throws -> JSONValue {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let fragment = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ServerUIRecordsFixture.json")))
@@ -704,6 +1019,49 @@ final class ServerUIShellRendererTests: XCTestCase {
         return try ServerUIRendererFixture.changing(root, path: "/capabilities",
             to: .array((ServerUICompositionPublication.firstSliceCapabilities.filter { $0 != "sh.grid@1" }
                 + ["sh.collection@1", "sh.form@1", "sh.pinned-actions@1"]).sorted().map(JSONValue.string)))
+    }
+
+    private func columnCreateFixture() throws -> JSONValue {
+        func bar(_ itemID: String, modalID: String) -> JSONValue {
+            .object([
+                "id": .string(itemID + "-bar"), "title": .string("List actions"),
+                "layout": .object(["span": .number(1)]), "type": .string("pinned-actions"),
+                "props": .object([
+                    "searchPrompt": .string("Search Tasks"),
+                    "items": .array([.object([
+                        "id": .string(itemID), "title": .string(itemID == "root-add" ? "Add Task" : "Add Item"),
+                        "icon": .object(["type": .string("sf-symbol"), "name": .string("plus"),
+                                         "rendering": .string("canonical"), "unavailable": .string("fallback")]),
+                        "prominent": .bool(true), "showsTitle": .bool(true), "role": .string("create"),
+                        "action": .object(["type": .string("present"), "modalId": .string(modalID),
+                                           "arguments": .object([:]), "ifPresented": .string("reject")]),
+                    ])]),
+                ]),
+            ])
+        }
+        var root = try ServerUIRendererFixture.json()
+        let navigation = JSONValue.object([
+            "type": .string("navigation-columns"), "placeholder": .string("Select an Item"), "standalone": .bool(false),
+        ])
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/navigation", to: navigation)
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components",
+                                                    to: .array([bar("root-add", modalID: "modal-swatch")]))
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/2/navigation", to: navigation)
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/2/components",
+                                                    to: .array([bar("detail-add", modalID: "modal-detail")]))
+        var modals = try XCTUnwrap(root["document"]?["modals"]?.array)
+        let original = try XCTUnwrap(modals.first)
+        var detail = try ServerUIRendererFixture.changing(
+            original, path: "/id", to: .string("modal-detail"))
+        let copy = try XCTUnwrap(original["components"]?.array?.first)
+        let detailCopy = try ServerUIRendererFixture.changing(copy, path: "/id", to: .string("detail-copy"))
+        detail = try ServerUIRendererFixture.changing(detail, path: "/components", to: .array([detailCopy]))
+        modals.append(detail)
+        root = try ServerUIRendererFixture.changing(root, path: "/document/modals", to: .array(modals))
+        let capabilities = Set(try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string).filter { $0 != "sh.grid@1" }
+            + ["sh.navigation-columns@1", "sh.pinned-actions@1", "sh.pinned-create-actions@1"])
+        return try ServerUIRendererFixture.changing(root, path: "/capabilities",
+            to: .array(capabilities.sorted().map(JSONValue.string)))
     }
 
     private func find<T: UIView>(_ type: T.Type, in view: UIView) -> T? {

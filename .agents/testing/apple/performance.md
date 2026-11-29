@@ -153,10 +153,10 @@ Rows and sections that a person (or a live update) inserts, removes or swaps ani
 
 ## Weather card ticker
 
-The Home weather card's condition scrolls as a ticker when it is wider than its column ([ticker pattern](../../patterns/ticker.md), the exception in [motion](../../design/motion.md) §9). It is the one motion in the app that runs for seconds at a time, so it is measured.
+Measure the Home weather card's [condition ticker](../../patterns/ticker.md) against a static label.
 
 - **Signpost:** `TickerRun` (subsystem `com.sfenton.home`, category `Performance`), one interval per run, from the ticker starting (or resuming) to it pausing, finishing or restarting; the end message says why (`paused`, `finished`, `restart`, `disappear`).
-- **Run it:** `tools/ios_tickerperf.sh [--only iphone|duo|ipad] [--skip-scrollcost]`. It builds once under a devcap `build` hold, runs `WeatherTickerPerformanceTests` on each family's simulator in its own `--sim` hold, then runs `tools/ios_scrollcost.sh` on the two `Weather card …` surfaces. Never on the owner's phone without asking: a phone run is `tools/ios_perf.sh`-style (`--device`), the metrics below, and the owner's say-so first.
+- **Run it:** `tools/ios_tickerperf.sh [--only iphone|duo|ipad] [--skip-scrollcost]` (held simulators). With owner approval: `tools/ios_perf.sh --suite ticker --device <UDID>`.
 - **Tests:** `testTickerRunningCost` (ten seconds with the ticker running) and `testStillCardCost` (the same with a label that fits) measure `XCTCPUMetric`, `XCTOSSignpostMetric` on `TickerRun` and, on iOS 26 and later, `XCTHitchMetric`. They skip on a simulator unless `TEST_RUNNER_FENTON_PERF_ON_SIMULATOR=1` (the runner sets it).
 - **Scroll cost:** surfaces `Weather card short label` and `Weather card ticking label` (the gallery pads the page with `FENTON_GALLERY_WEATHER_FILL`) scroll the page and stand still with and without a ticking label. The ticker pauses while the page scrolls (iOS 18 and later), so the two scroll rows should match; the idle rows show the ticker's cost.
 - **Budgets** (the measured numbers are in the [performance log](../../archive/performance-log.md)):
@@ -167,7 +167,11 @@ The Home weather card's condition scrolls as a ticker when it is wider than its 
   | Hitch time ratio while the ticker runs (device only; simulator values are false) | under 5 ms/s (Apple's "good") |
   | Weather card ticking label, scrolled 8 s: main-thread p95 turn, turns over 8 ms | within 0.5 ms of the short label, none over 8 ms |
   | Ticker paused (scrolling, off screen, scene inactive) | no `TickerRun` interval open, timeline paused |
-- **What keeps it cheap:** the moving text is one clipped, masked overlay driven by a `TimelineView` that is paused whenever the label is not running; nothing re-lays out (the layout line is a hidden truncating copy); no state is written per frame; it stops itself after three passes.
+- **Cost:** the overlay moves without re-layout or per-frame state writes.
+
+## Weather precipitation
+
+`WeatherAtmosphereRun` spans animation attachment through pause, rebuild or disappearance. `UKHostedWeatherAtmospherePerformanceTests` measures CPU and signpost time; `UKHostedSharedWeatherViewsTests` checks the [pause rules](../../design/motion.md#9-overkill-what-we-dont-do). Compare CPU with the static field and check for no main-thread per-frame work or growing render-server queue.
 
 ## Countdown text: the second tick
 

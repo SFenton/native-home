@@ -22,6 +22,13 @@ A row whose control is a switch is a `ModuleToggleRow` (`HassDesign/ModuleToggle
 - **Owned files** (also in `contracts/patterns.json`): `ModuleRowParts.swift`.
 
 - **UIKit port (2026-11-01):** every list row is the one `UKRowView` ([rows](rows.md)); `UKModuleRowView` is its module style.
+- A composed `todo` or `inventory` collection keeps the plain list by default. Its authored
+  `listAppearance: "inset-grouped"` (`sh.collection-list-appearance@1`) opts the canonical
+  `UKRecordCollectionController` into UIKit's environment-responsive list margins (HIG:
+  [Lists and tables](https://developer.apple.com/design/human-interface-guidelines/lists-and-tables)):
+  compact uses the authored side inset; regular uses the system's wider inset; the heading-to-row
+  gap is 8 pt. Authored page top padding remains authoritative. Do not add a device check or a
+  four-point side constant.
 
 ## Rows in a stack need a height
 

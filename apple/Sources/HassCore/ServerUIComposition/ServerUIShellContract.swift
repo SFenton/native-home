@@ -206,6 +206,12 @@ extension ServerUICompositionDocument {
     public struct RowCollection: Equatable, Sendable {
         public let node: Node
         public let providerId: String
+        /// A typed projection of a retained domain source, instead of an injected provider.
+        public var projection: Projection? = nil
+        /// The authored row source projections.
+        public enum Projection: String, Sendable {
+            case humidifierActivities = "humidifier-activities@1"
+        }
         public let loadingText: String
         public let emptyText: String
         public let unavailableText: String
@@ -253,6 +259,11 @@ extension ServerUICompositionDocument.Component {
         case .climate(let value): return value.action.map { [$0] } ?? []
         case .button(let value): return [value.action]
         case .boundControl(let value): return value.actions.map { .callService($0) }
+        case .dialControl(let value):
+            return (value.action.map { [.callService($0)] } ?? [])
+                + value.stoppers.compactMap(\.action).map { .callService($0) }
+        case .dialBedSideTarget: return []
+        case .dialHumidifierNumber: return []
         case .collection(let value): return value.selection.map { [$0] } ?? []
         case .rowCollection(let value): return value.rowAction.map { [$0] } ?? []
         case .form(let value): return value.success.map { [$0] } ?? []

@@ -5,8 +5,8 @@ import Testing
 // MARK: - Layout corpus
 
 /// The layout capabilities' corpus cases (`sh.tab-blocks@1`, `sh.tab-bar@1`, `sh.tab-fallback@1`, `sh.overlay@1`, `sh.tile-parts@1`,
-/// `sh.tile-look@1`, `sh.badges@1`), run as the Studio records them once the app ships the capability: a case the Studio compiles is
-/// accepted, and one it refuses throws the Studio's own first issue (`studioIssue`).
+/// `sh.tile-look@1`, `sh.badges@1`, `sh.surface-ground@1`, `sh.weather-mode-scope@1`, `sh.form-presentation@1`), run as the Studio records them:
+/// a case the Studio compiles is accepted, and one it refuses throws the Studio's own first issue (`studioIssue`).
 ///
 /// A case that also declares a capability another lane has not shipped is still refused for that capability, first in declaration order.
 @Suite(.timeLimit(.minutes(2)))
@@ -26,7 +26,8 @@ struct ServerUILayoutCorpusTests {
     nonisolated static let cases: [Case] = {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("index.json")
         guard let data = try? Data(contentsOf: url), let index = try? JSONDecoder().decode(Index.self, from: data) else { return [] }
-        let families = ["tab-blocks-", "tab-bar-", "tab-fallback-", "overlay-", "tile-parts-", "tile-look-", "badge-"]
+        let families = ["tab-blocks-", "tab-bar-", "tab-fallback-", "overlay-", "tile-parts-", "tile-look-", "badge-",
+                        "surface-ground-", "weather-mode-scope-", "form-presentation-"]
         return index.cases.filter { item in
             let stem = item.file.split(separator: "/").last.map(String.init)?.replacingOccurrences(of: "pending-", with: "") ?? ""
             return families.contains { stem.hasPrefix($0) }
@@ -43,6 +44,10 @@ struct ServerUILayoutCorpusTests {
     }
 
     @Test func theFamilyHasCases() { #expect(Self.cases.count >= 59) }
+
+    @Test func theSurfaceGroundCasesArePresent() {
+        #expect(Self.cases.filter { $0.file.contains("surface-ground-") }.count >= 8)
+    }
 
     /// Cases whose condition uses the `compare` predicate of `sh.conditions@1` (lane L1a), which the parser does not read yet. Remove the
     /// entry when L1a merges; the case then reports the Studio's `invalid_reference`.

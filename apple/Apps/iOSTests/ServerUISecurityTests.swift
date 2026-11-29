@@ -56,7 +56,8 @@ enum ServerUISecurityHostedFixture {
         standalone = try ServerUIRendererFixture.changing(standalone, path: "/presentation/height", to: .object([
             "type": .string("fitted"), "follows": .string("top-page"), "firstOpen": .string("canonical@1")
         ]))
-        let sheetPanel = try ServerUIRendererFixture.changing(panel, path: "/id", to: .string("demo-sheet-panel"))
+        var sheetPanel = try ServerUIRendererFixture.changing(panel, path: "/id", to: .string("demo-sheet-panel"))
+        sheetPanel = try ServerUIRendererFixture.changing(sheetPanel, path: "/props/subtitle", to: .string("Whole house"))
         standalone = try ServerUIRendererFixture.changing(standalone, path: "/components", to: .array([sheetPanel]))
         let modals = try XCTUnwrap(root["document"]?["modals"]?.array) + [standalone]
         root = try ServerUIRendererFixture.changing(root, path: "/document/modals", to: .array(modals))
@@ -104,6 +105,11 @@ final class ServerUISecurityHostedTests: XCTestCase {
             let page = try ServerUIRendererFixture.root(host)
             let panel = try XCTUnwrap(page.nodes["demo-panel-control"]?.view as? UKAlarmPanelControl)
             XCTAssertTrue(panel.followsFold)
+            let header = try XCTUnwrap(HostedPage.descendants(of: panel).first {
+                $0.accessibilityIdentifier == "demo-panel-control.state"
+            })
+            XCTAssertEqual(header.accessibilityLabel, "Security System")
+            XCTAssertEqual(header.accessibilityValue, "Armed Home")
             let buttons = HostedPage.descendants(of: panel).compactMap { $0 as? UKAlarmModeButton }
             XCTAssertEqual(buttons.map(\.accessibilityLabel), ["Disarm", "Home", "Away", "Night"])
             XCTAssertTrue(buttons[1].accessibilityTraits.contains(.selected))
@@ -111,13 +117,19 @@ final class ServerUISecurityHostedTests: XCTestCase {
             XCTAssertTrue(buttons.allSatisfy { $0.bounds.height >= 44 && $0.bounds.width >= 44 })
             buttons[1].sendActions(for: .touchUpInside)
             XCTAssertTrue(caller.calls.isEmpty, "Choosing the current mode is a no-op")
-            host.pageContext.store.apply([EntityState(entityId: "alarm_control_panel.demo_unit", state: "armed_night")])
+            let changed = Date(timeIntervalSinceNow: -2 * 86_400)
+            let since = "Since \(changed.formatted(.dateTime.month(.abbreviated).day()))"
+            host.pageContext.store.apply([EntityState(entityId: "alarm_control_panel.demo_unit", state: "armed_night", lastChanged: changed)])
             HostedPage.until { buttons[3].accessibilityTraits.contains(.selected) }
             XCTAssertTrue(page.nodes["demo-panel-control"]?.view === panel)
             XCTAssertTrue(buttons[3].accessibilityTraits.contains(.selected))
+            XCTAssertEqual(header.accessibilityValue, "Armed Night, \(since)")
+            let visibleCopy = HostedPage.descendants(of: header).compactMap { ($0 as? UILabel)?.text }
+            XCTAssertTrue(visibleCopy.contains("Security System · \(since)"))
             host.pageContext.store.apply([EntityState(entityId: "alarm_control_panel.demo_unit", state: "unavailable")])
             HostedPage.until { !buttons[0].isEnabled }
             XCTAssertTrue(buttons.allSatisfy { !$0.isEnabled })
+            XCTAssertEqual(header.accessibilityValue, "Unavailable")
             XCTAssertTrue(caller.calls.isEmpty)
             window.isHidden = true
         }
@@ -137,6 +149,11 @@ final class ServerUISecurityHostedTests: XCTestCase {
         sheet.loadViewIfNeeded()
         let panel = try XCTUnwrap(sheet.nodes["demo-sheet-panel"]?.view as? UKAlarmPanelControl)
         XCTAssertFalse(panel.followsFold)
+        let header = try XCTUnwrap(HostedPage.descendants(of: panel).first {
+            $0.accessibilityIdentifier == "demo-sheet-panel.state"
+        })
+        XCTAssertEqual(header.accessibilityLabel, "Security System")
+        XCTAssertEqual(header.accessibilityValue, "Armed Home, Whole house")
         XCTAssertEqual(sheet.context.surface, .sheet)
         XCTAssertNotNil(sheet.sheetFitScrollView)
         XCTAssertEqual(host.navigation.snapshot.stacks, original)

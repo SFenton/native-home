@@ -29,14 +29,15 @@
     }, devices: (static check keys). */
   Mock.mount(C.sheetConfig({
     id: 'donetick-task-sheet', title: 'Task sheet (create and edit)', file: 'DonetickTaskSheet.swift', fromLabel: 'Chores', from: 'chores',
-    summary: 'New Task and Edit Task for Choreapp chores: name, description, assignee and priority, due date and time, repeat, vacation. A fitted form sheet with Cancel and a check (Create or Save). Follows the system appearance; switch Sheet appearance above (the States gallery shows both).',
+    summary: 'New Task and Edit Task share one grouped form. In a split window the root opens it in the trailing column with Close; elsewhere it is a full form sheet with Cancel. Create or Save is a check, disabled until valid.',
+    adaptive: true,
     source: ['apple/Sources/HassCore/Todo/DonetickTaskForm.swift'],
     docs: ['.agents/pages/chores/spec.md', '.agents/pages/chores/ios.md', '.agents/patterns/modal-sheet.md', '.agents/patterns/schedule-date-fields.md'],
     patterns: ['schedule-date-fields'], entities: ['todo.demo_todo_10', 'input_boolean.demo_mode_4'],
-    build: function (ctx, o) { return C.taskSheet(ctx, o); },
+    build: function (ctx, o) { return C.taskSheet(ctx, Object.assign({ taskColumn: true }, o)); },
     defaultTitle: 'New Task, empty', defaultNote: 'Create is disabled until the name has text; Priority starts at P4 and Hide While On Vacation on (DonetickTaskForm defaults)', defaultO: { mode: 'create' },
     loadingTitle: 'Edit Task: loading the task', loadingNote: 'donetick.get_task is in flight: an arc and "Loading task", Save disabled', loadingO: { mode: 'edit', phase: 'loading' },
-    errorTitle: 'Edit Task: Unable to Load Task', errorNote: 'get_task failed: ContentUnavailableView with the message; Save stays disabled, Cancel closes', errorO: { mode: 'edit', phase: 'load-error' },
+    errorTitle: 'Edit Task: Unable to Load Task', errorNote: 'get_task failed; Save stays disabled and the form can be dismissed', errorO: { mode: 'edit', phase: 'load-error' },
     offlineO: { mode: 'edit', changed: true, error: 'Unable to save task' },
     ax5O: { mode: 'create', form: { name: 'Take out the recycling' } },
     extra: {
@@ -46,7 +47,7 @@
       'recurrence-days': { title: 'Repeat: Specific Days of Week', note: 'a checkmark list in week order (a departure from the web\'s multi-select box)', o: { mode: 'create', form: { name: 'Put the bins out', recurrence: 'days_of_the_week', days: ['Monday', 'Thursday'] } } },
       'edit': { title: 'Edit Task, loaded', note: 'Save is disabled until something changes; Repeat gains Adaptive; Delete Task at the bottom', o: { mode: 'edit' } },
       'edit-changed': { title: 'Edit Task, changed', note: 'a change enables Save', o: { mode: 'edit', changed: true, form: { name: 'Water the plants and herbs' } } },
-      'saving': { title: 'Saving', note: 'the check becomes an arc, Cancel dims, the form disables, the sheet cannot be swiped away', o: { mode: 'edit', changed: true, busy: 'saving', form: { name: 'Water the plants and herbs' } } },
+      'saving': { title: 'Saving', note: 'the check becomes an arc and the form cannot be dismissed until the write settles', o: { mode: 'edit', changed: true, busy: 'saving', form: { name: 'Water the plants and herbs' } } },
       'create-error': { title: 'Create failed', note: 'the red error line sits above the fields; the form stays filled', o: { mode: 'create', form: { name: 'Sweep the garage' }, error: 'Unable to create task' } },
       'delete-confirm': { title: 'Delete Task asks first', note: 'confirmationDialog "Delete {name}?" with Delete Task (destructive) and Cancel', o: { mode: 'edit', deleteDialog: true } },
     },
@@ -56,7 +57,7 @@
       { rule: 'Delete Task', note: 'A destructive button in its own section (red text, not colour alone: the words say Delete); it asks "Delete {name}?" before removing anything.' },
     ],
     notes: [
-      'Opened from the Chores tab, the four resident and list pages and the Your Summary sheet\'s Overdue and Upcoming Chores tabs (a sheet over a sheet there). The mockup presents over the Chores tab; the form is identical everywhere.',
+      'The preview opens from the Chores root. A list already in a trailing column instead presents its form as a sheet. The grouped headers and footers retain their own spacing in both presentations.',
       'loading: only edit loads (donetick.get_task); creating has no loading state. Priority P1 to P4 maps to Choreapp low...critical; a new task defaults to P4 ("critical"), which is why the default state reads P4.',
       'The Delete Task dialog is attached to the sheet\'s own NavigationStack, so on iPad its popover anchor is the sheet content (not verified on a device; see todo-delete-dialog).',
       'The form rebuilds from the loaded task: Assignee reads "You" for the signed-in resident, the other resident\'s name, "Anyone" or "Home Improvement"; an unknown id shows as "User {id}".',

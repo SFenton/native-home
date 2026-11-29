@@ -4,7 +4,7 @@ import Foundation
 
 /// The compile step of `repeat` (`sh.repeat@1`), following the Studio's `compiler.ts` (`repeat`) and `repeat.ts` (`checkRepeat`).
 extension ServerUICompositionCompiler {
-    /// A `repeat`: one copy of its first child for every record of a `records` flow.
+    /// A `repeat`: one copy of its first child for every record of a flow or typed model record set.
     ///
     /// The flow must exist and give records (`binding_type` otherwise); a repeat does not hold a repeat (`invalid_combination` at the inner node)
     /// or a saved component (``ServerUIRepeatCheck``); the paging fits the repeat's axis and its counts; the second child is the placeholder and
@@ -14,6 +14,7 @@ extension ServerUICompositionCompiler {
         require("repeat")
         if repeatScope != nil { add(.invalidCombination, c.path("type")) }
         let providerId = try props.s("providerId")
+        let recordSet: ServerUIRepeat.RecordSet? = try props.value["recordSet"] == nil ? nil : props.e("recordSet")
         let axis: ServerUIRepeat.Axis = try props.e("axis")
         var paging: ServerUIRepeat.Paging?
         if props.value["paging"] != nil {
@@ -26,21 +27,41 @@ extension ServerUICompositionCompiler {
             let value = try ServerUIRepeat.Paging(
                 compact: field.i("compact"), regular: field.i("regular"), scaleByTextSize: scale, minimum: minimum,
                 indicator: field.value["indicator"] == nil ? false : field.b("indicator"),
-                buttons: field.value["buttons"] == nil ? .never : field.e("buttons"), label: field.optionalString("label"))
+                buttons: field.value["buttons"] == nil ? .never : field.e("buttons"), label: field.optionalString("label"),
+                sizing: field.value["sizing"] == nil ? nil : field.e("sizing"),
+                buttonPlacement: field.value["buttonPlacement"] == nil ? nil : field.e("buttonPlacement"),
+                previousLabel: field.optionalString("previousLabel"), nextLabel: field.optionalString("nextLabel"))
+            if value.sizing != nil || value.buttonPlacement != nil || value.previousLabel != nil || value.nextLabel != nil {
+                require("repeat-paging-options")
+            }
+            if value.buttons == .never {
+                for key in ["buttonPlacement", "previousLabel", "nextLabel"] where field.value[key] != nil { add(.invalidCombination, field.path(key)) }
+            }
             if axis != .horizontal { add(.invalidCombination, field.pointer) }
             if let minimum, minimum > value.compact || minimum > value.regular { add(.invalidValue, field.path("minimum")) }
             if let scale, scale.indices.contains(where: { $0 > 0 && scale[$0] > scale[$0 - 1] }) { add(.invalidValue, field.path("scaleByTextSize")) }
             paging = value
         }
-        let placeholderCount = try props.value["placeholder"] == nil ? nil : props.field("placeholder").i("count")
+        let placeholder = try props.value["placeholder"] == nil ? nil : props.field("placeholder")
+        let placeholderCount = try placeholder?.i("count")
+        let presentation = try ServerUIRepeat.Presentation(
+            placeholder: placeholder?.value["presentation"] == nil ? nil : placeholder?.e("presentation"),
+            cellMinHeight: props.value["cellMinHeight"] == nil ? nil : props.i("cellMinHeight"),
+            messageMinHeight: props.value["messageMinHeight"] == nil ? nil : props.i("messageMinHeight"),
+            messageStyle: props.value["messageStyle"] == nil ? nil : props.e("messageStyle"),
+            stale: props.value["stalePresentation"] == nil ? nil : props.e("stalePresentation"))
+        if presentation != .init() { require("repeat-presentation") }
         let items = try c.field("children").array()
         if placeholderCount != nil, items.count < 2 { add(.missingRequired, c.path("children")) }
         else if placeholderCount == nil, items.count > 1 { add(.invalidCombination, c.path("children") + "/1") }
 
-        // The flow: it must be a `pipeline@1` source that gives records, and its schema says what `item` may read.
+        // The selected source determines what `item` may read.
         var shape: ServerUIFlowShape?
         if let source = rawSources[providerId] {
-            if source["kind"] == .string("model"), source["model"] == .string("pipeline@1") {
+            if let recordSet, source["kind"] == .string("model"), source["model"] == .string("home-weather@1") {
+                weatherRecordRefs.append((recordSet, providerId, props.path("recordSet")))
+                shape = recordSet.itemShape
+            } else if recordSet == nil, source["kind"] == .string("model"), source["model"] == .string("pipeline@1") {
                 let flow = repeatFlow(providerId, source)
                 if let flow {
                     let provided = ServerUIFlowCompiler.checkRepeatProvider(flow, at: props.pointer)
@@ -63,7 +84,7 @@ extension ServerUICompositionCompiler {
             limit: props.value["limit"] == nil ? ServerUIRepeat.maximumCells : props.i("limit"), paging: paging, placeholderCount: placeholderCount,
             words: .init(loading: props.s("loadingText"), empty: props.s("emptyText"), unavailable: props.s("unavailableText"),
                          error: props.s("errorText"), stale: props.s("staleText")),
-            children: children))
+            children: children, recordSet: recordSet, presentation: presentation))
     }
 
     /// The flow a source holds, decoded once for the repeats that name it; `nil` when it does not decode (the source's own compile says why).

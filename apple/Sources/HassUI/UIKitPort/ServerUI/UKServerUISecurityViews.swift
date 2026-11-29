@@ -37,23 +37,28 @@ enum UKServerUISecurityViews {
             let appearance = hidden || loading || unavailable ? panel.fallback
                 : panel.states.first(where: { $0.state == shown })?.appearance ?? panel.fallback
             let title = hidden ? panel.hiddenText : loading ? panel.loadingText : unavailable ? panel.unavailableText : appearance.text
-            var subtitle = panel.subtitle
-            if model.network != nil { subtitle = panel.pendingText }
-            else if !hidden, !loading, !unavailable, let changed = live?.lastChanged,
-                    changed != .distantPast, changed <= .now.addingTimeInterval(60) {
+            let networkPending = model.network != nil
+            let detail = networkPending ? panel.pendingText : panel.subtitle
+            let since: String?
+            if !networkPending, !hidden, !loading, !unavailable, let changed = live?.lastChanged,
+               changed != .distantPast, changed <= .now.addingTimeInterval(60) {
                 let date = Calendar.current.isDateInToday(changed)
                     ? changed.formatted(date: .omitted, time: .shortened)
                     : changed.formatted(.dateTime.month(.abbreviated).day())
-                subtitle += panel.separator + panel.sincePrefix + date
+                since = panel.sincePrefix + date
+            } else {
+                since = nil
             }
+            let label = panel.node.title
+            let subtitle = [detail, since].compactMap { $0 }.joined(separator: panel.separator)
+            let spoken = [title, detail == label || detail.isEmpty ? nil : detail, since].compactMap { $0 }.joined(separator: ", ")
             let currentGeneration = page.context.store.reapplyGeneration
             view.configure(.init(
-                title: title, subtitle: subtitle, accessibilityLabel: panel.node.title,
-                accessibilityValue: [title, subtitle].joined(separator: panel.separator),
+                title: title, subtitle: subtitle, accessibilityLabel: label, accessibilityValue: spoken,
                 symbol: appearance.icon.drawn, badgeFill: rgb(appearance.fill), washFill: rgb(panel.triggeredWash),
                 selectedState: hidden || unavailable || loading ? nil : shown,
                 unavailable: hidden || loading || unavailable || !model.canSend,
-                pending: model.network != nil || model.confirmation != nil,
+                pending: networkPending || model.confirmation != nil,
                 triggered: !hidden && !loading && !unavailable && shown == "triggered",
                 failure: !hidden && model.actions?.isFailed(model.entityID) == true ? panel.errorText : nil
             ), animated: generation == currentGeneration)

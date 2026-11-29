@@ -71,11 +71,25 @@ public struct ServerUIBedroomControl: Equatable, Sendable {
     }
     /// The authored scope.
     public struct Scope: Equatable, Sendable {
+        /// Closed substitutions an authored scope message may opt into.
+        public enum MessageFormat: String, Sendable { case bedScope = "bed-scope" }
+
+        public static let messageTokens = ["{bed}", "{phase}", "{target}"]
         public let title: String
         public let message: String
         public let tonightLabel: String
         public let allNightsLabel: String
         public let cancelLabel: String
+        public var messageFormat: MessageFormat? = nil
+
+        /// Resolves only tokens in the authored template; snapshot values are inserted literally.
+        public func message(for request: BedSideController.ScopeRequest) -> String {
+            guard messageFormat == .bedScope else { return message }
+            let values = ["{bed}": request.bedTitle, "{phase}": request.phase.label, "{target}": request.targetText]
+            return message.replacing(#/\{(?:bed|phase|target)\}/#) { match in
+                values[String(match.output)] ?? String(match.output)
+            }
+        }
     }
     /// Optional complete active-episode presentation; omission retains the standalone Stop button.
     public struct Episode: Equatable, Sendable {
@@ -118,6 +132,6 @@ public struct ServerUIBedroomControl: Equatable, Sendable {
     public static var capabilities: [String] {
         ["sh.bedroom-sources@1", "sh.wake-hold-explanation@1", "sh.wake-episode@1",
          "sh.bedroom-field-headings@1", "sh.weekday-accessibility-labels@1",
-         "sh.wake-alarm-confirmation@1"] + Kind.allCases.map(\.capability)
+         "sh.wake-alarm-confirmation@1", "sh.bed-scope-context@1"] + Kind.allCases.map(\.capability)
     }
 }

@@ -173,28 +173,30 @@ enum UKDeviceText {
 // MARK: - Capsule buttons
 
 /// The grey capsule under a dial (`.buttonStyle(.bordered).buttonBorderShape(.capsule).tint(Ink.primary).controlSize(.large)`):
-/// a label in primary ink on a faint wash of it. HIG: a secondary action next to the sheet's focus.
+/// a wrapping label in primary ink on a faint wash of it. HIG: a secondary action next to the sheet's focus.
 @MainActor
 final class UKGreyCapsuleButton: UIButton {
     private let action: () -> Void
+    private let systemImage: String?
 
     init(title: String, systemImage: String?, minWidth: CGFloat = 0, action: @escaping () -> Void) {
         self.action = action
+        self.systemImage = systemImage
         super.init(frame: .zero)
         var configuration = UIButton.Configuration.tinted()
         configuration.cornerStyle = .capsule
         configuration.buttonSize = .large
         configuration.baseBackgroundColor = UKDesignInk.primary
         configuration.baseForegroundColor = UKDesignInk.primary
-        configuration.image = systemImage.flatMap { UIImage(systemName: $0) }
         configuration.imagePadding = HassTokens.Spacing.s
         configuration.title = title
-        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var attributes = attributes
-            attributes.font = UKFont.bodyEmphasis()
-            return attributes
-        }
+        configuration.titleLineBreakMode = .byWordWrapping
+        configuration.subtitleLineBreakMode = .byWordWrapping
         self.configuration = configuration
+        refreshContentFit()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]) {
+            (button: UKGreyCapsuleButton, _) in button.refreshContentFit()
+        }
         addAction(UIAction { [weak self] _ in self?.action() }, for: .touchUpInside)
         heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
         if minWidth > 0 { widthAnchor.constraint(greaterThanOrEqualToConstant: minWidth).isActive = true }
@@ -207,11 +209,7 @@ final class UKGreyCapsuleButton: UIButton {
     func setSubtitle(_ text: String?) {
         guard configuration?.subtitle != text else { return }
         configuration?.subtitle = text
-        configuration?.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var attributes = attributes
-            attributes.font = UKFont.preferred(.footnote, monospacedDigit: true)
-            return attributes
-        }
+        refreshContentFit()
     }
 
     /// Changes the title (the power button reads Turn On / Turn Off).
@@ -219,6 +217,32 @@ final class UKGreyCapsuleButton: UIButton {
         guard configuration?.title != title else { return }
         configuration?.title = title
         accessibilityLabel = title
+        refreshContentFit()
+    }
+
+    /// Rebuilds measured configuration content from the traits the mounted button actually inherits.
+    private func refreshContentFit() {
+        guard var configuration else { return }
+        let traits = traitCollection
+        configuration.image = systemImage.flatMap {
+            UKFont.symbol($0, style: .body, weight: .semibold, traits: traits)
+        }
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = UKFont.bodyEmphasis(traits)
+            return attributes
+        }
+        configuration.subtitleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = UKFont.preferred(.footnote, monospacedDigit: true, traits: traits)
+            return attributes
+        }
+        self.configuration = configuration
+        titleLabel?.numberOfLines = 0
+        titleLabel?.lineBreakMode = .byWordWrapping
+        titleLabel?.adjustsFontSizeToFitWidth = false
+        invalidateIntrinsicContentSize()
+        ukRemeasureContainers(includingSelf: true)
     }
 }
 

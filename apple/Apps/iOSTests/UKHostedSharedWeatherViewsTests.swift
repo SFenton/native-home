@@ -1,7 +1,80 @@
-import HassCore
+@testable import HassCore
+import HassDesign
 import UIKit
 import XCTest
 @testable import HassUI
+
+private struct HostedWeatherFixtureError: Error {}
+
+@MainActor
+struct HostedWeatherCollectionPage {
+    let renderer: UKServerUIRenderer
+    let page: UKServerUIPage
+    let collection: UKServerUICollectionView
+    let scroll: UIScrollView
+    let atmosphere: UKWeatherAtmosphereView
+    let window: UIWindow
+
+    static func show(size: CGSize = CGSize(width: 393, height: 852)) throws -> HostedWeatherCollectionPage {
+        let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let corpus = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/surface-ground-weather-atmosphere.json")
+        var root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: corpus))
+        let records = try JSONDecoder().decode(
+            JSONValue.self,
+            from: Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ServerUIRecordsFixture.json"))
+        )
+        guard case .object(var collectionJSON) = try XCTUnwrap(records["components"]?.array?.first),
+              case .object(var props) = collectionJSON["props"] else {
+            throw HostedWeatherFixtureError()
+        }
+        props["template"] = .string("recipes")
+        collectionJSON["props"] = .object(props)
+        root = try ServerUIRendererFixture.changing(
+            root, path: "/document/modals/0/components", to: .array([.object(collectionJSON)])
+        )
+        let capabilities = Set(try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string) + ["sh.collection@1"])
+        root = try ServerUIRendererFixture.changing(
+            root, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string))
+        )
+        let publication = try ServerUIRendererFixture.publication(root)
+        let store = EntityStore()
+        store.replaceAll([
+            EntityState(entityId: "weather.demo_home", state: "rainy"),
+            EntityState(entityId: "sun.demo_sun", state: "above_horizon"),
+        ])
+        let source = ServerUIRecordFixtureSource(recipes: true, recipeCount: 12)
+        let reader = ServerUIWeatherReader(entityIds: ["weather.demo_home"]) { entity, _ in
+            .object([entity: .object(["forecast": .array([])])])
+        }
+        let renderer = try UKServerUIRenderer(
+            publication: publication,
+            context: UKContext(store: store),
+            backdrop: ServerUIRendererFixture.backdrop(),
+            records: UKServerUIRecords(collections: ["demo-items": source]),
+            weatherReader: reader
+        )
+        let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
+        let rootPage = try ServerUIRendererFixture.root(renderer)
+        try renderer.perform(.present(modalId: "modal-swatch", arguments: .init(), ifPresented: .reject), from: rootPage)
+        guard HostedPage.until(6, {
+            renderer.modal?.topViewController is UKServerUIPage && renderer.modal?.transitionCoordinator == nil
+        }) else { throw HostedWeatherFixtureError() }
+        let page = try XCTUnwrap(renderer.modal?.topViewController as? UKServerUIPage)
+        let collection = try XCTUnwrap(page.nodes["record-list"]?.view as? UKServerUICollectionView)
+        let scroll = try XCTUnwrap(collection.scrollerView)
+        guard page.pageScroll === scroll, HostedPage.until(5, { scroll.window != nil }) else {
+            throw HostedWeatherFixtureError()
+        }
+        return try HostedWeatherCollectionPage(
+            renderer: renderer,
+            page: page,
+            collection: collection,
+            scroll: scroll,
+            atmosphere: XCTUnwrap(page.weatherAtmosphere),
+            window: window
+        )
+    }
+}
 
 /// The weather card's small drawn parts: the gauge rail that glides to a new range, the wind compass that turns the short way round,
 /// and the measuring of the chart, gauge, arc and tile the sheet lays out.
@@ -14,6 +87,168 @@ final class UKHostedSharedWeatherViewsTests: XCTestCase {
         let window = HostedPage.show(host, size: size)
         host.view.layoutIfNeeded()
         return window
+    }
+
+    func testTheAtmosphereIsAXHiddenNoninteractiveAndUpdatesItsLayerInPlace() throws {
+        let atmosphere = UKWeatherAtmosphereView(scene: .sunny)
+        let gradient = try XCTUnwrap(atmosphere.layer.sublayers?.first as? CAGradientLayer)
+        let window = hosted(atmosphere, size: CGSize(width: 320, height: 640))
+        defer { window.isHidden = true }
+
+        XCTAssertFalse(atmosphere.isAccessibilityElement)
+        XCTAssertTrue(atmosphere.accessibilityElementsHidden)
+        XCTAssertFalse(atmosphere.isUserInteractionEnabled)
+        XCTAssertNil(atmosphere.hitTest(CGPoint(x: 160, y: 320), with: nil))
+        XCTAssertEqual(atmosphere.baseColor, UIColor(WeatherAtmosphereStyle.palette(for: .sunny).bottom))
+        XCTAssertEqual((gradient.colors as? [CGColor])?.first, UIColor(WeatherAtmosphereStyle.palette(for: .sunny).top).cgColor)
+
+        atmosphere.configure(scene: .night)
+        XCTAssertEqual(atmosphere.scene, .night)
+        XCTAssertTrue(atmosphere.layer.sublayers?.first === gradient)
+        XCTAssertEqual(atmosphere.baseColor, UIColor(WeatherAtmosphereStyle.palette(for: .night).bottom))
+        XCTAssertEqual((gradient.colors as? [CGColor])?.first, UIColor(WeatherAtmosphereStyle.palette(for: .night).top).cgColor)
+    }
+
+    /// The authored glow remains visible, fades toward its radius, and stays inside the stock ellipse instead of painting the
+    /// rectangular corner of a `CAGradientLayer`.
+    func testSunnyAtmosphereGlowHasAVisibleFalloffAndAnEllipticalEdge() throws {
+        let size = CGSize(width: 320, height: 640)
+        let atmosphere = UKWeatherAtmosphereView(scene: .sunny)
+        let window = hosted(atmosphere, size: size)
+        defer { window.isHidden = true }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let base = try luminance(in: image, at: CGPoint(x: 20, y: 20))
+        let core = try luminance(in: image, at: CGPoint(x: 310, y: 20)) - base
+        let falloff = try luminance(in: image, at: CGPoint(x: 270, y: 20)) - base
+
+        XCTAssertGreaterThan(core, 12, "the glow is present rather than merely avoiding the seam")
+        XCTAssertGreaterThan(falloff, 4, "the inner part of the glow still lightens the sky")
+        XCTAssertGreaterThan(core, falloff, "the glow fades away from its center")
+
+        let seamPoints = [CGPoint(x: 178, y: 5), CGPoint(x: 178, y: 10), CGPoint(x: 178, y: 16)]
+        let seam = try seamPoints.map { try luminance(in: image, at: $0) }.reduce(0, +) / Double(seamPoints.count)
+        let seamReference = try seamPoints.map { try luminance(in: image, at: CGPoint(x: 20, y: $0.y)) }
+            .reduce(0, +) / Double(seamPoints.count)
+        XCTAssertLessThan(abs(seam - seamReference), 1, "the elliptical clip leaves its rectangular corner at the base color")
+    }
+
+    func testRainWithPausedContinuousMotionKeepsFiveStaticCompositorPaths() throws {
+        let previous = UKDesign.animationsPaused
+        UKDesign.animationsPaused = true
+        defer { UKDesign.animationsPaused = previous }
+
+        let atmosphere = UKWeatherAtmosphereView(scene: .rain)
+        let window = hosted(atmosphere, size: CGSize(width: 320, height: 640))
+        defer { window.isHidden = true }
+        let decoration = try XCTUnwrap(atmosphere.subviews.first)
+
+        XCTAssertFalse(decoration.isHidden)
+        let falls = decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+        XCTAssertEqual(falls.count, 5)
+        XCTAssertTrue(falls.allSatisfy { $0.path != nil && $0.animation(forKey: "fall") == nil })
+    }
+
+    func testHostedCollectionScrollLifecyclePausesRainAndResumesAfterReappearance() throws {
+        let previousPause = UKDesign.animationsPaused
+        let previousReduce = UKMotion.reduceMotionOverride
+        UKDesign.animationsPaused = false
+        UKMotion.reduceMotionOverride = false
+        defer {
+            UKDesign.animationsPaused = previousPause
+            UKMotion.reduceMotionOverride = previousReduce
+        }
+
+        let hosted = try HostedWeatherCollectionPage.show()
+        defer { hosted.window.isHidden = true }
+        let decoration = try XCTUnwrap(hosted.atmosphere.subviews.first)
+        func rainPaths() -> [CAShapeLayer] {
+            decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+        }
+        let falls = rainPaths()
+        let delegate = try XCTUnwrap(hosted.scroll.delegate)
+        let recordController = try XCTUnwrap(hosted.collection.recordController)
+        XCTAssertTrue(delegate === recordController, "the collection keeps its selection, prefetch and reuse delegate")
+        XCTAssertTrue(hosted.page.pageScroll === hosted.scroll, "the page follows the collection's real scroller")
+
+        XCTAssertEqual(falls.count, 5)
+        XCTAssertTrue(HostedPage.until { falls.allSatisfy { $0.animation(forKey: "fall") != nil } })
+        let initialDraws = decoration.layer.sublayers?.count
+        delegate.scrollViewWillBeginDragging?(hosted.scroll)
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") == nil }, "the scroll lifecycle pauses all compositor paths")
+        XCTAssertEqual(decoration.layer.sublayers?.count, initialDraws, "scrolling changes no layers")
+
+        delegate.scrollViewDidEndDragging?(hosted.scroll, willDecelerate: false)
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") != nil }, "idle scroll resumes the same paths")
+
+        delegate.scrollViewWillBeginDragging?(hosted.scroll)
+        try hosted.renderer.perform(
+            .push(.init(pageId: "page-echo", arguments: .init(), origin: .sender, duplicate: .reuseNearest)),
+            from: hosted.page
+        )
+        XCTAssertTrue(HostedPage.until(6, {
+            (hosted.renderer.modal?.topViewController as? UKServerUIPage)?.surfaceID == "page-echo"
+                && hosted.atmosphere.isHidden
+        }), "the weather page detaches behind the pushed page")
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") == nil }, "the detached ground is still")
+
+        delegate.scrollViewDidEndDecelerating?(hosted.scroll)
+        XCTAssertTrue(hosted.atmosphere.isHidden)
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") == nil }, "a late end event cannot resume a detached ground")
+
+        let detail = try XCTUnwrap(hosted.renderer.modal?.topViewController as? UKServerUIPage)
+        try hosted.renderer.perform(.back, from: detail)
+        XCTAssertTrue(HostedPage.until(6, {
+            // Going off-screen clears decoration; check the paths that are installed now.
+            let visiblePaths = rainPaths()
+            return hosted.renderer.modal?.topViewController === hosted.page
+                && !hosted.atmosphere.isHidden
+                && visiblePaths.count == 5
+                && visiblePaths.allSatisfy { $0.animation(forKey: "fall") != nil }
+        }), "the same page resumes when it reappears and the real scroller is idle")
+    }
+
+    func testReduceMotionKeepsRainStatic() throws {
+        let previous = UKMotion.reduceMotionOverride
+        UKMotion.reduceMotionOverride = true
+        defer { UKMotion.reduceMotionOverride = previous }
+
+        let atmosphere = UKWeatherAtmosphereView(scene: .snow)
+        let window = hosted(atmosphere, size: CGSize(width: 320, height: 640))
+        defer { window.isHidden = true }
+        let decoration = try XCTUnwrap(atmosphere.subviews.first)
+        let falls = decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+
+        XCTAssertEqual(falls.count, 5)
+        XCTAssertTrue(falls.allSatisfy { $0.path != nil && $0.animation(forKey: "fall") == nil })
+    }
+
+    private func luminance(in image: UIImage, at point: CGPoint) throws -> Double {
+        let cgImage = try XCTUnwrap(image.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(
+            data: &pixel,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.draw(
+            cgImage,
+            in: CGRect(
+                x: -point.x,
+                y: point.y - CGFloat(cgImage.height),
+                width: CGFloat(cgImage.width),
+                height: CGFloat(cgImage.height)
+            )
+        )
+        return 0.2126 * Double(pixel[0]) + 0.7152 * Double(pixel[1]) + 0.0722 * Double(pixel[2])
     }
 
     func testTheRailMovesItsMarkerWhenTheRangeChangesAndSnapsWhenMotionIsReduced() {

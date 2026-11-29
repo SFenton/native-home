@@ -27,11 +27,11 @@
 
   Mock.mount({
     kind: 'modal', id: 'humidifier-sheet', title: 'Humidifier sheet', area: 'room-devices', status: 'shipped',
-    summary: 'Opened from the Humidifier tile on the Bedroom 1 page. A mist dial with power, then Controls, Schedules and Info in the bottom section bar. A full-height page sheet; two columns (dial beside the section) where a split is allowed.',
+    summary: 'Opened from the Humidifier tile on the Bedroom 1 page. A mist dial, centered Power capsule and the target section\'s visual heading at standard type; Controls, Schedules and Info remain in the bottom section bar. A full-height page sheet; two columns (dial beside the section) where a split is allowed.',
     source: ['apple/Sources/HassUI/Features/RoomDevices/HumidifierSheet.swift', 'apple/Sources/HassUI/Features/RoomDevices/HumidifierDials.swift', 'apple/Sources/HassUI/Features/RoomDevices/HumidifierSchedulesTab.swift', 'apple/Sources/HassUI/Features/RoomDevices/RoomDeviceSheetChrome.swift',
-      'apple/Sources/HassUI/Common/ModalTabBar.swift', 'apple/Sources/HassUI/Common/ModalTabSymbols.swift', 'apple/Sources/HassDesign/ThermostatDial/ThermostatDial.swift', 'apple/Sources/HassCore/RoomDevices/HumidifierController.swift', 'apple/Sources/HassCore/RoomDevices/HumidifierScheduleController.swift', 'apple/Sources/HassCore/Config/RoomDeviceConfig.swift'],
-    spec: ['.agents/patterns/room-device-sheets.md', '.agents/patterns/thermostat-dial.md'],
-    patterns: ['room-device-sheets', 'thermostat-dial', 'modal-sheet', 'status-pill', 'dynamic-grid'],
+      'apple/Sources/HassUI/Common/ModalTabBar.swift', 'apple/Sources/HassUI/Common/ModalTabSymbols.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRoomDeviceAtom.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKDialControlView.swift', 'apple/Sources/HassCore/RoomDevices/HumidifierController.swift', 'apple/Sources/HassCore/RoomDevices/HumidifierScheduleController.swift', 'apple/Sources/HassCore/Config/RoomDeviceConfig.swift'],
+    spec: ['.agents/patterns/room-device-sheets.md', '.agents/patterns/dial.md'],
+    patterns: ['room-device-sheets', 'dial', 'modal-sheet', 'status-pill', 'dynamic-grid'],
     hig: ['Sheets', 'Segmented controls', 'Steppers', 'Toggles', 'Dynamic Type', 'Color'],
     entities: ['switch.demo_power_1', 'select.demo_mode_4', 'number.demo_level_2', 'number.demo_humidity_1', 'number.demo_level_1', 'number.demo_timer_1',
       'sensor.demo_humidity_1', 'binary_sensor.demo_binary_sensor_10', 'binary_sensor.demo_binary_sensor_11', 'schedule.demo_bedroom_1_1', 'input_boolean.demo_bedroom_1_schedule_1'],
@@ -40,12 +40,15 @@
 
     states: {
       'default': { title: 'Controls, Auto Humidity, humidifying', note: 'two columns on iPad and Duo landscape; one column elsewhere', render: S({}) },
-      'controls-manual': { title: 'Controls, Manual', note: 'no Target Humidity section in Manual', render: S({ H: { mode: 'Manual', mist: 8, currentMist: 8 } }) },
+      'controls-manual': { title: 'Controls, Manual', note: 'the target atom, including its presentation heading, is absent in Manual', render: S({ H: { mode: 'Manual', mist: 8, currentMist: 8 } }) },
       'controls-sleep': { title: 'Controls, Sleep', note: 'the dial reads "Sleep" and is read only; presets, warm mist and display lock', render: S({ H: { mode: 'Sleep', mist: 4, currentMist: 3 } }) },
       'controls-off': { title: 'Controls, off', note: 'the dial reads "Off"; Turn On; no timer or display sections', render: S({ H: { power: false, humidifying: false } }) },
+      'controls-off-with-fault': { title: 'Controls, off with a fault', note: 'Off precedes fault copy in the root navigation subtitle; controls remain unavailable', render: S({ H: { power: false, fault: 'tank', humidifying: false } }) },
       'target-high': { title: 'Target above 60%', note: 'an inline warning replaces the comfort-range hint', render: S({ H: { target: 70 } }) },
-      'fault-tank': { title: 'Tank removed', note: 'controls disabled, inline alert, Turn Off stays available while on', render: S({ H: { fault: 'tank', humidifying: false } }) },
-      'fault-water': { title: 'Water low', render: S({ H: { fault: 'water', humidifying: false } }) },
+      'mist-pending': { title: 'Mist edit awaiting confirmation', note: 'the passive marker shows the requested level 6 while the live caption still reads Level 5; neither dial is adjustable', render: S({ H: { mist: 6, pendingDial: 'mist' } }) },
+      'target-pending': { title: 'Target edit awaiting confirmation', note: 'the passive marker shows the requested 55%; the current reading does not change', render: S({ H: { target: 55, pendingDial: 'target' } }) },
+      'fault-tank': { title: 'Tank removed', note: 'One warning in the shared Hero, ahead of low water; Turn Off stays available while on.', render: S({ H: { fault: 'tank', humidifying: false } }) },
+      'fault-water': { title: 'Water low', note: 'The same Hero warning remains on all root tabs; Target guidance stays with the dial.', render: S({ H: { fault: 'water', humidifying: false } }) },
       'error': { title: 'Unavailable', note: 'power unavailable: everything is disabled and the subtitle reads Unavailable', render: S({ H: { unavailable: true, power: false, humidifying: false, humidity: '--' } }) },
       'offline': { title: 'Over an offline room page', note: 'no offline UI of its own: the last known values stay; the page behind carries the offline chip', render: S({ connection: 'offline' }) },
       'loading': { title: 'Schedules tab loading', note: 'the only loading state: the activities list shows an arc and "Loading scheduled activities…" until schedule/list returns', render: S({ tab: 'schedules', sch: { loading: true, rules: [], enabled: true, sub: 'Loading…' } }) },
@@ -59,7 +62,7 @@
       'info-fault': { title: 'Info, tank removed', render: S({ tab: 'info', H: { fault: 'tank', humidifying: false } }) },
       'large': { title: 'Large detent (shipped, full height)', render: S({ detent: 'large' }) },
       'closed': { title: 'Before presenting / after dismissing', render: function (c) { return dv.presenter('humidifier', c, 'live'); } },
-      'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, note: 'segmented controls become menus, the section bar a menu button, pills one column', render: S({}) },
+      'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, note: 'segmented controls become menus that grow to show the full selected mode; the section bar becomes a menu button and pills use one column', render: S({}) },
       'ax5-info': { title: 'AX5, Info', override: { ts: 'ax5' }, render: S({ tab: 'info' }) },
     },
 
@@ -87,7 +90,7 @@
           var next = ctx.canSplit ? dv.humSchedules({}) : dv.humSchedules({});
           return Mock.sleep(600).then(function () { target.replaceWith(next); return Mock.sleep(1200); });
         } },
-      { from: 'Activity row', to: 'Add / edit activity', kind: 'push', state: 'schedules', note: 'A row or Add Scheduled Activity pushes the editor onto the sheet\'s navigation stack (see humidifier-activity-editor). The system push; Back returns.',
+      { from: 'Activity row', to: 'Add / edit activity', kind: 'push', state: 'schedules', note: 'A row or Add Scheduled Activity pushes the editor onto the sheet\'s navigation stack (see humidifier-activity-editor). The root-only live subtitle is absent on the pushed page; Back returns to the same root and its current status. The system push has no remount.',
         play: function (stage) {
           var sh = stage.querySelector('.ui-sheet'); var body = sh && sh.querySelector('.ui-modal'); if (!body) return Promise.resolve();
           var host = body.parentNode, ctx = Mock.current;
@@ -98,13 +101,14 @@
     ],
 
     a11y: [
-      { rule: 'Reading order', note: 'Title "Bedroom 1 Humidifier" with its state as subtitle; the mist dial; Turn On / Turn Off; the hint and any fault alert; the two readings; then the selected section (Controls: Mode, Mist Output, Target Humidity, Warm Mist, Device Timer, Display); the section bar ("Humidifier sections": Controls, Schedules, Info) last before Close.' },
+      { rule: 'Reading order', note: 'Title "Bedroom 1 Humidifier" with its live state once as the root system subtitle; the pushed editor has the title alone. Then the mist dial; one Turn On / Turn Off capsule; the hint and any fault alert; the two readings; and the selected section. The standard-type Target Humidity heading is visual context only, so the dial remains the spoken target readout and handle; the heading disappears at AX sizes.' },
       { rule: 'Dial', note: 'One adjustable element for the handle ("Mist level", value "5", identifier humidifier.mistDial); the readout is a separate element: "Humidifier mist level 5, output level 5"; in Sleep or with a fault the dial is not adjustable. The comfort (40 to 50%) and condensation (60 to 80%) bands are colour AND spoken: the target dial says "Target humidity 50 percent, 41% current", and above 60% an inline warning says it in words.' },
-      { rule: 'Controls', note: 'Mode, Mist Output and Warm Mist are segmented controls (menus at AX sizes); Device Timer is a Stepper (adjustable: "Turn Off In", value "1h") in 30 minute steps; Display is a switch with a label. Cancel Timer is a destructive button with the time left in its label.' },
+      { rule: 'Pending feedback', note: 'The edited dial shows the requested numeral and a passive rim marker at the new position until Home Assistant confirms the value. The live caption stays live. There is no handle or adjustable action on either dial during the hold.' },
+      { rule: 'Controls', note: 'Mode, Mist Output and Warm Mist are segmented controls (menus at AX sizes). Device Timer has separate 44 × 44 pt buttons named "Turn Off In, Decrement" and "Turn Off In, Increment", both with the current value; the label and value wrap above them at AX sizes. Each action moves 30 minutes. Display is a switch with a label. Cancel Timer is a destructive button with the time left in its label.' },
       { rule: 'Schedules', note: 'The scheduling switch reads "Scheduling On, 2 activities configured" and is disabled with a reason while vacation mode is on or there is nothing to schedule. Each activity row is one element ("Night, Sun, Mon, Tue, Wed, Thu, 10:00 PM to 7:00 AM, Sleep"); the running one adds "Active now" in words as well as the blue outline. A non-administrator hears that only administrators can edit.' },
       { rule: 'Info pills', note: 'Each pill is one element (label, value; identifier humidifier.info.<title>); the glyph tone is decorative because the value says it ("Tank Removed", "Water Low"). At AX sizes the glyph sits above the text and pills are one column.' },
       { rule: 'Targets', note: 'Dial handle hit area 64 pt; segments, the bordered power button, rows and pills are at least 44 pt tall.' },
-      { rule: 'Dynamic Type', note: 'At AX5 the section bar is a menu button, segmented controls are menus, the dial readout scales inside its ring (minimum scale 0.4) and the sheet scrolls; two columns never apply at AX sizes because they need a split-capable window.' },
+      { rule: 'Dynamic Type', note: 'The live target uses a 76 pt base on the 250 pt ring. At AX5 the complete numeral and percent fit in the ring; Target Humidity wraps below it above the current reading. The section bar and segmented controls become menus, and the sheet scrolls in one column.' },
     ],
 
     reviews: {
@@ -136,7 +140,12 @@
       'The two-column layout appears on iPad landscape and Duo unfolded landscape; the 640 pt width rule is on the sheet container, so portrait iPad (704 pt sheet but SplitPolicy portrait) stays one column.',
       'Promote to kit: dv.dial (single-value dial with bands), dv.statusPill, dv.stepper, dv.bordered (modals/room-devices/_devices-vacuums.js).',
     ],
-    changelog: [{ date: '2026-10-23', note: 'First pass built with the kit: three sections, dial states, faults, schedules states, two-column layout, AX5; light and dark.' }],
+    changelog: [
+      { date: '2026-11-22', note: 'The configured target heading and secondary Power capsule opt into one room-device presentation capability while retaining the canonical dial and typed commands.' },
+      { date: '2026-11-22', note: 'The Studio-authored root navigation subtitle now resolves the typed room-device stateText; Off precedes faults, and pushed levels keep the title alone.' },
+      { date: '2026-11-22', note: 'Configured mist and target atoms now share the canonical numeric dial face; presentation and policy are unchanged.' },
+      { date: '2026-10-23', note: 'First pass built with the kit: three sections, dial states, faults, schedules states, two-column layout, AX5; light and dark.' },
+    ],
   });
 })();
 </script></body></html>

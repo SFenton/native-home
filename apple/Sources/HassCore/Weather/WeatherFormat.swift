@@ -17,14 +17,14 @@ public enum WeatherFormat {
 
     /// `72°F`, or `--` when there is no value.
     public static func temperature(_ value: Double?, unit: String?) -> String {
-        guard let value else { return "--" }
-        return "\(integer(value))°\(unitWithoutDegree(unit, fallback: "F"))"
+        let text = degree(value)
+        return text == "--" ? text : text + unitWithoutDegree(unit, fallback: "F")
     }
 
     /// `72°`, or `--`.
     public static func degree(_ value: Double?) -> String {
-        guard let value else { return "--" }
-        return "\(integer(value))°"
+        guard let value, let rounded = Int(exactly: round(value)) else { return "--" }
+        return "\(rounded)°"
     }
 
     /// A number with up to `digits` fraction digits and `en-US` grouping; `nil` when not finite.
@@ -89,6 +89,14 @@ public enum WeatherFormat {
         if index == 0 { return "Now" }
         guard let datetime, let date = HassDates.iso8601(datetime) else { return "\(index)h" }
         return WeatherDates.hour(date, in: timeZone)
+    }
+
+    /// The time, reading and spoken name used by the Home forecast pager.
+    public static func summaryHour(_ forecast: WeatherForecast, index: Int, temperatureUnit: String?, timeZone: TimeZone = .current)
+        -> (time: String, degree: String, spoken: String) {
+        let time = hourLabel(forecast.datetime, index: index, timeZone: timeZone)
+        let spoken = "\(time) \(WeatherConditionInfo(forecast.condition).label) \(temperature(forecast.temperature, unit: temperatureUnit))"
+        return (time, degree(forecast.temperature), spoken)
     }
 
     /// `H:72°  L:55°` (`compactHighLowLabel`).

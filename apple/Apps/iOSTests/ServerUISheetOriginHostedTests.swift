@@ -1,5 +1,6 @@
 import HassDesign
 @testable import HassCore
+import Observation
 import UIKit
 import XCTest
 @testable import HassUI
@@ -11,7 +12,7 @@ import XCTest
 /// Run unchanged on iPhone, iPhone Duo and iPad.
 @MainActor
 final class ServerUISheetOriginHostedTests: XCTestCase {
-    /// What the renderer reported through `onError` since ``formHost(homed:homedOn:formOnPage:)`` built it.
+    /// What the renderer reported through `onError` since the fixture built it.
     private var reported: [UKServerUIRendererError] = []
     /// The speed of the hosted window's layer tree (1 is real time): below 1 every animation, including an alert's presentation and dismissal, takes proportionally longer.
     private var animationSpeed: Float = 1
@@ -69,7 +70,10 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
     }
 
     private func publication(adaptive: Bool = false, homed: [String: String] = [:], hideBeta: Bool = false) throws -> ServerUICompositionPublication {
-        let json = try fixture(adaptive: adaptive, homed: homed, hideBeta: hideBeta)
+        try publication(try fixture(adaptive: adaptive, homed: homed, hideBeta: hideBeta))
+    }
+
+    private func publication(_ json: JSONValue) throws -> ServerUICompositionPublication {
         do { return try ServerUIGlobalChrome.$understood.withValue(true) { try ServerUIRendererFixture.publication(json) } }
         catch let error as ServerUICompositionError where error.code == .capabilityManifestMismatch {
             // Replacing the corpus' Alerts button with the header drops the only badge, and with it the badges and operands capabilities.
@@ -79,11 +83,29 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         }
     }
 
+    private func withSheetSubtitle(_ subtitle: JSONValue, in original: JSONValue? = nil) throws -> JSONValue {
+        var json: JSONValue
+        if let original { json = original } else { json = try fixture() }
+        json = try ServerUIRendererFixture.changing(json, path: "/document/modals/0/presentation/subtitle", to: subtitle)
+        var capabilities = Set(try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string))
+        capabilities.insert("sh.sheet-subtitle@1")
+        if subtitle["type"]?.string == "expr" || subtitle["fallback"] != nil { capabilities.insert("sh.rules@1") }
+        if subtitle["whenUnavailable"] != nil { capabilities.insert("sh.text-keep@1") }
+        return try ServerUIRendererFixture.changing(json, path: "/capabilities",
+                                                   to: .array(capabilities.sorted().map(JSONValue.string)))
+    }
+
     private func host(adaptive: Bool = false, homed: [String: String] = [:], hideBeta: Bool = false) throws -> (UKServerUIRenderer, UIWindow) {
+        try mount(publication(adaptive: adaptive, homed: homed, hideBeta: hideBeta),
+                  context: UKContext(store: EntityStore()), adaptive: adaptive)
+    }
+
+    private func mount(_ publication: ServerUICompositionPublication, context: UKContext,
+                       adaptive: Bool = false) throws -> (UKServerUIRenderer, UIWindow) {
         let source = UKServerUIShellHeaderSource(state: {
             .init(profileName: "Example Person", attentionCount: 0, isOffline: false, reconnectingPresent: false, reconnectingLit: false)
         })
-        let renderer = try UKServerUIRenderer(publication: publication(adaptive: adaptive, homed: homed, hideBeta: hideBeta), context: UKContext(store: EntityStore()),
+        let renderer = try UKServerUIRenderer(publication: publication, context: context,
             backdrop: ServerUIRendererFixture.backdrop(), shellHeader: source)
         let window = HostedPage.show(renderer, size: adaptive ? HostedPage.splitSize : nil)
         if adaptive { renderer.setOverrideTraitCollection(UITraitCollection(horizontalSizeClass: .regular), forChild: renderer.tabController) }
@@ -135,6 +157,102 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
     }
 
     // MARK: Depth 0
+
+    func testRootAuthoredSubtitleReconcilesInPlaceAndNeverInheritsOnPush() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("System navigation subtitles require iOS 26") }
+        let read = try JSONDecoder().decode(JSONValue.self, from: Data("""
+            {"type":"read","from":{"type":"source","sourceId":"source-entity","path":["state"]},
+             "as":"string","missing":"unavailable","fallback":"Unavailable","whenUnavailable":"keep"}
+            """.utf8))
+        let withoutSubtitle = try fixture()
+        let original = try withSheetSubtitle(read, in: withoutSubtitle)
+        let store = EntityStore()
+        var context = UKContext(store: store)
+        context.valuesPending = true
+        let (host, _) = try mount(publication(original), context: context)
+        let opener = try ServerUIRendererFixture.root(host)
+        let sheet = try openSheet(host, from: opener)
+        let modal = try XCTUnwrap(host.modal)
+        XCTAssertTrue(spin({ modal.viewIfLoaded?.window != nil && modal.transitionCoordinator == nil }))
+        XCTAssertEqual(sheet.navigationItem.title, sheet.definition.title)
+        XCTAssertNil(sheet.navigationItem.titleView)
+        let bodyTitleCopies = HostedPage.descendants(of: sheet.view).compactMap { ($0 as? UILabel)?.text }
+            .filter { $0 == sheet.definition.title }
+        XCTAssertTrue(bodyTitleCopies.isEmpty, "The body does not repeat the navigation title")
+        XCTAssertNil(sheet.navigationItem.subtitle)
+
+        store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "on")])
+        XCTAssertTrue(spin({ sheet.navigationItem.subtitle == "on" }))
+        store.apply([EntityState(entityId: "switch.demo_lamp", state: "unavailable")])
+        HostedPage.wait(0.1)
+        XCTAssertEqual(sheet.navigationItem.subtitle, "on", "A keep slot retains its own last answer while unavailable")
+        store.reset()
+        HostedPage.wait(0.1)
+        XCTAssertEqual(sheet.navigationItem.subtitle, "on", "The same binding holds its answer through loading")
+        store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "on")])
+
+        let replacedRead = try JSONDecoder().decode(JSONValue.self, from: Data("""
+            {"type":"read","from":{"type":"source","sourceId":"source-power","path":["stateText"]},
+             "as":"string","missing":"unavailable","fallback":"Unavailable"}
+            """.utf8))
+        try host.perform(push("level-one"), from: sheet)
+        XCTAssertTrue(spin({ modal.viewControllers.count == 2 && modal.transitionCoordinator == nil }))
+        let level = try XCTUnwrap(modal.topViewController as? UKServerUIPage)
+        XCTAssertNil(level.navigationItem.subtitle)
+        store.apply([EntityState(entityId: "switch.demo_lamp", state: "off")])
+        HostedPage.wait(0.1)
+        XCTAssertEqual(sheet.navigationItem.subtitle, "on", "The offscreen root does no subtitle work")
+        XCTAssertNil(level.navigationItem.subtitle)
+        try host.perform(.back, from: level)
+        XCTAssertTrue(spin({ modal.topViewController === sheet && modal.transitionCoordinator == nil }))
+        XCTAssertEqual(sheet.navigationItem.subtitle, "off")
+
+        let replacement = try publication(withSheetSubtitle(replacedRead, in: withoutSubtitle))
+        XCTAssertThrowsError(try host.validateUpdate(replacement)) {
+            XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .interactionBlocked,
+                           "The mounted sheet still protects the publication")
+        }
+        // Exercise the page's reconciliation without bypassing the renderer's publication guard.
+        let definition = try XCTUnwrap(replacement.document.modals.first)
+        store.reset()
+        sheet.update(definition.surface, inheritedGroups: [], close: definition.presentation.close,
+                     authoredSheetSubtitle: definition.presentation.subtitle)
+        XCTAssertNil(sheet.navigationItem.subtitle, "A new binding cannot inherit the previous binding's loading text")
+        store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "on")])
+        XCTAssertTrue(spin({ sheet.navigationItem.subtitle == "On" }))
+        sheet.update(definition.surface, inheritedGroups: [], close: definition.presentation.close, authoredSheetSubtitle: nil)
+        XCTAssertNil(sheet.navigationItem.subtitle)
+
+        try host.perform(.dismiss(scope: .currentModal), from: sheet)
+        XCTAssertTrue(settledOnPage(host, opener.surfaceID))
+        try host.apply(publication: replacement, backdrop: ServerUIRendererFixture.backdrop())
+        let reopened = try openSheet(host, from: opener)
+        XCTAssertFalse(reopened === sheet)
+        XCTAssertTrue(spin({ reopened.navigationItem.subtitle == "On" }))
+    }
+
+    func testNavigationSubtitlePrecedenceIncludesExplicitClears() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("System navigation subtitles require iOS 26") }
+        let json = try withSheetSubtitle(.object([
+            "type": .string("literal"), "value": .string("Authored"),
+        ]))
+        let (host, _) = try mount(publication(json), context: UKContext(store: EntityStore()))
+        let sheet = try openSheet(host, from: ServerUIRendererFixture.root(host))
+        XCTAssertEqual(sheet.navigationItem.subtitle, "Authored")
+
+        sheet.setNavigationSubtitleOverride("Coverage", for: .recordCoverage)
+        XCTAssertEqual(sheet.navigationItem.subtitle, "Coverage")
+        sheet.setNavigationSubtitleOverride("Progress", for: .form)
+        XCTAssertEqual(sheet.navigationItem.subtitle, "Progress")
+        sheet.setNavigationSubtitleOverride(nil, for: .form)
+        XCTAssertNil(sheet.navigationItem.subtitle, "An explicit form clear wins over record and authored text")
+        sheet.removeNavigationSubtitleOverride(for: .form)
+        XCTAssertEqual(sheet.navigationItem.subtitle, "Coverage")
+        sheet.setNavigationSubtitleOverride(nil, for: .recordCoverage)
+        XCTAssertNil(sheet.navigationItem.subtitle, "An explicit record clear wins over the root")
+        sheet.removeNavigationSubtitleOverride(for: .recordCoverage)
+        XCTAssertEqual(sheet.navigationItem.subtitle, "Authored")
+    }
 
     func testAPageLinkAtTheSheetRootClosesTheSheetAndLandsWithTheGlobalChrome() throws {
         let (host, _) = try host()
@@ -240,26 +358,37 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
     /// A host with an editable form and the palette tile; `homed` homes `page-echo` on `tab-beta`.
     ///
     /// The form sits in the sheet, or with `formOnPage` on the first tab's root page (the tab a link leaves), leaving the sheet the tile alone.
-    private func formHost(homed: Bool = false, homedOn: String = "tab-beta", formOnPage: Bool = false) throws -> (UKServerUIRenderer, ServerUIValueForm) {
+    private func formFixture(homed: Bool, homedOn: String, formOnPage: Bool, hasPresentation: Bool, sheetActions: Bool = false) throws -> JSONValue {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let fragment = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ServerUIRecordsFixture.json")))
         let components = try XCTUnwrap(fragment["components"]?.array).filter { $0["type"]?.string != "recipe-part" }
         var json = try ServerUIRendererFixture.json()
         let tile = try XCTUnwrap(json["document"]?["modals"]?.array?.first?["components"]?.array?.first { $0["id"]?.string == "node-palette-local" })
-        let form = try XCTUnwrap(components.first { $0["type"]?.string == "form" })
-        let pageComponents = formOnPage ? components : components.filter { $0["type"]?.string != "form" }
+        var form = try XCTUnwrap(components.first { $0["type"]?.string == "form" })
+        if hasPresentation {
+            let presentation = formOnPage ? ["subtitle": JSONValue.string("Details")] : [
+                "initialFocus": .string("name"), "sectionHeader": .string("Item"), "sectionFooter": .string("Added to the list."),
+                "subtitle": .string("Details"), "submitOnReturn": .bool(true),
+            ]
+            form = try ServerUIRendererFixture.changing(form, path: "/props/presentation", to: .object(presentation))
+            if !formOnPage {
+                form = try ServerUIRendererFixture.changing(form, path: "/success", to: .object(["type": .string("dismiss"), "scope": .string("current-modal")]))
+            }
+        }
+        let pageComponents = components.flatMap { $0["type"]?.string == "form" ? (formOnPage ? [form] : []) : [$0] }
         json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: .array(pageComponents))
         json = try ServerUIRendererFixture.changing(json, path: "/document/navigation/chrome/groups/1/items/0/priority", to: .string("normal"))
-        json = try ServerUIRendererFixture.changing(json, path: "/document/modals/0/components", to: .array(formOnPage ? [tile] : [form, tile]))
+        var modalComponents = formOnPage ? [tile] : [form, tile]
+        if sheetActions {
+            let actions = try XCTUnwrap(components.first { $0["id"]?.string == "record-actions" })
+            modalComponents.append(try ServerUIRendererFixture.changing(actions, path: "/id", to: .string("sheet-actions")))
+        }
+        json = try ServerUIRendererFixture.changing(json, path: "/document/modals/0/components", to: .array(modalComponents))
         json = try ServerUIRendererFixture.changing(json, path: "/document/levels", to: .array([]))
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(
             (ServerUICompositionPublication.firstSliceCapabilities.filter { $0 != "sh.grid@1" }
-                + ["sh.collection@1", "sh.form@1", "sh.pinned-actions@1", ServerUIGlobalChrome.sheetLevels]).sorted().map(JSONValue.string)))
-        let draft = try ServerUIValueForm(identity: .init(ownerId: "demo", recordId: "item"),
-            fields: [.text("name", "Name", "Original", required: true), .toggle("enabled", "Enabled", false)]) { _ in }
-        let records = UKServerUIRecords(collections: ["demo-items": ServerUIShellRendererTests.ShellRecordSource()], forms: [
-            "demo-edit": .init(fields: ["name": .text, "enabled": .toggle], selectionOnly: false, open: { draft }),
-        ])
+                + ["sh.collection@1", "sh.form@1", "sh.pinned-actions@1", ServerUIGlobalChrome.sheetLevels]
+                + (hasPresentation ? ["sh.form-presentation@1"] : [])).sorted().map(JSONValue.string)))
         if homed {
             json = try ServerUIRendererFixture.changing(json, path: "/document/extensions", to: .object([
                 "type": .string("native-extensions@1"), "watch": .string("stub@1"), "cameras": .array([]),
@@ -268,7 +397,20 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
             let kept = try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string) + ["sh.native-extensions@1"]
             json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(Set(kept).sorted().map(JSONValue.string)))
         }
-        let document = json
+        return json
+    }
+
+    private func formHost(homed: Bool = false, homedOn: String = "tab-beta", formOnPage: Bool = false,
+                          hasPresentation: Bool = false, sheetActions: Bool = false,
+                          open: @escaping @MainActor (ServerUIValueForm) async throws -> any ServerUIFormSession = { $0 },
+                          save: @escaping @MainActor ([String: ServerUIValueForm.Value]) async throws -> Void = { _ in }) throws -> (UKServerUIRenderer, ServerUIValueForm) {
+        let document = try formFixture(homed: homed, homedOn: homedOn, formOnPage: formOnPage,
+                                       hasPresentation: hasPresentation, sheetActions: sheetActions)
+        let draft = try ServerUIValueForm(identity: .init(ownerId: "demo", recordId: "item"),
+            fields: [.text("name", "Name", hasPresentation ? "" : "Original", required: true), .toggle("enabled", "Enabled", false)], submit: save)
+        let records = UKServerUIRecords(collections: ["demo-items": ServerUIShellRendererTests.ShellRecordSource()], forms: [
+            "demo-edit": .init(fields: ["name": .text, "enabled": .toggle], selectionOnly: false, open: { try await open(draft) }),
+        ])
         let publication = try ServerUIGlobalChrome.$understood.withValue(true) { try ServerUIRendererFixture.publication(document) }
         let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()),
             backdrop: ServerUIRendererFixture.backdrop(), records: records)
@@ -277,6 +419,137 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         window.layer.speed = animationSpeed
         HostedPage.wait(0.1)
         return (host, draft)
+    }
+
+    func testOnlyThePresentingFloatingBarStopsFollowingTheSheetKeyboard() throws {
+        let (host, _) = try formHost(hasPresentation: true, sheetActions: true)
+        let root = try ServerUIRendererFixture.root(host)
+        let bar = try XCTUnwrap(root.nodes["record-actions"]?.view)
+        func followsKeyboard(_ bar: UIView, in page: UKServerUIPage) -> Bool {
+            page.view.constraints.contains {
+                $0.isActive && $0.firstItem === bar && $0.secondItem === page.view.keyboardLayoutGuide
+            }
+        }
+        XCTAssertTrue(followsKeyboard(bar, in: root))
+        let sheet = try openSheet(host, from: root)
+        let sheetBar = try XCTUnwrap(sheet.nodes["sheet-actions"]?.view)
+        let form = try XCTUnwrap(sheet.formView)
+        XCTAssertTrue(spin({
+            HostedPage.descendants(of: form).contains { ($0 as? UITextField)?.isFirstResponder == true }
+        }))
+        XCTAssertFalse(followsKeyboard(bar, in: root), "The presenting bar stays at its resting edge")
+        XCTAssertTrue(followsKeyboard(sheetBar, in: sheet), "The sheet keeps its own keyboard avoidance")
+        XCTAssertTrue(bar.superview === root.view)
+
+        host.activate(.dismiss(scope: .currentModal), from: sheet)
+        XCTAssertTrue(spin({ host.modal == nil && followsKeyboard(bar, in: root) }))
+        XCTAssertTrue(bar === root.nodes["record-actions"]?.view, "Dismissal restores the same bar in place")
+    }
+
+    func testAuthoredFormFocusesOnceAndReturnUsesTheGuardedSave() throws {
+        var saved: [String] = []
+        let (host, draft) = try formHost(hasPresentation: true, save: { saved.append(try $0.formString("name")) })
+        let sheet = try openSheet(host, from: ServerUIRendererFixture.root(host))
+        let form = try XCTUnwrap(sheet.formView)
+        func textField() -> UITextField? {
+            HostedPage.descendants(of: form).compactMap { $0 as? UITextField }.first
+        }
+        XCTAssertTrue(spin({ textField()?.isFirstResponder == true }))
+        let field = try XCTUnwrap(textField())
+        XCTAssertEqual(field.accessibilityLabel, "Name")
+        XCTAssertEqual(field.returnKeyType, .done)
+        if #available(iOS 26, *) { XCTAssertEqual(sheet.navigationItem.subtitle, "Details") }
+        let formController = try XCTUnwrap(sheet.children.compactMap { $0 as? UKFormViewController }.first)
+        XCTAssertEqual(formController.view.backgroundColor, .clear, "The form must not put a second ground over the sheet")
+        let labels = HostedPage.descendants(of: form).compactMap { ($0 as? UILabel)?.text }
+        XCTAssertTrue(labels.contains { $0.localizedCaseInsensitiveCompare("Item") == .orderedSame })
+        XCTAssertTrue(labels.contains("Added to the list."))
+        XCTAssertEqual(field.delegate?.textFieldShouldReturn?(field), false)
+        XCTAssertTrue(field.isFirstResponder, "Blank Return leaves the field focused")
+        XCTAssertTrue(saved.isEmpty)
+
+        XCTAssertTrue(field.resignFirstResponder())
+        try draft.set(.string("Example"), group: "item", field: "name")
+        XCTAssertTrue(spin({ field.text == "Example" }))
+        XCTAssertFalse(field.isFirstResponder, "A draft refresh does not refocus")
+        XCTAssertTrue(textField() === field)
+        XCTAssertEqual(field.delegate?.textFieldShouldReturn?(field), false)
+        XCTAssertEqual(field.delegate?.textFieldShouldReturn?(field), false)
+        XCTAssertTrue(spin({ host.modal == nil && host.navigation.snapshot.presentations.isEmpty }))
+        XCTAssertEqual(saved, ["Example"])
+    }
+
+    @MainActor @Observable
+    fileprivate final class BusyForm: ServerUIFormSession {
+        let draft: ServerUIValueForm
+        var isBusy = true
+        var identity: ServerUIDraft.Identity { draft.identity }
+        var groups: [ServerUIFormGroup] { draft.groups }
+        var hasChanges: Bool { draft.hasChanges }
+        var canSave: Bool { !isBusy && draft.canSave }
+        var error: String? { draft.error }
+
+        init(_ draft: ServerUIValueForm) { self.draft = draft }
+        func set(_ value: ServerUIValueForm.Value, group: String, field: String) throws { try draft.set(value, group: group, field: field) }
+        func save() async throws { try await draft.save() }
+        func reset() throws { try draft.reset() }
+        func discard() throws { try draft.discard() }
+    }
+
+    private func showBusyForm() throws -> (host: UKServerUIRenderer, sheet: UKServerUIPage, field: UITextField, provider: BusyForm) {
+        let (host, _) = try formHost(hasPresentation: true, open: { BusyForm($0) })
+        let sheet = try openSheet(host, from: ServerUIRendererFixture.root(host))
+        let form = try XCTUnwrap(sheet.formView)
+        func textField() -> UITextField? {
+            HostedPage.descendants(of: form).compactMap { $0 as? UITextField }.first
+        }
+        XCTAssertTrue(spin({ sheet.formAppearanceIsSettled && textField()?.window != nil && textField()?.isEnabled == false }))
+        let provider = try XCTUnwrap(form.session as? BusyForm)
+        let field = try XCTUnwrap(textField())
+        XCTAssertFalse(field.isFirstResponder)
+        HostedPage.wait(0.1)
+        return (host, sheet, field, provider)
+    }
+
+    func testAuthoredFormWaitsForItsInitiallyBusyField() throws {
+        let shown = try showBusyForm()
+        shown.provider.isBusy = false
+        XCTAssertTrue(spin({ shown.field.isEnabled && shown.field.isFirstResponder }), "The provider becoming ready must not miss initial focus")
+    }
+
+    func testReadyAuthoredFieldDoesNotTakeFocusFromAnotherField() throws {
+        let shown = try showBusyForm()
+        let otherField = UITextField(frame: CGRect(x: 20, y: 240, width: 200, height: 44))
+        shown.sheet.view.addSubview(otherField)
+        defer { otherField.removeFromSuperview() }
+        XCTAssertTrue(otherField.becomeFirstResponder())
+
+        shown.provider.isBusy = false
+        XCTAssertTrue(spin({ shown.field.isEnabled }))
+        HostedPage.wait(0.1)
+        XCTAssertTrue(otherField.isFirstResponder)
+        XCTAssertFalse(shown.field.isFirstResponder)
+    }
+
+    func testPublicationClearsAnAuthoredSubtitleWhenTheUnavailableFormIsRemoved() throws {
+        guard #available(iOS 26, *) else { throw XCTSkip("System navigation subtitles require iOS 26") }
+        let (host, _) = try formHost(formOnPage: true, hasPresentation: true, open: { _ in throw ServerUIRecordFailure.invalidField })
+        let page = try ServerUIRendererFixture.root(host)
+        XCTAssertTrue(spin({ page.formView?.opening == false && !reported.isEmpty }))
+        XCTAssertNil(page.formView?.session)
+        XCTAssertEqual(page.navigationItem.subtitle, "Details")
+        var json = try formFixture(homed: false, homedOn: "tab-beta", formOnPage: true, hasPresentation: true)
+        let components = try XCTUnwrap(json["document"]?["pages"]?.array?.first?["components"]?.array)
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: .array(components.filter { $0["type"]?.string != "form" }))
+        let capabilities = try XCTUnwrap(json["capabilities"]?.array)
+        json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(capabilities.filter {
+            $0.string != "sh.form@1" && $0.string != "sh.form-presentation@1"
+        }))
+        let replacement = try ServerUIGlobalChrome.$understood.withValue(true) { try ServerUIRendererFixture.publication(json) }
+        try host.apply(publication: replacement, backdrop: ServerUIRendererFixture.backdrop())
+        XCTAssertTrue(try ServerUIRendererFixture.root(host) === page)
+        XCTAssertNil(page.formView)
+        XCTAssertNil(page.navigationItem.subtitle)
     }
 
     /// What blocks an intent right now, for an assertion message: the presented controllers, the pending alert, the forms the link leaves, the
