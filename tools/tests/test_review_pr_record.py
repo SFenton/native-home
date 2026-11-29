@@ -39,16 +39,15 @@ class ProtectedRecordTests(unittest.TestCase):
     def pr(**changes):
         data = {
             "number": 17,
-            "state": "OPEN",
-            "isCrossRepository": False,
-            "baseRefName": "main",
-            "baseRefOid": BASE,
-            "baseRepository": {"nameWithOwner": "SFenton/native-home"},
-            "headRefName": "agents/native-review",
-            "headRefOid": HEAD,
-            "headRepository": {"nameWithOwner": "SFenton/native-home"},
+            "state": "open",
+            "base": {"ref": "main", "sha": BASE, "repo": {"full_name": "SFenton/native-home"}},
+            "head": {"ref": "agents/native-review", "sha": HEAD, "repo": {"full_name": "SFenton/native-home"}},
         }
-        data.update(changes)
+        for key, value in changes.items():
+            if key in ("base", "head") and isinstance(value, dict):
+                data[key].update(value)
+            else:
+                data[key] = value
         return data
 
     def write_verdict(self, **changes):
@@ -66,7 +65,7 @@ class ProtectedRecordTests(unittest.TestCase):
         answers = {
             "check-ref-format --branch agents/native-review": "",
             "rev-parse --show-toplevel": str(self.root),
-            "rev-parse --abbrev-ref HEAD": "main",
+            "rev-parse --abbrev-ref HEAD": "HEAD",
             "rev-parse HEAD": BASE,
             "rev-parse --verify refs/remotes/origin/main^{commit}": BASE,
             "remote get-url origin": "https://github.com/SFenton/native-home.git",
@@ -131,7 +130,7 @@ class ProtectedRecordTests(unittest.TestCase):
         self.assert_no_records()
 
     def test_github_head_movement_refuses_even_when_verdict_names_cli_sha(self):
-        code, err, _out, post = self.run_record(metadata=self.pr(headRefOid="d" * 40))
+        code, err, _out, post = self.run_record(metadata=self.pr(head={"sha": "d" * 40}))
         self.assertEqual(code, 2)
         self.assertIn("moved", err)
         self.assert_no_records()
@@ -183,21 +182,21 @@ class ProtectedRecordTests(unittest.TestCase):
 
     def test_fork_other_base_and_unsafe_branch_are_refused(self):
         cases = (
-            ("fork", self.pr(isCrossRepository=True)),
-            ("base repo", self.pr(baseRepository={"nameWithOwner": "SFenton/other"})),
-            ("head repo", self.pr(headRepository={"nameWithOwner": "someone/native-home"})),
-            ("base branch", self.pr(baseRefName="release")),
+            ("missing head", self.pr(head={"repo": None})),
+            ("base repo", self.pr(base={"repo": {"full_name": "SFenton/other"}})),
+            ("fork", self.pr(head={"repo": {"full_name": "someone/native-home"}})),
+            ("base branch", self.pr(base={"ref": "release"})),
         )
         for label, metadata in cases:
             with self.subTest(label=label):
                 code, _err, _out, _post = self.run_record(metadata=metadata)
                 self.assertEqual(code, 2)
                 self.assert_no_records()
-        self.metadata = self.pr(headRefName="agents__native-review")
+        self.metadata = self.pr(head={"ref": "agents__native-review"})
         code, _err, _out, _post = self.run_record()
         self.assertEqual(code, 2)
         self.assert_no_records()
-        self.metadata = self.pr(headRefName="unsafe..branch")
+        self.metadata = self.pr(head={"ref": "unsafe..branch"})
         code, _err, _out, _post = self.run_record(
             git=lambda *args: (_ for _ in ()).throw(subprocess.CalledProcessError(1, ["git", *args]))
             if args[:2] == ("check-ref-format", "--branch") else self.fake_git(*args)
@@ -309,6 +308,29 @@ class ProtectedRecordTests(unittest.TestCase):
                    f"{self.verdict.read_text()}\nVERDICT")
         self.assertTrue(review_guard.plain_record(command))
 
+    def test_native_hook_and_recorder_agree_without_touching_live_store_or_github(self):
+        """Fails if: the real hook seals a different payload from what the detached-base recorder verifies."""
+        text = self.verdict.read_text()
+        command = f"python3 tools/review/record.py --pr 17 --reviewed-head {HEAD} <<'END'\n{text}\nEND"
+        event = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command},
+                 "cwd": str(self.root.resolve()), "agent_id": "child", "parent_agent_id": "parent",
+                 "agent_type": "reviewer", "session_id": "child-session"}
+        mailbox = self.root.parent / "test-stamp"
+        read_identity = record.reviewer_identity
+        with mock.patch.dict("os.environ", {"COPILOT_CLI": "1"}, clear=True), \
+                mock.patch.object(review_guard, "IDENT_PATH", mailbox), \
+                mock.patch.object(record, "reviewer_identity", side_effect=lambda **kw: read_identity(mailbox, **kw)), \
+                mock.patch.object(record, "authoritative_pr", return_value=self.metadata), \
+                mock.patch.object(record, "git", side_effect=self.fake_git), \
+                mock.patch.object(record, "SCRIPT_ROOT", self.root.resolve()), \
+                mock.patch.object(record.review_verdict, "reviews_dir", return_value=self.store), \
+                mock.patch.object(record, "post_check", side_effect=AssertionError("unexpected live check")):
+            self.assertIsNone(review_guard.reason(event))
+            with mock.patch.object(sys, "stdin", io.StringIO(text + "\n")), redirect_stdout(io.StringIO()):
+                self.assertEqual(record.main(["--pr", "17", "--reviewed-head", HEAD]), 0)
+            self.assertTrue(record.review_verdict.has_pass(HEAD, self.store))
+            self.assertFalse(record.review_verdict.has_pass(BASE, self.store))
+
     def test_round_cap_still_refuses_without_mutating_stores(self):
         (self.root / "build" / "review").mkdir(parents=True)
         previous = {"round": 2, "head": "a" * 40, "verdict": "changes"}
@@ -328,10 +350,7 @@ class AuthoritativeMetadataTests(unittest.TestCase):
         with mock.patch.object(record.subprocess, "run", return_value=process) as run:
             self.assertEqual(record.authoritative_pr("17"), response)
         command = run.call_args.args[0]
-        self.assertEqual(command[:6],
-                         ["gh", "pr", "view", "17", "--repo", "SFenton/native-home"])
-        self.assertIn("headRefOid", command[-1])
-        self.assertIn("baseRefOid", command[-1])
+        self.assertEqual(command, ["gh", "api", "--hostname", "github.com", "repos/SFenton/native-home/pulls/17"])
 
 
 class StampedIdentityTests(unittest.TestCase):

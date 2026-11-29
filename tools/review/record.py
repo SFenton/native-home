@@ -60,8 +60,6 @@ CHECK_NAME = "ai-review"
 CHECK_ROLE = "reviewer"
 SUMMARY_MAX = 60000
 PR_REPOSITORY = "SFenton/native-home"
-PR_FIELDS = ("number", "state", "isCrossRepository", "baseRefName", "baseRefOid", "baseRepository", "headRefName", "headRefOid",
-             "headRepository")
 SCRIPT_ROOT = Path(__file__).resolve().parents[2]
 FINDING_FIELDS = ("severity", "rule", "file", "detail", "fix")
 
@@ -237,26 +235,13 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def repository_slug(repository: Any) -> str:
-    """The ``nameWithOwner`` of a ``gh --json`` repository object."""
-    if not isinstance(repository, dict):
-        return ""
-    name_with_owner = repository.get("nameWithOwner")
-    if isinstance(name_with_owner, str) and name_with_owner.strip():
-        return name_with_owner
-    owner = repository.get("owner")
-    login = owner.get("login") if isinstance(owner, dict) else ""
-    name = repository.get("name")
-    return f"{login}/{name}" if login and isinstance(name, str) else ""
-
-
 def authoritative_pr(number: str) -> Dict[str, Any]:
     """Read one PR from the pinned repository, refusing a failed or non-object response."""
     try:
-        process = subprocess.run(["gh", "pr", "view", number, "--repo", PR_REPOSITORY, "--json", ",".join(PR_FIELDS)],
-                                 capture_output=True, text=True, check=True)
+        process = subprocess.run(["gh", "api", "--hostname", "github.com", f"repos/{PR_REPOSITORY}/pulls/{number}"],
+                                 capture_output=True, text=True, check=True, timeout=30)
         data = json.loads(process.stdout)
-    except (OSError, subprocess.CalledProcessError) as exc:
+    except (OSError, subprocess.SubprocessError) as exc:
         raise RecordRefused(f"cannot read authoritative {PR_REPOSITORY} PR {number}") from exc
     except ValueError as exc:
         raise RecordRefused(f"GitHub returned invalid PR metadata for {PR_REPOSITORY} PR {number}") from exc
@@ -274,19 +259,18 @@ def bind_pr(number: str, reviewed_head: str) -> tuple:
     metadata = authoritative_pr(number)
     if metadata.get("number") != int(number):
         raise RecordRefused(f"GitHub returned metadata for a different PR than {number}")
-    if metadata.get("state") != "OPEN":
+    if metadata.get("state") != "open":
         raise RecordRefused(f"PR {number} is not open")
-    if metadata.get("isCrossRepository") is not False:
-        raise RecordRefused(f"PR {number} must not come from a fork")
-    if repository_slug(metadata.get("baseRepository")).lower() != PR_REPOSITORY.lower():
-        raise RecordRefused(f"PR {number} is not based in {PR_REPOSITORY}")
-    if repository_slug(metadata.get("headRepository")).lower() != PR_REPOSITORY.lower():
-        raise RecordRefused(f"PR {number} head is not in {PR_REPOSITORY}")
-    if metadata.get("baseRefName") != "main":
+    for side in ("base", "head"):
+        ref = metadata.get(side)
+        repo = ref.get("repo") if isinstance(ref, dict) else None
+        if not isinstance(repo, dict) or str(repo.get("full_name") or "").lower() != PR_REPOSITORY.lower():
+            raise RecordRefused(f"PR {number} {side} is not in {PR_REPOSITORY}")
+    if metadata["base"].get("ref") != "main":
         raise RecordRefused(f"PR {number} base is not main")
-    branch = metadata.get("headRefName")
-    head = metadata.get("headRefOid")
-    base = metadata.get("baseRefOid")
+    branch = metadata["head"].get("ref")
+    head = metadata["head"].get("sha")
+    base = metadata["base"].get("sha")
     if not isinstance(branch, str) or not branch:
         raise RecordRefused(f"PR {number} has no head branch")
     if "__" in branch:
@@ -320,8 +304,8 @@ def trusted_base_checkout(base_head: str, reviewed_head: str) -> Path:
         raise RecordRefused("this recorder is not running from the trusted main checkout")
     if review_verdict.remote_kind(origin) != "native-home":
         raise RecordRefused("trusted base checkout origin is not SFenton/native-home")
-    if branch != "main":
-        raise RecordRefused(f"trusted base checkout must be on main, not {branch}")
+    if branch not in ("main", "HEAD"):
+        raise RecordRefused(f"trusted base checkout must be main or its detached commit, not {branch}")
     if dirty:
         raise RecordRefused("trusted base checkout is not clean")
     if local_head != base_head or origin_main != base_head:
@@ -338,10 +322,9 @@ def canonical_pr_verdict(data: Any, reviewed_head: str) -> Dict[str, Any]:
     if data.get("head") != reviewed_head:
         raise RecordRefused(f"verdict head must name the reviewed commit {reviewed_head}")
     raw_findings = data.get("findings")
-    if raw_findings is None:
-        raw_findings = []
-    findings = ([{key: finding[key] for key in FINDING_FIELDS if key in finding} if isinstance(finding, dict) else finding
-                 for finding in raw_findings] if isinstance(raw_findings, list) else raw_findings)
+    if not isinstance(raw_findings, list) or not all(isinstance(item, dict) for item in raw_findings):
+        raise RecordRefused("pinned verdict must list findings as an array of objects")
+    findings = [{key: finding[key] for key in FINDING_FIELDS if key in finding} for finding in raw_findings]
     return {"verdict": data.get("verdict"), "head": reviewed_head, "findings": findings}
 
 
