@@ -1,6 +1,7 @@
 #if os(iOS)
 import HassCore
 import HassDesign
+import HassTelemetry
 import UIKit
 
 // MARK: - Authored dial control
@@ -80,7 +81,9 @@ struct UKDialControlContent {
 /// The canonical UIKit control for a generic one- or two-stopper dial. It takes resolved values and sends one commit on release.
 @MainActor
 final class UKDialControlView: UIView, UKGridMeasuring {
+    /// Sends the editor's commit when a drag is released or a VoiceOver adjustment changes a stopper.
     var onCommit: (DialControlEditor.Commit) -> Void = { _ in }
+    /// Reports whether a pointer drag is holding the control in an editing state.
     var onEditingChanged: ((Bool) -> Void)?
     private(set) var editor = DialControlEditor()
     private(set) var source: DialControlMath.Input?
@@ -96,8 +99,11 @@ final class UKDialControlView: UIView, UKGridMeasuring {
     private var widthLimit: NSLayoutConstraint!
     private var lastEditing = false
     private var definitionKey: ([String], DialControlMath.Range)?
+    private var dragInterval: Telemetry.Interval?
 
+    /// Whether a handle currently owns an in-progress drag.
     var isEditing: Bool { editor.activeID != nil }
+    /// The source with any pending or active preview applied.
     var displayed: DialControlMath.Input? {
         guard let source else { return nil }
         return editor.displayed(source)
@@ -165,6 +171,14 @@ final class UKDialControlView: UIView, UKGridMeasuring {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window == nil, editor.activeID != nil else { return }
+        editor.cancelDrag()
+        refresh()
+        finishDrag(detail: "disappear")
+    }
+
     /// Replaces the authored values and lets the editor preserve a pending value while its source keeps the edit's base.
     /// A typed controller can take ownership of the submitted value and its rollback in the same render.
     func apply(_ content: UKDialControlContent, source: DialControlMath.Input,
@@ -211,6 +225,7 @@ final class UKDialControlView: UIView, UKGridMeasuring {
 
     private func clearEdits() {
         let active = editor.activeID
+        if active != nil { finishDrag(detail: "reset") }
         editor.reset()
         if let active { face.handleViews[active]?.cancelTracking() }
     }
@@ -267,6 +282,9 @@ final class UKDialControlView: UIView, UKGridMeasuring {
 
     private func drag(_ id: String, to point: CGPoint) {
         guard let source, let raw = rawValue(at: point) else { return }
+        if dragInterval == nil {
+            dragInterval = Telemetry.begin(Telemetry.Name.dialDrag, page: "Dial", id)
+        }
         let before = editor.displayed(source).stoppers.first(where: { $0.id == id })?.value
         _ = editor.drag(source, id: id, raw: raw)
         let after = editor.displayed(source).stoppers.first(where: { $0.id == id })?.value
@@ -281,14 +299,16 @@ final class UKDialControlView: UIView, UKGridMeasuring {
             return
         }
         let commit = editor.endDrag(source, id: id, raw: raw)
-        if let commit { onCommit(commit) }
         refresh()
+        finishDrag(detail: commit == nil ? "unchanged" : "commit")
+        if let commit { onCommit(commit) }
     }
 
     private func cancelDrag(_ id: String) {
         guard editor.activeID == id else { return }
         editor.cancelDrag()
         refresh()
+        finishDrag(detail: "cancelled")
     }
 
     private func adjust(_ id: String, increment: Bool) {
@@ -303,6 +323,12 @@ final class UKDialControlView: UIView, UKGridMeasuring {
         let commit = editor.tap(source, raw: raw)
         refresh()
         if let commit { onCommit(commit) }
+    }
+
+    private func finishDrag(detail: String) {
+        guard let dragInterval else { return }
+        _ = Telemetry.end(dragInterval, detail: detail)
+        self.dragInterval = nil
     }
 }
 

@@ -17,6 +17,7 @@
 - **HIG departure (recorded 2026-10-16):** HIG Loading says to show content as soon as possible, but the owner asked for the web's sequence on cold page loads, so `.page` holds the spinner for at least 1 s and fades it out over 500 ms even when the data is already there. HIG wins everywhere it can: a page whose data is already there starts open, results reloads use `.results` (no minimum), and the gate posts a VoiceOver `layoutChanged` when the hidden content appears.
 - **Readiness:** images and other children can report through `ReadinessTracker`, which waits at most 1.5 s. Cached, snapshot and `EntityStore` content is ready; an ordinary page gate created ready shows it immediately.
 - **Telemetry:** a cold load measures `ContentReady` by page; an immediate opening counts `gate.instant`.
+- **Tests:** `SheetContentGateTests` covers the grouped reveal's ready, loading and timeout paths; `PerformanceJourneyTests` verifies the cold-load and Performance-screen telemetry surfaces at the journey tier.
 - HIG: Loading; Progress indicators (indeterminate for unknown waits); Motion (Reduce Motion).
 
 - **Owned files** (also in `contracts/patterns.json`): `ReadinessTracker.swift`, `PendingValue.swift`.

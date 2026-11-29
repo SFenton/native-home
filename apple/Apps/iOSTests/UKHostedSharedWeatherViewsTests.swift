@@ -81,6 +81,54 @@ final class UKHostedSharedWeatherViewsTests: XCTestCase {
         XCTAssertTrue(falls.allSatisfy { $0.path != nil && $0.animation(forKey: "fall") == nil })
     }
 
+    func testRainPausesOnScrollAndOffscreenWithoutLayingOutPerFrame() throws {
+        let previousPause = UKDesign.animationsPaused
+        let previousReduce = UKMotion.reduceMotionOverride
+        UKDesign.animationsPaused = false
+        UKMotion.reduceMotionOverride = false
+        defer {
+            UKDesign.animationsPaused = previousPause
+            UKMotion.reduceMotionOverride = previousReduce
+        }
+
+        let atmosphere = UKWeatherAtmosphereView(scene: .rain)
+        let host = UIViewController()
+        host.view.addSubview(atmosphere)
+        atmosphere.frame = CGRect(x: 0, y: 0, width: 320, height: 640)
+        let window = HostedPage.show(host, size: CGSize(width: 320, height: 640))
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        let decoration = try XCTUnwrap(atmosphere.subviews.first)
+        let falls = decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+
+        XCTAssertEqual(falls.count, 5)
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") != nil })
+        let initialDraws = decoration.layer.sublayers?.count
+        atmosphere.setPageScrolling(true)
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") == nil }, "the scroll lifecycle pauses all compositor paths")
+        XCTAssertEqual(decoration.layer.sublayers?.count, initialDraws, "scrolling changes no layers")
+
+        atmosphere.setPageScrolling(false)
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") != nil }, "idle scroll resumes the same paths")
+        atmosphere.isHidden = true
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") == nil }, "an offscreen ground is still")
+    }
+
+    func testReduceMotionKeepsRainStatic() throws {
+        let previous = UKMotion.reduceMotionOverride
+        UKMotion.reduceMotionOverride = true
+        defer { UKMotion.reduceMotionOverride = previous }
+
+        let atmosphere = UKWeatherAtmosphereView(scene: .snow)
+        let window = hosted(atmosphere, size: CGSize(width: 320, height: 640))
+        defer { window.isHidden = true }
+        let decoration = try XCTUnwrap(atmosphere.subviews.first)
+        let falls = decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+
+        XCTAssertEqual(falls.count, 5)
+        XCTAssertTrue(falls.allSatisfy { $0.path != nil && $0.animation(forKey: "fall") == nil })
+    }
+
     private func luminance(in image: UIImage, at point: CGPoint) throws -> Double {
         let cgImage = try XCTUnwrap(image.cgImage)
         var pixel = [UInt8](repeating: 0, count: 4)

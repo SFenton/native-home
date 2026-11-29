@@ -70,6 +70,10 @@ public enum Telemetry {
         public static let houseConfigRead: StaticString = "HouseConfigRead"
         /// A label ticker running (``TickerLabel``), from a pass starting to it resting or pausing; the message names the cause.
         public static let tickerRun: StaticString = "TickerRun"
+        /// The compositor-driven rain or snow decoration while it is allowed to run.
+        public static let weatherAtmosphereRun: StaticString = "WeatherAtmosphereRun"
+        /// One dial handle drag, from the first preview through release or cancellation.
+        public static let dialDrag: StaticString = "DialDrag"
         /// An animated layout change (a row inserted, a section swapped, a badge fading in), from the value changing to its animation
         /// settling (`measuresMotion`); the interval's page names the change.
         public static let layoutChange: StaticString = "LayoutChange"

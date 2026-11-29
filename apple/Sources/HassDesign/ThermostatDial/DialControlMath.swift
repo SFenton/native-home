@@ -4,22 +4,26 @@ import Foundation
 
 /// The authored operands already resolved into plain values for a generic dial control.
 public enum DialControlNumber: Equatable, Sendable {
+    /// A finite or non-finite authored value ready for the arithmetic layer to validate.
     case number(Double)
+    /// A value whose authored operand could not be read.
     case unreadable
 }
 
 /// One or two stoppers constrained on the thermostat's fixed 270 degree ring.
 public enum DialControlMath {
-    /// The largest grid and tick counts accepted by the composition compiler.
+    /// The largest grid step count accepted by the composition compiler.
     public static let maximumSteps = 2_000
+    /// The largest number of authored tick marks accepted for a dial.
     public static let maximumTicks = 60
 
-    /// A dial's numeric domain.
+    /// A dial's numeric domain, including the increment between valid values.
     public struct Range: Equatable, Sendable {
         public var min: Double
         public var max: Double
         public var step: Double
 
+        /// Creates a finite domain with the grid's exact step.
         public init(min: Double, max: Double, step: Double) {
             self.min = min
             self.max = max
@@ -27,23 +31,25 @@ public enum DialControlMath {
         }
     }
 
-    /// The optional lower and upper limits of one stopper.
+    /// The optional dynamic or authored limits around one stopper.
     public struct Limit: Equatable, Sendable {
         public var min: DialControlNumber?
         public var max: DialControlNumber?
 
+        /// Creates optional lower and upper limits.
         public init(min: DialControlNumber? = nil, max: DialControlNumber? = nil) {
             self.min = min
             self.max = max
         }
     }
 
-    /// One stopper. A `nil` value is not drawn.
+    /// One stopper resolved from the source; a `nil` value is not drawn.
     public struct Stopper: Equatable, Sendable {
         public var id: String
         public var value: Double?
         public var limit: Limit?
 
+        /// Creates one stopper, optionally constrained by its own limits.
         public init(id: String, value: Double?, limit: Limit? = nil) {
             self.id = id
             self.value = value
@@ -51,24 +57,27 @@ public enum DialControlMath {
         }
     }
 
-    /// The rule between exactly two stoppers.
+    /// The cross-stop rule for a two-stopper input.
     public struct Between: Equatable, Sendable {
+        /// Whether one stopper may pass the other.
         public enum Rule: Equatable, Sendable { case free, stop }
         public var rule: Rule
         public var gap: DialControlNumber?
 
+        /// Creates a relation between the two stoppers, including an optional minimum gap.
         public init(rule: Rule, gap: DialControlNumber? = nil) {
             self.rule = rule
             self.gap = gap
         }
     }
 
-    /// The complete arithmetic input for one edit operation.
+    /// The complete immutable source values for one edit operation.
     public struct Input: Equatable, Sendable {
         public var range: Range
         public var stoppers: [Stopper]
         public var between: Between?
 
+        /// Creates one arithmetic source.
         public init(range: Range, stoppers: [Stopper], between: Between? = nil) {
             self.range = range
             self.stoppers = stoppers
@@ -76,12 +85,14 @@ public enum DialControlMath {
         }
     }
 
+    /// The interaction state derived from the resolved values and limits.
     public enum State: String, Equatable, Sendable {
         case unavailable
         case readOnly = "read-only"
         case editable
     }
 
+    /// Effective movement limits and the authored marks worth drawing at the constrained edges.
     public struct Bounds: Equatable, Sendable {
         public var lower: Double
         public var upper: Double
@@ -89,6 +100,7 @@ public enum DialControlMath {
         public var upperMark: Double?
     }
 
+    /// One snapped movement result and whether an authored bound stopped the requested value.
     public struct Move: Equatable, Sendable {
         public var value: Double
         public var stopped: Bool
@@ -119,22 +131,27 @@ public enum DialControlMath {
         return valueAtStep(range, min(lastStepIndex(range), max(0, rawIndex)))
     }
 
+    /// The grid direction used when a raw value is snapped.
     public enum SnapMode { case nearest, down, up }
 
+    /// Clamps a value to the range and returns its share of the fixed ring.
     public static func ringShare(_ range: Range, _ value: Double) -> Double {
         min(1, max(0, (value - range.min) / (range.max - range.min)))
     }
 
+    /// Returns the clockwise ring angle for a value, optionally reflected for a right-to-left presentation.
     public static func angle(_ range: Range, _ value: Double, mirrored: Bool = false) -> Double {
         let angle = 135 + ringShare(range, value) * 270
         return clean(mirrored ? 180 - angle : angle)
     }
 
+    /// Returns every authored tick value through the finite range.
     public static func ticks(_ range: Range, every: Double) -> [Double] {
         let count = Int(floor((range.max - range.min) / every + epsilon)) + 1
         return (0..<count).map { clean(range.min + Double($0) * every) }
     }
 
+    /// Resolves availability and editability from the input's values, limits and gap.
     public static func state(_ input: Input) -> State {
         guard input.stoppers.contains(where: { $0.value?.isFinite == true }) else { return .unavailable }
         if case .unreadable? = input.between?.gap { return .readOnly }
@@ -153,6 +170,7 @@ public enum DialControlMath {
         return .editable
     }
 
+    /// Computes one stopper's effective lower and upper movement bounds.
     public static func bounds(_ input: Input, id: String) -> Bounds? {
         guard state(input) == .editable,
               let index = input.stoppers.firstIndex(where: { $0.id == id }),
@@ -181,6 +199,7 @@ public enum DialControlMath {
         )
     }
 
+    /// Snaps a raw pointer value while respecting the stopper's effective bounds.
     public static func move(_ input: Input, id: String, raw: Double) -> Move? {
         guard let bounds = bounds(input, id: id),
               let current = input.stoppers.first(where: { $0.id == id })?.value,
@@ -194,6 +213,7 @@ public enum DialControlMath {
         return Move(value: value, stopped: value != snap(input.range, raw))
     }
 
+    /// Moves a stopper by one grid position for a VoiceOver or keyboard adjustment.
     public static func adjust(_ input: Input, id: String, direction: Int) -> Double? {
         guard let stopper = input.stoppers.first(where: { $0.id == id }), let current = stopper.value,
               current.isFinite else { return nil }
@@ -204,6 +224,7 @@ public enum DialControlMath {
             : (moved.value < current ? moved.value : current)
     }
 
+    /// Finds the editable stopper nearest a raw ring value.
     public static func nearest(_ input: Input, raw: Double) -> String? {
         guard state(input) == .editable, raw.isFinite else { return nil }
         var best: Stopper?
@@ -224,11 +245,13 @@ public enum DialControlMath {
 
 /// Keeps one authored dial's previews until its source reads a new value, and de-duplicates a repeated release.
 public struct DialControlEditor: Sendable {
+    /// One still-pending local stopper preview.
     public struct Pending: Equatable, Sendable {
         public var base: Double?
         public var value: Double
         fileprivate var transactionID: Int?
 
+        /// Creates a local value preview rooted at an authoritative source value.
         public init(base: Double?, value: Double) {
             self.base = base
             self.value = value
@@ -236,10 +259,12 @@ public struct DialControlEditor: Sendable {
         }
     }
 
+    /// A committed edit containing every stopper value owned by the control.
     public struct Commit: Equatable, Sendable {
         public var id: String
         public var values: [String: Double]
 
+        /// Creates the tuple that one control action will submit.
         public init(id: String, values: [String: Double]) {
             self.id = id
             self.values = values
@@ -257,13 +282,16 @@ public struct DialControlEditor: Sendable {
         let value: Double?
     }
 
+    /// The pending preview of an edit.
     public private(set) var pending: [String: Pending] = [:]
+    /// The stopper currently following a pointer drag.
     public private(set) var activeID: String?
     private var dragPreview: (base: Double, raw: Double)?
     private var last: (id: String, value: Double, at: Date)?
     private var nextTransactionID = 0
     private var transactionSources: [Int: [SourceRead]] = [:]
 
+    /// Creates an editor with no active or submitted values.
     public init() {}
 
     /// A drag previews over submitted edits; both are valid only while their source remains at the starting value.

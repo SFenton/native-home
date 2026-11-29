@@ -20,39 +20,48 @@ public struct ServerUIDialControl: Equatable, Sendable {
         public let sourceId: String
     }
 
+    /// A default colour with ordered conditional replacements resolved from the live reading environment.
     public struct InkSlot: Equatable, Sendable {
         public let value: Ink
         public let cases: [ServerUIConditional<Ink>.Case]
 
+        /// Creates a colour fallback with optional conditional replacements.
         public init(value: Ink, cases: [ServerUIConditional<Ink>.Case] = []) {
             self.value = value
             self.cases = cases
         }
 
+        /// Resolves the first matching case, or returns the default ``value``.
         public func resolved(in environment: some ServerUIReading) -> Ink {
             cases.isEmpty ? value : ServerUIConditional(cases: cases, otherwise: value).resolve(environment)
         }
 
+        /// Entity sources referenced by conditional colour cases.
         public var sourceIds: Set<String> {
             cases.reduce(into: Set<String>()) { $0.formUnion($1.when.sourceIds) }
         }
     }
 
+    /// The finite numeric domain and grid spacing of a dial.
     public struct Range: Equatable, Sendable {
         public let min: Double
         public let max: Double
         public let step: Double
     }
 
+    /// The responsive presentation of one authored dial.
     public enum Size: String, Equatable, Sendable { case page, modal, compact }
 
+    /// Optional authored lower and upper bounds for one stopper.
     public struct Limit: Equatable, Sendable {
         public var min: ServerUIOperand?
         public var max: ServerUIOperand?
     }
 
+    /// Which side of a stopper receives an accent trail.
     public enum Trail: String, Equatable, Sendable { case none, fromStart = "from-start", toEnd = "to-end" }
 
+    /// One resolved setpoint handle and its authored presentation and action.
     public struct Stopper: Equatable, Sendable {
         public let id: String
         public let value: ServerUIOperand
@@ -65,30 +74,37 @@ public struct ServerUIDialControl: Equatable, Sendable {
         public var action: ServerUICallService?
     }
 
+    /// The relationship between two stoppers.
     public struct Between: Equatable, Sendable {
+        /// Whether the two stoppers may cross or retain a minimum gap.
         public enum Rule: String, Equatable, Sendable { case free, stop }
         public let rule: Rule
         public var gap: ServerUIOperand?
     }
 
+    /// An independently read marker, for example the current room temperature.
     public struct Reading: Equatable, Sendable {
         public let value: ServerUIOperand
         public let ink: InkSlot
     }
 
+    /// A closed interval of the dial painted with one ink.
     public struct Band: Equatable, Sendable {
         public let from: Double
         public let to: Double
         public let ink: ServerUIInk
     }
 
+    /// The dial's central values, captions and supporting text.
     public struct Center: Equatable, Sendable {
+        /// Formatting instructions for the primary centre value.
         public struct Value: Equatable, Sendable {
             public let shows: String
             public let fractionDigits: Int
             public let unit: String
         }
 
+        /// The source of supporting text below the primary centre value.
         public enum Caption: Equatable, Sendable {
             case stoppers
             case text(ServerUICompositionDocument.StringValue)
@@ -103,11 +119,13 @@ public struct ServerUIDialControl: Equatable, Sendable {
                 public let unknownCurrent: String
                 public let setpoints: String
 
+                /// Builds the full VoiceOver label for the control.
                 public func label(name: String, top: String?, currentText: String?) -> String {
                     let description = currentText.map { current.replacingOccurrences(of: "{value}", with: $0) } ?? unknownCurrent
                     return [name, top, description].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
                 }
 
+                /// Builds the VoiceOver value from the current displayed stopper caption.
                 public func value(caption: String) -> String? {
                     caption.isEmpty ? nil : setpoints.replacingOccurrences(of: "{value}", with: caption)
                 }
@@ -136,6 +154,7 @@ public struct ServerUIDialControl: Equatable, Sendable {
         public var caption: Caption?
     }
 
+    /// Authored VoiceOver label and optional value expressions.
     public struct Accessibility: Equatable, Sendable {
         public let label: ServerUICompositionDocument.StringValue
         public var value: ServerUICompositionDocument.StringValue?

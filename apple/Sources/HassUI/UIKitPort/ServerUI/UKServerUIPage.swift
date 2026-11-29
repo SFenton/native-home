@@ -308,6 +308,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     self?.view.backgroundColor = color
                 }
                 setSheetBackdrop(atmosphere, ground: atmosphere.baseColor)
+                atmosphere.setPageScrolling(pageScroll.map { $0.isDragging || $0.isDecelerating || $0.isTracking } == true)
                 weatherAtmosphere = atmosphere
             }
             var scene = atmosphere.scene
@@ -421,6 +422,30 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         nodes.values.compactMap { $0.view as? UKServerUICollectionView }.forEach { $0.viewportChanged() }
     }
 
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        weatherAtmosphere?.setPageScrolling(true)
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if !decelerate { weatherAtmosphere?.setPageScrolling(false) }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        weatherAtmosphere?.setPageScrolling(false)
+    }
+
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        weatherAtmosphere?.setPageScrolling(false)
+    }
+
+    override func scrollToTop(animated: Bool = true) {
+        let moving = animated && pageScroll.map {
+            $0.contentOffset.y > -$0.adjustedContentInset.top + 0.5
+        } == true
+        if moving { weatherAtmosphere?.setPageScrolling(true) }
+        super.scrollToTop(animated: animated)
+    }
+
     // A presented alert or sheet is part of the renderer's busy state; announce both edges.
     /// Presents a view controller and tells the renderer, so `isEnabled(_:from:)` sees the presentation begin and end.
     override func present(_ viewControllerToPresent: UIViewController, animated flag: Bool, completion: (() -> Void)? = nil) {
@@ -447,6 +472,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         super.viewWillAppear(animated)
         groundObservation?.resume()
         weatherAtmosphere?.isHidden = false
+        weatherAtmosphere?.setPageScrolling(pageScroll.map {
+            $0.isDragging || $0.isDecelerating || $0.isTracking
+        } == true)
         presence.isOnScreen = true
         syncForecastDemand()
         wakeNodes()
@@ -1534,6 +1562,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         if pageScroll !== scroll {
             pageScroll = scroll
             setPageScrollView(scroll)
+            weatherAtmosphere?.setPageScrolling(scroll.isDragging || scroll.isDecelerating || scroll.isTracking)
         }
         if let collection {
             collection.applyPageLayout(padding: scrollerPadding(body.padding), maxWidth: body.maxWidth)

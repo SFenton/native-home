@@ -169,6 +169,15 @@ The Home weather card's condition scrolls as a ticker when it is wider than its 
   | Ticker paused (scrolling, off screen, scene inactive) | no `TickerRun` interval open, timeline paused |
 - **What keeps it cheap:** the moving text is one clipped, masked overlay driven by a `TimelineView` that is paused whenever the label is not running; nothing re-lays out (the layout line is a hidden truncating copy); no state is written per frame; it stops itself after three passes.
 
+## Weather precipitation
+
+The Home weather ground draws rain or snow with five compositor paths in `UKWeatherAtmosphereDecorationView`. They run at 24 Hz without updating entity, layout or frame state on the main thread.
+
+- **Signpost:** `WeatherAtmosphereRun`, from the first Core Animation attached to the last path being stopped. The end detail names a pause, rebuild or disappearance.
+- **Run conditions:** attached and visible, application active, decoration not disabled, not scrolling. Reduce Motion, `animationsPaused`, offscreen and `UKPerfSwitches.ukDecoration` leave the static field or no decoration without motion.
+- **Hosted measurement:** `UKHostedWeatherAtmospherePerformanceTests` measures `XCTCPUMetric` and `XCTOSSignpostMetric` for the representative Home rain field. `UKHostedSharedWeatherViewsTests` verifies all five paths pause at the page's scroll start, resume idle and stop off screen and under Reduce Motion.
+- **Budget:** the continuous field adds no main-thread per-frame work; compare CPU to the static decoration and review the `WeatherAtmosphereRun` timeline for a stable compositor interval rather than a growing render-server queue.
+
 ## Countdown text: the second tick
 
 Signpost `SecondTick`; no countdown on screen, no tick ([tests](../../../apple/Apps/iOSTests/ServerUIEdgeOperandsHostedTests.swift)).

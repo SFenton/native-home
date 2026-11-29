@@ -1,6 +1,7 @@
 #if os(iOS)
 import HassCore
 import HassDesign
+import HassTelemetry
 import QuartzCore
 import UIKit
 
@@ -13,6 +14,7 @@ final class UKWeatherAtmosphereView: UIView {
     private let onBaseColorChange: ((UIColor) -> Void)?
     private var accessibilityObservers: UKObserverTokens?
     private var lifecycleObservers: UKObserverTokens?
+    private var isPageScrolling = false
     private var isApplicationActive = UIApplication.shared.applicationState == .active
     private(set) var scene: WeatherScene
     /// The opaque lower stop used by the host when the gradient is covered or being installed.
@@ -56,6 +58,13 @@ final class UKWeatherAtmosphereView: UIView {
     func configure(scene newScene: WeatherScene) {
         guard newScene != scene else { return }
         scene = newScene
+        apply()
+    }
+
+    /// Changes compositor motion only at the page's scroll lifecycle edges, never for an offset frame.
+    func setPageScrolling(_ scrolling: Bool) {
+        guard scrolling != isPageScrolling else { return }
+        isPageScrolling = scrolling
         apply()
     }
 
@@ -105,8 +114,8 @@ final class UKWeatherAtmosphereView: UIView {
         )
         decoration.configure(
             scene: scene,
-            visible: presentation.showsDecoration,
-            animated: presentation.animatesDecoration
+            visible: presentation.showsDecoration && !UKPerfSwitches.isOff(.ukDecoration),
+            animated: presentation.animatesDecoration && !isPageScrolling
         )
         decoration.frame = bounds
         setNeedsLayout()
@@ -121,6 +130,7 @@ private final class UKWeatherAtmosphereDecorationView: UIView {
     private var animated = false
     private var stillLayers: [CALayer] = []
     private var fallingLayers: [CAShapeLayer] = []
+    private var runInterval: Telemetry.Interval?
     private let sunnyGlow = CALayer()
     private var builtFor: BuildKey?
 
@@ -186,7 +196,7 @@ private final class UKWeatherAtmosphereDecorationView: UIView {
     }
 
     private func clearLayers() {
-        stopAnimation()
+        stopAnimation(cause: "rebuild")
         stillLayers.forEach { $0.removeFromSuperlayer() }
         fallingLayers.forEach { $0.removeFromSuperlayer() }
         stillLayers = []
@@ -355,19 +365,26 @@ private final class UKWeatherAtmosphereDecorationView: UIView {
         }
     }
 
-    private func stopAnimation() {
+    private func stopAnimation(cause: String = "paused") {
         for layer in fallingLayers {
             layer.removeAnimation(forKey: "fall")
+        }
+        if let runInterval {
+            _ = Telemetry.end(runInterval, detail: cause)
+            self.runInterval = nil
         }
     }
 
     private func syncAnimation() {
-        guard let spec = fallingSpec, visible, animated, window != nil, !isHidden,
+        guard let spec = fallingSpec, !fallingLayers.isEmpty, visible, animated, window != nil, !isHidden,
               UIApplication.shared.applicationState == .active else {
             stopAnimation()
             return
         }
         let travel = bounds.height + spec.length
+        if runInterval == nil {
+            runInterval = Telemetry.begin(Telemetry.Name.weatherAtmosphereRun, page: "Weather", "fall")
+        }
         for (index, layer) in fallingLayers.enumerated() {
             guard layer.animation(forKey: "fall") == nil else { continue }
             let speed = 0.12 + Double(index) * 0.03

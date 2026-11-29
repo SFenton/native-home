@@ -1252,6 +1252,76 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
         XCTAssertTrue(caller.calls.isEmpty)
     }
 
+    func testHumidifierDemoSheetKeepsTwoColumnsAndAccessibleControlsAtAX5() async throws {
+        let fixture = try XCTUnwrap(RoomDeviceFixture.all().first { $0.id == "humidifier" })
+        let config = try XCTUnwrap(HumidifierConfig.all.first)
+        let targetPublication = try humidifierPublication("humidifier-target")
+        let powerPublication = try humidifierPublication(
+            "humidifier-power", presentation: "capsule", on: "Turn On", off: "Turn Off"
+        )
+        guard case .roomDeviceControl(let targetDefinition)? = targetPublication.document.pages[0].surface.components.last,
+              case .roomDeviceControl(let powerDefinition)? = powerPublication.document.pages[0].surface.components.last else {
+            return XCTFail("Expected the authored Humidifier target and power controls")
+        }
+        let caller = HostedCaller()
+        let source = ServerUIRoomDeviceSource(
+            descriptor: .humidifier(config), store: fixture.store, caller: caller
+        )
+        let target = UKServerUIRoomDeviceAtom()
+        let power = UKServerUIRoomDeviceAtom()
+        let context = UKContext(store: fixture.store, caller: caller).with { $0.surface = .sheet }
+        target.update(targetDefinition, source: source, context: context)
+        power.update(powerDefinition, source: source, context: context)
+
+        let sheet = UKHeroTabsViewController(
+            hero: target, tabs: power, identifierBase: "humidifier",
+            usesTwoColumns: HumidifierLayout.usesTwoColumns
+        )
+        let window = HostedPage.show(sheet, size: CGSize(width: 1_024, height: 768))
+        defer { window.isHidden = true }
+        window.traitOverrides.horizontalSizeClass = .regular
+        window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        window.traitOverrides.legibilityWeight = .bold
+        await FeatureHost.settleAsync(0.2)
+
+        XCTAssertEqual(sheet.view.accessibilityIdentifier, "humidifier.twoColumn")
+        let scrolls = sheet.view.subviews.compactMap { $0 as? UIScrollView }
+        XCTAssertEqual(scrolls.count, 2)
+        XCTAssertTrue(target.isDescendant(of: scrolls[0]), "the demo target hero is in the leading column")
+        XCTAssertTrue(power.isDescendant(of: scrolls[1]), "the demo Power control is in the trailing column")
+        XCTAssertEqual(scrolls[0].frame.width, 512, accuracy: 1)
+        XCTAssertEqual(scrolls[1].frame.minX, 512, accuracy: 1)
+
+        let dial = try XCTUnwrap(FeatureHost.view(targetDefinition.node.id, in: target) as? UKDialControlView)
+        let handle = try XCTUnwrap(dial.handleViews["value"])
+        XCTAssertTrue(handle.isAccessibilityElement)
+        XCTAssertTrue(handle.accessibilityTraits.contains(.adjustable))
+        XCTAssertEqual(handle.accessibilityValue, "50 percent")
+        XCTAssertGreaterThanOrEqual(handle.bounds.width, 64)
+        XCTAssertGreaterThanOrEqual(handle.bounds.height, 64)
+        XCTAssertEqual(
+            dial.faceView.accessibilityElements?.map { ($0 as? UIView)?.accessibilityIdentifier },
+            [dial.readoutView.accessibilityIdentifier, handle.accessibilityIdentifier],
+            "the readout precedes its adjustable handle in VoiceOver"
+        )
+        let readoutFrame = dial.readoutView.convert(dial.readoutView.bounds, to: sheet.view)
+        XCTAssertLessThanOrEqual(readoutFrame.maxX, scrolls[0].frame.maxX + 0.5)
+        XCTAssertFalse(readoutFrame.intersects(scrolls[1].frame), "the AX5 readout stays in the leading column")
+
+        let button = try XCTUnwrap(
+            HostedPage.descendants(of: power).compactMap { $0 as? UIButton }
+                .first { $0.accessibilityLabel == "Turn Off" }
+        )
+        XCTAssertTrue(button.isAccessibilityElement)
+        XCTAssertTrue(button.isEnabled)
+        XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
+        XCTAssertLessThanOrEqual(
+            button.convert(button.bounds, to: sheet.view).maxX,
+            scrolls[1].frame.maxX + 0.5
+        )
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
     func testTargetPresentationShowsOnlyAStandardHeadingBeforeTheDial() async throws {
         let publication = try humidifierPublication("humidifier-target", presentation: "section-heading")
         guard case .roomDeviceControl(let control)? = publication.document.pages[0].surface.components.last,
