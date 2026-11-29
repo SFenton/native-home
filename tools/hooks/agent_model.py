@@ -20,6 +20,7 @@ Exit 2 sends the message back.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from typing import Dict, List, Optional
 
@@ -43,10 +44,16 @@ MESSAGE = (
 )
 
 
-def reason(tool_input: Dict) -> Optional[str]:
+def reason(tool_input: Dict, *, copilot: bool = False) -> Optional[str]:
     """Why the spawn is refused, or ``None``."""
     kind = tool_input.get("subagent_type")
     model = str(tool_input.get("model") or "").lower()
+    if copilot and tool_input.get("agent_type") == "reviewer":
+        if kind or (model and model != "claude-opus-5.5"):
+            return "the native Copilot reviewer must use its pinned Opus model"
+        if "opus-ok:" not in str(tool_input.get("prompt") or ""):
+            return "the native Copilot reviewer needs an opus-ok: review brief"
+        return None
     if "fable" in model and kind not in FABLE_TYPES:
         return f"{kind or 'general-purpose'} may not run on Fable"
     if "opus-ok" in str(tool_input.get("prompt", "")):
@@ -74,7 +81,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     if payload.get("tool_name") not in ("Agent", "Task"):
         return 0
-    why = reason(payload.get("tool_input") or {})
+    why = reason(payload.get("tool_input") or {}, copilot=os.environ.get("COPILOT_CLI") == "1"
+                 and payload.get("hook_event_name") == "PreToolUse")
     if why:
         print(f"{MESSAGE} (matched: {why})", file=sys.stderr)
         return 2

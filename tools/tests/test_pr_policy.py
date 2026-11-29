@@ -245,7 +245,8 @@ class PrPolicyTests(unittest.TestCase):
                     "--expect-base-sha", verdict["base_sha"],
                     "--expect-head-sha", verdict["head_sha"],
                 ])
-        self.assertEqual(aggregate_code, 0 if outcome in ("pass", "noop") else 1)
+        tier1_advisory = (outcome, reason) == ("hold", "tier1_required")
+        self.assertEqual(aggregate_code, 0 if outcome in ("pass", "noop") or tier1_advisory else 1)
         return verdict
 
     def assert_observation_policy(self, repos, payload, reason, *, outcome="fail",

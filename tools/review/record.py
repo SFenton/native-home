@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Record the pre-merge reviewer's verdict.
 
-Usage: ``tools/review/record.py [FILE|-] [--pr N] [--lane BRANCH] [--root WORKTREE]``. ``--root`` records for the checkout at WORKTREE from any cwd
-(the branch and head are read there, the stamp must name that directory); with ``--pr`` the PR's head branch must equal that checkout's branch. Reads the verdict JSON (stdin or FILE), validates it, stamps
-the branch and head SHA, writes ``build/review/<branch>.json`` (read by ``tools/pr_land.sh`` and ``tools/ship.sh``)
-and, with ``--pr``, replaces the review summary section of the PR body.
+Usage: ``tools/review/record.py [FILE|-] [--pr N [--reviewed-head SHA]] [--lane BRANCH] [--root WORKTREE]``. Pinned mode accepts its verdict
+only on stdin, as used by the canonical ``--pr N --reviewed-head SHA <<'VERDICT'`` heredoc. ``--root`` records for the checkout
+at WORKTREE from any cwd (the branch and head are read there, the stamp must name that directory); with legacy ``--pr`` the PR's head branch
+must equal that checkout's branch. ``--pr N --reviewed-head SHA`` instead binds an interactive review to an immutable, open
+``SFenton/native-home`` PR from a clean, current checkout of ``main``. It writes both the worktree record and the trusted lane store without
+checking out or executing PR code and without editing the PR body.
+
+The verifier reads verdict JSON (stdin or FILE), validates it, stamps the branch and head SHA, and writes ``build/review/<branch>.json`` (read by
+``tools/pr_land.sh`` and ``tools/ship.sh``). Legacy ``--pr`` still replaces the review summary section of the PR body.
 
 ``--post-check SHA --repo OWNER/NAME`` is the server-side backstop that ``tools/ship.sh`` runs after a push: it posts the check run ``ai-review``
 for SHA as the reviewer App only when ``tools/review_verdict.py`` finds a pass for exactly that sha (the push gate's rule, so the check is never greener than the gate).
@@ -23,6 +28,7 @@ is allowed, with the reason on the record (stored as ``round_confirmation``).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -53,22 +59,37 @@ START, END = "<!-- review:start -->", "<!-- review:end -->"
 CHECK_NAME = "ai-review"
 CHECK_ROLE = "reviewer"
 SUMMARY_MAX = 60000
+PR_REPOSITORY = "SFenton/native-home"
+SCRIPT_ROOT = Path(__file__).resolve().parents[2]
+FINDING_FIELDS = ("severity", "rule", "file", "detail", "fix")
+
+
+class RecordRefused(ValueError):
+    """A protected PR review cannot be bound safely."""
 
 
 def validate(data: Dict[str, Any]) -> List[str]:
     """Problems with a verdict document; empty when valid."""
     problems = []
+    if not isinstance(data, dict):
+        return ["verdict document must be a JSON object"]
     if data.get("verdict") not in VERDICTS:
         problems.append("verdict must be pass, changes or blocker")
-    for i, f in enumerate(data.get("findings") or []):
+    findings = data.get("findings") or []
+    if not isinstance(findings, list):
+        return problems + ["findings must be an array"]
+    for i, f in enumerate(findings):
+        if not isinstance(f, dict):
+            problems.append(f"finding {i}: finding must be an object")
+            continue
         if f.get("severity") not in SEVERITIES:
             problems.append(f"finding {i}: severity must be blocker, major or minor")
         for key in ("rule", "detail"):
             if not f.get(key):
                 problems.append(f"finding {i}: {key} is required")
-    if not problems and data["verdict"] != derive_verdict(data.get("findings") or []):
+    if not problems and data["verdict"] != derive_verdict(findings):
         problems.append(f"verdict {data['verdict']} does not match the findings (expected "
-                        f"{derive_verdict(data.get('findings') or [])}: pass = only minors, changes = a major and no "
+                        f"{derive_verdict(findings)}: pass = only minors, changes = a major and no "
                         "blocker, blocker = any blocker)")
     return problems
 
@@ -180,9 +201,11 @@ def merge_body(body: str, section: str) -> str:
     return pattern.sub(lambda _m: section, body) if pattern.search(body) else (body.rstrip() + "\n\n" + section + "\n")
 
 
-def reviewer_identity(path: Path = IDENT_PATH, now: Optional[float] = None, cwd: Optional[str] = None) -> Optional[Dict[str, str]]:
+def reviewer_identity(path: Path = IDENT_PATH, now: Optional[float] = None, cwd: Optional[str] = None,
+                      exact_cwd: bool = False) -> Optional[Dict[str, str]]:
     """Who is recording: the stamp ``review_guard`` leaves when the session whose ``agent_type`` is ``reviewer`` runs this script, or ``None``
-    (no stamp, a stale one, one for another directory, or one of another agent type). Verdicts without it are refused by the landers."""
+    (no stamp, a stale one, one for another directory, or one of another agent type). Optional provider and pinned-command seal metadata
+    comes only from that stamp. Verdicts without it are refused by the landers."""
     import os
     import time
     try:
@@ -194,19 +217,202 @@ def reviewer_identity(path: Path = IDENT_PATH, now: Optional[float] = None, cwd:
     if (time.time() if now is None else now) - float(stamp.get("at") or 0) > IDENT_MAX_AGE:
         return None
     where = os.path.realpath(cwd or os.getcwd())
-    if stamp.get("cwd") and os.path.realpath(str(stamp["cwd"])) != where and not where.startswith(os.path.realpath(str(stamp["cwd"])) + os.sep):
+    stamped_cwd = os.path.realpath(str(stamp.get("cwd") or "")) if stamp.get("cwd") else ""
+    if exact_cwd and stamped_cwd != where:
         return None
-    return {"agent_type": "reviewer", "session_id": str(stamp["session_id"]), "agent_id": str(stamp.get("agent_id") or "")}
+    if not exact_cwd and stamped_cwd and stamped_cwd != where and not where.startswith(stamped_cwd + os.sep):
+        return None
+    stamped_agent_id = stamp.get("agent_id")
+    identity = {"agent_type": "reviewer", "session_id": str(stamp["session_id"]),
+                "agent_id": stamped_agent_id if isinstance(stamped_agent_id, str) else ""}
+    for key in ("provider", "pr", "reviewed_head", "verdict_sha256"):
+        if isinstance(stamp.get(key), str):
+            identity[key] = stamp[key]
+    return identity
 
 
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
+def github_object(resource: str) -> Dict[str, Any]:
+    """Read live metadata from the canonical repository; never use the checkout's default host."""
+    try:
+        process = subprocess.run(["gh", "api", "--hostname", "github.com", f"repos/{PR_REPOSITORY}/{resource}"],
+                                 capture_output=True, text=True, check=True, timeout=30)
+        data = json.loads(process.stdout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RecordRefused(f"cannot read {PR_REPOSITORY}/{resource}") from exc
+    except ValueError as exc:
+        raise RecordRefused(f"GitHub returned invalid JSON for {resource}") from exc
+    if not isinstance(data, dict):
+        raise RecordRefused(f"GitHub returned invalid metadata for {resource}")
+    return data
+
+
+def authoritative_pr(number: str) -> Dict[str, Any]:
+    return github_object(f"pulls/{number}")
+
+
+def current_main() -> str:
+    ref = github_object("git/ref/heads/main")
+    obj = ref.get("object")
+    if ref.get("ref") != "refs/heads/main" or not isinstance(obj, dict) or obj.get("type") != "commit" \
+            or not re.fullmatch(r"[a-f0-9]{40}", str(obj.get("sha") or "")):
+        raise RecordRefused("GitHub did not return the full commit for refs/heads/main")
+    return obj["sha"]
+
+
+def bind_pr(number: str, reviewed_head: str) -> tuple:
+    """Return ``(branch, head, base)`` for an authoritative, open same-repo main PR at ``reviewed_head``."""
+    if not number.isdigit() or int(number) < 1:
+        raise RecordRefused("--pr must be a positive pull request number")
+    if not re.fullmatch(r"[0-9a-f]{40}", reviewed_head):
+        raise RecordRefused("--reviewed-head must be a full lowercase 40-character SHA")
+    metadata = authoritative_pr(number)
+    if metadata.get("number") != int(number):
+        raise RecordRefused(f"GitHub returned metadata for a different PR than {number}")
+    if metadata.get("state") != "open":
+        raise RecordRefused(f"PR {number} is not open")
+    for side in ("base", "head"):
+        ref = metadata.get(side)
+        repo = ref.get("repo") if isinstance(ref, dict) else None
+        if not isinstance(repo, dict) or str(repo.get("full_name") or "").lower() != PR_REPOSITORY.lower():
+            raise RecordRefused(f"PR {number} {side} is not in {PR_REPOSITORY}")
+    if metadata["base"].get("ref") != "main":
+        raise RecordRefused(f"PR {number} base is not main")
+    branch = metadata["head"].get("ref")
+    head = metadata["head"].get("sha")
+    base = metadata["base"].get("sha")
+    if not isinstance(branch, str) or not branch:
+        raise RecordRefused(f"PR {number} has no head branch")
+    if "__" in branch:
+        raise RecordRefused(f"PR {number} head branch is ambiguous in the trusted review store")
+    try:
+        git("check-ref-format", "--branch", branch)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise RecordRefused(f"PR {number} head branch is not a safe Git branch name") from exc
+    if not isinstance(head, str) or not re.fullmatch(r"[0-9a-f]{40}", head):
+        raise RecordRefused(f"PR {number} has no full head commit")
+    if not isinstance(base, str) or not re.fullmatch(r"[0-9a-f]{40}", base):
+        raise RecordRefused(f"PR {number} has no full base commit")
+    if head != reviewed_head:
+        raise RecordRefused(f"PR {number} moved: GitHub has {head}, not reviewed head {reviewed_head}")
+    return branch, head, current_main()
+
+
+def trusted_base_checkout(base_head: str, reviewed_head: str) -> Path:
+    """The clean, current native-home main checkout containing the immutable reviewed commit."""
+    try:
+        root = Path(git("rev-parse", "--show-toplevel")).resolve()
+        branch = git("rev-parse", "--abbrev-ref", "HEAD")
+        local_head = git("rev-parse", "HEAD")
+        origin_main = git("rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
+        origin = git("remote", "get-url", "origin")
+        dirty = git("status", "--porcelain", "--untracked-files=all")
+        local_reviewed = git("rev-parse", "--verify", f"{reviewed_head}^{{commit}}")
+    except (OSError, subprocess.CalledProcessError, ValueError) as exc:
+        raise RecordRefused("cannot verify the trusted base checkout and reviewed commit") from exc
+    if root != SCRIPT_ROOT:
+        raise RecordRefused("this recorder is not running from the trusted main checkout")
+    if review_verdict.remote_kind(origin) != "native-home":
+        raise RecordRefused("trusted base checkout origin is not SFenton/native-home")
+    if branch not in ("main", "HEAD"):
+        raise RecordRefused(f"trusted base checkout must be main or its detached commit, not {branch}")
+    if dirty:
+        raise RecordRefused("trusted base checkout is not clean")
+    if local_head != base_head or origin_main != base_head:
+        raise RecordRefused("trusted base checkout is stale or differs from GitHub's main")
+    if local_reviewed != reviewed_head:
+        raise RecordRefused("the reviewed commit is not available as an immutable local commit")
+    return root
+
+
+def canonical_pr_verdict(data: Any, reviewed_head: str) -> Dict[str, Any]:
+    """Only the reviewer-written verdict, findings and exact commit name survive protected-mode input."""
+    if not isinstance(data, dict):
+        raise RecordRefused("verdict document must be a JSON object")
+    if data.get("head") != reviewed_head:
+        raise RecordRefused(f"verdict head must name the reviewed commit {reviewed_head}")
+    raw_findings = data.get("findings")
+    if not isinstance(raw_findings, list) or not all(isinstance(item, dict) for item in raw_findings):
+        raise RecordRefused("pinned verdict must list findings as an array of objects")
+    findings = [{key: finding[key] for key in FINDING_FIELDS if key in finding} for finding in raw_findings]
+    return {"verdict": data.get("verdict"), "head": reviewed_head, "findings": findings}
+
+
+def record_pr(data: Any, stdin_text: str, args: argparse.Namespace) -> int:
+    """Record a SHA-pinned interactive PR review from trusted main without reading PR code into the trusted process."""
+    incompatible = []
+    if args.lane:
+        incompatible.append("--lane")
+    if args.root:
+        incompatible.append("--root")
+    if args.repo:
+        incompatible.append("--repo")
+    if args.post_check:
+        incompatible.append("--post-check")
+    if incompatible:
+        print(f"record: --pr --reviewed-head cannot be combined with {', '.join(incompatible)}", file=sys.stderr)
+        return 2
+    identity = reviewer_identity(cwd=str(SCRIPT_ROOT.resolve()), exact_cwd=True)
+    if identity is None:
+        print("record: no exact trusted-checkout reviewer identity: only the reviewer (agent_type reviewer, through the "
+              "review_guard hook) records a verdict",
+              file=sys.stderr)
+        return 2
+    if (identity.get("provider") != "github-copilot" or not isinstance(identity.get("agent_id"), str)
+            or not identity["agent_id"].strip()):
+        print("record: pinned PR review requires the stamped GitHub Copilot child reviewer identity with a nonempty agent_id",
+              file=sys.stderr)
+        return 2
+    expected_digest = hashlib.sha256(stdin_text.strip().encode()).hexdigest()
+    sealed = (("pr", args.pr), ("reviewed_head", args.reviewed_head), ("verdict_sha256", expected_digest))
+    if any(identity.get(key) != expected for key, expected in sealed):
+        print("record: pinned PR review identity stamp does not seal this --pr, --reviewed-head and stdin verdict",
+              file=sys.stderr)
+        return 2
+    try:
+        branch, head, base = bind_pr(args.pr, args.reviewed_head)
+        root = trusted_base_checkout(base, head)
+        canonical = canonical_pr_verdict(data, args.reviewed_head)
+        problems = validate(canonical)
+        if problems:
+            raise RecordRefused("; ".join(problems))
+    except RecordRefused as exc:
+        print(f"record: {exc}", file=sys.stderr)
+        return 2
+    out = root / "build" / "review" / review_file_name(branch)
+    previous: Dict[str, Any] = {}
+    if out.is_file():
+        try:
+            previous = json.loads(out.read_text())
+        except (OSError, ValueError):
+            pass
+    canonical["branch"], canonical["head"] = branch, head
+    canonical["round"] = next_round(previous, head)
+    refusal = round_refusal(canonical["round"], args.confirm_round, canonical["verdict"])
+    if refusal:
+        print(f"record: {refusal}", file=sys.stderr)
+        return 2
+    canonical["reviewer"] = identity
+    if canonical["round"] > MAX_ROUNDS:
+        canonical["round_confirmation"] = args.confirm_round.strip()
+    lane_out = review_verdict.reviews_dir() / f"{branch.replace('/', '__')}-{head[:12]}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    lane_out.parent.mkdir(parents=True, exist_ok=True)
+    rendered = json.dumps(canonical, indent=2) + "\n"
+    out.write_text(rendered)
+    lane_out.write_text(rendered)
+    print(f"recorded {canonical['verdict']} (round {canonical['round']}) for {PR_REPOSITORY} PR {args.pr} at {head} -> {out}")
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("file", nargs="?", default="-")
     parser.add_argument("--pr")
+    parser.add_argument("--reviewed-head", metavar="SHA", help="immutable PR head for interactive review from trusted native-home main")
     parser.add_argument("--lane", metavar="BRANCH", help="also write the verdict where the interactive lane lander reads it "
                                                         "(~/hass-agents/reviews/<lane>-<head12>.json); HEAD must be the lane tip")
     parser.add_argument("--root", metavar="DIR", help="the PR's worktree (default: the current directory's checkout)")
@@ -215,12 +421,24 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--confirm-round", metavar="REASON", help="required to record round 3 or later")
     args = parser.parse_args(argv)
     if args.post_check:
+        if args.reviewed_head:
+            print("record: --reviewed-head is incompatible with --post-check", file=sys.stderr)
+            return 2
         return post_check_for(args.post_check, args.repo) if args.repo else 2
+    if args.reviewed_head and not args.pr:
+        print("record: --reviewed-head requires --pr", file=sys.stderr)
+        return 2
+    if args.reviewed_head and args.file != "-":
+        print("record: pinned --reviewed-head reviews accept the verdict only on stdin (FILE is -)", file=sys.stderr)
+        return 2
     try:
-        data = json.loads(sys.stdin.read() if args.file == "-" else Path(args.file).read_text())
+        verdict_text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text()
+        data = json.loads(verdict_text)
     except ValueError as exc:
         print(f"record: not JSON: {exc}", file=sys.stderr)
         return 2
+    if args.pr and args.reviewed_head:
+        return record_pr(data, verdict_text, args)
     problems = validate(data)
     if problems:
         print("record: " + "; ".join(problems), file=sys.stderr)
@@ -259,6 +477,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     identity = (reviewer_identity(cwd=root) if root else reviewer_identity())
     if identity is None:
         print("record: no reviewer identity: only the reviewer (agent_type reviewer, through the review_guard hook) records a verdict", file=sys.stderr)
+        return 2
+    if identity.get("provider") == "github-copilot":
+        print("record: a GitHub Copilot reviewer identity is valid only with --pr --reviewed-head; legacy recording remains separate",
+              file=sys.stderr)
         return 2
     data["reviewer"] = identity
     if data["round"] > MAX_ROUNDS:

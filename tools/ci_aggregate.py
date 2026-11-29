@@ -20,7 +20,8 @@ policy mode a missing, skipped, failed, cancelled or malformed ``pr-policy``
 result is red on every event except a push to the default branch. On a pull
 request, the direct ``tier0-emit`` producer must also succeed independently.
 A trusted ``pass`` or ``product_only`` no-op bound to the expected SHAs is then
-green.
+green. For pull requests only, an exact ``hold (tier1_required)`` is reported
+but does not block the aggregate. It is not a passing Tier 1 measurement.
 
 Stdlib only (macOS system Python 3.9 and Linux).
 """
@@ -141,6 +142,10 @@ def _policy_job(needs: Mapping[str, Mapping], name: str) -> Optional[Mapping]:
     return needs.get(POLICY_JOB)
 
 
+def _tier1_advisory(event: str, verdict: Mapping) -> bool:
+    return event == "pull_request" and verdict["outcome"] == "hold" and verdict["reasons"] == ["tier1_required"]
+
+
 def policy_problems(needs: Mapping[str, Mapping], event: str, verdict: Any = None,
                     parse_problem: str = "", job_name: str = POLICY_JOB,
                     expect_base_sha: str = "", expect_head_sha: str = "",
@@ -178,7 +183,7 @@ def policy_problems(needs: Mapping[str, Mapping], event: str, verdict: Any = Non
             return [f"malformed policy request (expected {label} SHA)"]
         if actual != expected:
             return [f"malformed policy result ({label} SHA mismatch)"]
-    if parsed["outcome"] in ("fail", "hold"):
+    if parsed["outcome"] in ("fail", "hold") and not _tier1_advisory(event, parsed):
         return [f"policy: {parsed['outcome']} ({', '.join(parsed['reasons'])})"]
     return []
 
@@ -268,6 +273,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         for line in found:
             print("  " + line)
         return 1
+    if aware and _tier1_advisory(event, policy):
+        print("policy: tier1_required (advisory); no Tier 1 pass recorded")
     print("pr-checks: ok")
     return 0
 

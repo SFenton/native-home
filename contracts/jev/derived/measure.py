@@ -61,6 +61,8 @@ def spearman(a, b):
 
 def run(qid: str, split: str | None = None) -> dict:
     d = load_defs()[qid]
+    if d.get("kind") == "ranked":
+        raise SystemExit(f"{qid}: ranked probes require tools/agent_eval.py --tier 1 with a trusted base")
     items = [json.loads(l) for l in (HERE / d["labels"]).read_text().splitlines() if l.strip()]
     if split:
         items = [it for it in items if it.get("split") == split]

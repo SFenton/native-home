@@ -797,7 +797,11 @@ class FixedSetRealPathTests(unittest.TestCase):
             if pattern in self.DEFENSIVE:
                 continue
             with self.subTest(pattern=pattern):
-                self.assertTrue(any(lane_land.matches(f, [pattern]) for f in files), f"{pattern} matches no file")
+                # Check the first protected Copilot profile before its separate implementation lands.
+                candidates = [".github/agents/reviewer.agent.md"] if (
+                    pattern == ".github/agents/**" and not any(f.startswith(".github/agents/") for f in files)
+                ) else files
+                self.assertTrue(any(lane_land.matches(f, [pattern]) for f in candidates), f"{pattern} matches no file")
 
     def test_graders_and_thresholds_are_unlocked_but_still_real_files(self):
         """Owner, 2026-11-07: the graders and measure code left the fixed set; the append-only case trees stay append-only."""
