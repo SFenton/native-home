@@ -235,19 +235,32 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def authoritative_pr(number: str) -> Dict[str, Any]:
-    """Read one PR from the pinned repository, refusing a failed or non-object response."""
+def github_object(resource: str) -> Dict[str, Any]:
+    """Read live metadata from the canonical repository; never use the checkout's default host."""
     try:
-        process = subprocess.run(["gh", "api", "--hostname", "github.com", f"repos/{PR_REPOSITORY}/pulls/{number}"],
+        process = subprocess.run(["gh", "api", "--hostname", "github.com", f"repos/{PR_REPOSITORY}/{resource}"],
                                  capture_output=True, text=True, check=True, timeout=30)
         data = json.loads(process.stdout)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise RecordRefused(f"cannot read authoritative {PR_REPOSITORY} PR {number}") from exc
+        raise RecordRefused(f"cannot read {PR_REPOSITORY}/{resource}") from exc
     except ValueError as exc:
-        raise RecordRefused(f"GitHub returned invalid PR metadata for {PR_REPOSITORY} PR {number}") from exc
+        raise RecordRefused(f"GitHub returned invalid JSON for {resource}") from exc
     if not isinstance(data, dict):
-        raise RecordRefused("GitHub returned invalid PR metadata (expected an object)")
+        raise RecordRefused(f"GitHub returned invalid metadata for {resource}")
     return data
+
+
+def authoritative_pr(number: str) -> Dict[str, Any]:
+    return github_object(f"pulls/{number}")
+
+
+def current_main() -> str:
+    ref = github_object("git/ref/heads/main")
+    obj = ref.get("object")
+    if ref.get("ref") != "refs/heads/main" or not isinstance(obj, dict) or obj.get("type") != "commit" \
+            or not re.fullmatch(r"[a-f0-9]{40}", str(obj.get("sha") or "")):
+        raise RecordRefused("GitHub did not return the full commit for refs/heads/main")
+    return obj["sha"]
 
 
 def bind_pr(number: str, reviewed_head: str) -> tuple:
@@ -285,7 +298,7 @@ def bind_pr(number: str, reviewed_head: str) -> tuple:
         raise RecordRefused(f"PR {number} has no full base commit")
     if head != reviewed_head:
         raise RecordRefused(f"PR {number} moved: GitHub has {head}, not reviewed head {reviewed_head}")
-    return branch, head, base
+    return branch, head, current_main()
 
 
 def trusted_base_checkout(base_head: str, reviewed_head: str) -> Path:

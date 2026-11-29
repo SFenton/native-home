@@ -34,6 +34,9 @@ class ProtectedRecordTests(unittest.TestCase):
         self.verdict = Path(self.tmp.name) / "verdict.json"
         self.write_verdict()
         self.metadata = self.pr()
+        main_ref = mock.patch.object(record, "current_main", return_value=BASE)
+        self.addCleanup(main_ref.stop)
+        self.live_main = main_ref.start()
 
     @staticmethod
     def pr(**changes):
@@ -167,6 +170,17 @@ class ProtectedRecordTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("stale", err)
         self.assert_no_records()
+
+    def test_pr_base_snapshot_is_not_authority_for_current_main(self):
+        """Fails if: a historical pull-request base can authorize a stale local trusted checkout."""
+        self.live_main.return_value = "e" * 40
+        code, err, _, _ = self.run_record()
+        self.assertEqual(code, 2)
+        self.assertIn("stale", err)
+        self.assert_no_records()
+        self.live_main.return_value = BASE
+        code, err, _, _ = self.run_record(metadata=self.pr(base={"sha": "a" * 40}))
+        self.assertEqual(code, 0, err)
 
     def test_recorder_code_must_come_from_the_trusted_checkout(self):
         stderr = io.StringIO()
