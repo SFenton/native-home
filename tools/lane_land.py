@@ -72,6 +72,7 @@ BASE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 DEFAULT_PROTECTED: Tuple[str, ...] = (
     ".claude/agents/reviewer.md",
     ".github/agents/**",  # Copilot discovers named agents in this directory, including the trusted reviewer.
+    "tools/hooks/agent_model.py",  # Enforces the Copilot reviewer's model at spawn.
     ".gitmodules",
     ".gitconfig",
     ".git/**",
