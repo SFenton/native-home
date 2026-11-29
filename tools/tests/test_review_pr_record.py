@@ -1,5 +1,6 @@
 """Protected interactive PR recording binds to an authoritative immutable head."""
 
+import hashlib
 import io
 import json
 import subprocess
@@ -55,6 +56,12 @@ class ProtectedRecordTests(unittest.TestCase):
         data.update(changes)
         self.verdict.write_text(json.dumps(data))
 
+    def identity(self, **changes):
+        data = {**IDENTITY, "pr": "17", "reviewed_head": HEAD,
+                "verdict_sha256": hashlib.sha256(self.verdict.read_text().strip().encode()).hexdigest()}
+        data.update(changes)
+        return data
+
     def fake_git(self, *args):
         answers = {
             "check-ref-format --branch agents/native-review": "",
@@ -68,10 +75,11 @@ class ProtectedRecordTests(unittest.TestCase):
         }
         return answers[" ".join(args)]
 
-    def run_record(self, extra=(), *, metadata=None, identity=IDENTITY, git=None):
+    def run_record(self, extra=(), *, metadata=None, identity=None, git=None):
         stderr, stdout = io.StringIO(), io.StringIO()
+        sealed_identity = self.identity() if identity is None else identity
         patches = [
-            mock.patch.object(record, "reviewer_identity", return_value=identity),
+            mock.patch.object(record, "reviewer_identity", return_value=sealed_identity),
             mock.patch.object(record, "authoritative_pr", return_value=metadata or self.metadata),
             mock.patch.object(record, "git", side_effect=git or self.fake_git),
             mock.patch.object(record.review_verdict, "reviews_dir", return_value=self.store),
@@ -104,7 +112,7 @@ class ProtectedRecordTests(unittest.TestCase):
         saved = json.loads(local.read_text())
         self.assertEqual(json.loads(trusted.read_text()), saved)
         self.assertEqual((saved["branch"], saved["head"], saved["round"], saved["reviewer"]),
-                         ("agents/native-review", HEAD, 1, IDENTITY))
+                         ("agents/native-review", HEAD, 1, self.identity()))
         self.assertNotIn("evidence", saved)
         self.assertNotIn("round_confirmation", saved)
         self.assertNotIn("reviewer", saved["findings"][0])
@@ -163,7 +171,7 @@ class ProtectedRecordTests(unittest.TestCase):
 
     def test_recorder_code_must_come_from_the_trusted_checkout(self):
         stderr = io.StringIO()
-        with mock.patch.object(record, "reviewer_identity", return_value=IDENTITY), \
+        with mock.patch.object(record, "reviewer_identity", return_value=self.identity()), \
                 mock.patch.object(record, "authoritative_pr", return_value=self.metadata), \
                 mock.patch.object(record, "git", side_effect=self.fake_git), \
                 mock.patch.object(record, "SCRIPT_ROOT", Path(self.tmp.name) / "other"), \
@@ -208,8 +216,9 @@ class ProtectedRecordTests(unittest.TestCase):
                 post.assert_not_called()
 
     def test_pinned_mode_requires_stamped_copilot_provider_and_agent_id_before_github(self):
-        for identity in ({**IDENTITY, "provider": "claude"}, {**IDENTITY, "provider": ""},
-                         {**IDENTITY, "agent_id": ""}, {k: v for k, v in IDENTITY.items() if k != "provider"}):
+        for identity in ({**self.identity(), "provider": "claude"}, {**self.identity(), "provider": ""},
+                         {**self.identity(), "agent_id": ""}, {**self.identity(), "agent_id": 123},
+                         {k: v for k, v in self.identity().items() if k != "provider"}):
             with self.subTest(identity=identity):
                 with mock.patch.object(record, "reviewer_identity", return_value=identity), \
                         mock.patch.object(record, "authoritative_pr") as read_pr, \
@@ -221,7 +230,7 @@ class ProtectedRecordTests(unittest.TestCase):
                 self.assert_no_records()
 
     def test_pinned_mode_looks_up_identity_with_exact_trusted_checkout_cwd(self):
-        with mock.patch.object(record, "reviewer_identity", return_value=IDENTITY) as identity, \
+        with mock.patch.object(record, "reviewer_identity", return_value=self.identity()) as identity, \
                 mock.patch.object(record, "authoritative_pr", return_value=self.metadata), \
                 mock.patch.object(record, "git", side_effect=self.fake_git), \
                 mock.patch.object(record, "SCRIPT_ROOT", self.root.resolve()), \
@@ -230,6 +239,62 @@ class ProtectedRecordTests(unittest.TestCase):
                 redirect_stdout(io.StringIO()):
             self.assertEqual(record.main(["-", "--pr", "17", "--reviewed-head", HEAD]), 0)
         identity.assert_called_once_with(cwd=str(self.root.resolve()), exact_cwd=True)
+
+    def test_pinned_mode_requires_exact_seal_match_before_github(self):
+        invalid = (
+            self.identity(pr="18"),
+            self.identity(reviewed_head="d" * 40),
+            self.identity(verdict_sha256="0" * 64),
+            {key: value for key, value in self.identity().items() if key != "pr"},
+            {key: value for key, value in self.identity().items() if key != "reviewed_head"},
+            {key: value for key, value in self.identity().items() if key != "verdict_sha256"},
+        )
+        for identity in invalid:
+            with self.subTest(identity=identity):
+                with mock.patch.object(record, "reviewer_identity", return_value=identity), \
+                        mock.patch.object(record, "authoritative_pr") as read_pr, \
+                        mock.patch.object(record.sys, "stdin", io.StringIO(self.verdict.read_text())), \
+                        redirect_stderr(io.StringIO()) as stderr:
+                    code = record.main(["-", "--pr", "17", "--reviewed-head", HEAD])
+                self.assertEqual(code, 2)
+                self.assertIn("does not seal", stderr.getvalue())
+                read_pr.assert_not_called()
+                self.assert_no_records()
+
+    def test_digest_uses_the_trimmed_stdin_payload(self):
+        text = "\n  " + self.verdict.read_text() + "\n\t"
+        with mock.patch.object(record, "reviewer_identity", return_value=self.identity()) as identity, \
+                mock.patch.object(record, "authoritative_pr", return_value=self.metadata), \
+                mock.patch.object(record, "git", side_effect=self.fake_git), \
+                mock.patch.object(record, "SCRIPT_ROOT", self.root.resolve()), \
+                mock.patch.object(record.review_verdict, "reviews_dir", return_value=self.store), \
+                mock.patch.object(record.sys, "stdin", io.StringIO(text)), redirect_stdout(io.StringIO()):
+            self.assertEqual(record.main(["-", "--pr", "17", "--reviewed-head", HEAD]), 0)
+        identity.assert_called_once()
+
+    def test_legacy_record_refuses_a_copilot_stamp_before_writes(self):
+        def legacy_git(*args):
+            return {
+                "rev-parse --abbrev-ref HEAD": "main",
+                "rev-parse --show-toplevel": str(self.root),
+                "rev-parse HEAD": BASE,
+            }[" ".join(args)]
+
+        with mock.patch.object(record, "reviewer_identity", return_value=self.identity()) as identity, \
+                mock.patch.object(record, "git", side_effect=legacy_git) as git_call, redirect_stderr(io.StringIO()) as stderr:
+            code = record.main([str(self.verdict)])
+        self.assertEqual(code, 2)
+        self.assertIn("valid only with --pr --reviewed-head", stderr.getvalue())
+        identity.assert_called_once()
+        self.assertTrue(git_call.called)
+        self.assertFalse((self.root / "build" / "review").exists())
+
+    def test_post_check_publication_does_not_consume_a_reviewer_stamp(self):
+        with mock.patch.object(record, "post_check_for", return_value=0) as publish, \
+                mock.patch.object(record, "reviewer_identity") as identity:
+            self.assertEqual(record.main(["--post-check", HEAD, "--repo", "SFenton/native-home"]), 0)
+        publish.assert_called_once_with(HEAD, "SFenton/native-home")
+        identity.assert_not_called()
 
     def test_pinned_mode_rejects_a_verdict_file_before_reading_it(self):
         with mock.patch.object(record, "reviewer_identity") as identity, redirect_stderr(io.StringIO()) as stderr:
@@ -240,7 +305,8 @@ class ProtectedRecordTests(unittest.TestCase):
         self.assert_no_records()
 
     def test_review_guard_accepts_the_plain_protected_invocation(self):
-        command = f"python3 tools/review/record.py - --pr 17 --reviewed-head {HEAD}"
+        command = (f"python3 tools/review/record.py --pr 17 --reviewed-head {HEAD} <<'VERDICT'\n"
+                   f"{self.verdict.read_text()}\nVERDICT")
         self.assertTrue(review_guard.plain_record(command))
 
     def test_round_cap_still_refuses_without_mutating_stores(self):
@@ -278,12 +344,17 @@ class StampedIdentityTests(unittest.TestCase):
             now = 1234.0
             data = {"agent_type": "reviewer", "session_id": "session-stamped",
                     "agent_id": "agent-stamped", "provider": "github-copilot",
-                    "cwd": str(root), "at": now}
+                    "cwd": str(root), "at": now, "pr": "17", "reviewed_head": HEAD,
+                    "verdict_sha256": "a" * 64}
             stamp.write_text(json.dumps(data))
             identity = record.reviewer_identity(stamp, now=now, cwd=str(root), exact_cwd=True)
             self.assertEqual(identity, {"agent_type": "reviewer", "session_id": "session-stamped",
-                                        "agent_id": "agent-stamped", "provider": "github-copilot"})
+                                        "agent_id": "agent-stamped", "provider": "github-copilot",
+                                        "pr": "17", "reviewed_head": HEAD, "verdict_sha256": "a" * 64})
             self.assertIsNone(record.reviewer_identity(stamp, now=now, cwd=str(child), exact_cwd=True))
+            data["agent_id"] = 123
+            stamp.write_text(json.dumps(data))
+            self.assertEqual(record.reviewer_identity(stamp, now=now, cwd=str(root), exact_cwd=True)["agent_id"], "")
 
     def test_session_environment_does_not_replace_or_supply_stamped_provider(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Record the pre-merge reviewer's verdict.
 
-Usage: ``tools/review/record.py [FILE|-] [--pr N [--reviewed-head SHA]] [--lane BRANCH] [--root WORKTREE]``. ``--root`` records for the checkout
+Usage: ``tools/review/record.py [FILE|-] [--pr N [--reviewed-head SHA]] [--lane BRANCH] [--root WORKTREE]``. Pinned mode accepts its verdict
+only on stdin, as used by the canonical ``--pr N --reviewed-head SHA <<'VERDICT'`` heredoc. ``--root`` records for the checkout
 at WORKTREE from any cwd (the branch and head are read there, the stamp must name that directory); with legacy ``--pr`` the PR's head branch
 must equal that checkout's branch. ``--pr N --reviewed-head SHA`` instead binds an interactive review to an immutable, open
 ``SFenton/native-home`` PR from a clean, current checkout of ``main``. It writes both the worktree record and the trusted lane store without
@@ -27,6 +28,7 @@ is allowed, with the reason on the record (stored as ``round_confirmation``).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -204,8 +206,8 @@ def merge_body(body: str, section: str) -> str:
 def reviewer_identity(path: Path = IDENT_PATH, now: Optional[float] = None, cwd: Optional[str] = None,
                       exact_cwd: bool = False) -> Optional[Dict[str, str]]:
     """Who is recording: the stamp ``review_guard`` leaves when the session whose ``agent_type`` is ``reviewer`` runs this script, or ``None``
-    (no stamp, a stale one, one for another directory, or one of another agent type). Optional provider metadata comes only from that stamp.
-    Verdicts without it are refused by the landers."""
+    (no stamp, a stale one, one for another directory, or one of another agent type). Optional provider and pinned-command seal metadata
+    comes only from that stamp. Verdicts without it are refused by the landers."""
     import os
     import time
     try:
@@ -222,9 +224,12 @@ def reviewer_identity(path: Path = IDENT_PATH, now: Optional[float] = None, cwd:
         return None
     if not exact_cwd and stamped_cwd and stamped_cwd != where and not where.startswith(stamped_cwd + os.sep):
         return None
-    identity = {"agent_type": "reviewer", "session_id": str(stamp["session_id"]), "agent_id": str(stamp.get("agent_id") or "")}
-    if stamp.get("provider"):
-        identity["provider"] = str(stamp["provider"])
+    stamped_agent_id = stamp.get("agent_id")
+    identity = {"agent_type": "reviewer", "session_id": str(stamp["session_id"]),
+                "agent_id": stamped_agent_id if isinstance(stamped_agent_id, str) else ""}
+    for key in ("provider", "pr", "reviewed_head", "verdict_sha256"):
+        if isinstance(stamp.get(key), str):
+            identity[key] = stamp[key]
     return identity
 
 
@@ -340,7 +345,7 @@ def canonical_pr_verdict(data: Any, reviewed_head: str) -> Dict[str, Any]:
     return {"verdict": data.get("verdict"), "head": reviewed_head, "findings": findings}
 
 
-def record_pr(data: Any, args: argparse.Namespace) -> int:
+def record_pr(data: Any, stdin_text: str, args: argparse.Namespace) -> int:
     """Record a SHA-pinned interactive PR review from trusted main without reading PR code into the trusted process."""
     incompatible = []
     if args.lane:
@@ -360,8 +365,15 @@ def record_pr(data: Any, args: argparse.Namespace) -> int:
               "review_guard hook) records a verdict",
               file=sys.stderr)
         return 2
-    if identity.get("provider") != "github-copilot" or not identity.get("agent_id"):
+    if (identity.get("provider") != "github-copilot" or not isinstance(identity.get("agent_id"), str)
+            or not identity["agent_id"].strip()):
         print("record: pinned PR review requires the stamped GitHub Copilot child reviewer identity with a nonempty agent_id",
+              file=sys.stderr)
+        return 2
+    expected_digest = hashlib.sha256(stdin_text.strip().encode()).hexdigest()
+    sealed = (("pr", args.pr), ("reviewed_head", args.reviewed_head), ("verdict_sha256", expected_digest))
+    if any(identity.get(key) != expected for key, expected in sealed):
+        print("record: pinned PR review identity stamp does not seal this --pr, --reviewed-head and stdin verdict",
               file=sys.stderr)
         return 2
     try:
@@ -424,12 +436,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("record: pinned --reviewed-head reviews accept the verdict only on stdin (FILE is -)", file=sys.stderr)
         return 2
     try:
-        data = json.loads(sys.stdin.read() if args.file == "-" else Path(args.file).read_text())
+        verdict_text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text()
+        data = json.loads(verdict_text)
     except ValueError as exc:
         print(f"record: not JSON: {exc}", file=sys.stderr)
         return 2
     if args.pr and args.reviewed_head:
-        return record_pr(data, args)
+        return record_pr(data, verdict_text, args)
     problems = validate(data)
     if problems:
         print("record: " + "; ".join(problems), file=sys.stderr)
@@ -468,6 +481,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     identity = (reviewer_identity(cwd=root) if root else reviewer_identity())
     if identity is None:
         print("record: no reviewer identity: only the reviewer (agent_type reviewer, through the review_guard hook) records a verdict", file=sys.stderr)
+        return 2
+    if identity.get("provider") == "github-copilot":
+        print("record: a GitHub Copilot reviewer identity is valid only with --pr --reviewed-head; legacy recording remains separate",
+              file=sys.stderr)
         return 2
     data["reviewer"] = identity
     if data["round"] > MAX_ROUNDS:
