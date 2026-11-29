@@ -155,7 +155,7 @@ class AggregateTests(unittest.TestCase):
         self.assertEqual(agg.problems(run, True, **policy_args(valid)), [])
 
     def test_policy_mode_requires_tier0_emit_independently_of_a_valid_verdict(self):
-        for outcome, reasons in (("pass", ["tier0_pass"]), ("noop", ["product_only"])):
+        for outcome, reasons in (("pass", ["tier0_pass"]), ("noop", ["product_only"]), ("hold", ["tier1_required"])):
             verdict = valid_policy(outcome, reasons)
             expected = {
                 "missing": "tier0-emit: missing from needs",
@@ -182,6 +182,8 @@ class AggregateTests(unittest.TestCase):
                                 "--expect-head-sha", HEAD_SHA,
                             ])
                 self.assertEqual(code, 0, out.getvalue())
+                if outcome == "hold":
+                    self.assertIn("tier1_required (advisory)", out.getvalue())
             for state in ("missing", "skipped", "failure", "cancelled"):
                 with self.subTest(outcome=outcome, state=state):
                     run = run_of()
@@ -257,11 +259,25 @@ class AggregateTests(unittest.TestCase):
                  "base_sha": "a" * 40, "head_sha": "b" * 40},
                 {"schema": 2, "outcome": "pass", "reasons": ["tier0_pass"], "base_sha": "a" * 40, "head_sha": "b" * 40},
                 {"schema": 1, "outcome": "pass", "reasons": ["unknown"], "base_sha": "a" * 40, "head_sha": "b" * 40},
-                {"schema": 1, "outcome": "hold", "reasons": ["tier1_required"],
+                {"schema": 1, "outcome": "hold", "reasons": ["tier1_required", "trusted_separation"],
                  "base_sha": "a" * 40, "head_sha": "b" * 40},
                 {"schema": 1, "outcome": "fail", "reasons": ["tier0_new_failure"],
                  "base_sha": "a" * 40, "head_sha": "b" * 40}):
             self.assertTrue(agg.problems(run, True, **policy_args(verdict)), verdict)
+
+    def test_tier1_advisory_does_not_clear_other_failures_or_stale_evidence(self):
+        """Fails if: a Tier 1 hold masks a red job, SHA mismatch, non-PR hold, or explicit policy failure."""
+        hold = valid_policy("hold", ["tier1_required"])
+        run = run_of(pr_policy="success")
+        for job in ("linux-checks", "coverage-changed", "macos-test", "pr-policy"):
+            with self.subTest(job=job):
+                failed = {**run, job: {"result": "failure"}}
+                self.assertIn(f"{job}: failure", agg.problems(failed, True, **policy_args(hold)))
+        for field in ("base_sha", "head_sha"):
+            with self.subTest(field=field):
+                self.assertTrue(agg.problems(run, True, **policy_args({**hold, field: "c" * 40})))
+        self.assertTrue(agg.problems(run, True, "workflow_dispatch", **policy_args(hold)))
+        self.assertTrue(agg.problems(run, True, **policy_args({**hold, "outcome": "fail"})))
 
     def test_policy_mode_binds_both_shas_and_rejects_missing_values(self):
         run = run_of()
