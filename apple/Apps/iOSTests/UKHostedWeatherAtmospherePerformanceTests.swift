@@ -19,18 +19,14 @@ final class UKHostedWeatherAtmospherePerformanceTests: XCTestCase {
     func testRainDecorationRunningCost() throws {
         UKDesign.animationsPaused = false
         UKMotion.reduceMotionOverride = false
-        let atmosphere = UKWeatherAtmosphereView(scene: .rain)
-        atmosphere.frame = CGRect(x: 0, y: 0, width: 393, height: 852)
-        let host = UIViewController()
-        host.view.addSubview(atmosphere)
-        let window = HostedPage.show(host, size: atmosphere.bounds.size)
-        defer { window.isHidden = true }
-        host.view.layoutIfNeeded()
+        let hosted = try HostedWeatherCollectionPage.show()
+        defer { hosted.window.isHidden = true }
 
-        let decoration = try XCTUnwrap(atmosphere.subviews.first)
+        let decoration = try XCTUnwrap(hosted.atmosphere.subviews.first)
         let falls = decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+        let delegate = try XCTUnwrap(hosted.scroll.delegate)
         XCTAssertEqual(falls.count, 5)
-        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") != nil })
+        XCTAssertTrue(HostedPage.until { falls.allSatisfy { $0.animation(forKey: "fall") != nil } })
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
 
         let options = XCTMeasureOptions()
@@ -40,11 +36,11 @@ final class UKHostedWeatherAtmospherePerformanceTests: XCTestCase {
             category: "Performance",
             name: "WeatherAtmosphereRun"
         )
-        atmosphere.setPageScrolling(true)
+        delegate.scrollViewWillBeginDragging?(hosted.scroll)
         measure(metrics: [XCTCPUMetric(), signpost], options: options) {
-            atmosphere.setPageScrolling(false)
+            delegate.scrollViewDidEndDecelerating?(hosted.scroll)
             RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-            atmosphere.setPageScrolling(true)
+            delegate.scrollViewWillBeginDragging?(hosted.scroll)
         }
     }
 }

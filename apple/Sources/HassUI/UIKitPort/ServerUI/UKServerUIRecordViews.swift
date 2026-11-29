@@ -49,6 +49,10 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
     var scrollerView: UIScrollView? { scrolling ? scroller?.collectionView : nil }
     /// The record controller, exposed to tests.
     var recordController: UKRecordCollectionController? { scroller }
+    /// Receives the collection's scroll lifecycle without replacing its collection delegate.
+    func setScrollLifecycleDelegate(_ delegate: (any UIScrollViewDelegate)?) {
+        scroller?.scrollLifecycleDelegate = delegate
+    }
 
     /// Whether `definition` may be hosted as a page scroller: a list of rows or a grid of cards, never a carousel or a row collection.
     static func hostsScroller(_ template: ServerUICompositionDocument.Collection.Template) -> Bool {

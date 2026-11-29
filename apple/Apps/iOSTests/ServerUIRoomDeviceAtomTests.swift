@@ -1252,74 +1252,135 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
         XCTAssertTrue(caller.calls.isEmpty)
     }
 
-    func testHumidifierDemoSheetKeepsTwoColumnsAndAccessibleControlsAtAX5() async throws {
-        let fixture = try XCTUnwrap(RoomDeviceFixture.all().first { $0.id == "humidifier" })
-        let config = try XCTUnwrap(HumidifierConfig.all.first)
-        let targetPublication = try humidifierPublication("humidifier-target")
-        let powerPublication = try humidifierPublication(
-            "humidifier-power", presentation: "capsule", on: "Turn On", off: "Turn Off"
-        )
-        guard case .roomDeviceControl(let targetDefinition)? = targetPublication.document.pages[0].surface.components.last,
-              case .roomDeviceControl(let powerDefinition)? = powerPublication.document.pages[0].surface.components.last else {
-            return XCTFail("Expected the authored Humidifier target and power controls")
+    func testAuthoredHumidifierSheetControlsStayPlacedAndReachableAtAX5OnLandscapeFamilies() async throws {
+        defer {
+            UKHinge.hasFold = false
+            UKHinge.frame = nil
         }
-        let caller = HostedCaller()
-        let source = ServerUIRoomDeviceSource(
-            descriptor: .humidifier(config), store: fixture.store, caller: caller
+        let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let url = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/component-example-humidifier-sheet.json")
+        let authored = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let body = try XCTUnwrap(authored["document"]?["pages"]?.array?[2]["components"]?.array?.first)
+        var fixture = try ServerUIRendererFixture.changing(
+            authored, path: "/document/modals/0/components", to: .array([body])
         )
-        let target = UKServerUIRoomDeviceAtom()
-        let power = UKServerUIRoomDeviceAtom()
-        let context = UKContext(store: fixture.store, caller: caller).with { $0.surface = .sheet }
-        target.update(targetDefinition, source: source, context: context)
-        power.update(powerDefinition, source: source, context: context)
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/modals/0/title", to: .string("Humidifier"))
+        let publication = try ServerUIRendererFixture.publication(fixture)
+        let config = try XCTUnwrap(publication.document.dataSources.compactMap {
+            if case let .roomDevice(id, .humidifier(value)) = $0, id == "humidifier-main" { return value }
+            return nil
+        }.first)
+        let poses: [(name: String, size: CGSize, isDuo: Bool)] = [
+            ("iPad landscape", CGSize(width: 1_194, height: 834), false),
+            ("Duo unfolded landscape", CGSize(width: 1_338, height: 669), true),
+        ]
 
-        let sheet = UKHeroTabsViewController(
-            hero: target, tabs: power, identifierBase: "humidifier",
-            usesTwoColumns: HumidifierLayout.usesTwoColumns
-        )
-        let window = HostedPage.show(sheet, size: CGSize(width: 1_024, height: 768))
-        defer { window.isHidden = true }
-        window.traitOverrides.horizontalSizeClass = .regular
-        window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
-        window.traitOverrides.legibilityWeight = .bold
-        await FeatureHost.settleAsync(0.2)
+        for pose in poses {
+            let store = EntityStore()
+            store.replaceAll([
+                .init(entityId: config.powerEntityId, state: "on"),
+                .init(entityId: config.modeEntityId, state: "Target Humidity"),
+                .init(entityId: config.targetHumidityEntityId, state: "50"),
+                .init(entityId: config.currentHumidityEntityId, state: "47"),
+                .init(entityId: config.currentTemperatureEntityId, state: "22"),
+                .init(entityId: config.displayEntityId, state: "on"),
+                .init(entityId: config.mistLevelEntityId, state: "5"),
+                .init(entityId: config.timerMinutesEntityId, state: "0"),
+                .init(entityId: config.timerRemainingEntityId, state: "0"),
+                .init(entityId: config.humidifyingEntityId, state: "on"),
+                .init(entityId: config.tankRemovedEntityId, state: "off"),
+                .init(entityId: config.waterLowEntityId, state: "off"),
+                .init(entityId: config.vacationModeEntityId, state: "off"),
+            ])
+            let caller = HostedCaller()
+            let renderer = try UKServerUIRenderer(
+                publication: publication,
+                context: UKContext(store: store, caller: caller),
+                backdrop: ServerUIRendererFixture.backdrop()
+            )
+            let window = HostedPage.show(renderer, size: pose.size)
+            defer { window.isHidden = true }
+            window.traitOverrides.horizontalSizeClass = .regular
+            window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            window.traitOverrides.legibilityWeight = .bold
+            UKHinge.hasFold = pose.isDuo
+            UKHinge.frame = nil
+            renderer.view.layoutIfNeeded()
+            let root = try ServerUIRendererFixture.root(renderer)
+            try renderer.perform(.present(modalId: "modal-swatch", arguments: .init(), ifPresented: .reject), from: root)
+            XCTAssertTrue(HostedPage.until(6, {
+                renderer.modal?.topViewController is UKServerUIPage && renderer.modal?.transitionCoordinator == nil
+            }), pose.name)
+            let sheet = try XCTUnwrap(renderer.modal?.topViewController as? UKServerUIPage, pose.name)
+            await FeatureHost.settleAsync(0.2)
+            let tabs = try XCTUnwrap(sheet.nodes["humidifier-body"]?.view as? UKServerUILocalTabs, pose.name)
+            XCTAssertTrue(tabs.window === window, "\(pose.name): the compiled component is mounted through the page")
+            XCTAssertTrue(SplitPolicy.allowsSplit(size: pose.size, isRegularWidth: true), pose.name)
 
-        XCTAssertEqual(sheet.view.accessibilityIdentifier, "humidifier.twoColumn")
-        let scrolls = sheet.view.subviews.compactMap { $0 as? UIScrollView }
-        XCTAssertEqual(scrolls.count, 2)
-        XCTAssertTrue(target.isDescendant(of: scrolls[0]), "the demo target hero is in the leading column")
-        XCTAssertTrue(power.isDescendant(of: scrolls[1]), "the demo Power control is in the trailing column")
-        XCTAssertEqual(scrolls[0].frame.width, 512, accuracy: 1)
-        XCTAssertEqual(scrolls[1].frame.minX, 512, accuracy: 1)
+            func atom(_ control: ServerUIRoomDeviceControl.Kind) throws -> UKServerUIRoomDeviceAtom {
+                try XCTUnwrap(
+                    sheet.nodes.values.compactMap { $0.view as? UKServerUIRoomDeviceAtom }
+                        .first { $0.definition?.control == control },
+                    "\(pose.name): \(control)"
+                )
+            }
+            let power = try atom(.humidifierPower)
+            let mode = try atom(.humidifierMode)
+            let target = try atom(.humidifierTarget)
+            let powerLine = try XCTUnwrap(HostedPage.descendants(of: power).compactMap { $0 as? UKToggleLine }.first)
+            let powerSwitch = try XCTUnwrap(HostedPage.descendants(of: power).compactMap { $0 as? UISwitch }.first)
+            let modeMenu = try XCTUnwrap(
+                HostedPage.descendants(of: mode).compactMap { $0 as? UIButton }.first { $0.menu != nil }
+            )
+            let dial = try XCTUnwrap(HostedPage.descendants(of: target).compactMap { $0 as? UKDialControlView }.first)
+            let handle = try XCTUnwrap(dial.handleViews["value"])
 
-        let dial = try XCTUnwrap(FeatureHost.view(targetDefinition.node.id, in: target) as? UKDialControlView)
-        let handle = try XCTUnwrap(dial.handleViews["value"])
-        XCTAssertTrue(handle.isAccessibilityElement)
-        XCTAssertTrue(handle.accessibilityTraits.contains(.adjustable))
-        XCTAssertEqual(handle.accessibilityValue, "50 percent")
-        XCTAssertGreaterThanOrEqual(handle.bounds.width, 64)
-        XCTAssertGreaterThanOrEqual(handle.bounds.height, 64)
-        XCTAssertEqual(
-            dial.faceView.accessibilityElements?.map { ($0 as? UIView)?.accessibilityIdentifier },
-            [dial.readoutView.accessibilityIdentifier, handle.accessibilityIdentifier],
-            "the readout precedes its adjustable handle in VoiceOver"
-        )
-        let readoutFrame = dial.readoutView.convert(dial.readoutView.bounds, to: sheet.view)
-        XCTAssertLessThanOrEqual(readoutFrame.maxX, scrolls[0].frame.maxX + 0.5)
-        XCTAssertFalse(readoutFrame.intersects(scrolls[1].frame), "the AX5 readout stays in the leading column")
+            XCTAssertTrue(powerSwitch.isOn && powerSwitch.isEnabled && powerSwitch.isAccessibilityElement, pose.name)
+            XCTAssertGreaterThanOrEqual(powerSwitch.bounds.width, 44, pose.name)
+            XCTAssertGreaterThanOrEqual(powerLine.bounds.height, 44, pose.name)
+            XCTAssertTrue(modeMenu.isEnabled && modeMenu.isAccessibilityElement, pose.name)
+            XCTAssertEqual(modeMenu.accessibilityLabel, "Mode", pose.name)
+            XCTAssertEqual(modeMenu.accessibilityValue, "Target Humidity", pose.name)
+            XCTAssertGreaterThanOrEqual(modeMenu.bounds.height, 44, pose.name)
+            XCTAssertTrue(handle.isAccessibilityElement && handle.accessibilityTraits.contains(.adjustable), pose.name)
+            XCTAssertEqual(handle.accessibilityValue, "50 percent", pose.name)
+            XCTAssertGreaterThanOrEqual(handle.bounds.width, 64, pose.name)
+            XCTAssertGreaterThanOrEqual(handle.bounds.height, 64, pose.name)
+            XCTAssertEqual(
+                dial.faceView.accessibilityElements?.map { ($0 as? UIView)?.accessibilityIdentifier },
+                [dial.readoutView.accessibilityIdentifier, handle.accessibilityIdentifier],
+                "\(pose.name): VoiceOver reads the readout before the adjustable handle"
+            )
 
-        let button = try XCTUnwrap(
-            HostedPage.descendants(of: power).compactMap { $0 as? UIButton }
-                .first { $0.accessibilityLabel == "Turn Off" }
-        )
-        XCTAssertTrue(button.isAccessibilityElement)
-        XCTAssertTrue(button.isEnabled)
-        XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
-        XCTAssertLessThanOrEqual(
-            button.convert(button.bounds, to: sheet.view).maxX,
-            scrolls[1].frame.maxX + 0.5
-        )
-        XCTAssertTrue(caller.calls.isEmpty)
+            let scroll = try XCTUnwrap(sheet.pageScroll, pose.name)
+            func reveal(_ control: UIView) {
+                let frame = control.convert(control.bounds, to: scroll)
+                scroll.scrollRectToVisible(frame.insetBy(dx: -16, dy: -16), animated: false)
+                scroll.layoutIfNeeded()
+                let visible = control.convert(control.bounds, to: scroll)
+                XCTAssertTrue(scroll.bounds.intersects(visible), "\(pose.name): \(control.accessibilityIdentifier ?? "control") is reachable")
+                let centre = control.convert(CGPoint(x: control.bounds.midX, y: control.bounds.midY), to: sheet.view)
+                let hit = sheet.view.hitTest(centre, with: nil)
+                XCTAssertTrue(hit === control || hit?.isDescendant(of: control) == true || control.isAccessibilityElement,
+                              "\(pose.name): the placed control remains reachable")
+            }
+            reveal(powerLine)
+            reveal(modeMenu)
+            reveal(handle)
+
+            let powerFrame = power.convert(power.bounds, to: tabs)
+            let modeFrame = mode.convert(mode.bounds, to: tabs)
+            let targetFrame = target.convert(target.bounds, to: tabs)
+            XCTAssertEqual(powerFrame.minX, modeFrame.minX, accuracy: 0.5, pose.name)
+            XCTAssertEqual(modeFrame.minX, targetFrame.minX, accuracy: 0.5, pose.name)
+            XCTAssertFalse(powerFrame.intersects(modeFrame), "\(pose.name): controls stay in the authored vertical layout")
+            XCTAssertFalse(modeFrame.intersects(targetFrame), "\(pose.name): controls stay in the authored vertical layout")
+            XCTAssertLessThan(powerFrame.maxX, tabs.bounds.maxX + 0.5, pose.name)
+            XCTAssertLessThan(modeFrame.maxX, tabs.bounds.maxX + 0.5, pose.name)
+            XCTAssertLessThan(targetFrame.maxX, tabs.bounds.maxX + 0.5, pose.name)
+            XCTAssertTrue(caller.calls.isEmpty, pose.name)
+            window.isHidden = true
+        }
     }
 
     func testTargetPresentationShowsOnlyAStandardHeadingBeforeTheDial() async throws {

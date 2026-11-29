@@ -1550,6 +1550,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     /// - Parameter collection: The collection that is the page's whole body, or nil for the column.
     private func hostScroller(_ collection: UKServerUICollectionView?) {
         guard let body else { return }
+        nodes.values.compactMap { $0.view as? UKServerUICollectionView }.forEach { $0.setScrollLifecycleDelegate(nil) }
+        collection?.setScrollLifecycleDelegate(self)
         let host = collection?.scrollerHost ?? body
         let scroll: UIScrollView = collection?.scrollerView ?? body
         if slot.subviews.first !== host {

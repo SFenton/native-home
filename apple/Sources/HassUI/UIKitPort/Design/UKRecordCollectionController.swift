@@ -101,6 +101,8 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
         didSet { if listAppearance != oldValue { collectionView.collectionViewLayout.invalidateLayout() } }
     }
     weak var owner: (any UKRecordCollectionOwner)?
+    /// The page receives scroll edges from a collection it hosts as its scroller; UIKit keeps this controller as the collection delegate.
+    weak var scrollLifecycleDelegate: (any UIScrollViewDelegate)?
     /// Called with a record's key each time its cell is configured; tests use it to prove only changed rows reconfigure.
     var configured: ((String) -> Void)?
     /// The page body's padding. The content is inset by it and centred up to ``maxWidth``.
@@ -410,6 +412,24 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
     /// A change of fold re-tracks the cards one turn after it is published, so the reflow runs inside ``UKReflow``'s animation.
     @objc private func foldChanged() {
         DispatchQueue.main.async { [weak self] in self?.collectionView.collectionViewLayout.invalidateLayout() }
+    }
+
+    // MARK: Scrolling
+
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        scrollLifecycleDelegate?.scrollViewWillBeginDragging?(scrollView)
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        scrollLifecycleDelegate?.scrollViewDidEndDragging?(scrollView, willDecelerate: decelerate)
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        scrollLifecycleDelegate?.scrollViewDidEndDecelerating?(scrollView)
+    }
+
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
+        scrollLifecycleDelegate?.scrollViewDidEndScrollingAnimation?(scrollView)
     }
 
     // MARK: Interaction

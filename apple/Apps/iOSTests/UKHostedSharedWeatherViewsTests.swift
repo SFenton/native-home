@@ -4,6 +4,74 @@ import UIKit
 import XCTest
 @testable import HassUI
 
+private struct HostedWeatherFixtureError: Error {}
+
+@MainActor
+struct HostedWeatherCollectionPage {
+    let renderer: UKServerUIRenderer
+    let page: UKServerUIPage
+    let collection: UKServerUICollectionView
+    let scroll: UIScrollView
+    let atmosphere: UKWeatherAtmosphereView
+    let window: UIWindow
+
+    static func show(size: CGSize = CGSize(width: 393, height: 852)) throws -> HostedWeatherCollectionPage {
+        let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let corpus = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/surface-ground-weather-atmosphere.json")
+        var root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: corpus))
+        let records = try JSONDecoder().decode(
+            JSONValue.self,
+            from: Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ServerUIRecordsFixture.json"))
+        )
+        guard case .object(var collectionJSON) = try XCTUnwrap(records["components"]?.array?.first),
+              case .object(var props) = collectionJSON["props"] else {
+            throw HostedWeatherFixtureError()
+        }
+        props["template"] = .string("recipes")
+        collectionJSON["props"] = .object(props)
+        root = try ServerUIRendererFixture.changing(
+            root, path: "/document/modals/0/components", to: .array([.object(collectionJSON)])
+        )
+        let capabilities = Set(try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string) + ["sh.collection@1"])
+        root = try ServerUIRendererFixture.changing(
+            root, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string))
+        )
+        let publication = try ServerUIRendererFixture.publication(root)
+        let store = EntityStore()
+        store.replaceAll([
+            EntityState(entityId: "weather.demo_home", state: "rainy"),
+            EntityState(entityId: "sun.demo_sun", state: "above_horizon"),
+        ])
+        let source = ServerUIRecordFixtureSource(recipes: true, recipeCount: 12)
+        let renderer = try UKServerUIRenderer(
+            publication: publication,
+            context: UKContext(store: store),
+            backdrop: ServerUIRendererFixture.backdrop(),
+            records: UKServerUIRecords(collections: ["demo-items": source])
+        )
+        let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
+        let rootPage = try ServerUIRendererFixture.root(renderer)
+        try renderer.perform(.present(modalId: "modal-swatch", arguments: .init(), ifPresented: .reject), from: rootPage)
+        guard HostedPage.until(6, {
+            renderer.modal?.topViewController is UKServerUIPage && renderer.modal?.transitionCoordinator == nil
+        }) else { throw HostedWeatherFixtureError() }
+        let page = try XCTUnwrap(renderer.modal?.topViewController as? UKServerUIPage)
+        let collection = try XCTUnwrap(page.nodes["record-list"]?.view as? UKServerUICollectionView)
+        let scroll = try XCTUnwrap(collection.scrollerView)
+        guard page.pageScroll === scroll, HostedPage.until({ scroll.window != nil }) else {
+            throw HostedWeatherFixtureError()
+        }
+        return try HostedWeatherCollectionPage(
+            renderer: renderer,
+            page: page,
+            collection: collection,
+            scroll: scroll,
+            atmosphere: XCTUnwrap(page.weatherAtmosphere),
+            window: window
+        )
+    }
+}
+
 /// The weather card's small drawn parts: the gauge rail that glides to a new range, the wind compass that turns the short way round,
 /// and the measuring of the chart, gauge, arc and tile the sheet lays out.
 @MainActor
@@ -81,7 +149,7 @@ final class UKHostedSharedWeatherViewsTests: XCTestCase {
         XCTAssertTrue(falls.allSatisfy { $0.path != nil && $0.animation(forKey: "fall") == nil })
     }
 
-    func testRainPausesOnScrollAndOffscreenWithoutLayingOutPerFrame() throws {
+    func testHostedCollectionScrollLifecyclePausesRainAndResumesAfterReappearance() throws {
         let previousPause = UKDesign.animationsPaused
         let previousReduce = UKMotion.reduceMotionOverride
         UKDesign.animationsPaused = false
@@ -91,27 +159,47 @@ final class UKHostedSharedWeatherViewsTests: XCTestCase {
             UKMotion.reduceMotionOverride = previousReduce
         }
 
-        let atmosphere = UKWeatherAtmosphereView(scene: .rain)
-        let host = UIViewController()
-        host.view.addSubview(atmosphere)
-        atmosphere.frame = CGRect(x: 0, y: 0, width: 320, height: 640)
-        let window = HostedPage.show(host, size: CGSize(width: 320, height: 640))
-        defer { window.isHidden = true }
-        host.view.layoutIfNeeded()
-        let decoration = try XCTUnwrap(atmosphere.subviews.first)
+        let hosted = try HostedWeatherCollectionPage.show()
+        defer { hosted.window.isHidden = true }
+        let decoration = try XCTUnwrap(hosted.atmosphere.subviews.first)
         let falls = decoration.layer.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+        let delegate = try XCTUnwrap(hosted.scroll.delegate)
+        let recordController = try XCTUnwrap(hosted.collection.recordController)
+        XCTAssertTrue(delegate === recordController, "the collection keeps its selection, prefetch and reuse delegate")
+        XCTAssertTrue(hosted.page.pageScroll === hosted.scroll, "the page follows the collection's real scroller")
 
         XCTAssertEqual(falls.count, 5)
-        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") != nil })
+        XCTAssertTrue(HostedPage.until { falls.allSatisfy { $0.animation(forKey: "fall") != nil } })
         let initialDraws = decoration.layer.sublayers?.count
-        atmosphere.setPageScrolling(true)
+        delegate.scrollViewWillBeginDragging?(hosted.scroll)
         XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") == nil }, "the scroll lifecycle pauses all compositor paths")
         XCTAssertEqual(decoration.layer.sublayers?.count, initialDraws, "scrolling changes no layers")
 
-        atmosphere.setPageScrolling(false)
+        delegate.scrollViewDidEndDragging?(hosted.scroll, willDecelerate: false)
         XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") != nil }, "idle scroll resumes the same paths")
-        atmosphere.isHidden = true
-        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") == nil }, "an offscreen ground is still")
+
+        delegate.scrollViewWillBeginDragging?(hosted.scroll)
+        try hosted.renderer.perform(
+            .push(.init(pageId: "page-echo", arguments: .init(), origin: .sender, duplicate: .reuseNearest)),
+            from: hosted.page
+        )
+        XCTAssertTrue(HostedPage.until(6, {
+            (hosted.renderer.modal?.topViewController as? UKServerUIPage)?.surfaceID == "page-echo"
+                && hosted.atmosphere.isHidden
+        }), "the weather page detaches behind the pushed page")
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") == nil }, "the detached ground is still")
+
+        delegate.scrollViewDidEndDecelerating?(hosted.scroll)
+        XCTAssertTrue(hosted.atmosphere.isHidden)
+        XCTAssertTrue(falls.allSatisfy { $0.animation(forKey: "fall") == nil }, "a late end event cannot resume a detached ground")
+
+        let detail = try XCTUnwrap(hosted.renderer.modal?.topViewController as? UKServerUIPage)
+        try hosted.renderer.perform(.back, from: detail)
+        XCTAssertTrue(HostedPage.until(6, {
+            hosted.renderer.modal?.topViewController === hosted.page
+                && !hosted.atmosphere.isHidden
+                && falls.allSatisfy { $0.animation(forKey: "fall") != nil }
+        }), "the same page resumes when it reappears and the real scroller is idle")
     }
 
     func testReduceMotionKeepsRainStatic() throws {
