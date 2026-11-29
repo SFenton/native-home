@@ -203,6 +203,17 @@
     "false": "It is local to one screen, one component in a few places, or a behaviour with no app-wide look"
    },
    "note": "Owner 2026-11-03: agent-initiated app-wide changes park for the owner; local ones are autonomous."
+  },
+  {
+   "id": "context.patterns",
+   "type": "noul-set",
+   "kind": "ranked",
+   "state_fields": [
+    "title",
+    "body"
+   ],
+   "labels": "labels/context.patterns.jsonl",
+   "note": "Ranked probe: no wording here, the measured wording is the question file's (lane and base). Tier 1 asks each question about every test row and compares recall@8 and the precision of the hints the pre-read prints. Rows: tools/agent_eval.py (ranked_rows)."
   }
  ]
 }
