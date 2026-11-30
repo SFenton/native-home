@@ -221,30 +221,15 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
                         do { try page.renderer?.perform(destination, from: page, source: host) }
                         catch { self.vacation.cancelConfirmation(); throw error }
                     } else if self.vacation.isConfirmingDisable {
-                        guard let confirmation = self.vacation.disableConfirmation,
-                              let receipt = self.alertOwnership.begin() else {
+                        guard let confirmation = self.vacation.disableConfirmation else {
                             throw HouseholdSettingsTarget.Failure.stale
                         }
-                        let spec = AlertCopy.turnOffVacation
-                        let alert = UIAlertController(title: spec.title, message: spec.message, preferredStyle: .alert)
-                        alert.addAction(UIAlertAction(title: spec.confirm.title, style: .default) { [weak self] _ in
-                            guard let self else { return }
-                            guard self.alertOwnership.finish(receipt) else { return }
-                            host.perform(from: page) {
-                                try self.requireCurrent()
-                                guard self.vacation.confirmDisable(confirmation) else {
-                                    throw HouseholdSettingsTarget.Failure.stale
-                                }
+                        try self.confirm(AlertCopy.turnOffVacation, id: control.node.id, host: host, page: page,
+                                         onCancel: { $0.vacation.cancelDisable(confirmation) }) { owner in
+                            guard owner.vacation.confirmDisable(confirmation) else {
+                                throw HouseholdSettingsTarget.Failure.stale
                             }
-                        })
-                        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in
-                            guard let self, self.alertOwnership.finish(receipt) else { return }
-                            host.perform(from: page) {
-                                try self.requireCurrent()
-                                _ = self.vacation.cancelDisable(confirmation)
-                            }
-                        })
-                        page.present(alert, animated: true)
+                        }
                     }
                 case .vacationConfirm:
                     let draft = self.vacation.draftGeneration
@@ -253,6 +238,7 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
                     }
                     submittedGeneration = (draft, self.vacation.draftGeneration)
                 case .soloToggle:
+                    guard !self.confirming else { return }
                     if !self.solo.toggleChecked {
                         guard self.solo.openEditor() else { throw HouseholdSettingsTarget.Failure.stale }
                         if let destination = control.destination {
@@ -261,22 +247,10 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
                         }
                     } else {
                         let expected = self.solo.snapshot
-                        let spec = AlertCopy.endSoloTrip
-                        guard let receipt = self.alertOwnership.begin() else { return }
-                        let alert = UIAlertController(title: spec.title, message: spec.message, preferredStyle: .alert)
-                        alert.addAction(UIAlertAction(title: spec.confirm.title, style: .destructive) { [weak self] _ in
-                            guard let self else { return }
-                            guard self.alertOwnership.finish(receipt) else { return }
-                            host.perform(from: page) {
-                                try self.requireCurrent()
-                                guard self.solo.snapshot == expected else { throw HouseholdSettingsTarget.Failure.stale }
-                                self.run(from: page) { await self.solo.toggle() }
-                            }
-                        })
-                        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in
-                            _ = self?.alertOwnership.finish(receipt)
-                        })
-                        page.present(alert, animated: true)
+                        try self.confirm(AlertCopy.endSoloTrip, id: control.node.id, host: host, page: page) { owner in
+                            guard owner.solo.snapshot == expected else { throw HouseholdSettingsTarget.Failure.stale }
+                            owner.run(from: page) { await owner.solo.toggle() }
+                        }
                     }
                 case .soloConfirm: self.run(from: page) { await self.solo.confirmSchedule() }
                 case .awayRestore:
@@ -344,6 +318,10 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
                 model = UKSoloTripContent.travelerModel(tile)
             default: return nil
             }
+            // The provider asks so the question can retain the plan and block publication replacement.
+            if control.kind == .vacationToggle || control.kind == .soloToggle {
+                for index in model.actions.indices { model.actions[index].confirmation = nil }
+            }
             model.title = control.node.title
             model.identifier = control.node.id
             return model
@@ -359,6 +337,20 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
             return tile
         }
         return row
+    }
+
+    private func confirm(_ spec: AlertCopy.Spec, id: String, host: UKServerUISettingsAtom, page: UKServerUIPage,
+                         onCancel: ((UKServerUIAwayProvider) -> Void)? = nil,
+                         operation: @escaping (UKServerUIAwayProvider) throws -> Void) throws {
+        guard let receipt = alertOwnership.begin() else { throw HouseholdSettingsTarget.Failure.stale }
+        UKAlerts.alert(spec, from: page, confirmID: TileActionConfirmation.confirmIdentifier(id),
+                       cancelID: TileActionConfirmation.cancelIdentifier(id), onCancel: { [weak self] in
+            guard let self, self.alertOwnership.finish(receipt) else { return }
+            onCancel?(self)
+        }) { [weak self, weak host, weak page] in
+            guard let self, self.alertOwnership.finish(receipt), let host, let page else { return }
+            host.perform(from: page) { try self.requireCurrent(); try operation(self) }
+        }
     }
 
     private func run(from page: UKServerUIPage, _ operation: @escaping @MainActor () async -> Void) {

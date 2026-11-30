@@ -1,5 +1,6 @@
 import HassCore
 import HassDesign
+import HassDemoHouse
 import UIKit
 import XCTest
 @testable import HassUI
@@ -30,6 +31,120 @@ final class UKHostedVacationTests: DemoHouseTestCase {
         let house: VacationGalleryHouse
         let host: UIViewController
         let window: UIWindow
+    }
+
+    private final class ConfiguredSession {
+        var current = true
+        var refusals = 0
+    }
+
+    @MainActor
+    private final class ConfiguredAwayRecorder: HassServiceCalling, HassServiceResponding {
+        private(set) var services: [String] = []
+        private(set) var operations: [String] = []
+
+        func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
+            services.append("\(domain).\(service)")
+        }
+
+        func callServiceWithResponse(_ domain: String, _ service: String,
+                                     data: [String: any Sendable]) async throws -> JSONValue {
+            operations.append(data["operation"] as? String ?? "unknown")
+            return .object(["status": .string("accepted"), "revision": .number(4)])
+        }
+    }
+
+    @MainActor
+    private struct ConfiguredScreen {
+        let store: EntityStore
+        let provider: UKServerUIAwayProvider
+        let recorder: ConfiguredAwayRecorder
+        let session: ConfiguredSession
+        let renderer: UKServerUIRenderer
+        let page: UKServerUIPage
+        let window: UIWindow
+
+        func tile(_ id: String) throws -> UKGlassTileView {
+            let node = try XCTUnwrap(page.nodes[id]?.view)
+            return try XCTUnwrap(node as? UKGlassTileView
+                ?? HostedPage.descendants(of: node).compactMap { $0 as? UKGlassTileView }.first)
+        }
+
+        func tapBody(_ id: String) throws { try tile(id).sendActions(for: .touchUpInside) }
+
+        func tapDisc(_ id: String) throws {
+            let disc = try XCTUnwrap(HostedPage.descendants(of: tile(id)).compactMap { $0 as? UKTileActionDisc }.first)
+            disc.sendActions(for: .touchUpInside)
+        }
+    }
+
+    private func configuredPublication() throws -> ServerUICompositionPublication {
+        let check = try XCTUnwrap(DemoHouse.config.vacation.checklist.first)
+        var json = try ServerUIPreviewPlaceholderTests.json(checkItem: check.entityId)
+        let icon: JSONValue = .object(["type": "sf-symbol", "name": "power", "rendering": "canonical", "unavailable": "reject"])
+        let destination: JSONValue = .object(["type": "present", "modalId": "fixture-camera-viewer",
+                                               "arguments": .object([:]), "ifPresented": "reject"])
+        func control(_ id: String, _ kind: String) -> JSONValue {
+            .object(["id": .string(id), "title": .string(id), "type": "settings-control",
+                     "layout": .object(["span": .number(1)]), "icon": icon,
+                     "props": .object(["sourceId": "fixture-away", "kind": .string(kind), "item": "",
+                                       "subtitle": "", "destination": destination])])
+        }
+        let components = try XCTUnwrap(json["document"]?["pages"]?.array?.first?["components"]?.array)
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components",
+            to: .array(components + [control("configured-vacation", "vacation-toggle"),
+                                      control("configured-solo", "solo-toggle")]))
+        return try ServerUICompositionPublication.decode(JSONEncoder().encode(json))
+    }
+
+    private func configuredAwayPage(_ scenario: VacationFixtures.Scenario, size: CGSize) async throws -> ConfiguredScreen {
+        let store = VacationFixtures.store(scenario)
+        let recorder = ConfiguredAwayRecorder()
+        let session = ConfiguredSession()
+        let viewer = try XCTUnwrap(DemoHouse.config.chores.people.first)
+        let provider = try UKServerUIHouseholdProviders.away(
+            id: "away", configuration: DemoHouse.config, authenticatedUserID: viewer.haUserId,
+            store: store, caller: recorder, current: { session.current })
+        let publication = try configuredPublication()
+        let renderer = try UKServerUIRenderer(
+            publication: publication, context: UKContext(store: store, caller: recorder),
+            backdrop: ServerUIRendererFixture.backdrop(),
+            weatherReader: UKServerUIPreviewPlaceholders.weatherReader(for: publication.document),
+            cameraReader: UKServerUIPreviewPlaceholders.cameraReader(for: publication.document),
+            settingsProviders: ["away": provider])
+        renderer.onError = { error in
+            if error.code == .interactionBlocked { session.refusals += 1 }
+        }
+        let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
+        HostedPage.layoutTracked()
+        let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        await FeatureHost.settleAsync(0.3)
+        return .init(store: store, provider: provider, recorder: recorder, session: session,
+                     renderer: renderer, page: page, window: window)
+    }
+
+    private func assertPlainConfirmation(_ alert: UIAlertController, _ spec: AlertCopy.Spec,
+                                         file: StaticString = #filePath, line: UInt = #line) throws {
+        XCTAssertEqual(alert.title, spec.title, file: file, line: line)
+        XCTAssertEqual(alert.message, spec.message, file: file, line: line)
+        XCTAssertEqual(alert.actions.map(\.title), ["Cancel", spec.confirm.title], file: file, line: line)
+        let confirm = try XCTUnwrap(alert.actions.last, file: file, line: line)
+        XCTAssertEqual(confirm.style, .default, file: file, line: line)
+        XCTAssertEqual(alert.preferredAction?.title, spec.confirm.title, file: file, line: line)
+    }
+
+    private func answerStale(_ alert: UIAlertController, _ spec: AlertCopy.Spec, in screen: ConfiguredScreen) async {
+        let before = screen.session.refusals
+        XCTAssertTrue(FeatureHost.answer(alert, spec.confirm.title))
+        let settled = await FeatureHost.settleAsync(until: {
+            screen.session.refusals == before + 1 && FeatureHost.alert(on: screen.renderer) !== alert
+        })
+        XCTAssertTrue(settled, "A stale confirmation reports a refusal and dismisses")
+        if let message = FeatureHost.alert(on: screen.renderer), message.title == "Couldn't Apply Change" {
+            XCTAssertTrue(FeatureHost.answer(message, "OK"))
+            let closed = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: screen.renderer) == nil })
+            XCTAssertTrue(closed)
+        }
     }
 
     // MARK: Vacation Mode
@@ -186,6 +301,47 @@ final class UKHostedVacationTests: DemoHouseTestCase {
         XCTAssertEqual(household.errorCode, code, "Back with no sheet open leaves the visible error in place.")
     }
 
+    func testConfiguredVacationTileOwnsOnePlainQuestionAndCommitsOnce() async throws {
+        for (family, size) in [("iPhone", CGSize(width: 390, height: 844)), ("Duo", CGSize(width: 466, height: 678)),
+                               ("iPad", CGSize(width: 820, height: 1180))] {
+            let screen = try await configuredAwayPage(.vacation, size: size)
+            defer { screen.window.isHidden = true }
+            let tile = try screen.tile("configured-vacation")
+
+            try screen.tapBody("configured-vacation")
+            let cancelled = try XCTUnwrap(FeatureHost.alert(on: screen.renderer), "\(family): body presents the question")
+            try assertPlainConfirmation(cancelled, AlertCopy.turnOffVacation)
+            XCTAssertTrue(screen.recorder.services.isEmpty, "\(family): opening and cancelling send nothing")
+            XCTAssertTrue(FeatureHost.answer(cancelled, "Cancel"))
+            let cancellationSettled = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: screen.renderer) == nil })
+            XCTAssertTrue(cancellationSettled, family)
+            XCTAssertTrue(screen.recorder.services.isEmpty, "\(family): Cancel sends nothing")
+
+            try screen.tapDisc("configured-vacation")
+            let stale = try XCTUnwrap(FeatureHost.alert(on: screen.renderer), "\(family): disc presents the question")
+            screen.store.apply([EntityState(entityId: DemoHouse.config.vacation.modeEntityId, state: "off")])
+            let turnedOff = await FeatureHost.settleAsync(until: { tile.model.actions.first?.isOn == false })
+            XCTAssertTrue(turnedOff, family)
+            await answerStale(stale, AlertCopy.turnOffVacation, in: screen)
+            XCTAssertTrue(screen.recorder.services.isEmpty, "\(family): a stale Turn Off intent sends nothing")
+
+            screen.store.apply([EntityState(entityId: DemoHouse.config.vacation.modeEntityId, state: "on")])
+            let turnedOn = await FeatureHost.settleAsync(until: { tile.model.actions.first?.isOn == true })
+            XCTAssertTrue(turnedOn, family)
+            try screen.tapDisc("configured-vacation")
+            let confirmed = try XCTUnwrap(FeatureHost.alert(on: screen.renderer), "\(family): the current question appears once")
+            try assertPlainConfirmation(confirmed, AlertCopy.turnOffVacation)
+            XCTAssertTrue(FeatureHost.answer(confirmed, AlertCopy.turnOffVacation.confirm.title))
+            let callCount = Vacation.disableCalls(targets: screen.provider.vacation.targets).count
+            let committed = await FeatureHost.settleAsync(until: {
+                screen.recorder.services.count == callCount && FeatureHost.alert(on: screen.renderer) == nil
+            })
+            XCTAssertTrue(committed, family)
+            XCTAssertNil(FeatureHost.alert(on: screen.renderer), "\(family): confirmation does not reveal a second question")
+            XCTAssertEqual(screen.recorder.services, Array(repeating: "input_boolean.turn_off", count: callCount), family)
+        }
+    }
+
     // MARK: Solo Trip
 
     private func soloPage(_ scenario: VacationFixtures.Scenario) async -> (Screen, UIViewController) {
@@ -253,5 +409,61 @@ final class UKHostedVacationTests: DemoHouseTestCase {
         await FeatureHost.settleAsync(1.0)
         XCTAssertTrue(s.house.lastCall.contains("schedule"), "confirming schedules the trip: \(s.house.lastCall)")
         _ = page
+    }
+
+    func testConfiguredSoloTileKeepsCancellationPlanGuardsAndOneCommand() async throws {
+        for (scenario, operation) in [(VacationFixtures.Scenario.soloActive, "end_now"),
+                                      (.soloScheduled, "cancel")] {
+            for (family, size) in [("iPhone", CGSize(width: 390, height: 844)), ("Duo", CGSize(width: 466, height: 678)),
+                                   ("iPad", CGSize(width: 820, height: 1180))] {
+                let screen = try await configuredAwayPage(scenario, size: size)
+                defer { screen.window.isHidden = true }
+
+                try screen.tapBody("configured-solo")
+                let cancelled = try XCTUnwrap(FeatureHost.alert(on: screen.renderer), "\(family): body presents End Solo Trip")
+                try assertPlainConfirmation(cancelled, AlertCopy.endSoloTrip)
+                XCTAssertTrue(FeatureHost.answer(cancelled, "Cancel"))
+                let cancellationSettled = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: screen.renderer) == nil })
+                XCTAssertTrue(cancellationSettled, family)
+                XCTAssertTrue(screen.recorder.operations.isEmpty, "\(family): Cancel sends nothing")
+
+                if scenario == .soloActive {
+                    try screen.tapDisc("configured-solo")
+                    let stalePlan = try XCTUnwrap(FeatureHost.alert(on: screen.renderer), "\(family): the active plan is asked once")
+                    let revision = screen.provider.solo.snapshot.revision
+                    var status = try XCTUnwrap(VacationFixtures.states(.soloActive).first {
+                        $0.entityId == DemoHouse.config.bedroom.householdAwayEntityId
+                    })
+                    var attributes = status.attributes
+                    attributes["revision"] = .number(Double(revision + 1))
+                    status.attributes = attributes
+                    screen.store.apply([status])
+                    let planMoved = await FeatureHost.settleAsync(until: {
+                        screen.provider.solo.snapshot.revision == revision + 1
+                    })
+                    XCTAssertTrue(planMoved, family)
+                    await answerStale(stalePlan, AlertCopy.endSoloTrip, in: screen)
+                    XCTAssertTrue(screen.recorder.operations.isEmpty, "\(family): the stale plan sends nothing")
+
+                    try screen.tapBody("configured-solo")
+                    let staleSession = try XCTUnwrap(FeatureHost.alert(on: screen.renderer), "\(family): the question can open before sign-out")
+                    screen.session.current = false
+                    await answerStale(staleSession, AlertCopy.endSoloTrip, in: screen)
+                    XCTAssertTrue(screen.recorder.operations.isEmpty, "\(family): the stale session sends nothing")
+                    screen.session.current = true
+                }
+
+                try screen.tapDisc("configured-solo")
+                let confirmed = try XCTUnwrap(FeatureHost.alert(on: screen.renderer), "\(family): the same plan is asked once")
+                try assertPlainConfirmation(confirmed, AlertCopy.endSoloTrip)
+                XCTAssertTrue(FeatureHost.answer(confirmed, AlertCopy.endSoloTrip.confirm.title))
+                let committed = await FeatureHost.settleAsync(until: {
+                    screen.recorder.operations.count == 1 && FeatureHost.alert(on: screen.renderer) == nil
+                })
+                XCTAssertTrue(committed, family)
+                XCTAssertNil(FeatureHost.alert(on: screen.renderer), "\(family): no second End Solo Trip question appears")
+                XCTAssertEqual(screen.recorder.operations, [operation], family)
+            }
+        }
     }
 }
