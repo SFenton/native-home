@@ -19,7 +19,7 @@ final class UKServerUIChoresCollection: UKServerUICollectionSource {
     @ObservationIgnored private let bag = UKObservationBag()
     @ObservationIgnored private var loadKeys: [String: TodoReloadKey] = [:]
     @ObservationIgnored private var observing = false
-    private var loadFailure: String?
+    private var loadFailures: [String: String] = [:]
     private var summaryTab: SummaryTab?
     private let allowed: Bool
     private let personalization: ServerUICompositionDocument.TodoCollection.Personalization?
@@ -83,7 +83,14 @@ final class UKServerUIChoresCollection: UKServerUICollectionSource {
             vacationModeOn: store.entity(ChoresConfig.vacationModeEntityId).state?.state == "on"), "checklist")
     }
     var loading: Bool { visibleSources.contains { $0.loading } }
-    var error: String? { allowed ? loadFailure ?? visibleSources.compactMap(\.error).first : ServerUITodoProvider.Failure.forbidden.localizedDescription }
+    var error: String? {
+        guard allowed else { return ServerUITodoProvider.Failure.forbidden.localizedDescription }
+        for source in visibleSources {
+            let id = source.provider.configuration.entityId
+            if let failure = loadFailures[id] ?? source.error { return failure }
+        }
+        return nil
+    }
     var hasPendingIntent: Bool { sources.values.contains(where: \.hasPendingIntent) }
     var isPinned: Bool { sources.values.contains(where: \.isPinned) }
     var hasMore: Bool { false }
@@ -100,9 +107,29 @@ final class UKServerUIChoresCollection: UKServerUICollectionSource {
     }
     func load() async throws {
         guard allowed else { throw ServerUITodoProvider.Failure.forbidden }
+        try checkCurrentSession()
         await model.refreshViewer()
-        for source in visibleSources { try await source.load() }
-        loadFailure = nil
+        try checkCurrentSession()
+        let visible = visibleSources
+        var loadedAny = false
+        var firstFailure: ServerUITodoProvider.Failure?
+        for source in visible {
+            try checkCurrentSession()
+            let id = source.provider.configuration.entityId
+            do {
+                try await source.load()
+                try checkCurrentSession()
+                loadFailures[id] = nil
+                loadedAny = true
+            } catch {
+                try checkCurrentSession()
+                guard let failure = error as? ServerUITodoProvider.Failure,
+                      case .service = failure else { throw error }
+                loadFailures[id] = failure.localizedDescription
+                if firstFailure == nil { firstFailure = failure }
+            }
+        }
+        try checkCurrentSession()
         if !observing {
             observing = true
             for source in visibleSources {
@@ -111,18 +138,32 @@ final class UKServerUIChoresCollection: UKServerUICollectionSource {
             }
             bag.observe { [weak self] in self?.syncLoads() }
         }
+        if !visible.isEmpty, !loadedAny, let firstFailure { throw firstFailure }
     }
     private func syncLoads() {
+        guard isCurrentSession() else { return }
         for list in configuration.lists where list.isVisible(to: model.viewerUserId, openItems: store.entity(list.entityId).state) {
             guard let source = sources[list.entityId], !source.hasPendingIntent else { continue }
             let key = TodoReloadKey(entity: store.entity(list.entityId).state, version: 0)
             guard loadKeys[list.entityId] != key else { continue }
             loadKeys[list.entityId] = key
-            Task { [weak self] in
-                do { try await source.load(); self?.loadFailure = nil }
-                catch { self?.loadFailure = error.localizedDescription }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                do {
+                    try self.checkCurrentSession()
+                    try await source.load()
+                    try self.checkCurrentSession()
+                    self.loadFailures[list.entityId] = nil
+                } catch {
+                    guard !Task.isCancelled, self.isCurrentSession() else { return }
+                    self.loadFailures[list.entityId] = error.localizedDescription
+                }
             }
         }
+    }
+    private func checkCurrentSession() throws {
+        try Task.checkCancellation()
+        guard isCurrentSession() else { throw CancellationError() }
     }
     func loadMore() async throws { throw ServerUIRecordFailure.invalidValue }
     func select(_ record: UKServerUIRecord) throws {
