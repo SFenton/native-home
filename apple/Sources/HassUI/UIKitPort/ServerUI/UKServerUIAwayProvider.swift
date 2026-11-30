@@ -198,23 +198,22 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
                     guard let resident = self.residents[control.item] else { throw HouseholdSettingsTarget.Failure.invalidTarget }
                     self.solo.selectTraveler(resident)
                 case .vacationToggle:
+                    guard !self.confirming else { return }
                     self.vacation.tapCard()
                     if self.vacation.isConfirming, let destination = control.destination {
                         do { try page.renderer?.perform(destination, from: page, source: host) }
                         catch { self.vacation.cancelConfirmation(); throw error }
                     } else if self.vacation.isConfirmingDisable {
-                        self.confirming = true
-                        let spec = AlertCopy.turnOffVacation
-                        let alert = UIAlertController(title: spec.title, message: spec.message, preferredStyle: .alert)
-                        alert.addAction(UIAlertAction(title: spec.confirm.title, style: .default) { [weak self] _ in
-                            guard let self else { return }
-                            defer { self.confirming = false }
-                            host.perform(from: page) { try self.requireCurrent(); self.vacation.confirmDisable() }
-                        })
-                        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in
-                            self?.confirming = false; self?.vacation.cancelDisable()
-                        })
-                        page.present(alert, animated: true)
+                        let expectedPlan = self.vacation.household.snapshot
+                        let expectedRange = self.vacation.savedRange
+                        self.confirm(AlertCopy.turnOffVacation, id: control.node.id, host: host, page: page,
+                                     onClose: { $0.vacation.cancelDisable() }) { owner in
+                            guard owner.vacation.cardEnabled, !owner.vacation.cardDisabled, !owner.vacation.soloTripEngaged,
+                                  owner.vacation.household.snapshot == expectedPlan, owner.vacation.savedRange == expectedRange else {
+                                throw HouseholdSettingsTarget.Failure.stale
+                            }
+                            owner.vacation.confirmDisable()
+                        }
                     }
                 case .vacationConfirm:
                     guard self.vacation.isConfirming, !self.vacation.invalidDateRange,
@@ -224,6 +223,7 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
                     submitted = true
                     self.vacation.confirm()
                 case .soloToggle:
+                    guard !self.confirming else { return }
                     if !self.solo.toggleChecked {
                         self.solo.openEditor()
                         if self.solo.editorOpen, let destination = control.destination {
@@ -232,20 +232,19 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
                         }
                     } else {
                         let expected = self.solo.snapshot
-                        let spec = AlertCopy.endSoloTrip
-                        self.confirming = true
-                        let alert = UIAlertController(title: spec.title, message: spec.message, preferredStyle: .alert)
-                        alert.addAction(UIAlertAction(title: spec.confirm.title, style: .destructive) { [weak self] _ in
-                            guard let self else { return }
-                            defer { self.confirming = false }
-                            host.perform(from: page) {
-                                try self.requireCurrent()
-                                guard self.solo.snapshot == expected else { throw HouseholdSettingsTarget.Failure.stale }
-                                self.run(from: page) { await self.solo.toggle() }
+                        self.confirm(AlertCopy.endSoloTrip, id: control.node.id, host: host, page: page) { owner in
+                            let matches = { owner.solo.snapshot == expected && owner.solo.toggleChecked && !owner.solo.toggleDisabled }
+                            guard matches() else { throw HouseholdSettingsTarget.Failure.stale }
+                            owner.run(from: page) {
+                                guard matches() else {
+                                    host.perform(from: page) {
+                                        throw HouseholdSettingsTarget.Failure.stale
+                                    }
+                                    return
+                                }
+                                await owner.solo.toggle()
                             }
-                        })
-                        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.confirming = false })
-                        page.present(alert, animated: true)
+                        }
                     }
                 case .soloConfirm: self.run(from: page) { await self.solo.confirmSchedule() }
                 case .awayRestore:
@@ -306,6 +305,10 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
                 model = UKSoloTripContent.travelerModel(tile)
             default: return nil
             }
+            // The provider asks so the question can retain the plan and block publication replacement.
+            if control.kind == .vacationToggle || control.kind == .soloToggle {
+                for index in model.actions.indices { model.actions[index].confirmation = nil }
+            }
             model.title = control.node.title
             model.identifier = control.node.id
             return model
@@ -321,6 +324,23 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
             return tile
         }
         return row
+    }
+
+    private func confirm(_ spec: AlertCopy.Spec, id: String, host: UKServerUISettingsAtom, page: UKServerUIPage,
+                         onClose: ((UKServerUIAwayProvider) -> Void)? = nil,
+                         operation: @escaping (UKServerUIAwayProvider) throws -> Void) {
+        confirming = true
+        let close = { [weak self] in
+            guard let self else { return }
+            self.confirming = false
+            onClose?(self)
+        }
+        UKAlerts.alert(spec, from: page, confirmID: TileActionConfirmation.confirmIdentifier(id),
+                       cancelID: TileActionConfirmation.cancelIdentifier(id), onCancel: close) { [weak self, weak host, weak page] in
+            defer { close() }
+            guard let self, let host, let page else { return }
+            host.perform(from: page) { try self.requireCurrent(); try operation(self) }
+        }
     }
 
     private func run(from page: UKServerUIPage, _ operation: @escaping @MainActor () async -> Void) {
