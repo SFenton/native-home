@@ -96,7 +96,8 @@ final class RecipeCollectionModel {
             do {
                 let page = try await service.browse(criteria, cursor: nil)
                 guard let self, self.generation == current else { return }
-                self.items = page.items
+                self.items = []
+                self.append(page.items)
                 self.cursor = page.nextCursor
                 self.hasMore = page.hasMore && page.nextCursor != nil
                 self.phase = .loaded

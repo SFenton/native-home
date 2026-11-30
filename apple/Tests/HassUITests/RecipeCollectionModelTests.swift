@@ -99,6 +99,26 @@ struct RecipeCollectionModelTests {
         #expect(service.browseCalls.count == 1)
     }
 
+    @Test func eachFirstPageKeepsTheFirstCardForARepeatedKey() async {
+        let service = FakeRecipeService()
+        service.browseHandler = { criteria, _ in
+            let offset = criteria.sort == .availability ? 0 : 10
+            return RecipeBrowsePage(items: [
+                RecipeCard(id: offset + 1, dedupeKey: "shared", title: "First"),
+                RecipeCard(id: offset + 2, dedupeKey: "shared", title: "Duplicate"),
+                RecipeCard(id: offset + 3, dedupeKey: "unique", title: "Unique"),
+            ])
+        }
+        let model = model(service)
+        model.appear()
+        await model.settle()
+        #expect(model.items.map(\.id) == [1, 3])
+
+        model.apply(sort: .expiry)
+        await model.settle()
+        #expect(model.items.map(\.id) == [11, 13])
+    }
+
     @Test func anEmptyResultAnnouncesThatNothingWasFound() async {
         let service = service(pages: [nil: RecipeBrowsePage(items: [])])
         let model = model(service)

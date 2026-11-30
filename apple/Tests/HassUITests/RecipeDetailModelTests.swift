@@ -60,6 +60,44 @@ struct RecipeDetailModelTests {
         #expect(reported == [7])
     }
 
+    @Test func aMismatchedDetailFailsWithoutReportingOrCommandsThenRecovers() async {
+        let service = FakeRecipeService()
+        var mismatched = true
+        service.detailHandler = { id in RecipeDetail(id: mismatched ? 8 : id, title: "Soup") }
+        var reported: [Int] = []
+        let model = model(service, onLoad: { reported.append($0.id) })
+
+        model.load()
+        await model.settle()
+        #expect(model.phase == .failed(message: "Unable to load recipe details.", unsupported: false))
+        #expect(model.detail == nil)
+        #expect(reported.isEmpty)
+        model.addMissingToGroceries()
+        #expect(service.groceryCalls.isEmpty)
+
+        mismatched = false
+        model.load()
+        await model.settle()
+        #expect(model.detail?.id == 7)
+        #expect(reported == [7])
+    }
+
+    @Test func aMismatchedRefreshKeepsAValidCachedDetail() async {
+        let service = FakeRecipeService()
+        service.detailHandler = { _ in RecipeDetail(id: 8, title: "Wrong") }
+        var reported: [Int] = []
+        let cached = detail()
+        let model = model(service, cached: cached, onLoad: { reported.append($0.id) })
+
+        model.load()
+        await model.settle()
+        #expect(model.detail == cached)
+        #expect(reported.isEmpty)
+        model.addMissingToGroceries()
+        await model.settle()
+        #expect(service.groceryCalls.map(\.recipeId) == [7])
+    }
+
     @Test func loadWithoutAServiceDoesNothing() async {
         let model = model(nil)
         model.load()
