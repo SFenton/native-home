@@ -10,20 +10,55 @@ import UIKit
 /// Projects the existing telemetry report into shell-owned keyed collections.
 @MainActor @Observable
 final class UKServerUIPerformanceProvider: UKServerUISettingsProvider {
+    enum DiagnosticsScope: Equatable {
+        case system
+        case preview
+    }
+
+    struct Dependencies {
+        let scope: DiagnosticsScope
+        let isRecording: @MainActor () -> Bool
+        let setRecording: @MainActor (Bool) -> Void
+        let readReport: @MainActor () -> PerformanceReport
+        let clearImages: @MainActor () -> Void
+        let reset: @MainActor () -> Void
+        let writeExport: @MainActor () async throws -> URL
+        let resetConfirmation: AlertCopy.Spec
+        let accessibilityHint: String?
+
+        @MainActor
+        static var system: Self {
+            .init(
+                scope: .system,
+                isRecording: { Telemetry.isEnabled },
+                setRecording: { Telemetry.isEnabled = $0 },
+                readReport: { PerformanceReport.current() },
+                clearImages: { ImagePipeline.shared.removeAll() },
+                reset: { Telemetry.log.reset() },
+                writeExport: { try await PerformanceReport.writeExportAsync() },
+                resetConfirmation: AlertCopy.resetMeasurements,
+                accessibilityHint: nil
+            )
+        }
+    }
+
     let definition: ServerUISettingsSource
     let collections: [String: ServerUIRowCollection]
     private let current: () -> Bool
+    private let dependencies: Dependencies
     private var busy = false
     private var recording: Bool
     private var confirming = false
     private var sharing = false
     var isCurrentSession: Bool { current() }
     var protectsPublication: Bool { busy || confirming || sharing }
+    var diagnosticsScope: DiagnosticsScope { dependencies.scope }
 
-    init(id: String, isCurrentSession: @escaping () -> Bool) throws {
+    init(id: String, isCurrentSession: @escaping () -> Bool, dependencies: Dependencies = .system) throws {
         definition = .init(providerId: id, domain: .performance)
         current = isCurrentSession
-        recording = Telemetry.isEnabled
+        self.dependencies = dependencies
+        recording = dependencies.isRecording()
         collections = Dictionary(uniqueKeysWithValues: ["scrolling", "loading", "navigation", "live", "actions", "images"]
             .map { ($0, ServerUIRowCollection()) })
         try refresh()
@@ -35,7 +70,7 @@ final class UKServerUIPerformanceProvider: UKServerUISettingsProvider {
     }
 
     func refresh() throws {
-        let report = PerformanceReport.current()
+        let report = dependencies.readReport()
         func row(_ id: String, _ title: String, _ value: String, _ subtitle: String? = nil) -> ServerUIRowItem {
             .init(id: id, title: title, subtitle: subtitle, value: value)
         }
@@ -76,12 +111,11 @@ final class UKServerUIPerformanceProvider: UKServerUISettingsProvider {
             let toggle = UISwitch()
             toggle.isOn = recording
             toggle.accessibilityLabel = control.node.title
+            toggle.accessibilityHint = dependencies.accessibilityHint
             toggle.addAction(UIAction { [weak self, weak host, weak page, weak toggle] _ in
                 guard let self, let host, let page, let toggle else { return }
                 host.perform(from: page) {
-                    try self.requireCurrent()
-                    self.recording = toggle.isOn
-                    Telemetry.isEnabled = toggle.isOn
+                    try self.setRecording(toggle.isOn)
                 }
             }, for: .valueChanged)
             return UKRowView(.init(control.node.title, subtitle: control.subtitle), accessory: toggle)
@@ -92,15 +126,15 @@ final class UKServerUIPerformanceProvider: UKServerUISettingsProvider {
                 try self.requireCurrent()
                 switch control.item {
                 case "refresh": try self.refresh()
-                case "clear-images": ImagePipeline.shared.removeAll(); try self.refresh()
+                case "clear-images": try self.clearImages()
                 case "reset":
                     self.confirming = true
-                    let spec = AlertCopy.resetMeasurements
+                    let spec = self.dependencies.resetConfirmation
                     let alert = UIAlertController(title: spec.title, message: spec.message, preferredStyle: .alert)
                     alert.addAction(UIAlertAction(title: spec.confirm.title, style: .destructive) { [weak self] _ in
                         guard let self else { return }
                         defer { self.confirming = false }
-                        host.perform(from: page) { try self.requireCurrent(); Telemetry.log.reset(); try self.refresh() }
+                        host.perform(from: page) { try self.resetMeasurements() }
                     })
                     alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.confirming = false })
                     page.present(alert, animated: true)
@@ -110,7 +144,33 @@ final class UKServerUIPerformanceProvider: UKServerUISettingsProvider {
             }
         }
         host.bag.observe { [weak self, weak button] in button?.isEnabled = self?.busy == false && self?.isCurrentSession == true }
+        button.accessibilityHint = dependencies.accessibilityHint
         return button
+    }
+
+    func setRecording(_ enabled: Bool) throws {
+        try requireCurrent()
+        recording = enabled
+        dependencies.setRecording(enabled)
+    }
+
+    func clearImages() throws {
+        try requireCurrent()
+        dependencies.clearImages()
+        try refresh()
+    }
+
+    func resetMeasurements() throws {
+        try requireCurrent()
+        dependencies.reset()
+        try refresh()
+    }
+
+    func writeExport() async throws -> URL {
+        try requireCurrent()
+        let url = try await dependencies.writeExport()
+        try requireCurrent()
+        return url
     }
 
     private func export(from page: UKServerUIPage) {
@@ -119,8 +179,7 @@ final class UKServerUIPerformanceProvider: UKServerUISettingsProvider {
         Task { [self] in
             defer { busy = false }
             do {
-                let url = try await PerformanceReport.writeExportAsync()
-                try requireCurrent()
+                let url = try await writeExport()
                 let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
                 sharing = true
                 sheet.completionWithItemsHandler = { [weak self] _, _, _, _ in
@@ -137,5 +196,6 @@ final class UKServerUIPerformanceProvider: UKServerUISettingsProvider {
             }
         }
     }
+
 }
 #endif

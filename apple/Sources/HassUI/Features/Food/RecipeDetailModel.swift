@@ -69,6 +69,9 @@ final class RecipeDetailModel {
         task = Task { [weak self] in
             do {
                 let detail = try await service.detail(recipeId: id)
+                guard detail.id == id else {
+                    throw RecipeServiceFailure(unsupported: false, message: "Unable to load recipe details.")
+                }
                 guard let self else { return }
                 self.phase = .loaded(detail)
                 self.onLoad(detail)
