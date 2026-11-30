@@ -148,6 +148,15 @@ enum AlertCopy {
         confirm: Action(title: "Reset Measurements", role: .destructive)
     )
 
+    #if DEBUG
+    /// Resetting measurements in a preview does not touch the app's recorded samples.
+    static let resetPreviewMeasurements = Spec(
+        title: "Reset Preview Measurements?",
+        message: "This clears only the measurements in this preview.",
+        confirm: Action(title: "Reset Preview Measurements", role: .destructive)
+    )
+    #endif
+
     /// The longest name a delete title carries; a longer one moves to the message so the title stays on two lines.
     static let titleNameLimit = 28
 

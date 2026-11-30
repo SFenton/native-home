@@ -41,6 +41,37 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         func subscribe(_ handler: @escaping @Sendable (Result<Data, Error>) -> Void) -> @Sendable () -> Void { {} }
     }
 
+    @MainActor
+    private final class PerformanceDiagnosticsSpy {
+        let exportURL = URL(fileURLWithPath: "/fixture/diagnostics.json")
+        private(set) var recording = false
+        private(set) var reportReads = 0
+        private(set) var clearCount = 0
+        private(set) var resetCount = 0
+        private(set) var exportCount = 0
+
+        var dependencies: UKServerUIPerformanceProvider.Dependencies {
+            .init(
+                scope: .preview,
+                isRecording: { [self] in recording },
+                setRecording: { [self] in recording = $0 },
+                readReport: { [self] in
+                    reportReads += 1
+                    return .init(scroll: [], pages: [], stats: [:], navigation: [], counters: [:], recordCount: 0,
+                                 diskBytes: 0, diskFiles: 0, metricKitPayloads: 0, metricKitHitchRatio: nil)
+                },
+                clearImages: { [self] in clearCount += 1 },
+                reset: { [self] in resetCount += 1 },
+                writeExport: { [self] in
+                    exportCount += 1
+                    return exportURL
+                },
+                resetConfirmation: AlertCopy.resetPreviewMeasurements,
+                accessibilityHint: "Fixture only."
+            )
+        }
+    }
+
     private var house: HouseConfig { DemoHouse.config }
     private var viewer: HouseConfig.Person { house.chores.people[0] }
 
@@ -49,7 +80,8 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
     private var lastMock: HAMockConnection!
 
     private func make(document: Bool = true, signedIn: Bool = true, retain: Bool = true, source: HouseConfigSource? = nil,
-                      start: Bool = true) throws -> (UKServerUIPreviewLiveData, UKServerUIPreviewLiveProviders, HouseConfigStore) {
+                      start: Bool = true, performanceDependencies: UKServerUIPerformanceProvider.Dependencies = .preview
+    ) throws -> (UKServerUIPreviewLiveData, UKServerUIPreviewLiveProviders, HouseConfigStore) {
         let mock = HAMockConnection()
         lastMock = mock
         let server = HassServer(baseURL: URL(string: "https://home.example.com")!)
@@ -65,7 +97,8 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         if start { store.start() }
         defaultsName = "ServerUIPreviewLiveProvidersTests-" + UUID().uuidString
         let providers = try UKServerUIPreviewLiveProviders(live: live, houseConfigCache: cache, defaultsName: defaultsName,
-                                                           source: source, houseConfig: store)
+                                                           source: source, houseConfig: store,
+                                                           performanceDependencies: performanceDependencies)
         if signedIn { providers.user = HassUser(id: viewer.haUserId, name: viewer.name, isOwner: false, isAdmin: false) }
         lives.append(live)
         if retain { self.providers.append(providers) }
@@ -160,6 +193,7 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         XCTAssertTrue(supply.settings["profile"] is UKServerUIProfileProvider)
         XCTAssertTrue(supply.settings["preferences"] is UKServerUIPreferencesProvider)
         XCTAssertTrue(supply.settings["performance"] is UKServerUIPerformanceProvider)
+        XCTAssertEqual((supply.settings["performance"] as? UKServerUIPerformanceProvider)?.diagnosticsScope, .preview)
         XCTAssertTrue(supply.settings["feedback-bug"] is UKServerUIFeedbackProvider)
         XCTAssertTrue(supply.settings["feedback-feature"] is UKServerUIFeedbackProvider)
         let away = try XCTUnwrap(supply.settings["away"] as? UKServerUIAwayProvider)
@@ -747,5 +781,73 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         XCTAssertTrue(fixtures.records.collections["records-groceries"] is UKServerUIChoresCollection)
         XCTAssertNil(fixtures.context.connection)
         XCTAssertNotNil(prepared.renderer.view, "The fixtures renderer is built without a live supply")
+        XCTAssertEqual((fixtures.settings["performance"] as? UKServerUIPerformanceProvider)?.diagnosticsScope, .preview)
+    }
+
+    func testFixtureAndLivePerformanceIntentsUseSyntheticDependencies() async throws {
+        let publication = try publication()
+
+        let fixtureSpy = PerformanceDiagnosticsSpy()
+        let source = HouseConfigSource.active
+        let original = source.current
+        let fixtures: UKServerUIPreviewFixtures = try {
+            GalleryHouse.install(into: source)
+            defer { source.set(original) }
+            let fixtures = try UKServerUIPreviewFixtures(
+                configuration: .init(viewerUserID: viewer.haUserId, administrator: false), store: EntityStore(),
+                performanceDependencies: fixtureSpy.dependencies)
+            try fixtures.prepare(publication, backdrop: ServerUIRendererFixture.backdrop())
+            return fixtures
+        }()
+        try await assertIsolatedPerformanceIntents(
+            provider: try XCTUnwrap(fixtures.settings["performance"] as? UKServerUIPerformanceProvider),
+            spy: fixtureSpy)
+
+        let liveSpy = PerformanceDiagnosticsSpy()
+        let (_, providers, _) = try make(performanceDependencies: liveSpy.dependencies)
+        let supply = try providers.supply(for: publication, blur: ServerUIRendererFixture.backdrop().blur)
+        try await assertIsolatedPerformanceIntents(
+            provider: try XCTUnwrap(supply.settings["performance"] as? UKServerUIPerformanceProvider),
+            spy: liveSpy)
+    }
+
+    func testPreviewPerformanceExportsStaySeparateAndIdentifySyntheticData() async throws {
+        let first = UKServerUIPreviewPerformanceDiagnostics().dependencies
+        let second = UKServerUIPreviewPerformanceDiagnostics().dependencies
+        first.setRecording(true)
+        first.clearImages()
+        first.reset()
+        let firstURL = try await first.writeExport()
+        let secondURL = try await second.writeExport()
+        XCTAssertNotEqual(firstURL.deletingLastPathComponent(), secondURL.deletingLastPathComponent())
+        func read(_ url: URL) throws -> [String: Any] {
+            try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        }
+        func assertSynthetic(_ url: URL, recording: String) throws {
+            let result = try read(url)
+            XCTAssertEqual(result["source"] as? String, "isolated-preview")
+            XCTAssertEqual(result["metricKit"] as? [String], [])
+            let telemetry = try XCTUnwrap(result["telemetry"] as? [String: Any])
+            let environment = try XCTUnwrap(telemetry["environment"] as? [String: String])
+            XCTAssertEqual(environment, ["source": "isolated-preview", "recording": recording])
+        }
+        try assertSynthetic(firstURL, recording: "enabled")
+        try assertSynthetic(secondURL, recording: "disabled")
+    }
+
+    private func assertIsolatedPerformanceIntents(provider: UKServerUIPerformanceProvider,
+                                                  spy: PerformanceDiagnosticsSpy) async throws {
+        XCTAssertEqual(provider.diagnosticsScope, .preview)
+        XCTAssertEqual(spy.reportReads, 1, "Building the provider reads only the injected synthetic report")
+        try provider.setRecording(true)
+        try provider.clearImages()
+        try provider.resetMeasurements()
+        let export = try await provider.writeExport()
+        XCTAssertTrue(spy.recording)
+        XCTAssertEqual(spy.clearCount, 1)
+        XCTAssertEqual(spy.resetCount, 1)
+        XCTAssertEqual(spy.exportCount, 1)
+        XCTAssertEqual(export, spy.exportURL)
+        XCTAssertEqual(spy.reportReads, 3, "Clear and reset refresh only the injected synthetic report")
     }
 }

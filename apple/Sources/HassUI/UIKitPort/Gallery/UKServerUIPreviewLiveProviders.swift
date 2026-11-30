@@ -22,6 +22,7 @@ import UIKit
 /// - A data flow's service call is refused; its feed and entity reads run.
 /// - Sign-out, Home Assistant's web pages and feedback filing are refused at the action, not at acceptance, so the rows still draw.
 /// - Preferences use an isolated defaults suite and an in-memory app-icon choice.
+/// - Performance uses preview-owned samples and a temporary image cache; diagnostics controls never touch this app's globals.
 ///
 /// The inputs the production route waits for (the house document and the signed-in user) arrive over the same websocket. Call
 /// ``awaitInputs(timeout:)`` before ``supply(for:blur:)``; a supply asked for before the house document arrives throws
@@ -52,6 +53,7 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
 
     private let live: UKServerUIPreviewLiveData
     private let defaults: UserDefaults
+    private let performanceDependencies: UKServerUIPerformanceProvider.Dependencies
     /// The house-document source the store publishes into, and what it held before this preview started.
     private let source: HouseConfigSource
     private let previousDocument: HouseConfig?
@@ -76,12 +78,14 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
     ///     ``stop()`` puts back what it held before.
     ///   - houseConfig: The store to follow; the preview passes none and gets one over its own websocket, a test passes one over a canned transport.
     init(live: UKServerUIPreviewLiveData, houseConfigCache: HouseConfigCache, defaultsName: String,
-         source: HouseConfigSource = .shared, houseConfig: HouseConfigStore? = nil) throws {
+         source: HouseConfigSource = .shared, houseConfig: HouseConfigStore? = nil,
+         performanceDependencies: UKServerUIPerformanceProvider.Dependencies = .preview) throws {
         guard let defaults = UserDefaults(suiteName: defaultsName) else {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/live")
         }
         self.live = live
         self.defaults = defaults
+        self.performanceDependencies = performanceDependencies
         self.source = source
         previousDocument = source.current
         services = UKServerUIPreviewReadOnlyServices(connection: live.connection, caller: live.caller)
@@ -274,7 +278,8 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
                     about: AboutSettingsModel(pasteboard: { [weak self] in self?.copiedVersion = $0 }),
                     defaults: defaults, isCurrentSession: current)
             case .performance:
-                result[definition.providerId] = try UKServerUIPerformanceProvider(id: definition.providerId, isCurrentSession: current)
+                result[definition.providerId] = try UKServerUIPerformanceProvider(
+                    id: definition.providerId, isCurrentSession: current, dependencies: performanceDependencies)
             case .household:
                 result[definition.providerId] = try UKServerUIHouseholdProviders.household(id: definition.providerId,
                     configuration: configuration, document: publication.document, store: store, caller: services, current: current)
