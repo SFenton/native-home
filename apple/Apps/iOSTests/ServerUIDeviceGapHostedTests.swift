@@ -1,4 +1,5 @@
 import HassCore
+import HassDesign
 import UIKit
 import XCTest
 @testable import HassUI
@@ -37,6 +38,23 @@ final class ServerUIDeviceGapHostedTests: XCTestCase {
     }
 
     // MARK: Symbols
+
+    func testAuthoredRoomMDISymbolsUseTheirHistoricalSFMappingBeforeDeviceFallback() {
+        UKServerUIPreflight.override = facts()
+        let mappings = [
+            "mdi:motion-sensor": "figure.walk.motion",
+            "mdi:window-closed": "window.vertical.closed",
+            "mdi:air-purifier": "air.purifier",
+            "mdi:grill": "flame",
+            "mdi:heat-wave": "heat.waves",
+        ]
+        for (authored, expected) in mappings {
+            XCTAssertEqual(ServerUISymbolFallback.authoredSymbol(authored), expected, authored)
+            XCTAssertEqual(ServerUISymbolFallback.resolve(authored), expected, authored)
+            XCTAssertEqual(ServerUISymbolFallback.resolve(expected), expected, expected)
+        }
+        XCTAssertEqual(ServerUISymbolFallback.resolve("mdi:not-a-real-room-icon"), SymbolMap.fallback)
+    }
 
     func testRoomDeviceStatusPillDrawsTheResolvedSymbol() throws {
         let symbol = "thermometer.medium"

@@ -65,10 +65,42 @@ private final class RoomPowerHeldCaller: HassServiceCalling {
 
 @MainActor
 final class ServerUIRoomsRendererTests: XCTestCase {
+    private static let iconMappings = [
+        (kind: "occupancy", authored: "mdi:motion-sensor", drawn: "figure.walk.motion"),
+        (kind: "contact", authored: "mdi:window-closed", drawn: "window.vertical.closed"),
+        (kind: "air", authored: "mdi:air-purifier", drawn: "air.purifier"),
+        (kind: "grill", authored: "mdi:grill", drawn: "flame"),
+        (kind: "power", authored: "mdi:heat-wave", drawn: "heat.waves"),
+    ]
+
     override func tearDown() async throws {
         HostedPage.hideTracked()
         HostedPage.resetGlobals()
         try await super.tearDown()
+    }
+
+    private func roomIconPublication() throws -> JSONValue {
+        var json = try ServerUIRendererFixture.roomsJSON()
+        let children = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array)
+        guard case .object(var template) = children[0], case .object(var props) = template["props"] else {
+            throw XCTSkip("The room-card fixture is missing.")
+        }
+        var cards: [JSONValue] = []
+        for (index, mapping) in Self.iconMappings.enumerated() {
+            var card = template
+            props["kind"] = .string(mapping.kind)
+            card["id"] = .string("room-card-icon-\(index)")
+            card["title"] = .string(mapping.kind.capitalized)
+            card["icon"] = .object([
+                "type": .string("sf-symbol"), "name": .string(mapping.authored),
+                "rendering": .string("canonical"), "unavailable": .string("reject"),
+            ])
+            card["props"] = .object(props)
+            cards.append(.object(card))
+        }
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/1/children",
+                                                    to: .array(cards + [children[1]]))
+        return json
     }
 
     func testRoomChipRailMeasuresAtAllFamilyWidthsAndSurvivesPublication() throws {
@@ -93,6 +125,47 @@ final class ServerUIRoomsRendererTests: XCTestCase {
             let next = try ServerUIRendererFixture.changing(value, path: "/revision", to: .number(2))
             try host.apply(publication: ServerUIRendererFixture.publication(next), backdrop: ServerUIRendererFixture.backdrop())
             XCTAssertTrue(page.nodes["room-chip-demo"]?.view === chip)
+        }
+    }
+
+    /// Bound room pages keep the historical MDI-to-SF mapping instead of drawing a device-gap symbol.
+    func testAuthoredRoomIconsDrawTheirHistoricalGlyphsOnEveryFamily() throws {
+        let json = try roomIconPublication()
+        let families: [(String, CGFloat)] = [("phone", 390), ("Duo folded", 466), ("Duo unfolded", 951), ("iPad", 1024)]
+        for (label, width) in families {
+            let (host, window, _) = try ServerUIRendererFixture.roomHost(
+                size: CGSize(width: width, height: 1180), json: json, exactSize: true)
+            defer { window.isHidden = true }
+            let page = try ServerUIRendererFixture.root(host)
+            for (index, mapping) in Self.iconMappings.enumerated() {
+                let tile = try XCTUnwrap(page.nodes["room-card-icon-\(index)"]?.view as? UKGlassTileView)
+                XCTAssertEqual(tile.model.symbol, mapping.drawn, "\(label): \(mapping.kind)")
+                XCTAssertNotNil(UIImage(systemName: tile.model.symbol), "\(label): \(mapping.kind)")
+            }
+        }
+    }
+
+    /// The restored glyphs do not alter the room tiles' accessible name or target at AX5 on any family.
+    func testAuthoredRoomIconsRemainAccessibleAtAX5OnEveryFamily() throws {
+        let json = try roomIconPublication()
+        let families: [(String, CGFloat)] = [("phone", 390), ("Duo folded", 466), ("Duo unfolded", 951), ("iPad", 1024)]
+        for (label, width) in families {
+            let (host, window, _) = try ServerUIRendererFixture.roomHost(
+                size: CGSize(width: width, height: 1180), json: json, exactSize: true)
+            defer { window.isHidden = true }
+            let page = try ServerUIRendererFixture.root(host)
+            page.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            HostedPage.layoutTracked()
+            for (index, mapping) in Self.iconMappings.enumerated() {
+                let tile = try XCTUnwrap(page.nodes["room-card-icon-\(index)"]?.view as? UKGlassTileView)
+                let body = try XCTUnwrap(tile.accessibilityElements?.first as? UIAccessibilityElement)
+                XCTAssertFalse(body.accessibilityLabel?.isEmpty ?? true, "\(label): \(mapping.kind)")
+                XCTAssertGreaterThanOrEqual(tile.bounds.width, HassTokens.minTarget, "\(label): \(mapping.kind)")
+                XCTAssertGreaterThanOrEqual(tile.bounds.height, HassTokens.minTarget, "\(label): \(mapping.kind)")
+                XCTAssertTrue(body.accessibilityTraits.contains(.button), "\(label): \(mapping.kind)")
+                XCTAssertGreaterThanOrEqual(body.accessibilityFrameInContainerSpace.height, HassTokens.minTarget,
+                                            "\(label): \(mapping.kind)")
+            }
         }
     }
 

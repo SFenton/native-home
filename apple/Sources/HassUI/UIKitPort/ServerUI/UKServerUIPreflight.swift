@@ -81,7 +81,8 @@ enum UKServerUIPreflight {
         // five tabs with an initial one, readable chip colours) are `ServerUIAcceptance`'s, which the draft tool also runs.
         if let refusal = ServerUIAcceptance.refusal(in: document) { try reject(refusal.pointer) }
         for (index, route) in (document.extensions?.routes ?? []).enumerated() {
-            if let degrade = facts.degradation(symbol: route.icon, at: "/document/extensions/routes/\(index)/icon") { found.append(degrade) }
+            let icon = ServerUISymbolFallback.authoredSymbol(route.icon)
+            if let degrade = facts.degradation(symbol: icon, at: "/document/extensions/routes/\(index)/icon") { found.append(degrade) }
         }
         try groups(document.navigation.chrome.groups, at: "/document/navigation/chrome/groups")
         for (index, source) in document.dataSources.enumerated() {
@@ -107,7 +108,8 @@ enum UKServerUIPreflight {
     }
 
     private static func symbol(_ symbol: D.Symbol, at pointer: String) throws {
-        if let degrade = facts.degradation(symbol: symbol.name, at: pointer + "/name") { found.append(degrade) }
+        let name = ServerUISymbolFallback.authoredSymbol(symbol.name)
+        if let degrade = facts.degradation(symbol: name, at: pointer + "/name") { found.append(degrade) }
     }
 
     private static func surface(_ surface: D.Surface, at pointer: String,
@@ -155,6 +157,7 @@ enum UKServerUIPreflight {
                 let modes = (control.props.hub?.modes ?? []).enumerated().map { ($0.element.icon, path + "/props/hub/modes/\($0.offset)/icon") }
                 let fans = (control.props.hub?.fans ?? []).enumerated().map { ($0.element.icon, path + "/props/hub/fans/\($0.offset)/icon") }
                 for (name, pointer) in [(control.props.icon, path + "/props/icon")] + choices + modes + fans {
+                    let name = ServerUISymbolFallback.authoredSymbol(name)
                     if let degrade = facts.degradation(symbol: name, at: pointer) { found.append(degrade) }
                 }
             case .roomDeviceControl(let control):
