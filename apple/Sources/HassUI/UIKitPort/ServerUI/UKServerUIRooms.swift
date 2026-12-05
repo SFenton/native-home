@@ -78,6 +78,7 @@ enum UKServerUIRooms {
             }
             let display = RoomCardDisplay.resolve(card, entity: entity, subtitle: subtitle)
             let face = RoomTileFace.resolve(card, entity: entity, display: display)
+            let bodyDisabled = entity.map { definition.disabledStates.contains($0.state) } ?? false
             let body: (() -> Void)? = definition.action.map { action in
                 { [weak page, weak view] in
                     guard let page, let renderer = page.renderer else { return }
@@ -134,7 +135,7 @@ enum UKServerUIRooms {
                 }
                 view.configure(title: card.title, summary: summary, symbol: symbol,
                                family: face.family, isActive: active, tint: tint,
-                               action: display.isEnabled ? body : nil, animated: !first)
+                               action: bodyDisabled ? nil : body, animated: !first)
             } else if let view = view as? UKGlassTileView {
                 let powerId = definition.power.flatMap { bindings.entityID(for: $0.sourceId).value }
                 let power = definition.power.flatMap { bindings.powers[$0.sourceId] }
@@ -153,9 +154,10 @@ enum UKServerUIRooms {
                                              subtitle: projection?.failed == true ? "Didn't Respond" : subtitle,
                                              symbol: definition.icon.drawn, family: face.family,
                                              isActive: projection?.spec.isOn ?? face.isActive,
-                                             isUnavailable: display.isUnavailable || (body != nil && !display.isEnabled),
+                                             isUnavailable: display.isUnavailable,
                                              isError: projection?.failed == true, behavior: behavior,
                                              actions: specs.items, identifier: definition.node.id)
+                model.navigationEnabled = body == nil ? nil : !bodyDisabled
                 model.stateCandidates = projection?.candidates ?? definition.stateLabels.map(\.label)
                 if let color = RoomFormat.background(card, entity, presence: nil) {
                     model.fillRGB = UInt32((color.red * 255).rounded()) << 16

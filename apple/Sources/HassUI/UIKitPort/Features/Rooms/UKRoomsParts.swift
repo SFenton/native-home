@@ -105,6 +105,12 @@ final class UKRoomChipView: UIControl {
 
     @objc private func tapped() { handler?() }
 
+    override func accessibilityActivate() -> Bool {
+        guard let handler, isEnabled else { return false }
+        handler()
+        return true
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil { ukRemeasureContainers(ifSizeChangedFrom: &measured) }

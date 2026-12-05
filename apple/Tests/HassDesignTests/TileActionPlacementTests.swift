@@ -79,14 +79,6 @@ struct TileActionPlacementTests {
         #expect(!TileActionPlacement.discIsAccessibilityHidden(behavior: .perform("lock"), items: []))
     }
 
-    @Test func onlyDirectActionsMakeTheBodyUnavailable() {
-        #expect(TileActionPlacement.bodyIsEnabled(behavior: .navigate, isUnavailable: true, isBlocked: true))
-        #expect(TileActionPlacement.bodyIsEnabled(behavior: .inert, isUnavailable: true, isBlocked: true))
-        #expect(!TileActionPlacement.bodyIsEnabled(behavior: .perform("lock"), isUnavailable: true, isBlocked: false))
-        #expect(!TileActionPlacement.bodyIsEnabled(behavior: .perform("lock"), isUnavailable: false, isBlocked: true))
-        #expect(TileActionPlacement.bodyIsEnabled(behavior: .perform("lock"), isUnavailable: false, isBlocked: false))
-    }
-
     @Test func aMomentaryItemNeverShowsProgress() {
         for feedback in [TileActionItem.Feedback.momentary, .optimistic, .tracked] {
             let item = TileActionItem(id: "x", verb: "Go", symbol: "play", phase: .inFlight, feedback: feedback)

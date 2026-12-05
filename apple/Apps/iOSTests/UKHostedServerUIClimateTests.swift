@@ -159,7 +159,7 @@ final class UKHostedServerUIClimateTests: XCTestCase {
         XCTAssertTrue(caller.calls.isEmpty)
     }
 
-    func testClimateNoticeIsOneAccessibleElementAcrossFamilies() async throws {
+    func testClimateNoticeKeepsOneAccessibleChildAcrossFamilies() async throws {
         for size in [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678),
                      CGSize(width: 951, height: 669), CGSize(width: 1024, height: 1366)] {
             let (host, window, _) = try ServerUIRendererFixture.host(publication: noticePublication(), size: size)
@@ -173,11 +173,52 @@ final class UKHostedServerUIClimateTests: XCTestCase {
             ])
             await HostedPage.pump(passes: 5)
             let control = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["notice-authored"]?.view)
-            XCTAssertTrue(control.isAccessibilityElement, "\(size)")
-            XCTAssertEqual(control.accessibilityLabel, "Unknown mode / Nobody home", "\(size)")
-            XCTAssertEqual(control.accessibilityIdentifier, "notice-authored")
             let notice = try XCTUnwrap(HostedPage.descendants(of: control).compactMap { $0 as? UKClimateNoticeView }.first)
-            XCTAssertFalse(notice.isAccessibilityElement, "the root owns one accessible node")
+            XCTAssertFalse(control.isAccessibilityElement, "the notice itself owns the accessible node (\(size))")
+            XCTAssertTrue(notice.isAccessibilityElement)
+            XCTAssertEqual(notice.accessibilityLabel, "Unknown mode / Nobody home", "\(size)")
+            XCTAssertEqual(notice.accessibilityIdentifier, "notice-authored")
+        }
+    }
+
+    func testEveryClimateKindKeepsItsPerCellIdentifierAcrossFamilies() async throws {
+        let sizes = [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678),
+                     CGSize(width: 951, height: 669), CGSize(width: 1024, height: 1366)]
+        for size in sizes {
+            let regular = try publication()
+            let (host, window, _) = try ServerUIRendererFixture.host(publication: regular, size: size)
+            defer { window.isHidden = true }
+            for component in regular.document.pages[0].surface.components {
+                guard case .climate(let definition) = component else { continue }
+                let adapter = try XCTUnwrap(host.bindings.climates[definition.props.sourceId])
+                let control = UKServerUIClimateControl()
+                control.accessibilityIdentifier = definition.node.id + ".cell-a"
+                control.configure(definition, adapter: adapter, context: host.pageContext)
+                XCTAssertEqual(control.accessibilityIdentifier, definition.node.id + ".cell-a", "\(definition.node.id) \(size)")
+            }
+
+            let notices = try noticePublication()
+            let (noticeHost, noticeWindow, _) = try ServerUIRendererFixture.host(publication: notices, size: size)
+            defer { noticeWindow.isHidden = true }
+            let definition = try XCTUnwrap(notices.document.pages[0].surface.components.compactMap {
+                if case .climate(let control) = $0 { return control }
+                return nil
+            }.last)
+            let adapter = try XCTUnwrap(noticeHost.bindings.climates[definition.props.sourceId])
+            let control = UKServerUIClimateControl()
+            control.accessibilityIdentifier = "notice-authored.cell-a"
+            control.configure(definition, adapter: adapter, context: noticeHost.pageContext)
+            noticeHost.pageContext.store.apply([
+                EntityState(entityId: "climate.demo_notice", state: "heat_cool"),
+                EntityState(entityId: "sensor.demo_notice_mode", state: "unknown"),
+                EntityState(entityId: "sensor.demo_notice_reason", state: "Nobody home"),
+                EntityState(entityId: "binary_sensor.demo_notice_away", state: "off"),
+                EntityState(entityId: "input_boolean.demo_notice_vacation", state: "off"),
+            ])
+            await HostedPage.pump(passes: 5)
+            let notice = try XCTUnwrap(HostedPage.descendants(of: control).compactMap { $0 as? UKClimateNoticeView }.first)
+            XCTAssertEqual(control.accessibilityIdentifier, "notice-authored.cell-a", "\(size)")
+            XCTAssertEqual(notice.accessibilityIdentifier, "notice-authored.cell-a", "\(size)")
         }
     }
 

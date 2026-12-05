@@ -533,16 +533,7 @@ public final class UKModalTabBar<Item: Hashable & Identifiable>: UIView {
     }
 
     private func syncNative() {
-        let index = segments.firstIndex { $0.item == selection } ?? UISegmentedControl.noSegment
-        segmented?.selectedSegmentIndex = index
-        if let control = segmented {
-            control.accessibilityValue = segments.indices.contains(index) ? segments[index].title : nil
-            if segments.indices.contains(index) {
-                control.accessibilityTraits.insert(.selected)
-            } else {
-                control.accessibilityTraits.remove(.selected)
-            }
-        }
+        segmented?.selectedSegmentIndex = segments.firstIndex { $0.item == selection } ?? UISegmentedControl.noSegment
         if let button = menuButton {
             let title = segments.first { $0.item == selection }?.title
             button.configuration?.title = title

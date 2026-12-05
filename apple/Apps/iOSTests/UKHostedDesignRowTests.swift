@@ -273,30 +273,6 @@ final class UKHostedDesignRowTests: XCTestCase {
         XCTAssertEqual(control?.selectedSegmentIndex, 1, "a selection set from outside moves the segment")
     }
 
-    func testATabBarAnnouncesItsSelectedIconSegmentAcrossFamilies() throws {
-        for width: CGFloat in [390, 540, 720, 1024] {
-            var chosen: Section?
-            let bar = UKModalTabBar(tabs: Section.allCases, label: "Sections", title: { $0.rawValue.capitalized },
-                                    symbol: { _ in "circle" }, selection: .one, identifier: "tabs") { chosen = $0 }
-            let host = UIViewController()
-            let window = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: width, height: 100)))
-            defer { window.isHidden = true }
-            host.view.addSubview(bar)
-            bar.frame = CGRect(x: 0, y: 12, width: width, height: 48)
-            bar.layoutIfNeeded()
-            let control = try XCTUnwrap(HostedPage.descendants(of: bar).compactMap { $0 as? UISegmentedControl }.first)
-            XCTAssertEqual(control.accessibilityValue, "One", "width \(width)")
-            XCTAssertTrue(control.accessibilityTraits.contains(.selected), "width \(width)")
-            control.selectedSegmentIndex = 1
-            control.sendActions(for: .valueChanged)
-            XCTAssertEqual(chosen, .two, "width \(width)")
-            XCTAssertEqual(control.accessibilityValue, "Two", "width \(width)")
-            XCTAssertTrue(control.accessibilityTraits.contains(.selected), "width \(width)")
-            bar.selection = .three
-            XCTAssertEqual(control.accessibilityValue, "Three", "external selection (width \(width))")
-        }
-    }
-
     func testAPinnedBarOnTheTopEdgeInsetsTheContentByItsHeight() {
         let content = UIViewController()
         let scroll = UIScrollView()

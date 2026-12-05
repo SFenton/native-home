@@ -346,6 +346,65 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         }
     }
 
+    func testAuthorDisabledRoomCardAndChipStayDisabledForVoiceOver() throws {
+        var json = try ServerUIRendererFixture.roomsJSON()
+        let chipPath = "/document/pages/0/components/1/children/1/props"
+        guard case .object(var chipProps) = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array?[1]["props"]) else {
+            throw XCTSkip("room chip props are not an object")
+        }
+        chipProps["disabledStates"] = .array([.string("locked")])
+        chipProps["action"] = .object([
+            "type": .string("push"), "pageId": .string("page-echo"), "arguments": .object([:]),
+            "origin": .string("sender"), "duplicate": .string("reuse-nearest")
+        ])
+        json = try ServerUIRendererFixture.changing(json, path: chipPath, to: .object(chipProps))
+
+        for width: CGFloat in [390, 540, 720, 1024] {
+            let (host, window, _) = try ServerUIRendererFixture.roomHost(size: CGSize(width: width, height: 900), json: json)
+            defer { window.isHidden = true }
+            host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "locked")])
+            HostedPage.wait(0.1)
+            let page = try ServerUIRendererFixture.root(host)
+            let card = try XCTUnwrap(page.nodes["room-card-demo"]?.view as? UKGlassTileView)
+            let body = try XCTUnwrap(card.accessibilityElements?.compactMap { $0 as? UKTileAccessibilityElement }.first)
+            XCTAssertFalse(card.isEnabled, "author-disabled card body (width \(width))")
+            XCTAssertTrue(body.accessibilityTraits.contains(.notEnabled))
+            XCTAssertFalse(body.accessibilityRespondsToUserInteraction)
+            XCTAssertFalse(body.accessibilityActivate())
+
+            let chip = try XCTUnwrap(page.nodes["room-chip-demo"]?.view as? UKRoomChipView)
+            XCTAssertFalse(chip.accessibilityTraits.contains(.button),
+                           "an author-disabled chip is not an Opens details button (width \(width))")
+            XCTAssertNil(chip.accessibilityHint)
+            HostedPage.hideTracked()
+        }
+    }
+
+    func testUnavailableRoomChipKeepsNavigationAvailableAcrossFamilies() throws {
+        var json = try ServerUIRendererFixture.roomsJSON()
+        guard case .object(var chipProps) = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array?[1]["props"]) else {
+            throw XCTSkip("room chip props are not an object")
+        }
+        chipProps["action"] = .object([
+            "type": .string("push"), "pageId": .string("page-echo"), "arguments": .object([:]),
+            "origin": .string("sender"), "duplicate": .string("reuse-nearest")
+        ])
+        json = try ServerUIRendererFixture.changing(json,
+            path: "/document/pages/0/components/1/children/1/props", to: .object(chipProps))
+
+        for width: CGFloat in [390, 540, 720, 1024] {
+            let (host, window, _) = try ServerUIRendererFixture.roomHost(size: CGSize(width: width, height: 900), json: json)
+            defer { window.isHidden = true }
+            host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "unavailable")])
+            HostedPage.wait(0.1)
+            let chip = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["room-chip-demo"]?.view as? UKRoomChipView)
+            XCTAssertTrue(chip.accessibilityTraits.contains(.button), "width \(width)")
+            XCTAssertTrue(chip.accessibilityActivate())
+            XCTAssertTrue(HostedPage.until { host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last == "page-echo" })
+            HostedPage.hideTracked()
+        }
+    }
+
     /// A contact `room-card` draws the authored subtitle source or `showState` line, and VoiceOver reads it with the state.
     func testContactCardDrawsAndSpeaksWhatTheCompositionAuthors() throws {
         func card(showState: Bool, sources: [String]) throws -> UKGlassTileView {

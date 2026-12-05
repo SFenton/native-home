@@ -190,6 +190,7 @@ enum UKServerUIStateTileViews {
                     if isProjected && (hidden || loading) { return nil }
                     return renderer.bindings.bedroom(action.sourceId)?.powerSpec()
                 })
+            if tile.action != nil { face.model.navigationEnabled = allowed }
             node?.layoutMemory = discMemory
             let ticks = countdownSizing != nil && subtitle != nil && face.model.subtitle == subtitle
             if ticks {
@@ -200,7 +201,7 @@ enum UKServerUIStateTileViews {
             // A drag holds its tile: the latest model waits for the finger to lift (C8).
             let configure: () -> Void = { [first] in view.configure(face.model, environment: UKTileEnvironment(context: page.context), animated: !first,
                            action: tile.action.map { destination in { [weak page, weak renderer, weak view] in
-                               guard let page else { return }
+                               guard let page, allowed else { return }
                                renderer?.activate(destination, from: page, source: view)
                            } },
                            perform: { [weak page, weak renderer, weak view] id in
