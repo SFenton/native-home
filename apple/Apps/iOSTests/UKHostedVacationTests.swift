@@ -164,6 +164,28 @@ final class UKHostedVacationTests: DemoHouseTestCase {
         XCTAssertEqual(solo.selectedTraveler, HouseholdResident.resident2, "Cancel keeps the traveler selected on the chooser.")
     }
 
+    func testLeavingAwayWithNoSheetOpenKeepsTheHouseholdError() async throws {
+        let house = VacationGalleryHouse(store: EntityStore(), delay: .zero)
+        let household = HouseholdAwayController(store: house.store, responder: house)
+        _ = await household.send(.cancel)
+        let code = try XCTUnwrap(household.errorCode, "an unavailable household refuses the command with an error")
+        let targets = try Vacation.Targets(
+            modeEntityId: Vacation.modeEntityId,
+            invalidDatesPendingEntityId: Vacation.invalidDatesPendingEntityId,
+            startEntityId: Vacation.startEntityId,
+            endEntityId: Vacation.endEntityId,
+            checklist: Vacation.checklist
+        )
+        let vacation = VacationModeController(store: house.store, household: household, caller: house, targets: targets)
+        let solo = SoloTripController(household: household)
+        let provider = try UKServerUIAwayProvider(id: "away", vacation: vacation, solo: solo, residents: [:],
+                                                   isCurrentSession: { true })
+        XCTAssertTrue(provider.canDiscard)
+        XCTAssertFalse(solo.editorOpen)
+        provider.didExit()
+        XCTAssertEqual(household.errorCode, code, "Back with no sheet open leaves the visible error in place.")
+    }
+
     // MARK: Solo Trip
 
     private func soloPage(_ scenario: VacationFixtures.Scenario) async -> (Screen, UIViewController) {

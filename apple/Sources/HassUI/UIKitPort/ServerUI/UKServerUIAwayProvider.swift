@@ -85,8 +85,9 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
 
     func didExit() {
         guard canDiscard else { return }
-        vacation.cancelConfirmation()
-        solo.closeEditor()
+        // Only close what is open: closeEditor() clears the household error, which must survive a plain Back.
+        if vacation.isConfirming { vacation.cancelConfirmation() }
+        if solo.editorOpen { solo.closeEditor() }
     }
 
     func accepts(_ control: ServerUISettingsControl) -> Bool {

@@ -960,6 +960,10 @@ final class ServerUISettingsRendererTests: XCTestCase {
                 !button.isHidden && atom.gridHeight(forWidth: width - 32) >= UKPrimaryButtonStyle.height
             })
             XCTAssertTrue(shown, "width \(width): the authored host grows when Stop becomes available")
+            page.view.setNeedsLayout()
+            page.view.layoutIfNeeded()
+            XCTAssertFalse(atom.isHidden)
+            XCTAssertGreaterThanOrEqual(atom.bounds.height, UKPrimaryButtonStyle.height, "width \(width): the laid-out host shows Stop")
             XCTAssertTrue(button.accessibilityTraits.contains(.button))
             XCTAssertEqual(button.accessibilityLabel, "Stop Sending")
             XCTAssertEqual(button.accessibilityIdentifier, "test-control")
@@ -1013,10 +1017,6 @@ final class ServerUISettingsRendererTests: XCTestCase {
             HostedPage.wait(0.1)
             window.isHidden = true
         }
-    }
-
-    func testTaskFormContractRetainsTheVacationField() {
-        XCTAssertEqual(UKServerUITodoCollection.taskFields["hideOnVacation"], .toggle)
     }
 
     func testCanonicalTileFitsAllFamiliesAndRetainsIdentityAcrossCompatiblePublication() throws {

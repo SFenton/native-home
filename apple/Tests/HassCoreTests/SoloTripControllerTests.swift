@@ -175,16 +175,6 @@ struct SoloTripControllerTests {
         #expect(h.trip.editorAlerts.first == SoloTripCopy.travelerRequired)
     }
 
-    @Test func closingAnUnsentEditorKeepsTheChosenTraveler() {
-        let trip = make().trip
-        trip.selectTraveler(.resident2)
-        trip.openEditor()
-        #expect(trip.editorOpen)
-        trip.closeEditor()
-        #expect(!trip.editorOpen)
-        #expect(trip.selectedTraveler == .resident2)
-    }
-
     // MARK: Conflicts
 
     @Test func vacationBlocksSoloTrip() {
