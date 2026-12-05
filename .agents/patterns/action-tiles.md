@@ -73,8 +73,6 @@ Adopted in `Features/{Rooms,Media,Bedroom,RoomDevices}`; the pure support is in 
 
 The Bedroom Devices gallery draws the room page's cards; the wake light remains the generic room card (it reads its status sensor), so its subtitle on the page did not change.
 
-A configured sheetless `.light` room card uses a `power` item for the recognized MDI/SF heat-wave aliases when its Power action has policy confirmation. Its body keeps the authored artwork; navigating cards, wake lights, custom symbols and nonpolicy actions keep the normal item glyph. The existing sheet-presenting humidifier exception remains separate.
-
 ## Rollout L: lights, Custom Lights, overview rooms and Quick Links (`claude/tile-rollout`, lane L)
 
 Adopted in `UIKitPort/Features/Rooms/CustomLights`, the Quick Links sheet and `Common/RoomOverview`; vents are unchanged.
@@ -88,11 +86,9 @@ Adopted in `UIKitPort/Features/Rooms/CustomLights`, the Quick Links sheet and `C
 | Quick Links Security System | navigation + `alarm` | `AlarmModeActions`: Arm Home while disarmed, Disarm (confirmed with `AlertCopy.disarm`) while armed, the arc only while disarming (Disarm stays tappable through the exit and entry delays); **no disc while screenshots are redacted** (its verb and glyph would give the mode away) and none without a caller |
 | Vents (Climate room detail, room card sheet, group detail) | read-only | already `kind: .state`; held by tests, nothing changed |
 
-A tile with discs takes its identifier from `tileIdentifier` (a `.accessibilityIdentifier` set from outside is inherited by the disc and replaces its own): `LightGroupTile` and `BrightnessTile` take it as a parameter. Never set a navigation hint from outside a tile with discs: the disc would inherit it. In UIKit, an enabled navigation body can carry its own `bodyHint`; disc availability does not decide whether the destination opens. In SwiftUI, `OpensHint` adds a hint to tiles without discs. `BrightnessTile`'s old `brightness.power` identifier is `<tile-id>.action.power`.
+A tile with discs takes its identifier from `tileIdentifier` (a `.accessibilityIdentifier` set from outside is inherited by the disc and replaces its own): `LightGroupTile` and `BrightnessTile` take it as a parameter. A navigation tile with a disc has no VoiceOver hint (a hint set from outside would also be read on the disc); `OpensHint` adds one to those without. `BrightnessTile`'s old `brightness.power` identifier is `<tile-id>.action.power`.
 
 ### Content-aware span, decided (owner, 2026-11-01)
-
-Quick Links reserves the Security tile's action width and longest state line only when it shows the alarm disc. A disabled or in-flight disc still occupies space; a redacted or read-only tile has no disc to size or announce.
 
 A tile whose content (text, states, discs, chevron) does not fit two tracks takes its row; it is never squeezed to keep a column count. Two consequences are accepted: on the folded iPhone Duo the Quick Links **Security System** tile takes a full row, so the sheet is five rows and **scrolls** (the sheet is already at its largest height; the bottom-band check applies with the last tile scrolled into view); and on iPad a room page's **Air Purifier** (Living Room, Climate section) is a full-width tile beside the Devices section instead of a half-width one, so the proof that sections sit side by side is the sections' frames, not "three tiles across". Tests: `SheetBottomGapJourneyTests/testQuickLinksHasNoBandUnderItsTiles`, `TilesRound2JourneyTests/testQuickLinkTilesAreOneSizeAndColoured`, `AdaptiveLayoutJourneyTests/testRoomSectionsSitSideBySideOnIPad`.
 

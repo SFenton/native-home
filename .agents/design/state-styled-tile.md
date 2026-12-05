@@ -86,8 +86,8 @@ Tokens: colour `MotionTokens.state` (`stateReduced` under Reduce Motion); disc a
 - Reduce Motion: the arc turns at half speed; pulse, breathe, bounce and wiggle do not play; colour cross-fades on `stateReduced`; the icon swaps with no effect. Words, glyph and colour carry every class.
 - One element per tile. Label: the title. Value: the state text, then "in progress", "warning" or "error" unless the text already says it.
 - Hint: what a tap does now.
-- While the arc replaces the disc, or the class is unknown, the affected action keeps its button trait with not-enabled added, no hint, and `accessibilityRespondsToUserInteraction` false. The arc is not an element.
-- A navigation body follows its own enabled state: it keeps its button trait, authored navigation hint and response to interaction even when the displayed state is unknown or its disc is waiting. A disabled destination has no hint and does not respond. The disc never inherits the body's hint. A tile with no disc changes only its value as the displayed state changes.
+- While the arc replaces the disc, or the class is unknown: the button trait stays, not-enabled is added, no hint, `accessibilityRespondsToUserInteraction` false. The arc is not an element.
+- A navigation tile's body keeps its traits; a tile with no disc changes only its value.
 - `Announcer.announce`, focus unmoved, for a tile on a visible page: the start of the person's own request, arrival at resting after in-progress or error, arrival at error. Nothing else is announced.
 
 ## HIG

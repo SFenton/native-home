@@ -2,7 +2,9 @@
 
 > **What:** the `vacuum-control` kinds the compiler rewrites into generic parts, and the ones that stay native. **Read when:** you change `ServerUIVacuumLowering` or a vacuum card, row or command.
 
-The compiler checks the document as written, then `ServerUIVacuumLowering` rewrites the kinds below. The node type, the capability ids and the corpus stay as they are. A lowered node reuses `lowered.<entity id>` only if it names the intended literal entity. If another source owns that ID, the compiler leaves it untouched and allocates an unused ID for the node’s reads and optimistic feedback. Everything a lowering emits is authorable in the Studio.
+The compiler checks the document as written, then `ServerUIVacuumLowering` rewrites the kinds below. The node type, capability ids and corpus stay as they are.
+A lowered node reuses `lowered.<entity id>` only for that literal entity. If another source owns the ID, the compiler leaves it untouched and allocates an unused ID for the node's reads and optimistic feedback.
+Everything a lowering emits is authorable in the Studio.
 
 | Kind | Lowers to | Parts |
 |---|---|---|

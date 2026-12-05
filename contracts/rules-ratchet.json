@@ -934,8 +934,8 @@
   },
   ".agents/patterns/entity-tile.md": {
    "forbidden": 23,
-   "long_lines": 17,
-   "over_words": 1150
+   "long_lines": 16,
+   "over_words": 1137
   },
   ".agents/patterns/floating-actions.md": {
    "forbidden": 7,
