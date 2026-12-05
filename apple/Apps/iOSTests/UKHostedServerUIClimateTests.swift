@@ -54,6 +54,31 @@ final class UKHostedServerUIClimateTests: XCTestCase {
         return try ServerUIRendererFixture.publication(json)
     }
 
+    private func noticePublication() throws -> ServerUICompositionPublication {
+        var json = try ServerUIRendererFixture.json()
+        var sources = try XCTUnwrap(json["document"]?["dataSources"]?.array)
+        sources += try JSONDecoder().decode([JSONValue].self, from: Data("""
+            [{"id":"source-notice","kind":"model","model":"climate@1",
+              "inputs":{"entityId":"climate.demo_notice","rangeCommitEntityIds":[],
+                "homeAway":{"modeEntityId":"sensor.demo_notice_mode","reasonEntityId":"sensor.demo_notice_reason",
+                  "fallbackEntityId":"binary_sensor.demo_notice_away","vacationEntityId":"input_boolean.demo_notice_vacation"}}}]
+            """.utf8))
+        json = try ServerUIRendererFixture.changing(json, path: "/document/dataSources", to: .array(sources))
+        var nodes = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array)
+        nodes += try JSONDecoder().decode([JSONValue].self, from: Data("""
+            [{"id":"notice-authored","title":"Climate Notice","type":"climate-control","layout":{"span":1},
+              "props":{"kind":"notice","sourceId":"source-notice","icon":"info.circle","hint":"","loadingText":"Reading mode",
+                "unavailableText":"No mode","errorText":"Try mode again",
+                "notice":{"useEffectiveMode":true,"isWarning":false,"awayText":"Zone away","vacationText":"Zone vacation",
+                  "unknownText":"Unknown mode","unavailableModeText":"No mode","reasonFallback":"No reason","separator":" / "}}}]
+            """.utf8))
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: .array(nodes))
+        json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
+                                                   to: .array((ServerUICompositionPublication.firstSliceCapabilities
+                                                    + ["sh.climate-source@1", "sh.climate-notice@1"]).sorted().map(JSONValue.string)))
+        return try ServerUIRendererFixture.publication(json)
+    }
+
     func testConfiguredDialAndToggleRetainNativeInstancesAndAccessibleLabelsAcrossFamilyWidths() async throws {
         for size in [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678),
                      CGSize(width: 951, height: 669), CGSize(width: 1024, height: 1366)] {
@@ -132,6 +157,28 @@ final class UKHostedServerUIClimateTests: XCTestCase {
         XCTAssertFalse(dial.configuration.acceptsInput)
         XCTAssertTrue(control.accessibilityIdentifier == "dial-authored")
         XCTAssertTrue(caller.calls.isEmpty)
+    }
+
+    func testClimateNoticeIsOneAccessibleElementAcrossFamilies() async throws {
+        for size in [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678),
+                     CGSize(width: 951, height: 669), CGSize(width: 1024, height: 1366)] {
+            let (host, window, _) = try ServerUIRendererFixture.host(publication: noticePublication(), size: size)
+            defer { window.isHidden = true }
+            host.pageContext.store.apply([
+                EntityState(entityId: "climate.demo_notice", state: "heat_cool"),
+                EntityState(entityId: "sensor.demo_notice_mode", state: "unknown"),
+                EntityState(entityId: "sensor.demo_notice_reason", state: "Nobody home"),
+                EntityState(entityId: "binary_sensor.demo_notice_away", state: "off"),
+                EntityState(entityId: "input_boolean.demo_notice_vacation", state: "off"),
+            ])
+            await HostedPage.pump(passes: 5)
+            let control = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["notice-authored"]?.view)
+            XCTAssertTrue(control.isAccessibilityElement, "\(size)")
+            XCTAssertEqual(control.accessibilityLabel, "Unknown mode / Nobody home", "\(size)")
+            XCTAssertEqual(control.accessibilityIdentifier, "notice-authored")
+            let notice = try XCTUnwrap(HostedPage.descendants(of: control).compactMap { $0 as? UKClimateNoticeView }.first)
+            XCTAssertFalse(notice.isAccessibilityElement, "the root owns one accessible node")
+        }
     }
 
     func testPublicationCannotRemoveCommandControlDuringRealCommandLifetime() throws {

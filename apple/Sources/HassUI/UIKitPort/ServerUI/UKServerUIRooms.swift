@@ -80,9 +80,9 @@ enum UKServerUIRooms {
             let face = RoomTileFace.resolve(card, entity: entity, display: display)
             let body: (() -> Void)? = definition.action.map { action in
                 { [weak page, weak view] in
-                    guard let page, let renderer = page.renderer,
-                          let live = renderer.bindings.roomEntity(ServerUIRooms.display(definition, read: renderer.bindings.roomEntity).sourceId), !live.isUnavailable,
-                          !definition.disabledStates.contains(live.state) else { return }
+                    guard let page, let renderer = page.renderer else { return }
+                    let live = renderer.bindings.roomEntity(ServerUIRooms.display(definition, read: renderer.bindings.roomEntity).sourceId)
+                    if let live, definition.disabledStates.contains(live.state) { return }
                     renderer.activate(action, from: page, source: view)
                 }
             }

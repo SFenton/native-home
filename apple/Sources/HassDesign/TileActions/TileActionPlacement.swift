@@ -2,6 +2,15 @@ import SwiftUI
 
 /// The owner's placement rules, encoded once (`.agents/design/action-navigation-tiles.md`, option B).
 public enum TileActionPlacement {
+    /// Whether the body can run now. Navigation remains available while a display source is missing or a separate disc is busy;
+    /// direct perform bodies follow the source and request state.
+    public static func bodyIsEnabled(behavior: TileBehavior, isUnavailable: Bool, isBlocked: Bool) -> Bool {
+        switch behavior {
+        case .inert, .navigate: true
+        case .perform: !isUnavailable && !isBlocked
+        }
+    }
+
     /// Up to two actions trail on any tile; three or more, accessibility text sizes, or a tile too narrow go below.
     /// - Parameters:
     ///   - count: How many actions the tile has.

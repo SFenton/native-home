@@ -325,6 +325,27 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         XCTAssertTrue(caller.calls.isEmpty)
     }
 
+    func testUnavailableRoomCardKeepsNavigationAvailableWithoutExposingItsPowerAction() throws {
+        for width: CGFloat in [390, 540, 720, 1024] {
+            let (host, window, caller) = try ServerUIRendererFixture.roomHost(size: CGSize(width: width, height: 900))
+            defer { window.isHidden = true }
+            host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "unavailable")])
+            HostedPage.wait(0.1)
+            let card = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["room-card-demo"]?.view as? UKGlassTileView)
+            XCTAssertTrue(card.model.isUnavailable, "the face still says unavailable (width \(width))")
+            XCTAssertEqual(card.model.behavior, .navigate)
+            XCTAssertTrue(card.isEnabled, "the detail destination is independent of the source (width \(width))")
+            XCTAssertFalse(card.accessibilityTraits.contains(.notEnabled), "width \(width)")
+            let disc = try XCTUnwrap(card.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
+            XCTAssertFalse(disc.isEnabled, "the source-gated command stays unavailable")
+            XCTAssertTrue(disc.accessibilityTraits.contains(.notEnabled))
+            XCTAssertTrue(card.accessibilityActivate())
+            XCTAssertTrue(HostedPage.until { host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last == "page-echo" })
+            XCTAssertTrue(caller.calls.isEmpty)
+            HostedPage.hideTracked()
+        }
+    }
+
     /// A contact `room-card` draws the authored subtitle source or `showState` line, and VoiceOver reads it with the state.
     func testContactCardDrawsAndSpeaksWhatTheCompositionAuthors() throws {
         func card(showState: Bool, sources: [String]) throws -> UKGlassTileView {

@@ -158,6 +158,37 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
         }
     }
 
+    func testAStateTileWithANavigationActionStaysTappableWhileUnavailable() async throws {
+        for width in Self.widths {
+            var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/state-style-request-lifecycle.json")))
+            let pages = try XCTUnwrap(json["document"]?["pages"]?.array)
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: pages[2]["components"]!)
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/2/components", to: pages[0]["components"]!)
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/0/action", to: .object([
+                "type": .string("push"), "pageId": .string("page-lattice"), "arguments": .object([:]),
+                "origin": .string("sender"), "duplicate": .string("reuse-nearest")
+            ]))
+            let capabilities = Set(try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string) + ["sh.tile-parts@1"])
+            json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
+                                                        to: .array(capabilities.sorted().map(JSONValue.string)))
+            let (host, window, tile, _, caller) = try await self.host(ServerUIRendererFixture.publication(json),
+                                                                     width: width, state: "unavailable")
+            defer { window.isHidden = true }
+            XCTAssertEqual(tile.model.behavior, .navigate, "width \(width)")
+            XCTAssertTrue(tile.model.isUnavailable, "the face retains its unavailable state (width \(width))")
+            XCTAssertTrue(tile.isEnabled)
+            let body = try XCTUnwrap(tile.accessibilityElements?.compactMap { $0 as? UKTileAccessibilityElement }.first)
+            XCTAssertTrue(body.accessibilityTraits.contains(.button))
+            XCTAssertFalse(body.accessibilityTraits.contains(.notEnabled))
+            tile.sendActions(for: .touchUpInside)
+            XCTAssertTrue(HostedPage.until { host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last == "page-lattice" })
+            XCTAssertTrue(caller.calls.isEmpty, "navigation never performs the unavailable service disc")
+            HostedPage.hideTracked()
+        }
+    }
+
     // MARK: The colour layer
 
     private static func look(_ style: StateStyle, _ state: String, colour: StateColour?, request: UKStateTileLooks.Request = .init(),
