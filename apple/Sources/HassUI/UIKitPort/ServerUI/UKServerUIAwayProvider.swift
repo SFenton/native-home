@@ -20,8 +20,8 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
     private var confirming: Bool { alertOwnership.isActive }
     var isCurrentSession: Bool { current() }
     var protectsPublication: Bool { running || confirming || vacation.hasPendingInteraction || solo.hasPendingInteraction }
-    var blocksExit: Bool { running || confirming || vacation.isConfirming || vacation.pendingBatches > 0
-        || solo.editorOpen || solo.isScheduling || solo.returnDraftDirty || solo.household.pending }
+    var blocksExit: Bool { running || confirming || vacation.pendingBatches > 0
+        || solo.isScheduling || solo.returnDraftDirty || solo.household.pending }
     var canDiscard: Bool { !running && !confirming && vacation.pendingBatches == 0
         && solo.canDiscardDrafts }
     var draftGenerationsByOwner: [ObjectIdentifier: UInt64] {
@@ -81,6 +81,12 @@ final class UKServerUIAwayProvider: UKServerUISettingsProvider {
         vacation.cancelConfirmation()
         vacation.cancelDisable()
         solo.discardDrafts()
+    }
+
+    func didExit() {
+        guard canDiscard else { return }
+        vacation.cancelConfirmation()
+        solo.closeEditor()
     }
 
     func accepts(_ control: ServerUISettingsControl) -> Bool {

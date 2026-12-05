@@ -133,6 +133,37 @@ final class UKHostedVacationTests: DemoHouseTestCase {
         XCTAssertTrue(texts.contains(Vacation.Copy.dateRangeError) || FeatureHost.view("vacation.dates.error", in: page.view) != nil, "the range error shows")
     }
 
+    func testCleanVacationAndSoloCancellationDismissesWithoutDiscardingTheSelection() throws {
+        let house = VacationGalleryHouse(store: VacationFixtures.store(.ready), delay: .zero)
+        let household = HouseholdAwayController(store: house.store, responder: house)
+        let targets = try Vacation.Targets(
+            modeEntityId: Vacation.modeEntityId,
+            invalidDatesPendingEntityId: Vacation.invalidDatesPendingEntityId,
+            startEntityId: Vacation.startEntityId,
+            endEntityId: Vacation.endEntityId,
+            checklist: Vacation.checklist
+        )
+        let vacation = VacationModeController(store: house.store, household: household, caller: house, targets: targets)
+        let solo = SoloTripController(household: household)
+        let residents = Dictionary(uniqueKeysWithValues: HouseholdResident.allCases.map { ($0.key, $0) })
+        let provider = try UKServerUIAwayProvider(id: "away", vacation: vacation, solo: solo,
+                                                   residents: residents, isCurrentSession: { true })
+
+        vacation.tapCard()
+        XCTAssertTrue(vacation.isConfirming)
+        XCTAssertFalse(provider.blocksExit, "Vacation Cancel may close a selection-only sheet immediately.")
+        provider.didExit()
+        XCTAssertFalse(vacation.isConfirming)
+
+        solo.selectTraveler(.resident2)
+        solo.openEditor()
+        XCTAssertTrue(solo.editorOpen)
+        XCTAssertFalse(provider.blocksExit, "Solo Cancel may close a selection-only sheet immediately.")
+        provider.didExit()
+        XCTAssertFalse(solo.editorOpen)
+        XCTAssertEqual(solo.selectedTraveler, HouseholdResident.resident2, "Cancel keeps the traveler selected on the chooser.")
+    }
+
     // MARK: Solo Trip
 
     private func soloPage(_ scenario: VacationFixtures.Scenario) async -> (Screen, UIViewController) {

@@ -1339,10 +1339,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     cell.kind = .link
                     cell.show(UKRowView.settingsLink(title: link.node.title, subtitle: link.subtitle,
                                                     symbol: link.icon.drawn, showsChevron: link.showsChevron))
-                    cell.makeElement(label: UKRowView.accessibilityLabel(title: link.node.title, subtitle: link.subtitle),
-                                     hint: link.hint, traits: .button, identifier: link.node.id)
-                    cell.isEnabled = renderer.isEnabled(link.action, from: self)
-                    cell.setAction { [weak self, weak cell] in
+                    row.makeButton(label: UKRowView.accessibilityLabel(title: link.node.title, subtitle: link.subtitle),
+                                   hint: link.hint, enabled: renderer.isEnabled(link.action, from: self),
+                                   identifier: link.node.id) { [weak self, weak cell] in
                         guard let self else { return }
                         self.renderer?.activate(link.action, from: self, source: cell)
                     }
@@ -1916,6 +1915,27 @@ final class UKServerUISettingsLink: UKServerUIFittingView, UKSettingsKinded {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// The authored node, rather than its decorative cell host, owns VoiceOver's button semantics.
+    func makeButton(label: String, hint: String?, enabled: Bool, identifier: String, action: @escaping () -> Void) {
+        cell.isEnabled = enabled
+        cell.setAction(enabled ? action : nil)
+        cell.isAccessibilityElement = false
+        cell.accessibilityLabel = nil
+        cell.accessibilityHint = nil
+        cell.accessibilityIdentifier = nil
+        isAccessibilityElement = true
+        accessibilityLabel = label
+        accessibilityHint = hint
+        accessibilityIdentifier = identifier
+        accessibilityTraits = enabled ? .button : [.button, .notEnabled]
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard cell.isEnabled, let action = cell.onTap else { return false }
+        action()
+        return true
+    }
 }
 
 // MARK: - Text adapter

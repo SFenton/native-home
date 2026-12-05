@@ -96,10 +96,13 @@ final class UKServerUIFeedbackProvider: NSObject, UKServerUISettingsProvider,
                     }
                 }
             }
-            host.bag.observe { [weak self, weak button, weak page] in
+            host.bag.observe { [weak self, weak button, weak host, weak page] in
                 guard let self, let button else { return }
                 if control.kind == .feedbackStop {
-                    button.isHidden = !self.model.phase.canStopSending
+                    let hidden = !self.model.phase.canStopSending
+                    button.isHidden = hidden
+                    host?.isHidden = hidden
+                    host?.ukRemeasureContainers(includingSelf: true)
                 } else {
                     button.isEnabled = self.isCurrentSession && self.model.canSubmit
                     button.isBusy = self.model.isSending
@@ -180,7 +183,7 @@ final class UKServerUIFeedbackProvider: NSObject, UKServerUISettingsProvider,
                     page.present(picker, animated: true)
                 }
             },
-            UIAction(title: "Choose File", image: UIImage(systemName: "folder")) { [weak self, weak host, weak page] _ in
+            UIAction(title: "Choose File…", image: UIImage(systemName: "folder")) { [weak self, weak host, weak page] _ in
                 guard let self, let host, let page else { return }
                 host.perform(from: page) {
                     try self.requireCurrent()

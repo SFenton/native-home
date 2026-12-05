@@ -65,6 +65,21 @@ final class ServerUISettingsGroupHostedTests: DemoHouseTestCase {
         return section
     }
 
+    func testSectionTitlesRemainVoiceOverHeadingsAtEveryFamilyWidth() throws {
+        for width in [390.0, 744.0, 1024.0] {
+            let section = section("performance", header: "Images", children: [link("Clear Image Cache", "")])
+            let controller = UIViewController()
+            let window = HostedPage.show(controller, size: CGSize(width: width, height: 900))
+            controller.view.addSubview(section)
+            section.frame = CGRect(x: 16, y: 60, width: width - 32, height: 180)
+            controller.view.layoutIfNeeded()
+            let heading = try XCTUnwrap(HostedPage.descendants(of: section).compactMap { $0 as? UILabel }
+                .first { $0.text == "Images" })
+            XCTAssertTrue(heading.accessibilityTraits.contains(.header), "width \(width)")
+            window.isHidden = true
+        }
+    }
+
     /// The six sections of the published Settings page, at one family's width and one text size.
     private func settingsPage(size: CGSize, category: UIContentSizeCategory = ServerUISettingsGroupHostedTests.large,
                               appIcon: Bool = true) throws -> Page {

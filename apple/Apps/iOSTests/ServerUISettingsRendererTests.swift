@@ -920,6 +920,105 @@ final class ServerUISettingsRendererTests: XCTestCase {
         XCTAssertGreaterThan(heights[0], heights[2])
     }
 
+    func testFeedbackStopRemeasuresFromHiddenToVisibleWhileUploadingAtEveryFamilyWidth() async throws {
+        let png = try XCTUnwrap(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appendingPathComponent("fixture.png")
+        try png.write(to: source)
+        for width in [390.0, 744.0, 1024.0] {
+            let staged = try FeedbackPickedMedia.stage(source)
+            let model = FeedbackFormModel(kind: .bug, services: FeedbackServices(filer: FeedbackFixtureFiler(delay: .seconds(5))))
+            model.title = "[Bug] Synthetic stop control"
+            model.descriptionText = "A synthetic report used only to hold the upload state."
+            await model.startImportPicked([{ staged }]).value
+            await model.checkAvailability()
+            XCTAssertEqual(model.attachments.count, 1)
+            let provider = UKServerUIFeedbackProvider(id: "private-settings", model: model, platform: .ios,
+                                                      isCurrentSession: { true }) { _ in
+                FeedbackDiagnostics(app: "Test", system: "iOS", device: "Fixture", window: "Fixture",
+                                    homeAssistant: "Fixture", accessibility: "Default", locale: "en")
+            }
+            let renderer = try UKServerUIRenderer(
+                publication: publication(kind: "feedback-stop", item: "", domain: "feedback", controlTitle: "Stop Sending"),
+                context: UKContext(store: EntityStore(), caller: HostedCaller()),
+                backdrop: ServerUIRendererFixture.backdrop(), settingsProviders: ["private-settings": provider])
+            let window = HostedPage.show(renderer, size: CGSize(width: width, height: 900))
+            let page = try ServerUIRendererFixture.root(renderer)
+            let atom = try XCTUnwrap(HostedPage.descendants(of: page.view).compactMap { $0 as? UKServerUISettingsAtom }.first)
+            let button = try XCTUnwrap(atom.content as? UKPrimaryButton)
+            await FeatureHost.settleAsync(0.1)
+            XCTAssertTrue(button.isHidden)
+            XCTAssertEqual(atom.gridHeight(forWidth: width - 32), 0)
+
+            model.submit(platform: .ios) {
+                FeedbackDiagnostics(app: "Test", system: "iOS", device: "Fixture", window: "Fixture",
+                                    homeAssistant: "Fixture", accessibility: "Default", locale: "en")
+            }
+            let shown = await FeatureHost.settleAsync(until: {
+                !button.isHidden && atom.gridHeight(forWidth: width - 32) >= UKPrimaryButtonStyle.height
+            })
+            XCTAssertTrue(shown, "width \(width): the authored host grows when Stop becomes available")
+            XCTAssertTrue(button.accessibilityTraits.contains(.button))
+            XCTAssertEqual(button.accessibilityLabel, "Stop Sending")
+            XCTAssertEqual(button.accessibilityIdentifier, "test-control")
+            model.cancelSubmit()
+            await FeatureHost.settleAsync(until: { !model.isSending })
+            model.resetDraft()
+            window.isHidden = true
+        }
+    }
+
+    func testFeedbackAttachmentMenuUsesAnEllipsisForTheFilePickerAtEveryFamilyWidth() throws {
+        let model = FeedbackFormModel(kind: .feature, services: FeedbackServices(filer: FeedbackFixtureFiler()))
+        let provider = UKServerUIFeedbackProvider(id: "private-settings", model: model, platform: .ios,
+                                                  isCurrentSession: { true }) { _ in
+            FeedbackDiagnostics(app: "Test", system: "iOS", device: "Fixture", window: "Fixture",
+                                homeAssistant: "Fixture", accessibility: "Default", locale: "en")
+        }
+        let product = try publication(kind: "feedback-media", item: "", domain: "feedback", controlTitle: "Attach Media")
+        for width in [390.0, 744.0, 1024.0] {
+            let renderer = try UKServerUIRenderer(publication: product, context: UKContext(store: EntityStore(), caller: HostedCaller()),
+                                                   backdrop: ServerUIRendererFixture.backdrop(),
+                                                   settingsProviders: ["private-settings": provider])
+            let window = HostedPage.show(renderer, size: CGSize(width: width, height: 900))
+            let page = try ServerUIRendererFixture.root(renderer)
+            let atom = try XCTUnwrap(HostedPage.descendants(of: page.view).compactMap { $0 as? UKServerUISettingsAtom }.first)
+            let button = try XCTUnwrap(HostedPage.descendants(of: atom).compactMap { $0 as? UIButton }.first)
+            let actions = try XCTUnwrap(button.menu?.children.compactMap { ($0 as? UIAction)?.title })
+            XCTAssertEqual(actions, ["Photo Library", "Choose File…"], "width \(width)")
+            XCTAssertTrue(button.accessibilityTraits.contains(.button))
+            window.isHidden = true
+        }
+    }
+
+    func testPerformanceResetUsesTheOriginalAlertActionOrderAtEveryFamilyWidth() throws {
+        let provider = try UKServerUIPerformanceProvider(id: "private-settings", isCurrentSession: { true })
+        let product = try publication(kind: "performance-action", item: "reset", domain: "performance",
+                                      controlTitle: "Reset Measurements")
+        for width in [390.0, 744.0, 1024.0] {
+            let renderer = try UKServerUIRenderer(publication: product, context: UKContext(store: EntityStore(), caller: HostedCaller()),
+                                                   backdrop: ServerUIRendererFixture.backdrop(),
+                                                   settingsProviders: ["private-settings": provider])
+            let window = HostedPage.show(renderer, size: CGSize(width: width, height: 900))
+            let page = try ServerUIRendererFixture.root(renderer)
+            let atom = try XCTUnwrap(HostedPage.descendants(of: page.view).compactMap { $0 as? UKServerUISettingsAtom }.first)
+            let button = try XCTUnwrap(atom.content as? UKPrimaryButton)
+            button.sendActions(for: .touchUpInside)
+            let alert = try XCTUnwrap(FeatureHost.alert(on: page))
+            XCTAssertEqual(alert.actions.map(\.title), ["Cancel", "Reset Measurements"], "width \(width)")
+            XCTAssertEqual(alert.actions.map(\.style), [.cancel, .destructive])
+            FeatureHost.answer(alert, "Cancel")
+            HostedPage.wait(0.1)
+            window.isHidden = true
+        }
+    }
+
+    func testTaskFormContractRetainsTheVacationField() {
+        XCTAssertEqual(UKServerUITodoCollection.taskFields["hideOnVacation"], .toggle)
+    }
+
     func testCanonicalTileFitsAllFamiliesAndRetainsIdentityAcrossCompatiblePublication() throws {
         let store = EntityStore()
         store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "off"), EntityState(entityId: "lock.demo_car", state: "locked")])

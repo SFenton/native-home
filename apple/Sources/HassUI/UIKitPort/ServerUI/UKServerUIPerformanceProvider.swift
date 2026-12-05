@@ -66,14 +66,12 @@ final class UKServerUIPerformanceProvider: UKServerUISettingsProvider {
                 case "reset":
                     self.confirming = true
                     let spec = AlertCopy.resetMeasurements
-                    let alert = UIAlertController(title: spec.title, message: spec.message, preferredStyle: .alert)
-                    alert.addAction(UIAlertAction(title: spec.confirm.title, style: .destructive) { [weak self] _ in
+                    UKAlerts.alert(spec, from: page,
+                                   onCancel: { [weak self] in self?.confirming = false }) { [weak self] in
                         guard let self else { return }
                         defer { self.confirming = false }
                         host.perform(from: page) { try self.requireCurrent(); Telemetry.log.reset(); try self.refresh() }
-                    })
-                    alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.confirming = false })
-                    page.present(alert, animated: true)
+                    }
                 case "export": self.export(from: page)
                 default: throw HouseholdSettingsTarget.Failure.invalidTarget
                 }
