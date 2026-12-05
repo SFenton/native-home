@@ -99,6 +99,11 @@ final class ServerUIPreferencesOwnershipTests: XCTestCase {
         let atoms = try choices.map { try fixture.atom(.iconChoice, id: $0.rawValue, title: $0.displayName, item: $0.rawValue) }
         let rows = try atoms.map { try XCTUnwrap($0.content as? UKRowButton) }
         let previews = try rows.map { try XCTUnwrap($0.row.accessory as? UKAppIconPreviewView) }
+        previews.forEach {
+            $0.removeFromSuperview()
+            $0.frame = CGRect(origin: .zero, size: CGSize(width: 64, height: 64))
+            $0.layoutIfNeeded()
+        }
 
         func check(selected index: Int) throws {
             for (i, row) in rows.enumerated() {

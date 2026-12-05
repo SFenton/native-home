@@ -74,6 +74,7 @@ final class UKServerUIPreferencesProvider: UKServerUISettingsProvider {
         case .badge:
             let toggle = UISwitch()
             toggle.isOn = defaults.object(forKey: AppIconBadgeSync.enabledKey) as? Bool ?? true
+            toggle.isAccessibilityElement = true
             toggle.accessibilityLabel = control.node.title
             toggle.accessibilityHint = control.subtitle.isEmpty ? nil : control.subtitle
             toggle.accessibilityIdentifier = control.node.id

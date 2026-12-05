@@ -577,7 +577,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     /// Whether a focused field, a presented controller, a running tab swap or an active form, paged row or device interaction must keep a new publication from replacing the page.
     func blocksShellPublication(ignoring presentation: UIViewController? = nil) -> Bool {
         func hasFocus(_ view: UIView) -> Bool { view.isFirstResponder || view.subviews.contains(where: hasFocus) }
-        return isViewLoaded && (hasFocus(view) || presentedViewController != nil && presentedViewController !== presentation || nodes.values.contains {
+        let visiblePresentation = presentedViewController?.isBeingDismissed == true ? nil : presentedViewController
+        return isViewLoaded && (hasFocus(view) || visiblePresentation != nil && visiblePresentation !== presentation || nodes.values.contains {
             ($0.view as? UKServerUILocalTabs)?.isTransitioning == true ||
             ($0.view as? UKServerUIPagedRow)?.blocksPublication == true || ($0.view as? UKRepeatView)?.blocksPublication == true ||
             ($0.view as? UKServerUIFormView)?.blocksPublication == true

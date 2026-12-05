@@ -85,8 +85,8 @@ extension UKServerUIPage {
                         if call.asksConfirmation(of: reader.viewer, in: reader) {
                             let admission = UKServerUIBoundButtonAdmission(
                                 repeatItem: renderer.deferredRepeatItemClaim(of: button))
-                            deferredConfirmation = { [weak self, weak entry, weak wrapper, weak button, weak renderer] in
-                                guard let self, let entry, let wrapper, let button, let renderer,
+                            deferredConfirmation = { [weak self, entry, weak wrapper, weak button, weak renderer] in
+                                guard let self, let wrapper, let button, let renderer,
                                       self.renderer === renderer,
                                       self.nodes[nodeKey] === entry, entry.view === wrapper, wrapper.button === button,
                                       entry.ownsBoundCallbacks(installation) else { return nil }

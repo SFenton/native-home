@@ -662,6 +662,8 @@ final class ServerUIActionsHostedTests: XCTestCase {
         XCTAssertTrue(FeatureHost.answer(try XCTUnwrap(FeatureHost.alert(on: host)), "Do it"))
         await host.callRunner.waitForCalls()
         XCTAssertTrue(caller.calls.isEmpty, "the retired entry cannot continue into the identically shaped peer")
+        let retiredAlertDismissed = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: host) == nil })
+        XCTAssertTrue(retiredAlertDismissed)
 
         let current = try XCTUnwrap((page.nodes["peer-button"]?.view as? UKServerUIPrimaryButton)?.button)
         current.sendActions(for: .touchUpInside)
@@ -760,6 +762,8 @@ final class ServerUIActionsHostedTests: XCTestCase {
         await host.callRunner.waitForCalls()
         XCTAssertTrue(caller.calls.isEmpty, "an A/C/A item replacement cannot continue its old prompt")
         XCTAssertNil(host.callRunner.pendingState(Self.fan), "refusal creates no optimistic state")
+        let alertDismissed = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: host) == nil })
+        XCTAssertTrue(alertDismissed)
 
         first.sendActions(for: .touchUpInside)
         await HostedPage.settle { FeatureHost.alert(on: host) != nil }

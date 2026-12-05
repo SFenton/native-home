@@ -53,6 +53,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private(set) var stacks: [ServerUINavigationState.Root: UINavigationController] = [:]
     /// Whether the last change to the tab navigator's visibility animated, for a test to read; `nil` before it has changed.
     var lastTabBarMoveAnimated: Bool?
+    private weak var authoredCallAlert: UIAlertController?
+    private weak var answeredCallAlert: UIAlertController?
     private(set) var logicalStacks: [ServerUINavigationState.Root: [UKServerUIPage]] = [:]
     /// The open sheet. ``isEnabled(_:from:)`` reads it, so every change bumps ``busyState``: a swipe-down dismissal ends with no
     /// flight, and without this the controls that present (disabled while the sheet was open) would stay disabled.
@@ -384,7 +386,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             throw UKServerUIRendererError(code: .differentDocument, pointer: "/document/id")
         }
 
-        guard !isBusy, !flyoutOpen, flyout?.isBlockingTouches != true, activeAlert == nil else { throw blocked() }
+        let callAlert = activeAlert === authoredCallAlert ? activeAlert : nil
+        guard !isBusy, !flyoutOpen, flyout?.isBlockingTouches != true,
+              activeAlert == nil || callAlert != nil else { throw blocked() }
         if candidate.document != publication.document || replacesSettings || replacesCollections,
            settingsProviders.values.contains(where: \.protectsPublication) {
             throw blocked("/document/dataSources")
@@ -402,7 +406,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         if pages.contains(where: {
             guard let page = $0 as? UKServerUIPage else { return false }
-            return page.blocksShellPublication(ignoring: homeAssistantWeb?.detail == nil ? nil : modal)
+            return page.blocksShellPublication(ignoring: callAlert ?? (homeAssistantWeb?.detail == nil ? nil : modal))
         }) { throw blocked("/document/localState") }
         for case let page as UKServerUIPage in pages {
             if let form = page.formView, let definition = form.definition, form.session != nil {
@@ -1198,11 +1202,15 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     /// The alert or dialog presented over the current surface, which blocks every intent until it is gone.
     var activeAlert: UIViewController? {
-        if let modal {
-            return modal.topViewController?.presentedViewController ?? modal.presentedViewController
+        func active(_ controller: UIViewController?) -> UIViewController? {
+            controller?.isBeingDismissed == true ? nil : controller
         }
-        if let alert = adaptive?.pages.last?.presentedViewController { return alert }
-        return (logicalStacks[navigation.snapshot.selection] ?? []).reversed().compactMap(\.presentedViewController).first
+        if let modal {
+            return active(modal.topViewController?.presentedViewController) ?? active(modal.presentedViewController)
+        }
+        if let alert = active(adaptive?.pages.last?.presentedViewController) { return alert }
+        return (logicalStacks[navigation.snapshot.selection] ?? []).reversed()
+            .compactMap { active($0.presentedViewController) }.first
     }
 
     /// Parent-owned notification/shortcut mapping enters here after resolving an authored tab and page.
@@ -1292,6 +1300,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             return
         }
         if action.leavesForm, let gate = nativeExitGate, gate.blocksExit(page) {
+            if isBusy {
+                pending = Pending(page: page, source: source, action: action, symbol: symbol)
+                return
+            }
             gate.request(page) { [weak self, weak page, weak source] in
                 guard let self, let page else { return }
                 self.activate(action, from: page, source: source, symbol: symbol, control: control,
@@ -1566,7 +1578,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     ///   - page: The page asking.
     func isEnabled(_ action: D.Action, from page: UKServerUIPage) -> Bool {
         _ = busyState.revision
-        if isBusy || activeAlert != nil || page.formView?.blocksExit == true { return false }
+        let blockingAlert = activeAlert
+        if isBusy || (blockingAlert != nil && blockingAlert !== answeredCallAlert)
+            || page.formView?.blocksExit == true { return false }
         switch action {
         case .back: return page.depth > 0
         case .dismiss, .dismissThenPush: return page.presentationID != nil
@@ -1851,7 +1865,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if let modal, page.navigationController === modal, let web = modal.topViewController as? UKHomeAssistantWebPageViewController {
             return web
         }
-        return page
+        return self
     }
 
     private func installModal(_ definition: D.Modal, pages: [UKServerUIPage], instance: UUID, from page: UKServerUIPage) {
@@ -2480,8 +2494,17 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 return call.resolve(self.reader(control: control, controlValues: controlValues))
             })
         let alert = UIAlertController(title: title, message: message, preferredStyle: style == .dialog ? .actionSheet : .alert)
+        let alertEnded = { [weak self, weak alert] in
+            guard let self, let alert else { return }
+            self.answeredCallAlert = alert
+            Task { @MainActor in
+                await Task.yield()
+                self.busyState.changed()
+            }
+        }
         let confirm = UIAlertAction(title: confirmLabel, style: destructive ? .destructive : .default) { [weak self] _ in
             guard let self else { return }
+            defer { alertEnded() }
             let outerCell = self.bindings.cell
             self.bindings.cell = cell
             defer { self.bindings.cell = outerCell }
@@ -2498,14 +2521,21 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 submission?(.rejected)
             }
         }
-        alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in submission?(.rejected) })
+        alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in
+            submission?(.rejected)
+            alertEnded()
+        })
         alert.addAction(confirm)
         if !destructive { alert.preferredAction = confirm }
         if let popover = alert.popoverPresentationController {
             popover.sourceView = source ?? page.view
             popover.sourceRect = (source ?? page.view).bounds
         }
-        page.ukPresent(alert, identifiers: [confirmLabel: identifier + ".confirm", cancelLabel: identifier + ".cancel"])
+        authoredCallAlert = alert
+        answeredCallAlert = nil
+        page.ukPresent(alert, identifiers: [confirmLabel: identifier + ".confirm", cancelLabel: identifier + ".cancel"]) { [weak self] in
+            self?.busyState.changed()
+        }
     }
 
     // MARK: - Tab rules

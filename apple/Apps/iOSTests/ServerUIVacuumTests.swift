@@ -430,8 +430,10 @@ final class ServerUIConfiguredVacuumTests: XCTestCase {
             XCTAssertTrue(updated)
             XCTAssertTrue(duration.accessory === label)
             XCTAssertEqual(duration.accessibilityValue, text)
-            XCTAssertEqual(duration.rowContent.glyph, UKVacuumInfoTab.tint(tone))
-            XCTAssertEqual(label.textColor, UKVacuumInfoTab.tint(tone))
+            let expected = UKVacuumInfoTab.tint(tone).resolvedColor(with: duration.traitCollection)
+            let glyph = try XCTUnwrap(duration.rowContent.glyph)
+            XCTAssertEqual(glyph.resolvedColor(with: duration.traitCollection), expected)
+            XCTAssertEqual(label.textColor.resolvedColor(with: label.traitCollection), expected)
             XCTAssertEqual(status.accessibilityValue, "OK")
             XCTAssertEqual(status.rowContent.symbol, "paintbrush")
         }

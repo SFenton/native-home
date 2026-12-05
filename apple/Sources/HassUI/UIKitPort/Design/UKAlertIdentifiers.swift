@@ -28,8 +28,14 @@ extension UIAlertController {
 extension UIViewController {
     /// Presents an alert and labels its buttons with `identifiers` (title → identifier) once it is on screen.
     func ukPresent(_ alert: UIAlertController, identifiers: [String: String], animated: Bool = true, completion: (() -> Void)? = nil) {
-        let presenter = presentedViewController ?? self
-        presenter.present(alert, animated: animated) {
+        if presentedViewController?.isBeingDismissed == true {
+            DispatchQueue.main.async { [weak self, weak alert] in
+                guard let self, let alert else { return }
+                self.ukPresent(alert, identifiers: identifiers, animated: animated, completion: completion)
+            }
+            return
+        }
+        (presentedViewController ?? self).present(alert, animated: animated) {
             alert.ukApplyIdentifiers(identifiers)
             // The action views are laid out lazily (a collection of cells since iOS 17): label them again once they exist.
             for delay in [0.15, 0.5] {

@@ -49,12 +49,17 @@ final class UKServerUIChoresCollection: UKServerUICollectionSource {
         self.personalization = personalization
         self.isCurrentSession = isCurrentSession
         var sources: [String: UKServerUITodoCollection] = [:]
+        let createsTask: Bool
+        if case .assignedTask = configuration.addAction { createsTask = true }
+        else { createsTask = false }
         for list in configuration.lists {
+            let canAdd = !configuration.hasTaskForm || configuration.editsAdminTodo
             let provider = ServerUITodoProvider(configuration: try .init(entityId: list.entityId,
                 completionScript: list.completionScript, hideCompleted: list.hideCompleted,
                 canRename: configuration.editsAdminTodo, canDelete: configuration.deletesItems,
-                canAdd: !configuration.hasTaskForm, canCreateTask: configuration.hasTaskForm,
-                canEditTask: configuration.hasTaskForm, allowsAttachments: configuration.editsAdminTodo),
+                canAdd: canAdd, canCreateTask: configuration.hasTaskForm || createsTask,
+                canEditTask: configuration.hasTaskForm,
+                allowsAttachments: configuration.editsAdminTodo && canAdd),
                 store: model.todos, service: model.service)
             sources[list.entityId] = UKServerUITodoCollection(provider)
         }

@@ -237,9 +237,9 @@ final class ServerUITodoCollectionHostedTests: XCTestCase {
                 personEntityId: "person.\(viewer.replacingOccurrences(of: "-", with: "_"))",
                 taskAssignee: String(offset + 1), soloTripId: String(offset + 1),
                 seesAdminTodo: true,
-                summaryLists: .init(overdue: "todo.\(viewer)_overdue",
-                                    dueToday: "todo.\(viewer)_today",
-                                    noDueDate: "todo.\(viewer)_no_due"))
+                summaryLists: .init(overdue: "todo.\(viewer.replacingOccurrences(of: "-", with: "_"))_overdue",
+                                    dueToday: "todo.\(viewer.replacingOccurrences(of: "-", with: "_"))_today",
+                                    noDueDate: "todo.\(viewer.replacingOccurrences(of: "-", with: "_"))_no_due"))
         }
         let definition = UKServerUIRecordProviders.Definition(people: people, document: publication.document)
         let entities = EntityStore()

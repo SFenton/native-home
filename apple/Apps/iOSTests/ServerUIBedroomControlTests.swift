@@ -195,7 +195,7 @@ final class ServerUIBedroomControlTests: DemoHouseTestCase {
     func testEmptyAlarmDayUsesSubheadlineWithoutRestylingAvailabilityErrors() throws {
         let store = EntityStore()
         store.replaceAll(BedroomFixtures.states(.default), freshness: .live)
-        let caller = HostedCaller()
+        let caller = LoggingResponder(BedroomGalleryRecorder(store: store))
         let renderer = try UKServerUIRenderer(publication: editorPublication(routed: true),
             context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop(), canEditBedroom: true)
         let window = HostedPage.show(renderer, size: HostedPage.inScene(CGSize(width: 390, height: 844)))

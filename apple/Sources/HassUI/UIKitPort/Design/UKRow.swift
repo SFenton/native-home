@@ -346,6 +346,8 @@ class UKRowView: UIView, UKSurfaceStyled {
         valueLabel.textAlignment = .right
         valueLabel.isAccessibilityElement = false
 
+        titleLabel.isAccessibilityElement = false
+        subtitleLabel.isAccessibilityElement = false
         textStack.axis = .vertical
         textStack.spacing = 2
         textStack.alignment = .leading

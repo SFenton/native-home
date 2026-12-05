@@ -267,7 +267,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
         var exitCount = 0
         var continuationCount = 0
         XCTAssertTrue(away.vacation.isConfirming)
-        XCTAssertTrue(away.blocksExit)
+        XCTAssertFalse(away.blocksExit, "A clean selection closes without a discard prompt.")
         XCTAssertTrue(away.canDiscard)
 
         XCTAssertFalse(plan.complete(stateIsValid: { _, _ in true }, didExit: {
@@ -328,7 +328,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
         away.vacation.cancelConfirmation()
         away.solo.selectTraveler(.resident1)
         away.solo.openEditor()
-        XCTAssertTrue(away.blocksExit)
+        XCTAssertFalse(away.blocksExit, "A clean Solo draft closes without a discard prompt.")
         XCTAssertTrue(away.solo.editorOpen)
         XCTAssertFalse(plan.complete(
             stateIsValid: { _, _ in true },
@@ -473,7 +473,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
         let replacement = UIViewController()
         stack.setViewControllers([root, replacement], animated: false)
         XCTAssertTrue(FeatureHost.answer(alert, "Discard Changes", dismissing: false))
-        let rejected = await FeatureHost.settleAsync(until: { !failures.isEmpty && FeatureHost.alert(on: host) == nil })
+        let rejected = await FeatureHost.settleAsync(until: { !failures.isEmpty && FeatureHost.alert(on: host) == nil }, timeout: 2)
         XCTAssertTrue(rejected)
         XCTAssertEqual(provider.discardCount, 0)
         XCTAssertEqual(provider.exitCount, 0)
