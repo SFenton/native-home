@@ -480,6 +480,44 @@ final class ServerUIBedroomControlTests: DemoHouseTestCase {
         }
     }
 
+    func testWakeDeleteQuestionUsesCanonicalCopyAndCancelFirstAcrossFamilies() throws {
+        for size in [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678), CGSize(width: 820, height: 1180)] {
+            let store = EntityStore()
+            store.replaceAll(BedroomFixtures.states(.default), freshness: .live)
+            let caller = LoggingResponder(BedroomGalleryRecorder(store: store))
+            let renderer = try UKServerUIRenderer(publication: wakeEditorPublication(isNew: false),
+                context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop(), canEditBedroom: true)
+            let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
+            window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            let root = try ServerUIRendererFixture.root(renderer)
+            try selectWeeklyWake(renderer)
+            renderer.activate(.push(.init(pageId: "wake-editor", arguments: .init(), origin: .sender, duplicate: .reuseNearest)),
+                              from: root)
+            XCTAssertTrue(HostedPage.until {
+                guard let page = renderer.stacks[root.root]?.topViewController as? UKServerUIPage else { return false }
+                return page.bedroomDrafts["wake-editor-source"] != nil && page.nodes["editor-delete"] != nil
+            })
+            let page = try XCTUnwrap(renderer.stacks[root.root]?.topViewController as? UKServerUIPage)
+            let atom = try XCTUnwrap(page.nodes["editor-delete"]?.view)
+            let button = try XCTUnwrap(HostedPage.descendants(of: atom).compactMap { $0 as? UKFilledButton }.first)
+            HostedPage.wait(0.1)
+            button.sendActions(for: .touchUpInside)
+            XCTAssertTrue(HostedPage.until { FeatureHost.alert(on: renderer) != nil })
+            let alert = try XCTUnwrap(FeatureHost.alert(on: renderer))
+            let spec = AlertCopy.delete("Alarm")
+            XCTAssertEqual(alert.title, spec.title, "\(size) names the alarm being deleted")
+            XCTAssertEqual(alert.actions.compactMap(\.title), [spec.cancel.title, spec.confirm.title],
+                           "\(size) lists Cancel before the specific destructive action")
+            XCTAssertEqual(alert.actions.map(\.style), [.cancel, .destructive], "\(size) keeps Cancel distinct from Delete Alarm")
+            XCTAssertNil(alert.preferredAction, "\(size) never makes a destructive action the default")
+            HostedPage.wait(0.1)
+            XCTAssertTrue(FeatureHost.answer(alert, spec.cancel.title))
+            XCTAssertTrue(HostedPage.until { FeatureHost.alert(on: renderer) == nil })
+            XCTAssertTrue(caller.calls.isEmpty, "\(size) cancelling asks no live service question")
+            window.isHidden = true
+        }
+    }
+
     func testWakeEditorSharesValidationAndCanReloadAnExternallyChangedAlarmAcrossFamilies() throws {
         for size in [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678), CGSize(width: 820, height: 1180)] {
             let store = EntityStore()
