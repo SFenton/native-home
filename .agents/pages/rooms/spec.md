@@ -40,7 +40,7 @@ The grid owns geometry and fold policy; the source owns destinations, ranking, v
 Keep the Dynamic Type grid and [HIG button](https://developer.apple.com/design/human-interface-guidelines/buttons) semantics.
 Schema 2 still reads `room-card`, `room-chip`, `room-section` and `room-navigation-grid`.
 Cards read explicit entity sources, ordered subtitle sources, authored state labels and active/disabled states; navigation bodies and optional canonical power discs remain separate.
-Room-card Power actions may author their own icon. Without one, the disc keeps the card's authored icon. The body keeps its own icon and separate navigation or state behavior.
+Room-card Power actions may author their own icon; an authored icon requires `sh.room-power-icon@1`, and an iconless action stays in the older room-card closure. Without one, the disc keeps the card's authored icon. The body keeps its own icon and separate navigation or state behavior.
 Sections reuse the production header and grid/lead-row/two-column-fill arrangement. Destination labels, SF Symbols, fills, visibility gates, counters, actions and visit keys are authored, not inferred from a page ID.
 The `room-navigation@1` model samples descending visit rank once per presentation, with configured ties; live visibility never changes that retained order. Visits use the same explicit script intent as the production grid, over an injected script/key, and survive sheet dismissal.
 
