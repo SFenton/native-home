@@ -62,26 +62,26 @@ struct ChoresConfigTests {
 
     @Test func disjointListMembershipCannotLeakBetweenViewers() {
         let first = ChoresConfig.TodoList(
-            title: "Fictional Alpha", entityId: "todo.fictional_alpha", completionScript: nil,
+            title: "Fictional Alpha", entityId: "todo.demo_fictional_alpha", completionScript: nil,
             countBucket: nil, hideCompleted: true, hideWhenNoOpenItems: false, userIds: ["viewer-alpha"]
         )
         let second = ChoresConfig.TodoList(
-            title: "Fictional Beta", entityId: "todo.fictional_beta", completionScript: nil,
+            title: "Fictional Beta", entityId: "todo.demo_fictional_beta", completionScript: nil,
             countBucket: nil, hideCompleted: true, hideWhenNoOpenItems: false, userIds: ["viewer-beta"]
         )
 
-        #expect([first, second].filter { $0.isVisible(to: "viewer-alpha", openItems: nil) }.map(\.entityId) == ["todo.fictional_alpha"])
-        #expect([first, second].filter { $0.isVisible(to: "viewer-beta", openItems: nil) }.map(\.entityId) == ["todo.fictional_beta"])
+        #expect([first, second].filter { $0.isVisible(to: "viewer-alpha", openItems: nil) }.map(\.entityId) == ["todo.demo_fictional_alpha"])
+        #expect([first, second].filter { $0.isVisible(to: "viewer-beta", openItems: nil) }.map(\.entityId) == ["todo.demo_fictional_beta"])
         #expect(!first.isVisible(to: "viewer-beta", openItems: nil, keepsOpen: true))
         #expect(![first, second].contains { $0.isVisible(to: "viewer-neither", openItems: nil, keepsOpen: true) })
     }
 
     @Test func assignedTaskTargetFollowsCurrentViewerInAuthoredOrder() throws {
         let alpha = ChoresConfig.TodoList(
-            title: "Fictional Alpha", entityId: "todo.fictional_alpha_add", completionScript: nil,
+            title: "Fictional Alpha", entityId: "todo.demo_fictional_alpha_add", completionScript: nil,
             countBucket: nil, hideCompleted: true, hideWhenNoOpenItems: false, userIds: ["viewer-alpha"])
         let beta = ChoresConfig.TodoList(
-            title: "Fictional Beta", entityId: "todo.fictional_beta_add", completionScript: nil,
+            title: "Fictional Beta", entityId: "todo.demo_fictional_beta_add", completionScript: nil,
             countBucket: nil, hideCompleted: true, hideWhenNoOpenItems: false, userIds: ["viewer-beta"])
         let page = ChoresConfig.Page(
             id: "fictional-assigned", title: "Fictional Assigned", lists: [alpha, beta],
@@ -95,10 +95,10 @@ struct ChoresConfigTests {
 
     @Test func assignedTaskTargetPreservesSharedOrderAndCurrentViewerOptions() throws {
         let sharedFirst = ChoresConfig.TodoList(
-            title: "Fictional Shared First", entityId: "todo.fictional_shared_first", completionScript: nil,
+            title: "Fictional Shared First", entityId: "todo.demo_fictional_shared_first", completionScript: nil,
             countBucket: nil, hideCompleted: true, hideWhenNoOpenItems: false, userIds: ["viewer-alpha", "viewer-beta"])
         let sharedSecond = ChoresConfig.TodoList(
-            title: "Fictional Shared Second", entityId: "todo.fictional_shared_second", completionScript: nil,
+            title: "Fictional Shared Second", entityId: "todo.demo_fictional_shared_second", completionScript: nil,
             countBucket: nil, hideCompleted: true, hideWhenNoOpenItems: false, userIds: ["viewer-alpha", "viewer-beta"])
         let page = ChoresConfig.Page(
             id: "fictional-shared", title: "Fictional Shared", lists: [sharedFirst, sharedSecond],
@@ -116,7 +116,7 @@ struct ChoresConfigTests {
 
     @Test func assignedTaskTargetAllowsPublicForKnownOrUnknownButNotFixedActions() {
         let publicList = ChoresConfig.TodoList(
-            title: "Fictional Public", entityId: "todo.fictional_public", completionScript: nil,
+            title: "Fictional Public", entityId: "todo.demo_fictional_public", completionScript: nil,
             countBucket: nil, hideCompleted: true, hideWhenNoOpenItems: false, userIds: [])
         let taskPage = ChoresConfig.Page(
             id: "fictional-public-task", title: "Fictional Public Task", lists: [publicList],

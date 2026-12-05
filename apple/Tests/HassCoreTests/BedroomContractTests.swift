@@ -371,7 +371,7 @@ struct BedLevelTests {
 
         func metric(_ state: String, unit: String? = nil) -> String {
             let attributes = unit.map { ["unit_of_measurement": JSONValue.string($0)] } ?? [:]
-            return BedFormat.metric(EntityState(entityId: "sensor.reading", state: state, attributes: attributes))
+            return BedFormat.metric(EntityState(entityId: "sensor.demo_reading", state: state, attributes: attributes))
         }
 
         #expect(metric("58.0", unit: "bpm") == "58 bpm")
@@ -395,7 +395,7 @@ struct BedLevelTests {
         #expect(metric("9223372036854775808", unit: "°F") == "Unavailable")
         #expect(metric("1e300", unit: "rpm") == "Unavailable")
         #expect(BedFormat.metric(nil) == "Unavailable")
-        #expect(BedFormat.metricText(EntityState(entityId: "sensor.reading", state: "nan")) == nil)
+        #expect(BedFormat.metricText(EntityState(entityId: "sensor.demo_reading", state: "nan")) == nil)
     }
 
     @Test func readsAlarmAndPhaseStates() {

@@ -227,8 +227,8 @@ import Testing
         let configuration = try p003Page(from: publication)
         #expect(configuration.lists.map(\.title) == ["Same-title list", "Same-title list"])
         let list = try #require(configuration.assignedTaskList(for: p003EligibleViewer))
-        #expect(list.entityId == "todo.p003_eligible")
-        #expect(configuration.assignedTaskList(for: p003PeerViewer)?.entityId == "todo.p003_peer")
+        #expect(list.entityId == "todo.demo_p003_eligible")
+        #expect(configuration.assignedTaskList(for: p003PeerViewer)?.entityId == "todo.demo_p003_peer")
 
         let service = MockTodoService()
         let source = try provider(service, entityId: list.entityId)

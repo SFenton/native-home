@@ -584,9 +584,9 @@ final class ServerUIVacuumPixelsHostedTests: XCTestCase {
         let peerModal = "invented-peer-modal"
         let target = try enrolledTarget
             ? card(Self.fixtureSenderNodeID, sourceID: targetSource, modalID: targetModal)
-            : robotTile(Self.fixtureSenderNodeID, entityID: "vacuum.invented_unenrolled", modalID: targetModal)
+            : robotTile(Self.fixtureSenderNodeID, entityID: "vacuum.demo_invented_unenrolled", modalID: targetModal)
         let peer = try card("invented-peer-card", sourceID: peerSource, modalID: peerModal)
-        let decoy = try robotTile("invented-generic-robot", entityID: "vacuum.invented_decoy", modalID: peerModal)
+        let decoy = try robotTile("invented-generic-robot", entityID: "vacuum.demo_invented_decoy", modalID: peerModal)
         let cards = cardsReversed ? [decoy, peer, target] : [decoy, target, peer]
 
         var root = try ServerUIRendererFixture.json()
@@ -599,12 +599,12 @@ final class ServerUIVacuumPixelsHostedTests: XCTestCase {
 
         var sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
         if enrolledTarget {
-            sources.append(try source(targetSource, entityID: "vacuum.invented_target"))
+            sources.append(try source(targetSource, entityID: "vacuum.demo_invented_target"))
             if duplicateTargetSource {
-                sources.append(try source("invented-duplicate-target-source", entityID: "vacuum.invented_target"))
+                sources.append(try source("invented-duplicate-target-source", entityID: "vacuum.demo_invented_target"))
             }
         }
-        sources.append(try source(peerSource, entityID: "vacuum.invented_peer"))
+        sources.append(try source(peerSource, entityID: "vacuum.demo_invented_peer"))
         root = try ServerUIRendererFixture.changing(root, path: "/document/dataSources", to: .array(sources))
 
         let modalTemplate = try XCTUnwrap(root["document"]?["modals"]?.array?.first)

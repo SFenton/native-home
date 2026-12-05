@@ -177,7 +177,7 @@ final class ServerUITodoCollectionHostedTests: XCTestCase {
     private func fictionalList(_ id: String, users: [String] = []) -> ChoresConfig.TodoList {
         var list = DemoHouse.config.chores.pages[0].lists[0]
         list.title = "Fictional \(id)"
-        list.entityId = "todo.fictional_\(id)"
+        list.entityId = "todo.demo_fictional_\(id)"
         list.completionScript = nil
         list.countBucket = nil
         list.hideCompleted = true
@@ -698,10 +698,10 @@ final class ServerUITodoCollectionHostedTests: XCTestCase {
         let publication = try publication(showing: "records-" + page.id, defining: [page])
         let person = HouseConfig.Person(
             key: "viewer-alpha", name: "Alpha", haUserId: "viewer-alpha",
-            personEntityId: "person.viewer_alpha", taskAssignee: "1", soloTripId: "1",
-            seesAdminTodo: false, summaryLists: .init(overdue: "todo.fictional_overdue",
-                                                     dueToday: "todo.fictional_due_today",
-                                                     noDueDate: "todo.fictional_no_due_date"))
+            personEntityId: "person.demo_viewer_alpha", taskAssignee: "1", soloTripId: "1",
+            seesAdminTodo: false, summaryLists: .init(overdue: "todo.demo_fictional_overdue",
+                                                     dueToday: "todo.demo_fictional_due_today",
+                                                     noDueDate: "todo.demo_fictional_no_due_date"))
         let definition = UKServerUIRecordProviders.Definition(people: [person], document: publication.document)
         let entities = EntityStore()
         let service = HeldTodoEditService(lists: [list.entityId: [record]])
@@ -763,16 +763,16 @@ final class ServerUITodoCollectionHostedTests: XCTestCase {
         let people = [
             HouseConfig.Person(
                 key: "viewer-alpha", name: "Alpha", haUserId: "viewer-alpha",
-                personEntityId: "person.viewer_alpha", taskAssignee: "1", soloTripId: "1",
-                seesAdminTodo: false, summaryLists: .init(overdue: "todo.alpha_overdue",
-                                                         dueToday: "todo.alpha_today",
-                                                         noDueDate: "todo.alpha_no_due")),
+                personEntityId: "person.demo_viewer_alpha", taskAssignee: "1", soloTripId: "1",
+                seesAdminTodo: false, summaryLists: .init(overdue: "todo.demo_alpha_overdue",
+                                                         dueToday: "todo.demo_alpha_today",
+                                                         noDueDate: "todo.demo_alpha_no_due")),
             HouseConfig.Person(
                 key: "viewer-beta", name: "Beta", haUserId: "viewer-beta",
-                personEntityId: "person.viewer_beta", taskAssignee: "2", soloTripId: "2",
-                seesAdminTodo: false, summaryLists: .init(overdue: "todo.beta_overdue",
-                                                         dueToday: "todo.beta_today",
-                                                         noDueDate: "todo.beta_no_due")),
+                personEntityId: "person.demo_viewer_beta", taskAssignee: "2", soloTripId: "2",
+                seesAdminTodo: false, summaryLists: .init(overdue: "todo.demo_beta_overdue",
+                                                         dueToday: "todo.demo_beta_today",
+                                                         noDueDate: "todo.demo_beta_no_due")),
         ]
         let definition = UKServerUIRecordProviders.Definition(people: people, document: publication.document)
         let entities = EntityStore()
@@ -841,16 +841,16 @@ final class ServerUITodoCollectionHostedTests: XCTestCase {
         let people = [
             HouseConfig.Person(
                 key: "viewer-alpha", name: "Alpha", haUserId: "viewer-alpha",
-                personEntityId: "person.viewer_alpha", taskAssignee: "1", soloTripId: "1",
-                seesAdminTodo: false, summaryLists: .init(overdue: "todo.alpha_overdue",
-                                                         dueToday: "todo.alpha_today",
-                                                         noDueDate: "todo.alpha_no_due")),
+                personEntityId: "person.demo_viewer_alpha", taskAssignee: "1", soloTripId: "1",
+                seesAdminTodo: false, summaryLists: .init(overdue: "todo.demo_alpha_overdue",
+                                                         dueToday: "todo.demo_alpha_today",
+                                                         noDueDate: "todo.demo_alpha_no_due")),
             HouseConfig.Person(
                 key: "viewer-beta", name: "Beta", haUserId: "viewer-beta",
-                personEntityId: "person.viewer_beta", taskAssignee: "2", soloTripId: "2",
-                seesAdminTodo: false, summaryLists: .init(overdue: "todo.beta_overdue",
-                                                         dueToday: "todo.beta_today",
-                                                         noDueDate: "todo.beta_no_due")),
+                personEntityId: "person.demo_viewer_beta", taskAssignee: "2", soloTripId: "2",
+                seesAdminTodo: false, summaryLists: .init(overdue: "todo.demo_beta_overdue",
+                                                         dueToday: "todo.demo_beta_today",
+                                                         noDueDate: "todo.demo_beta_no_due")),
         ]
         let definition = UKServerUIRecordProviders.Definition(people: people, document: publication.document)
         let entities = EntityStore()
@@ -916,16 +916,16 @@ final class ServerUITodoCollectionHostedTests: XCTestCase {
         let people = [
             HouseConfig.Person(
                 key: "viewer-alpha", name: "Alpha", haUserId: "viewer-alpha",
-                personEntityId: "person.viewer_alpha", taskAssignee: "1", soloTripId: "1",
-                seesAdminTodo: false, summaryLists: .init(overdue: "todo.alpha_overdue",
-                                                         dueToday: "todo.alpha_today",
-                                                         noDueDate: "todo.alpha_no_due")),
+                personEntityId: "person.demo_viewer_alpha", taskAssignee: "1", soloTripId: "1",
+                seesAdminTodo: false, summaryLists: .init(overdue: "todo.demo_alpha_overdue",
+                                                         dueToday: "todo.demo_alpha_today",
+                                                         noDueDate: "todo.demo_alpha_no_due")),
             HouseConfig.Person(
                 key: "viewer-beta", name: "Beta", haUserId: "viewer-beta",
-                personEntityId: "person.viewer_beta", taskAssignee: "2", soloTripId: "2",
-                seesAdminTodo: false, summaryLists: .init(overdue: "todo.beta_overdue",
-                                                         dueToday: "todo.beta_today",
-                                                         noDueDate: "todo.beta_no_due")),
+                personEntityId: "person.demo_viewer_beta", taskAssignee: "2", soloTripId: "2",
+                seesAdminTodo: false, summaryLists: .init(overdue: "todo.demo_beta_overdue",
+                                                         dueToday: "todo.demo_beta_today",
+                                                         noDueDate: "todo.demo_beta_no_due")),
         ]
         let definition = UKServerUIRecordProviders.Definition(people: people, document: publication.document)
         let entities = EntityStore()
@@ -1132,8 +1132,8 @@ final class ServerUITodoCollectionHostedTests: XCTestCase {
 
         let eligibleViewer = "viewer-p003-eligible"
         let peerViewer = "viewer-p003-peer"
-        let eligibleList = "todo.p003_eligible"
-        let peerList = "todo.p003_peer"
+        let eligibleList = "todo.demo_p003_eligible"
+        let peerList = "todo.demo_p003_peer"
         let eligibleRecord = TodoItem(uid: "701--p003-eligible", summary: "Same-title task")
         let peerRecord = TodoItem(uid: "702--p003-peer", summary: "Same-title task")
         func person(_ key: String, viewer: String, assignee: String) -> HouseConfig.Person {

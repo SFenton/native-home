@@ -498,7 +498,7 @@
               "title": "Same-title list",
               "entityId": {
                 "type": "literal",
-                "value": "todo.p003_peer"
+                "value": "todo.demo_p003_peer"
               },
               "hideCompleted": true,
               "hideWhenNoOpenItems": false,
@@ -514,7 +514,7 @@
               "title": "Same-title list",
               "entityId": {
                 "type": "literal",
-                "value": "todo.p003_eligible"
+                "value": "todo.demo_p003_eligible"
               },
               "hideCompleted": true,
               "hideWhenNoOpenItems": false,

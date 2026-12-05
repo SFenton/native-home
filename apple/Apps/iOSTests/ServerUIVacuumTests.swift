@@ -408,7 +408,7 @@ final class ServerUIConfiguredVacuumTests: XCTestCase {
             UKServerUIVacuumView.consumableRow(.init(title: "Part", entityId: id, icon: "mdi:brush", valueKind: kind),
                                                title: "Reading", store: store, observing: bag)
         }
-        let durationID = "sensor.synthetic_minutes", statusID = "sensor.synthetic_condition"
+        let durationID = "sensor.demo_synthetic_minutes", statusID = "sensor.demo_synthetic_condition"
         store.apply([.init(entityId: durationID, state: "601"), .init(entityId: statusID, state: "ok")])
         let duration = row(durationID, .duration), status = row(statusID, .status)
         let label = try XCTUnwrap(duration.accessory as? UILabel)
