@@ -343,7 +343,7 @@ final class UKPageSectionHeaderView: UIView, UKGridMeasuring, UKSurfaceStyled {
 
     private func updateFonts() {
         if placement == .supporting {
-            titleLabel.font = UKFont.preferred(.subheadline, weight: .semibold, traits: traitCollection)
+            titleLabel.font = UKFont.sectionTitle(traitCollection)
             detailLabel.font = UKFont.preferred(.footnote, traits: traitCollection)
         } else {
             titleLabel.font = UKFont.sectionTitle(traitCollection)

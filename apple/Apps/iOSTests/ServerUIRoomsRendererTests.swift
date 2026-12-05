@@ -17,9 +17,17 @@ extension ServerUIRendererFixture {
         root = try changing(root, path: "/document/dataSources", to: .array(sources + (try XCTUnwrap(rooms["sources"]?.array))))
         root = try changing(root, path: "/document/pages/0/components", to: .array(components + (try XCTUnwrap(rooms["components"]?.array))))
         let capabilities = ServerUICompositionPublication.firstSliceCapabilities + [
-            "sh.room-navigation@1", "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1", "sh.room-visibility@1",
+            "sh.room-navigation@1", "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1",
+            "sh.room-visibility@1", "sh.room-power-icon@1",
         ]
         return try changing(root, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
+    }
+
+    static func withoutRoomPowerIconCapability(_ json: JSONValue) throws -> JSONValue {
+        let capabilities = try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string)
+        return try changing(json, path: "/capabilities", to: .array(
+            capabilities.filter { $0 != "sh.room-power-icon@1" }.sorted().map(JSONValue.string)
+        ))
     }
 
     static func roomHost(size: CGSize = CGSize(width: 390, height: 844), json: JSONValue? = nil,
@@ -329,12 +337,16 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         var withoutIcon = try ServerUIRendererFixture.roomsJSON()
         guard case .object(var props) = try XCTUnwrap(
             withoutIcon["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array?[0]["props"]
-        ), case .object(var power) = props["power"] else { throw XCTSkip("room power fixture is not an object") }
+        ), case .object(var power) = props["power"] else {
+            XCTFail("room power fixture is not an object")
+            return
+        }
         power["icon"] = nil
         props["power"] = .object(power)
         withoutIcon = try ServerUIRendererFixture.changing(
             withoutIcon, path: "/document/pages/0/components/1/children/0/props", to: .object(props)
         )
+        withoutIcon = try ServerUIRendererFixture.withoutRoomPowerIconCapability(withoutIcon)
 
         for width: CGFloat in [390, 466, 834] {
             for (json, expected) in [
@@ -447,7 +459,8 @@ final class ServerUIRoomsRendererTests: XCTestCase {
             props["action"] = nil
             props["power"] = nil
             props["stateLabels"] = .array([])
-            let edited = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/1/children/0/props", to: .object(props))
+            var edited = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/1/children/0/props", to: .object(props))
+            edited = try ServerUIRendererFixture.withoutRoomPowerIconCapability(edited)
             let (host, window, _) = try ServerUIRendererFixture.roomHost(json: edited)
             addTeardownBlock { window.isHidden = true }
             host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "on")])
@@ -486,6 +499,7 @@ final class ServerUIRoomsRendererTests: XCTestCase {
             children[i] = .object(node)
         }
         json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/1/children", to: .array(children))
+        json = try ServerUIRendererFixture.withoutRoomPowerIconCapability(json)
         let (host, window, caller) = try ServerUIRendererFixture.roomHost(json: json)
         defer { window.isHidden = true }
         let page = try ServerUIRendererFixture.root(host)
@@ -513,6 +527,7 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         props["action"] = nil
         props["stateLabels"] = .array([.object(["state": "on", "label": "In use"])])
         json = try ServerUIRendererFixture.changing(json, path: path, to: .object(props))
+        json = try ServerUIRendererFixture.withoutRoomPowerIconCapability(json)
         let (host, window, caller) = try ServerUIRendererFixture.roomHost(json: json)
         defer { window.isHidden = true }
         let page = try ServerUIRendererFixture.root(host)
@@ -581,6 +596,7 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         let source: JSONValue = .object(["id": "source-raw-wake", "kind": "ha-entity",
                                          "entityId": .object(["type": "literal", "value": "sensor.demo_wake"])])
         json = try ServerUIRendererFixture.changing(json, path: "/document/dataSources", to: .array(sources + [source]))
+        json = try ServerUIRendererFixture.withoutRoomPowerIconCapability(json)
         let (host, window, caller) = try ServerUIRendererFixture.roomHost(json: json)
         defer { window.isHidden = true }
         let root = try ServerUIRendererFixture.root(host)

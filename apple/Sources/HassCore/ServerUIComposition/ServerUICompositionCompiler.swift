@@ -1331,7 +1331,12 @@ struct ServerUICompositionCompiler {
             require("power-toggle"); require("bindings")
             let sourceId = try c.s("sourceId")
             let actionIcon: D.Symbol?
-            if c.value["icon"] != nil { actionIcon = try symbol(c.field("icon")) } else { actionIcon = nil }
+            if c.value["icon"] != nil {
+                require("room-power-icon")
+                actionIcon = try symbol(c.field("icon"))
+            } else {
+                actionIcon = nil
+            }
             powerRefs.append((sourceId, c.path("sourceId"), .invalidCombination, bedSideDisc))
             return try .domain(.init(sourceId: sourceId, intent: c.e("intent"), feedback: c.e("feedback"),
                                       confirmation: confirmation(c.field("confirmation")),

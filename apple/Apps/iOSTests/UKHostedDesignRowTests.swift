@@ -343,6 +343,17 @@ final class UKHostedDesignRowTests: XCTestCase {
         header.configure(title: "Rooms", detail: nil)
     }
 
+    func testASectionHeaderWithSupportingDetailKeepsTheSectionTitleFont() {
+        let header = UKPageSectionHeaderView("Rooms", detail: "Demo")
+        header.configure(title: "Rooms", detail: "Demo", placement: .supporting)
+        let window = show(header, size: CGSize(width: 320, height: 80))
+        defer { window.isHidden = true }
+        let title = HostedPage.descendants(of: header).compactMap { $0 as? UILabel }.first { $0.text == "Rooms" }
+        XCTAssertEqual(title?.font, UKFont.sectionTitle(header.traitCollection))
+        XCTAssertGreaterThan(title?.frame.maxY ?? 0, 0)
+        XCTAssertGreaterThan(header.intrinsicContentSize.height, title?.frame.height ?? 0)
+    }
+
     func testAColumnStacksVisibleViewsWithSpacingAndInsetsAndReplacesThemOnSetViews() {
         let column = UKColumnView(spacing: 4, insets: .zero)
         let first = FixedChip(CGSize(width: 50, height: 20)), second = FixedChip(CGSize(width: 50, height: 30)), hidden = FixedChip(CGSize(width: 50, height: 99))

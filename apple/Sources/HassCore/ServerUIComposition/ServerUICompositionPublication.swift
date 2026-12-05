@@ -97,7 +97,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.climate-fan@1", "sh.climate-preset@1", "sh.climate-options@1",
         "sh.climate-status@1", "sh.climate-hub@1", "sh.climate-notice@1",
         "sh.todo-counts@1", "sh.settings-link@1", "sh.room-navigation@1",
-        "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1",
+        "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1", "sh.room-power-icon@1",
         "sh.room-visibility@1", "sh.air-purifier@1", "sh.bathroom-fan@1",
         "sh.grill@1", "sh.humidifier@1", "sh.humidifier-fault-notice@1",
         "sh.humidifier-scheduling@1", "sh.room-device-presentation@1",

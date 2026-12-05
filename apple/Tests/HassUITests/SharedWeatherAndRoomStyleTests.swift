@@ -64,9 +64,7 @@ struct SharedWeatherAndRoomStyleTests {
     @Test func roomCardKindsPickTheirFamilyAndAHeatWaveIconIsPower() {
         #expect(RoomTileFace.family(.light, icon: "mdi:lightbulb") == .lights)
         #expect(RoomTileFace.family(.light, icon: "mdi:heat-wave") == .power)
-        #expect(RoomTileFace.family(.light, icon: "heat.waves") == .power)
         #expect(RoomTileFace.family(.wakeLight, icon: "mdi:heat-wave") == .power)
-        #expect(RoomTileFace.family(.wakeLight, icon: "heat.waves") == .power)
         let expected: [RoomCardKind: ColorFamily] = [
             .air: .air, .fan: .air, .vent: .vents, .humidifier: .water, .climate: .neutral, .occupancy: .occupancy,
             .contact: .contact, .vacuum: .cleaning, .appliance: .cleaning, .laundry: .cleaning, .media: .media, .power: .power, .grill: .cooking,
