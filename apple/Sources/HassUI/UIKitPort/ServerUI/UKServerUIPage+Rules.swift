@@ -60,8 +60,7 @@ extension UKServerUIPage {
             guard let wrapper = entry.view as? UKServerUIPrimaryButton, let call = control.action else { return }
             entry.bag.observe { [weak self, weak entry, weak wrapper, weak renderer] in
                 guard let self, let entry, let wrapper, let renderer,
-                      self.renderer === renderer,
-                      self.nodes[nodeKey] === entry, entry.view === wrapper,
+                      self.renderer === renderer, entry.view === wrapper,
                       entry.ownsBoundCallbacks(installation) else { return }
                 let button = wrapper.button
                 let nodeEnabled = renderer.withCellScope(of: button) {

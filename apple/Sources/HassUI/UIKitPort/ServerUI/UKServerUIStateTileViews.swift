@@ -190,7 +190,7 @@ enum UKServerUIStateTileViews {
                     if isProjected && (hidden || loading) { return nil }
                     return renderer.bindings.bedroom(action.sourceId)?.powerSpec()
                 })
-            if tile.action != nil { face.model.navigationEnabled = allowed }
+            if tile.action != nil, !isProjected { face.model.navigationEnabled = allowed }
             node?.layoutMemory = discMemory
             let ticks = countdownSizing != nil && subtitle != nil && face.model.subtitle == subtitle
             if ticks {

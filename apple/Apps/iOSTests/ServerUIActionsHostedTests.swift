@@ -176,7 +176,8 @@ final class ServerUIActionsHostedTests: XCTestCase {
         """.utf8))
         root = try ServerUIRendererFixture.changing(
             root, path: "/document/dataSources", to: .array(existingSources + [buttonRule]))
-        let added = Self.bound + ["sh.conditions@1", "sh.enabled-when@1"]
+        var added = Self.bound
+        if control["enabledWhen"] != nil { added += ["sh.conditions@1", "sh.enabled-when@1"] }
         let replaced = Set(["sh.rules@1", "sh.stack@1", "sh.text-style@1"])
         let capabilities = Set(try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string)
             .filter { !replaced.contains($0) } + added)

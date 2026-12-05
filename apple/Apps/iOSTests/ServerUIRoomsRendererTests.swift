@@ -561,7 +561,8 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         store.apply([EntityState(entityId: "sensor.demo_wake", state: "unavailable")])
         XCTAssertTrue(HostedPage.until { tile.model.subtitle == "Unavailable" })
         XCTAssertTrue(tile.model.isUnavailable)
-        XCTAssertFalse(tile.accessibilityActivate())
+        XCTAssertTrue(tile.isEnabled, "An unavailable face does not disable its authored navigation body.")
+        XCTAssertFalse(tile.accessibilityTraits.contains(.notEnabled))
         XCTAssertEqual(host.navigation.snapshot.stacks[.tab("tab-alpha")]?.count, 1)
 
         store.apply([EntityState(entityId: "sensor.demo_wake", state: "scheduled")])
@@ -654,7 +655,9 @@ final class ServerUIRoomsRendererTests: XCTestCase {
 
             host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "unavailable")])
             XCTAssertTrue(HostedPage.until { tile.model.isUnavailable })
-            XCTAssertFalse(tile.accessibilityActivate())
+            XCTAssertTrue(tile.isEnabled, "Unavailable display data leaves the authored body reachable.")
+            XCTAssertFalse(tile.accessibilityTraits.contains(.notEnabled))
+            XCTAssertFalse(disc.isEnabled, "The separate command stays unavailable.")
             XCTAssertTrue(caller.calls.isEmpty)
             host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "off")])
             XCTAssertTrue(HostedPage.until { !tile.model.isUnavailable })
