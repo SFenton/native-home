@@ -1,5 +1,53 @@
 import Foundation
 
+// MARK: - Source-backed record identity
+
+/// The source declaration behind a repeat record's `id`, when the flow provably carries an authoritative source key into that field.
+///
+/// A rendered `id` alone is not identity: a literal, position, display field or computed value may be unique in one answer and name a
+/// different source record in the next. This descriptor is made only for the closed live feeds whose source keys the app understands.
+public struct ServerUIRepeatRecordIdentity: Equatable, Sendable {
+    /// The fixed source whose key the flow preserves.
+    public enum Source: Equatable, Sendable {
+        case todoItems(entityId: String)
+        case weatherForecast(entityId: String, forecastType: ServerUIFlow.ForecastType)
+    }
+
+    /// The repeat's provider declaration.
+    public let providerId: String
+    /// The fixed live source and its authoritative key domain.
+    public let source: Source
+
+    /// Reads the source-qualified key projected into the record's canonical `id` field.
+    ///
+    /// The value is still checked at the boundary because supplied collections and live providers can be malformed independently of
+    /// a document's typed shape.
+    public func key(in record: JSONValue) -> ServerUIRepeatRecordKey? {
+        guard case .object(let fields) = record, let value = fields["id"] else { return nil }
+        switch (source, value) {
+        case (.todoItems, .string(let text)):
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        case (.weatherForecast, .string(let text)):
+            guard ServerUIDates.wallTime(text, utcOffsetMinutes: 0) != nil else { return nil }
+        case (.todoItems, _), (.weatherForecast, _):
+            return nil
+        }
+        return .init(identity: self, value: value)
+    }
+}
+
+/// A source-qualified repeat record key at one moment.
+public struct ServerUIRepeatRecordKey: Equatable, Sendable {
+    public let identity: ServerUIRepeatRecordIdentity
+    public let value: JSONValue
+
+    /// Creates one source-qualified record key.
+    public init(identity: ServerUIRepeatRecordIdentity, value: JSONValue) {
+        self.identity = identity
+        self.value = value
+    }
+}
+
 // MARK: - Repeat (`sh.repeat@1`)
 
 /// A list drawn from a flow or typed model: one copy of its first child for every record ``providerId`` gives, up to ``limit``
@@ -212,6 +260,61 @@ public struct ServerUIRepeat: Equatable, Sendable {
     /// The text size's step, 0 to 3, from how much larger than the default the body text is drawn (`scale` 1 is the default size): the app's
     /// default, then large, extra large and the accessibility sizes. It is the step the Studio's preview takes from its own scale.
     public static func textStep(scale: Double) -> Int { scale < 1.1 ? 0 : scale < 1.25 ? 1 : scale < 1.4 ? 2 : 3 }
+}
+
+// MARK: - Admitted identity provenance
+
+public extension ServerUIFlow {
+    /// The repeat identity this records flow proves by carrying one authoritative live-source field directly into its `id`.
+    ///
+    /// Only operations that preserve source records are admitted. Grouping, flattening, unsupported maps and writes to the tracked
+    /// field all make the result indeterminate rather than guessing from uniqueness in the current answer.
+    func repeatRecordIdentity(providerId: String) -> ServerUIRepeatRecordIdentity? {
+        guard givesRecords, case .subscription(let feed) = request else { return nil }
+        let listPath: [String]
+        let keyPath: [String]
+        let source: ServerUIRepeatRecordIdentity.Source
+        switch feed {
+        case .todoItems(let entityId):
+            listPath = ["items"]
+            keyPath = ["uid"]
+            source = .todoItems(entityId: entityId)
+        case .weatherForecast(let entityId, let forecastType):
+            listPath = ["forecast"]
+            keyPath = ["datetime"]
+            source = .weatherForecast(entityId: entityId, forecastType: forecastType)
+        }
+
+        var path = ["id"]
+        var selectedList: [String]?
+        for step in steps.reversed() {
+            switch step.operation {
+            case .get(let selected):
+                guard selectedList == nil else { return nil }
+                selectedList = selected
+            case .filter, .sort, .limit, .unique:
+                break
+            case .map(let fields):
+                guard path.count == 1, let expression = fields[path[0]],
+                      case .item(let previous) = expression, !previous.isEmpty else { return nil }
+                path = previous
+            case .default(let written, _):
+                guard !Self.pathsIntersect(path, written) else { return nil }
+            case .runningSum(_, let written, _):
+                guard !Self.pathsIntersect(path, [written]) else { return nil }
+            case .annotate(let fields):
+                guard !fields.keys.contains(where: { Self.pathsIntersect(path, [$0]) }) else { return nil }
+            case .selectKey, .group, .count, .sum, .first, .flatten, .min, .max, .average:
+                return nil
+            }
+        }
+        guard selectedList == listPath, path == keyPath else { return nil }
+        return .init(providerId: providerId, source: source)
+    }
+
+    private static func pathsIntersect(_ a: [String], _ b: [String]) -> Bool {
+        a.starts(with: b) || b.starts(with: a)
+    }
 }
 
 // MARK: - Keyed updates

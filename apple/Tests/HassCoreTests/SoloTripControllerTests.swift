@@ -64,6 +64,39 @@ struct SoloTripControllerTests {
         #expect(!h.trip.hasPendingInteraction)
     }
 
+    @Test func draftGenerationTracksLifetimeBoundariesNotScheduleValues() {
+        let h = make()
+        let trip = h.trip
+        let initial = trip.draftGeneration
+        trip.selectTraveler(.resident1)
+        let selected = trip.draftGeneration
+        #expect(selected != initial)
+        trip.selectTraveler(.resident2)
+        #expect(trip.draftGeneration == selected)
+
+        #expect(trip.openEditor())
+        let open = trip.draftGeneration
+        #expect(open != selected)
+        trip.scheduleDraft.start = WallClock(date: "2026-10-12", time: "08:00")
+        trip.scheduleDraft.end = WallClock(date: "2026-10-15", time: "20:00")
+        #expect(trip.draftGeneration == open)
+
+        let edited = trip.scheduleDraft
+        #expect(!trip.openEditor())
+        #expect(trip.scheduleDraft == edited)
+        #expect(trip.draftGeneration == open)
+
+        trip.closeEditor()
+        let closed = trip.draftGeneration
+        #expect(closed != open)
+        trip.closeEditor()
+        #expect(trip.draftGeneration == closed)
+        trip.openEditor()
+        #expect(trip.draftGeneration != closed)
+        #expect(trip.scheduleDraft == .makeDefault(now: AwayTestClock.now, calendar: AwayTestClock.calendar))
+        #expect(h.responder.sent.isEmpty)
+    }
+
     // MARK: Scheduling
 
     @Test func scheduleWaitsForTheEchoThenCloses() async {
@@ -111,8 +144,10 @@ struct SoloTripControllerTests {
         h.responder.responses = [.success(.object(["status": .string("rejected"), "error_code": .string("conflict")]))]
         h.trip.selectTraveler(.resident2)
         h.trip.openEditor()
+        let generation = h.trip.draftGeneration
         await h.trip.confirmSchedule()
         #expect(!h.trip.isScheduling)
+        #expect(h.trip.draftGeneration == generation)
         #expect(h.trip.editorAlerts == [SoloTripCopy.commandFailed])
         h.trip.closeEditor()
         #expect(!h.trip.editorOpen)
@@ -124,10 +159,12 @@ struct SoloTripControllerTests {
         h.trip.selectTraveler(.resident2)
         h.trip.openEditor()
         h.trip.scheduleDraft.end = h.trip.scheduleDraft.start
+        let generation = h.trip.draftGeneration
         #expect(h.trip.editorAlerts == [SoloTripCopy.endAfterStart])
         #expect(h.trip.editorConfirmDisabled)
         await h.trip.confirmSchedule()
         #expect(h.responder.sent.isEmpty)
+        #expect(h.trip.draftGeneration == generation)
     }
 
     @Test func editorNeedsATraveler() {
@@ -234,6 +271,7 @@ struct SoloTripControllerTests {
         let trip = h.trip
         await trip.updateReturn(WallClock(date: "2026-10-16", time: "18:00"))
         #expect(h.responder.operation(0) == "update_end")
+        let pendingGeneration = trip.draftGeneration
         #expect(trip.returnFieldsDisabled)
         h.store.apply([awayEntity("active", awayAttributes(mode: "solo_trip", traveler: "alex", home: "sam", effects: true,
                                                            startsAt: "2026-10-10 09:00:00", endsAt: "2026-10-16 18:00:00"))])
@@ -241,6 +279,7 @@ struct SoloTripControllerTests {
         #expect(!trip.returnFieldsDisabled)
         #expect(!trip.returnDraftDirty)
         #expect(trip.returnDraft == WallClock(date: "2026-10-16", time: "18:00"))
+        #expect(trip.draftGeneration != pendingGeneration)
     }
 
     @Test func discardingAnInvalidReturnCannotDiscardAnAcceptedCommand() async {

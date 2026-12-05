@@ -717,13 +717,16 @@ class UKRowButton: UIControl, UKSurfaceStyled {
     }
 
     override var accessibilityValue: String? {
-        get { row.rowContent.value }
-        set {}
+        get { super.accessibilityValue ?? row.rowContent.value }
+        set { super.accessibilityValue = newValue }
     }
 
     override var accessibilityTraits: UIAccessibilityTraits {
-        get { isEnabled ? .button : [.button, .notEnabled] }
-        set {}
+        get {
+            let traits = super.accessibilityTraits.union(.button)
+            return isEnabled ? traits.subtracting(.notEnabled) : traits.union(.notEnabled)
+        }
+        set { super.accessibilityTraits = newValue }
     }
 }
 #endif

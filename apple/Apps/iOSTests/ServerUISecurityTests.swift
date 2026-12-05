@@ -74,7 +74,7 @@ enum ServerUISecurityHostedFixture {
     }
 
     /// - Parameter omitting: Entities the store has no state for yet, the window a cold launch or a reconnect leaves.
-    static func host(caller: any HassServiceCalling, size: CGSize = CGSize(width: 393, height: 852),
+    static func host(caller: (any HassServiceCalling)?, size: CGSize = CGSize(width: 393, height: 852),
                      omitting: Set<String> = []) throws -> (UKServerUIRenderer, UIWindow) {
         let store = EntityStore()
         store.replaceAll([
@@ -200,6 +200,38 @@ final class ServerUISecurityHostedTests: XCTestCase {
         XCTAssertTrue(FeatureHost.answer(alert, "Disarm"))
         XCTAssertTrue(caller.calls.isEmpty)
         XCTAssertEqual(errors.last?.code, .unavailableSource)
+    }
+
+    func testQuickLinksOnlyReservesWidthForAnExposedAlarmDisc() async throws {
+        let caller = HostedCaller()
+        for canCall in [false, true] {
+            let (host, window) = try ServerUISecurityHostedFixture.host(caller: canCall ? caller : nil)
+            defer { window.isHidden = true }
+            let root = try ServerUIRendererFixture.root(host)
+            guard case .button(let open) = host.publication.document.navigation.chrome.groups[1].items[0] else {
+                return XCTFail("Expected Quick Links action")
+            }
+            host.activate(open.action, from: root)
+            let opened = await HostedPage.settle { host.modal?.topViewController is UKServerUIPage && host.modal?.isBeingPresented == false }
+            XCTAssertTrue(opened)
+            let page = try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
+            let tile = try XCTUnwrap(page.nodes["demo-local-link"]?.view as? UKGlassTileView)
+            let showsDisc = canCall && !ScreenshotPrivacy.isRedacting
+            for state in ["armed_home", "unavailable"] {
+                host.pageContext.store.apply([EntityState(entityId: "alarm_control_panel.demo_unit", state: state)])
+                let updated = await HostedPage.settle {
+                    if ScreenshotPrivacy.isRedacting { return tile.model.actions.isEmpty }
+                    return tile.model.subtitle == (state == "unavailable" ? "Unavailable" : "Armed Home")
+                }
+                XCTAssertTrue(updated)
+                XCTAssertEqual(tile.gridMinimumWidth > 0, showsDisc)
+                XCTAssertEqual(tile.model.actions.count, showsDisc ? 1 : 0)
+                let discs = (tile.accessibilityElements ?? []).compactMap { $0 as? UKTileActionDisc }
+                XCTAssertEqual(discs.count, showsDisc ? 1 : 0)
+                if showsDisc { XCTAssertEqual(tile.model.actions.first?.phase, state == "unavailable" ? .unavailable : .ready) }
+            }
+            XCTAssertTrue(caller.calls.isEmpty)
+        }
     }
 
     func testQuickLinksPushesConfiguredAlarmInsideTheExistingModalWithoutCommands() async throws {

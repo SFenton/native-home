@@ -76,7 +76,7 @@ struct ServerUICompositionCompiler {
     /// What a stack with an action holds that takes a tap, found in the document as written (``ServerUIStackTapCheck``).
     private var stackTapIssues: [Issue] = []
 
-    static func decode(_ bytes: Data) throws -> ServerUICompositionPublication {
+    static func decode(_ bytes: Data, accepting known: Set<String>) throws -> ServerUICompositionPublication {
         var parser = try ServerUICompositionJSON(bytes)
         let json = try parser.parse()
         let versionIssues = [(json["envelopeVersion"], "/envelopeVersion"),
@@ -96,7 +96,7 @@ struct ServerUICompositionCompiler {
         }
         // A declared capability the app does not ship refuses the whole document before its shape is read.
         if let declared = json["capabilities"]?.array {
-            try Self.refuseUnshippedCapabilities(declared.compactMap(\.string))
+            try Self.refuseUnshippedCapabilities(declared.compactMap(\.string), accepting: known)
         }
         var unsupported = try ServerUICompositionShape.validate(json)
         if let tabs = json["document"]?["navigation"]?["tabs"]?.array, tabs.count > 5 {
@@ -108,16 +108,17 @@ struct ServerUICompositionCompiler {
         // A declared unknown requirement wins over equality or unsupported-profile diagnostics.
         // Unsupported variants cannot produce a typed first-slice plan.
         if let first = ServerUICompositionShape.first(unsupported) {
-            try checkKnownCapabilities(capabilities)
+            try checkKnownCapabilities(capabilities, accepting: known)
             throw first
         }
         var compiler = Self()
         compiler.components = expansion
         compiler.stackTapIssues = ServerUIStackTapCheck.issues(in: json) + ServerUIRepeatCheck.issues(in: json)
-        return try compiler.compile(root, capabilities: capabilities, documentCanonical: documentCanonical)
+        return try compiler.compile(root, capabilities: capabilities, accepting: known, documentCanonical: documentCanonical)
     }
 
-    private mutating func compile(_ root: Cursor, capabilities: [String], documentCanonical: String?) throws -> ServerUICompositionPublication {
+    private mutating func compile(_ root: Cursor, capabilities: [String], accepting known: Set<String>,
+                                  documentCanonical: String?) throws -> ServerUICompositionPublication {
         doorSources = ServerUIDoorLowering.sources(in: root.value["document"]?["dataSources"])
         for source in root.value["document"]?["dataSources"]?.array ?? [] {
             if let id = source["id"]?.string, rawSources[id] == nil { rawSources[id] = source }
@@ -148,7 +149,7 @@ struct ServerUICompositionCompiler {
         document.dataSources = components.published(document.dataSources)
         // The vacuum kinds the generic parts can draw become those parts here, after the document was checked as written.
         document = ServerUIVacuumLowering.lower(document)
-        try Self.checkKnownCapabilities(capabilities)
+        try Self.checkKnownCapabilities(capabilities, accepting: known)
         guard ServerUITileInkDefault.matches(capabilities, requirements: requirements) else { throw Issue(.capabilityManifestMismatch, "/capabilities") }
         let manifest = try root.field("document").field("assets")
         let digest = SHA256.hash(data: Data(ServerUICompositionJSON.canonical(manifest.value).utf8))
@@ -184,8 +185,7 @@ struct ServerUICompositionCompiler {
     }
 
     /// Throws the first `unsupported_capability` issue, in declaration order, among the declared capabilities, ignoring malformed ones.
-    private static func refuseUnshippedCapabilities(_ capabilities: [String]) throws {
-        let known = Set(ServerUICompositionPublication.acceptedCapabilities)
+    private static func refuseUnshippedCapabilities(_ capabilities: [String], accepting known: Set<String>) throws {
         for (index, capability) in capabilities.enumerated() where !known.contains(capability) {
             guard ServerUICompositionShape.matches(capability, "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9-]*)+@[1-9][0-9]*$") else { continue }
             // Declaration order, so the lowest index is first (the Studio's order; a string sort would put 10 before 6).
@@ -193,8 +193,7 @@ struct ServerUICompositionCompiler {
         }
     }
 
-    private static func checkKnownCapabilities(_ capabilities: [String]) throws {
-        let known = Set(ServerUICompositionPublication.acceptedCapabilities)
+    private static func checkKnownCapabilities(_ capabilities: [String], accepting known: Set<String>) throws {
         var issues: [Issue] = []
         for (index, capability) in capabilities.enumerated() {
             let pointer = "/capabilities/\(index)"
@@ -1677,7 +1676,16 @@ struct ServerUICompositionCompiler {
                 showsIndicator: try props.b("showsIndicator"), children: children))
         case "section":
             require("section")
-            if props.value["presentationProviderId"] != nil { require("presentation-providers") }
+            let header = try props.s("header")
+            let provider = try props.optionalString("presentationProviderId")
+            if provider != nil { require("presentation-providers") }
+            let detail = try props.optionalString("headerDetail")
+            if detail != nil {
+                requirements.insert(ServerUICompositionPublication.sectionHeaderDetailCapability)
+                if header.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || provider != nil {
+                    add(.invalidCombination, props.path("headerDetail"))
+                }
+            }
             let children = try components(c.field("children"), depth: depth + 1, gridChild: false)
             let style: D.Section.Style = try props.e("style")
             if style == .moduleList {
@@ -1699,10 +1707,10 @@ struct ServerUICompositionCompiler {
                 }
             }
             if style == .moduleList { forbidRules(in: children, at: c.path("children")) }
-            return try .section(.init(node: node, header: props.s("header"), footer: props.s("footer"),
+            return try .section(.init(node: node, header: header, headerDetail: detail, footer: props.s("footer"),
                                        style: style, density: props.e("density"), hasGlyphs: props.b("hasGlyphs"),
                                        spacing: space(props.field("spacing")), children: children,
-                                       presentationProviderId: props.optionalString("presentationProviderId")))
+                                       presentationProviderId: provider))
         case "local-tabs":
             require("local-tabs"); require("local-state")
             let pinned = props.value["pinned"]?.bool ?? false

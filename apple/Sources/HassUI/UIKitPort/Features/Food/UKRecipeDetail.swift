@@ -355,7 +355,7 @@ final class UKChipFlow: UIView {
         for (chip, frame) in zip(chips, solved.frames) { chip.frame = frame }
         if let flowHeight, abs(flowHeight.constant - solved.height) > 0.5 {
             flowHeight.constant = solved.height
-            DispatchQueue.main.async { [weak self] in self?.superview?.setNeedsLayout() }
+            ukRemeasureContainers()
         }
     }
 }

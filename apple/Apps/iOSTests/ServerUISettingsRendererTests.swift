@@ -1,9 +1,81 @@
 @testable import HassCore
+import HassDemoHouse
+import Observation
 import UIKit
 import XCTest
 @testable import HassUI
 
 // MARK: - Injected settings controls
+
+@MainActor
+private final class SettingsExitSpyProvider: UKServerUISettingsProvider {
+    let definition = ServerUISettingsSource(providerId: "private-settings", domain: .feedback)
+    var currentSession = true
+    var dirty = true
+    var discardable = true
+    var generation: UInt64 = 0
+    private(set) var discardCount = 0
+    private(set) var exitCount = 0
+
+    var isCurrentSession: Bool { currentSession }
+    var protectsPublication: Bool { dirty }
+    var blocksExit: Bool { dirty }
+    var canDiscard: Bool { discardable }
+    var draftGeneration: UInt64 { generation }
+
+    func accepts(_ control: ServerUISettingsControl) -> Bool { true }
+    func make(_ control: ServerUISettingsControl, host: UKServerUISettingsAtom, page: UKServerUIPage) throws -> UIView {
+        UIView()
+    }
+
+    func discard() {
+        discardCount += 1
+        dirty = false
+        generation &+= 1
+    }
+
+    func didExit() { exitCount += 1 }
+}
+
+@MainActor
+private final class SettingsExitHoldingResponder: HassServiceResponding {
+    private var waiter: CheckedContinuation<JSONValue, any Error>?
+    private(set) var commands = 0
+
+    func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {}
+
+    func callServiceWithResponse(_ domain: String, _ service: String,
+                                 data: [String: any Sendable]) async throws -> JSONValue {
+        commands += 1
+        return try await withCheckedThrowingContinuation { waiter = $0 }
+    }
+
+    func rejectAsConflict() {
+        waiter?.resume(returning: .object([
+            "status": .string("rejected"),
+            "error_code": .string("conflict"),
+        ]))
+        waiter = nil
+    }
+}
+
+@MainActor @Observable
+private final class HomeAssistantAccountState {
+    var isCurrent = true
+    var account: UKServerUIHomeAssistantSnapshot.Account = .loading
+    var connection = "Connected"
+
+    var snapshot: UKServerUIHomeAssistantSnapshot {
+        .init(address: "replay.example", connection: connection, version: nil,
+              houseLayout: .init(hasDocument: true, status: .ready, missing: []),
+              account: account,
+              role: {
+                  if case .ready = account { return "User" }
+                  return nil
+              }(),
+              canAdminister: false)
+    }
+}
 
 @MainActor
 final class ServerUISettingsRendererTests: XCTestCase {
@@ -17,7 +89,8 @@ final class ServerUISettingsRendererTests: XCTestCase {
                              domain: String = "household", controlTitle: String = "Demo Lamp",
                              subtitle: String = "",
                              pageIndex: Int = 0, columns: Bool = false, systemRoute: Bool = false,
-                             grouped: Bool = false) throws -> ServerUICompositionPublication {
+                             grouped: Bool = false,
+                             additionalControls: [JSONValue] = []) throws -> ServerUICompositionPublication {
         var json = try ServerUIRendererFixture.json()
         json = try ServerUIRendererFixture.changing(json, path: "capabilities",
             to: .array((ServerUICompositionPublication.firstSliceCapabilities + ["sh.settings-controls@1"]
@@ -51,10 +124,10 @@ final class ServerUISettingsRendererTests: XCTestCase {
             "id": "test-section", "title": "Server", "type": "section", "layout": .object(["span": .number(1)]),
             "props": .object(["header": "Server", "footer": "", "style": "module-list", "density": "thin",
                               "hasGlyphs": .bool(true), "spacing": .object(["type": "token", "name": "m"])]),
-            "children": .array([control]),
+            "children": .array([control] + additionalControls),
         ]) : control
         json = try ServerUIRendererFixture.changing(json, path: "document/pages/\(pageIndex)/components",
-                                                   to: .array(components + [component]))
+                                                   to: .array(components + [component] + (grouped ? [] : additionalControls)))
         if columns {
             for index in pages.indices {
                 json = try ServerUIRendererFixture.changing(json, path: "document/pages/\(index)/navigation", to: .object([
@@ -125,6 +198,289 @@ final class ServerUISettingsRendererTests: XCTestCase {
         }
     }
 
+    func testSettingsExitRejectsAnExpiredSessionWithoutDiscardingOrLeaving() async throws {
+        let provider = SettingsExitSpyProvider()
+        let publication = try publication(kind: "feedback-field", item: "description", domain: "feedback",
+                                          controlTitle: "Description")
+        let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()),
+                                          backdrop: ServerUIRendererFixture.backdrop(),
+                                          settingsProviders: ["private-settings": provider])
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        let page = try ServerUIRendererFixture.root(host)
+        var failures: [UKServerUIRendererError] = []
+        var completed = false
+        host.onError = { failures.append($0) }
+
+        host.requestSettingsExit(from: page) { completed = true }
+        let asked = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: host) != nil })
+        XCTAssertTrue(asked)
+        provider.currentSession = false
+        XCTAssertTrue(FeatureHost.answer(try XCTUnwrap(FeatureHost.alert(on: host)), "Discard Changes",
+                                         dismissing: false))
+        let rejected = await FeatureHost.settleAsync(until: { !failures.isEmpty && FeatureHost.alert(on: host) == nil })
+        XCTAssertTrue(rejected)
+        XCTAssertEqual(provider.discardCount, 0)
+        XCTAssertEqual(provider.exitCount, 0)
+        XCTAssertFalse(completed)
+        XCTAssertTrue(provider.dirty)
+    }
+
+    func testSettingsExitOwnerPlanRejectsAReplacedDraftBeforeTouchingIt() {
+        let provider = SettingsExitSpyProvider()
+        let plan = UKServerUISettingsExitOwnerPlan(providers: [provider], drafts: [])
+        provider.discard()
+        provider.dirty = true
+        var exitCount = 0
+        var completionCount = 0
+
+        XCTAssertFalse(plan.complete(stateIsValid: { _, _ in true }, didExit: {
+            exitCount += 1
+            return true
+        }, continuation: { completionCount += 1 }))
+        XCTAssertEqual(provider.discardCount, 1)
+        XCTAssertEqual(exitCount, 0)
+        XCTAssertEqual(completionCount, 0)
+        XCTAssertTrue(provider.dirty)
+    }
+
+    func testAwayExitPlanRejectsVacationResetAndReopenBeforeTouchingEitherOwner() throws {
+        GalleryHouse.install()
+        defer { GalleryHouse.uninstall() }
+        let house = DemoHouse.config
+        let viewer = try XCTUnwrap(house.chores.people.first)
+        let caller = LoggingResponder()
+        let away = try UKServerUIHouseholdProviders.away(
+            id: "private-settings", configuration: house, authenticatedUserID: viewer.haUserId,
+            store: VacationFixtures.store(.ready), caller: caller, current: { true })
+        let second = SettingsExitSpyProvider()
+        away.vacation.tapCard()
+        let plan = UKServerUISettingsExitOwnerPlan(providers: [away, second], drafts: [])
+        let openedGeneration = away.vacation.draftGeneration
+        away.vacation.updatePendingRange(.init(
+            start: WallClock(date: "2040-06-10", time: "08:00"),
+            end: WallClock(date: "2040-06-11", time: "18:00")))
+        XCTAssertEqual(away.vacation.draftGeneration, openedGeneration)
+
+        away.vacation.cancelConfirmation()
+        away.vacation.tapCard()
+        var exitCount = 0
+        var continuationCount = 0
+        XCTAssertTrue(away.vacation.isConfirming)
+        XCTAssertTrue(away.blocksExit)
+        XCTAssertTrue(away.canDiscard)
+
+        XCTAssertFalse(plan.complete(stateIsValid: { _, _ in true }, didExit: {
+            exitCount += 1
+            return true
+        }, continuation: { continuationCount += 1 }))
+        XCTAssertNotNil(away.vacation.pendingRange)
+        XCTAssertEqual(second.discardCount, 0)
+        XCTAssertEqual(second.exitCount, 0)
+        XCTAssertEqual(exitCount, 0)
+        XCTAssertEqual(continuationCount, 0)
+        XCTAssertEqual(away.draftGenerationsByOwner.count, 2)
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
+    func testAwayExitPlanRejectsSoloCancelAndReopenOnTheSameProvider() throws {
+        GalleryHouse.install()
+        defer { GalleryHouse.uninstall() }
+        let house = DemoHouse.config
+        let viewer = try XCTUnwrap(house.chores.people.first)
+        let caller = LoggingResponder()
+        let away = try UKServerUIHouseholdProviders.away(
+            id: "private-settings", configuration: house, authenticatedUserID: viewer.haUserId,
+            store: VacationFixtures.store(.ready), caller: caller, current: { true })
+        away.solo.selectTraveler(.resident1)
+        away.solo.openEditor()
+        let plan = UKServerUISettingsExitOwnerPlan(providers: [away], drafts: [])
+        let openedGeneration = away.solo.draftGeneration
+        away.solo.scheduleDraft.start = WallClock(date: "2040-06-10", time: "08:00")
+        away.solo.scheduleDraft.end = WallClock(date: "2040-06-11", time: "18:00")
+        XCTAssertEqual(away.solo.draftGeneration, openedGeneration)
+
+        away.solo.closeEditor()
+        away.solo.openEditor()
+        var continuationCount = 0
+        XCTAssertFalse(plan.complete(
+            stateIsValid: { _, _ in true },
+            didExit: { XCTFail("A replaced Away draft must not exit"); return true },
+            continuation: { continuationCount += 1 }))
+        XCTAssertTrue(away.solo.editorOpen)
+        XCTAssertNotEqual(away.solo.draftGeneration, openedGeneration)
+        XCTAssertEqual(continuationCount, 0)
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
+    func testAwayExitPlanRejectsVacationToSoloReplacement() throws {
+        GalleryHouse.install()
+        defer { GalleryHouse.uninstall() }
+        let house = DemoHouse.config
+        let viewer = try XCTUnwrap(house.chores.people.first)
+        let caller = LoggingResponder()
+        let away = try UKServerUIHouseholdProviders.away(
+            id: "private-settings", configuration: house, authenticatedUserID: viewer.haUserId,
+            store: VacationFixtures.store(.ready), caller: caller, current: { true })
+        away.vacation.tapCard()
+        let plan = UKServerUISettingsExitOwnerPlan(providers: [away], drafts: [])
+
+        away.vacation.cancelConfirmation()
+        away.solo.selectTraveler(.resident1)
+        away.solo.openEditor()
+        XCTAssertTrue(away.blocksExit)
+        XCTAssertTrue(away.solo.editorOpen)
+        XCTAssertFalse(plan.complete(
+            stateIsValid: { _, _ in true },
+            didExit: { XCTFail("A replacement owner draft must not exit"); return true },
+            continuation: { XCTFail("A replacement owner draft must not continue") }))
+        XCTAssertTrue(away.solo.editorOpen)
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
+    func testAwayExitPlanRejectsPendingFictionalCommandWithoutDiscarding() async throws {
+        GalleryHouse.install()
+        defer { GalleryHouse.uninstall() }
+        let house = DemoHouse.config
+        let viewer = try XCTUnwrap(house.chores.people.first)
+        let responder = SettingsExitHoldingResponder()
+        let away = try UKServerUIHouseholdProviders.away(
+            id: "private-settings", configuration: house, authenticatedUserID: viewer.haUserId,
+            store: VacationFixtures.store(.ready), caller: responder, current: { true })
+        away.solo.selectTraveler(.resident1)
+        away.solo.openEditor()
+        let plan = UKServerUISettingsExitOwnerPlan(providers: [away], drafts: [])
+        let generation = away.solo.draftGeneration
+        let command = Task { await away.solo.confirmSchedule() }
+        let pending = await FeatureHost.settleAsync(until: {
+            away.solo.household.pending && responder.commands == 1
+        })
+        XCTAssertTrue(pending)
+        var continuationCount = 0
+
+        XCTAssertFalse(plan.complete(
+            stateIsValid: { _, _ in true },
+            didExit: { XCTFail("A pending Away command must not exit"); return true },
+            continuation: { continuationCount += 1 }))
+        XCTAssertTrue(away.solo.editorOpen)
+        XCTAssertEqual(away.solo.draftGeneration, generation)
+        XCTAssertEqual(continuationCount, 0)
+        XCTAssertEqual(responder.commands, 1)
+
+        responder.rejectAsConflict()
+        await command.value
+        XCTAssertFalse(away.solo.household.pending)
+        XCTAssertTrue(away.solo.editorOpen)
+        XCTAssertEqual(away.solo.draftGeneration, generation)
+    }
+
+    func testSettingsExitOwnerPlanPreflightsEveryOwnerBeforeAnyDiscard() {
+        let first = SettingsExitSpyProvider()
+        let second = SettingsExitSpyProvider()
+        let plan = UKServerUISettingsExitOwnerPlan(providers: [first, second], drafts: [])
+        second.discardable = false
+        var exitCount = 0
+        var completionCount = 0
+
+        XCTAssertFalse(plan.complete(stateIsValid: { _, _ in true }, didExit: {
+            exitCount += 1
+            return true
+        }, continuation: { completionCount += 1 }))
+        XCTAssertEqual(first.discardCount, 0)
+        XCTAssertEqual(second.discardCount, 0)
+        XCTAssertEqual(exitCount, 0)
+        XCTAssertEqual(completionCount, 0)
+    }
+
+    func testSettingsExitOwnerPlanCompletesNormalAndPristineFlowsOnce() {
+        for ownerCount in 0...2 {
+            let providers = (0..<ownerCount).map { _ in SettingsExitSpyProvider() }
+            let attached = ownerCount == 0 ? [SettingsExitSpyProvider()] : providers
+            if ownerCount == 0 { attached[0].dirty = false }
+            let plan = UKServerUISettingsExitOwnerPlan(
+                providers: ownerCount == 0 ? [] : providers, drafts: [])
+            var exits = 0
+            var completions = 0
+
+            XCTAssertTrue(plan.complete(stateIsValid: { _, _ in true }, didExit: {
+                attached.forEach { $0.didExit() }
+                exits += 1
+                return true
+            }, continuation: { completions += 1 }), "owners: \(ownerCount)")
+            XCTAssertEqual(providers.reduce(0) { $0 + $1.discardCount }, ownerCount)
+            XCTAssertEqual(attached.reduce(0) { $0 + $1.exitCount }, max(ownerCount, 1))
+            XCTAssertEqual(exits, 1)
+            XCTAssertEqual(completions, 1)
+        }
+    }
+
+    func testSettingsExitRejectsAChangedOrBusyBlockerAfterConfirmation() async throws {
+        for change in ["pristine", "busy"] {
+            let provider = SettingsExitSpyProvider()
+            let publication = try publication(kind: "feedback-field", item: "description", domain: "feedback",
+                                              controlTitle: "Description")
+            let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()),
+                                              backdrop: ServerUIRendererFixture.backdrop(),
+                                              settingsProviders: ["private-settings": provider])
+            let window = HostedPage.show(host)
+            let page = try ServerUIRendererFixture.root(host)
+            var failures: [UKServerUIRendererError] = []
+            var completed = false
+            host.onError = { failures.append($0) }
+
+            host.requestSettingsExit(from: page) { completed = true }
+            let asked = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: host) != nil })
+            XCTAssertTrue(asked)
+            if change == "pristine" { provider.dirty = false }
+            else { provider.discardable = false }
+            XCTAssertTrue(FeatureHost.answer(try XCTUnwrap(FeatureHost.alert(on: host)), "Discard Changes",
+                                             dismissing: false))
+            let rejected = await FeatureHost.settleAsync(until: { !failures.isEmpty && FeatureHost.alert(on: host) == nil })
+            XCTAssertTrue(rejected)
+            XCTAssertEqual(provider.discardCount, 0, change)
+            XCTAssertEqual(provider.exitCount, 0, change)
+            XCTAssertFalse(completed, change)
+            window.isHidden = true
+            HostedPage.hideTracked()
+        }
+    }
+
+    func testSettingsExitDoesNotPopAReplacementPage() async throws {
+        let provider = SettingsExitSpyProvider()
+        let publication = try publication(kind: "feedback-field", item: "description", domain: "feedback",
+                                          controlTitle: "Description", pageIndex: 1)
+        let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()),
+                                          backdrop: ServerUIRendererFixture.backdrop(),
+                                          settingsProviders: ["private-settings": provider])
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        let root = try ServerUIRendererFixture.root(host)
+        try host.perform(.push(.init(pageId: publication.document.pages[1].id, arguments: .init(),
+                                    origin: .sender, duplicate: .reuseNearest)), from: root)
+        let stack = try XCTUnwrap(host.stacks[root.root])
+        let detail = try XCTUnwrap(stack.topViewController as? UKServerUIPage)
+        var failures: [UKServerUIRendererError] = []
+        var completed = false
+        host.onError = { failures.append($0) }
+
+        host.requestSettingsExit(from: detail) {
+            completed = true
+            _ = stack.popViewController(animated: false)
+        }
+        let asked = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: host) != nil })
+        XCTAssertTrue(asked)
+        let alert = try XCTUnwrap(FeatureHost.alert(on: host))
+        let replacement = UIViewController()
+        stack.setViewControllers([root, replacement], animated: false)
+        XCTAssertTrue(FeatureHost.answer(alert, "Discard Changes", dismissing: false))
+        let rejected = await FeatureHost.settleAsync(until: { !failures.isEmpty && FeatureHost.alert(on: host) == nil })
+        XCTAssertTrue(rejected)
+        XCTAssertEqual(provider.discardCount, 0)
+        XCTAssertEqual(provider.exitCount, 0)
+        XCTAssertFalse(completed)
+        XCTAssertTrue(stack.topViewController === replacement)
+    }
+
     func testMissingTargetAndExpiredSessionRejectBeforeRendering() throws {
         let publication = try publication()
         let context = UKContext(store: EntityStore(), caller: HostedCaller())
@@ -148,7 +504,8 @@ final class ServerUISettingsRendererTests: XCTestCase {
                     signOut: {}, homeAssistant: { _ in }, homeAssistantSnapshot: {
                         .init(address: address, connection: "Connected", version: nil,
                               houseLayout: .init(hasDocument: true, status: .ready, missing: []),
-                              account: "Replay", role: "User", canAdminister: false)
+                              account: .ready("Replay"),
+                              role: "User", canAdminister: false)
                     })
                 let renderer = try UKServerUIRenderer(
                     publication: publication, context: UKContext(store: EntityStore()),
@@ -181,6 +538,97 @@ final class ServerUISettingsRendererTests: XCTestCase {
         }
     }
 
+    /// The Account row uses the session's explicit state, never inferring loading or availability from display text.
+    func testHomeAssistantAccountFollowsStateWithoutNameSentinels() async throws {
+        let role: JSONValue = .object([
+            "id": "test-role", "title": "Role", "type": "settings-control", "layout": .object(["span": .number(1)]),
+            "icon": .object(["type": "sf-symbol", "name": "person", "rendering": "canonical", "unavailable": "reject"]),
+            "props": .object(["sourceId": "settings", "kind": "ha-value", "item": "role", "subtitle": ""]),
+        ])
+        let publication = try publication(kind: "ha-value", item: "account", domain: "profile",
+                                          controlTitle: "Signed in as", grouped: true, additionalControls: [role])
+        for width in [402.0, 466.0, 834.0] {
+            for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+                let state = HomeAssistantAccountState()
+                let provider = UKServerUIProfileProvider(
+                    id: "private-settings", location: nil, people: [:],
+                    isCurrentSession: { state.isCurrent }, signOut: {}, homeAssistant: { _ in },
+                    homeAssistantSnapshot: { state.snapshot })
+                let renderer = try UKServerUIRenderer(
+                    publication: publication, context: UKContext(store: EntityStore()),
+                    backdrop: ServerUIRendererFixture.backdrop(), settingsProviders: ["private-settings": provider])
+                let window = HostedPage.show(renderer, size: CGSize(width: width, height: 840), inScene: false)
+                defer { window.isHidden = true }
+                window.traitOverrides.preferredContentSizeCategory = category
+                let page = try ServerUIRendererFixture.root(renderer)
+                await HostedPage.pump()
+
+                func row(_ id: String) throws -> UKRowView {
+                    try XCTUnwrap(HostedPage.descendants(of: page.view).compactMap { $0 as? UKRowView }
+                        .first { $0.accessibilityIdentifier == id })
+                }
+                func isEffectivelyHidden(_ view: UIView) -> Bool {
+                    var ancestor: UIView? = view
+                    while let current = ancestor {
+                        if current.isHidden { return true }
+                        ancestor = current.superview
+                    }
+                    return false
+                }
+                func assertOneSpokenLoading(on account: UKRowView, file: StaticString = #filePath, line: UInt = #line) {
+                    let spoken = HostedPage.descendants(of: account).filter {
+                        $0.isAccessibilityElement && $0.accessibilityLabel == "Signed in as"
+                    }
+                    XCTAssertEqual(spoken.count, 1, file: file, line: line)
+                    XCTAssertEqual(spoken.first?.accessibilityValue, "Loading", file: file, line: line)
+                }
+
+                let accountRow = try row("test-control")
+                let roleRow = try row("test-role")
+                let initialSpinner = try XCTUnwrap(HostedPage.descendants(of: accountRow)
+                    .compactMap { $0 as? UKArcSpinnerView }.first)
+                XCTAssertEqual(HostedPage.descendants(of: accountRow).compactMap { $0 as? UKArcSpinnerView }.count, 1)
+                XCTAssertFalse(initialSpinner.isAccessibilityElement)
+                assertOneSpokenLoading(on: accountRow)
+                XCTAssertTrue(isEffectivelyHidden(roleRow))
+
+                state.connection = "Offline"
+                state.account = .ready("Loading")
+                await HostedPage.pump()
+                XCTAssertNil(initialSpinner.window, "A ready account removes and stops its loading arc.")
+                XCTAssertTrue(HostedPage.descendants(of: accountRow).compactMap { $0 as? UKArcSpinnerView }.isEmpty)
+                XCTAssertTrue(HostedPage.labels(in: accountRow).contains("Loading"))
+                assertOneSpokenLoading(on: accountRow)
+                XCTAssertFalse(isEffectivelyHidden(roleRow))
+
+                state.connection = "Reconnecting…"
+                await HostedPage.pump()
+                XCTAssertTrue(HostedPage.labels(in: accountRow).contains("Loading"))
+                XCTAssertTrue(HostedPage.descendants(of: accountRow).compactMap { $0 as? UKArcSpinnerView }.isEmpty)
+
+                state.connection = "Offline"
+                state.account = .unavailable
+                await HostedPage.pump()
+                XCTAssertTrue(HostedPage.labels(in: accountRow).contains("Unavailable offline"))
+                XCTAssertTrue(HostedPage.descendants(of: accountRow).compactMap { $0 as? UKArcSpinnerView }.isEmpty)
+                XCTAssertTrue(isEffectivelyHidden(roleRow))
+
+                state.connection = "Connected"
+                state.account = .ready("Unavailable offline")
+                await HostedPage.pump()
+                XCTAssertTrue(HostedPage.labels(in: accountRow).contains("Unavailable offline"))
+                XCTAssertFalse(isEffectivelyHidden(roleRow), "A literal unavailable name is still ready.")
+
+                state.isCurrent = false
+                state.account = .loading
+                await HostedPage.pump()
+                XCTAssertTrue(isEffectivelyHidden(accountRow))
+                XCTAssertTrue(isEffectivelyHidden(roleRow))
+                XCTAssertTrue(HostedPage.descendants(of: accountRow).compactMap { $0 as? UKArcSpinnerView }.isEmpty)
+            }
+        }
+    }
+
     /// The authored description is visible and wraps inside the one actionable row, not a duplicate accessibility hint.
     func testHomeAssistantWebLinkDrawsAndSpeaksAuthoredDescription() async throws {
         let subtitle = "Manage language, theme, security, and notification preferences for this account."
@@ -193,7 +641,8 @@ final class ServerUISettingsRendererTests: XCTestCase {
                     signOut: {}, homeAssistant: { _ in }, homeAssistantSnapshot: {
                         .init(address: "replay.example", connection: "Connected", version: nil,
                               houseLayout: .init(hasDocument: true, status: .ready, missing: []),
-                              account: "Replay", role: "User", canAdminister: false)
+                              account: .ready("Replay"),
+                              role: "User", canAdminister: false)
                     }, openHomeAssistantWeb: { _, _, _ in })
                 let renderer = try UKServerUIRenderer(
                     publication: publication, context: UKContext(store: EntityStore()),
@@ -218,6 +667,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
                 }
                 XCTAssertGreaterThanOrEqual(button.bounds.height, 44, context)
                 XCTAssertTrue(button.isAccessibilityElement && button.accessibilityTraits.contains(.button), context)
+                XCTAssertTrue(button.accessibilityTraits.contains(.link), context)
                 XCTAssertEqual(button.accessibilityLabel, "Profile, \(subtitle)", context)
                 XCTAssertNil(button.accessibilityHint, context)
             }
@@ -270,7 +720,8 @@ final class ServerUISettingsRendererTests: XCTestCase {
                 signOut: {}, homeAssistant: { _ in }, homeAssistantSnapshot: {
                     .init(address: "replay.example", connection: "Connected", version: nil,
                           houseLayout: .init(hasDocument: true, status: .ready, missing: []),
-                          account: "Replay", role: "User", canAdminister: false)
+                          account: .ready("Replay"),
+                          role: "User", canAdminister: false)
                 }, openHomeAssistantWeb: { destination, control, owner in
                     let renderer = try XCTUnwrap(owner.renderer)
                     XCTAssertTrue(try renderer.pushHomeAssistantWeb(control, from: owner) { close in
@@ -343,6 +794,94 @@ final class ServerUISettingsRendererTests: XCTestCase {
             XCTAssertFalse(model.hasUnsavedInput)
             XCTAssertTrue(renderer.navigation.snapshot.presentations.isEmpty)
             window.isHidden = true
+        }
+    }
+
+    func testTripAndVacationDatePairsUseTheirOwnVisibleAndSpokenLabels() throws {
+        GalleryHouse.install()
+        defer { GalleryHouse.uninstall() }
+        let house = DemoHouse.config, store = VacationFixtures.store(.ready), caller = LoggingResponder()
+        let viewer = try XCTUnwrap(house.chores.people.first)
+        for (kind, labels) in [("solo-dates", [SoloTripCopy.departs, SoloTripCopy.returns]),
+                               ("vacation-dates", [Vacation.Copy.starts, Vacation.Copy.ends])] {
+            let provider = try UKServerUIHouseholdProviders.away(id: "private-settings", configuration: house,
+                authenticatedUserID: viewer.haUserId, store: store, caller: caller, current: { true })
+            if kind == "solo-dates" {
+                provider.solo.editorOpen = true
+            } else {
+                XCTAssertTrue(provider.vacation.cardOpensSheet)
+                provider.vacation.tapCard()
+            }
+            let renderer = try UKServerUIRenderer(publication: publication(kind: kind, item: "", domain: "away"),
+                context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop(),
+                settingsProviders: ["private-settings": provider])
+            let window = HostedPage.show(renderer)
+            defer { window.isHidden = true }
+            let page = try ServerUIRendererFixture.root(renderer)
+            let atom = try XCTUnwrap(page.nodes["test-control"]?.view as? UKServerUISettingsAtom)
+            XCTAssertFalse(atom.isHidden)
+            let pair = try XCTUnwrap(atom.content as? UKVacationDateFieldsView)
+            let rows = HostedPage.descendants(of: pair).compactMap { $0 as? UKScheduleDatePicker }
+            XCTAssertEqual(rows.count, 2)
+            for (suffix, label) in zip(["start", "end"], labels) {
+                let id = "test-control.\(suffix)"
+                let row = try XCTUnwrap(rows.first { $0.field.identifier == id })
+                let parts = HostedPage.descendants(of: row)
+                XCTAssertTrue(parts.compactMap { $0 as? UILabel }.contains { !$0.isHidden && $0.text == label })
+                let picker = try XCTUnwrap(parts.compactMap { $0 as? UIDatePicker }.first { $0.accessibilityIdentifier == id })
+                XCTAssertEqual(picker.accessibilityLabel, label)
+            }
+        }
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
+    func testVacationConfirmExplainsInvalidDatesAndRestoresItsAuthoredHint() async throws {
+        GalleryHouse.install()
+        defer { GalleryHouse.uninstall() }
+        let house = DemoHouse.config, viewer = try XCTUnwrap(house.chores.people.first)
+        let start = WallClock(date: "2040-06-10", time: "08:00"), end = WallClock(date: "2040-06-10", time: "18:00")
+        for subtitle in ["Review your draft.", ""] {
+            let store = VacationFixtures.store(.ready), caller = LoggingResponder()
+            let provider = try UKServerUIHouseholdProviders.away(id: "private-settings", configuration: house,
+                authenticatedUserID: viewer.haUserId, store: store, caller: caller, current: { true })
+            provider.vacation.tapCard()
+            XCTAssertTrue(provider.vacation.isConfirming)
+            let renderer = try UKServerUIRenderer(
+                publication: publication(kind: "vacation-confirm", item: "", domain: "away", subtitle: subtitle),
+                context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop(),
+                settingsProviders: ["private-settings": provider])
+            let window = HostedPage.show(renderer)
+            defer { window.isHidden = true }
+            let page = try ServerUIRendererFixture.root(renderer)
+            let atom = try XCTUnwrap(page.nodes["test-control"]?.view as? UKServerUISettingsAtom)
+            let row = try XCTUnwrap(atom.content as? UKGroupedRowButton)
+            for (from, to, valid) in [(start, end, true), (end, start, false), (start, start, false), (start, end, true)] {
+                provider.vacation.updatePendingRange(.init(start: from, end: to))
+                let expected = valid ? subtitle : Vacation.Copy.dateRangeError
+                let updated = await HostedPage.settle {
+                    row.isEnabled == valid && (row.accessibilityHint ?? "") == expected
+                }
+                XCTAssertTrue(updated)
+                XCTAssertEqual(row.hint, expected)
+                XCTAssertEqual(row.accessibilityTraits.contains(.notEnabled), !valid)
+                XCTAssertTrue(atom.content === row)
+            }
+            provider.vacation.updatePendingRange(.init(start: start, end: end))
+            store.apply([EntityState(entityId: Vacation.modeEntityId, state: "on")])
+            let refused = await HostedPage.settle {
+                !row.isEnabled && provider.vacation.cardEnabled && !provider.vacation.canConfirm
+            }
+            XCTAssertTrue(refused)
+            XCTAssertTrue(row.accessibilityTraits.contains(.notEnabled))
+            XCTAssertEqual(row.hint, subtitle)
+            XCTAssertFalse(provider.vacation.confirm())
+            XCTAssertTrue(provider.vacation.isConfirming)
+
+            let edited = Vacation.DateRange(start: start, end: WallClock(date: "2040-06-11", time: "18:00"))
+            provider.vacation.updatePendingRange(edited)
+            await FeatureHost.settleAsync()
+            XCTAssertEqual(provider.vacation.pendingRange, edited)
+            XCTAssertTrue(caller.calls.isEmpty)
         }
     }
 

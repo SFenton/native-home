@@ -6,11 +6,21 @@ import HassCore
 /// Display-only values from the existing authenticated model. The session owner applies
 /// `HomeAssistantSettingsView` formatting and screenshot redaction before constructing this value.
 struct UKServerUIHomeAssistantSnapshot {
+    /// Settings needs the formatted name, not the header's raw name, server or avatar.
+    enum Account {
+        case loading, unavailable, ready(String)
+
+        init(displayedName: String?, unavailable: Bool) {
+            if let displayedName { self = .ready(displayedName) }
+            else { self = unavailable ? .unavailable : .loading }
+        }
+    }
+
     let address: String
     let connection: String
     let version: String?
     let houseLayout: HouseLayoutSummary
-    let account: String
+    let account: Account
     let role: String?
     let canAdminister: Bool
 
@@ -20,7 +30,12 @@ struct UKServerUIHomeAssistantSnapshot {
         case "connection": connection
         case "version": version
         case "house-layout": houseLayout.value
-        case "account": account
+        case "account":
+            switch account {
+            case .loading: nil
+            case .unavailable: "Unavailable offline"
+            case .ready(let displayName): displayName
+            }
         case "role": role
         default: nil
         }

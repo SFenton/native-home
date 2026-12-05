@@ -109,6 +109,38 @@ final class ServerUIRecordCollectionTests: XCTestCase {
         }
     }
 
+    // MARK: Recipe part fitting
+
+    func testIngredientHeadingsKeepTheirHeightWhenChipRowsWrap() async throws {
+        let source = RecipeBrowsingSource(service: FixtureRecipeService(delay: .zero))
+        let selected = try source.select(XCTUnwrap(FoodFixtures.catalog.first { $0.id == 6 }))
+        selected.load()
+        await selected.settle()
+        let headings = RecipeFormatting.ingredientSections(try XCTUnwrap(selected.detail)).compactMap(\.heading)
+        XCTAssertEqual(headings.count, 2)
+
+        let (renderer, hostWindow, _) = try ServerUIRendererFixture.host()
+        defer { hostWindow.isHidden = true }
+        let page = try ServerUIRendererFixture.root(renderer)
+        let part = UKServerUIRecipePartView()
+        part.bind(.init(node: .init(id: "ingredients", title: "Ingredients", span: 1), providerId: "recipes", part: .ingredients), source: source, page: page)
+        let host = UIViewController(), column = UKColumnView()
+        host.view = column
+        column.setViews([part])
+        let window = HostedPage.show(host, size: CGSize(width: 361, height: 852))
+        defer { window.isHidden = true }
+
+        let labels = HostedPage.descendants(of: part).compactMap { $0 as? UKRecipeSectionHeaderLabel }
+        XCTAssertEqual(labels.compactMap(\.text), headings)
+        let fits = await FeatureHost.settleAsync(until: {
+            labels.allSatisfy { label in
+                let requested = label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height
+                return !label.isHidden && label.bounds.width > 0 && requested > 0 && label.bounds.height + 0.001 >= requested
+            }
+        })
+        XCTAssertTrue(fits, "Wrapping ingredient chips must leave each group heading its requested height")
+    }
+
     // MARK: U2: paging without a button
 
     func testRecipeGridPagesFromTheViewportAndShowsNoLoadMoreButton() throws {

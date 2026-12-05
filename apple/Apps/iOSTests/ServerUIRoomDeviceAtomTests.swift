@@ -57,6 +57,31 @@ private final class HostedActivityStorage: HassScheduleStoring {
 
 @MainActor
 final class ServerUIRoomDeviceAtomTests: XCTestCase {
+    func testPassiveGrillDetailSpeaksItsAuthoredOfflineTextAndRestoresTheReading() async throws {
+        let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let url = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/family-grill.json")
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: url))
+        guard case .roomDevice(_, let descriptor)? = publication.document.dataSources.first,
+              case .roomDeviceControl(let detail)? = publication.document.pages.first?.surface.components.first else {
+            return XCTFail("Expected the configured grill detail")
+        }
+        let id = try XCTUnwrap(detail.detailEntityId)
+        let store = EntityStore(), caller = HostedCaller(), atom = UKServerUIRoomDeviceAtom()
+        store.replaceAll([EntityState(entityId: id, state: "unknown", attributes: ["unit_of_measurement": "°F"])])
+        let source = ServerUIRoomDeviceSource(descriptor: descriptor, store: store, caller: caller)
+        atom.update(detail, source: source, context: UKContext(store: store, caller: caller))
+        let tile = try XCTUnwrap(HostedPage.descendants(of: atom).compactMap { $0 as? UKGlassTileView }.first)
+        XCTAssertTrue(tile.model.isUnavailable)
+        XCTAssertEqual(tile.model.subtitle, "Device offline")
+        XCTAssertEqual(tile.accessibilityValue, "Device offline")
+        store.apply([EntityState(entityId: id, state: "83", attributes: ["unit_of_measurement": "°F"])])
+        let restored = await HostedPage.settle { tile.accessibilityValue == "83 °F" && !tile.model.isUnavailable }
+        XCTAssertTrue(restored)
+        XCTAssertEqual(tile.model.subtitle, "83 °F")
+        XCTAssertTrue(tile.model.actions.isEmpty)
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
     private func publication(roomTile: Bool = false, initialMinutes: Int = 10) throws -> ServerUICompositionPublication {
         func json(_ text: String) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) }
         var root = try ServerUIRendererFixture.json()

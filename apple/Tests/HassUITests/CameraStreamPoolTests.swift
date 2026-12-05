@@ -1,5 +1,6 @@
 import Foundation
 import HassCore
+import HassTelemetry
 @testable import HassUI
 import Testing
 import HassTestSupport
@@ -49,7 +50,8 @@ struct CameraStreamPoolTests {
     private func makePool(_ streams: FakeStreams, retryDelays: [Duration] = [], pauseAfterHidden: Duration = .seconds(60),
                           stallAfter: Duration = .seconds(60)) -> (CameraStreamPool, HassConnection) {
         let pool = CameraStreamPool(
-            modes: [.webRTC, .hls], observesApp: false, opener: streams.opener, retryDelays: retryDelays,
+            modes: [.webRTC, .hls], observesApp: false, census: ResourceCensus(),
+            opener: streams.opener, retryDelays: retryDelays,
             pauseAfterHidden: pauseAfterHidden, stallAfter: stallAfter, stallCheckInterval: .milliseconds(10),
             frameCounter: { [streams] _ in
                 if streams.advancing { streams.frames += 1 }
@@ -68,6 +70,31 @@ struct CameraStreamPoolTests {
     private func goLive(_ model: CameraLiveModel) {
         model.firstFrame(.webRTC)
         #expect(model.state.phase == .live)
+    }
+
+    // MARK: - Resource census
+
+    @Test func aPoolRegistersInOnlyTheInjectedCensusUntilItDeallocates() {
+        let selected = ResourceCensus()
+        let isolated = ResourceCensus()
+        var pool: CameraStreamPool? = CameraStreamPool(modes: [], observesApp: false, census: selected)
+        weak var releasedPool: CameraStreamPool?
+        releasedPool = pool
+        let expected = [
+            "CameraPool.observers": 0,
+            "CameraPool.resumeTask": 0,
+            "CameraPool.pauseTasks": 0,
+            "CameraPool.models": 0,
+            "CameraPool.running": 0,
+        ]
+
+        #expect(selected.counts() == expected)
+        #expect(isolated.counts().isEmpty, "An unrelated census owns no camera-pool gauge")
+        #expect(releasedPool != nil)
+
+        pool = nil
+        #expect(releasedPool == nil, "The registration does not retain its inert pool")
+        #expect(selected.counts().isEmpty, "Deallocating the pool releases its registration")
     }
 
     // MARK: - Background and return
@@ -481,7 +508,7 @@ struct CameraStreamPoolTests {
 
     @Test func aPoolHoldsItsAppObserversOnceAcrossResumes() {
         // macOS has no UIKit scene notifications; the ready notification is always observed.
-        let pool = CameraStreamPool(modes: [.hls], observesApp: true)
+        let pool = CameraStreamPool(modes: [.hls], observesApp: true, census: ResourceCensus())
         let held = pool.liveResources["CameraPool.observers"] ?? 0
         #expect(held >= 1)
         for _ in 0..<5 {

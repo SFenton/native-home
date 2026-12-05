@@ -15,6 +15,8 @@ protocol UKServerUISettingsProvider: AnyObject {
     var protectsPublication: Bool { get }
     var blocksExit: Bool { get }
     var canDiscard: Bool { get }
+    var draftGeneration: UInt64 { get }
+    var draftGenerationsByOwner: [ObjectIdentifier: UInt64] { get }
     func accepts(_ control: ServerUISettingsControl) -> Bool
     func make(_ control: ServerUISettingsControl, host: UKServerUISettingsAtom, page: UKServerUIPage) throws -> UIView
     func discard()
@@ -24,6 +26,10 @@ protocol UKServerUISettingsProvider: AnyObject {
 extension UKServerUISettingsProvider {
     var blocksExit: Bool { protectsPublication }
     var canDiscard: Bool { false }
+    var draftGeneration: UInt64 { 0 }
+    var draftGenerationsByOwner: [ObjectIdentifier: UInt64] {
+        [ObjectIdentifier(self): draftGeneration]
+    }
     func discard() {}
     func didExit() {}
 
@@ -31,6 +37,75 @@ extension UKServerUISettingsProvider {
         guard isCurrentSession else {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
         }
+    }
+}
+
+@MainActor
+struct UKServerUISettingsExitOwnerPlan {
+    private let providers: [any UKServerUISettingsProvider]
+    private let drafts: [ServerUIBedroomDraft]
+    private let providerGenerations: [ObjectIdentifier: [ObjectIdentifier: UInt64]]
+    private let draftGenerations: [ObjectIdentifier: UInt64]
+
+    init(providers: [any UKServerUISettingsProvider], drafts: [ServerUIBedroomDraft]) {
+        self.providers = providers
+        self.drafts = drafts
+        providerGenerations = Dictionary(providers.map {
+            (ObjectIdentifier($0), $0.draftGenerationsByOwner)
+        }, uniquingKeysWith: { first, _ in first })
+        draftGenerations = Dictionary(drafts.map {
+            (ObjectIdentifier($0), $0.draftGeneration)
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
+    var allCanDiscard: Bool {
+        providers.allSatisfy(\.canDiscard) && drafts.allSatisfy(\.canDiscard)
+    }
+
+    /// Preflights every owner before the first mutation, then preserves revalidation across the commit.
+    func complete(
+        stateIsValid: (Set<ObjectIdentifier>, Set<ObjectIdentifier>) -> Bool,
+        didExit: () -> Bool,
+        continuation: () -> Void
+    ) -> Bool {
+        var remainingProviders = Set(providers.map(ObjectIdentifier.init))
+        var remainingDrafts = Set(drafts.map(ObjectIdentifier.init))
+
+        @MainActor
+        func valid() -> Bool {
+            guard stateIsValid(remainingProviders, remainingDrafts) else { return false }
+            for provider in providers {
+                let identity = ObjectIdentifier(provider)
+                if remainingProviders.contains(identity),
+                   providerGenerations[identity] != provider.draftGenerationsByOwner {
+                    return false
+                }
+            }
+            for draft in drafts {
+                let identity = ObjectIdentifier(draft)
+                if remainingDrafts.contains(identity),
+                   draftGenerations[identity] != draft.draftGeneration {
+                    return false
+                }
+            }
+            return true
+        }
+
+        guard valid(), allCanDiscard else { return false }
+        for draft in drafts {
+            guard valid(), draft.canDiscard, draft.discard() else { return false }
+            remainingDrafts.remove(ObjectIdentifier(draft))
+            guard valid() else { return false }
+        }
+        for provider in providers {
+            guard valid(), provider.canDiscard else { return false }
+            provider.discard()
+            remainingProviders.remove(ObjectIdentifier(provider))
+            guard valid() else { return false }
+        }
+        guard valid(), didExit(), valid() else { return false }
+        continuation()
+        return true
     }
 }
 

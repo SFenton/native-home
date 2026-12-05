@@ -78,6 +78,8 @@ extension ServerUICompositionDocument {
     public struct Section: Equatable, Sendable {
         public let node: Node
         public let header: String
+        /// A static supporting line, separate from a provider's trailing detail or any child editor's hint.
+        public internal(set) var headerDetail: String? = nil
         public let footer: String
         public let style: Style
         public let density: Density

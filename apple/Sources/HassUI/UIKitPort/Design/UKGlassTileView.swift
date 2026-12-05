@@ -878,8 +878,8 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         // an element is no VoiceOver stop, so this changes nothing for people.
         accessibilityIdentifier = single ? model.identifier : model.identifier.map { $0 + ".tile" }
         accessibilityTraits = single ? traits.union(onAdjust == nil ? [] : .adjustable) : (traits.contains(.notEnabled) ? [.notEnabled] : [])
-        let takesTaps = model.look?.acceptsTaps != false
-        // While the arc stands in, or the class is unknown, the button trait stays with not-enabled added, no hint, and no response to interaction.
+        // Navigation belongs to the body; an unknown look or a waiting disc does not disable its destination.
+        let takesTaps = model.behavior == .navigate ? isEnabled : model.look?.acceptsTaps != false
         accessibilityHint = takesTaps ? spokenHint : nil
         accessibilityRespondsToUserInteraction = takesTaps
         let named = swipeActions()

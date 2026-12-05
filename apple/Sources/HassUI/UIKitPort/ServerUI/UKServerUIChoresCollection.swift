@@ -23,26 +23,31 @@ final class UKServerUIChoresCollection: UKServerUICollectionSource {
     private var summaryTab: SummaryTab?
     private let allowed: Bool
     private let personalization: ServerUICompositionDocument.TodoCollection.Personalization?
+    @ObservationIgnored private let isCurrentSession: @Sendable @MainActor () -> Bool
 
     /// The caller passes only `ServerUISummaryScope.lists(for:)` for the authenticated viewer.
     convenience init(summary tab: SummaryTab, lists: [ChoresConfig.TodoList],
-                     model: ChoresModel, store: EntityStore, people: ServerUITodoPeople) throws {
+                     model: ChoresModel, store: EntityStore, people: ServerUITodoPeople,
+                     isCurrentSession: @escaping @Sendable @MainActor () -> Bool = { true }) throws {
         guard tab == .overdue || tab == .upcoming else { throw ServerUIRecordFailure.invalidValue }
         let copy = ProfileSummary.choresEmpty(tab, vacationMode: false)
         let page = ChoresConfig.Page(id: "summary-" + tab.id, title: tab.title, lists: lists, emptyTitle: copy.title,
             emptyDescription: copy.description, hasTaskForm: true, addAction: .assignedTask(defaultAssignee: ""))
-        try self.init(configuration: page, model: model, store: store, people: people)
+        try self.init(configuration: page, model: model, store: store, people: people,
+                      isCurrentSession: isCurrentSession)
         summaryTab = tab
     }
 
     init(configuration: ChoresConfig.Page, model: ChoresModel, store: EntityStore, people: ServerUITodoPeople,
-         personalization: ServerUICompositionDocument.TodoCollection.Personalization? = nil, allowed: Bool = true) throws {
+         personalization: ServerUICompositionDocument.TodoCollection.Personalization? = nil, allowed: Bool = true,
+         isCurrentSession: @escaping @Sendable @MainActor () -> Bool = { true }) throws {
         guard !configuration.lists.isEmpty, Set(configuration.lists.map(\.entityId)).count == configuration.lists.count else {
             throw ServerUIRecordFailure.missingProvider
         }
         self.configuration = configuration; self.model = model; self.store = store; self.people = people
         self.allowed = allowed
         self.personalization = personalization
+        self.isCurrentSession = isCurrentSession
         var sources: [String: UKServerUITodoCollection] = [:]
         for list in configuration.lists {
             let provider = ServerUITodoProvider(configuration: try .init(entityId: list.entityId,
@@ -127,32 +132,131 @@ final class UKServerUIChoresCollection: UKServerUICollectionSource {
         selected = source
     }
     var editFactory: UKServerUIFormFactory {
-        let fields = configuration.hasTaskForm ? (taskPrototype?.fields ?? [:]) : ["name": ServerUICompositionDocument.Form.Control.text]
+        let fields = configuration.hasTaskForm ? UKServerUITodoCollection.taskFields
+            : ["name": ServerUICompositionDocument.Form.Control.text]
         return .init(fields: fields, selectionOnly: false) { [self] in
-            guard let selected else { throw ServerUIRecordFailure.staleSelection }
-            try authorize(selected)
-            return try await (configuration.hasTaskForm
-                ? selected.taskFactory(editing: true, people: people, viewerUserId: model.viewerUserId)
-                : selected.textFactory(editing: true)).open()
+            guard let source = selected, let record = source.selected else {
+                throw ServerUIRecordFailure.staleSelection
+            }
+            let viewerUserId = model.viewerUserId
+            let admission: @Sendable @MainActor () throws -> Void = { [self] in
+                guard isCurrentSession() else { throw CancellationError() }
+                try authorize(source)
+                guard model.viewerUserId == viewerUserId, selected === source,
+                      sources[source.provider.configuration.entityId] === source, source.selected == record else {
+                    throw ServerUIRecordFailure.staleSelection
+                }
+            }
+            try admission()
+            let form = try await (configuration.hasTaskForm
+                ? source.taskFactory(editing: true, people: people, viewerUserId: viewerUserId, admission: admission)
+                : source.textFactory(editing: true, admission: admission)).open()
+            do {
+                try admission()
+                guard form.identity == .init(ownerId: source.provider.configuration.entityId,
+                                             recordId: record.identity) else {
+                    throw ServerUIRecordFailure.staleSelection
+                }
+                return form
+            } catch {
+                try form.discard()
+                throw error
+            }
         }
-    }
-    private var taskPrototype: UKServerUIFormFactory? {
-        sources.values.first?.taskFactory(editing: false, people: people, viewerUserId: model.viewerUserId)
     }
     var addFactory: UKServerUIFormFactory {
         get throws {
-            let firstList = configuration.lists.first { $0.userIds.isEmpty || $0.userIds.contains(model.viewerUserId ?? "") }
-                ?? configuration.lists.first
-            guard let first = firstList.flatMap({ sources[$0.entityId] }) else { throw ServerUIRecordFailure.missingProvider }
             switch configuration.addAction {
             case .assignedTask(let assignee):
-                return authorized(first.taskFactory(editing: false, people: people, viewerUserId: model.viewerUserId, defaultAssignee: assignee), source: first)
+                return .init(fields: UKServerUITodoCollection.taskFields, selectionOnly: false) { [self] in
+                    let viewerUserId = model.viewerUserId
+                    guard allowed, let list = configuration.assignedTaskList(for: viewerUserId),
+                          let source = sources[list.entityId] else {
+                        throw ServerUITodoProvider.Failure.forbidden
+                    }
+                    let admission: @Sendable @MainActor () throws -> Void = { [self] in
+                        guard isCurrentSession() else { throw CancellationError() }
+                        try authorize(source)
+                        guard model.viewerUserId == viewerUserId,
+                              configuration.assignedTaskList(for: viewerUserId) == list,
+                              sources[list.entityId] === source else {
+                            throw ServerUIRecordFailure.staleSelection
+                        }
+                    }
+                    try admission()
+                    let form = try await source.taskFactory(
+                        editing: false, people: people, viewerUserId: viewerUserId,
+                        defaultAssignee: assignee, admission: admission).open()
+                    do {
+                        try admission()
+                        guard form.identity == .init(ownerId: list.entityId, recordId: "new") else {
+                            throw ServerUIRecordFailure.staleSelection
+                        }
+                        return form
+                    } catch {
+                        try form.discard()
+                        throw error
+                    }
+                }
             case .groceryItem(let id):
-                guard let source = sources[id] else { throw ServerUIRecordFailure.missingProvider }
-                return authorized(source.textFactory(editing: false), source: source)
+                guard let list = configuration.lists.first(where: { $0.entityId == id }),
+                      let source = sources[id] else {
+                    throw ServerUIRecordFailure.missingProvider
+                }
+                return .init(fields: ["name": .text], selectionOnly: false) { [self] in
+                    let viewerUserId = model.viewerUserId
+                    let admission: @Sendable @MainActor () throws -> Void = { [self] in
+                        guard isCurrentSession() else { throw CancellationError() }
+                        try authorize(source)
+                        guard model.viewerUserId == viewerUserId,
+                              configuration.lists.first(where: { $0.entityId == id }) == list,
+                              sources[id] === source else {
+                            throw ServerUIRecordFailure.staleSelection
+                        }
+                    }
+                    try admission()
+                    let form = try await source.textFactory(editing: false, admission: admission).open()
+                    do {
+                        try admission()
+                        guard form.identity == .init(ownerId: list.entityId, recordId: "new") else {
+                            throw ServerUIRecordFailure.staleSelection
+                        }
+                        return form
+                    } catch {
+                        try form.discard()
+                        throw error
+                    }
+                }
             case .adminTodo(let id):
-                guard let source = sources[id] else { throw ServerUIRecordFailure.missingProvider }
-                return authorized(source.adminFactory(accessToken: model.accessToken), source: source)
+                guard let list = configuration.lists.first(where: { $0.entityId == id }),
+                      let source = sources[id] else {
+                    throw ServerUIRecordFailure.missingProvider
+                }
+                return .init(fields: ["name": .multiline, "images": .attachment], selectionOnly: false) { [self] in
+                    let viewerUserId = model.viewerUserId
+                    let admission: @Sendable @MainActor () throws -> Void = { [self] in
+                        guard isCurrentSession() else { throw CancellationError() }
+                        try authorize(source)
+                        guard model.viewerUserId == viewerUserId,
+                              configuration.lists.first(where: { $0.entityId == id }) == list,
+                              sources[id] === source else {
+                            throw ServerUIRecordFailure.staleSelection
+                        }
+                    }
+                    try admission()
+                    let form = try await source.adminFactory(
+                        accessToken: model.accessToken, admission: admission).open()
+                    do {
+                        try admission()
+                        guard form.identity == .init(ownerId: id, recordId: "new") else {
+                            throw ServerUIRecordFailure.staleSelection
+                        }
+                        return form
+                    } catch {
+                        try form.discard()
+                        throw error
+                    }
+                }
             }
         }
     }
@@ -164,11 +268,5 @@ final class UKServerUIChoresCollection: UKServerUICollectionSource {
         }
     }
 
-    private func authorized(_ factory: UKServerUIFormFactory, source: UKServerUITodoCollection) -> UKServerUIFormFactory {
-        .init(fields: factory.fields, selectionOnly: factory.selectionOnly) { [self] in
-            try authorize(source)
-            return try await factory.open()
-        }
-    }
 }
 #endif

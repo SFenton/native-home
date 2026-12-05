@@ -83,6 +83,66 @@ final class ServerUIBedroomTilesHostedTests: DemoHouseTestCase {
         try await super.tearDown()
     }
 
+    func testReadingRowsUseTheirAuthoredUnavailableTextForInvalidValues() throws {
+        var root = try ServerUIRendererFixture.json()
+        var sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
+        sources.append(.object([
+            "id": "reading-bed-source", "kind": "model", "model": "bedroom-provider@1",
+            "inputs": .object(["providerId": "synthetic-left", "kind": "bed-side"]),
+        ]))
+        root = try ServerUIRendererFixture.changing(root, path: "/document/dataSources", to: .array(sources))
+        let readings: [(id: String, parameter: String, label: String, unavailable: String)] = [
+            ("reading-temperature", "current-temperature", "Bed temperature", "Temperature unavailable for this row"),
+            ("reading-rpm", "pump-rpm", "Pump speed", "Pump speed unavailable for this row"),
+        ]
+        let controls = readings.map { reading in
+            JSONValue.object([
+                "id": .string(reading.id), "type": "bedroom-control", "title": .string(reading.label),
+                "layout": .object(["span": .number(1)]),
+                "props": .object([
+                    "control": "bed-reading", "sourceId": "reading-bed-source", "label": .string(reading.label),
+                    "parameter": .string(reading.parameter), "unavailableText": .string(reading.unavailable),
+                ]),
+            ])
+        }
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components/0/children", to: .array(controls))
+        let capabilities = try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string)
+            + ["sh.bed-reading@1", "sh.bedroom-sources@1"]
+        root = try ServerUIRendererFixture.changing(root, path: "/capabilities",
+                                                     to: .array(Set(capabilities).sorted().map(JSONValue.string)))
+
+        let bed = MasterBedroom.bed(.left)
+        var states = BedroomFixtures.states(.default)
+        let climate = try XCTUnwrap(states.first { $0.entityId == bed.climateEntityId })
+        states.removeAll { $0.entityId == bed.climateEntityId || $0.entityId == bed.pumpRpmEntityId }
+        var climateAttributes = climate.attributes
+        climateAttributes["current_temperature"] = .number(1e300)
+        states.append(EntityState(entityId: bed.climateEntityId, state: climate.state, attributes: climateAttributes))
+        states.append(EntityState(entityId: bed.pumpRpmEntityId, state: "nan",
+                                  attributes: ["unit_of_measurement": "rpm"]))
+
+        let store = EntityStore()
+        store.replaceAll(states, freshness: .live)
+        let caller = LoggingResponder(BedroomGalleryRecorder(store: store))
+        let devices = BedroomDevices(store: store, caller: caller)
+        let host = try UKServerUIRenderer(
+            publication: try ServerUIRendererFixture.publication(root),
+            context: UKContext(store: store, caller: caller),
+            backdrop: ServerUIRendererFixture.backdrop(),
+            bedroomProviders: ["synthetic-left": .bed(devices.bed(.left))])
+        let window = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: 390, height: 844)))
+        defer { window.isHidden = true }
+        let page = try ServerUIRendererFixture.root(host)
+        for reading in readings {
+            let atom = try XCTUnwrap(page.nodes[reading.id]?.view)
+            let row = try XCTUnwrap(([atom] + HostedPage.descendants(of: atom)).compactMap {
+                $0 as? UKBedroomRow
+            }.first)
+            XCTAssertEqual(row.rowContent.title, reading.label)
+            XCTAssertEqual(row.rowContent.subtitle, reading.unavailable)
+        }
+    }
+
     // MARK: Fixture
 
     /// The synthetic page with three bedroom tiles (two beds, the wake light) in its tile grid, two columns wide.

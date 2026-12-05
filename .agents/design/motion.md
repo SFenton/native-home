@@ -94,8 +94,8 @@ First visits and revisits follow the same rules:
 
 ### 4.4 Modals
 - **Presentation:** always through `hassSheet` and its detents. A full-screen viewer that a tile opens may use the zoom with `fullScreenCover`. Everything else is a sheet.
-- **Content:** ready content arrives with the sheet unless it opts into the [grouped root reveal](../patterns/content-gate.md#grouped-sheet-reveal). Network-backed regions load inside the sheet.
-- **Inner motion:** no per-item entrances or tab transitions. Only the opted-in root fades as a group after presentation.
+- **Content:** present on arrival except for the opt-in [grouped root reveal](../patterns/content-gate.md#grouped-sheet-reveal). Network-backed regions load inside the sheet.
+- **Inner motion:** no entrance animations inside sheets (no tiles rising, no tabs sliding). Switching a sheet's own tabs (`modalTabBar`) is a cut, like the app's tab bar.
 
 ## 5. Loading and waiting
 - **One spinner design:** the `ArcSpinner`. It only appears where something is genuinely pending:

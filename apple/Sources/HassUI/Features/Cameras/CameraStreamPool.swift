@@ -34,7 +34,7 @@ final class CameraStreamPool {
     @ObservationIgnored private let prepareConnection: @MainActor (HassConnection) async -> Void
     // Read in `deinit`, which is nonisolated; only the main actor writes it.
     @ObservationIgnored nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
-    @ObservationIgnored private var census: ResourceCensus.Registration?
+    @ObservationIgnored private var censusRegistration: ResourceCensus.Registration?
     /// The foreground restart while it waits for the connection; nil when none is pending.
     @ObservationIgnored private var resumeTask: Task<Void, Never>?
     /// Waits before each automatic retry of a stream that failed every mode; the stream stays on its snapshot
@@ -58,6 +58,7 @@ final class CameraStreamPool {
     ///   - retainsShownStreams: Keep shown streams running for the session (web parity).
     ///   - observesApp: Stop and restart streams with the app's background and foreground transitions, and
     ///     restart stalled ones when the connection becomes ready again.
+    ///   - census: Where this pool's live resource gauges are registered.
     ///   - opener: Replaces how each mode opens its stream (tests).
     ///   - retryDelays: Waits before each automatic retry of a wanted stream that failed every mode; empty turns
     ///     automatic retries off.
@@ -69,6 +70,7 @@ final class CameraStreamPool {
     ///   - prepareConnection: Runs when the app returns, before streams restart; the default makes the websocket
     ///     answer, reconnecting it if it is dead.
     init(modes: [CameraStreamMode] = CameraLiveModel.defaultModes, retainsShownStreams: Bool = true, observesApp: Bool = true,
+         census: ResourceCensus = .shared,
          opener: CameraStreamOpener? = nil,
          retryDelays: [Duration] = CameraStreamPool.defaultRetryDelays,
          pauseAfterHidden: Duration = .seconds(4),
@@ -86,7 +88,7 @@ final class CameraStreamPool {
         self.frameCounter = frameCounter
         self.prepareConnection = prepareConnection
         retention = CameraStreamRetention(retainsShownStreams: retainsShownStreams)
-        census = ResourceCensus.shared.register { [weak self] in self?.liveResources ?? [:] }
+        censusRegistration = census.register { [weak self] in self?.liveResources ?? [:] }
         guard observesApp else { return }
         let center = NotificationCenter.default
         #if canImport(UIKit)

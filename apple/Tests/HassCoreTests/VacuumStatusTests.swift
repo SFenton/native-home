@@ -242,6 +242,22 @@ struct VacuumRuntimeTests {
         #expect(VacuumVisual.consumable(dustbag, state: "full").tone == .warning)
     }
 
+    @Test func durationUnitDrivesBothReadoutAndUnroundedWarning() {
+        let part = VacuumConfig.Consumable(title: "Part", entityId: "sensor.sample_part", icon: "mdi:brush", valueKind: .duration)
+        let cases: [(String, String?, String, VacuumTone)] = [
+            ("233", "min", "3.9h left", .warning), ("233", " h ", "233h left", .neutral),
+            ("10", "h", "10h left", .warning), ("10.01", "h", "10h left", .neutral),
+            ("0.75", "h", "45m left", .warning), ("0", "h", "Due", .danger),
+            ("233", nil, "3.9h left", .warning), ("233", " ", "3.9h left", .warning),
+            ("0", "cycles", "0 cycles", .neutral), ("pending", "h", "pending h", .neutral),
+            ("unavailable", "h", "Unknown", .unavailable),
+        ]
+        for (state, unit, text, tone) in cases {
+            #expect(VacuumFormat.consumable(part, state: state, unit: unit) == text)
+            #expect(VacuumVisual.consumable(part, state: state, unit: unit).tone == tone)
+        }
+    }
+
     @Test func formatting() {
         #expect(StateText.titleCase("vacuum_and_mop") == "Vacuum And Mop")
         #expect(VacuumFormat.state(nil) == "Unavailable")

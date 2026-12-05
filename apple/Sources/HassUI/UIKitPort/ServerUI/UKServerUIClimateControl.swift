@@ -186,7 +186,6 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
                               target: adapter.target, expected: control)
                 }
                 toggle.accessibilityLabel = control.node.title
-                toggle.accessibilityHint = props.hint
                 toggle.accessibilityIdentifier = control.node.id
                 row.isTextAccessible = false
                 row.setAccessory(toggle)
@@ -271,7 +270,6 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
         }
         toggle?.show(adapter.shown(adapter.target) == "on")
         toggle?.isEnabled = enabled
-        toggle?.accessibilityHint = enabled ? props.hint : props.unavailableText
         if let check {
             let selected = adapter.shown(adapter.target) == "on"
             check.setChecked(selected, checkedTint: UKInk.action, uncheckedTint: UKDesignSurface.secondaryInSheet, dimmed: !enabled)
@@ -283,8 +281,10 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
         if let status = props.status, !pending {
             subtitle = adapter.status(status) ?? props.unavailableText
         }
-        if props.kind == .explicitSwitch, props.status != nil {
-            toggle?.accessibilityLabel = "\(definition.node.title), \(subtitle)"
+        if let toggle {
+            let spokenStatus = props.kind == .explicitSwitch && props.status != nil ? subtitle : nil
+            if let spokenStatus { toggle.accessibilityLabel = "\(definition.node.title), \(spokenStatus)" }
+            toggle.accessibilityHint = props.hint == spokenStatus || props.hint == toggle.accessibilityValue ? "" : props.hint
         }
         if let row {
             var content = row.rowContent

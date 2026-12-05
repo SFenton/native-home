@@ -39,13 +39,14 @@ enum VacuumLoweringFixture {
 
     /// The publication with one `vacuum-control` of `primitive`, compiled by the real compiler.
     static func publication(primitive: [String: Any], dock hasDock: Bool = true,
-                            visibleWhen: [String: Any]? = nil, gridColumns: Int? = nil) throws -> ServerUICompositionPublication {
+                            visibleWhen: [String: Any]? = nil, gridColumns: Int? = nil,
+                            additionalSources: [[String: Any]] = []) throws -> ServerUICompositionPublication {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("ServerUICompositionFixture.json"))) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
         var sources = try #require(document["dataSources"] as? [[String: Any]])
         sources.append(["id": "source-robot", "kind": "model", "model": "vacuum@1", "inputs": try descriptorJSON(dock: hasDock)])
-        document["dataSources"] = sources
+        document["dataSources"] = sources + additionalSources
         var pages = try #require(document["pages"] as? [[String: Any]])
         var nodes = try #require(pages[0]["components"] as? [[String: Any]])
         var node: [String: Any] = ["id": "robot-control", "title": "Configured Robot", "type": "vacuum-control",

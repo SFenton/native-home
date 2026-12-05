@@ -335,7 +335,8 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
                     connection: HomeAssistantSettingsView.statusText(connection.status, isOffline: connection.isOffline),
                     version: HomeAssistantSettingsView.version(connection.status),
                     houseLayout: HouseLayoutSummary(hasDocument: document != nil, status: houseConfig.status, missing: missing),
-                    account: user.map { HomeAssistantSettingsView.displayedName($0) } ?? "Loading",
+                    account: .init(displayedName: user.map { HomeAssistantSettingsView.displayedName($0) },
+                                   unavailable: self?.accountUnavailable ?? true),
                     role: user?.roleTitle, canAdminister: user?.isAdmin == true || user?.isOwner == true)
             }, openHomeAssistantWeb: { _, _, page in refuse(page) })
     }

@@ -197,16 +197,23 @@ public enum ColorFamily: String, CaseIterable, Sendable {
     // MARK: Status chips
 
     /// An active status chip's fill (direction-g.md, "Status chips follow the web"): the family fill, except
-    /// lights, whose chip is amber where its tile is the lit tile. Nil for families that have no chip fill.
+    /// lights, whose chip is amber where its tile is the lit tile, and power, whose bright tile fill is darkened
+    /// until white chip text reads under the top highlight. Nil for families that have no chip fill.
     public var chipFillRGB: UInt32? {
-        self == .lights ? 0x7A4A00 : spec.fill
+        switch self {
+        case .lights: 0x7A4A00
+        case .power: 0x766307
+        default: spec.fill
+        }
     }
 
-    /// An active status chip's glyph: orange on the amber lights chip, yellow on climate's navy, the family's
-    /// own green on the soft contact green, teal for air; white on every other fill.
+    /// An active status chip's glyph: the lights orange lightened until it reads under the chip highlight,
+    /// yellow on climate's navy and power's darkened yellow, the family's own green on the soft contact green,
+    /// teal for air; white on every other fill.
     public var chipGlyphRGB: UInt32 {
         switch self {
-        case .lights, .climate, .contact, .air: spec.glyph
+        case .lights: 0xFFB064
+        case .power, .climate, .contact, .air: spec.glyph
         default: 0xFFFFFF
         }
     }

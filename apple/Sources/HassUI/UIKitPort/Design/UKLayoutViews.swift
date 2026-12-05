@@ -269,9 +269,11 @@ final class UKChipRailView: UIView, UKGridMeasuring {
 
 /// A section header on a page (`PageSectionHeader`): 20 pt bold in primary ink over the tiles and lists on the wallpaper, with an
 /// optional trailing detail in secondary ink ("Page 1 of 5"). At accessibility sizes the detail moves under the title so neither is
-/// squeezed.
+/// squeezed. An authored supporting detail is always stacked and read with the title.
 @MainActor
 final class UKPageSectionHeaderView: UIView, UKGridMeasuring, UKSurfaceStyled {
+    enum DetailPlacement { case trailing, supporting }
+
     var surface: TileSurface = .page {
         didSet {
             titleLabel.textColor = surface == .sheet ? UKDesignInk.primary : UKInk.primary
@@ -281,6 +283,7 @@ final class UKPageSectionHeaderView: UIView, UKGridMeasuring, UKSurfaceStyled {
     private let titleLabel = UILabel()
     private let detailLabel = UILabel()
     private let inSheet: Bool
+    private var placement: DetailPlacement = .trailing
     /// The size the containers above were last told about (``UIView/ukRemeasureContainers(ifSizeChangedFrom:atWidth:)``).
     private var measured = CGSize.zero
 
@@ -302,8 +305,7 @@ final class UKPageSectionHeaderView: UIView, UKGridMeasuring, UKSurfaceStyled {
         addSubview(detailLabel)
         ukOnContentSizeChange { [weak self] in
             guard let self else { return }
-            titleLabel.font = UKFont.sectionTitle(traitCollection)
-            detailLabel.font = UKFont.preferred(.body, monospacedDigit: true, traits: traitCollection)
+            updateFonts()
             setNeedsLayout()
             invalidateIntrinsicContentSize()
             ukRemeasureContainers(ifSizeChangedFrom: &measured, atWidth: bounds.width > 0 ? bounds.width : 10_000)
@@ -314,10 +316,21 @@ final class UKPageSectionHeaderView: UIView, UKGridMeasuring, UKSurfaceStyled {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// Replaces the texts.
-    func configure(title: String, detail: String?) {
+    func configure(title: String, detail: String?, placement: DetailPlacement = .trailing) {
         titleLabel.text = title
         detailLabel.text = detail
         detailLabel.isHidden = detail == nil
+        if self.placement != placement {
+            self.placement = placement
+            updateFonts()
+        }
+        let spoken = placement == .supporting ? detail.map { "\(title), \($0)" } : nil
+        let combined = spoken != nil
+        isAccessibilityElement = combined
+        accessibilityLabel = spoken
+        accessibilityTraits = combined ? .header : []
+        titleLabel.isAccessibilityElement = !combined
+        detailLabel.isAccessibilityElement = !combined
         setNeedsLayout()
         invalidateIntrinsicContentSize()
         ukRemeasureContainers(ifSizeChangedFrom: &measured, atWidth: bounds.width > 0 ? bounds.width : 10_000)
@@ -328,19 +341,30 @@ final class UKPageSectionHeaderView: UIView, UKGridMeasuring, UKSurfaceStyled {
         if window != nil { ukRemeasureContainers(ifSizeChangedFrom: &measured, atWidth: bounds.width > 0 ? bounds.width : 10_000) }
     }
 
+    private func updateFonts() {
+        if placement == .supporting {
+            titleLabel.font = UKFont.preferred(.subheadline, weight: .semibold, traits: traitCollection)
+            detailLabel.font = UKFont.preferred(.footnote, traits: traitCollection)
+        } else {
+            titleLabel.font = UKFont.sectionTitle(traitCollection)
+            detailLabel.font = UKFont.preferred(.body, monospacedDigit: true, traits: traitCollection)
+        }
+    }
+
     private func frames(width: CGFloat) -> (title: CGRect, detail: CGRect, height: CGFloat) {
         let top: CGFloat = inSheet ? HassTokens.Spacing.s : 0
         func size(_ label: UILabel, _ width: CGFloat) -> CGSize {
             label.sizeThatFits(CGSize(width: max(width, 1), height: CGFloat.greatestFiniteMagnitude))
         }
         let hasDetail = detailLabel.text != nil
-        if traitCollection.ukIsAccessibilitySize || !hasDetail {
+        if placement == .supporting || traitCollection.ukIsAccessibilitySize || !hasDetail {
             let titleSize = size(titleLabel, width)
             var y = top + ceil(titleSize.height)
             var detail = CGRect.zero
             if hasDetail {
                 let detailSize = size(detailLabel, width)
-                detail = CGRect(x: 0, y: y + HassTokens.Spacing.xs, width: width, height: ceil(detailSize.height))
+                let gap: CGFloat = placement == .supporting ? 2 : HassTokens.Spacing.xs
+                detail = CGRect(x: 0, y: y + gap, width: width, height: ceil(detailSize.height))
                 y = detail.maxY
             }
             return (CGRect(x: 0, y: top, width: width, height: ceil(titleSize.height)), detail, y)
@@ -371,7 +395,8 @@ final class UKPageSectionHeaderView: UIView, UKGridMeasuring, UKSurfaceStyled {
         place(titleLabel, frames.title)
         place(detailLabel, frames.detail)
         titleLabel.textAlignment = mirror ? .right : .left
-        detailLabel.textAlignment = mirror ? .left : (traitCollection.ukIsAccessibilitySize ? .left : .right)
+        detailLabel.textAlignment = placement == .supporting ? titleLabel.textAlignment
+            : (mirror ? .left : (traitCollection.ukIsAccessibilitySize ? .left : .right))
     }
 }
 

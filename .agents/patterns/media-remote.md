@@ -70,6 +70,10 @@ wrappers. `EntityState.showing(_:)` lives in Core so both bindings share the sam
 feedback projection. The controller tracks its configured media player for
 card play/pause feedback in addition to its configured optimistic entities.
 
+Device and Hue rows report their visible content height at the column's proposed
+width. Disabled rows keep their space; the Hue choice fits its menu or its
+unavailable message, never both.
+
 Authors choose key positions, labels, SF Symbols/blank Select, rotation, spoken
 active/inactive copy, app artwork policy, state labels, Hue options/order and
 keyboard/error copy. Volume's canonical geometry is explicit: position 0 is

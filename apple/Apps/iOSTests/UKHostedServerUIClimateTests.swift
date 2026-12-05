@@ -8,7 +8,9 @@ import XCTest
 
 @MainActor
 final class UKHostedServerUIClimateTests: XCTestCase {
-    private func publication(projectedToggle: Bool = false) throws -> ServerUICompositionPublication {
+    private enum SwitchFixture { case ordinary, projected, predictive }
+
+    private func publication(_ shape: SwitchFixture = .ordinary) throws -> ServerUICompositionPublication {
         var json = try ServerUIRendererFixture.json()
         var sources = try XCTUnwrap(json["document"]?["dataSources"]?.array)
         sources += try JSONDecoder().decode([JSONValue].self, from: Data("""
@@ -28,7 +30,7 @@ final class UKHostedServerUIClimateTests: XCTestCase {
               "props":{"kind":"toggle","sourceId":"source-eco","icon":"leaf","hint":"Save energy",
                "loadingText":"Reading economy","unavailableText":"Economy unavailable","errorText":"Try economy again"}}]
             """.utf8))
-        if projectedToggle {
+        if shape == .projected {
             nodes[nodes.count - 1] = try JSONDecoder().decode(JSONValue.self, from: Data("""
                 {"id":"eco-authored","title":"Zone Economy","type":"bound-control","layout":{"span":1},
                  "icon":{"type":"sf-symbol","name":"leaf","rendering":"canonical","unavailable":"fallback"},
@@ -36,9 +38,16 @@ final class UKHostedServerUIClimateTests: XCTestCase {
                  "props":{"kind":"toggle","hint":"Save energy","loadingText":"Reading economy",
                   "unavailableText":"Economy unavailable","errorText":"Try economy again"}}
                 """.utf8))
+        } else if shape == .predictive {
+            let i = nodes.count - 1
+            nodes[i] = try ServerUIRendererFixture.changing(nodes[i], path: "/props/kind", to: "explicit-switch")
+            nodes[i] = try ServerUIRendererFixture.changing(nodes[i], path: "/props/status", to: .object([
+                "projection": "predictive", "unit": "°C", "states": .array([.object(["state": "off", "text": "Save energy"])]),
+                "fallbackText": "Idle",
+            ]))
         }
         json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: .array(nodes))
-        let toggleCapabilities = projectedToggle ? ["sh.bound-control@1", "sh.bound-climate-toggle@1"] : ["sh.climate-toggle@1"]
+        let toggleCapabilities = shape == .projected ? ["sh.bound-control@1", "sh.bound-climate-toggle@1"] : ["sh.climate-toggle@1"]
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
                                                    to: .array((ServerUICompositionPublication.firstSliceCapabilities
                                                     + ["sh.climate-source@1", "sh.climate-dial@1"] + toggleCapabilities).sorted().map(JSONValue.string)))
@@ -49,7 +58,7 @@ final class UKHostedServerUIClimateTests: XCTestCase {
         for size in [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678),
                      CGSize(width: 951, height: 669), CGSize(width: 1024, height: 1366)] {
             let legacy = try publication()
-            let projected = try publication(projectedToggle: true)
+            let projected = try publication(.projected)
             XCTAssertEqual(projected.document, legacy.document, "Both wires must drive the same native UI and commands")
             let (host, window, caller) = try ServerUIRendererFixture.host(publication: projected, size: size)
             defer { window.isHidden = true }
@@ -83,6 +92,28 @@ final class UKHostedServerUIClimateTests: XCTestCase {
             host.pageContext.store.apply([EntityState(entityId: "switch.demo_lamp", state: "on")])
             await HostedPage.pump(passes: 5)
             XCTAssertTrue(page.nodes["dial-authored"]?.view === control, "Live values never reconstruct the dial")
+        }
+    }
+
+    func testSwitchKeepsItsActionHintWhenUnavailableWithoutRepeatingPredictiveStatus() async throws {
+        for size in [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678), CGSize(width: 1024, height: 1366)] {
+            for shape in [SwitchFixture.projected, .predictive] {
+                let (host, window, caller) = try ServerUIRendererFixture.host(publication: publication(shape), size: size)
+                defer { window.isHidden = true }
+                let page = try ServerUIRendererFixture.root(host)
+                let toggle = try XCTUnwrap(HostedDriver.controls(UISwitch.self, in: page.view).first { $0.accessibilityIdentifier == "eco-authored" })
+                for state in ["off", "unavailable", "off"] {
+                    host.pageContext.store.apply([EntityState(entityId: "switch.demo_lamp", state: state)])
+                    await HostedPage.pump(passes: 5)
+                    let ready = state == "off"
+                    XCTAssertEqual(toggle.isEnabled, ready)
+                    XCTAssertEqual(toggle.accessibilityHint, shape == .predictive && ready ? "" : "Save energy")
+                    if shape == .predictive {
+                        XCTAssertEqual(toggle.accessibilityLabel, ready ? "Zone Economy, Save energy" : "Zone Economy, Economy unavailable")
+                    }
+                }
+                XCTAssertTrue(caller.calls.isEmpty)
+            }
         }
     }
 

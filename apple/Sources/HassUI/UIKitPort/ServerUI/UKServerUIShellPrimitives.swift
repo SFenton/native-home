@@ -148,6 +148,13 @@ final class UKServerUIPrimaryButton: UKServerUIFittingView {
 struct UKServerUISectionFooterContribution: Equatable {
     let text: String
     let accessibilityIdentifier: String?
+    let showsSection: Bool
+
+    init(text: String, accessibilityIdentifier: String?, showsSection: Bool = true) {
+        self.text = text
+        self.accessibilityIdentifier = accessibilityIdentifier
+        self.showsSection = showsSection
+    }
 }
 
 /// A section-owned footer source. The section binds this only for a single child, never an ambiguous group.
@@ -169,6 +176,7 @@ final class UKServerUISection: UIView, UKGridMeasuring {
     private var hasGlyphs: Bool?
     private var authoredFooter = ""
     private var allowsFooterContribution = false
+    private var presentationVisible = true
     private var showsHeader = false
     private var surface: TileSurface = .page
     private weak var footerContributor: (any UKServerUISectionFooterContributing)?
@@ -223,9 +231,11 @@ final class UKServerUISection: UIView, UKGridMeasuring {
         let title = state.header ?? value.header
         authoredFooter = state.footer ?? value.footer
         allowsFooterContribution = state.footer == nil && value.footer.isEmpty
+        presentationVisible = state.visible
         showsHeader = !title.isEmpty || state.detail != nil
         self.surface = surface
-        header.configure(title: title, detail: state.detail)
+        header.configure(title: title, detail: value.headerDetail ?? state.detail,
+                         placement: value.headerDetail == nil ? .trailing : .supporting)
         header.surface = surface
         refreshFooter()
     }
@@ -247,6 +257,7 @@ final class UKServerUISection: UIView, UKGridMeasuring {
         footer.textColor = surface == .sheet ? UKDesignInk.secondary : UKInk.onDarkSecondary
         footer.accessibilityIdentifier = authoredFooter.isEmpty ? contribution?.accessibilityIdentifier : nil
         let wanted = (showsHeader ? [header] : []) + [body].compactMap { $0 } + (description.isEmpty ? [] : [footer])
+        isHidden = !presentationVisible || contribution?.showsSection == false
         if column.views != wanted { column.setViews(wanted) }
         ukRemeasureContainers(includingSelf: true)
     }
@@ -400,6 +411,10 @@ final class UKServerUILocalControl: UKServerUIFittingView {
     private var sliderWork: Task<Void, Never>?
     private var lastSent: D.LocalValue?
     private var ruleDisabled = false
+    /// The authored bound definition that owns the installed callbacks. Equal-looking controls may still have another source or call.
+    private var boundControl: D.BoundControl?
+    /// The one installation whose callbacks may report from this retained face.
+    private var boundCallbackInstallation: UKServerUIBoundCallbackInstallation?
     /// A bound toggle's own row or check row (`sh.bound-row-parts@1`, `sh.check-face@1`), when it has parts or an icon.
     private var rowToggle: UKServerUIRowToggle?
     /// What the last ``apply(_:surface:enabled:)`` drew that changes the text (availability words, the failure caption, the row details).
@@ -421,6 +436,8 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         guard let binding = UKServerUILocalBinding(definition, field: field, value: value, send: send) else {
             // A document field that does not fit its control stays an inert titled row; nothing is sent.
             spec = nil
+            boundControl = nil
+            boundCallbackInstallation = nil
             content?.removeFromSuperview()
             let inert = UKRowView(.init(definition.node.title), surface: surface)
             content = inert
@@ -432,13 +449,23 @@ final class UKServerUILocalControl: UKServerUIFittingView {
     }
 
     /// Draws `binding`'s control (rebuilt only when what it draws changes) and shows its value; `nil` is unavailable.
-    func apply(_ binding: some UKServerUIControlBinding, surface: TileSurface, enabled: Bool = true) {
+    func apply(_ binding: some UKServerUIControlBinding, surface: TileSurface, enabled: Bool = true,
+               boundInstallation: UKServerUIBoundCallbackInstallation? = nil) {
         let spec = binding.spec
+        let nextBoundControl = (binding as? UKServerUIBoundBinding)?.control
+        let nextBoundInstallation = nextBoundControl == nil ? nil : boundInstallation
         let send: (D.LocalValue) -> Void = { [weak self] value in
-            guard let self else { return }
+            guard let self, self.boundCallbackInstallation === nextBoundInstallation else { return }
             if case .slider = spec.face { self.debouncedSend(binding, value) } else { binding.send(value) }
         }
-        if self.spec != spec {
+        let bindingChanged = self.boundControl != nextBoundControl
+            || self.boundCallbackInstallation !== nextBoundInstallation
+        self.boundControl = nextBoundControl
+        self.boundCallbackInstallation = nextBoundInstallation
+        if self.spec != spec || bindingChanged {
+            sliderWork?.cancel()
+            sliderWork = nil
+            lastSent = nil
             content?.removeFromSuperview()
             rowToggle = nil
             drawn = nil

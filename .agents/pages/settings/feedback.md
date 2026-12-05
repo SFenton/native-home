@@ -43,6 +43,11 @@ result alerts over one injected `FeedbackFormModel` per form kind and authentica
 services and sanitized diagnostics. The shell's `requestSettingsExit` seam uses the canonical discard dialog and blocks exit
 while a command is owned. Native Back/interactive-pop must route through that same gate before mounting production forms.
 
+The progress label counts only media uploads, not the filing step. With no attachments it starts at
+"Filing your report on GitHub…" or "Filing your request on GitHub…" for the corresponding form.
+An optional section `headerDetail` is static visible guidance owned by the combined heading, not a replacement for
+the field's independent accessibility hint. It requires its separately negotiated `sh.section-header-detail@1`
+capability; leaving it absent keeps the existing unhinted section layout and wire.
 Stopping an upload cancels its task but does not release the sending phase until the task actually unwinds; filing itself
 cannot be cancelled into a second submission. Successful completion can reset a draft; a failed/unknown outcome keeps it.
 Picker/Quick Look lifetimes protect publication, and unchanged keyed controls retain their model and first responder.

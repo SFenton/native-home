@@ -284,6 +284,102 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         XCTAssertEqual(sourced.model.spokenValue, drawn == "Open" ? "Open" : "Open, \(drawn)")
     }
 
+    func testClimateCardTruncatesOnlyItsOwnSubtitleWhileChipKeepsSourcePrecision() async throws {
+        var json = try ServerUIRendererFixture.roomsJSON()
+        var sources = try XCTUnwrap(json["document"]?["dataSources"]?.array)
+        for id in ["source-direct", "source-external"] {
+            sources.append(.object(["id": .string(id), "kind": "ha-entity",
+                "entityId": .object(["type": "literal", "value": "sensor.fixture_temperature"])]))
+        }
+        json = try ServerUIRendererFixture.changing(json, path: "/document/dataSources", to: .array(sources))
+        var children = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array)
+        for i in children.indices {
+            guard case .object(var node) = children[i], case .object(var props) = node["props"] else { return XCTFail("Expected room node") }
+            node["binding"] = .object(["sourceId": "source-direct", "projection": "room-state@1"])
+            props["kind"] = "climate"
+            props["action"] = nil
+            props["power"] = nil
+            props["subtitleSourceIds"] = node["type"] == "room-card" ? .array(["source-direct", "source-external"]) : .array(["source-direct"])
+            node["props"] = .object(props)
+            children[i] = .object(node)
+        }
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/1/children", to: .array(children))
+        let (host, window, caller) = try ServerUIRendererFixture.roomHost(json: json)
+        defer { window.isHidden = true }
+        let page = try ServerUIRendererFixture.root(host)
+        let card = try XCTUnwrap(page.nodes["room-card-demo"]?.view as? UKGlassTileView)
+        let chip = try XCTUnwrap(page.nodes["room-chip-demo"]?.view as? UKRoomChipView)
+        for (raw, direct) in [("71.89", "71.8°F"), ("68.12", "68.1°F")] {
+            host.pageContext.store.apply([EntityState(entityId: "sensor.fixture_temperature", state: raw,
+                                                       attributes: ["unit_of_measurement": "°F"])])
+            let line = "\(direct) • \(raw)°F"
+            let updated = await HostedPage.settle {
+                card.model.subtitle == line && card.accessibilityValue == line && chip.accessibilityLabel?.hasSuffix(", \(raw)°F") == true
+            }
+            XCTAssertTrue(updated)
+        }
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
+    func testConfiguredOccupancyCardSpeaksItsStateIncludingUnknown() async throws {
+        var json = try ServerUIRendererFixture.roomsJSON()
+        let path = "/document/pages/0/components/1/children/0/props"
+        let children = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array)
+        guard case .object(var props) = try XCTUnwrap(children.first?["props"]) else { return XCTFail("Expected card props") }
+        props["kind"] = "occupancy"
+        props["power"] = nil
+        props["action"] = nil
+        props["stateLabels"] = .array([.object(["state": "on", "label": "In use"])])
+        json = try ServerUIRendererFixture.changing(json, path: path, to: .object(props))
+        let (host, window, caller) = try ServerUIRendererFixture.roomHost(json: json)
+        defer { window.isHidden = true }
+        let page = try ServerUIRendererFixture.root(host)
+        let tile = try XCTUnwrap(page.nodes["room-card-demo"]?.view as? UKGlassTileView)
+        for (raw, word) in [("unknown", "Unknown"), ("unavailable", "Unavailable"), ("on", "In use"), ("off", "Clear")] {
+            host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: raw)])
+            let expected = ScreenshotPrivacy.isRedacting ? "Hidden" : word
+            let updated = await HostedPage.settle {
+                tile.model.subtitle == expected && tile.accessibilityValue == expected
+                    && tile.model.isUnavailable == EntityState.isUnavailable(raw)
+            }
+            XCTAssertTrue(updated)
+            XCTAssertTrue(tile.isAccessibilityElement)
+            XCTAssertTrue(page.nodes["room-card-demo"]?.view === tile)
+        }
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
+    func testOccupancyValuePreservesAuthoredSilenceAndRedactsTheSpokenReading() {
+        func model(_ subtitle: String?, unavailable: Bool = true) -> UKGlassTileModel {
+            UKGlassTileModel(title: "Reading", subtitle: subtitle, symbol: "circle", family: .occupancy,
+                            isActive: true, isUnavailable: unavailable, kind: .state, identifier: "reading")
+        }
+        var unknown = model("Unknown")
+        XCTAssertEqual(unknown.accessibilityValue(valuesPending: false), "Unavailable")
+        for line in ["Unknown", "Waiting for reading"] {
+            unknown.subtitle = line
+            UKServerUIRooms.applyOccupancyPresentation(to: &unknown, state: "unknown", redacting: false)
+            XCTAssertEqual(unknown.accessibilityValue(valuesPending: false), line)
+            XCTAssertTrue(unknown.isUnavailable)
+        }
+        var quiet = model(nil)
+        UKServerUIRooms.applyOccupancyPresentation(to: &quiet, state: "unknown", redacting: false)
+        XCTAssertNil(quiet.subtitle)
+        XCTAssertNil(quiet.spokenValue)
+
+        for raw in ["on", "unknown", "unavailable"] {
+            var masked = model("Private reading", unavailable: raw != "on")
+            masked.fillRGB = 0x123456
+            masked.fillDarkRGB = 0x654321
+            UKServerUIRooms.applyOccupancyPresentation(to: &masked, state: raw, redacting: true)
+            XCTAssertEqual(masked.subtitle, "Hidden")
+            XCTAssertEqual(masked.accessibilityValue(valuesPending: false), "Hidden")
+            XCTAssertFalse(masked.isActive)
+            XCTAssertNil(masked.fillRGB)
+            XCTAssertNil(masked.fillDarkRGB)
+        }
+    }
+
     /// A raw Wake room card still uses the entity state and cannot open when the entity is unavailable.
     func testRawWakeRoomCardKeepsItsSubtitleAndUnavailableGuard() throws {
         var json = try ServerUIRendererFixture.roomsJSON()
@@ -339,6 +435,33 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         let section = try XCTUnwrap(root.nodes["earlier-section"]?.view)
         XCTAssertTrue(root.nodes["room-chip-demo"]?.view === chip)
         XCTAssertTrue(HostedPage.descendants(of: section).contains { $0 === chip })
+    }
+
+    func testHumidifierSheetCardKeepsItsBodyIconAndUsesPowerForTheSeparateDisc() throws {
+        var fixture = try ServerUIRendererFixture.roomsJSON()
+        let card = "/document/pages/0/components/1/children/0"
+        let modalID = try XCTUnwrap(fixture["document"]?["modals"]?.array?.first?["id"])
+        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/kind", to: "humidifier")
+        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/binding/sourceId", to: "source-room-visible")
+        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/icon/name", to: "drop.fill")
+        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/action", to: .object([
+            "type": "present", "modalId": modalID, "arguments": .object([:]), "ifPresented": "reject",
+        ]))
+        let (host, window, caller) = try ServerUIRendererFixture.roomHost(json: fixture)
+        defer { window.isHidden = true }
+        let page = try ServerUIRendererFixture.root(host)
+        let tile = try XCTUnwrap(page.nodes["room-card-demo"]?.view as? UKGlassTileView)
+        XCTAssertEqual(tile.model.behavior, .navigate)
+        XCTAssertEqual(tile.model.symbol, "drop.fill")
+        XCTAssertEqual(tile.model.actions.map(\.symbol), ["power"])
+        XCTAssertEqual(tile.model.actions.first?.isOn, false)
+        XCTAssertEqual(tile.model.actions.first?.phase, .ready)
+        host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "unavailable")])
+        XCTAssertTrue(HostedPage.until { tile.model.actions.first?.phase == .unavailable })
+        XCTAssertEqual(tile.model.actions.map(\.symbol), ["power"])
+        XCTAssertFalse(tile.model.isUnavailable)
+        XCTAssertNil(host.modal)
+        XCTAssertTrue(caller.calls.isEmpty)
     }
 
     func testPowerDiscSendsOnlyExplicitPowerWithoutOpeningTheBody() throws {

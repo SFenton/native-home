@@ -192,6 +192,36 @@ final class ServerUIBedroomControlTests: DemoHouseTestCase {
         }
     }
 
+    func testEmptyAlarmDayUsesSubheadlineWithoutRestylingAvailabilityErrors() throws {
+        let store = EntityStore()
+        store.replaceAll(BedroomFixtures.states(.default), freshness: .live)
+        let caller = HostedCaller()
+        let renderer = try UKServerUIRenderer(publication: editorPublication(routed: true),
+            context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop(), canEditBedroom: true)
+        let window = HostedPage.show(renderer, size: HostedPage.inScene(CGSize(width: 390, height: 844)))
+        defer { window.isHidden = true }
+        let page = try ServerUIRendererFixture.root(renderer)
+        let list = try XCTUnwrap(page.nodes["alarm-list"]?.view as? UKServerUICollectionView)
+        let source = try XCTUnwrap(renderer.bindings.bedroomRegistry?.sources["authored-left"])
+        let id = source.session.descriptor.environment.scheduleEntityId
+        let empty = EntityState(entityId: id, state: "ok", attributes: ["left": .object([:])])
+        for (reading, text, style) in [
+            (empty, "No alarms", UIFont.TextStyle.subheadline),
+            (EntityState(entityId: id, state: "unavailable"), "Alarms are unavailable.", .body),
+            (empty, "No alarms", .subheadline),
+        ] {
+            store.apply([reading])
+            func label() -> UILabel? {
+                HostedPage.descendants(of: list).compactMap { $0 as? UILabel }.first { $0.text == text }
+            }
+            XCTAssertTrue(HostedPage.until { label() != nil })
+            let message = try XCTUnwrap(label())
+            XCTAssertTrue(message.adjustsFontForContentSizeCategory)
+            XCTAssertEqual(message.font.pointSize, UIFont.preferredFont(forTextStyle: style, compatibleWith: message.traitCollection).pointSize, accuracy: 0.1)
+        }
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
     private func assertAlarmCardGeometry(_ row: UKBedroomRow) {
         XCTAssertGreaterThanOrEqual(row.bounds.height, 44, "A native alarm card must not collapse in the manual column.")
         XCTAssertGreaterThanOrEqual(row.bounds.height + 0.5, row.gridHeight(forWidth: row.bounds.width))

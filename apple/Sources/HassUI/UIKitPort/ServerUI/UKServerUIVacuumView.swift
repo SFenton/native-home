@@ -194,18 +194,11 @@ final class UKServerUIVacuumView: UIView, UKGridWrapping {
                     isActive: false, isUnavailable: !ready, behavior: .perform(spec.id), actions: [TileActionItem(spec)], identifier: value.node.id))
             }
         case .consumable(let id):
-            bag.observe { [weak self] in
-                guard let self, let consumable = controller.vacuum.consumables.first(where: { $0.entityId == id }) else { return }
-                let state = controller.store.entity(id).state?.state
-                let visual = VacuumVisual.consumable(consumable, state: state)
-                let text = VacuumFormat.consumable(consumable, state: state,
-                    unit: controller.store.entity(id).state?.attributes["unit_of_measurement"]?.string)
-                let label = UILabel.uk(.body, ink: UKVacuumInfoTab.tint(visual.tone))
-                label.text = text
-                let row = UKRowView(.init(value.node.title, symbol: UKVacuumStyle.symbol(consumable.icon)), accessory: label, surface: .sheet)
-                row.isAccessibilityElement = true; row.accessibilityLabel = value.node.title; row.accessibilityValue = text
-                self.replace(row)
+            guard let consumable = controller.vacuum.consumables.first(where: { $0.entityId == id }) else {
+                install(UKInlineAlertView("The configured vacuum consumable is unavailable."))
+                return
             }
+            install(Self.consumableRow(consumable, title: value.node.title, store: controller.store, observing: bag))
         case .report(let destination):
             install(UKVacuumCleaningReport(controller: controller, title: value.node.title) { [weak source, weak page] contract in
                 source?.openReport(contract)
@@ -245,6 +238,38 @@ final class UKServerUIVacuumView: UIView, UKGridWrapping {
             self.ukRemeasureContainers(includingSelf: true)
         }
         if tracksMap { source.mounted(self, visible: window != nil) }
+    }
+
+    /// Retains one read-only Info row for the lifetime of its member binding.
+    static func consumableRow(_ consumable: VacuumConfig.Consumable, title: String, store: EntityStore,
+                              observing bag: UKObservationBag) -> UKRowView {
+        let label = UILabel.uk(.body, monospacedDigit: true, ink: UKDesignInk.secondary, alignment: .right)
+        let row = UKRowView(.init(title), accessory: label, surface: .sheet)
+        row.isAccessibilityElement = true
+        row.accessibilityLabel = title
+        row.accessibilityTraits = .staticText
+        row.isTextAccessible = false
+        label.isAccessibilityElement = false
+
+        let box = store.entity(consumable.entityId)
+        bag.observe(track: { _ = box.state }, apply: { [weak row, weak label] in
+            guard let row, let label else { return }
+            let entity = box.state
+            let unit = entity?.attributes["unit_of_measurement"]?.string
+            let visual = VacuumVisual.consumable(consumable, state: entity?.state, unit: unit)
+            let text = VacuumFormat.consumable(consumable, state: entity?.state, unit: unit)
+            let symbol = UKVacuumStyle.symbol(visual.icon), tint = UKVacuumInfoTab.tint(visual.tone)
+            if row.rowContent.symbol != symbol || row.rowContent.glyph != tint {
+                label.textColor = tint
+                row.update(.init(title, symbol: symbol, glyph: tint), accessory: label)
+            }
+            if label.text != text {
+                label.text = text
+                row.accessibilityValue = text
+                row.ukRemeasureContainers()
+            }
+        })
+        return row
     }
 
     private func replace(_ view: UIView) {

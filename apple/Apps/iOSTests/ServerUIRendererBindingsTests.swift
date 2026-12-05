@@ -115,6 +115,18 @@ final class ServerUIRendererBindingsTests: XCTestCase {
         store.apply([EntityState(entityId: "sensor.example_away", state: "unavailable")])
         guard case .unavailable = bindings.string(text.value) else { return XCTFail("Unavailable sensor must not report idle") }
     }
+    func testBlankProfileNameUsesAuthoredFallbackForTheVisibleAndSpokenHeading() {
+        let header = UKAccountHeaderView()
+        for (name, expected) in [("", "Account"), (" \n\t", "Account"), ("  Sample Name  ", "  Sample Name  ")] {
+            header.update(name: name, server: "Sample Server", fallbackName: "Account")
+            XCTAssertTrue(HostedPage.labels(in: header).contains(expected))
+            XCTAssertEqual(header.accessibilityLabel, "\(expected), Sample Server")
+            XCTAssertTrue(header.isAccessibilityElement)
+        }
+        header.update(name: nil, server: "", fallbackName: "Account")
+        XCTAssertEqual(header.accessibilityLabel, "Account")
+    }
+
     func testAccountHeaderRequiresPrivateProviderAndUpdatesInPlace() throws {
         func json(_ text: String) throws -> JSONValue {
             try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))

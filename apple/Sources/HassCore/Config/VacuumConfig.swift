@@ -22,7 +22,7 @@ public struct VacuumConfig: Sendable, Identifiable, Hashable, Codable {
 
     /// One consumable or dock-component sensor.
     public struct Consumable: Sendable, Hashable, Identifiable, Codable {
-        /// Minutes remaining, or an `ok`-style status.
+        /// A remaining duration (unitless values are minutes), or an `ok`-style status.
         public enum ValueKind: Sendable, Hashable, Codable { case duration, status }
         public var title: String
         public var entityId: String

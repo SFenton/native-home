@@ -30,6 +30,7 @@ final class UKServerUIFeedbackProvider: NSObject, UKServerUISettingsProvider,
         return model.hasUnsavedInput || model.isSending || model.hasRunningImports
     }
     var canDiscard: Bool { !model.isSending && !pickerOpen }
+    var draftGeneration: UInt64 { model.draftGeneration }
 
     init(id: String, model: FeedbackFormModel, platform: FeedbackPlatform,
          isCurrentSession: @escaping () -> Bool, diagnostics: @escaping @MainActor (UITraitCollection) async -> FeedbackDiagnostics) {
@@ -72,8 +73,7 @@ final class UKServerUIFeedbackProvider: NSObject, UKServerUISettingsProvider,
                 guard let self else { return }
                 switch self.model.phase {
                 case .editing: label?.text = self.model.attachmentMessage ?? self.model.blockingReason
-                case .sending(let step, let total):
-                    label?.text = step < total ? "Uploading media \(step) of \(total - 1)" : "Filing your \(self.model.draft.kind.noun)"
+                case .sending: label?.text = self.model.phase.progressText(for: self.model.draft.kind)
                 case .finished(let issue):
                     label?.text = AlertCopy.feedbackFiled(number: issue.number)
                 case .failed(let message): label?.text = message
@@ -99,8 +99,7 @@ final class UKServerUIFeedbackProvider: NSObject, UKServerUISettingsProvider,
             host.bag.observe { [weak self, weak button, weak page] in
                 guard let self, let button else { return }
                 if control.kind == .feedbackStop {
-                    if case .sending(let step, let total) = self.model.phase { button.isHidden = step >= total }
-                    else { button.isHidden = true }
+                    button.isHidden = !self.model.phase.canStopSending
                 } else {
                     button.isEnabled = self.isCurrentSession && self.model.canSubmit
                     button.isBusy = self.model.isSending

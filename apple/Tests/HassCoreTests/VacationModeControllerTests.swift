@@ -79,6 +79,8 @@ struct VacationModeControllerTests {
         let h = make(checklist: allDone)
         let vacation = h.controller
         #expect(vacation.cardOpensSheet)
+        #expect(!vacation.canConfirm)
+        #expect(!vacation.confirm())
         vacation.tapCard()
         #expect(vacation.isConfirming)
         #expect(vacation.cardSubtitle == "Pending")
@@ -86,7 +88,8 @@ struct VacationModeControllerTests {
         let picked = Vacation.DateRange(start: WallClock(date: "2026-11-01", time: "06:00"), end: WallClock(date: "2026-11-08", time: "22:00"))
         vacation.updatePendingRange(picked)
         #expect(vacation.dateRange == picked)
-        vacation.confirm()
+        #expect(vacation.canConfirm)
+        #expect(vacation.confirm())
         #expect(!vacation.isConfirming)
         #expect(vacation.modeOn)
         #expect(vacation.showsInlineDates)
@@ -94,6 +97,36 @@ struct VacationModeControllerTests {
         #expect(h.caller.calls.map(\.service) == ["set_datetime", "set_datetime", "turn_off", "turn_on"])
         #expect(h.caller.calls[0].data["date"] == "2026-11-01")
         #expect(h.caller.calls[1].data["time"] == "22:00:00")
+    }
+
+    @Test func confirmationGenerationTracksLifetimesNotDateValues() async {
+        let h = make(checklist: allDone)
+        let vacation = h.controller
+        let initial = vacation.draftGeneration
+        vacation.tapCard()
+        let confirming = vacation.draftGeneration
+        #expect(confirming != initial)
+        #expect(vacation.canConfirm)
+
+        let picked = Vacation.DateRange(start: WallClock(date: "2026-11-01", time: "06:00"),
+                                        end: WallClock(date: "2026-11-08", time: "22:00"))
+        vacation.updatePendingRange(picked)
+        #expect(vacation.draftGeneration == confirming)
+        vacation.updatePendingRange(.init(start: picked.end, end: picked.start))
+        #expect(!vacation.canConfirm)
+        #expect(!vacation.confirm())
+        await vacation.drain()
+        #expect(h.caller.calls.isEmpty)
+        #expect(vacation.draftGeneration == confirming)
+
+        vacation.cancelConfirmation()
+        let cancelled = vacation.draftGeneration
+        #expect(cancelled != confirming)
+        vacation.cancelConfirmation()
+        #expect(vacation.draftGeneration == cancelled)
+        vacation.tapCard()
+        #expect(vacation.draftGeneration != cancelled)
+        #expect(vacation.dateRange != picked)
     }
 
     @Test func tappingWhileConfirmingCancels() {
@@ -167,6 +200,643 @@ struct VacationModeControllerTests {
         vacation.cancelDisable()
         vacation.confirmDisable()
         #expect(!vacation.modeOn)
+        await vacation.drain()
+        #expect(h.caller.calls.count == 7)
+        #expect(h.caller.calls.allSatisfy { $0.service == "turn_off" })
+    }
+
+    @Test func staleCancelAndConfirmDoNotAffectReopenedDisablePrompt() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        vacation.tapCard()
+        let old = try #require(vacation.disableConfirmation)
+        #expect(vacation.cancelDisable(old))
+
+        vacation.tapCard()
+        let current = try #require(vacation.disableConfirmation)
+        #expect(current != old)
+        #expect(!vacation.cancelDisable(old))
+        #expect(vacation.isConfirmingDisable)
+        #expect(!vacation.confirmDisable(old))
+        #expect(vacation.isConfirmingDisable)
+        #expect(vacation.modeOn)
+        await vacation.drain()
+        #expect(h.caller.calls.isEmpty)
+    }
+
+    @Test func alertOwnershipRejectsDuplicateAndStaleReleases() throws {
+        var ownership = ScopedPresentationOwnership()
+        let firstReceipt = ownership.begin()
+        let first = try #require(firstReceipt)
+        let duplicate = ownership.begin()
+        #expect(ownership.isActive)
+        #expect(duplicate == nil)
+        let releasedFirst = ownership.finish(first)
+        #expect(releasedFirst)
+
+        let secondReceipt = ownership.begin()
+        let second = try #require(secondReceipt)
+        let rejectedOld = ownership.finish(first)
+        #expect(!rejectedOld)
+        #expect(ownership.isActive)
+        let releasedSecond = ownership.finish(second)
+        #expect(releasedSecond)
+        let repeatedSecond = ownership.finish(second)
+        #expect(!repeatedSecond)
+        #expect(!ownership.isActive)
+    }
+
+    @Test func changedPlanRejectsThePresentedDisablePromptWithoutACommand() async throws {
+        let h = make(mode: "on", checklist: allDone,
+                     away: awayEntity("active", awayAttributes(mode: "vacation", revision: 3,
+                                                                 startsAt: "2026-10-20T09:00:00Z")))
+        let vacation = h.controller
+        vacation.tapCard()
+        let oldPlan = try #require(vacation.disableConfirmation)
+        h.store.apply([awayEntity("active", awayAttributes(mode: "vacation", revision: 4,
+                                                           startsAt: "2026-11-01T09:00:00Z"))])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.household.snapshot.revision == 4)
+
+        #expect(!vacation.confirmDisable(oldPlan))
+        #expect(vacation.modeOn)
+        #expect(!vacation.isConfirmingDisable)
+        await vacation.drain()
+        #expect(h.caller.calls.isEmpty)
+    }
+
+    @Test func alertOwnershipRejectsAnotherScopesFirstReceipt() throws {
+        var first = ScopedPresentationOwnership(), second = ScopedPresentationOwnership()
+        let firstPrompt = first.begin(), secondPrompt = second.begin()
+        let a = try #require(firstPrompt), b = try #require(secondPrompt)
+        let releasedPeer = second.finish(a)
+        #expect(!releasedPeer)
+        #expect(second.isActive)
+        let releasedOwn = second.finish(b)
+        #expect(releasedOwn)
+        #expect(first.isActive)
+    }
+
+    @Test func changedPlanRejectsThePresentedCancelWithoutClearingAReplacementPrompt() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        vacation.tapCard()
+        let oldPlan = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.endEntityId, state: "2026-11-08 18:00:00")])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(!vacation.cancelDisable(oldPlan))
+        #expect(!vacation.isConfirmingDisable)
+        vacation.tapCard()
+        let replacement = try #require(vacation.disableConfirmation)
+        #expect(replacement != oldPlan)
+        #expect(!vacation.cancelDisable(oldPlan))
+        #expect(vacation.isConfirmingDisable)
+        await vacation.drain()
+        #expect(h.caller.calls.isEmpty)
+    }
+
+    @Test func currentDisablePromptConfirmsOnceAndRepeatedAnswersAreInert() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        vacation.tapCard()
+        let current = try #require(vacation.disableConfirmation)
+
+        #expect(vacation.confirmDisable(current))
+        #expect(!vacation.confirmDisable(current))
+        #expect(!vacation.cancelDisable(current))
+        await vacation.drain()
+        #expect(h.caller.calls.count == 7)
+        #expect(h.caller.calls.allSatisfy { $0.service == "turn_off" })
+    }
+
+    @Test func inlineRangeReplacementRejectsOldDisablePromptWithoutTurningOff() async throws {
+        let h = make(mode: "on", checklist: allDone,
+                     away: awayEntity("active", awayAttributes(mode: "vacation", revision: 3,
+                                                                 startsAt: "2026-10-20T09:00:00Z")))
+        let vacation = h.controller
+        vacation.tapCard()
+        let old = try #require(vacation.disableConfirmation)
+        var replacement = vacation.dateRange
+        replacement.end = WallClock(date: "2026-11-03", time: "20:30")
+
+        vacation.updateSavedRange(replacement, changedEnd: true)
+        #expect(vacation.dateRange == replacement)
+        #expect(vacation.savedRange != replacement)
+        #expect(vacation.household.snapshot.revision == 3)
+        #expect(!vacation.confirmDisable(old))
+        #expect(!vacation.isConfirmingDisable)
+        #expect(vacation.modeOn)
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"])
+        let dateWrite = try #require(h.caller.calls.first)
+        #expect(dateWrite.data["entity_id"] == Vacation.endEntityId)
+    }
+
+    @Test func replacementPromptSurvivesItsSamePlanEchoAndDisablesOnce() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        vacation.tapCard()
+        let old = try #require(vacation.disableConfirmation)
+        var replacementRange = vacation.dateRange
+        replacementRange.end = WallClock(date: "2026-11-03", time: "20:30")
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        #expect(!vacation.confirmDisable(old))
+        await vacation.drain()
+
+        vacation.tapCard()
+        let replacement = try #require(vacation.disableConfirmation)
+        #expect(replacement != old)
+        h.store.apply([EntityState(entityId: Vacation.endEntityId,
+                                   state: replacementRange.end.date + " " + replacementRange.end.timeWithSeconds)])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.confirmedRange == nil)
+        #expect(vacation.dateRange == replacementRange)
+
+        #expect(vacation.confirmDisable(replacement))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"] + Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test func replacementPromptRejectsAConflictingHelperChangeWithoutDisabling() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.end = WallClock(date: "2026-11-03", time: "20:30")
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let replacement = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.endEntityId, state: "2026-11-04 20:30:00")])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(vacation.dateRange == replacementRange)
+        #expect(!vacation.confirmDisable(replacement))
+        #expect(vacation.modeOn)
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"])
+    }
+
+    @Test func replacementPromptRejectsConflictOnTheUneditedHelper() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.end = WallClock(date: "2026-11-03", time: "20:30")
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let replacement = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: "2026-10-21 10:15:00")])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(!vacation.confirmDisable(replacement))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"])
+    }
+
+    @Test func replacementPromptRejectsHelperWithdrawal() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.end = WallClock(date: "2026-11-03", time: "20:30")
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let replacement = try #require(vacation.disableConfirmation)
+        h.store.apply([], removing: [Vacation.endEntityId], freshness: .live)
+        await Task.yield()
+        await Task.yield()
+
+        #expect(!vacation.confirmDisable(replacement))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"])
+    }
+
+    @Test func anObservedConflictStillRejectsAfterTheExpectedEchoArrives() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.end = WallClock(date: "2026-11-03", time: "20:30")
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let replacement = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.endEntityId, state: "2026-11-04 20:30:00")])
+        await Task.yield()
+        await Task.yield()
+        h.store.apply([EntityState(entityId: Vacation.endEntityId, state: "2026-11-03 20:30:00")])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(!vacation.confirmDisable(replacement))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"])
+    }
+
+    @Test func replacementPromptAcceptsAPartialExpectedEcho() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.start = WallClock(date: "2026-10-21", time: "10:15")
+        vacation.updateSavedRange(replacementRange, changedEnd: false)
+        replacementRange.end = WallClock(date: "2026-11-03", time: "20:30")
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let replacement = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: "2026-10-21 10:15:00")])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(vacation.confirmDisable(replacement))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime", "set_datetime"]
+            + Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test(arguments: [
+        "2026-10-20 09:00",
+        "2026-10-20T09:00",
+        "2026-10-20 09:00:00",
+        "2026-10-20T09:00:59",
+    ])
+    func replacementPromptAcceptsLegitimatePresentedVariants(_ current: String) async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.start = WallClock(date: "2026-10-21", time: "10:15")
+        vacation.updateSavedRange(replacementRange, changedEnd: false)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let confirmation = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: current)])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(vacation.confirmDisable(confirmation))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"]
+            + Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test(arguments: [
+        "2026-10-21 10:15",
+        "2026-10-21T10:15",
+        "2026-10-21 10:15:00",
+        "2026-10-21T10:15:59",
+    ])
+    func replacementPromptAcceptsLegitimateExpectedEchoVariants(_ current: String) async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.start = WallClock(date: "2026-10-21", time: "10:15")
+        vacation.updateSavedRange(replacementRange, changedEnd: false)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let confirmation = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: current)])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(vacation.confirmDisable(confirmation))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"]
+            + Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test(arguments: [false, true])
+    func malformedDisplayEchoKeepsFeedbackWithoutAuthorizingDisable(_ withdraw: Bool) async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        let replacementRange = Vacation.DateRange(
+            start: WallClock(date: "2026-10-11", time: "16:30"),
+            end: vacation.savedRange.end
+        )
+        vacation.updateSavedRange(replacementRange, changedEnd: false)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let confirmation = try #require(vacation.disableConfirmation)
+        if withdraw {
+            h.store.apply([], removing: [Vacation.startEntityId], freshness: .live)
+        } else {
+            h.store.apply([EntityState(entityId: Vacation.startEntityId,
+                                       state: "2026-10-11 16:30garbage")])
+        }
+        await Task.yield()
+        await Task.yield()
+
+        #expect(vacation.savedRange == replacementRange)
+        #expect(vacation.confirmedRange == replacementRange)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: "2026-10-20 09:00:00")])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(vacation.confirmedRange == replacementRange)
+        #expect(!vacation.confirmDisable(confirmation))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"])
+
+        h.store.apply([EntityState(entityId: Vacation.endEntityId, state: "2026-10-27T18:00:59")])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.confirmedRange == replacementRange)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: "2026-10-11T16:30:00")])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(vacation.confirmedRange == nil)
+        #expect(vacation.dateRange == replacementRange)
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"])
+    }
+
+    @Test(arguments: [
+        (true, "2026-10-21 10:15", "2026-11-03T20:30:59"),
+        (false, "2026-10-21T10:15:00", "2026-11-03 20:30"),
+    ])
+    func validEditedHelperEchoesClearFeedbackInEitherOrder(
+        _ startFirst: Bool, _ start: String, _ end: String
+    ) async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        let replacementRange = Vacation.DateRange(
+            start: WallClock(date: "2026-10-21", time: "10:15"),
+            end: WallClock(date: "2026-11-03", time: "20:30")
+        )
+        vacation.updateSavedRange(
+            .init(start: replacementRange.start, end: vacation.savedRange.end),
+            changedEnd: false
+        )
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        await vacation.drain()
+
+        let first = EntityState(
+            entityId: startFirst ? Vacation.startEntityId : Vacation.endEntityId,
+            state: startFirst ? start : end
+        )
+        let second = EntityState(
+            entityId: startFirst ? Vacation.endEntityId : Vacation.startEntityId,
+            state: startFirst ? end : start
+        )
+        h.store.apply([first])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.confirmedRange == replacementRange)
+
+        h.store.apply([second])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.confirmedRange == nil)
+        #expect(vacation.dateRange == replacementRange)
+        #expect(h.caller.calls.map(\.service) == ["set_datetime", "set_datetime"])
+    }
+
+    @Test(arguments: [
+        "2026-10-20 09:00invalid",
+        "2026-10-21 10:15invalid",
+        "2026-10-21 10:15:60",
+        "2026-10-21T10:15:00.000",
+        "2026-10-21T10:15:00+00:00",
+    ])
+    func replacementPromptRejectsMalformedOrOutOfContractHelperChanges(_ current: String) async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.start = WallClock(date: "2026-10-21", time: "10:15")
+        vacation.updateSavedRange(replacementRange, changedEnd: false)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let confirmation = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: current)])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(!vacation.confirmDisable(confirmation))
+        #expect(vacation.modeOn)
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"])
+    }
+
+    @Test(arguments: [
+        ("2026-00-20 09:00:00", "2026-00-20T09:00:59"),
+        ("2026-13-20 09:00:00", "2026-13-20T09:00:59"),
+        ("2026-02-29 09:00:00", "2026-02-29T09:00:59"),
+        ("0000-01-01 09:00:00", "0000-01-01T09:00:59"),
+    ])
+    func replacementPromptRejectsMalformedCalendarRepresentationChanges(_ presented: String,
+                                                                         _ current: String) async throws {
+        let h = make(mode: "on", checklist: allDone, start: presented)
+        let vacation = h.controller
+        let replacementRange = Vacation.DateRange(
+            start: WallClock(date: "2026-10-21", time: "10:15"),
+            end: WallClock(date: "2026-10-27", time: "18:00")
+        )
+        vacation.updateSavedRange(replacementRange, changedEnd: false)
+        await vacation.drain()
+        let callCountBeforeConfirmation = h.caller.calls.count
+
+        vacation.tapCard()
+        let confirmation = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: current)])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(!vacation.confirmDisable(confirmation))
+        #expect(vacation.modeOn)
+        await vacation.drain()
+        #expect(h.caller.calls.count == callCountBeforeConfirmation)
+    }
+
+    @Test(arguments: [
+        ("2024-02-29 09:00:00", "2024-02-29T09:00:59", "2024-03-01 18:00:00"),
+        ("0001-01-01 09:00:00", "0001-01-01T09:00:59", "0001-01-02 18:00:00"),
+        ("9999-12-31 09:00:00", "9999-12-31T09:00:59", "9999-12-31 18:00:00"),
+    ])
+    func replacementPromptAcceptsGregorianCalendarRepresentationChanges(
+        _ presented: String, _ current: String, _ end: String
+    ) async throws {
+        let h = make(mode: "on", checklist: allDone, start: presented, end: end)
+        let vacation = h.controller
+        vacation.tapCard()
+        let confirmation = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: current)])
+        await Task.yield()
+        await Task.yield()
+
+        #expect(vacation.confirmDisable(confirmation))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test func replacementPromptRetainsByteIdenticalMalformedStillPresentBehavior() async throws {
+        let h = make(mode: "on", checklist: allDone, start: "2026-13-20 09:00:00")
+        let vacation = h.controller
+        let replacementRange = Vacation.DateRange(
+            start: WallClock(date: "2026-10-21", time: "10:15"),
+            end: WallClock(date: "2026-10-27", time: "18:00")
+        )
+        vacation.updateSavedRange(replacementRange, changedEnd: false)
+        await vacation.drain()
+        let servicesBeforeConfirmation = h.caller.calls.map(\.service)
+
+        vacation.tapCard()
+        let confirmation = try #require(vacation.disableConfirmation)
+
+        #expect(vacation.confirmDisable(confirmation))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == servicesBeforeConfirmation
+            + Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test func replacementPromptRejectsAnObservedExpectedEchoThatRollsBack() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        let presentedRange = vacation.savedRange
+        var replacementRange = presentedRange
+        replacementRange.start = WallClock(date: "2026-10-21", time: "10:15")
+        vacation.updateSavedRange(replacementRange, changedEnd: false)
+        replacementRange.end = WallClock(date: "2026-11-03", time: "20:30")
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        await vacation.drain()
+
+        vacation.tapCard()
+        let replacement = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: "2026-10-21T10:15")])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.isConfirmingDisable)
+        #expect(vacation.savedRange.start == replacementRange.start)
+        #expect(vacation.dateRange == replacementRange)
+
+        h.store.apply([EntityState(entityId: Vacation.startEntityId,
+                                   state: presentedRange.start.date + " " + presentedRange.start.timeWithSeconds)])
+        await Task.yield()
+        await Task.yield()
+        h.store.apply([EntityState(entityId: Vacation.endEntityId, state: "2026-11-03 20:30")])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.savedRange.start == presentedRange.start)
+        #expect(vacation.savedRange.end == replacementRange.end)
+        #expect(vacation.dateRange == replacementRange)
+
+        #expect(!vacation.confirmDisable(replacement))
+        #expect(vacation.modeOn)
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime", "set_datetime"])
+
+        vacation.tapCard()
+        let fresh = try #require(vacation.disableConfirmation)
+        #expect(fresh != replacement)
+        #expect(vacation.confirmDisable(fresh))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime", "set_datetime"]
+            + Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test func cancellingAfterAnEchoDoesNotCarryHelperHistoryToAQueuedPrompt() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.start = WallClock(date: "2026-10-21", time: "10:15")
+        vacation.updateSavedRange(replacementRange, changedEnd: false)
+        replacementRange.end = WallClock(date: "2026-11-03", time: "20:30")
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        #expect(vacation.pendingBatches == 2)
+
+        vacation.tapCard()
+        let cancelled = try #require(vacation.disableConfirmation)
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: "2026-10-21 10:15:00")])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.cancelDisable(cancelled))
+        await vacation.drain()
+
+        h.store.apply([EntityState(entityId: Vacation.startEntityId, state: "2026-10-20 09:00:00")])
+        await Task.yield()
+        await Task.yield()
+        vacation.tapCard()
+        let fresh = try #require(vacation.disableConfirmation)
+        #expect(fresh != cancelled)
+        #expect(vacation.confirmDisable(fresh))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime", "set_datetime"]
+            + Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test func directDisableStillUsesCurrentReadinessAfterAHelperConflict() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        var replacementRange = vacation.dateRange
+        replacementRange.end = WallClock(date: "2026-11-03", time: "20:30")
+        vacation.updateSavedRange(replacementRange, changedEnd: true)
+        await vacation.drain()
+        vacation.tapCard()
+        h.store.apply([EntityState(entityId: Vacation.endEntityId, state: "2026-11-04 20:30:00")])
+        await Task.yield()
+        await Task.yield()
+
+        vacation.confirmDisable()
+        await vacation.drain()
+        #expect(!vacation.modeOn)
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"]
+            + Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test func identicalInlineRangeKeepsThePresentedDisablePromptCurrent() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        vacation.tapCard()
+        let current = try #require(vacation.disableConfirmation)
+
+        vacation.updateSavedRange(vacation.dateRange, changedEnd: true)
+        #expect(vacation.confirmDisable(current))
+        await vacation.drain()
+        #expect(h.caller.calls.map(\.service) == ["set_datetime"] + Array(repeating: "turn_off", count: 7))
+    }
+
+    @Test func unrelatedChecklistChangeKeepsThePresentedDisablePromptCurrent() async throws {
+        let h = make(mode: "on", checklist: allDone)
+        let vacation = h.controller
+        vacation.tapCard()
+        let current = try #require(vacation.disableConfirmation)
+
+        vacation.toggle(Vacation.checklist[0])
+        #expect(vacation.confirmDisable(current))
+        await vacation.drain()
+        #expect(h.caller.calls.count == 8)
+        #expect(h.caller.calls.allSatisfy { $0.service == "turn_off" })
+    }
+
+    @Test func householdPendingStateRejectsDisablePromptWithoutVacationCommand() async throws {
+        let h = make(mode: "on", checklist: allDone,
+                     away: awayEntity("active", awayAttributes(mode: "vacation", revision: 3)))
+        let vacation = h.controller
+        vacation.tapCard()
+        let current = try #require(vacation.disableConfirmation)
+        h.responder.delay = .seconds(1)
+        let householdCommand = Task { await vacation.household.endNow() }
+        for _ in 0..<100 where !vacation.household.pending { await Task.yield() }
+        #expect(vacation.household.pending)
+
+        #expect(!vacation.confirmDisable(current))
+        #expect(!vacation.isConfirmingDisable)
+        #expect(vacation.modeOn)
+        await householdCommand.value
+        await vacation.drain()
+        #expect(h.caller.calls.isEmpty)
     }
 
     @Test func cardHintSaysWhatATapDoes() {
@@ -296,12 +966,14 @@ struct VacationModeControllerTests {
         let h = make(checklist: allDone)
         h.controller.tapCard()
         h.store.apply([EntityState(entityId: Vacation.checklist[0].entityId, state: "off")])
-        h.controller.confirm()
+        #expect(!h.controller.canConfirm)
+        #expect(!h.controller.confirm())
         await h.controller.drain()
         #expect(h.caller.calls.isEmpty)
         #expect(h.controller.isConfirming)
 
         h.store.apply([EntityState(entityId: Vacation.checklist[0].entityId, state: "on")])
+        let draft = h.controller.draftGeneration
         h.caller.failNext = true
         h.controller.confirm()
         #expect(h.controller.pendingBatches == 1)
@@ -310,6 +982,39 @@ struct VacationModeControllerTests {
         #expect(h.caller.calls.count == 1)
         #expect(h.caller.calls[0].service == "set_datetime")
         #expect(h.controller.pendingBatches == 0)
+        h.controller.updateSavedRange(h.controller.dateRange, changedEnd: true)
+        await h.controller.drain()
+        #expect(!h.controller.commandFailed)
+        #expect(h.controller.lastSuccessfulConfirmation != draft)
+    }
+
+    @Test func liveModeAndDraftEditsReuseAdmissionWithoutQueueingOnRefusal() async {
+        let h = make(checklist: allDone)
+        let vacation = h.controller
+        vacation.tapCard()
+        #expect(vacation.canConfirm)
+
+        h.store.apply([EntityState(entityId: Vacation.modeEntityId, state: "on")])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.cardEnabled)
+        #expect(!vacation.canConfirm)
+        #expect(!vacation.confirm())
+        #expect(vacation.isConfirming)
+        #expect(h.caller.calls.isEmpty)
+
+        let edited = Vacation.DateRange(start: WallClock(date: "2026-11-02", time: "07:00"),
+                                        end: WallClock(date: "2026-11-09", time: "19:00"))
+        vacation.updatePendingRange(edited)
+        #expect(vacation.dateRange == edited)
+        #expect(!vacation.confirm())
+        #expect(h.caller.calls.isEmpty)
+
+        h.store.apply([EntityState(entityId: Vacation.modeEntityId, state: "off")])
+        await Task.yield()
+        await Task.yield()
+        #expect(vacation.canConfirm)
+        #expect(h.caller.calls.isEmpty)
     }
 
     @Test func malformedDraftCannotBeConfirmedOrWrittenInline() async {
@@ -319,7 +1024,8 @@ struct VacationModeControllerTests {
                                            end: WallClock(date: "2026-10-30", time: "10:00"))
         h.controller.updatePendingRange(malformed)
         #expect(h.controller.invalidDateRange)
-        h.controller.confirm()
+        #expect(!h.controller.canConfirm)
+        #expect(!h.controller.confirm())
         h.controller.updateSavedRange(malformed, changedEnd: false)
         await h.controller.drain()
         #expect(h.caller.calls.isEmpty)

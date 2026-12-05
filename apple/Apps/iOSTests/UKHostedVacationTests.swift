@@ -76,6 +76,30 @@ final class UKHostedVacationTests: DemoHouseTestCase {
         XCTAssertTrue(s.house.lastCall.contains("turn_on") || s.house.lastCall.contains("set_datetime"), "confirming turns it on: \(s.house.lastCall)")
     }
 
+    func testOpenConfirmationTracksLiveEligibilityWithoutMisleadingTheHint() async throws {
+        let (s, page) = await vacationModePage(.ready)
+        defer { s.window.isHidden = true }
+        FeatureHost.press(VacationModeTile.identifier, in: page.view)
+        await FeatureHost.settleAsync(0.8)
+        let sheet = try XCTUnwrap(page.shownSheet)
+        let button = try XCTUnwrap(FeatureHost.view("vacation.confirm.action", in: sheet.view) as? UIControl)
+        XCTAssertTrue(button.isEnabled)
+        XCTAssertEqual(button.accessibilityHint ?? "", "")
+
+        let before = s.house.lastCall
+        s.house.store.apply([EntityState(entityId: Vacation.modeEntityId, state: "on")])
+        let refused = await HostedPage.settle { !button.isEnabled }
+        XCTAssertTrue(refused)
+        XCTAssertEqual(button.accessibilityHint ?? "", "")
+        button.sendActions(for: .touchUpInside)
+        await FeatureHost.settleAsync()
+        XCTAssertEqual(s.house.lastCall, before)
+
+        s.house.store.apply([EntityState(entityId: Vacation.modeEntityId, state: "off")])
+        let eligible = await HostedPage.settle { button.isEnabled }
+        XCTAssertTrue(eligible)
+    }
+
     func testCancellingTheDatesSheetLeavesVacationModeOff() async throws {
         let (s, page) = await vacationModePage(.ready)
         defer { s.window.isHidden = true }

@@ -127,6 +127,42 @@ final class ServerUIShellRendererTests: XCTestCase {
         XCTAssertEqual(leaving, [detail, leaf], "Ancestor admission includes every page being removed")
     }
 
+    func testSupportingSectionHeaderIsOneHeadingAndReuseRestoresTrailingDetail() throws {
+        let section = UKServerUISection()
+        let editor = UITextView()
+        editor.accessibilityHint = "Edit this sample"
+        let guidance = "Read this separate line before editing."
+        var value = ServerUICompositionDocument.Section(node: .init(id: "sample", title: "Entry", span: 1),
+            header: "Entry", headerDetail: guidance, footer: "", style: .plain, density: .thin,
+            hasGlyphs: false, spacing: .points(8), children: [])
+        section.apply(value, children: [editor], surface: .sheet)
+        let column = try XCTUnwrap(section.subviews.compactMap { $0 as? UKColumnView }.first)
+        let header = try XCTUnwrap(column.views.first as? UKPageSectionHeaderView)
+        let labels = header.subviews.compactMap { $0 as? UILabel }
+        let title = try XCTUnwrap(labels.first { $0.text == "Entry" })
+        let detail = try XCTUnwrap(labels.first { $0.text == guidance })
+        XCTAssertTrue(header.isAccessibilityElement && header.accessibilityTraits.contains(.header))
+        XCTAssertEqual(header.accessibilityLabel, "Entry, \(guidance)")
+        XCTAssertFalse(title.isAccessibilityElement || detail.isAccessibilityElement)
+        XCTAssertTrue(editor.isDescendant(of: section) && !editor.isDescendant(of: header))
+        XCTAssertEqual(editor.accessibilityHint, "Edit this sample")
+        for width: CGFloat in [350, 390, 744] {
+            header.frame = CGRect(x: 0, y: 0, width: width, height: header.gridHeight(forWidth: width))
+            header.layoutIfNeeded()
+            XCTAssertEqual(detail.frame.minY, title.frame.maxY + 2, accuracy: 0.01)
+            XCTAssertEqual(detail.frame.width, width)
+        }
+
+        value.headerDetail = nil
+        section.apply(value, children: [editor], surface: .sheet, state: .init(detail: "1 of 3"))
+        XCTAssertNil(header.accessibilityLabel)
+        XCTAssertFalse(header.isAccessibilityElement)
+        XCTAssertTrue(title.isAccessibilityElement && title.accessibilityTraits.contains(.header))
+        XCTAssertTrue(detail.isAccessibilityElement)
+        XCTAssertEqual(detail.text, "1 of 3")
+        XCTAssertEqual(editor.accessibilityHint, "Edit this sample")
+    }
+
     func testScopedGuestPanelsDoNotRequireOrMountPersonalProvidersAndKeepLiveFormFocus() async throws {
         for width in [390.0, 744.0, 1024.0] {
             let state = ShellPresentationState()

@@ -394,6 +394,8 @@ final class UKServerUIRoomDeviceAtom: UIView, UKGridWrapping {
             var model = UKGlassTileModel(title: d.node.title, subtitle: value, symbol: d.icon.drawn, family: family(d.family),
                                         isActive: on, isUnavailable: !available || loading, isError: failed,
                                         kind: reading ? .state : .toggle, identifier: d.node.id, announcesFailure: false)
+            // Only a resolved non-switch detail supplies text. Speak its authored offline subtitle.
+            if text != nil, !available, !loading, !failed { model.spokenValue = value }
             if !reading { model.behavior = .perform("device"); model.actions = [spec].items }
             model.reapplyGeneration = context.store.reapplyGeneration
             tile.configure(model, environment: UKTileEnvironment(context: context), animated: window != nil,

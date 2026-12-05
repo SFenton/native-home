@@ -54,6 +54,32 @@ struct ChipTintTests {
         #expect(ChipTint(family: .neutral) == nil)
     }
 
+    @Test func powerKeepsItsTileYellowAndUsesADistinctChipTint() throws {
+        let tile = TileFaceStyle.resolve(
+            family: .power, isActive: true, isError: false, isUnavailable: false
+        )
+        #expect(tile == .filled(.power))
+        #expect(tile.hasDarkInk)
+        #expect(ColorFamily.power.spec.fill == 0xFFD60A)
+        #expect(ColorFamily.power.spec.glyph == 0xFFD60A)
+        #expect(ColorFamily.power.spec.darkInk)
+        #expect(ColorFamily.power.fillToken == HassRGB(rgb: 0xFFD60A))
+        #expect(TileFaceInk.primaryToken(style: tile, appearance: .dark) == HassRGB(rgb: 0x1C1C1E))
+        #expect(
+            TileFaceInk.glyphToken(
+                style: tile, appearance: .dark, finish: .solid, isEnabled: true,
+                family: .power, tintGlyph: .white
+            ) == HassRGB(rgb: 0x1C1C1E)
+        )
+
+        let chip = try #require(ChipTint(family: .power))
+        #expect(chip.fill == 0x766307)
+        #expect(chip.fill != ColorFamily.power.spec.fill)
+        #expect(chip.glyph == ColorFamily.power.spec.glyph)
+        #expect(chip == ChipTint.fromWeb(0xFFD60A))
+        assertReads(chip, "power")
+    }
+
     @Test(arguments: temperatureColours)
     func everyTemperatureColourReadsOnItsChip(_ colour: UInt32) {
         assertReads(ChipTint.fromWeb(colour, preferredGlyph: 0xFFCC00), "temperature \(String(colour, radix: 16))")

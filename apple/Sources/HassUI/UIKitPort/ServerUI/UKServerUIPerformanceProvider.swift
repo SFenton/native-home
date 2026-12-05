@@ -35,39 +35,9 @@ final class UKServerUIPerformanceProvider: UKServerUISettingsProvider {
     }
 
     func refresh() throws {
-        let report = PerformanceReport.current()
-        func row(_ id: String, _ title: String, _ value: String, _ subtitle: String? = nil) -> ServerUIRowItem {
-            .init(id: id, title: title, subtitle: subtitle, value: value)
+        for (key, rows) in PerformanceReport.current().collectionRows {
+            try collections[key]?.apply(rows, phase: .ready)
         }
-        func stats(_ id: String, _ title: String, _ stat: TelemetryStats) -> ServerUIRowItem {
-            row(id, title, "\(PerformanceScreen.number(stat.p50)) ms",
-                "median, p95 \(PerformanceScreen.number(stat.p95)) ms, max \(PerformanceScreen.number(stat.max)) ms, \(stat.count) samples")
-        }
-        var scrolling = report.scroll.map { row("page." + $0.page, $0.page, "\(PerformanceScreen.number($0.stats.hitchRatio, fraction: 1)) ms/s",
-                                                  "\($0.stats.hitches) hitches in \($0.stats.frames) frames") }
-        if let ratio = report.metricKitHitchRatio { scrolling.append(row("metrickit", "MetricKit (last day)", "\(PerformanceScreen.number(ratio, fraction: 1)) ms/s")) }
-        try collections["scrolling"]?.apply(scrolling, phase: .ready)
-        try collections["loading"]?.apply(report.pages.map { stats("page." + $0.name, $0.name, $0.stats) }
-            + [row("instant", "Shown instantly", "\(report.counter("gate.instant"))")], phase: .ready)
-        try collections["navigation"]?.apply(report.navigation.map {
-            row($0.surface.rawValue, $0.surface.title, PerformanceScreen.navigationValue($0), PerformanceScreen.navigationDetail($0))
-        }, phase: .ready)
-        var live = [row("deliveries", "Deliveries", "\(report.counter("entity.deliveries"))", "\(report.counter("entity.changed")) entity changes")]
-        if let stat = report.stats["EntityUpdate"] { live.append(stats("apply", "Apply time", stat)) }
-        try collections["live"]?.apply(live, phase: .ready)
-        var actions = [row("rollbacks", "Rolled back", "\(report.counter("optimistic.rollbacks"))")]
-        if let stat = report.stats["ServiceCall"] { actions.append(stats("call", "Service call", stat)) }
-        if let stat = report.stats["OptimisticConfirm"] { actions.append(stats("confirm", "Confirmed by Home Assistant", stat)) }
-        try collections["actions"]?.apply(actions, phase: .ready)
-        var images = [
-            row("hits", "Cache hits", "\(report.counter("image.memoryHits") + report.counter("image.diskHits"))",
-                "\(report.counter("image.memoryHits")) memory, \(report.counter("image.diskHits")) disk"),
-            row("downloads", "Downloads", "\(report.counter("image.fetches") + report.counter("image.changed"))",
-                "\(report.counter("image.notModified")) unchanged (304), \(report.counter("image.failures")) failed"),
-            row("disk", "On disk", ByteCountFormatter.string(fromByteCount: Int64(report.diskBytes), countStyle: .file), "\(report.diskFiles) images"),
-        ]
-        if let stat = report.stats["ImageDecode"] { images.append(stats("decode", "Decode", stat)) }
-        try collections["images"]?.apply(images, phase: .ready)
     }
 
     func make(_ control: ServerUISettingsControl, host: UKServerUISettingsAtom, page: UKServerUIPage) throws -> UIView {

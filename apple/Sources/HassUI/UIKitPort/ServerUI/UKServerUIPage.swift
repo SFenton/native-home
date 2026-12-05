@@ -1040,6 +1040,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             case .repeatNode(let value):
                 if let view = entry.view as? UKRepeatView, let template = value.template {
                     let (plan, records, awaitsFirstRows) = renderer.repeatContent(value)
+                    let recordIdentity = renderer.repeatRecordIdentity(value)
                     var hosts: [UKServerUICellHost] = []
                     var scopes: [UKServerUICellScope] = []
                     let count: Int
@@ -1057,7 +1058,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         scope.listRecords = { [weak renderer] in renderer?.repeatContent(value).values ?? [] }
                         cellScopes[scopeKey] = scope
                         retainedScopes[scopeKey] = scope
-                        scope.set(isPlaceholder ? nil : records[safe: index])
+                        scope.set(isPlaceholder ? nil : records[safe: index], identity: recordIdentity)
                         let (outerCell, outerKey) = (currentCell, cellKey)
                         (currentCell, cellKey) = (scope, key)
                         let content = node(isPlaceholder ? (value.placeholder ?? template) : template)
@@ -1166,7 +1167,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     }
                 }
             case .boundControl(let control):
-                bindBoundControl(control, entry: entry, renderer: renderer)
+                bindBoundControl(control, entry: entry, nodeKey: id, renderer: renderer)
             case .button(let button):
                 if let wrapper = entry.view as? UKServerUIPrimaryButton {
                     entry.bag.observe { [weak self, weak wrapper, weak renderer] in
@@ -1278,9 +1279,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                 alarmSpec = projection.spec
                                 // The renderer owns the immutable ticket before showing the provider's question.
                                 model.actions = [projection.spec.with(confirmation: nil)].items
+                                model.stateCandidates = alarm.states.map(\.appearance.text)
+                                    + [alarm.fallback.text, alarm.loadingText, alarm.unavailableText, alarm.errorText, alarm.hiddenText]
                             }
-                            model.stateCandidates = alarm.states.map(\.appearance.text)
-                                + [alarm.fallback.text, alarm.loadingText, alarm.unavailableText, alarm.errorText, alarm.hiddenText]
                             model.reapplyGeneration = self.context.store.reapplyGeneration
                             let resolution = StateStyle.alarm.resolve(
                                 EntityState(entityId: provider.entityID, state: projection.state ?? "unavailable"), entityId: provider.entityID)
@@ -1389,6 +1390,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                 bar.detach()
                 additionalSafeAreaInsets.bottom = 0
             }
+            node.revokeBoundCallbacks()
         }
         nodes = retained
         updateFormKeyboard()
@@ -1660,6 +1662,24 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
 
 }
 
+/// One revocable installation of a retained bound control's callbacks.
+@MainActor
+final class UKServerUIBoundCallbackInstallation {
+    let nodeKey: String
+    let control: ServerUICompositionDocument.BoundControl
+    /// One `enabledWhen` scope for this installation and cell, released with its callbacks and owning page.
+    private let enabledMemory = UKEnabledMemory()
+
+    init(nodeKey: String, control: ServerUICompositionDocument.BoundControl) {
+        self.nodeKey = nodeKey
+        self.control = control
+    }
+
+    func isEnabled(_ node: ServerUICompositionDocument.Node, in environment: some ServerUIReading) -> Bool {
+        enabledMemory.isEnabled(node.enabledWhen, id: nodeKey, in: environment)
+    }
+}
+
 /// One keyed native primitive and its observations, retained independently of its authored position.
 @MainActor
 final class UKServerUINode {
@@ -1701,6 +1721,24 @@ final class UKServerUINode {
     let textMemories = UKServerUITextMemories()
     private let kind: Kind
     private let weatherKind: ServerUICompositionDocument.WeatherPanel.Panel?
+    private var boundCallbackInstallation: UKServerUIBoundCallbackInstallation?
+
+    /// The callback installation for this exact authored owner, retaining it through value-only updates.
+    func installBoundCallbacks(nodeKey: String, control: ServerUICompositionDocument.BoundControl)
+        -> UKServerUIBoundCallbackInstallation {
+        if let current = boundCallbackInstallation, current.nodeKey == nodeKey, current.control == control {
+            return current
+        }
+        let next = UKServerUIBoundCallbackInstallation(nodeKey: nodeKey, control: control)
+        boundCallbackInstallation = next
+        return next
+    }
+
+    func ownsBoundCallbacks(_ installation: UKServerUIBoundCallbackInstallation) -> Bool {
+        boundCallbackInstallation === installation
+    }
+
+    func revokeBoundCallbacks() { boundCallbackInstallation = nil }
 
     init(_ component: ServerUICompositionDocument.Component, surface: TileSurface = .page) {
         kind = Self.kind(component)

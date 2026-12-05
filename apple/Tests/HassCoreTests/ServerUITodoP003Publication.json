@@ -1,0 +1,547 @@
+{
+  "envelopeVersion": "2.0",
+  "publisherId": "publisher-p003-offline-fixture",
+  "revision": 1,
+  "updatedAt": "2026-12-02T16:00:00Z",
+  "publishedAt": "2026-12-02T16:00:00Z",
+  "assetManifestSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "capabilities": [
+    "sh.actions.navigation@1",
+    "sh.adaptive-presentation@1",
+    "sh.backdrop@1",
+    "sh.bindings@1",
+    "sh.chrome@1",
+    "sh.collection@1",
+    "sh.composition@1",
+    "sh.form@1",
+    "sh.page@1",
+    "sh.pinned-actions@1",
+    "sh.sheet@1",
+    "sh.shell@1",
+    "sh.symbols@1",
+    "sh.todo-collection@1",
+    "sh.visible-when@1"
+  ],
+  "document": {
+    "schemaVersion": "2.0",
+    "id": "document-p003-offline-fixture",
+    "name": "P003 offline fixture",
+    "theme": {
+      "appearance": "dark",
+      "tokens": "canonical@1",
+      "typography": "dynamic-type@1",
+      "background": {
+        "type": "solid",
+        "token": "shell-base@1"
+      }
+    },
+    "navigation": {
+      "initialPageId": "P003",
+      "initialTabId": null,
+      "initialArguments": {},
+      "tabs": [],
+      "policy": {
+        "type": "canonical-shell@1",
+        "tabSwitch": "preserve-cut@1",
+        "reselect": "pop-root-then-scroll@1",
+        "stackMotion": "canonical-stack@1",
+        "restoration": "scene@1",
+        "selectionWhileModal": "reject"
+      },
+      "chrome": {
+        "groups": [
+          {
+            "id": "P003-navigation",
+            "placement": "leading",
+            "horizontal": "separate-circles@1",
+            "vertical": "separate@1",
+            "items": [
+              {
+                "id": "P003-menu",
+                "type": "shell-menu",
+                "label": "Sections",
+                "icon": {
+                  "type": "sf-symbol",
+                  "name": "line.3.horizontal",
+                  "rendering": "canonical",
+                  "unavailable": "fallback"
+                },
+                "visibility": "root-when-menu-available"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "pages": [
+      {
+        "id": "P003",
+        "title": "Chores",
+        "icon": {
+          "type": "sf-symbol",
+          "name": "checklist",
+          "rendering": "canonical",
+          "unavailable": "fallback"
+        },
+        "parameters": {},
+        "navigation": {
+          "type": "stack"
+        },
+        "layout": {
+          "type": "column",
+          "padding": {
+            "top": {
+              "type": "token",
+              "name": "m"
+            },
+            "leading": {
+              "type": "token",
+              "name": "l"
+            },
+            "bottom": {
+              "type": "token",
+              "name": "l"
+            },
+            "trailing": {
+              "type": "token",
+              "name": "l"
+            }
+          },
+          "spacing": {
+            "type": "token",
+            "name": "l"
+          },
+          "maxWidth": {
+            "type": "unbounded"
+          },
+          "scroll": "content-fit@1",
+          "chrome": "canonical-page@1",
+          "ground": "host"
+        },
+        "toolbar": {
+          "type": "inherit"
+        },
+        "components": [
+          {
+            "id": "P003-collection",
+            "title": "Chores",
+            "type": "collection",
+            "layout": {
+              "span": 1
+            },
+            "props": {
+              "providerId": "D693",
+              "template": "todo",
+              "loadingText": "Loading tasks",
+              "emptyText": "No tasks"
+            },
+            "selection": {
+              "type": "present",
+              "modalId": "S119",
+              "arguments": {},
+              "ifPresented": "reject"
+            }
+          },
+          {
+            "id": "P003-pinned-add",
+            "title": "Actions",
+            "type": "pinned-actions",
+            "layout": {
+              "span": 1
+            },
+            "props": {
+              "searchProviderId": "D693",
+              "searchPrompt": "Search tasks",
+              "items": [
+                {
+                  "id": "P003-add",
+                  "title": "Add",
+                  "icon": {
+                    "type": "sf-symbol",
+                    "name": "plus",
+                    "rendering": "canonical",
+                    "unavailable": "fallback"
+                  },
+                  "prominent": true,
+                  "showsTitle": false,
+                  "role": "create",
+                  "action": {
+                    "type": "present",
+                    "modalId": "S118",
+                    "arguments": {},
+                    "ifPresented": "reject"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "modals": [
+      {
+        "id": "S118",
+        "title": "New Task",
+        "icon": {
+          "type": "sf-symbol",
+          "name": "plus.circle",
+          "rendering": "canonical",
+          "unavailable": "fallback"
+        },
+        "parameters": {},
+        "layout": {
+          "type": "column",
+          "padding": {
+            "top": {
+              "type": "token",
+              "name": "l"
+            },
+            "leading": {
+              "type": "token",
+              "name": "l"
+            },
+            "bottom": {
+              "type": "token",
+              "name": "l"
+            },
+            "trailing": {
+              "type": "token",
+              "name": "l"
+            }
+          },
+          "spacing": {
+            "type": "token",
+            "name": "l"
+          },
+          "maxWidth": {
+            "type": "unbounded"
+          },
+          "scroll": "content-fit@1",
+          "chrome": "canonical-page@1",
+          "ground": "host"
+        },
+        "toolbar": {
+          "type": "replace",
+          "groups": []
+        },
+        "presentation": {
+          "type": "sheet",
+          "width": "form",
+          "height": {
+            "type": "full"
+          },
+          "adaptive": true,
+          "appearance": "system",
+          "placement": "canonical-sheet@1",
+          "grabber": "canonical",
+          "navigation": "local-stack@1",
+          "close": {
+            "type": "close",
+            "visibility": "root-only",
+            "placement": "trailing",
+            "rail": "keep-horizontal-when-allowed",
+            "guard": {
+              "type": "none"
+            }
+          }
+        },
+        "components": [
+          {
+            "id": "S118-form",
+            "title": "Task",
+            "type": "form",
+            "layout": {
+              "span": 1
+            },
+            "props": {
+              "providerId": "D693-add",
+              "saveLabel": "Add",
+              "selectionOnly": false,
+              "fields": [
+                {
+                  "key": "name",
+                  "label": "Task Name",
+                  "control": "text"
+                },
+                {
+                  "key": "assignee",
+                  "label": "Assign To",
+                  "control": "choice"
+                },
+                {
+                  "key": "description",
+                  "label": "Description",
+                  "control": "multiline"
+                },
+                {
+                  "key": "hasDueDate",
+                  "label": "Due Date",
+                  "control": "toggle"
+                },
+                {
+                  "key": "dueDate",
+                  "label": "Date",
+                  "control": "date"
+                },
+                {
+                  "key": "hasDueTime",
+                  "label": "Due Time",
+                  "control": "toggle"
+                },
+                {
+                  "key": "dueTime",
+                  "label": "Time",
+                  "control": "time"
+                },
+                {
+                  "key": "hideOnVacation",
+                  "label": "Hide on Vacation",
+                  "control": "toggle"
+                },
+                {
+                  "key": "priority",
+                  "label": "Priority",
+                  "control": "choice"
+                },
+                {
+                  "key": "recurrence",
+                  "label": "Repeat",
+                  "control": "choice"
+                },
+                {
+                  "key": "recurrenceInterval",
+                  "label": "Repeat Every",
+                  "control": "number"
+                },
+                {
+                  "key": "recurrenceUnit",
+                  "label": "Unit",
+                  "control": "choice"
+                },
+                {
+                  "key": "recurrenceDays",
+                  "label": "Days",
+                  "control": "weekdays"
+                }
+              ]
+            },
+            "success": {
+              "type": "dismiss",
+              "scope": "current-modal"
+            }
+          }
+        ]
+      },
+      {
+        "id": "S119",
+        "title": "Edit Task",
+        "icon": {
+          "type": "sf-symbol",
+          "name": "pencil.circle",
+          "rendering": "canonical",
+          "unavailable": "fallback"
+        },
+        "parameters": {},
+        "layout": {
+          "type": "column",
+          "padding": {
+            "top": {
+              "type": "token",
+              "name": "l"
+            },
+            "leading": {
+              "type": "token",
+              "name": "l"
+            },
+            "bottom": {
+              "type": "token",
+              "name": "l"
+            },
+            "trailing": {
+              "type": "token",
+              "name": "l"
+            }
+          },
+          "spacing": {
+            "type": "token",
+            "name": "l"
+          },
+          "maxWidth": {
+            "type": "unbounded"
+          },
+          "scroll": "content-fit@1",
+          "chrome": "canonical-page@1",
+          "ground": "host"
+        },
+        "toolbar": {
+          "type": "replace",
+          "groups": []
+        },
+        "presentation": {
+          "type": "sheet",
+          "width": "form",
+          "height": {
+            "type": "full"
+          },
+          "adaptive": true,
+          "appearance": "system",
+          "placement": "canonical-sheet@1",
+          "grabber": "canonical",
+          "navigation": "local-stack@1",
+          "close": {
+            "type": "close",
+            "visibility": "root-only",
+            "placement": "trailing",
+            "rail": "keep-horizontal-when-allowed",
+            "guard": {
+              "type": "none"
+            }
+          }
+        },
+        "components": [
+          {
+            "id": "S119-form",
+            "title": "Task",
+            "type": "form",
+            "layout": {
+              "span": 1
+            },
+            "props": {
+              "providerId": "D693-edit",
+              "saveLabel": "Save",
+              "selectionOnly": false,
+              "fields": [
+                {
+                  "key": "name",
+                  "label": "Task Name",
+                  "control": "text"
+                },
+                {
+                  "key": "assignee",
+                  "label": "Assign To",
+                  "control": "choice"
+                },
+                {
+                  "key": "description",
+                  "label": "Description",
+                  "control": "multiline"
+                },
+                {
+                  "key": "hasDueDate",
+                  "label": "Due Date",
+                  "control": "toggle"
+                },
+                {
+                  "key": "dueDate",
+                  "label": "Date",
+                  "control": "date"
+                },
+                {
+                  "key": "hasDueTime",
+                  "label": "Due Time",
+                  "control": "toggle"
+                },
+                {
+                  "key": "dueTime",
+                  "label": "Time",
+                  "control": "time"
+                },
+                {
+                  "key": "hideOnVacation",
+                  "label": "Hide on Vacation",
+                  "control": "toggle"
+                },
+                {
+                  "key": "priority",
+                  "label": "Priority",
+                  "control": "choice"
+                },
+                {
+                  "key": "recurrence",
+                  "label": "Repeat",
+                  "control": "choice"
+                },
+                {
+                  "key": "recurrenceInterval",
+                  "label": "Repeat Every",
+                  "control": "number"
+                },
+                {
+                  "key": "recurrenceUnit",
+                  "label": "Unit",
+                  "control": "choice"
+                },
+                {
+                  "key": "recurrenceDays",
+                  "label": "Days",
+                  "control": "weekdays"
+                }
+              ]
+            },
+            "success": {
+              "type": "dismiss",
+              "scope": "current-modal"
+            }
+          }
+        ]
+      }
+    ],
+    "dataSources": [
+      {
+        "id": "D693",
+        "kind": "model",
+        "model": "todo-collection@1",
+        "inputs": {
+          "title": "Chores",
+          "lists": [
+            {
+              "title": "Same-title list",
+              "entityId": {
+                "type": "literal",
+                "value": "todo.p003_peer"
+              },
+              "hideCompleted": true,
+              "hideWhenNoOpenItems": false,
+              "visibleWhen": {
+                "type": "viewer",
+                "userIds": [
+                  "viewer-p003-peer"
+                ]
+              },
+              "whenUnknown": "hide"
+            },
+            {
+              "title": "Same-title list",
+              "entityId": {
+                "type": "literal",
+                "value": "todo.p003_eligible"
+              },
+              "hideCompleted": true,
+              "hideWhenNoOpenItems": false,
+              "visibleWhen": {
+                "type": "viewer",
+                "userIds": [
+                  "viewer-p003-eligible"
+                ]
+              },
+              "whenUnknown": "hide"
+            }
+          ],
+          "addAction": {
+            "type": "task",
+            "defaultAssignee": ""
+          },
+          "hideListHeaders": false,
+          "hiddenByVacation": false,
+          "empty": {
+            "title": "No chores",
+            "description": "No fictional chores."
+          }
+        }
+      }
+    ],
+    "variables": {},
+    "assets": [],
+    "liveActivities": []
+  }
+}

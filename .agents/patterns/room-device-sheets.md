@@ -39,7 +39,7 @@ Web source: `ha-sfenton-react-dash@9ac2a46` `src/components/hass/BathroomFanModa
   Bind one passive `inline-alert` (`humidifier-fault@1`) to the same source in the all-tabs Hero. Legacy `humidifier-fault-notice` renders the same Inline Alert ([HIG Feedback](https://developer.apple.com/design/human-interface-guidelines/feedback)).
   It hides when loading or clear and prioritizes tank over water independent of Power. The provider owns visibility, and the notice never sends a command. Opt covered controls into `faultFeedback: shared`; omit duplicate fault copy, not eligibility, Target guidance or local refusal.
   Bind the [subtitle](modal-sheet.md) to `stateText`, fallback `Unavailable`: power unknown, Off, Tank Removed, Water Low, then On or Humidifying with whole-percent humidity or Unavailable. Hero and tabs split only when `SplitPolicy` permits and width ≥640 pt.
-- **Grill.** State header and four cards: probe sensors read-only with units, Keep Warm and Smoke switches.
+- **Grill.** State header and four cards: probe sensors read-only with units, Keep Warm and Smoke switches. An unavailable sensor shows and speaks its authored offline text, without a unit or switch action.
 - **Accessibility.** Tiles are buttons with state values; sensors are static text. Headings add no dial focus stop.
   Dials keep one readout and adjustable handle; Power speaks its next action and timers speak durations. All controls are reachable at AX5.
 - **Departures from web.** Purifier selections are optimistic (the web waits). Grill switches and humidifier switches send explicit `turn_on` / `turn_off`, never `toggle`. Grill sensors show units. The fan's timer button reads "Turn Off in N Minutes" and drops the web's "Auto-disable lock" checkbox.

@@ -1,6 +1,37 @@
 import Foundation
 import Observation
 
+/// A single presentation owner. Each receipt identifies one prompt and contains no personal data.
+public struct ScopedPresentationOwnership: Equatable, Sendable {
+    /// The one presentation admitted by ``begin()``.
+    public struct Receipt: Equatable, Sendable {
+        fileprivate let id: UUID
+    }
+
+    private var owner: Receipt?
+
+    /// Whether one presentation currently owns this scope.
+    public var isActive: Bool { owner != nil }
+
+    public init() {}
+
+    /// Admits one presentation. A second presentation cannot replace the current owner.
+    public mutating func begin() -> Receipt? {
+        guard owner == nil else { return nil }
+        let receipt = Receipt(id: UUID())
+        owner = receipt
+        return receipt
+    }
+
+    /// Releases only the presentation that still owns this scope.
+    @discardableResult
+    public mutating func finish(_ receipt: Receipt) -> Bool {
+        guard owner == receipt else { return false }
+        owner = nil
+        return true
+    }
+}
+
 /// The Vacation Mode page's state (web `DashboardViewPage.tsx` `VacationModePage`, `VacationModeCard`,
 /// `VacationChecklistSection`, `VacationDateControls`).
 ///
@@ -10,6 +41,118 @@ import Observation
 @MainActor
 @Observable
 public final class VacationModeController {
+    fileprivate struct DisablePlan: Equatable, Sendable {
+        struct HelperEchoes: Equatable, Sendable {
+            var start = false
+            var end = false
+        }
+
+        let mode: String?
+        let invalidDatesPending: String?
+        let effectiveRange: Vacation.DateRange
+        let startState: String?
+        let endState: String?
+        let localPlanRevision: UInt64
+        let readyToDisable: Bool
+        let householdMode: HouseholdAway.Mode
+        let householdState: HouseholdAway.State
+        let householdRevision: Int
+        let householdStart: String?
+        let householdEnd: String?
+
+        func permits(_ current: Self, helperEchoes: inout HelperEchoes) -> Bool {
+            mode == current.mode
+                && invalidDatesPending == current.invalidDatesPending
+                && effectiveRange == current.effectiveRange
+                && localPlanRevision == current.localPlanRevision
+                && readyToDisable == current.readyToDisable
+                && householdMode == current.householdMode
+                && householdState == current.householdState
+                && householdRevision == current.householdRevision
+                && householdStart == current.householdStart
+                && householdEnd == current.householdEnd
+                && helpersPermit(current, helperEchoes: &helperEchoes)
+        }
+
+        func helpersPermit(_ current: Self, helperEchoes: inout HelperEchoes) -> Bool {
+            let startPermits = helperPermits(current.startState, from: startState, expected: effectiveRange.start,
+                                            acknowledged: &helperEchoes.start)
+            let endPermits = helperPermits(current.endState, from: endState, expected: effectiveRange.end,
+                                          acknowledged: &helperEchoes.end)
+            return startPermits && endPermits
+        }
+
+        private func helperPermits(_ current: String?, from presented: String?, expected: WallClock,
+                                   acknowledged: inout Bool) -> Bool {
+            let presentedValue = Self.parsedInputDateTime(presented)
+            let currentValue = Self.parsedInputDateTime(current)
+            let expectsEcho = presentedValue != expected
+            if expectsEcho && currentValue == expected {
+                acknowledged = true
+                return true
+            }
+            let stillPresented = current == presented
+                || (currentValue != nil && currentValue == presentedValue)
+            return stillPresented && !acknowledged
+        }
+
+        fileprivate static func hasValidEchoes(for range: Vacation.DateRange, start: String?, end: String?) -> Bool {
+            parsedInputDateTime(start) == range.start && parsedInputDateTime(end) == range.end
+        }
+
+        /// Parses the complete helper-state contract without narrowing ``WallClock/init(parsing:)`` for backend timestamps.
+        /// The four-digit proleptic-Gregorian date is checked without calendar normalization or local time-zone rules.
+        private static func parsedInputDateTime(_ state: String?) -> WallClock? {
+            guard let state else { return nil }
+            let bytes = Array(state.utf8.prefix(20))
+            guard bytes.count == 16 || bytes.count == 19,
+                  bytes[4] == 45, bytes[7] == 45,
+                  bytes[10] == 84 || bytes[10] == 32,
+                  bytes[13] == 58 else {
+                return nil
+            }
+
+            func number(at start: Int, count: Int) -> Int? {
+                var value = 0
+                for index in start..<(start + count) {
+                    let byte = bytes[index]
+                    guard byte >= 48, byte <= 57 else { return nil }
+                    value = value * 10 + Int(byte - 48)
+                }
+                return value
+            }
+
+            guard let year = number(at: 0, count: 4), (1...9999).contains(year),
+                  let month = number(at: 5, count: 2), (1...12).contains(month),
+                  let day = number(at: 8, count: 2),
+                  let hour = number(at: 11, count: 2), hour < 24,
+                  let minute = number(at: 14, count: 2), minute < 60 else {
+                return nil
+            }
+            let leapYear = year.isMultiple(of: 4) && (!year.isMultiple(of: 100) || year.isMultiple(of: 400))
+            let daysInMonth = switch month {
+            case 2: leapYear ? 29 : 28
+            case 4, 6, 9, 11: 30
+            default: 31
+            }
+            guard (1...daysInMonth).contains(day) else { return nil }
+            if bytes.count == 19 {
+                guard bytes[16] == 58,
+                      let second = number(at: 17, count: 2), second < 60 else {
+                    return nil
+                }
+            }
+            return WallClock(parsing: state)
+        }
+    }
+
+    /// One exact turn-off prompt. The receipt is opaque, ephemeral and contains no entity or resident identifiers.
+    public struct DisableConfirmation: Equatable, Sendable {
+        fileprivate let owner: UUID
+        fileprivate let session: UInt64
+        fileprivate let plan: DisablePlan
+    }
+
     // MARK: - Dependencies
 
     public let store: EntityStore
@@ -31,12 +174,32 @@ public final class VacationModeController {
     /// The enable was refused because the checklist isn't done.
     public private(set) var blockedEnableAttempted = false
     /// Dates being confirmed; non-nil while the confirmation sheet is open.
-    public private(set) var pendingRange: Vacation.DateRange?
+    public private(set) var pendingRange: Vacation.DateRange? {
+        didSet {
+            if (oldValue == nil) != (pendingRange == nil) { draftGeneration &+= 1 }
+        }
+    }
     /// Dates just confirmed, shown until both helpers echo them. Without it the inline dates showed the
     /// previous vacation's helpers (often an end before the new start) and flashed the range error.
     public private(set) var confirmedRange: Vacation.DateRange?
     /// The turn-off alert is showing.
-    public private(set) var isConfirmingDisable = false
+    public private(set) var isConfirmingDisable = false {
+        didSet {
+            if oldValue != isConfirmingDisable { draftGeneration &+= 1 }
+        }
+    }
+    /// The prompt an asynchronously delivered alert answer must match.
+    @ObservationIgnored public private(set) var disableConfirmation: DisableConfirmation?
+    @ObservationIgnored private var disableConfirmationSession: UInt64 = 0
+    @ObservationIgnored private let disableConfirmationOwner = UUID()
+    @ObservationIgnored private var disableConfirmationHasHelperConflict = false
+    @ObservationIgnored private var disableConfirmationHelperEchoes = DisablePlan.HelperEchoes()
+    /// Advances for an effective local date replacement, never for an echo or the same date values.
+    @ObservationIgnored private var localDisablePlanRevision: UInt64 = 0
+    /// Advances at confirmation-lifetime boundaries, never for date or checklist values.
+    @ObservationIgnored public private(set) var draftGeneration: UInt64 = 0
+    /// The open draft whose own confirmation batch most recently completed all of its writes.
+    public private(set) var lastSuccessfulConfirmation: UInt64?
     /// At least one ordered helper batch has not finished.
     public private(set) var pendingBatches = 0
     /// A helper call failed; the remainder of that batch was not sent.
@@ -98,6 +261,15 @@ public final class VacationModeController {
 
     /// The confirmation sheet is open.
     public var isConfirming: Bool { pendingRange != nil }
+
+    /// The current draft is still admitted by the same rules as ``confirm()``.
+    public var canConfirm: Bool {
+        guard let range = pendingRange,
+              range.start.date(in: calendar) != nil, range.end.date(in: calendar) != nil,
+              !range.isInvalid(calendar: calendar) else { return false }
+        return checklistComplete && !modeUnavailable && !household.pending
+            && !soloTripEngaged && !cardEnabled
+    }
 
     /// The helpers' saved range.
     public var savedRange: Vacation.DateRange {
@@ -176,6 +348,12 @@ public final class VacationModeController {
         guard !cardDisabled else { return }
         if cardEnabled {
             pendingRange = nil
+            guard !isConfirmingDisable, disableConfirmationSession < .max else { return }
+            disableConfirmationSession += 1
+            disableConfirmationHasHelperConflict = false
+            disableConfirmationHelperEchoes = .init()
+            disableConfirmation = .init(owner: disableConfirmationOwner, session: disableConfirmationSession,
+                                        plan: currentDisablePlan)
             isConfirmingDisable = true
             return
         }
@@ -194,15 +372,25 @@ public final class VacationModeController {
     /// Turns the vacation off after the alert's Turn Off. Doesn't depend on ``isConfirmingDisable``: SwiftUI may
     /// clear the alert's binding before or after it runs the button's action.
     public func confirmDisable() {
-        isConfirmingDisable = false
-        guard cardEnabled, !cardDisabled, !soloTripEngaged else { return }
-        confirmedRange = nil
-        overlay.commit(modeId, value: "off", live: live(modeId), revertAfter: Self.optimisticRevert)
-        send(Vacation.disableCalls(targets: targets))
+        clearDisableConfirmation()
+        sendDisableIfReady()
+    }
+
+    /// Admits an answer from the exact prompt that requested the turn-off.
+    @discardableResult
+    public func confirmDisable(_ confirmation: DisableConfirmation) -> Bool {
+        guard consumeDisableConfirmation(confirmation) else { return false }
+        return sendDisableIfReady()
     }
 
     /// Dismisses the turn-off alert, leaving the vacation on.
-    public func cancelDisable() { isConfirmingDisable = false }
+    public func cancelDisable() { clearDisableConfirmation() }
+
+    /// Cancels only the turn-off prompt that requested cancellation.
+    @discardableResult
+    public func cancelDisable(_ confirmation: DisableConfirmation) -> Bool {
+        consumeDisableConfirmation(confirmation)
+    }
 
     /// Checks or unchecks a task.
     public func toggle(_ item: Vacation.ChecklistItem) {
@@ -223,16 +411,20 @@ public final class VacationModeController {
     public func cancelConfirmation() { pendingRange = nil }
 
     /// Saves the sheet's dates and enables the mode.
-    public func confirm() {
-        guard let range = pendingRange, range.start.date(in: calendar) != nil, range.end.date(in: calendar) != nil,
-              !range.isInvalid(calendar: calendar),
-              checklistComplete, !modeUnavailable, !household.pending, !soloTripEngaged, !cardEnabled else { return }
-        send(Vacation.confirmCalls(range, targets: targets))
+    /// - Returns: Whether this click was accepted and queued at this instant.
+    @discardableResult
+    public func confirm() -> Bool {
+        guard canConfirm, let range = pendingRange else { return false }
+        let draft = draftGeneration
+        send(Vacation.confirmCalls(range, targets: targets)) { [weak self] in
+            self?.lastSuccessfulConfirmation = draft
+        }
         confirmedRange = range
         scheduleConfirmedRangeRevert()
         pendingRange = nil
         blockedEnableAttempted = false
         overlay.commit(modeId, value: "on", live: live(modeId), revertAfter: Self.optimisticRevert)
+        return true
     }
 
     /// Saves one inline date change; a fix to paused dates re-enables the vacation.
@@ -242,6 +434,7 @@ public final class VacationModeController {
     public func updateSavedRange(_ range: Vacation.DateRange, changedEnd: Bool) {
         guard range.start.date(in: calendar) != nil, range.end.date(in: calendar) != nil else { return }
         let recovering = recoveringInvalidDates
+        if range != dateRange { localDisablePlanRevision &+= 1 }
         // Show the edited range until it echoes, so the untouched side doesn't fall back to a stale helper.
         confirmedRange = range
         scheduleConfirmedRangeRevert()
@@ -261,8 +454,47 @@ public final class VacationModeController {
     /// Clears the displayed transport failure after the user acknowledges it.
     public func clearCommandError() { commandFailed = false }
 
+    private var currentDisablePlan: DisablePlan {
+        let snapshot = household.snapshot
+        return .init(mode: live(modeId), invalidDatesPending: live(invalidDatesId),
+                     effectiveRange: dateRange, startState: live(startId), endState: live(endId),
+                     localPlanRevision: localDisablePlanRevision,
+                     readyToDisable: cardEnabled && !cardDisabled && !soloTripEngaged,
+                     householdMode: snapshot.mode, householdState: snapshot.state,
+                     householdRevision: snapshot.revision, householdStart: snapshot.startsAt,
+                     householdEnd: snapshot.endsAt)
+    }
+
+    private func consumeDisableConfirmation(_ expected: DisableConfirmation) -> Bool {
+        guard let current = disableConfirmation,
+              current.owner == expected.owner, current.session == expected.session else {
+            return false
+        }
+        let remainsCurrent = !disableConfirmationHasHelperConflict
+            && current.plan == expected.plan
+            && expected.plan.permits(currentDisablePlan, helperEchoes: &disableConfirmationHelperEchoes)
+        clearDisableConfirmation()
+        return remainsCurrent
+    }
+
+    private func clearDisableConfirmation() {
+        disableConfirmation = nil
+        isConfirmingDisable = false
+        disableConfirmationHasHelperConflict = false
+        disableConfirmationHelperEchoes = .init()
+    }
+
+    @discardableResult
+    private func sendDisableIfReady() -> Bool {
+        guard cardEnabled, !cardDisabled, !soloTripEngaged else { return false }
+        confirmedRange = nil
+        overlay.commit(modeId, value: "off", live: live(modeId), revertAfter: Self.optimisticRevert)
+        send(Vacation.disableCalls(targets: targets))
+        return true
+    }
+
     /// Sends calls in order after any earlier batch; never enables after a failed date write.
-    private func send(_ calls: [ServiceCall]) {
+    private func send(_ calls: [ServiceCall], onSuccess: (@MainActor () -> Void)? = nil) {
         let previous = lastSend
         let caller = caller
         if pendingBatches == 0 { commandFailed = false }
@@ -274,9 +506,10 @@ public final class VacationModeController {
                 do { try await caller.call(call) }
                 catch {
                     commandFailed = true
-                    break
+                    return
                 }
             }
+            onSuccess?()
         }
     }
 
@@ -285,7 +518,15 @@ public final class VacationModeController {
 
     private func liveDidChange() {
         for key in overlay.trackedKeys { overlay.liveChanged(key, to: live(key)) }
-        if let confirmedRange, savedRange == confirmedRange { self.confirmedRange = nil }
+        if !disableConfirmationHasHelperConflict,
+           let plan = disableConfirmation?.plan,
+           !plan.helpersPermit(currentDisablePlan, helperEchoes: &disableConfirmationHelperEchoes) {
+            disableConfirmationHasHelperConflict = true
+        }
+        if let confirmedRange,
+           DisablePlan.hasValidEchoes(for: confirmedRange, start: live(startId), end: live(endId)) {
+            self.confirmedRange = nil
+        }
     }
 
     private func scheduleConfirmedRangeRevert() {

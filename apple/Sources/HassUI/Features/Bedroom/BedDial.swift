@@ -10,6 +10,7 @@ enum BedDial {
     static func configuration(_ controller: BedSideController) -> ThermostatDialConfiguration {
         let range = controller.targetRange
         let target = controller.displayedTarget
+        let currentTemperature = controller.currentTemperature.flatMap { BedFormat.temperatureText($0) }
         var configuration = ThermostatDialConfiguration(
             title: controller.config.title,
             min: range.lowerBound, max: range.upperBound, step: controller.targetStep,
@@ -23,11 +24,11 @@ enum BedDial {
             // On, the signed-level scale draws the displayed target itself, so the number follows a drag; only Off replaces it.
             primaryValueOverride: controller.sideAvailable && !controller.isOn ? "OFF" : nil,
             primaryUnitOverride: .some(nil),
-            targetCaption: controller.currentTemperature.map { .custom("Currently \(BedFormat.temperature($0))") } ?? .hidden
+            targetCaption: currentTemperature.map { .custom("Currently \($0)") } ?? .hidden
         )
         configuration.scale = .signedLevel
         let state = controller.sideAvailable ? (controller.isOn ? "\(StateText.titleCase(controller.action, empty: "")), target \(BedLevel.format(target))" : "Off") : "Unavailable"
-        let current = controller.currentTemperature.map { ", currently \(BedFormat.temperature($0))" } ?? ""
+        let current = currentTemperature.map { ", currently \($0)" } ?? ""
         configuration.readoutAccessibilityLabelOverride = "\(controller.config.title), \(state)\(current)"
         return configuration
     }

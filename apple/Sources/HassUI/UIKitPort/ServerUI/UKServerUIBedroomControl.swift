@@ -631,7 +631,9 @@ final class UKServerUIBedroomControl: UIStackView, UKGridWrapping, UKFitCaching,
         let metric = value.parameter
         let unavailable = value.unavailableText
         let config = bed.config
-        if metric == "current-temperature" { return bed.currentTemperature.map { BedFormat.temperature($0) } ?? unavailable }
+        if metric == "current-temperature" {
+            return bed.currentTemperature.flatMap { BedFormat.temperatureText($0) } ?? unavailable
+        }
         let ids = ["loop-temperature": config.pumpLoopTemperatureEntityId, "pump-rpm": config.pumpRpmEntityId,
                    "heart-rate": config.heartRateEntityId, "breathing": config.breathingRateEntityId, "hrv": config.hrvEntityId]
         if metric == "pump-status" {
@@ -640,7 +642,7 @@ final class UKServerUIBedroomControl: UIStackView, UKGridWrapping, UKFitCaching,
             return (states.contains { $0.state == "on" } ? value.activeLabel : value.inactiveLabel) ?? unavailable
         }
         guard let id = metric.flatMap({ ids[$0] }), let state = bed.store.entity(id).state, !state.isUnavailable else { return unavailable }
-        return BedFormat.metric(state)
+        return BedFormat.metricText(state) ?? unavailable
     }
 
     // MARK: - Wake controls

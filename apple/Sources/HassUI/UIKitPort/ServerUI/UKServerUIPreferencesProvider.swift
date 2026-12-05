@@ -20,6 +20,15 @@ final class UKServerUIPreferencesProvider: UKServerUISettingsProvider {
     var isCurrentSession: Bool { current() }
     var protectsPublication: Bool { icons.isChanging || icons.failureMessage != nil }
 
+    /// Transfers the model's icon-choice state to the preview and its one accessible button.
+    static func applyIconChoiceState(to row: UKRowButton, preview: UKAppIconPreviewView,
+                                     isSelected: Bool, isEnabled: Bool, isChanging: Bool) {
+        row.isEnabled = isEnabled
+        preview.setSelectedChoice(isSelected)
+        row.accessibilityTraits = isSelected ? [.button, .selected] : .button
+        row.accessibilityValue = isChanging ? "Changing Icon" : isSelected ? "Selected" : ""
+    }
+
     init(id: String, blur: BackdropBlurSettings, icons: AppIconPickerModel, about: AboutSettingsModel,
          defaults: UserDefaults, isCurrentSession: @escaping () -> Bool,
          blurChanged: @escaping (Int) -> Void = { _ in }) {
@@ -66,6 +75,7 @@ final class UKServerUIPreferencesProvider: UKServerUISettingsProvider {
             let toggle = UISwitch()
             toggle.isOn = defaults.object(forKey: AppIconBadgeSync.enabledKey) as? Bool ?? true
             toggle.accessibilityLabel = control.node.title
+            toggle.accessibilityHint = control.subtitle.isEmpty ? nil : control.subtitle
             toggle.accessibilityIdentifier = control.node.id
             toggle.addAction(UIAction { [weak self, weak host, weak page, weak toggle] _ in
                 guard let self, let host, let page, let toggle else { return }
@@ -77,7 +87,9 @@ final class UKServerUIPreferencesProvider: UKServerUISettingsProvider {
             host.settingsKind = .control
             var content = UKRowContent(control.node.title, subtitle: control.subtitle, style: .form)
             content.outerInsets = UKSettingsRowKind.control.contentInsets
-            return UKRowView(content, accessory: toggle)
+            let row = UKRowView(content, accessory: toggle)
+            row.isTextAccessible = false
+            return row
         case .iconChoice:
             guard let choice = AppIconChoice(rawValue: control.item) else {
                 throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
@@ -101,11 +113,15 @@ final class UKServerUIPreferencesProvider: UKServerUISettingsProvider {
                     }
                 }
             }
-            host.bag.observe { [weak self, weak row] in
-                guard let self, let row else { return }
-                row.isEnabled = self.isCurrentSession && self.icons.isSupported && !self.icons.isChanging
-                row.accessibilityTraits = self.icons.isSelected(choice) ? [.button, .selected] : .button
-                row.accessibilityValue = self.icons.isChanging ? "Changing Icon" : self.icons.isSelected(choice) ? "Selected" : ""
+            host.bag.observe { [weak self, weak row, weak art] in
+                guard let self, let row, let art else { return }
+                Self.applyIconChoiceState(
+                    to: row,
+                    preview: art,
+                    isSelected: self.icons.isSelected(choice),
+                    isEnabled: self.isCurrentSession && self.icons.isSupported && !self.icons.isChanging,
+                    isChanging: self.icons.isChanging
+                )
             }
             return row
         default:

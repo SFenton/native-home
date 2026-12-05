@@ -338,7 +338,8 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
                 connection: HomeAssistantSettingsView.statusText(connection.status, isOffline: connection.isOffline),
                 version: HomeAssistantSettingsView.version(connection.status),
                 houseLayout: HouseLayoutSummary(hasDocument: document != nil, status: session?.houseConfig?.status, missing: missing),
-                account: user.map { HomeAssistantSettingsView.displayedName($0) } ?? (self?.accountUnavailable == true ? "Unavailable offline" : "Loading"),
+                account: .init(displayedName: user.map { HomeAssistantSettingsView.displayedName($0) },
+                               unavailable: self?.accountUnavailable ?? true),
                 role: user?.roleTitle, canAdminister: current() && (user?.isAdmin == true || user?.isOwner == true))
         }, openHomeAssistantWeb: { [weak session, connection] destination, control, page in
             guard let session, current(), let renderer = page.renderer else { throw HouseholdSettingsTarget.Failure.unavailable }

@@ -59,7 +59,12 @@ enum UKServerUIRooms {
             }
             var subtitle: String?
             if !selected.subtitles.isEmpty {
-                subtitle = selected.subtitles.map { RoomFormat.withUnit(bindings.roomEntity($0)) }.joined(separator: " • ")
+                subtitle = selected.subtitles.map { sourceId in
+                    let reading = bindings.roomEntity(sourceId)
+                    if chip { return RoomFormat.withUnit(reading) }
+                    return RoomFormat.roomCardSourceSubtitle(reading, kind: definition.kind,
+                        primarySourceId: selected.sourceId, subtitleSourceId: sourceId)
+                }.joined(separator: " • ")
             } else {
                 subtitle = selected.showState ? RoomFormat.cardState(card, entity) : nil
             }
@@ -133,7 +138,14 @@ enum UKServerUIRooms {
             } else if let view = view as? UKGlassTileView {
                 let powerId = definition.power.flatMap { bindings.entityID(for: $0.sourceId).value }
                 let power = definition.power.flatMap { bindings.powers[$0.sourceId] }
-                let projection = power?.projection(entityID: powerId, symbol: definition.icon.drawn)
+                let discSymbol = RoomTileFace.powerItemSymbol(
+                    kind: definition.kind,
+                    authoredIcon: definition.icon.name,
+                    drawnIcon: definition.icon.drawn,
+                    action: definition.action,
+                    confirmation: definition.power?.confirmation
+                )
+                let projection = power?.projection(entityID: powerId, symbol: discSymbol)
                 let specs = projection.map { [$0.spec] } ?? []
                 let behavior: TileBehavior = body != nil ? .navigate
                     : definition.power != nil ? .perform(PowerToggleActions.actionId) : .inert
@@ -153,11 +165,8 @@ enum UKServerUIRooms {
                         UInt32(($0.red * 255).rounded()) << 16 | UInt32(($0.green * 255).rounded()) << 8 | UInt32(($0.blue * 255).rounded())
                     }
                 }
-                if definition.kind == .occupancy, ScreenshotPrivacy.isRedacting {
-                    model.subtitle = "Hidden"
-                    model.isActive = false
-                    model.fillRGB = nil
-                    model.fillDarkRGB = nil
+                if definition.kind == .occupancy {
+                    applyOccupancyPresentation(to: &model, state: entity?.state, redacting: ScreenshotPrivacy.isRedacting)
                 }
                 if definition.kind == .contact, body == nil, definition.power == nil {
                     model.symbol = RoomOverviewStyle.contactSymbol(window: definition.icon.drawn.contains("window"), open: RoomFormat.isOpen(entity))
@@ -168,11 +177,24 @@ enum UKServerUIRooms {
                 view.configure(model, environment: UKTileEnvironment(context: page.context), animated: !first, action: body,
                                perform: { [weak page, weak view] _ in
                     guard let page, let action = definition.power else { return }
-                    page.renderer?.activate(.domain(action), from: page, source: view, symbol: definition.icon.drawn)
+                    page.renderer?.activate(.domain(action), from: page, source: view, symbol: discSymbol)
                 })
                 view.ukRemeasureContainers()
             }
             first = false
+        }
+    }
+
+    /// An unknown reading is unavailable for interaction, but its drawn words should not become "Unavailable" in VoiceOver.
+    static func applyOccupancyPresentation(to model: inout UKGlassTileModel, state: String?, redacting: Bool) {
+        if redacting {
+            model.subtitle = "Hidden"
+            model.spokenValue = "Hidden"
+            model.isActive = false
+            model.fillRGB = nil
+            model.fillDarkRGB = nil
+        } else if state == "unknown", !model.isError {
+            model.spokenValue = model.subtitle
         }
     }
 }

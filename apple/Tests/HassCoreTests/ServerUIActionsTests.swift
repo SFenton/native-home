@@ -301,6 +301,63 @@ import Testing
         #expect(controls[3].actions.count == 1)
     }
 
+    @Test func aRepeatBoundToggleAdmitsItemAndIndexRulesAndCalls() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("ContractCorpus/accept/repeat-vertical.json")
+        guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)),
+              case .object(var document)? = root["document"],
+              case .array(var pages)? = document["pages"],
+              case .object(var page) = pages[2],
+              case .array(var components)? = page["components"],
+              case .object(var repeatNode) = components[0] else {
+            Issue.record("the accepted repeat fixture did not have its expected wire shape")
+            return
+        }
+        let control = try JSONDecoder().decode(JSONValue.self, from: Data("""
+        {"id":"fan-row","title":"Fan","type":"bound-control","layout":{"span":1},
+         "enabledWhen":{"condition":{"type":"all","of":[
+           {"type":"compare","op":"eq","left":{"type":"item","path":["position"]},"right":{"type":"index"}},
+           {"type":"compare","op":"eq","left":{"type":"item","path":["label"]},"right":{"type":"literal","value":"enabled"}}]},
+           "whenUnknown":"keep"},
+         "props":{"kind":"toggle","surface":"row",
+                  "isOn":{"type":"compare","op":"eq","left":{"type":"item","path":["value"]},"right":{"type":"literal","value":1}},
+                  "unavailableText":"Unavailable"},
+         "onAction":{"type":"call-service","domain":"fan","service":"turn_on",
+                     "target":{"entity_id":{"type":"literal","value":"fan.demo_bath_fan"}},
+                     "data":{"type":"object","fields":{"at":{"type":"item","path":["at"]},"position":{"type":"index"},
+                                                       "requested":{"type":"control"}}}},
+         "offAction":{"type":"call-service","domain":"fan","service":"turn_off",
+                      "target":{"entity_id":{"type":"literal","value":"fan.demo_bath_fan"}},
+                      "data":{"type":"object","fields":{"at":{"type":"item","path":["at"]},"position":{"type":"index"},
+                                                        "requested":{"type":"control"}}}}}
+        """.utf8))
+        repeatNode["children"] = .array([control])
+        components[0] = .object(repeatNode)
+        page["components"] = .array(components)
+        pages[2] = .object(page)
+        document["pages"] = .array(pages)
+        root["document"] = .object(document)
+        let added = Self.boundCapabilities + ["sh.conditions@1", "sh.enabled-when@1"]
+        let replaced = Set(["sh.rules@1", "sh.stack@1", "sh.text-style@1"])
+        let capabilities = Set((root["capabilities"]?.array ?? []).compactMap(\.string).filter { !replaced.contains($0) } + added)
+        root["capabilities"] = .array(capabilities.sorted().map(JSONValue.string))
+
+        let publication = try decode(.object(root))
+        guard case .repeatNode(let repeatValue) = try #require(publication.document.pages[2].surface.components.first),
+              case .boundControl(let bound) = try #require(repeatValue.children.first) else {
+            Issue.record("the admitted repeat did not compile its bound toggle")
+            return
+        }
+        #expect(bound.isOn == .compare(.eq, left: .item(path: ["value"]), right: .literal(.number(1))))
+        #expect(bound.node.enabledWhen?.condition == .all([
+            .compare(.eq, left: .item(path: ["position"]), right: .index),
+            .compare(.eq, left: .item(path: ["label"]), right: .literal(.string("enabled"))),
+        ]))
+        #expect(bound.onAction?.data["at"] == .item(path: ["at"]))
+        #expect(bound.onAction?.data["position"] == .index)
+        #expect(bound.onAction?.data["requested"] == .control)
+    }
+
     @Test func rejectsBoundControlsThatDoNotFitTheirKind() throws {
         let c = Self.boundCapabilities + ["sh.selected-when@1"]
         let at = "/document/pages/2/components/0"

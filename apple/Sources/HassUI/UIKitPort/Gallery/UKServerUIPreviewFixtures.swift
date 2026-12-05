@@ -202,7 +202,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
             signOut: { [weak self] in self?.recordService.isCurrent = false }, homeAssistant: unavailable,
             homeAssistantSnapshot: { [name, configuration] in
                 .init(address: "Isolated gallery", connection: "No connection", version: nil,
-                    houseLayout: .init(hasDocument: true, status: nil, missing: []), account: name,
+                    houseLayout: .init(hasDocument: true, status: nil, missing: []), account: .ready(name),
                     role: configuration.administrator ? "Administrator" : "User", canAdminister: configuration.administrator)
             }, openHomeAssistantWeb: { _, _, page in unavailable(page) })
     }

@@ -1,4 +1,5 @@
 import Foundation
+import HassCore
 import HassDesign
 import HassTelemetry
 import Testing
@@ -85,6 +86,56 @@ struct DiagnosticsReportTests {
         #expect(MetricKitCollector.findHitchRatio(in: ["x": ["scrollHitchTimeRatio": 0.7]]) == 0.7)
         #expect(MetricKitCollector.findHitchRatio(in: ["x": [1, 2], "y": "z"]) == nil)
         #expect(MetricKitCollector.findHitchRatio(in: "plain") == nil)
+    }
+
+    // MARK: - Read-only collection rows
+
+    private var emptyReport: PerformanceReport {
+        .init(scroll: [], pages: [], stats: [:], navigation: [], counters: [:], recordCount: 0,
+              diskBytes: 0, diskFiles: 0, metricKitPayloads: 0, metricKitHitchRatio: nil)
+    }
+
+    @Test(arguments: [nil, 2.0] as [Double?])
+    func readOnlyCollectionsKeepEmptyGuidance(_ ratio: Double?) {
+        var report = emptyReport
+        report.metricKitHitchRatio = ratio
+        let rows = Dictionary(uniqueKeysWithValues: report.collectionRows)
+        var expectedScroll = [ServerUIRowItem(id: "scroll.empty", title: "Scroll a page to measure it.")]
+        if let ratio {
+            expectedScroll.append(.init(id: "metrickit", title: "MetricKit (last day)", subtitle: "System scroll hitch ratio",
+                                        value: "\(PerformanceScreen.number(ratio, fraction: 1)) ms/s"))
+        }
+        #expect(rows["scrolling"] == expectedScroll)
+        #expect(rows["loading"] == [
+            .init(id: "pages.empty", title: "No page has waited for content yet."),
+            .init(id: "instant", title: "Shown instantly", subtitle: "Pages whose data was already there", value: "0"),
+        ])
+        #expect(rows["navigation"] == [.init(id: "navigation.empty", title: "Switch tabs and open pages to measure them.")])
+        #expect(rows["live"]?.map(\.id) == ["deliveries"])
+        #expect(rows["actions"]?.map(\.id) == ["rollbacks"])
+        #expect(rows["images"]?.map(\.id) == ["hits", "downloads", "disk"])
+    }
+
+    @Test func measuredMetricsPrecedeTheirSummary() throws {
+        var report = emptyReport
+        let stat = try #require(TelemetryStats([2, 6, 9]))
+        var sample = ScrollStats()
+        sample.scrollSeconds = 1; sample.frames = 80; sample.hitches = 18; sample.hitchMs = 12.4; sample.worstFrameMs = 34.8
+        report.scroll = [.init(page: "Fixture Beta", stats: sample)]
+        report.pages = [.init(name: "Fixture Beta", stats: stat)]
+        report.navigation = [.init(surface: .push, firstFrame: stat, settled: nil, turnP95: nil, turnWorst: nil)]
+        report.stats = ["EntityUpdate": stat, "ServiceCall": stat, "OptimisticConfirm": stat, "ImageDecode": stat]
+        report.metricKitHitchRatio = 6.3
+        let sections = report.collectionRows
+        #expect(sections.map(\.0) == ["scrolling", "loading", "navigation", "live", "actions", "images"])
+        #expect(sections.map { $0.1.map(\.id) } == [
+            ["page.Fixture Beta", "metrickit"], ["page.Fixture Beta", "instant"], ["push"],
+            ["apply", "deliveries"], ["call", "confirm", "rollbacks"], ["hits", "downloads", "decode", "disk"],
+        ])
+        let rows = Dictionary(uniqueKeysWithValues: sections)
+        #expect(rows["scrolling"]?.first?.subtitle == "18 hitches in 80 frames · worst 34 ms")
+        #expect(rows["live"]?.first?.subtitle == "median · p95 \(PerformanceScreen.number(9)) ms · max \(PerformanceScreen.number(9)) ms · 3 samples")
+        #expect(rows["navigation"]?.first?.value == "\(PerformanceScreen.number(6)) ms")
     }
 
     // MARK: Report

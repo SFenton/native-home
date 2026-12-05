@@ -224,6 +224,64 @@ final class UKHostedDesignControlsTests: DemoHouseTestCase {
         HostedPage.descendants(of: fields).compactMap { $0 as? UIDatePicker }.first
     }
 
+    func testScheduleFieldsMeasureBeforeFirstLayoutWithoutCommitting() {
+        let value = Date(timeIntervalSince1970: 1_800_000_000)
+        var sends = 0
+        let item = field(value) { _ in sends += 1 }
+        let single = UKServerUISettingsAtom(), pair = UKServerUISettingsAtom()
+        single.install(UKScheduleDateFields(fields: [item]), identifier: "single")
+        pair.install(UKScheduleDateFields(fields: [item, item]), identifier: "pair")
+        let row = single.gridHeight(forWidth: 350)
+        XCTAssertGreaterThanOrEqual(row, HassTokens.minTarget)
+        XCTAssertEqual(pair.gridHeight(forWidth: 350), row * 2 + HassTokens.Spacing.s, accuracy: 1)
+        XCTAssertEqual(pair.gridHeight(forWidth: 708), row, accuracy: 1)
+        XCTAssertEqual(sends, 0)
+    }
+
+    func testMeasuringTwoWidthsKeepsThePendingPickerInItsRowWithoutCommitting() throws {
+        let saved = Date(timeIntervalSince1970: 1_800_000_000), draft = saved.addingTimeInterval(1800)
+        var sent: [Date] = []
+        let fields = UKScheduleDateFields(fields: [field(saved) { sent.append($0) }], commitDelay: .seconds(30))
+        let window = host(fields)
+        defer { window.isHidden = true }
+        let picker = try XCTUnwrap(datePicker(in: fields))
+        let row = try XCTUnwrap(HostedPage.descendants(of: fields).first { $0 is UKScheduleDatePicker }?.superview)
+        picker.date = draft
+        picker.sendActions(for: .valueChanged)
+        XCTAssertTrue(sent.isEmpty)
+
+        for width: CGFloat in [350, 708] {
+            XCTAssertGreaterThan(fields.gridHeight(forWidth: width), 0)
+            XCTAssertTrue(datePicker(in: fields) === picker)
+            XCTAssertTrue(picker.window === window)
+            XCTAssertTrue(picker.isDescendant(of: row))
+            XCTAssertEqual(picker.date, draft)
+            XCTAssertTrue(sent.isEmpty)
+        }
+        fields.removeFromSuperview()
+        XCTAssertEqual(sent, [draft], "only leaving the window flushes the pending pick")
+    }
+
+    func testStackedScheduleLabelUsesTheAvailableWidthAtAccessibilitySizes() throws {
+        let fields = UKScheduleDateFields(fields: [ScheduleDateField(label: "Returns", part: .dateAndTime,
+            value: Date(timeIntervalSince1970: 1_800_000_000), identifier: "test.return") { _ in XCTFail("No edit") }])
+        let atom = UKServerUISettingsAtom()
+        atom.install(fields, identifier: "return")
+        let page = UIViewController(), window = HostedPage.show(page)
+        defer { window.isHidden = true }
+        page.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        page.view.addSubview(atom)
+        let width: CGFloat = 350
+        atom.frame = CGRect(x: 0, y: 0, width: width, height: atom.gridHeight(forWidth: width))
+        page.view.layoutIfNeeded()
+        let label = try XCTUnwrap(HostedPage.descendants(of: fields).compactMap { $0 as? UILabel }.first { $0.text == "Returns" })
+        let ideal = label.sizeThatFits(CGSize(width: width - 2 * HassTokens.Spacing.m, height: .greatestFiniteMagnitude))
+        XCTAssertLessThanOrEqual(label.bounds.height, ceil(ideal.height) + 1)
+        XCTAssertGreaterThanOrEqual(label.bounds.width + 1, ideal.width)
+        let picker = try XCTUnwrap(datePicker(in: fields))
+        XCTAssertGreaterThanOrEqual(picker.convert(picker.bounds, to: fields).minY, label.convert(label.bounds, to: fields).maxY)
+    }
+
     func testDelayedPickReportsOnceAfterTheWheelsStopAndRevertsWhenNeverEchoed() {
         let saved = Date(timeIntervalSince1970: 1_800_000_000)
         var sent: [Date] = []

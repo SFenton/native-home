@@ -76,7 +76,8 @@ critical-room exclusion.
 
 HIG [Toggles](https://developer.apple.com/design/human-interface-guidelines/toggles):
 "Use the switch style only in a list row" (iOS/iPadOS). These controls reuse the
-canonical row and switch. HIG
+canonical row and switch. A switch keeps its authored action hint when disabled;
+it omits the hint if its native value or spoken status already says the same thing. HIG
 [Pop-up buttons](https://developer.apple.com/design/human-interface-guidelines/pop-up-buttons):
 "Make options predictable before opening with an introductory label or
 effect-describing button label." The canonical hub/pickers retain their labels
