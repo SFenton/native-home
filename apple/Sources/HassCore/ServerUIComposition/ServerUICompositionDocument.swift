@@ -500,6 +500,8 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let intent: PowerIntent
         public let feedback: Policy
         public let confirmation: Confirmation
+        /// The authored symbol for a room card's separate Power disc; absent keeps the card icon.
+        public var icon: Symbol? = nil
         /// Ask only while this holds (`sh.confirm-when@1`); `nil` always asks. A condition that cannot be answered asks.
         public var confirmWhen: ServerUIPredicate? = nil
     }

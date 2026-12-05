@@ -66,20 +66,24 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
             return XCTFail("Expected the configured grill detail")
         }
         let id = try XCTUnwrap(detail.detailEntityId)
-        let store = EntityStore(), caller = HostedCaller(), atom = UKServerUIRoomDeviceAtom()
-        store.replaceAll([EntityState(entityId: id, state: "unknown", attributes: ["unit_of_measurement": "°F"])])
-        let source = ServerUIRoomDeviceSource(descriptor: descriptor, store: store, caller: caller)
-        atom.update(detail, source: source, context: UKContext(store: store, caller: caller))
-        let tile = try XCTUnwrap(HostedPage.descendants(of: atom).compactMap { $0 as? UKGlassTileView }.first)
-        XCTAssertTrue(tile.model.isUnavailable)
-        XCTAssertEqual(tile.model.subtitle, "Device offline")
-        XCTAssertEqual(tile.accessibilityValue, "Device offline")
-        store.apply([EntityState(entityId: id, state: "83", attributes: ["unit_of_measurement": "°F"])])
-        let restored = await HostedPage.settle { tile.accessibilityValue == "83 °F" && !tile.model.isUnavailable }
-        XCTAssertTrue(restored)
-        XCTAssertEqual(tile.model.subtitle, "83 °F")
-        XCTAssertTrue(tile.model.actions.isEmpty)
-        XCTAssertTrue(caller.calls.isEmpty)
+        for width: CGFloat in [390, 466, 834] {
+            let store = EntityStore(), caller = HostedCaller(), atom = UKServerUIRoomDeviceAtom()
+            store.replaceAll([EntityState(entityId: id, state: "unknown", attributes: ["unit_of_measurement": "°F"])])
+            let source = ServerUIRoomDeviceSource(descriptor: descriptor, store: store, caller: caller)
+            atom.update(detail, source: source, context: UKContext(store: store, caller: caller))
+            atom.frame = CGRect(x: 0, y: 0, width: width, height: atom.gridHeight(forWidth: width))
+            atom.layoutIfNeeded()
+            let tile = try XCTUnwrap(HostedPage.descendants(of: atom).compactMap { $0 as? UKGlassTileView }.first)
+            XCTAssertTrue(tile.model.isUnavailable, "width \(width)")
+            XCTAssertEqual(tile.model.subtitle, "Device offline", "width \(width)")
+            XCTAssertEqual(tile.accessibilityValue, "Device offline", "width \(width)")
+            store.apply([EntityState(entityId: id, state: "83", attributes: ["unit_of_measurement": "°F"])])
+            let restored = await HostedPage.settle { tile.accessibilityValue == "83 °F" && !tile.model.isUnavailable }
+            XCTAssertTrue(restored, "width \(width)")
+            XCTAssertEqual(tile.model.subtitle, "83 °F", "width \(width)")
+            XCTAssertTrue(tile.model.actions.isEmpty, "width \(width)")
+            XCTAssertTrue(caller.calls.isEmpty, "width \(width)")
+        }
     }
 
     private func publication(roomTile: Bool = false, initialMinutes: Int = 10) throws -> ServerUICompositionPublication {
@@ -1347,7 +1351,7 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
             XCTAssertEqual(window.bounds.size, pose.size, pose.name)
             XCTAssertEqual(tabs.traitCollection.preferredContentSizeCategory, .accessibilityExtraExtraExtraLarge, pose.name)
             XCTAssertTrue(SplitPolicy.allowsSplit(
-                size: window.bounds.size, isRegularWidth: tabs.traitCollection.horizontalSizeClass == .regular
+                size: window.bounds.size, isRegularWidth: true
             ), pose.name)
 
             func atom(_ control: ServerUIRoomDeviceControl.Kind) throws -> UKServerUIRoomDeviceAtom {

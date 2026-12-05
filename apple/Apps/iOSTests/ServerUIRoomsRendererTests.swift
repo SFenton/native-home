@@ -325,6 +325,33 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         XCTAssertTrue(caller.calls.isEmpty)
     }
 
+    func testPowerDiscUsesAuthoredIconAndFallsBackToTheCardIconAcrossFamilies() throws {
+        var withoutIcon = try ServerUIRendererFixture.roomsJSON()
+        guard case .object(var props) = try XCTUnwrap(
+            withoutIcon["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array?[0]["props"]
+        ), case .object(var power) = props["power"] else { throw XCTSkip("room power fixture is not an object") }
+        power["icon"] = nil
+        props["power"] = .object(power)
+        withoutIcon = try ServerUIRendererFixture.changing(
+            withoutIcon, path: "/document/pages/0/components/1/children/0/props", to: .object(props)
+        )
+
+        for width: CGFloat in [390, 466, 834] {
+            for (json, expected) in [
+                (try ServerUIRendererFixture.roomsJSON(), "bolt.fill"),
+                (withoutIcon, "powerplug"),
+            ] {
+                let (host, window, _) = try ServerUIRendererFixture.roomHost(
+                    size: CGSize(width: width, height: 900), json: json
+                )
+                let card = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["room-card-demo"]?.view as? UKGlassTileView)
+                let disc = try XCTUnwrap(card.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
+                XCTAssertEqual(disc.item.symbol, expected, "width \(width)")
+                window.isHidden = true
+            }
+        }
+    }
+
     func testUnavailableRoomCardKeepsNavigationAvailableWithoutExposingItsPowerAction() throws {
         for width: CGFloat in [390, 540, 720, 1024] {
             let (host, window, caller) = try ServerUIRendererFixture.roomHost(size: CGSize(width: width, height: 900))
@@ -368,6 +395,8 @@ final class ServerUIRoomsRendererTests: XCTestCase {
             let card = try XCTUnwrap(page.nodes["room-card-demo"]?.view as? UKGlassTileView)
             let body = try XCTUnwrap(card.accessibilityElements?.compactMap { $0 as? UKTileAccessibilityElement }.first)
             XCTAssertFalse(card.isEnabled, "author-disabled card body (width \(width))")
+            XCTAssertTrue(card.model.isUnavailable, "author-disabled card face (width \(width))")
+            XCTAssertEqual(card.face.drawnGlyphAlpha, 0.5, accuracy: 0.001, "dimmed author-disabled glyph (width \(width))")
             XCTAssertTrue(body.accessibilityTraits.contains(.notEnabled))
             XCTAssertFalse(body.accessibilityRespondsToUserInteraction)
             XCTAssertFalse(body.accessibilityActivate())
@@ -591,13 +620,14 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         XCTAssertTrue(HostedPage.descendants(of: section).contains { $0 === chip })
     }
 
-    func testHumidifierSheetCardKeepsItsBodyIconAndUsesPowerForTheSeparateDisc() throws {
+    func testHumidifierSheetCardKeepsItsBodyIconAndUsesItsAuthoredPowerIcon() throws {
         var fixture = try ServerUIRendererFixture.roomsJSON()
         let card = "/document/pages/0/components/1/children/0"
         let modalID = try XCTUnwrap(fixture["document"]?["modals"]?.array?.first?["id"])
         fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/kind", to: "humidifier")
         fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/binding/sourceId", to: "source-room-visible")
         fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/icon/name", to: "drop.fill")
+        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/power/icon/name", to: "power")
         fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/action", to: .object([
             "type": "present", "modalId": modalID, "arguments": .object([:]), "ifPresented": "reject",
         ]))

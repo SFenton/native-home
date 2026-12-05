@@ -489,7 +489,7 @@ enum ServerUICompositionShape {
             "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),
             "stateColors": .optional(array(object(["state": .text(160, blank: false), "fill": solidSlot]), 32)),
             "climateActionTone": .optional(.bool),
-            "action": .optional(navigationAction), "power": .optional(powerAction)
+            "action": .optional(navigationAction), "power": .optional(roomPowerAction)
         ])
     }()
     static let cameraSource: Shape = {
@@ -602,11 +602,12 @@ enum ServerUICompositionShape {
         object(["type": fixed("domain"), "sourceId": id, "intent": fixed("power.toggle"),
                 "feedback": fixed("policy"), "confirmation": confirmation])
     }()
+    static let roomPowerAction: Shape = {
+        object(["type": fixed("domain"), "sourceId": id, "intent": fixed("power.toggle"),
+                "feedback": fixed("policy"), "confirmation": confirmation, "icon": .optional(symbol)])
+    }()
     static let navigationAction: Shape = {
         action(allowing: ["push", "select-tab", "present", "dismiss-then-push", "set-local"])
-    }()
-    static let powerAction: Shape = {
-        action(allowing: ["domain", "set-local"])
     }()
     /// The actions an action slot allows; `ruled` also allows the action chosen by rule (`sh.action-rules@1`).
     private static func action(allowing allowed: Set<String>?, ruled: Bool = false) -> Shape {

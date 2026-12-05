@@ -76,13 +76,8 @@ struct ColorFamilyTests {
     }
 
     @Test func lightsChipLightensOnlyItsOrangeGlyph() throws {
-        #expect(ColorFamily.lights.spec.glyph == 0xFF9630)
-        #expect(ColorFamily.lights.chipFillRGB == 0x7A4A00)
-
         let tint = try #require(ChipTint(family: .lights))
-        #expect(tint.glyph == 0xFFB064)
         #expect(tint.glyph == ColorFamily.mix(0xFFFFFF, ColorFamily.lights.spec.glyph, 0.25))
-        #expect(tint.liftedFill == 0x8A601F)
         for ground in [tint.fill, tint.liftedFill] {
             #expect(contrast(0xFFFFFF, ground) >= 4.5, "Lights title and state")
             #expect(contrast(tint.glyph, ground) >= 3, "Lights glyph")

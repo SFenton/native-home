@@ -1,3 +1,5 @@
+// MARK: - Publication revision
+
 /// Resolves a deferred call only while the publication that asked the question is still current.
 @MainActor
 struct UKServerUIDeferredCallConfirmation<Resolved> {
@@ -17,6 +19,8 @@ struct UKServerUIDeferredCallConfirmation<Resolved> {
     }
 }
 
+// MARK: - Bound toggle admission
+
 /// The polarity and authored action slot a bound toggle requested before an additional confirmation.
 struct UKServerUIBoundToggleConfirmation<Action: Equatable> {
     let requestedOn: Bool
@@ -30,6 +34,8 @@ struct UKServerUIBoundToggleConfirmation<Action: Equatable> {
     }
 }
 
+// MARK: - Bound button admission
+
 /// Node admission and repeat ownership captured by one bound button request.
 struct UKServerUIBoundButtonAdmission<Identity: Equatable> {
     let repeatItem: UKServerUIDeferredRepeatItemClaim<Identity>
@@ -40,12 +46,16 @@ struct UKServerUIBoundButtonAdmission<Identity: Equatable> {
     }
 }
 
+// MARK: - Repeat record ticket
+
 /// The identity lifetime of one repeat record in one retained cell scope.
 struct UKServerUIDeferredRepeatItemTicket<Identity: Equatable>: Equatable {
     fileprivate let owner: ObjectIdentifier
     fileprivate let identity: Identity
     fileprivate let generation: UInt64
 }
+
+// MARK: - Repeat record lifetime
 
 /// Tracks source-backed record identity without treating value-only updates as a replacement.
 struct UKServerUIDeferredRepeatItemLifetime<Identity: Equatable> {
@@ -68,6 +78,8 @@ struct UKServerUIDeferredRepeatItemLifetime<Identity: Equatable> {
         return .init(owner: ObjectIdentifier(owner), identity: identity, generation: generation)
     }
 }
+
+// MARK: - Repeat record claim
 
 /// A repeat-item admission captured when a deferred call was requested.
 enum UKServerUIDeferredRepeatItemClaim<Identity: Equatable>: Equatable {

@@ -3,6 +3,8 @@ import Foundation
 import HassDesign
 import HassTelemetry
 
+// MARK: - Preview diagnostics
+
 /// Preview-owned diagnostics: in-memory samples and a temporary image/MetricKit store, never the app's globals.
 @MainActor
 final class UKServerUIPreviewPerformanceDiagnostics {
@@ -57,6 +59,8 @@ final class UKServerUIPreviewPerformanceDiagnostics {
         return url
     }
 }
+
+// MARK: - Preview provider
 
 extension UKServerUIPerformanceProvider.Dependencies {
     @MainActor

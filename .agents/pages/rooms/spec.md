@@ -16,7 +16,7 @@ Source: `ha-sfenton-react-dash@9ac2a46` `src/constants/roomPages.ts` (`ROOM_PAGE
 - Subtitle: subtitle entities joined with " • " (with units), else the state label when `showState`.
 - A climate card truncates a numeric temperature from its own selected source alias toward zero to one decimal (`71.89°F` → `71.8°F`). An explicit display precision keeps the reported text. Nonnumeric readings retain the reported unit once (`low` with `°C` → `Low°C`); `Unknown` and `Unavailable` remain unitless. Other aliases, non-temperature readings and status chips keep their original formatting.
 - An occupancy card uses Detected/Clear for its default state and distinguishes a reported Unknown from missing or Unavailable. Authored words take precedence. VoiceOver keeps the displayed unknown-state line without inventing one for a card that omits it; redaction masks both displayed and spoken readings as Hidden.
-- Dimmed: unavailable, a `disabledStates` state, or an inactive light/fan/grill/media/power card. Unavailable cards do nothing.
+- Dimmed: unavailable, a `disabledStates` state, or an inactive light/fan/grill/media/power card. Author-disabled cards do nothing; unavailable state sources leave authored navigation available while their commands stay disabled.
 - Washes: `stateColors` (towel rack on), Eight Sleep `hvac_action` (heating, cooling, idle; off with presence).
 - Personal titles: "Your Side" / "Your PC" for the signed-in resident, "<Name>'s Side" for the other.
 - Actions: towel racks flip with explicit `turn_on` / `turn_off` (never `toggle`); PCs press their on/off `input_button` from the shown power state; Studio sources run the remote's toggles.
@@ -40,7 +40,7 @@ The grid owns geometry and fold policy; the source owns destinations, ranking, v
 Keep the Dynamic Type grid and [HIG button](https://developer.apple.com/design/human-interface-guidelines/buttons) semantics.
 Schema 2 still reads `room-card`, `room-chip`, `room-section` and `room-navigation-grid`.
 Cards read explicit entity sources, ordered subtitle sources, authored state labels and active/disabled states; navigation bodies and optional canonical power discs remain separate.
-On a humidifier card that presents a sheet, the body keeps its authored icon. A separate policy-backed Power disc uses the power symbol and its own bound power source.
+Room-card Power actions may author their own icon. Without one, the disc keeps the card's authored icon. The body keeps its own icon and separate navigation or state behavior.
 Sections reuse the production header and grid/lead-row/two-column-fill arrangement. Destination labels, SF Symbols, fills, visibility gates, counters, actions and visit keys are authored, not inferred from a page ID.
 The `room-navigation@1` model samples descending visit rank once per presentation, with configured ties; live visibility never changes that retained order. Visits use the same explicit script intent as the production grid, over an injected script/key, and survive sheet dismissal.
 

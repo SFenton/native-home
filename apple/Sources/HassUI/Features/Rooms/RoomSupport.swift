@@ -64,23 +64,6 @@ struct RoomTileFace: Equatable {
     /// Light cards that are really power devices (the towel rack's heat wave): bright yellow, not the lit tile.
     static let powerIcons: Set<String> = ["mdi:heat-wave", "heat.waves"]
 
-    /// The symbol carried by a room card's Power item; the body keeps the authored drawn symbol.
-    static func powerItemSymbol(
-        kind: RoomCardKind,
-        authoredIcon: String,
-        drawnIcon: String,
-        action: ServerUICompositionDocument.Action?,
-        confirmation: ServerUICompositionDocument.Confirmation?
-    ) -> String {
-        if kind == .humidifier, case .present? = action, confirmation == .policy {
-            return "power"
-        }
-        if kind == .light, action == nil, confirmation == .policy, powerIcons.contains(authoredIcon) {
-            return "power"
-        }
-        return drawnIcon
-    }
-
     /// The family a kind of card belongs to. Thermostats and bed sides change family with their action
     /// (``resolve(_:entity:display:running:)``);
     /// `.neutral` here is only what an unavailable climate card draws.

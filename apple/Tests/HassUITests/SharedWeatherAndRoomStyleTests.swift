@@ -74,41 +74,4 @@ struct SharedWeatherAndRoomStyleTests {
         for (kind, family) in expected { #expect(RoomTileFace.family(kind, icon: "mdi:x") == family) }
     }
 
-    @Test func configuredPowerItemsChangeOnlySheetlessHeatWaveLightDiscs() {
-        typealias D = ServerUICompositionDocument
-        let sheet = D.Action.present(modalId: "device-sheet", arguments: D.EmptyObject(), ifPresented: .replace)
-        let additional = D.Confirmation.additional(
-            style: .alert,
-            title: "Confirm",
-            message: nil,
-            confirmLabel: "Continue",
-            cancelLabel: "Cancel",
-            destructive: false
-        )
-        func symbol(
-            kind: RoomCardKind = .light,
-            authoredIcon: String = "heat.waves",
-            drawnIcon: String = "heat.waves",
-            action: D.Action? = nil,
-            confirmation: D.Confirmation? = .policy
-        ) -> String {
-            RoomTileFace.powerItemSymbol(
-                kind: kind,
-                authoredIcon: authoredIcon,
-                drawnIcon: drawnIcon,
-                action: action,
-                confirmation: confirmation
-            )
-        }
-
-        #expect(symbol(authoredIcon: "mdi:heat-wave") == "power")
-        #expect(symbol() == "power")
-        #expect(symbol(action: sheet) == "heat.waves", "A sheet-bearing light still keeps its authored item and navigation.")
-        #expect(symbol(kind: .wakeLight) == "heat.waves", "Wake lights share the family, not the sheetless item special case.")
-        #expect(symbol(authoredIcon: "sun.max", drawnIcon: "sun.max") == "sun.max")
-        #expect(symbol(confirmation: additional) == "heat.waves")
-        #expect(symbol(confirmation: nil) == "heat.waves")
-        #expect(symbol(kind: .humidifier, authoredIcon: "drop.fill", drawnIcon: "drop.fill", action: sheet) == "power")
-        #expect(symbol(kind: .humidifier, authoredIcon: "drop.fill", drawnIcon: "drop.fill") == "drop.fill")
-    }
 }

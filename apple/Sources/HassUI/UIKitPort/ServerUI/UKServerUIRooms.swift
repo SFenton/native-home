@@ -139,13 +139,7 @@ enum UKServerUIRooms {
             } else if let view = view as? UKGlassTileView {
                 let powerId = definition.power.flatMap { bindings.entityID(for: $0.sourceId).value }
                 let power = definition.power.flatMap { bindings.powers[$0.sourceId] }
-                let discSymbol = RoomTileFace.powerItemSymbol(
-                    kind: definition.kind,
-                    authoredIcon: definition.icon.name,
-                    drawnIcon: definition.icon.drawn,
-                    action: definition.action,
-                    confirmation: definition.power?.confirmation
-                )
+                let discSymbol = definition.power?.icon?.drawn ?? definition.icon.drawn
                 let projection = power?.projection(entityID: powerId, symbol: discSymbol)
                 let specs = projection.map { [$0.spec] } ?? []
                 let behavior: TileBehavior = body != nil ? .navigate
@@ -154,7 +148,7 @@ enum UKServerUIRooms {
                                              subtitle: projection?.failed == true ? "Didn't Respond" : subtitle,
                                              symbol: definition.icon.drawn, family: face.family,
                                              isActive: projection?.spec.isOn ?? face.isActive,
-                                             isUnavailable: display.isUnavailable,
+                                             isUnavailable: display.isUnavailable || bodyDisabled,
                                              isError: projection?.failed == true, behavior: behavior,
                                              actions: specs.items, identifier: definition.node.id)
                 model.navigationEnabled = body == nil ? nil : !bodyDisabled
