@@ -30,7 +30,8 @@
   var cfg = Mock.componentConfig('StatusChip', { surfaces: ['page'] });
   var extra = {
     'neutral': { title: 'Neutral (nothing active)', note: 'the thin module with the secondary ink: Lights All Off, Occupancy Clear, Security while arming or unknown', render: S([{ cap: 'page · neutral chips', chips: function () { return [C.lights(0), C.occupancy(false), C.security('arming'), C.security('unknown')]; } }]) },
-    'lights-on': { title: 'Lights on', note: 'amber #7A4A00 with an orange glyph (the lit tile has no fill, so the chip takes the amber)', render: S([{ cap: 'page · lights', chips: function () { return [C.lights(1), C.lights(14)]; } }]) },
+    'lights-on': { title: 'Lights on', note: 'amber #7A4A00 with the lifted orange glyph #FFB064 (the lit tile has no fill, so the chip takes the amber)', render: S([{ cap: 'page · lights', chips: function () { return [C.lights(1), C.lights(14)]; } }]) },
+    'power-on': { title: 'Power on', note: 'dark amber-gold #766307 with the yellow #FFD60A glyph; the tile itself stays bright yellow with dark ink', render: S([{ cap: 'page · power', chips: function () { return [C.power(true)]; } }]) },
     'security-modes': { title: 'Security: every alarm mode', note: 'always the mode\'s fill (white glyph), neutral while arming or unknown', render: S([{ cap: 'page · five modes and arming', chips: function () { return ['armed_home', 'armed_away', 'armed_night', 'disarmed', 'triggered', 'arming'].map(C.security); } }]) },
     'climate': { title: 'Climate: the temperature colour', note: 'the web gradient at the range\'s mean, scaled to 73% and darkened until white reads 4.5:1; the yellow thermometer stays where it holds 3:1', render: S([{ cap: 'page · 50 to 85 F', chips: function () { return [[50, '48–52°F'], [60, '58–62°F'], [68, '66–70°F'], [74, '72–76°F'], [80, '78–82°F'], [85, '83–87°F']].map(function (x) { return C.climate(x[1], x[0]); }); } }]) },
     'occupancy': { title: 'Occupancy', note: 'one person symbol: outline when clear, filled with the green only while detected', render: S([{ cap: 'page · clear and detected', chips: function () { return [C.occupancy(false), C.occupancy(true)]; } }]) },
@@ -40,7 +41,7 @@
     'redacted': { title: 'Redacted ("Hidden")', note: 'while screenshots are redacted, Security and Occupancy summaries read Hidden; the fill still follows the entity', render: S([{ cap: 'page · privacy on', chips: function () { return [Object.assign(C.security('armed_home'), { summary: 'Hidden' }), Object.assign(C.occupancy(true), { summary: 'Hidden' })]; } }]) },
     'long-text': { title: 'Long summaries', note: 'a chip keeps its own width so live values never shift neighbours; the compact rail scrolls, the regular rail wraps. In the app the summary wraps only when the chip is offered less width than its text', render: S([{ cap: 'page · long', chips: function () { return [C.airQuality('AQI 118–142 · PM2.5 38–54', [255, 126, 0]), C.climate('83.4–87.9°F', 85), C.contacts('armed', 14), C.lights(142)]; } }]) },
     'colours': { title: 'Chip fills and contrast (reference)', note: 'white text on every chip fill is at least 4.5:1, also under the 12% top highlight', render: function (ctx) {
-      var rows = [['Lights', '#7A4A00', '#FF9630'], ['Climate (navy default)', '#195482', '#FFCC00'], ['Air (teal default)', '#006E63', '#2FD3C1'], ['Occupancy', '#2A732E', '#FFFFFF'], ['Security Home', '#1565C0', '#FFFFFF'], ['Security Away', '#C62828', '#FFFFFF'], ['Security Night', '#7B1FA2', '#FFFFFF'], ['Security Disarmed', '#2A732E', '#FFFFFF'], ['Security Triggered', '#D70015', '#FFFFFF'],
+      var rows = [['Lights', '#7A4A00', '#FFB064'], ['Power', '#766307', '#FFD60A'], ['Climate (navy default)', '#195482', '#FFCC00'], ['Air (teal default)', '#006E63', '#2FD3C1'], ['Occupancy', '#2A732E', '#FFFFFF'], ['Security Home', '#1565C0', '#FFFFFF'], ['Security Away', '#C62828', '#FFFFFF'], ['Security Night', '#7B1FA2', '#FFFFFF'], ['Security Disarmed', '#2A732E', '#FFFFFF'], ['Security Triggered', '#D70015', '#FFFFFF'],
         ['Contact closed', '#3B523E', '#7ED787'], ['Contact open home', '#8A5200', '#FFC25C'], ['Contact open away', '#B23A26', '#FFD2C8'], ['Contact open armed', '#D70015', '#FFFFFF']];
       return h('div.k-table-wrap', h('table', h('thead', h('tr', ['Chip', 'Fill', 'Contrast (white text, glyph)'].map(function (t) { return h('th', t); }))), h('tbody', rows.map(function (r) { var c = contrastRow(r[0], r[1], r[2]); return h('tr', h('td', c[0]), h('td', c[1], r[1]), h('td', c[2].split(' · ').slice(1).join(' · '))); }))));
     } },
@@ -104,7 +105,7 @@
       'The AQI colours in the air-quality state are the standard AQI palette as a stand-in for what input_text.demo_color_3 holds; the chip colour maths is the real ChipTint.fromWeb.',
       'Glyphs are the kit\'s SF Symbol stand-ins.',
     ],
-    changelog: [{ date: '2026-10-23', note: 'First pass: every family and computed colour, neutral, inert, redacted, long text, contrast table and AX5.' }],
+    changelog: [{ date: '2026-10-23', note: 'First pass: every family and computed colour, neutral, inert, redacted, long text, contrast table and AX5.' }, { date: '2026-12-05', note: 'Matched the shipped chip-only Lights glyph and dark Power fill.' }],
   }));
 })();
 </script></body></html>

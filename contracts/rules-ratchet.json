@@ -915,7 +915,7 @@
   },
   ".agents/patterns/camera-streams.md": {
    "long_lines": 2,
-   "over_words": 303
+   "over_words": 284
   },
   ".agents/patterns/check-row.md": {
    "forbidden": 7,
@@ -1055,8 +1055,8 @@
    "long_lines": 1
   },
   ".agents/patterns/vacuum-sheet.md": {
-   "long_lines": 9,
-   "over_words": 90
+   "long_lines": 8,
+   "over_words": 81
   },
   ".agents/patterns/valetudo-map.md": {
    "forbidden": 3,

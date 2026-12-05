@@ -56,7 +56,7 @@
   --lit-ink: #1C1C1E; --lit-ink-2: rgba(28, 28, 30, .85); --power-top: #FFE45C; --power-ink-2: rgba(40, 32, 0, .82);
 
   /* Colour families: glyph on dark, glyph on a light sheet, on-tile fill, ink on fill (ColorFamily.spec). */
-  --fam-lights-glyph: #FF9630;     --fam-lights-glyph-light: #BD6F24;    --fam-lights-chip: #7A4A00;
+  --fam-lights-glyph: #FF9630;     --fam-lights-glyph-light: #BD6F24;    --fam-lights-chip: #7A4A00; --fam-lights-chip-glyph: #FFB064;
   --fam-heating-glyph: #FF7A2F;    --fam-heating-glyph-light: #CF6326;   --fam-heating-fill: #A8440A;
   --fam-cooling-glyph: #3FC6D2;    --fam-cooling-glyph-light: #2D8F97;   --fam-cooling-fill: #1B6F78;
   --fam-vents-glyph: #8FA8FF;      --fam-vents-glyph-light: #6D80C2;     --fam-vents-fill: #3B58B8;
@@ -66,7 +66,7 @@
   --fam-contact-glyph: #7ED787;    --fam-contact-glyph-light: #54905A;   --fam-contact-fill: #3B523E;
   --fam-media-glyph: #FF7AA8;      --fam-media-glyph-light: #C96085;     --fam-media-fill: #A03A61;
   --fam-cleaning-glyph: #C88CFA;   --fam-cleaning-glyph-light: #9C6DC3;  --fam-cleaning-fill: #7A3FB0;
-  --fam-power-glyph: #FFD60A;      --fam-power-glyph-light: #998006;     --fam-power-fill: #FFD60A;
+  --fam-power-glyph: #FFD60A;      --fam-power-glyph-light: #998006;     --fam-power-fill: #FFD60A; --fam-power-chip: #766307;
   --fam-cooking-glyph: #FF8A4C;    --fam-cooking-glyph-light: #C46A3B;   --fam-cooking-fill: #A8420E;
   --fam-climate-glyph: #FFCC00;    --fam-climate-glyph-light: #9E7E00;   --fam-climate-fill: #195482;
   --fam-sec-home-glyph: #64B0FF;   --fam-sec-home-glyph-light: #4C86C2;  --fam-sec-home-fill: #1565C0;

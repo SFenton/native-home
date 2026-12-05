@@ -4,6 +4,7 @@
 
 - Proposal and decision: [alert-conventions](../design/mockups/proposals/alert-conventions/alert-conventions.html), decided 2026-10-24. HIG: Alerts, Action sheets.
 - Canonical copy and presenters: `HassUI/Common/AlertCopy.swift`. **All alert and dialog copy lives in the `AlertCopy` namespace** (like `LoginCopy`): a `Spec` (title, optional message, confirming `Action`, Cancel) per decision, with `Action.Role` (`plain`, `destructive`, `cancel`) so the tests state roles. Never write an alert title or button as a literal in a view. Two modifiers present a spec: `alert(_:isPresented:confirmID:cancelID:onCancel:onConfirm:)` (and an `item:` variant that hands the item to the button) and `confirmationDialog(_:isPresented:confirmID:onConfirm:)`.
+- Preview-only destructive confirmations stay in `AlertCopy` too; `resetPreviewMeasurements` names the preview scope so it cannot imply that the app's recorded telemetry is reset.
 - Tests: `AlertCopyTests` (strings, roles, the long-name rule, the grocery rule). A new alert adds its spec there.
 
 ## The rules
