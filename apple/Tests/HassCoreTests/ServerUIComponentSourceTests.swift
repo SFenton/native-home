@@ -55,8 +55,9 @@ struct ServerUIComponentSourceTests {
         ])]) : .array([moved])
         document["levels"] = .array([.object(level)])
         envelope["document"] = .object(document)
-        let sheetLevels = JSONValue.string("sh.sheet-levels@1")
-        envelope["capabilities"] = .array(capabilities.contains(sheetLevels) ? capabilities : capabilities + [sheetLevels])
+        var manifest = capabilities.compactMap(\.string)
+        if !manifest.contains("sh.sheet-levels@1") { manifest.append("sh.sheet-levels@1") }
+        envelope["capabilities"] = .array(manifest.sorted().map(JSONValue.string))
         return .object(envelope)
     }
 
