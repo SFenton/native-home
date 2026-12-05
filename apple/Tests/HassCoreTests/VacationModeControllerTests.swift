@@ -4,7 +4,7 @@ import Testing
 import HassTestSupport
 
 @MainActor
-@Suite(.demoHouse)
+@Suite(.serialized, .demoHouse)
 struct VacationModeControllerTests {
     struct Harness {
         let controller: VacationModeController
