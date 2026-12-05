@@ -627,12 +627,15 @@ struct ServerUIBedroomDraftTests {
         let ticket = draft.value
         var edited = alarm
         edited.localTime = "08:40"
+        let generation = draft.draftGeneration
         draft.update { $0 = .wake(edited) }
+        #expect(draft.draftGeneration == generation)
         #expect(await draft.delete(confirming: ticket) == false)
         #expect(caller.calls.isEmpty)
         #expect(draft.reload())
         #expect(draft.value == ticket)
         #expect(!draft.dirty)
+        #expect(draft.draftGeneration == generation + 1)
     }
 
     @Test func staleDraftOffersExplicitReloadAndKeepsItsOpenedTitleUntilThen() throws {
@@ -718,10 +721,12 @@ struct ServerUIBedroomDraftTests {
             alarm.label = "Unsaved synthetic change"
             value = .wake(alarm)
         }
+        let generation = draft.draftGeneration
         #expect(draft.protectsPublication)
         #expect(draft.discard())
         #expect(draft.value == .wake(alarm))
         #expect(draft.completed && !draft.protectsPublication)
+        #expect(draft.draftGeneration == generation + 1)
         #expect(caller.calls.isEmpty)
     }
 

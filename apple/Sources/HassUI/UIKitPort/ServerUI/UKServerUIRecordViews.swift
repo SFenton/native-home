@@ -23,6 +23,7 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
     private var sectionHeaders: [String: UIView] = [:]
     private let grid = UKDynamicGridView()
     private let message = UILabel.uk(.body, ink: UKDesignInk.secondary)
+    private var messageStyle: UIFont.TextStyle = .body
     private let summary = UILabel.uk(.subheadline, ink: UKDesignInk.secondary)
     /// The recipes footer while the next page loads; paging itself starts from the viewport, never from a button.
     private let loadingMore = UKArcSpinnerView(.compact, label: "Loading More Recipes")
@@ -160,7 +161,14 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
         }
         let records = retainedRecords
         gate?.isReady = definition.template == .carousel || !provider.loading || !records.isEmpty || provider.error != nil || commandError != nil
-        let notice = commandError ?? provider.error ?? (!provider.loading && records.isEmpty ? definition.emptyText : nil)
+        let failure = commandError ?? provider.error
+        let readyEmpty = failure == nil && !provider.loading && records.isEmpty
+        let notice = failure ?? (readyEmpty ? definition.emptyText : nil)
+        let style: UIFont.TextStyle = readyEmpty && (provider as? UKServerUIBedroomCollection)?.day != nil ? .subheadline : .body
+        if style != messageStyle {
+            messageStyle = style
+            message.font = .ukFont(style)
+        }
         message.text = notice
         message.textColor = page.context.surface == .sheet ? UKDesignInk.secondary : UKInk.onDarkSecondary
         summary.text = provider.summary

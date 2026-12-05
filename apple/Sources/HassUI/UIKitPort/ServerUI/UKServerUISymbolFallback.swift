@@ -1,6 +1,7 @@
 #if os(iOS)
 import Foundation
 import HassCore
+import HassDesign
 
 // MARK: - Drawn symbols
 
@@ -23,8 +24,14 @@ enum ServerUISymbolFallback {
         state = State(check: check)
     }
 
+    /// The SF Symbol corresponding to `name`, including the historical MDI mapping, before an OS availability check.
+    static func authoredSymbol(_ name: String) -> String {
+        name.hasPrefix("mdi:") ? SymbolMap.symbol(for: name) : name
+    }
+
     /// The symbol to draw for `name`: the name itself, or ``ServerUIDeviceFacts/fallbackSymbol`` when the installed check fails it.
     static func resolve(_ name: String) -> String {
+        let name = authoredSymbol(name)
         lock.lock()
         let (check, known) = (state.check, state.memo[name])
         lock.unlock()

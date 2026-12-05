@@ -101,6 +101,14 @@ public enum ChoresConfig {
             return false
         }
 
+        /// The first authored list authorized to create an assigned task for the current viewer.
+        public func assignedTaskList(for viewerUserId: String?) -> TodoList? {
+            guard case .assignedTask = addAction else { return nil }
+            return lists.first { list in
+                list.userIds.isEmpty || viewerUserId.map { list.userIds.contains($0) } == true
+            }
+        }
+
         /// Whether rows can be renamed (the admin To-Do only).
         public var editsAdminTodo: Bool {
             if case .adminTodo = addAction { return true }

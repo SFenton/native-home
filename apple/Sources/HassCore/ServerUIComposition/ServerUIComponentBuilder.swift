@@ -49,7 +49,7 @@ extension ServerUIComponentExpansion {
             ownSourceCount = own.count
             takenSourceIds = Set(own.compactMap { $0["id"]?.string })
             readLibrary(document["componentLibrary"]?.array ?? [])
-            for kind in ["pages", "modals"] {
+            for kind in ["pages", "modals", "levels"] {
                 guard let surfaces = document[kind]?.array else { continue }
                 document[kind] = .array(surfaces.enumerated().map { index, surface in
                     guard case .object(var object) = surface, let nodes = object["components"]?.array else { return surface }

@@ -337,6 +337,18 @@ public enum VacuumRuntime {
 /// Tone of a status pill or tile.
 public enum VacuumTone: String, Sendable { case active, danger, neutral, ok, returning, unavailable, warning }
 
+/// Unitless consumable sensors historically report minutes. Other units must identify a duration before it can warn.
+private func consumableMinutes(_ state: String?, unit: String?) -> Double? {
+    guard let state, let amount = Double(state.trimmed), amount.isFinite else { return nil }
+    switch unit?.trimmed {
+    case nil, "", "min": return amount
+    case "h":
+        let minutes = amount * 60
+        return minutes.isFinite ? minutes : nil
+    default: return nil
+    }
+}
+
 /// Icon and tone for a vacuum state (`vacuumStateVisual`).
 public struct VacuumVisual: Equatable, Sendable {
     public var icon: String
@@ -370,12 +382,12 @@ public struct VacuumVisual: Equatable, Sendable {
     public static let consumableWarningMinutes = 600.0
 
     /// A consumable's icon and tone (`vacuumConsumableVisual`).
-    public static func consumable(_ consumable: VacuumConfig.Consumable, state: String?) -> VacuumVisual {
+    public static func consumable(_ consumable: VacuumConfig.Consumable, state: String?, unit: String? = nil) -> VacuumVisual {
         if VacuumStatusResolver.isUnavailable(state) { return .init(icon: "mdi:help-circle-outline", tone: .unavailable) }
         if consumable.valueKind == .status {
             return state?.trimmed.lowercased() == "ok" ? .init(icon: consumable.icon, tone: .ok) : .init(icon: "mdi:alert-circle", tone: .warning)
         }
-        guard let minutes = state.flatMap(Double.init) else { return .init(icon: consumable.icon, tone: .neutral) }
+        guard let minutes = consumableMinutes(state, unit: unit) else { return .init(icon: consumable.icon, tone: .neutral) }
         if minutes <= 0 { return .init(icon: "mdi:wrench-clock", tone: .danger) }
         if minutes <= consumableWarningMinutes { return .init(icon: "mdi:timer-alert-outline", tone: .warning) }
         return .init(icon: consumable.icon, tone: .neutral)
@@ -416,12 +428,15 @@ public enum VacuumFormat {
             let value = self.state(state)
             return value.lowercased() == "ok" ? "OK" : value
         }
-        guard let minutes = Double(state) else { return unit.map { "\(state) \($0)" } ?? state }
+        guard let minutes = consumableMinutes(state, unit: unit) else {
+            guard let unit = unit?.trimmed, !unit.isEmpty else { return state }
+            return "\(state) \(unit)"
+        }
         if minutes <= 0 { return "Due" }
         if minutes < 60 { return "\(Int(minutes.rounded()))m left" }
         let hours = minutes / 60
-        let rounded = hours < 10 ? (hours * 10).rounded() / 10 : hours.rounded()
-        return "\(number(rounded))h left"
+        let amount = hours < 10 ? number((hours * 10).rounded() / 10) : String(format: "%.0f", hours.rounded())
+        return "\(amount)h left"
     }
 
     /// A length in metres: `1.25 m`, `2 m` (`formatAreaLength`).

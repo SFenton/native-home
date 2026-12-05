@@ -63,12 +63,22 @@ enum UKServerUIStateTileViews {
         let look = UKStateTileLooks.look(resolution, request: request, icon: glyph, text: words, isActive: resolution.isActive,
                                          hasDisc: spec != nil)
         let hasDisc = spec != nil && (!request.isUnknown || style.keepsDiscWhenUnknown)
-        var model = hasDisc
-            ? UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: glyph, family: .neutral, isActive: resolution.isActive,
-                               isUnavailable: request.isUnknown, isError: look.stateClass == .error,
-                               behavior: .perform(style.actionId), actions: spec.map { [$0].items } ?? [], identifier: tile.node.id)
-            : UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: glyph, family: .neutral, isActive: resolution.isActive,
-                               isUnavailable: request.isUnknown, isError: look.stateClass == .error, kind: .state, identifier: tile.node.id)
+        var model: UKGlassTileModel
+        if hasDisc {
+            model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: glyph, family: .neutral,
+                                     isActive: resolution.isActive, isUnavailable: request.isUnknown,
+                                     isError: look.stateClass == .error,
+                                     behavior: tile.action == nil ? .perform(style.actionId) : .navigate,
+                                     actions: spec.map { [$0].items } ?? [], identifier: tile.node.id)
+        } else if tile.action != nil {
+            model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: glyph, family: .neutral,
+                                     isActive: resolution.isActive, isUnavailable: request.isUnknown,
+                                     isError: look.stateClass == .error, behavior: .navigate, identifier: tile.node.id)
+        } else {
+            model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: glyph, family: .neutral,
+                                     isActive: resolution.isActive, isUnavailable: request.isUnknown,
+                                     isError: look.stateClass == .error, kind: .state, identifier: tile.node.id)
+        }
         model.fillRGB = resolution.fill
         model.fillDarkRGB = resolution.fillDark
         model.stateCandidates = style.rules.compactMap(\.words) + style.rules.flatMap(\.states).map { StateStyle.title($0) }
@@ -180,6 +190,7 @@ enum UKServerUIStateTileViews {
                     if isProjected && (hidden || loading) { return nil }
                     return renderer.bindings.bedroom(action.sourceId)?.powerSpec()
                 })
+            if tile.action != nil, !isProjected { face.model.navigationEnabled = allowed }
             node?.layoutMemory = discMemory
             let ticks = countdownSizing != nil && subtitle != nil && face.model.subtitle == subtitle
             if ticks {
@@ -190,7 +201,7 @@ enum UKServerUIStateTileViews {
             // A drag holds its tile: the latest model waits for the finger to lift (C8).
             let configure: () -> Void = { [first] in view.configure(face.model, environment: UKTileEnvironment(context: page.context), animated: !first,
                            action: tile.action.map { destination in { [weak page, weak renderer, weak view] in
-                               guard let page else { return }
+                               guard let page, allowed else { return }
                                renderer?.activate(destination, from: page, source: view)
                            } },
                            perform: { [weak page, weak renderer, weak view] id in

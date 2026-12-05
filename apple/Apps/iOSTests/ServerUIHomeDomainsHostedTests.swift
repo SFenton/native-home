@@ -43,7 +43,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         let cameraReader = UKCameraReadProvider(descriptors: cameras, appear: { _ in }, disappear: { _ in },
             retry: { _ in }, snapshotURL: { _ in nil }, offline: { false })
         return try UKServerUIRenderer(publication: publication, context: UKContext(store: store, caller: caller),
-            backdrop: ServerUIRendererFixture.backdrop(), cameraPool: CameraStreamPool(modes: [], observesApp: false),
+            backdrop: ServerUIRendererFixture.backdrop(), cameraPool: ServerUICameraHostedFixture.inertPool(),
             weatherReader: reader, cameraReader: cameraReader)
     }
 

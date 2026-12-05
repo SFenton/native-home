@@ -49,6 +49,7 @@ final class UKServerUIPreview: UIViewController {
 
         init(publication: ServerUICompositionPublication, context: UKContext,
              assets: ServerUIStagedAssets, backdrop: HouseBackdropStore, renderDirectory: URL,
+             cameraPool: CameraStreamPool = .shared,
              weatherReader: ServerUIWeatherReader? = nil, cameraReader: UKCameraReadProvider? = nil,
              fixtures: UKServerUIPreviewFixtures? = nil, live: UKServerUIPreviewLiveProviders.Supply? = nil) throws {
             try fixtures?.prepare(publication, backdrop: backdrop)
@@ -59,7 +60,8 @@ final class UKServerUIPreview: UIViewController {
                 deviceResponder: live?.responder ?? fixtures?.caller, scheduleStorage: live?.schedules,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),
                 roomResidentId: { live?.roomResidentId() ?? fixtures?.viewerKey },
-                weatherReader: weatherReader, cameraReader: cameraReader, accountProvider: live?.account ?? fixtures,
+                cameraPool: cameraPool, weatherReader: weatherReader, cameraReader: cameraReader,
+                accountProvider: live?.account ?? fixtures,
                 settingsProviders: live?.settings ?? fixtures?.settings ?? [:], shellHeader: live?.shellHeader ?? fixtures?.header)
             self.assets = assets
             self.backdrop = backdrop

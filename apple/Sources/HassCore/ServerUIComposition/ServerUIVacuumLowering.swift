@@ -18,7 +18,7 @@ import Foundation
 /// `consumable`, every `command`, `map`, `area-editor`, `outcomes`, `notices`, `report`, `target`, `clear-area`, `settings` and the
 /// `rooms` choice.
 ///
-/// The entities a lowered node reads become `ha-entity` sources named `lowered.<entity id>`, added once to the document.
+/// The entities a lowered node reads use one literal `ha-entity` source each, normally named `lowered.<entity id>`.
 enum ServerUIVacuumLowering {
     typealias D = ServerUICompositionDocument
 
@@ -27,7 +27,7 @@ enum ServerUIVacuumLowering {
         var descriptors: [String: ServerUIVacuumDescriptor] = [:]
         for case .vacuum(let id, let descriptor) in document.dataSources { descriptors[id] = descriptor }
         guard !descriptors.isEmpty else { return document }
-        let context = Context(existing: Set(document.dataSources.map(\.id)))
+        let context = Context(existing: document.dataSources)
         func lowered(_ surface: D.Surface) -> D.Surface {
             var surface = surface
             surface.components = surface.components.map { component in
@@ -79,8 +79,15 @@ enum ServerUIVacuumLowering {
         /// The saved styles the lowered tiles name, added to the document's library once.
         private(set) var styles: [ServerUIStateStyleLibrary.Entry] = []
         private var known: Set<String>
+        private var sourceByEntity: [String: String] = [:]
+        private var fallbackNumber = 0
 
-        init(existing: Set<String>) { known = existing }
+        init(existing: [D.Source]) {
+            known = Set(existing.map(\.id))
+            for case let .haEntity(id, .literal(entity)) in existing where id == "lowered." + entity {
+                sourceByEntity[entity] = id
+            }
+        }
 
         /// Adds `entry` to the library the first time its style is asked for.
         func use(_ entry: ServerUIStateStyleLibrary.Entry) {
@@ -89,8 +96,14 @@ enum ServerUIVacuumLowering {
 
         /// The source id for `entityId`, adding the source the first time.
         func source(for entityId: String) -> String {
-            let id = "lowered." + entityId
-            if known.insert(id).inserted { added.append(.haEntity(id: id, entityId: .literal(entityId))) }
+            if let id = sourceByEntity[entityId] { return id }
+            var id = "lowered." + entityId
+            while !known.insert(id).inserted {
+                fallbackNumber += 1
+                id = "lowered-\(fallbackNumber)"
+            }
+            sourceByEntity[entityId] = id
+            added.append(.haEntity(id: id, entityId: .literal(entityId)))
             return id
         }
     }

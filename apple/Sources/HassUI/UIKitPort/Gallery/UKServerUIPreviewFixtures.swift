@@ -42,8 +42,10 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
     private let name: String
     private let defaults: UserDefaults
     private let defaultsName = "ServerUIPreviewFixtures-" + UUID().uuidString
+    private let performanceDependencies: UKServerUIPerformanceProvider.Dependencies
 
-    init(configuration: Configuration, store: EntityStore, flags: UKServerUIPreviewFlags = .init()) throws {
+    init(configuration: Configuration, store: EntityStore, flags: UKServerUIPreviewFlags = .init(),
+         performanceDependencies: UKServerUIPerformanceProvider.Dependencies = .preview) throws {
         let bedroomScenario = configuration.bedroomScenario.flatMap(BedroomFixtures.Scenario.init(rawValue:))
         guard configuration.bedroomScenario == nil || bedroomScenario != nil else {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery/bedroomScenario")
@@ -56,6 +58,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
         self.configuration = configuration
         self.flags = flags
         self.store = store
+        self.performanceDependencies = performanceDependencies
         self.defaults = defaults
         name = person.name
         if let bedroomScenario { store.apply(BedroomFixtures.states(bedroomScenario)) }
@@ -138,7 +141,8 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
                     about: AboutSettingsModel(pasteboard: { [weak self] in self?.copiedVersion = $0 }),
                     defaults: defaults, isCurrentSession: current)
             case .performance:
-                provider = try UKServerUIPerformanceProvider(id: definition.providerId, isCurrentSession: current)
+                provider = try UKServerUIPerformanceProvider(id: definition.providerId, isCurrentSession: current,
+                                                             dependencies: performanceDependencies)
             case .profile:
                 provider = profile(id: definition.providerId, current: current)
             case .feedback:
@@ -202,7 +206,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
             signOut: { [weak self] in self?.recordService.isCurrent = false }, homeAssistant: unavailable,
             homeAssistantSnapshot: { [name, configuration] in
                 .init(address: "Isolated gallery", connection: "No connection", version: nil,
-                    houseLayout: .init(hasDocument: true, status: nil, missing: []), account: name,
+                    houseLayout: .init(hasDocument: true, status: nil, missing: []), account: .ready(name),
                     role: configuration.administrator ? "Administrator" : "User", canAdminister: configuration.administrator)
             }, openHomeAssistantWeb: { _, _, page in unavailable(page) })
     }

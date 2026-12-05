@@ -388,8 +388,21 @@ public struct SleepypodSchedule: Equatable, Sendable {
 public enum BedFormat {
     /// `72°F`, `71.5°F`, or `--°F`.
     public static func temperature(_ value: Double?, unit: String = "°F") -> String {
-        guard let value else { return "--" + unit }
-        return (value == value.rounded() ? String(Int(value)) : String(format: "%.1f", value)) + unit
+        temperatureText(value, unit: unit) ?? ("--" + unit)
+    }
+
+    /// `72°F` or `71.5°F`, or `nil` when the reading cannot be represented canonically.
+    public static func temperatureText(_ value: Double?, unit: String = "°F") -> String? {
+        guard let value, value.isFinite else { return nil }
+        let text: String
+        if let integer = Int(exactly: value) {
+            text = String(integer)
+        } else {
+            guard value != value.rounded() else { return nil }
+            // Preserve Foundation's original direct formatting, including its decimal tie behavior.
+            text = String(format: "%.1f", value)
+        }
+        return text + unit
     }
 
     /// `4:05` for a remaining interval.
@@ -400,14 +413,39 @@ public enum BedFormat {
 
     /// A sensor's state with its unit (`62 bpm`), or `Unavailable`.
     public static func metric(_ state: EntityState?) -> String {
-        guard let state, !state.isUnavailable else { return "Unavailable" }
+        metricText(state) ?? "Unavailable"
+    }
+
+    /// A sensor's state with its unit, or `nil` when the reading is unavailable or invalid.
+    public static func metricText(_ state: EntityState?) -> String? {
+        guard let state, !state.isUnavailable else { return nil }
         let value: String
         if let number = Double(state.state) {
-            value = number == number.rounded() ? String(Int(number)) : String(format: "%.1f", (number * 10).rounded(.toNearestOrAwayFromZero) / 10) // JS toFixed(1): 91.25 → 91.3
+            guard let text = numberText(number) else { return nil }
+            value = text
         } else {
             value = state.state.prefix(1).uppercased() + state.state.dropFirst()
         }
         guard let unit = state.attributes["unit_of_measurement"]?.string, !unit.isEmpty else { return value }
+        guard !containsUnit(value, unit) else { return value }
         return unit.hasPrefix("°") ? value + unit : value + " " + unit
+    }
+
+    private static func numberText(_ value: Double) -> String? {
+        guard value.isFinite else { return nil }
+        if let integer = Int(exactly: value) { return String(integer) }
+
+        let scale: Double = 10
+        guard value.magnitude <= Double(Int.max) / scale else { return nil }
+        let rounded = (value * scale).rounded(.toNearestOrAwayFromZero)
+        guard Int(exactly: rounded) != nil else { return nil }
+        return String(format: "%.1f", rounded / scale)
+    }
+
+    private static func containsUnit(_ value: String, _ unit: String) -> Bool {
+        guard value.hasSuffix(unit) else { return false }
+        if unit.hasPrefix("°") { return true }
+        let prefix = value.dropLast(unit.count)
+        return prefix.isEmpty || prefix.last?.isWhitespace == true
     }
 }

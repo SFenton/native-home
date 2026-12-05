@@ -62,7 +62,7 @@ struct RoomTileFace: Equatable {
     var isActive: Bool
 
     /// Light cards that are really power devices (the towel rack's heat wave): bright yellow, not the lit tile.
-    static let powerIcons: Set<String> = ["mdi:heat-wave"]
+    static let powerIcons: Set<String> = ["mdi:heat-wave", "heat.waves"]
 
     /// The family a kind of card belongs to. Thermostats and bed sides change family with their action
     /// (``resolve(_:entity:display:running:)``);

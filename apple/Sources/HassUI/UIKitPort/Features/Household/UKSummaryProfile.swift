@@ -89,12 +89,13 @@ final class UKAccountHeaderView: UIView, UKGridMeasuring {
 
     func update(name: String?, server: String, fallbackName: String = "Signed In") {
         let initials = ProfileButton.initials(name)
+        let heading = name.flatMap { $0.allSatisfy(\.isWhitespace) ? nil : $0 } ?? fallbackName
         avatar.text = initials
         avatar.isHidden = initials == nil
         avatarFallback.isHidden = initials != nil
-        nameLabel.text = name ?? fallbackName
+        nameLabel.text = heading
         serverLabel.text = server
-        accessibilityLabel = [name ?? fallbackName, server].filter { !$0.isEmpty }.joined(separator: ", ")
+        accessibilityLabel = [heading, server].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
 

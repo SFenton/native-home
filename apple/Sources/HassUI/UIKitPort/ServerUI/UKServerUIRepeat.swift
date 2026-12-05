@@ -36,6 +36,8 @@ final class UKServerUICellScope {
     private(set) var record: JSONValue?
     /// The cell's 0-based position.
     let index: Int
+    @ObservationIgnored private var recordIdentity: ServerUIRepeatRecordIdentity?
+    @ObservationIgnored private var deferredItemLifetime = UKServerUIDeferredRepeatItemLifetime<ServerUIRepeatRecordKey>()
     /// The list the cell's repeat draws, so a chart in the cell with no flow of its own reads the whole list (`sh.chart@1`). Reading its records
     /// inside an observation follows the list; the scope itself is not woken by a change of the list.
     @ObservationIgnored var listRecords: (() -> [JSONValue])?
@@ -47,7 +49,23 @@ final class UKServerUICellScope {
     }
 
     /// Gives the cell a record; the same record is not a change.
-    func set(_ new: JSONValue?) { if record != new { record = new } }
+    func set(_ new: JSONValue?) { set(new, identity: recordIdentity) }
+
+    /// Gives the cell a record and the compiler-admitted identity provenance of its repeat provider.
+    func set(_ new: JSONValue?, identity: ServerUIRepeatRecordIdentity?) {
+        guard record != new || recordIdentity != identity else { return }
+        deferredItemLifetime.recordChanged(to: new.flatMap { identity?.key(in: $0) })
+        recordIdentity = identity
+        record = new
+    }
+
+    /// The stable identity ticket for a source record, or `nil` when its `id` is absent, invalid or ambiguous in the repeat.
+    func deferredItemTicket() -> UKServerUIDeferredRepeatItemTicket<ServerUIRepeatRecordKey>? {
+        guard let identity = deferredItemLifetime.currentIdentity, let recordIdentity,
+              let records = listRecords?(),
+              records.count(where: { recordIdentity.key(in: $0) == identity }) == 1 else { return nil }
+        return deferredItemLifetime.ticket(for: self, isUnique: true)
+    }
 }
 
 /// One cell of a repeat: the keyed views of one copy of the template, and the scope they read.

@@ -192,6 +192,36 @@ final class ServerUIBedroomControlTests: DemoHouseTestCase {
         }
     }
 
+    func testEmptyAlarmDayUsesSubheadlineWithoutRestylingAvailabilityErrors() throws {
+        let store = EntityStore()
+        store.replaceAll(BedroomFixtures.states(.default), freshness: .live)
+        let caller = LoggingResponder(BedroomGalleryRecorder(store: store))
+        let renderer = try UKServerUIRenderer(publication: editorPublication(routed: true),
+            context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop(), canEditBedroom: true)
+        let window = HostedPage.show(renderer, size: HostedPage.inScene(CGSize(width: 390, height: 844)))
+        defer { window.isHidden = true }
+        let page = try ServerUIRendererFixture.root(renderer)
+        let list = try XCTUnwrap(page.nodes["alarm-list"]?.view as? UKServerUICollectionView)
+        let source = try XCTUnwrap(renderer.bindings.bedroomRegistry?.sources["authored-left"])
+        let id = source.session.descriptor.environment.scheduleEntityId
+        let empty = EntityState(entityId: id, state: "ok", attributes: ["left": .object([:])])
+        for (reading, text, style) in [
+            (empty, "No alarms", UIFont.TextStyle.subheadline),
+            (EntityState(entityId: id, state: "unavailable"), "Alarms are unavailable.", .body),
+            (empty, "No alarms", .subheadline),
+        ] {
+            store.apply([reading])
+            func label() -> UILabel? {
+                HostedPage.descendants(of: list).compactMap { $0 as? UILabel }.first { $0.text == text }
+            }
+            XCTAssertTrue(HostedPage.until { label() != nil })
+            let message = try XCTUnwrap(label())
+            XCTAssertTrue(message.adjustsFontForContentSizeCategory)
+            XCTAssertEqual(message.font.pointSize, UIFont.preferredFont(forTextStyle: style, compatibleWith: message.traitCollection).pointSize, accuracy: 0.1)
+        }
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
     private func assertAlarmCardGeometry(_ row: UKBedroomRow) {
         XCTAssertGreaterThanOrEqual(row.bounds.height, 44, "A native alarm card must not collapse in the manual column.")
         XCTAssertGreaterThanOrEqual(row.bounds.height + 0.5, row.gridHeight(forWidth: row.bounds.width))
@@ -447,6 +477,44 @@ final class ServerUIBedroomControlTests: DemoHouseTestCase {
                 XCTAssertTrue(draft.completed)
                 XCTAssertTrue(caller.calls.isEmpty, "Editing and discarding must not send a live command.")
             }
+        }
+    }
+
+    func testWakeDeleteQuestionUsesCanonicalCopyAndCancelFirstAcrossFamilies() throws {
+        for size in [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678), CGSize(width: 820, height: 1180)] {
+            let store = EntityStore()
+            store.replaceAll(BedroomFixtures.states(.default), freshness: .live)
+            let caller = LoggingResponder(BedroomGalleryRecorder(store: store))
+            let renderer = try UKServerUIRenderer(publication: wakeEditorPublication(isNew: false),
+                context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop(), canEditBedroom: true)
+            let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
+            window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            let root = try ServerUIRendererFixture.root(renderer)
+            try selectWeeklyWake(renderer)
+            renderer.activate(.push(.init(pageId: "wake-editor", arguments: .init(), origin: .sender, duplicate: .reuseNearest)),
+                              from: root)
+            XCTAssertTrue(HostedPage.until {
+                guard let page = renderer.stacks[root.root]?.topViewController as? UKServerUIPage else { return false }
+                return page.bedroomDrafts["wake-editor-source"] != nil && page.nodes["editor-delete"] != nil
+            })
+            let page = try XCTUnwrap(renderer.stacks[root.root]?.topViewController as? UKServerUIPage)
+            let atom = try XCTUnwrap(page.nodes["editor-delete"]?.view)
+            let button = try XCTUnwrap(HostedPage.descendants(of: atom).compactMap { $0 as? UKFilledButton }.first)
+            HostedPage.wait(0.1)
+            button.sendActions(for: .touchUpInside)
+            XCTAssertTrue(HostedPage.until { FeatureHost.alert(on: renderer) != nil })
+            let alert = try XCTUnwrap(FeatureHost.alert(on: renderer))
+            let spec = AlertCopy.delete("Alarm")
+            XCTAssertEqual(alert.title, spec.title, "\(size) names the alarm being deleted")
+            XCTAssertEqual(alert.actions.compactMap(\.title), [spec.cancel.title, spec.confirm.title],
+                           "\(size) lists Cancel before the specific destructive action")
+            XCTAssertEqual(alert.actions.map(\.style), [.cancel, .destructive], "\(size) keeps Cancel distinct from Delete Alarm")
+            XCTAssertNil(alert.preferredAction, "\(size) never makes a destructive action the default")
+            HostedPage.wait(0.1)
+            XCTAssertTrue(FeatureHost.answer(alert, spec.cancel.title))
+            XCTAssertTrue(HostedPage.until { FeatureHost.alert(on: renderer) == nil })
+            XCTAssertTrue(caller.calls.isEmpty, "\(size) cancelling asks no live service question")
+            window.isHidden = true
         }
     }
 

@@ -140,6 +140,7 @@ import Testing
               case .roomChip(let chip) = section.children[1] else { throw FixtureError() }
         #expect(section.layout == .leadRow)
         #expect(card.power?.sourceId == "source-room-power")
+        #expect(card.power?.icon?.name == "bolt.fill")
         #expect(card.action == .push(.init(pageId: "page-echo", arguments: .init(), origin: .sender, duplicate: .reuseNearest)))
         #expect(card.stateLabels.map(\.label) == ["Running", "Stopped"])
         #expect(chip.power == nil)

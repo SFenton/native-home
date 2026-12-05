@@ -50,6 +50,7 @@ extension ServerUICompositionShape {
         return [
             "section": node("section", [
                 "props": object(["header": .text(240, blank: true), "footer": .text(2_000, blank: true),
+                                 "headerDetail": .optional(.text(2_000, blank: false)),
                                  "style": .choice(["plain", "module-list"]), "density": .choice(["thin", "dense"]),
                                  "hasGlyphs": .bool, "spacing": space, "presentationProviderId": .optional(id)]),
                 "children": array(.component, 100)

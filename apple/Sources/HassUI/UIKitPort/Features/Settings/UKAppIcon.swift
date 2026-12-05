@@ -103,6 +103,9 @@ final class UKAppIconArtworkView: UIView {
 final class UKAppIconPreviewView: UIView {
     /// The Home Screen icon's corner radius as a fraction of its side.
     static let cornerFraction = AppIconPreview.cornerFraction
+    private let hairline = UIView()
+    private var selectionIndicator: UKChoiceDiscView?
+    private(set) var isSelectedChoice = false
 
     init(choice: AppIconChoice, side: CGFloat) {
         super.init(frame: CGRect(x: 0, y: 0, width: side, height: side))
@@ -113,7 +116,6 @@ final class UKAppIconPreviewView: UIView {
         layer.cornerRadius = side * Self.cornerFraction
         layer.cornerCurve = .continuous
         clipsToBounds = true
-        let hairline = UIView()
         hairline.isUserInteractionEnabled = false
         hairline.frame = bounds
         hairline.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -124,11 +126,50 @@ final class UKAppIconPreviewView: UIView {
         addSubview(hairline)
         isAccessibilityElement = false
         accessibilityElementsHidden = true
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: UKAppIconPreviewView, _) in
-            view.subviews.last?.layer.borderColor = UIColor.label.withAlphaComponent(0.14).resolvedColor(with: view.traitCollection).cgColor
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitPreferredContentSizeCategory.self]) {
+            (view: UKAppIconPreviewView, _) in
+            view.updateSelection()
         }
         setContentHuggingPriority(.required, for: .horizontal)
         setContentHuggingPriority(.required, for: .vertical)
+    }
+
+    /// Marks only the installed choice. Plain Settings thumbnails stay decorative.
+    func setSelectedChoice(_ selected: Bool) {
+        guard isSelectedChoice != selected else { return }
+        isSelectedChoice = selected
+        updateSelection()
+    }
+
+    private func updateSelection() {
+        hairline.layer.borderWidth = isSelectedChoice ? 3 : 0.5
+        let edge = isSelectedChoice ? UKInk.action : UIColor.label.withAlphaComponent(0.14)
+        hairline.layer.borderColor = edge.resolvedColor(with: traitCollection).cgColor
+        guard isSelectedChoice else {
+            selectionIndicator?.isHidden = true
+            return
+        }
+        let indicator = selectionIndicator ?? UKChoiceDiscView()
+        if selectionIndicator == nil {
+            indicator.isUserInteractionEnabled = false
+            addSubview(indicator)
+            selectionIndicator = indicator
+        }
+        indicator.isHidden = false
+        let ink = TileActionInk.resolveTokens(face: .filled, isOn: true, family: nil)
+        indicator.configure(selection: .single(isSelected: true), disc: UIColor(ink.disc), mark: UIColor(ink.glyph),
+                            diameter: UKChoiceDiscView.diameter(traits: traitCollection), animated: false, reduceMotion: UKDesign.reduceMotion)
+        setNeedsLayout()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard isSelectedChoice, let selectionIndicator else { return }
+        let diameter = UKChoiceDiscView.diameter(traits: traitCollection)
+        let inset = HassTokens.Spacing.xs
+        let left = effectiveUserInterfaceLayoutDirection == .rightToLeft ? bounds.minX + inset : bounds.maxX - diameter - inset
+        selectionIndicator.frame = CGRect(x: left, y: bounds.maxY - diameter - inset,
+                                          width: diameter, height: diameter)
     }
 
     @available(*, unavailable)

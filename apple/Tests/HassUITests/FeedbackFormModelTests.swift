@@ -23,6 +23,20 @@ private let diagnostics = FeedbackDiagnostics(
     accessibility: "default", locale: "en_GB"
 )
 
+@MainActor @Test func feedbackProgressCountsOnlyUploadsAndNamesTheFilingDestination() {
+    typealias Phase = FeedbackFormModel.Phase
+    let lastUpload = Phase.sending(step: 2, total: 3)
+    #expect(lastUpload.progressText(for: .bug) == "Uploading media 2 of 2…")
+    #expect(lastUpload.canStopSending)
+    let filing = Phase.sending(step: 3, total: 3)
+    #expect(filing.progressText(for: .bug) == "Filing your report on GitHub…")
+    #expect(!filing.canStopSending)
+    let noAttachments = Phase.sending(step: 1, total: 1)
+    #expect(noAttachments.progressText(for: .feature) == "Filing your request on GitHub…")
+    #expect(!noAttachments.canStopSending)
+    #expect(Phase.editing.progressText(for: .feature) == nil)
+}
+
 @MainActor
 @Suite(.serialized, .hosted) // The staging folder is process-wide.
 struct FeedbackFormModelTests {
@@ -341,13 +355,26 @@ struct FeedbackFormModelTests {
         m.submit(platform: .ios) { diagnostics }
         #expect(m.isSending)
         await waitUntil { finish != nil }
+        let sendingGeneration = m.draftGeneration
         m.cancelSubmit()
         m.resetDraft()
         #expect(m.isSending && !m.canSubmit && m.title == "[Bug] Lights flicker")
+        #expect(m.draftGeneration == sendingGeneration)
         finish?.resume(returning: FiledIssue(number: 7, url: URL(string: "https://github.com/x/y/issues/7")!))
         await waitUntil { !m.isSending }
         m.resetDraft()
         #expect(!m.hasUnsavedInput && m.phase == .editing)
+        #expect(m.draftGeneration == sendingGeneration + 1)
+    }
+
+    @Test func actualDraftReplacementAdvancesItsGeneration() {
+        let m = model()
+        let generation = m.draftGeneration
+        m.title = "[Bug] Lights flicker"
+        #expect(m.draftGeneration == generation)
+        m.resetDraft()
+        #expect(m.draftGeneration == generation + 1)
+        #expect(!m.hasUnsavedInput)
     }
 
     @Test func stoppingUploadRetainsPendingUntilCancellationUnwinds() async throws {

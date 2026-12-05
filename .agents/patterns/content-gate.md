@@ -26,7 +26,9 @@
 
 ## Grouped sheet reveal
 
-- A non-adaptive, full-height native sheet can opt in with `presentation.reveal: "grouped"` (`sh.sheet-reveal@1`). Chrome stays interactive during presentation; the root body is laid out but hidden from sight, touches and VoiceOver.
-- After presentation the body fades in together, without rise. Only a mounted Repeat loading its first records can delay it. Inactive tabs, retained records and terminal states do not block it. Local Back, refresh and pose changes never replay it.
-- After 150 ms of waiting, show one labelled 44 pt arc at the safe area's centre, held at least 500 ms from fade-in start. Fade it out before revealing the body. Each fade takes 200 ms, including with Reduce Motion. At 10 s from presentation, show the body's own state.
+- A non-adaptive, full-height native sheet can opt in with `presentation.reveal: "grouped"` (`sh.sheet-reveal@1`). Without it, content arrives with the sheet.
+- Keep system chrome active and lay out the root content, but hide it from sight, touches and VoiceOver until the system presentation ends. Fade it in as one group over 200 ms, without rise or stagger. Do not repeat on local Back, a new snapshot, rotation or fold.
+- Only a mounted Repeat explicitly loading its first records can delay the reveal. Unselected tabs, retained records and terminal states do not block it.
+- After 150 ms, fade in one labelled 44 pt arc at the centre of the safe content area. Hold at least 500 ms from fade-in start, then fade it out before fading in the body.
+- Each fade is 200 ms, including with Reduce Motion. At 10 s, show the content's own state.
 - `UKHassModalController` keeps the system presentation and uses the shared `ContentGateModel` with `.sheet`. HIG [Loading](https://developer.apple.com/design/human-interface-guidelines/loading) favours showing content promptly; the grouped fade is an opt-in exception, not a spinner for ready content.

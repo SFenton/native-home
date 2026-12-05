@@ -5,7 +5,7 @@ import UIKit
 // MARK: - Value/closure notification prompt
 
 /// Canonical banner over explicit copy and user intents; no account, entity or permission reads.
-class UKNotificationPermissionPromptView: UIView {
+class UKNotificationPermissionPromptView: UIView, UKGridMeasuring {
     struct Copy: Equatable {
         let title: String
         let message: String
@@ -53,6 +53,7 @@ class UKNotificationPermissionPromptView: UIView {
         prominent.baseBackgroundColor = UIColor(rgb: HassTokens.Palette.tintFill)
         prominent.baseForegroundColor = .white
         turnOn.configuration = prominent
+        turnOn.accessibilityLabel = copy.enable
         turnOn.accessibilityIdentifier = "push.banner.turnOn"
         turnOn.addAction(UIAction { [weak self] _ in self?.onEnable() }, for: .touchUpInside)
         var plain = UIButton.Configuration.bordered()
@@ -60,6 +61,7 @@ class UKNotificationPermissionPromptView: UIView {
         plain.baseForegroundColor = .white
         plain.baseBackgroundColor = UIColor.white.withAlphaComponent(0.2)
         notNow.configuration = plain
+        notNow.accessibilityLabel = copy.dismiss
         notNow.accessibilityIdentifier = "push.banner.notNow"
         notNow.addAction(UIAction { [weak self] _ in self?.onDismiss() }, for: .touchUpInside)
         for button in [turnOn, notNow] { button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true }
@@ -89,6 +91,22 @@ class UKNotificationPermissionPromptView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    // MARK: Measuring
+
+    func gridHeight(forWidth width: CGFloat) -> CGFloat {
+        let fitting = systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        return ceil(fitting.height)
+    }
+
+    /// Measures the prompt's Auto Layout content at the width a surrounding stack proposes.
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        CGSize(width: size.width, height: gridHeight(forWidth: size.width))
+    }
+
     /// Reuses native controls and AX identities while copy changes; pending requests disable both actions.
     func apply(copy: Copy, busy: Bool) {
         if self.copy != copy {
@@ -96,7 +114,9 @@ class UKNotificationPermissionPromptView: UIView {
             messageLabel.text = copy.message
             text.accessibilityLabel = "\(copy.title). \(copy.message)"
             turnOn.configuration?.title = copy.enable
+            turnOn.accessibilityLabel = copy.enable
             notNow.configuration?.title = copy.dismiss
+            notNow.accessibilityLabel = copy.dismiss
             restyle()
         }
         turnOn.isEnabled = !busy

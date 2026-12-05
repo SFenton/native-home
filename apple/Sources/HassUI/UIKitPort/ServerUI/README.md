@@ -455,7 +455,9 @@ call goes through `UKServerUIPreviewReadOnlyServices` and is refused and counted
 filing are refused at the action. Like production, the preview waits (bounded, 20 s) for the house document and the user, and a
 supply asked for earlier throws `inputs_pending`. The wait honours cancellation and holds no reference to the providers; `stop()`
 restores `HouseConfigSource.shared` to what it held before the preview started. The app-icon choice stays in memory and the
-preferences land in an isolated defaults suite. Known fixture difference: recipe and inventory collections stay empty in live
+preferences land in an isolated defaults suite. Both preview modes give Performance its own recording state and temporary
+storage; reset, clear and export never use the app's diagnostics or image cache. Exports identify their contents as synthetic.
+Known fixture difference: recipe and inventory collections stay empty in live
 preview (their reads are response-bearing service calls, which stay refused). Fixtures mode keeps `DemoHouse`.
 
 ### Preview state flags (DEBUG)

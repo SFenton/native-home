@@ -53,6 +53,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private(set) var stacks: [ServerUINavigationState.Root: UINavigationController] = [:]
     /// Whether the last change to the tab navigator's visibility animated, for a test to read; `nil` before it has changed.
     var lastTabBarMoveAnimated: Bool?
+    private weak var authoredCallAlert: UIAlertController?
+    private weak var answeredCallAlert: UIAlertController?
     private(set) var logicalStacks: [ServerUINavigationState.Root: [UKServerUIPage]] = [:]
     /// The open sheet. ``isEnabled(_:from:)`` reads it, so every change bumps ``busyState``: a swipe-down dismissal ends with no
     /// flight, and without this the controls that present (disabled while the sheet was open) would stay disabled.
@@ -158,6 +160,20 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return nil
     }
 
+    /// The repeat item the sending view belongs to, retaining ordinary nonrepeat behavior.
+    func deferredRepeatItemClaim(of source: UIView?) -> UKServerUIDeferredRepeatItemClaim<ServerUIRepeatRecordKey> {
+        guard let scope = Self.cellScope(of: source) else { return .outsideRepeat }
+        return scope.deferredItemTicket().map { .identified($0) } ?? .indeterminate
+    }
+
+    /// Runs `body` with the cell of `source` current, restoring any outer cell before returning.
+    func withCellScope<T>(of source: UIView?, _ body: @escaping () -> T) -> T {
+        let outer = bindings.cell
+        bindings.cell = Self.cellScope(of: source) ?? outer
+        defer { bindings.cell = outer }
+        return body()
+    }
+
     /// The environment authored expressions are evaluated against: entity boxes, the optimistic overlay and the signed-in person.
     func reader(control: JSONValue? = nil, controlValues: [String: JSONValue] = [:]) -> UKServerUIReader {
         UKServerUIReader(bindings: bindings, viewerSource: viewerSource, runner: callRunner,
@@ -176,6 +192,15 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let plan = ServerUIRepeatPlan.make(phase: phase, recordCount: values.count, limit: repeatNode.limit,
                                            placeholderCount: repeatNode.placeholder == nil ? nil : repeatNode.placeholderCount)
         return (plan, values, phase == .loading && values.isEmpty)
+    }
+
+    /// The compiler-admitted source identity for records shown by `repeatNode`, or `nil` for an unsupported declaration.
+    func repeatRecordIdentity(_ repeatNode: ServerUIRepeat) -> ServerUIRepeatRecordIdentity? {
+        guard repeatNode.recordSet == nil,
+              case .pipeline(_, let flow)? = publication.document.dataSources.first(where: { $0.id == repeatNode.providerId }) else {
+            return nil
+        }
+        return flow.repeatRecordIdentity(providerId: repeatNode.providerId)
     }
 
     private func repeatRows(_ repeatNode: ServerUIRepeat) -> (ServerUIRowCollection.Phase?, [JSONValue]) {
@@ -361,7 +386,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             throw UKServerUIRendererError(code: .differentDocument, pointer: "/document/id")
         }
 
-        guard !isBusy, !flyoutOpen, flyout?.isBlockingTouches != true, activeAlert == nil else { throw blocked() }
+        let callAlert = activeAlert === authoredCallAlert ? activeAlert : nil
+        guard !isBusy, !flyoutOpen, flyout?.isBlockingTouches != true,
+              activeAlert == nil || callAlert != nil else { throw blocked() }
         if candidate.document != publication.document || replacesSettings || replacesCollections,
            settingsProviders.values.contains(where: \.protectsPublication) {
             throw blocked("/document/dataSources")
@@ -379,7 +406,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         if pages.contains(where: {
             guard let page = $0 as? UKServerUIPage else { return false }
-            return page.blocksShellPublication(ignoring: homeAssistantWeb?.detail == nil ? nil : modal)
+            return page.blocksShellPublication(ignoring: callAlert ?? (homeAssistantWeb?.detail == nil ? nil : modal))
         }) { throw blocked("/document/localState") }
         for case let page as UKServerUIPage in pages {
             if let form = page.formView, let definition = form.definition, form.session != nil {
@@ -1175,11 +1202,15 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     /// The alert or dialog presented over the current surface, which blocks every intent until it is gone.
     var activeAlert: UIViewController? {
-        if let modal {
-            return modal.topViewController?.presentedViewController ?? modal.presentedViewController
+        func active(_ controller: UIViewController?) -> UIViewController? {
+            controller?.isBeingDismissed == true ? nil : controller
         }
-        if let alert = adaptive?.pages.last?.presentedViewController { return alert }
-        return (logicalStacks[navigation.snapshot.selection] ?? []).reversed().compactMap(\.presentedViewController).first
+        if let modal {
+            return active(modal.topViewController?.presentedViewController) ?? active(modal.presentedViewController)
+        }
+        if let alert = active(adaptive?.pages.last?.presentedViewController) { return alert }
+        return (logicalStacks[navigation.snapshot.selection] ?? []).reversed()
+            .compactMap { active($0.presentedViewController) }.first
     }
 
     /// Parent-owned notification/shortcut mapping enters here after resolving an authored tab and page.
@@ -1242,9 +1273,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     ///   - control: The new value of the control that sent a `call-service` action (the `control` operand).
     ///   - site: Names the call site for the optimistic path; defaults to the sending view's accessibility identifier.
     ///   - confirmed: The sender already asked the question (a tile presents the action's confirmation itself).
+    ///   - deferredConfirmation: Re-admits and freshly resolves one bound sender when an additional confirmation continues.
     ///   - submission: Receives the runner attempt id, or a local rejection, for an edit that owns an optimistic tuple.
     func activate(_ action: D.Action, from page: UKServerUIPage, source: UIView? = nil, symbol: String = "",
                   control: JSONValue? = nil, controlValues: [String: JSONValue] = [:], site: String? = nil, confirmed: Bool = false,
+                  deferredConfirmation: (() -> ServerUICallService.Resolved?)? = nil,
                   submission: ((UKServerUICallSubmission) -> Void)? = nil) {
         // A tap inside a repeat cell reads that cell's `item` and `index`: the scope of the cell the sending view sits in is current while it runs.
         let outerCell = bindings.cell
@@ -1261,15 +1294,21 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             requestSettingsExit(from: page) { [weak self, weak page, weak source] in
                 guard let self, let page else { return }
                 self.activate(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
-                              site: site, confirmed: confirmed, submission: submission)
+                              site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
+                              submission: submission)
             }
             return
         }
         if action.leavesForm, let gate = nativeExitGate, gate.blocksExit(page) {
+            if isBusy {
+                pending = Pending(page: page, source: source, action: action, symbol: symbol)
+                return
+            }
             gate.request(page) { [weak self, weak page, weak source] in
                 guard let self, let page else { return }
                 self.activate(action, from: page, source: source, symbol: symbol, control: control,
-                              controlValues: controlValues, site: site, confirmed: confirmed, submission: submission)
+                              controlValues: controlValues, site: site, confirmed: confirmed,
+                              deferredConfirmation: deferredConfirmation, submission: submission)
             }
             return
         }
@@ -1291,7 +1330,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         do {
             try perform(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
-                        site: site, confirmed: confirmed, submission: submission)
+                        site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
+                        submission: submission)
         }
         catch let error as UKServerUIRendererError {
             onError(error)
@@ -1363,6 +1403,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     /// The same intent boundary is available to hosted tests and the parent's integration adapter.
     func perform(_ action: D.Action, from page: UKServerUIPage, source: UIView? = nil, symbol: String = "",
                  control: JSONValue? = nil, controlValues: [String: JSONValue] = [:], site: String? = nil, confirmed: Bool = false,
+                 deferredConfirmation: (() -> ServerUICallService.Resolved?)? = nil,
                  submission: ((UKServerUICallSubmission) -> Void)? = nil) throws {
         // A replay (a discard guard, a pending intent) comes back here with the sending view: its cell is current again.
         let outerCell = bindings.cell
@@ -1452,7 +1493,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             case .domain(let action): try power(action, from: page, source: source, symbol: symbol)
             case .callService(let call):
                 try runCall(call, from: page, source: source, control: control, controlValues: controlValues,
-                            site: site, confirmed: confirmed, submission: submission)
+                            site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
+                            submission: submission)
             case .conditional: break  // resolved to a plain action before this switch
             }
             if settingsExit(action) { attachedSettingsProviders(from: page).forEach { $0.didExit() } }
@@ -1536,7 +1578,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     ///   - page: The page asking.
     func isEnabled(_ action: D.Action, from page: UKServerUIPage) -> Bool {
         _ = busyState.revision
-        if isBusy || activeAlert != nil || page.formView?.blocksExit == true { return false }
+        let blockingAlert = activeAlert
+        if isBusy || (blockingAlert != nil && blockingAlert !== answeredCallAlert)
+            || page.formView?.blocksExit == true { return false }
         switch action {
         case .back: return page.depth > 0
         case .dismiss, .dismissThenPush: return page.presentationID != nil
@@ -1821,7 +1865,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if let modal, page.navigationController === modal, let web = modal.topViewController as? UKHomeAssistantWebPageViewController {
             return web
         }
-        return page
+        return self
     }
 
     private func installModal(_ definition: D.Modal, pages: [UKServerUIPage], instance: UUID, from page: UKServerUIPage) {
@@ -2150,21 +2194,172 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return sourceIDs.compactMap { settingsProvider(for: $0) }
     }
 
+    private struct SettingsExitPageAttachment: Hashable {
+        let page: ObjectIdentifier
+        let container: ObjectIdentifier
+        let index: Int
+    }
+
+    private struct SettingsExitProviderAttachment: Hashable {
+        let page: ObjectIdentifier
+        let sourceID: String
+        let provider: ObjectIdentifier
+    }
+
+    private struct SettingsExitDraftAttachment: Hashable {
+        let page: ObjectIdentifier
+        let sourceID: String
+        let draft: ObjectIdentifier
+    }
+
+    private struct SettingsExitState: Equatable {
+        let revision: Int
+        let leavingPage: ObjectIdentifier
+        let presenter: ObjectIdentifier
+        let pages: Set<SettingsExitPageAttachment>
+        let providers: Set<SettingsExitProviderAttachment>
+        let currentProviders: Set<ObjectIdentifier>
+        let blockingProviders: Set<ObjectIdentifier>
+        let drafts: Set<SettingsExitDraftAttachment>
+        let blockingDrafts: Set<ObjectIdentifier>
+
+        func hasSameAttachments(as other: SettingsExitState) -> Bool {
+            revision == other.revision && leavingPage == other.leavingPage && presenter == other.presenter
+                && pages == other.pages && providers == other.providers && drafts == other.drafts
+        }
+    }
+
+    private struct SettingsExitCapture {
+        let state: SettingsExitState
+        let providers: [any UKServerUISettingsProvider]
+        let drafts: [ServerUIBedroomDraft]
+    }
+
+    private func settingsExitPageAttachment(_ page: UKServerUIPage) -> SettingsExitPageAttachment? {
+        guard senderStack(page) != nil else { return nil }
+        if let navigation = page.navigationController,
+           let index = navigation.viewControllers.firstIndex(where: { $0 === page }) {
+            return .init(page: ObjectIdentifier(page), container: ObjectIdentifier(navigation), index: index)
+        }
+        if let columns = page.parent as? UKColumnsViewController,
+           let index = columns.entries.firstIndex(where: { $0.controller === page }) {
+            return .init(page: ObjectIdentifier(page), container: ObjectIdentifier(columns), index: index)
+        }
+        return nil
+    }
+
+    private func settingsExitCapture(from page: UKServerUIPage) -> SettingsExitCapture? {
+        let attachedPages = attachedPages(from: page)
+        let pageAttachments = Set(attachedPages.compactMap(settingsExitPageAttachment))
+        guard pageAttachments.count == attachedPages.count else { return nil }
+
+        var providerAttachments = Set<SettingsExitProviderAttachment>()
+        var blockingProviders = Set<ObjectIdentifier>()
+        var providerObjects: [any UKServerUISettingsProvider] = []
+        var seenProviders = Set<ObjectIdentifier>()
+        var sourceIDs = Set<String>()
+        func visit(_ components: [D.Component]) {
+            for component in components {
+                if case .settingsControl(let value) = component { sourceIDs.insert(value.sourceId) }
+                visit(component.childComponents)
+            }
+        }
+        for attachedPage in attachedPages {
+            sourceIDs.removeAll()
+            visit(attachedPage.definition.components)
+            for sourceID in sourceIDs.sorted() {
+                guard let provider = settingsProvider(for: sourceID) else { return nil }
+                let identity = ObjectIdentifier(provider)
+                providerAttachments.insert(.init(page: ObjectIdentifier(attachedPage), sourceID: sourceID, provider: identity))
+                if seenProviders.insert(identity).inserted { providerObjects.append(provider) }
+                if provider.blocksExit { blockingProviders.insert(identity) }
+            }
+        }
+        let currentProviders = Set(providerObjects.filter(\.isCurrentSession).map(ObjectIdentifier.init))
+
+        var draftAttachments = Set<SettingsExitDraftAttachment>()
+        var blockingDrafts = Set<ObjectIdentifier>()
+        var draftObjects: [ServerUIBedroomDraft] = []
+        var seenDrafts = Set<ObjectIdentifier>()
+        for attachedPage in attachedPages {
+            for sourceID in attachedPage.bedroomDrafts.keys.sorted() {
+                guard let draft = attachedPage.bedroomDrafts[sourceID] else { continue }
+                let identity = ObjectIdentifier(draft)
+                draftAttachments.insert(.init(page: ObjectIdentifier(attachedPage), sourceID: sourceID, draft: identity))
+                if seenDrafts.insert(identity).inserted { draftObjects.append(draft) }
+                if draft.blocksExit { blockingDrafts.insert(identity) }
+            }
+        }
+
+        let state = SettingsExitState(
+            revision: publication.revision,
+            leavingPage: ObjectIdentifier(page),
+            presenter: ObjectIdentifier(exitPresenter(for: page)),
+            pages: pageAttachments,
+            providers: providerAttachments,
+            currentProviders: currentProviders,
+            blockingProviders: blockingProviders,
+            drafts: draftAttachments,
+            blockingDrafts: blockingDrafts)
+        return .init(state: state, providers: providerObjects, drafts: draftObjects)
+    }
+
     /// Also used by the shell's native Back/interactive-pop gate; no domain draft is serialized.
     func requestSettingsExit(from page: UKServerUIPage, completion: @escaping () -> Void) {
-        let attached = attachedSettingsProviders(from: page)
-        let owners = attached.filter(\.blocksExit)
-        let drafts = attachedBedroomDrafts(from: page).filter(\.blocksExit)
-        guard !owners.isEmpty || !drafts.isEmpty else { attached.forEach { $0.didExit() }; completion(); return }
-        guard owners.allSatisfy(\.canDiscard), drafts.allSatisfy(\.canDiscard), activeAlert == nil else { onError(blocked()); return }
-        UKDiscardGuard.confirm(from: exitPresenter(for: page), source: .none) { [weak self] in
-            guard let self, owners.allSatisfy(\.canDiscard), drafts.allSatisfy(\.canDiscard) else { return }
-            guard drafts.allSatisfy({ $0.discard() }) else { self.onError(self.blocked()); return }
-            owners.forEach { $0.discard() }
-            attached.forEach { $0.didExit() }
-            self.updateSettingsExitGuard()
-            completion()
+        guard let initial = settingsExitCapture(from: page) else {
+            onError(blocked())
+            return
         }
+        let allProviderIdentities = Set(initial.providers.map(ObjectIdentifier.init))
+        let remainingProviders = initial.state.blockingProviders
+        let remainingDrafts = initial.state.blockingDrafts
+        let owners = initial.providers.filter { remainingProviders.contains(ObjectIdentifier($0)) }
+        let drafts = initial.drafts.filter { remainingDrafts.contains(ObjectIdentifier($0)) }
+        let ownerPlan = UKServerUISettingsExitOwnerPlan(providers: owners, drafts: drafts)
+        guard !isBusy, activeAlert == nil,
+              initial.state.currentProviders == allProviderIdentities,
+              ownerPlan.allCanDiscard else {
+            onError(blocked())
+            return
+        }
+
+        let finish = { [weak self, weak page] in
+            guard let self else { return }
+            guard let page else {
+                self.onError(self.blocked())
+                return
+            }
+            @MainActor
+            func valid(remainingProviders: Set<ObjectIdentifier>,
+                       remainingDrafts: Set<ObjectIdentifier>) -> Bool {
+                guard !self.isBusy, self.activeAlert == nil,
+                      let current = self.settingsExitCapture(from: page),
+                      current.state.hasSameAttachments(as: initial.state),
+                      current.state.currentProviders == allProviderIdentities,
+                      current.state.blockingProviders == remainingProviders,
+                      current.state.blockingDrafts == remainingDrafts else { return false }
+                return true
+            }
+            let completed = ownerPlan.complete(stateIsValid: valid, didExit: {
+                for provider in initial.providers {
+                    guard valid(remainingProviders: [], remainingDrafts: []) else { return false }
+                    provider.didExit()
+                }
+                return true
+            }, continuation: {
+                self.updateSettingsExitGuard()
+                completion()
+            })
+            guard completed else {
+                self.onError(self.blocked())
+                return
+            }
+        }
+        if owners.isEmpty && drafts.isEmpty {
+            finish()
+            return
+        }
+        UKDiscardGuard.confirm(from: exitPresenter(for: page), source: .none, onDiscard: finish)
     }
 
     /// Re-evaluates whether any attached settings provider has an unsaved change that blocks leaving.
@@ -2263,7 +2458,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     private func runCall(_ call: ServerUICallService, from page: UKServerUIPage, source: UIView?, control: JSONValue?,
                          controlValues: [String: JSONValue],
-                         site: String?, confirmed: Bool, submission: ((UKServerUICallSubmission) -> Void)?) throws {
+                         site: String?, confirmed: Bool,
+                         deferredConfirmation: (() -> ServerUICallService.Resolved?)?,
+                         submission: ((UKServerUICallSubmission) -> Void)?) throws {
         guard pageContext.caller != nil,
               let resolved = call.resolve(reader(control: control, controlValues: controlValues)) else {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
@@ -2288,16 +2485,32 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             return
         }
         let revision = publication.revision
+        let deferred = UKServerUIDeferredCallConfirmation<ServerUICallService.Resolved>(
+            revision: revision,
+            currentRevision: { [weak self] in self?.publication.revision },
+            resolve: { [weak self, weak page] in
+                guard let self, let page, self.senderStack(page) != nil else { return nil }
+                if let deferredConfirmation { return deferredConfirmation() }
+                return call.resolve(self.reader(control: control, controlValues: controlValues))
+            })
         let alert = UIAlertController(title: title, message: message, preferredStyle: style == .dialog ? .actionSheet : .alert)
-        let confirm = UIAlertAction(title: confirmLabel, style: destructive ? .destructive : .default) { [weak self, weak page] _ in
+        let alertEnded = { [weak self, weak alert] in
+            guard let self, let alert else { return }
+            self.answeredCallAlert = alert
+            Task { @MainActor in
+                await Task.yield()
+                self.busyState.changed()
+            }
+        }
+        let confirm = UIAlertAction(title: confirmLabel, style: destructive ? .destructive : .default) { [weak self] _ in
             guard let self else { return }
+            defer { alertEnded() }
             let outerCell = self.bindings.cell
             self.bindings.cell = cell
             defer { self.bindings.cell = outerCell }
             do {
-                // What is confirmed is what the house says now: operands are resolved again.
-                guard let page, self.senderStack(page) != nil, self.publication.revision == revision,
-                      let fresh = call.resolve(self.reader(control: control, controlValues: controlValues)) else { throw self.blocked() }
+                // A bound sender must still own its exact polarity and slot before fresh operands reach the runner.
+                guard let fresh = deferred.resolved() else { throw self.blocked() }
                 send(fresh)
             } catch let error as UKServerUIRendererError {
                 self.onError(error)
@@ -2308,14 +2521,21 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 submission?(.rejected)
             }
         }
-        alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in submission?(.rejected) })
+        alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in
+            submission?(.rejected)
+            alertEnded()
+        })
         alert.addAction(confirm)
         if !destructive { alert.preferredAction = confirm }
         if let popover = alert.popoverPresentationController {
             popover.sourceView = source ?? page.view
             popover.sourceRect = (source ?? page.view).bounds
         }
-        page.ukPresent(alert, identifiers: [confirmLabel: identifier + ".confirm", cancelLabel: identifier + ".cancel"])
+        authoredCallAlert = alert
+        answeredCallAlert = nil
+        page.ukPresent(alert, identifiers: [confirmLabel: identifier + ".confirm", cancelLabel: identifier + ".cancel"]) { [weak self] in
+            self?.busyState.changed()
+        }
     }
 
     // MARK: - Tab rules

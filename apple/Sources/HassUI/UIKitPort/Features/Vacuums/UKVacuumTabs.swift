@@ -73,8 +73,9 @@ final class UKVacuumInfoTab: UKVacuumPanel<UKVacuumInfoSnapshot> {
 
     private func row(_ consumable: VacuumConfig.Consumable) -> Row {
         let entity = controller.store.entity(consumable.entityId).state
-        let visual = VacuumVisual.consumable(consumable, state: entity?.state)
-        let value = VacuumFormat.consumable(consumable, state: entity?.state, unit: entity?.attributes["unit_of_measurement"]?.string)
+        let unit = entity?.attributes["unit_of_measurement"]?.string
+        let visual = VacuumVisual.consumable(consumable, state: entity?.state, unit: unit)
+        let value = VacuumFormat.consumable(consumable, state: entity?.state, unit: unit)
         return Row(title: consumable.title, symbol: UKVacuumStyle.symbol(visual.icon), tint: Self.tint(visual.tone), value: value)
     }
 

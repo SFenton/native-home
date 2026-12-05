@@ -286,6 +286,28 @@ private func table(_ vacuum: String?, battery: String? = "87", error: String? = 
         #expect(result.document.dataSources.contains { if case .vacuum = $0 { true } else { false } })
     }
 
+    @Test(arguments: [F.pause, "switch.demo_neighbor"])
+    func autoCleanReusesOnlyAMatchingLiteralSource(existingEntity: String) throws {
+        let preferred = "lowered." + F.pause
+        func source(_ id: String, _ entity: String) -> [String: Any] {
+            ["id": id, "kind": "ha-entity", "entityId": ["type": "literal", "value": entity]]
+        }
+        let publication = try F.publication(primitive: ["kind": "auto-clean"], additionalSources: [
+            source(preferred, existingEntity), source("lowered-1", "sensor.demo_neighbor"),
+        ])
+        guard case .boundControl(let row)? = publication.document.pages.first?.surface.components.last,
+              case .state(let readID, _, _)? = row.isOn else {
+            Issue.record("Expected an Auto-Clean switch with an entity predicate"); return
+        }
+        let sources = publication.document.dataSources
+        #expect(sources.contains(.haEntity(id: preferred, entityId: .literal(existingEntity))))
+        #expect(sources.contains(.haEntity(id: readID, entityId: .literal(F.pause))))
+        #expect((readID == preferred) == (existingEntity == F.pause))
+        #expect(Set(sources.map(\.id)).count == sources.count)
+        #expect(row.onAction?.optimistic.map(\.sourceId) == [readID])
+        #expect(row.offAction?.optimistic.map(\.sourceId) == [readID])
+    }
+
     @Test func aDocumentWithoutAVacuumIsReturnedUntouched() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
         let publication = try ServerUICompositionPublication.decode(Data(contentsOf: url))

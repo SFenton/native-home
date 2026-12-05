@@ -318,6 +318,36 @@ final class UKHostedStateTileViewTests: XCTestCase {
         XCTAssertEqual(arc.intrinsicContentSize.width, 42, accuracy: 0.5)
     }
 
+    func testNavigationHintFollowsTheBodyNotTheAccessory() throws {
+        let hint = "Opens the sample detail"
+        var model = UKGlassTileModel(title: "Sample", symbol: "circle", isActive: false, kind: .navigate, identifier: "sample")
+        model.bodyHint = hint
+        model.look = look(.unknown, "Hidden")
+        let tile = UKGlassTileView(model: model)
+        XCTAssertTrue(tile.isAccessibilityElement)
+        XCTAssertEqual(tile.accessibilityHint, hint)
+        XCTAssertTrue(tile.accessibilityRespondsToUserInteraction)
+        XCTAssertNil(disc(in: tile))
+
+        model.subtitle = "Detail"
+        model.actions = [.init(id: "sample-option", verb: "Select", symbol: "circle", phase: .inFlight, feedback: .tracked)]
+        model.look = look(.inProgress, "Detail", indicator: .arc)
+        tile.configure(model, animated: false)
+        let body = try XCTUnwrap(tile.accessibilityElements?.first as? UIAccessibilityElement)
+        let accessory = try XCTUnwrap(disc(in: tile))
+        XCTAssertEqual(body.accessibilityHint, hint)
+        XCTAssertTrue(body.accessibilityRespondsToUserInteraction)
+        XCTAssertNil(accessory.accessibilityHint)
+        XCTAssertFalse(accessory.accessibilityRespondsToUserInteraction)
+
+        model.navigationEnabled = false
+        model.look = look(.resting, "Detail")
+        tile.configure(model, animated: false)
+        XCTAssertTrue(body.accessibilityTraits.contains(.notEnabled))
+        XCTAssertNil(body.accessibilityHint)
+        XCTAssertFalse(body.accessibilityRespondsToUserInteraction)
+    }
+
     func testTheArcStandingInReadsAsDisabledWithNoHintAndAnInProgressValue() throws {
         let tile = UKGlassTileView(model: model(.inProgress, words: "Opening", action: false, arc: true))
         let window = show(tile)

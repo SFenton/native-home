@@ -211,6 +211,17 @@ struct RoomsTests {
         #expect(RoomFormat.contact(EntityState(entityId: "binary_sensor.demo_a", state: "unknown")) == "Unknown")
     }
 
+    @Test func occupancyCardDistinguishesUnknownFromUnavailableUnlessALabelIsAuthored() {
+        let id = "binary_sensor.fixture_presence"
+        var card = RoomCard("Reading", id, icon: "mdi:motion-sensor", kind: .occupancy)
+        #expect(RoomFormat.cardState(card, nil) == "Unavailable")
+        for (raw, word) in [("on", "Detected"), ("off", "Clear"), ("unknown", "Unknown"), ("unavailable", "Unavailable")] {
+            #expect(RoomFormat.cardState(card, EntityState(entityId: id, state: raw)) == word)
+        }
+        card.stateLabels["unknown"] = "Waiting for reading"
+        #expect(RoomFormat.cardState(card, EntityState(entityId: id, state: "unknown")) == "Waiting for reading")
+    }
+
     @Test(.demoHouse) func unitsAndAirSummaries() {
         let humidity = EntityState(entityId: "sensor.demo_h", state: "45", attributes: ["unit_of_measurement": .string("%")])
         #expect(RoomFormat.withUnit(humidity) == "45%")
@@ -224,6 +235,32 @@ struct RoomsTests {
         #expect(RoomFormat.airSummary(aqi: nil, pm25: nil) == "Unavailable")
         #expect(RoomFormat.airSummary(aqi: dead, pm25: pm) == "Unavailable • 12 µg/m³", "one live sensor still reads")
         #expect(RoomFormat.temperature(EntityState(entityId: "sensor.demo_t", state: "70", attributes: ["unit_of_measurement": .string("°F")])) == "70°F")
+    }
+
+    @Test func directClimateSubtitleKeepsAuthoredPrecisionAndOtherSources() {
+        func text(_ state: String, unit: String, kind: RoomCardKind = .climate, source: String = "primary",
+                  attributes: [String: JSONValue] = [:]) -> String {
+            var reading = EntityState(entityId: "sensor.fixture", state: state, attributes: attributes)
+            reading.attributes["unit_of_measurement"] = .string(unit)
+            return RoomFormat.roomCardSourceSubtitle(reading, kind: kind, primarySourceId: "primary", subtitleSourceId: source)
+        }
+        #expect(text("71.89", unit: "°F") == "71.8°F")
+        #expect(text("-12.39", unit: "°C") == "-12.3°C")
+        #expect(text("-0.01", unit: "°C") == "-0.0°C")
+        #expect(text("7", unit: "") == "7.0")
+        #expect(text("71.89", unit: "°F", source: "external") == "71.89°F")
+        #expect(text("71.89", unit: "°F", kind: .air) == "71.89°F")
+        #expect(text("54.32", unit: "%") == "54.32%")
+        #expect(text("54.32", unit: "", attributes: ["device_class": .string("humidity")]) == "54.32")
+        for key in ["display_precision", "suggested_display_precision", "precision"] {
+            #expect(text("71.890", unit: "°F", attributes: [key: .string(" 2 ")]) == "71.890°F")
+        }
+        #expect(text("71.89", unit: "°F", attributes: ["display_precision": .number(2.5)]) == "71.8°F")
+        #expect(text("unknown", unit: "°F") == "Unknown")
+        #expect(text("unavailable", unit: "°F") == "Unavailable")
+        #expect(text("low", unit: "°C") == "Low°C")
+        #expect(text("low°C", unit: "°C") == "Low°C")
+        #expect(text("comfortable", unit: "") == "Comfortable")
     }
 
     @Test func contactSummariesNameWhatIsOpen() {

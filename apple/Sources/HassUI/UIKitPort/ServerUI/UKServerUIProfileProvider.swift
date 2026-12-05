@@ -59,15 +59,24 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
     func make(_ control: ServerUISettingsControl, host: UKServerUISettingsAtom, page: UKServerUIPage) throws -> UIView {
         guard accepts(control) else { throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources") }
         if control.kind == .homeAssistantValue, let homeAssistantSnapshot {
+            let isAccount = control.item == "account"
+            let loading = isAccount ? UKArcSpinnerView(.compact, label: "Loading") : nil
+            loading?.color = UKDesignInk.secondary
+            loading?.isAccessibilityElement = false
             let row = UKRowView(.init(control.node.title, style: .form))
             host.bag.observe { [weak self, weak row, weak host] in
                 let snapshot = homeAssistantSnapshot()
-                let value = self?.isCurrentSession == true ? snapshot.value(for: control.item) : nil
+                let isCurrent = self?.isCurrentSession == true
+                let value = isCurrent ? snapshot.value(for: control.item) : nil
                 var content = UKRowContent(control.node.title, subtitle: control.item == "house-layout" ? snapshot.houseLayout.footer : nil,
                                            value: value, style: .form)
                 content.horizontalPadding = HassTokens.Spacing.l
-                row?.update(content)
-                host?.isHidden = value == nil
+                let showsLoading: Bool
+                if isCurrent, isAccount, case .loading = snapshot.account { showsLoading = true }
+                else { showsLoading = false }
+                if showsLoading { content.spokenValue = "Loading" }
+                row?.update(content, accessory: showsLoading ? loading : nil)
+                host?.isHidden = !isCurrent || (!isAccount && value == nil)
                 host?.ukRemeasureContainers(includingSelf: true)
             }
             return row
@@ -78,6 +87,7 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
                                        symbol: control.icon.drawn, showsChevron: true, style: .grouped)
             content.outerInsets = UKSettingsRowKind.link.contentInsets
             let row = UKRowButton(UKRowView(content, surface: page.isSheet ? .sheet : .page))
+            row.accessibilityTraits.insert(.link)
             host.settingsKind = .link
             row.onTap = { [weak self, weak host, weak page] in
                 guard let self, let host, let page else { return }
@@ -106,13 +116,9 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
             let slot = UIStackView.ukColumn(spacing: 0)
             var previous: [ProfileSummary.Person]?
             host.bag.observe { [weak self, weak slot, weak host] in
-                guard let self, let slot else { return }
+                guard let self, let slot, let host else { return }
                 let values = self.isCurrentSession ? allPeople() : []
-                guard previous != values.map(\.0) else { return }
-                previous = values.map(\.0)
-                slot.arrangedSubviews.forEach { $0.removeFromSuperview() }
-                for (person, avatar) in values { slot.addArrangedSubview(UKPersonRow(person: person, avatar: avatar)) }
-                host?.ukRemeasureContainers(includingSelf: true)
+                Self.showPeople(values, in: slot, host: host, controlID: control.node.id, previous: &previous)
             }
             return slot
         }
@@ -195,6 +201,19 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
             }
         }
         return button
+    }
+
+    /// Updates the existing rows and their section footer from one ordered, already-scoped projection.
+    static func showPeople(_ values: [(ProfileSummary.Person, AvatarBox?)], in slot: UIStackView,
+                           host: UKServerUISettingsAtom, controlID: String, previous: inout [ProfileSummary.Person]?) {
+        let people = values.map(\.0)
+        guard previous != people else { return }
+        previous = people
+        host.setSectionFooterContribution(.init(text: ProfileSummary.homeSummary(people),
+                                                accessibilityIdentifier: controlID + ".footer", showsSection: !people.isEmpty))
+        slot.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        for (person, avatar) in values { slot.addArrangedSubview(UKPersonRow(person: person, avatar: avatar)) }
+        host.ukRemeasureContainers(includingSelf: true)
     }
 
     private func confirmSignOut(from page: UKServerUIPage) {

@@ -17,6 +17,8 @@ public final class ServerUIBedroomDraft {
     public private(set) var busy = false
     public private(set) var completed = false
     public private(set) var error: String?
+    /// Privacy-safe identity for the current logical draft; ordinary edits do not replace it.
+    @ObservationIgnored public private(set) var draftGeneration: UInt64 = 0
     private var initial: Value
     /// Whether this visit creates a new alarm; controls use it for creation-only fields.
     public let isNew: Bool
@@ -159,8 +161,11 @@ public final class ServerUIBedroomDraft {
         error = nil
         let result = await saveCommand(captured)
         busy = false
-        if result { initial = captured; completed = true }
-        else { error = commandError() ?? "Home Assistant did not save the alarm. Your draft is retained." }
+        if result {
+            initial = captured
+            completed = true
+            draftGeneration &+= 1
+        } else { error = commandError() ?? "Home Assistant did not save the alarm. Your draft is retained." }
         return result
     }
 
@@ -172,8 +177,11 @@ public final class ServerUIBedroomDraft {
         error = nil
         let result = await deleteCommand(ticket)
         busy = false
-        if result { initial = ticket; completed = true }
-        else { error = commandError() ?? "Home Assistant did not delete the alarm. Your draft is retained." }
+        if result {
+            initial = ticket
+            completed = true
+            draftGeneration &+= 1
+        } else { error = commandError() ?? "Home Assistant did not delete the alarm. Your draft is retained." }
         return result
     }
 
@@ -184,6 +192,7 @@ public final class ServerUIBedroomDraft {
         value = current
         initial = current
         error = nil
+        draftGeneration &+= 1
         return true
     }
 
@@ -194,6 +203,7 @@ public final class ServerUIBedroomDraft {
         value = initial
         completed = true
         error = nil
+        draftGeneration &+= 1
         return true
     }
 }

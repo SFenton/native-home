@@ -119,7 +119,7 @@ final class ServerUISettingsLinkTests: XCTestCase {
         try await super.tearDown()
     }
 
-    func testCanonicalRowUsesAuthoredCopyAndPushesDestination() throws {
+    func testCanonicalRowUsesAuthoredCopyAndPushesDestinationAtEveryFamilyWidth() throws {
         var root = try ServerUIRendererFixture.json()
         var components = try XCTUnwrap(root["document"]?["pages"]?.array?[0]["components"]?.array)
         let link = try JSONDecoder().decode(JSONValue.self, from: Data("""
@@ -133,18 +133,23 @@ final class ServerUISettingsLinkTests: XCTestCase {
         let capabilities = ServerUICompositionPublication.firstSliceCapabilities + ["sh.settings-link@1"]
         root = try ServerUIRendererFixture.changing(root, path: "/capabilities",
                                                      to: .array(capabilities.sorted().map(JSONValue.string)))
-        let (host, window, _) = try ServerUIRendererFixture.host(publication: ServerUIRendererFixture.publication(root))
-        defer { window.isHidden = true }
-        let page = try ServerUIRendererFixture.root(host)
-        let wrapper = try XCTUnwrap(page.nodes["settings-demo"]?.view as? UKServerUISettingsLink)
-        let row = wrapper.cell
-        XCTAssertGreaterThan(wrapper.bounds.height, 44)
-        XCTAssertEqual(row.accessibilityLabel, UKRowView.accessibilityLabel(title: "Sample setting", subtitle: "Open details"))
-        XCTAssertEqual(row.accessibilityHint, "Opens details")
-        XCTAssertTrue(row.accessibilityTraits.contains(.button))
-        row.sendActions(for: .touchUpInside)
-        HostedPage.wait(0.1)
-        XCTAssertEqual((host.stacks[.tab("tab-alpha")]?.topViewController as? UKServerUIPage)?.surfaceID, "page-echo")
+        let publication = try ServerUIRendererFixture.publication(root)
+        for width in [390.0, 744.0, 1024.0] {
+            let (host, window, _) = try ServerUIRendererFixture.host(publication: publication, size: CGSize(width: width, height: 844))
+            let page = try ServerUIRendererFixture.root(host)
+            let wrapper = try XCTUnwrap(page.nodes["settings-demo"]?.view as? UKServerUISettingsLink)
+            let row = wrapper.cell
+            XCTAssertGreaterThan(wrapper.bounds.height, 44, "width \(width)")
+            XCTAssertTrue(wrapper.isAccessibilityElement)
+            XCTAssertEqual(wrapper.accessibilityLabel, UKRowView.accessibilityLabel(title: "Sample setting", subtitle: "Open details"))
+            XCTAssertEqual(wrapper.accessibilityHint, "Opens details")
+            XCTAssertTrue(wrapper.accessibilityTraits.contains(.button))
+            XCTAssertFalse(row.isAccessibilityElement, "The node and cell must not make duplicate VoiceOver stops.")
+            XCTAssertTrue(wrapper.accessibilityActivate())
+            HostedPage.wait(0.1)
+            XCTAssertEqual((host.stacks[.tab("tab-alpha")]?.topViewController as? UKServerUIPage)?.surfaceID, "page-echo")
+            window.isHidden = true
+        }
     }
 }
 

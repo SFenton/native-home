@@ -54,6 +54,11 @@ struct ChipTintTests {
         #expect(ChipTint(family: .neutral) == nil)
     }
 
+    @Test func powerChipReads() throws {
+        let chip = try #require(ChipTint(family: .power))
+        assertReads(chip, "power")
+    }
+
     @Test(arguments: temperatureColours)
     func everyTemperatureColourReadsOnItsChip(_ colour: UInt32) {
         assertReads(ChipTint.fromWeb(colour, preferredGlyph: 0xFFCC00), "temperature \(String(colour, radix: 16))")

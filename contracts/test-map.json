@@ -2748,6 +2748,15 @@
    "journeys": []
   },
   {
+   "prefix": "apple/Tests/HassCoreTests/ServerUIVacuumLoweringSupport.swift",
+   "swift": [
+    "ServerUIVacuum",
+    "VacuumLoweringSymbolTests"
+   ],
+   "hosted": [],
+   "journeys": []
+  },
+  {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIAlarmSource",
    "swift": [
     "ServerUISecurity",
@@ -2830,6 +2839,14 @@
    "hosted": [
     "ServerUITileInkHostedTests",
     "ServerUIStateStyleHostedTests"
+   ],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Apps/iOSTests/CaptureProvenance",
+   "swift": [],
+   "hosted": [
+    "CaptureProvenanceTests"
    ],
    "journeys": []
   },

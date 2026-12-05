@@ -1,5 +1,6 @@
 import HassCore
 import HassDesign
+import HassTelemetry
 import SwiftUI
 import UIKit
 import XCTest
@@ -10,7 +11,7 @@ import XCTest
 @MainActor
 final class UKHostedSharedCameraTests: DemoHouseTestCase {
     private func pool() -> CameraStreamPool {
-        CameraStreamPool(modes: [], retainsShownStreams: true, observesApp: false,
+        CameraStreamPool(modes: [], retainsShownStreams: true, observesApp: false, census: ResourceCensus(),
                          opener: { _, _, _, _ in }, retryDelays: [], pauseAfterHidden: .seconds(600), stallAfter: .seconds(600),
                          stallCheckInterval: .seconds(600), upgradeDelays: [], frameCounter: { _ in 1 }, prepareConnection: { _ in })
     }
