@@ -63,16 +63,26 @@ struct ColorFamilyTests {
     }
 
     @Test(arguments: ColorFamily.allCases)
-    func chipTextAndGlyphReadOnTheChipFill(_ family: ColorFamily) {
+    func chipTextAndGlyphReadOnTheChipFill(_ family: ColorFamily) throws {
         guard let fill = family.chipFillRGB else { return }
-        // Power's chip would need dark ink; no status chip uses it.
-        guard family != .power else { return }
+        let tint = try #require(ChipTint(family: family))
         // Text can sit under the chip's 12% white top highlight (`StatusChipStyle`), so measure against that too.
-        let lifted = ColorFamily.mix(0xFFFFFF, fill, 0.12)
-        for ground in [fill, lifted] {
+        #expect(tint.fill == fill)
+        #expect(tint.glyph == family.chipGlyphRGB)
+        for ground in [tint.fill, tint.liftedFill] {
             #expect(contrast(0xFFFFFF, ground) >= 4.5, "\(family) title and state")
         }
-        #expect(contrast(family.chipGlyphRGB, fill) >= 3, "\(family) glyph")
+        #expect(contrast(tint.glyph, tint.fill) >= 3, "\(family) glyph")
+    }
+
+    @Test func lightsChipLightensOnlyItsOrangeGlyph() throws {
+        let tint = try #require(ChipTint(family: .lights))
+        #expect(tint.glyph == ColorFamily.mix(0xFFFFFF, ColorFamily.lights.spec.glyph, 0.25))
+        for ground in [tint.fill, tint.liftedFill] {
+            #expect(contrast(0xFFFFFF, ground) >= 4.5, "Lights title and state")
+            #expect(contrast(tint.glyph, ground) >= 3, "Lights glyph")
+        }
+        #expect(contrast(ColorFamily.mix(0xFFFFFF, ColorFamily.lights.spec.glyph, 0.2), tint.liftedFill) < 3)
     }
 
     /// OKLab coordinates of `0xRRGGBB`, for perceptual distance.

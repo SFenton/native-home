@@ -326,9 +326,10 @@ final class UKVacuumTileGrid: UIView, UKGridMeasuring {
 /// The Status, Battery and Dock tiles (`VacuumStatusTiles`): equal in width whatever the value, one column at accessibility sizes. They
 /// are the shared flat tile (no sheen, press response or chevron) in its stacked arrangement.
 @MainActor
-final class UKVacuumStatusTiles: UIView {
+final class UKVacuumStatusTiles: UIView, UKGridMeasuring {
+    private let grid: UKVacuumTileGrid
+
     init(tiles: [VacuumStatusTile], environment: UKTileEnvironment) {
-        super.init(frame: .zero)
         var env = environment
         env.layout = .stackedTop
         let views = tiles.map { tile -> UIView in
@@ -338,10 +339,14 @@ final class UKVacuumStatusTiles: UIView {
                 identifier: tile.kind == .status ? "vacuum.status" : "vacuum.status.\(tile.kind.rawValue)", spokenValue: tile.value)
             return UKGlassTileView(model: model, environment: env)
         }
-        let grid = UKVacuumTileGrid(views: views, minWidth: 96, maxColumns: 3, singleAtAccessibility: true)
+        grid = UKVacuumTileGrid(views: views, minWidth: 96, maxColumns: 3, singleAtAccessibility: true)
+        super.init(frame: .zero)
         addSubview(grid)
         grid.ukPin(to: self)
     }
+
+    /// Measures the pinned grid at the proposed width, before its Auto Layout host has laid out.
+    func gridHeight(forWidth width: CGFloat) -> CGFloat { grid.gridHeight(forWidth: width) }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

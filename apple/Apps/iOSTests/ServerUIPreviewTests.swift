@@ -423,7 +423,7 @@ final class ServerUIPreviewTests: XCTestCase {
             _ = try await weather.forecast(entityId: "weather.demo_not_in_publication", kind: .hourly)
             XCTFail("An unauthored forecast reached the connection")
         } catch { XCTAssertEqual(error as? ServerUIWeatherReader.Failure, .unapprovedEntity) }
-        let cameras = live.cameraReader(for: publication.document, pool: CameraStreamPool(modes: [], observesApp: false))
+        let cameras = live.cameraReader(for: publication.document, pool: ServerUICameraHostedFixture.inertPool())
         XCTAssertNil(cameras.snapshotURL("camera.demo_not_in_publication"))
         XCTAssertNil(live.context.connection)
         XCTAssertNil(live.context.session)

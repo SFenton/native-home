@@ -69,6 +69,12 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
             noticeView = nil; noticeText = nil
             link = nil; roomTile?.removeFromSuperview(); roomTile = nil
             statusText = nil; statusHolder = nil; paragraphs = nil; paragraphText = nil
+            if control.props.kind == .notice {
+                isAccessibilityElement = false
+                accessibilityLabel = nil
+                accessibilityValue = nil
+                accessibilityTraits = []
+            }
             column.isHidden = control.props.kind == .roomTile
             build(control, adapter: adapter, context: context)
             if ![.roomTile, .link, .status].contains(control.props.kind) { column.addArrangedSubview(UKFailureCaption(failure)) }
@@ -186,7 +192,6 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
                               target: adapter.target, expected: control)
                 }
                 toggle.accessibilityLabel = control.node.title
-                toggle.accessibilityHint = props.hint
                 toggle.accessibilityIdentifier = control.node.id
                 row.isTextAccessible = false
                 row.setAccessory(toggle)
@@ -234,15 +239,17 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
                 if let noticeView { column.removeArrangedSubview(noticeView); noticeView.removeFromSuperview() }
                 noticeText = text
                 if let text {
+                    let identifier = accessibilityIdentifier ?? definition.node.id
                     let view: UIView
                     if context.surface == .sheet {
                         let row = UKRowView(.init(text, symbol: ServerUISymbolFallback.resolve(props.icon), style: .form), surface: .sheet)
                         row.isAccessibilityElement = true
                         row.accessibilityLabel = text
-                        row.accessibilityIdentifier = definition.node.id
+                        row.accessibilityIdentifier = identifier
                         view = row
                     } else {
-                        view = UKClimateNoticeView(text: text, symbol: ServerUISymbolFallback.resolve(props.icon), isWarning: notice.isWarning, identifier: definition.node.id)
+                        view = UKClimateNoticeView(text: text, symbol: ServerUISymbolFallback.resolve(props.icon),
+                                                   isWarning: notice.isWarning, identifier: identifier)
                     }
                     noticeView = view
                     column.insertArrangedSubview(view, at: 0)
@@ -271,7 +278,6 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
         }
         toggle?.show(adapter.shown(adapter.target) == "on")
         toggle?.isEnabled = enabled
-        toggle?.accessibilityHint = enabled ? props.hint : props.unavailableText
         if let check {
             let selected = adapter.shown(adapter.target) == "on"
             check.setChecked(selected, checkedTint: UKInk.action, uncheckedTint: UKDesignSurface.secondaryInSheet, dimmed: !enabled)
@@ -283,8 +289,10 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
         if let status = props.status, !pending {
             subtitle = adapter.status(status) ?? props.unavailableText
         }
-        if props.kind == .explicitSwitch, props.status != nil {
-            toggle?.accessibilityLabel = "\(definition.node.title), \(subtitle)"
+        if let toggle {
+            let spokenStatus = props.kind == .explicitSwitch && props.status != nil ? subtitle : nil
+            if let spokenStatus { toggle.accessibilityLabel = "\(definition.node.title), \(spokenStatus)" }
+            toggle.accessibilityHint = props.hint == spokenStatus || props.hint == toggle.accessibilityValue ? "" : props.hint
         }
         if let row {
             var content = row.rowContent

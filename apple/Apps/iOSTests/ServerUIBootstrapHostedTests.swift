@@ -2,6 +2,7 @@ import CryptoKit
 import HassCore
 import FentonActivityModel
 import HassDemoHouse
+import HassDesign
 import os
 import UIKit
 import XCTest
@@ -228,6 +229,93 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         XCTAssertEqual(enable?.isEnabled, false)
         XCTAssertEqual(dismiss?.isEnabled, false)
         XCTAssertTrue(HostedPage.labels(in: prompt).contains("Updated explanation."))
+    }
+
+    /// The Auto Layout banner keeps its natural height when a server stack measures it on every device family.
+    func testNotificationPromptMeasuresItsContentAtEveryFamilyWidth() throws {
+        var json = try ServerUIRendererFixture.json()
+        let banner: JSONValue = .object([
+            "id": .string("stacked-notification"), "title": .string("Home Notifications"),
+            "type": .string("notification-permission-banner"), "layout": .object(["span": .number(1)]),
+            "props": .object([
+                "message": .string("Guest Room is watching for motion, but alerts need your permission."),
+                "enableLabel": .string("Turn On"), "dismissLabel": .string("Not Now"),
+            ]),
+        ])
+        let stack: JSONValue = .object([
+            "id": .string("notification-stack"), "title": .string("Notifications"), "type": .string("stack"),
+            "layout": .object(["span": .number(1)]),
+            "props": .object([
+                "axis": .string("vertical"),
+                "spacing": .object(["type": .string("token"), "name": .string("m")]),
+            ]),
+            "children": .array([banner]),
+        ])
+        let components = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array)
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: .array(components + [stack]))
+        let capabilities = try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string) + ["sh.bootstrap-notifications@1", "sh.stack@1", "sh.text-style@1"]
+        json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
+                                                    to: .array(Array(Set(capabilities)).sorted().map(JSONValue.string)))
+        let publication = try ServerUIRendererFixture.publication(json)
+
+        let families: [(String, CGFloat)] = [("phone", 390), ("Duo folded", 466), ("Duo unfolded", 951), ("iPad", 1024)]
+        for (label, width) in families {
+            let prompt = UKNotificationPermissionPromptView(
+                copy: .init(title: "Home Notifications", message: "Guest Room is watching for motion, but alerts need your permission.",
+                            enable: "Turn On", dismiss: "Not Now"),
+                onEnable: {}, onDismiss: {})
+            let fitted = prompt.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+
+            XCTAssertEqual(fitted.width, width, accuracy: 0.5, label)
+            XCTAssertGreaterThan(fitted.height, HassTokens.minTarget, label)
+
+            prompt.frame = CGRect(origin: .zero, size: fitted)
+            prompt.layoutIfNeeded()
+            for view in HostedPage.descendants(of: prompt).filter({ $0 is UILabel || $0 is UIButton }) {
+                XCTAssertTrue(prompt.bounds.insetBy(dx: -0.5, dy: -0.5).contains(view.convert(view.bounds, to: prompt)),
+                              "\(label): \(view) escaped the measured banner")
+            }
+
+            let (renderer, window, _) = try ServerUIRendererFixture.host(
+                publication: publication, size: CGSize(width: width, height: 1180))
+            defer { window.isHidden = true }
+            let page = try ServerUIRendererFixture.root(renderer)
+            let parent = try XCTUnwrap(page.nodes["notification-stack"]?.view as? UKStackView)
+            let mounted = try XCTUnwrap(page.nodes["stacked-notification"]?.view as? UKNotificationPermissionPromptView)
+            mounted.isHidden = false
+            mounted.ukRemeasureContainers(includingSelf: true)
+            page.view.layoutIfNeeded()
+            XCTAssertGreaterThan(parent.bounds.height, 0, "\(label): the stack kept the banner")
+            XCTAssertGreaterThan(mounted.bounds.height, HassTokens.minTarget, "\(label): the stack measured the banner")
+        }
+    }
+
+    /// The measured banner preserves its AX group, copy and 44-point actions at the largest text size on every family.
+    func testNotificationPromptRemainsAccessibleAtAX5OnEveryFamily() throws {
+        let families: [(String, CGFloat)] = [("phone", 390), ("Duo folded", 466), ("Duo unfolded", 951), ("iPad", 1024)]
+        for (label, width) in families {
+            let prompt = UKNotificationPermissionPromptView(
+                copy: .init(title: "Home Notifications", message: "Guest Room is watching for motion, but alerts need your permission.",
+                            enable: "Turn On", dismiss: "Not Now"),
+                onEnable: {}, onDismiss: {})
+            prompt.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            let fitted = prompt.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+            prompt.frame = CGRect(origin: .zero, size: fitted)
+            prompt.layoutIfNeeded()
+
+            XCTAssertEqual(prompt.accessibilityIdentifier, "push.banner", label)
+            XCTAssertEqual(prompt.accessibilityContainerType, .semanticGroup, label)
+            let text = try XCTUnwrap(HostedPage.descendants(of: prompt).first { $0.accessibilityIdentifier == "push.banner.text" })
+            XCTAssertEqual(text.accessibilityLabel, "Home Notifications. Guest Room is watching for motion, but alerts need your permission.", label)
+            for id in ["push.banner.turnOn", "push.banner.notNow"] {
+                let button = try XCTUnwrap(HostedPage.descendants(of: prompt).compactMap { $0 as? UIButton }.first {
+                    $0.accessibilityIdentifier == id
+                })
+                XCTAssertGreaterThanOrEqual(button.bounds.height, HassTokens.minTarget, label)
+                XCTAssertFalse(button.accessibilityLabel?.isEmpty ?? true, label)
+                XCTAssertTrue(prompt.bounds.contains(button.convert(button.bounds, to: prompt)), label)
+            }
+        }
     }
 
     /// A push link, Live Activity tap, Spotlight result and shortcut all hand the renderer a `RouteRequest`; the publication's

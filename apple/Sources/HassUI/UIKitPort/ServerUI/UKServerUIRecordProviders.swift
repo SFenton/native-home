@@ -67,7 +67,7 @@ final class UKServerUIRecordProviders {
     init(definition: Definition, authenticatedUserID: String,
          service: any TodoServicing, recipes: any RecipeServing, todos: TodoStore,
          store: EntityStore, accessToken: @escaping @MainActor () async throws -> String,
-         isCurrentSession: @escaping @MainActor () -> Bool,
+         isCurrentSession: @escaping @Sendable @MainActor () -> Bool,
          retaining previous: UKServerUIRecordProviders? = nil) throws {
         self.definition = definition
         let scope = try ServerUISummaryScope(authenticatedUserID: authenticatedUserID, people: definition.people)
@@ -90,7 +90,8 @@ final class UKServerUIRecordProviders {
         for (id, authored) in definition.collections {
             let page = authored.page(id: id)
             let source = try UKServerUIChoresCollection(configuration: page, model: chores, store: store, people: people,
-                personalization: authored.personalization, allowed: !page.editsAdminTodo || scope.showsAdminTodo)
+                personalization: authored.personalization, allowed: !page.editsAdminTodo || scope.showsAdminTodo,
+                isCurrentSession: isCurrentSession)
             records.collections[id] = source
             records.forms[id + "-add"] = try source.addFactory
             records.forms[id + "-edit"] = source.editFactory
@@ -137,7 +138,8 @@ final class UKServerUIRecordProviders {
             let id = "summary-" + tab.id
             let lists = scope.lists(for: tab)
             if scope.tabs.contains(tab), !lists.isEmpty {
-                let source = try UKServerUIChoresCollection(summary: tab, lists: lists, model: chores, store: store, people: people)
+                let source = try UKServerUIChoresCollection(summary: tab, lists: lists, model: chores,
+                    store: store, people: people, isCurrentSession: isCurrentSession)
                 records.collections[id] = source
                 records.forms[id + "-edit"] = source.editFactory
             } else {

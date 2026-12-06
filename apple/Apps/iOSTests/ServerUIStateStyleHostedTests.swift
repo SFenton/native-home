@@ -45,10 +45,11 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
         return try ServerUIRendererFixture.publication(json)
     }
 
-    private func host(_ publication: ServerUICompositionPublication, width: CGFloat, state: String, capability: Bool = true)
+    private func host(_ publication: ServerUICompositionPublication, width: CGFloat, state: String, capability: Bool = true,
+                      entityId: String = "vacuum.demo_robot")
         async throws -> (UKServerUIRenderer, UIWindow, UKGlassTileView, EntityStore, HostedCaller) {
         let store = EntityStore()
-        store.replaceAll([EntityState(entityId: "vacuum.demo_robot", state: state)])
+        store.replaceAll([EntityState(entityId: entityId, state: state)])
         let caller = HostedCaller()
         let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: store, caller: caller),
                                          backdrop: ServerUIRendererFixture.backdrop())
@@ -154,6 +155,96 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
             tile.onPerform?(action.id)
             let sent = await HostedPage.settle { caller.calls == ["media_player.turn_on"] }
             XCTAssertTrue(sent, "the call is the authored service on the bound entity (width \(width))")
+            HostedPage.hideTracked()
+        }
+    }
+
+    func testAStateTileWithANavigationActionStaysTappableWhileUnavailable() async throws {
+        for width in Self.widths {
+            var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/state-style-request-lifecycle.json")))
+            let pages = try XCTUnwrap(json["document"]?["pages"]?.array)
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: pages[2]["components"]!)
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/2/components", to: pages[0]["components"]!)
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/0/action", to: .object([
+                "type": .string("push"), "pageId": .string("page-lattice"), "arguments": .object([:]),
+                "origin": .string("sender"), "duplicate": .string("reuse-nearest")
+            ]))
+            let capabilities = Set(try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string) + ["sh.tile-parts@1"])
+            json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
+                                                        to: .array(capabilities.sorted().map(JSONValue.string)))
+            let (host, window, tile, _, caller) = try await self.host(ServerUIRendererFixture.publication(json),
+                                                                     width: width, state: "unavailable",
+                                                                     entityId: "media_player.demo_player")
+            defer { window.isHidden = true }
+            XCTAssertEqual(tile.model.behavior, .navigate, "width \(width)")
+            XCTAssertTrue(tile.model.isUnavailable, "the face retains its unavailable state (width \(width))")
+            XCTAssertTrue(tile.isEnabled)
+            let body = try XCTUnwrap(tile.accessibilityElements?.compactMap { $0 as? UKTileAccessibilityElement }.first)
+            XCTAssertTrue(body.accessibilityTraits.contains(.button))
+            XCTAssertFalse(body.accessibilityTraits.contains(.notEnabled))
+            XCTAssertTrue(body.accessibilityRespondsToUserInteraction)
+            XCTAssertEqual(tile.face.drawnGlyphAlpha, 0.5, accuracy: 0.001, "the reachable unavailable body keeps the grey face")
+            XCTAssertNotEqual(tile.face.drawnGlyphColor.resolvedColor(with: tile.traitCollection),
+                             UIColor.white.resolvedColor(with: tile.traitCollection))
+            XCTAssertTrue(body.accessibilityActivate())
+            XCTAssertTrue(HostedPage.until { host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last == "page-lattice" })
+            XCTAssertTrue(caller.calls.isEmpty, "navigation never performs the unavailable service disc")
+            HostedPage.hideTracked()
+        }
+    }
+
+    func testAnAuthorDisabledNavigationTileRemainsDisabledForAccessibility() async throws {
+        for width in Self.widths {
+            var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/state-style-request-lifecycle.json")))
+            let pages = try XCTUnwrap(json["document"]?["pages"]?.array)
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: pages[2]["components"]!)
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/2/components", to: pages[0]["components"]!)
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/0/action", to: .object([
+                "type": .string("push"), "pageId": .string("page-lattice"), "arguments": .object([:]),
+                "origin": .string("sender"), "duplicate": .string("reuse-nearest")
+            ]))
+            json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/0/enabledWhen", to: .object([
+                "condition": .object([
+                    "type": .string("compare"), "op": .string("above"),
+                    "left": .object(["type": .string("read"),
+                                    "from": .object(["type": .string("source"), "sourceId": .string("navigation-enabled"),
+                                                    "path": .array([.string("state")])]),
+                                    "as": .string("number"), "missing": .string("unavailable")]),
+                    "right": .object(["type": .string("literal"), "value": .number(75)])
+                ]),
+                "whenUnknown": .string("disabled")
+            ]))
+            var sources = try XCTUnwrap(json["document"]?["dataSources"]?.array)
+            sources.append(.object([
+                "id": .string("navigation-enabled"), "kind": .string("ha-entity"),
+                "entityId": .object(["type": .string("literal"), "value": .string("sensor.demo_navigation_enabled")])
+            ]))
+            json = try ServerUIRendererFixture.changing(json, path: "/document/dataSources", to: .array(sources))
+            let capabilities = Set(try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string)
+                + ["sh.conditions@1", "sh.enabled-when@1", "sh.operands@1", "sh.tile-parts@1"])
+            json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
+                                                        to: .array(capabilities.sorted().map(JSONValue.string)))
+            let (host, window, tile, store, _) = try await self.host(ServerUIRendererFixture.publication(json),
+                                                                     width: width, state: "off",
+                                                                     entityId: "media_player.demo_player")
+            defer { window.isHidden = true }
+            XCTAssertEqual(tile.model.behavior, .navigate, "width \(width)")
+            XCTAssertFalse(tile.isEnabled, "the authored condition disables the body (width \(width))")
+            let body = try XCTUnwrap(tile.accessibilityElements?.compactMap { $0 as? UKTileAccessibilityElement }.first)
+            XCTAssertTrue(body.accessibilityTraits.contains(.notEnabled))
+            XCTAssertFalse(body.accessibilityRespondsToUserInteraction)
+            XCTAssertFalse(body.accessibilityActivate())
+            XCTAssertEqual(host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last, "page-orbit")
+
+            store.apply([EntityState(entityId: "sensor.demo_navigation_enabled", state: "80")])
+            let enabled = await HostedPage.settle { tile.isEnabled }
+            XCTAssertTrue(enabled)
+            XCTAssertFalse(body.accessibilityTraits.contains(.notEnabled), "the retained body adopts the next answer")
+            XCTAssertTrue(body.accessibilityRespondsToUserInteraction)
             HostedPage.hideTracked()
         }
     }

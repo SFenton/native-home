@@ -16,7 +16,7 @@ import UIKit
 /// ], commitDelay: .seconds(1))
 /// bag.observe { fields.update(fields: makeFields(box.state)) }
 /// ```
-public final class UKScheduleDateFields: UIView {
+public final class UKScheduleDateFields: UIView, UKGridMeasuring {
     public private(set) var fields: [ScheduleDateField]
     public let commitDelay: Duration?
     private var pickers: [UKScheduleDatePicker] = []
@@ -36,6 +36,7 @@ public final class UKScheduleDateFields: UIView {
         addSubview(rows)
         rows.ukPin(to: self)
         pickers = fields.map { UKScheduleDatePicker(field: $0, commitDelay: commitDelay) }
+        arrange(columns: 1)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
@@ -53,15 +54,22 @@ public final class UKScheduleDateFields: UIView {
     public override func layoutSubviews() {
         super.layoutSubviews()
         guard bounds.width > 0 else { return }
+        arrange(columns: columnCount(for: bounds.width))
+    }
+
+    private func columnCount(for width: CGFloat) -> Int {
         let spacing = HassTokens.Spacing.s
-        let wanted = max(1, min(Self.maxColumns, Int(((bounds.width + spacing) / (Self.minCellWidth + spacing)).rounded(.down))))
+        return Int(max(1, min(CGFloat(Self.maxColumns), ((width + spacing) / (Self.minCellWidth + spacing)).rounded(.down))))
+    }
+
+    private func arrange(columns wanted: Int) {
         guard wanted != columns else { return }
         columns = wanted
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for start in stride(from: 0, to: pickers.count, by: wanted) {
             let row = UIStackView()
             row.axis = .horizontal
-            row.spacing = spacing
+            row.spacing = HassTokens.Spacing.s
             row.distribution = .fillEqually
             row.alignment = .top
             for offset in 0..<wanted {
@@ -69,6 +77,19 @@ public final class UKScheduleDateFields: UIView {
             }
             rows.addArrangedSubview(row)
         }
+    }
+
+    /// Measure at the parent's proposed width without moving a picker that may have an unsent edit.
+    func gridHeight(forWidth width: CGFloat) -> CGFloat {
+        guard width > 0, !pickers.isEmpty else { return 0 }
+        let count = columnCount(for: width), gap = HassTokens.Spacing.s
+        let track = max(0, width - CGFloat(count - 1) * gap) / CGFloat(count)
+        var height: CGFloat = 0
+        for start in stride(from: 0, to: pickers.count, by: count) {
+            let row = pickers[start..<min(start + count, pickers.count)]
+            height += (start == 0 ? 0 : gap) + (row.map { $0.fittingHeight(forWidth: track) }.max() ?? 0)
+        }
+        return height
     }
 
     public override var intrinsicContentSize: CGSize {
@@ -84,6 +105,7 @@ final class UKScheduleDatePicker: UIView {
     private let titleLabel = UILabel()
     private let picker = UIDatePicker()
     private let stack = UIStackView()
+    private lazy var stackedLabelTrailing = titleLabel.trailingAnchor.constraint(equalTo: stack.trailingAnchor)
     private let material = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
     /// What the picker shows: the saved value, or the person's pick until Home Assistant echoes it.
     private var picked: Date
@@ -198,16 +220,32 @@ final class UKScheduleDatePicker: UIView {
     /// columns, accessibility sizes); the label never truncates.
     override func layoutSubviews() {
         super.layoutSubviews()
+        updateAxis(forWidth: bounds.width)
+    }
+
+    fileprivate func fittingHeight(forWidth width: CGFloat) -> CGFloat {
+        updateAxis(forWidth: width)
+        return ceil(systemLayoutSizeFitting(CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+                                            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height)
+    }
+
+    private func updateAxis(forWidth width: CGFloat) {
         let accessibility = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
-        let available = bounds.width - HassTokens.Spacing.m * 2
+        let available = width - HassTokens.Spacing.m * 2
         let labelWidth = titleLabel.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)).width
-        let pickerWidth = picker.intrinsicContentSize.width
+        let intrinsic = picker.intrinsicContentSize.width
+        let pickerWidth = intrinsic >= 0 ? intrinsic : picker.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
         let sideBySide = !accessibility && labelWidth + HassTokens.Spacing.s + pickerWidth <= available
         let axis: NSLayoutConstraint.Axis = sideBySide ? .horizontal : .vertical
+        let labelMeasure = sideBySide ? 0 : max(0, available)
+        if titleLabel.preferredMaxLayoutWidth != labelMeasure { titleLabel.preferredMaxLayoutWidth = labelMeasure }
         if stack.axis != axis {
+            stackedLabelTrailing.isActive = false
             stack.axis = axis
             stack.alignment = sideBySide ? .center : .leading
             stack.arrangedSubviews[1].isHidden = !sideBySide
+            titleLabel.setContentHuggingPriority(sideBySide ? .required : .defaultLow, for: .horizontal)
+            stackedLabelTrailing.isActive = !sideBySide
             setNeedsLayout()
         }
     }

@@ -251,26 +251,29 @@ final class UKServerUITodoCollection: UKServerUICollectionSource {
         selected = item
     }
 
-    func textFactory(editing: Bool) -> UKServerUIFormFactory {
+    func textFactory(editing: Bool,
+                     admission: @escaping @Sendable @MainActor () throws -> Void = {}) -> UKServerUIFormFactory {
         .init(fields: ["name": .text], selectionOnly: false) { [self] in
             if editing {
                 guard let selected else { throw ServerUIRecordFailure.staleSelection }
                 try provider.validate(expected: selected)
-                return try provider.textForm(identity: selected.identity)
+                return try provider.textForm(identity: selected.identity, admission: admission)
             }
 
-            return try provider.textForm()
+            return try provider.textForm(admission: admission)
         }
     }
 
-    func adminFactory(accessToken: @escaping @MainActor () async throws -> String) -> UKServerUIFormFactory {
+    func adminFactory(accessToken: @escaping @MainActor () async throws -> String,
+                      admission: @escaping @Sendable @MainActor () throws -> Void = {}) -> UKServerUIFormFactory {
         .init(fields: ["name": .multiline, "images": .attachment], selectionOnly: false) { [provider] in
-            try ServerUIAdminTodoForm(provider: provider, accessToken: accessToken)
+            try ServerUIAdminTodoForm(provider: provider, accessToken: accessToken, admission: admission)
         }
     }
 
     func taskFactory(editing: Bool, people: ServerUITodoPeople,
-                     viewerUserId: String? = nil, defaultAssignee: String = "") -> UKServerUIFormFactory {
+                     viewerUserId: String? = nil, defaultAssignee: String = "",
+                     admission: @escaping @Sendable @MainActor () throws -> Void = {}) -> UKServerUIFormFactory {
         .init(fields: Self.taskFields,
               selectionOnly: false) { [self] in
             let identity: String?
@@ -280,7 +283,8 @@ final class UKServerUITodoCollection: UKServerUICollectionSource {
                 identity = selected.identity
             } else { identity = nil }
             return try await provider.taskForm(identity: identity, people: people, viewerUserId: viewerUserId,
-                                               defaultAssignee: defaultAssignee, grouping: Self.taskGroups)
+                                               defaultAssignee: defaultAssignee, grouping: Self.taskGroups,
+                                               admission: admission)
         }
     }
 

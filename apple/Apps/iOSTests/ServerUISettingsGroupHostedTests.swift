@@ -419,7 +419,8 @@ final class ServerUISettingsGroupHostedTests: DemoHouseTestCase {
             let badge = try XCTUnwrap(page.atoms["settings-badge"]?.content as? UKRowView)
             let toggle = try XCTUnwrap(HostedPage.descendants(of: badge).compactMap { $0 as? UISwitch }.first)
             XCTAssertEqual(toggle.accessibilityLabel, "Show count on app icon")
-            XCTAssertTrue((badge.accessibilityElements as? [UIView])?.contains { $0 === toggle } ?? false)
+            XCTAssertEqual(badge.accessibilityElements?.count, 1)
+            XCTAssertTrue(badge.accessibilityElements?.first as? UISwitch === toggle)
             for list in page.lists {
                 XCTAssertTrue(hairlines(list).allSatisfy { !$0.isAccessibilityElement }, "hairlines are not elements")
                 let ys = list.rows.map { frame($0, in: list).minY }

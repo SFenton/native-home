@@ -18,6 +18,8 @@ Owner-approved design, 2026-10-17. Replaces the single-scroll Account sheet (202
 
 ## Tabs
 
+The configured Profile account header uses its authored fallback when the name is missing, empty, or only whitespace. The visible heading and the single accessibility label use the same name; redaction does not expose a server line or avatar.
+
 - **Profile** (`ProfileTab`): the centred `AccountHeader` (84 pt monogram, name, the server they are signed in to), **People at Home** (one row per `person.*`: a monogram in the person's colour, name, Home / Away / zone; residents take their chore colours, `ColorFamily.choreResident1` blue and `.choreResident2` magenta, a guest a neutral grey), `LocationAccountSection` on phones, Sign Out behind the existing confirmation alert ("Sign Out of Home Assistant?"). Identifiers `account.list`, `account.header`, `profile.person.<entity id>`, `account.signOut`.
 - **Overdue Chores** (`SummaryChoresTab`): `todo.demo_todo_<n>` (the viewer's past-due-with-unassigned list), one `TodoListSection` ("Overdue Chores") of the Chores page's canonical `TodoItemRow` on the same module list, **with the edit button** (the Choreapp task form, the same flow) and the same swipe actions (Complete leading; Delete and Edit trailing), the same completion animation and the same delete confirmation. Empty: **No Chores Due** / "You are all caught up on chores that slipped past their due date."
 - **Upcoming Chores**: `…_due_today_with_unassigned` ("Upcoming Chores") then `…_no_due_date_with_unassigned` ("No Due Date"), the same rows, each section hidden when empty. Empty (both): **No Chores Upcoming** / "There is nothing else on your schedule for the rest of today."
@@ -43,6 +45,10 @@ HA account/server values and confirmed sign-out. It rechecks current-session ide
 sign-out and failure/retry lifetimes. `supportsLocation` explicitly models the existing phone-only policy; a missing phone
 coordinator fails preflight rather than silently dropping Location. The first-run permission pre-alert remains the normal
 session bootstrap's responsibility; the configurable pushed Location page is not that first-run gate.
+
+When People is the only visible child and no footer owner overrides it, the section shows “N of M Home” from the same
+ordered rows. An empty projection hides the section in place; restoring rows never overrides a hidden presentation.
+An authored footer, an explicit provider footer (even empty), or another visible child prevents this contribution.
 
 ## Tests
 

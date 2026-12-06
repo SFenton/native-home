@@ -4,7 +4,8 @@ import Foundation
 
 extension ServerUITodoProvider {
     /// Plain grocery/admin add and rename retain the actual list target, never a row index.
-    public func textForm(identity: String? = nil) throws -> ServerUIValueForm {
+    public func textForm(identity: String? = nil,
+                         admission: @escaping @Sendable @MainActor () throws -> Void = {}) throws -> ServerUIValueForm {
         let initial: String
         let expected: TodoItem?
         if let identity {
@@ -22,18 +23,21 @@ extension ServerUITodoProvider {
                 let name = try values.formString("name")
                 if let identity, let expected {
                     try validate(expected: expected)
+                    try admission()
                     try await rename(identity: identity, name: name)
                 }
                 else {
-                    try await add(name: name, accessToken: { throw Failure.forbidden })
+                    try await add(name: name, accessToken: { throw Failure.forbidden }, admission: admission)
                 }
             }
     }
 
     /// Maps the generic controls back into the canonical DoneTick form and its changed-field service data.
+    /// `admission` runs immediately before a mutation, so refusal retains the edit ticket for retry or discard.
     public func taskForm(identity: String? = nil, people: ServerUITodoPeople,
                          viewerUserId: String? = nil, defaultAssignee: String = "",
-                         grouping: (@MainActor ([ServerUIFormValue]) -> [ServerUIFormGroup])? = nil) async throws -> ServerUIValueForm {
+                         grouping: (@MainActor ([ServerUIFormValue]) -> [ServerUIFormGroup])? = nil,
+                         admission: @escaping @Sendable @MainActor () throws -> Void = {}) async throws -> ServerUIValueForm {
         let edit: TaskEdit?
         if let identity { edit = try await editTask(identity: identity) }
         else {
@@ -43,7 +47,12 @@ extension ServerUITodoProvider {
         let initial = edit?.initial ?? DonetickTaskForm(defaultAssignee: defaultAssignee)
         let deletable = configuration.canDelete ? edit : nil
         let deleteAction: (@MainActor () async throws -> Void)?
-        if let deletable { deleteAction = { [self] in try await deleteTask(deletable) } }
+        if let deletable {
+            deleteAction = { [self] in
+                try admission()
+                try await deleteTask(deletable)
+            }
+        }
         else { deleteAction = nil }
         let day = InventoryCalendar.current.isoString(InventoryCalendar.current.today)
         let fields: [ServerUIFormValue] = [
@@ -94,6 +103,7 @@ extension ServerUITodoProvider {
                         throw ServerUIRecordFailure.invalidValue
                     }
                     form.recurrenceDays = form.showsRecurrenceDays ? DonetickTaskForm.weekdays.map(\.value).filter(days.contains) : []
+                    try admission()
                     try await saveTask(form, editing: edit)
                 })
         } catch {

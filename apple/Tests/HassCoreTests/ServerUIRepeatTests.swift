@@ -159,6 +159,100 @@ struct ServerUIRepeatTests {
      "schema": {"kind": "array", "of": {"kind": "object", "fields": {"title": {"shape": {"kind": "string"}}, "position": {"shape": {"kind": "number", "integer": true}}}}}}
     """
 
+    private static func weatherIdentityFlow(id expression: String, entityId: String = "weather.demo_home",
+                                            shape: String = #"{"kind":"string"}"#,
+                                            extraSteps: String = "") throws -> ServerUIFlow {
+        let value = try JSONDecoder().decode(JSONValue.self, from: Data("""
+        {"title":"Forecast","parameters":[],
+         "request":{"type":"ha-subscription","kind":"weather-forecast",
+                    "entityId":{"type":"literal","value":"\(entityId)"},"forecastType":"hourly"},
+         "steps":[{"id":"entries","op":"get","path":["forecast"]},
+                  {"id":"cut","op":"limit","count":24},
+                  \(extraSteps)
+                  {"id":"cells","op":"map","fields":{
+                     "id":\(expression)}}],
+         "output":{"kind":"records","max":24},
+         "schema":{"kind":"array","of":{"kind":"object","fields":{
+           "id":{"shape":\(shape)}}}}}
+        """.utf8))
+        let decoded = ServerUIFlowDecoder.decode(value, at: "")
+        try #require(decoded.issues.isEmpty, "decode issues \(decoded.issues)")
+        let flow = try #require(decoded.flow)
+        let compiled = ServerUIFlowCompiler.check(flow, at: "")
+        try #require(compiled.issues.isEmpty, "compile issues \(compiled.issues)")
+        return flow
+    }
+
+    @Test func aWeatherForecastDatetimeProjectionHasSourceQualifiedRepeatIdentity() throws {
+        let flow = try Self.weatherIdentityFlow(
+            id: #"{"type":"item","path":["datetime"]}"#)
+        let identity = try #require(flow.repeatRecordIdentity(providerId: "hourly"))
+        #expect(identity.source == .weatherForecast(entityId: "weather.demo_home", forecastType: .hourly))
+        let first = identity.key(in: .object(["id": .string("2026-01-01T10:00:00Z")]))
+        let fresh = identity.key(in: .object(["id": .string("2026-01-01T10:00:00Z")]))
+        #expect(first == fresh)
+        #expect(identity.key(in: .object(["id": .string("not-a-datetime")])) == nil)
+
+        let otherFlow = try Self.weatherIdentityFlow(
+            id: #"{"type":"item","path":["datetime"]}"#,
+            extraSteps: #"{"id":"sort","op":"sort","keys":[{"value":{"type":"item","path":["datetime"]},"direction":"ascending","kind":"date"}]},"#)
+        #expect(otherFlow.repeatRecordIdentity(providerId: "another-provider")?.key(
+            in: .object(["id": .string("2026-01-01T10:00:00Z")])) != first,
+            "provider identity is part of the key")
+        let otherSource = try Self.weatherIdentityFlow(
+            id: #"{"type":"item","path":["datetime"]}"#, entityId: "weather.demo_other")
+        #expect(otherSource.repeatRecordIdentity(providerId: "hourly")?.key(
+            in: .object(["id": .string("2026-01-01T10:00:00Z")])) != first,
+            "the fixed subscription entity is part of the key")
+    }
+
+    @Test func projectedConstantsDisplayValuesPositionsAndComputedKeysHaveNoRepeatIdentity() throws {
+        let expressions = [
+            (#"{"type":"literal","value":"one-row"}"#, #"{"kind":"string"}"#),
+            (#"{"type":"item","path":["condition"]}"#,
+             #"{"kind":"union","of":[{"kind":"null"},{"kind":"string"}]}"#),
+            (#"{"type":"index"}"#, #"{"kind":"number","integer":true}"#),
+            (#"{"type":"format","pattern":"{time}","args":{"time":{"type":"item","path":["datetime"]}}}"#,
+             #"{"kind":"string"}"#),
+        ]
+        for (expression, shape) in expressions {
+            let flow = try Self.weatherIdentityFlow(id: expression, shape: shape)
+            #expect(flow.repeatRecordIdentity(providerId: "hourly") == nil)
+        }
+    }
+
+    @Test func anAuthoritativeKeyCannotBeGuessedThroughGroupingOrOverwritten() throws {
+        let grouped = try Self.weatherIdentityFlow(
+            id: #"{"type":"item","path":["key"]}"#,
+            shape: #"{"kind":"union","of":[{"kind":"null"},{"kind":"string"}]}"#,
+            extraSteps: #"{"id":"group","op":"group","by":{"type":"item","path":["datetime"]}},"#)
+        #expect(grouped.repeatRecordIdentity(providerId: "hourly") == nil)
+
+        let overwritten = try Self.weatherIdentityFlow(
+            id: #"{"type":"item","path":["datetime"]}"#,
+            extraSteps: #"{"id":"fill","op":"default","path":["datetime"],"value":{"type":"literal","value":"2026-01-01T00:00:00Z"}},"#)
+        #expect(overwritten.repeatRecordIdentity(providerId: "hourly") == nil)
+    }
+
+    @Test func aTodoUidCanBeProjectedButAnUnidentifiedRecordsFlowStillHasNoClaim() throws {
+        let value = try JSONDecoder().decode(JSONValue.self, from: Data("""
+        {"title":"Chores","parameters":[],
+         "request":{"type":"ha-subscription","kind":"todo-items","entityId":{"type":"literal","value":"todo.demo_chores"}},
+         "steps":[{"id":"items","op":"get","path":["items"]},
+                  {"id":"cells","op":"map","fields":{"id":{"type":"item","path":["uid"]}}}],
+         "output":{"kind":"records","max":24},
+         "schema":{"kind":"array","of":{"kind":"object","fields":{"id":{"shape":{"kind":"string"}}}}}}
+        """.utf8))
+        let decoded = ServerUIFlowDecoder.decode(value, at: "")
+        let flow = try #require(decoded.flow)
+        try #require(decoded.issues.isEmpty && ServerUIFlowCompiler.check(flow, at: "").issues.isEmpty)
+        #expect(flow.repeatRecordIdentity(providerId: "chores")?.source == .todoItems(entityId: "todo.demo_chores"))
+
+        let unidentified = try #require(ServerUIFlowDecoder.decode(
+            try JSONDecoder().decode(JSONValue.self, from: Data(Self.recordsFlow.utf8)), at: "").flow)
+        #expect(unidentified.repeatRecordIdentity(providerId: "chores") == nil)
+    }
+
     private static func push(_ titles: [String]) -> JSONValue {
         .object(["items": .array(titles.map { .object(["summary": .string($0)]) })])
     }

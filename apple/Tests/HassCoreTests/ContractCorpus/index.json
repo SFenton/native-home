@@ -119,6 +119,20 @@
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
     {
+      "file": "accept/family-room-power-icon.json",
+      "outcome": "accept",
+      "note": "A room-card Power action may author a disc icon only when the reader declares sh.room-power-icon@1."
+    },
+    {
+      "file": "reject/room-power-icon-missing-capability.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      },
+      "note": "An authored room Power disc icon without sh.room-power-icon@1 is refused before publication."
+    },
+    {
       "file": "accept/family-local-controls.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."

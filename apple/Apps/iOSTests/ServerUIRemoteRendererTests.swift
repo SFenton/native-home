@@ -75,6 +75,76 @@ final class ServerUIRemoteRendererTests: XCTestCase {
         try await super.tearDown()
     }
 
+    func testRemoteRowsContainTheirContentAtFamilyWidthsAndAccessibilitySize() throws {
+        let title = "Reading room media player with captions and a second display at the far end of the room"
+        let value = try ServerUIRendererFixture.changing(RemoteRendererFixture.json(), path: "/document/pages/0/components/5/title", to: .string(title))
+        var standard: [CGFloat] = [], accessible: [CGFloat] = []
+        for width: CGFloat in [355, 466, 834] {
+            let caller = HostedCaller()
+            let (_, page, _, window) = try RemoteRendererFixture.host(size: CGSize(width: width, height: 900), caller: caller, value: value, exactWidth: true)
+            defer { window.isHidden = true }
+            for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+                page.traitOverrides.preferredContentSizeCategory = category
+                HostedPage.wait(0.1)
+                HostedPage.layoutTracked()
+                for id in ["demo-device", "demo-hue-power", "demo-hue-mode", "demo-hue-brightness", "demo-hue-input"] {
+                    let atom = try XCTUnwrap(page.nodes[id]?.view as? UKServerUIRemoteAtom)
+                    let row = try XCTUnwrap(HostedPage.descendants(of: atom).first { $0.accessibilityIdentifier == id + ".control" })
+                    XCTAssertGreaterThan(row.bounds.height, 0, id)
+                    XCTAssertGreaterThan(row.bounds.width, 0, id)
+                    XCTAssertTrue(atom.bounds.insetBy(dx: -1, dy: -1).contains(row.convert(row.bounds, to: atom)), id)
+                    if id == "demo-device" {
+                        let label = try XCTUnwrap(HostedPage.descendants(of: row).compactMap { $0 as? UILabel }.first { $0.text == title })
+                        XCTAssertEqual(label.traitCollection.preferredContentSizeCategory, category)
+                        XCTAssertGreaterThanOrEqual(label.bounds.height + 1, label.sizeThatFits(CGSize(width: label.bounds.width, height: .greatestFiniteMagnitude)).height)
+                        XCTAssertTrue(row.bounds.insetBy(dx: -1, dy: -1).contains(label.convert(label.bounds, to: row)))
+                        if category == .large { standard.append(row.bounds.height) } else { accessible.append(row.bounds.height) }
+                        let bounds = row.bounds
+                        let fitted = atom.gridHeight(forWidth: bounds.width)
+                        XCTAssertGreaterThan(atom.gridHeight(forWidth: bounds.width / 2), fitted)
+                        XCTAssertEqual(row.bounds, bounds)
+                        XCTAssertEqual(atom.gridHeight(forWidth: bounds.width), fitted, accuracy: 1)
+                    } else if id == "demo-hue-brightness" {
+                        let slider = try XCTUnwrap((row as? UKRemoteHueBrightnessRow)?.bodyView as? UISlider)
+                        XCTAssertGreaterThan(slider.bounds.height, 0)
+                        XCTAssertTrue(row.bounds.insetBy(dx: -1, dy: -1).contains(slider.convert(slider.bounds, to: row)))
+                    } else if id == "demo-hue-input" {
+                        let input = try XCTUnwrap(row as? UKRemoteHdmiRow)
+                        XCTAssertFalse(input.isEnabled, "An unavailable input still occupies its fitted row.")
+                    }
+                }
+            }
+            XCTAssertTrue(caller.calls.isEmpty)
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(standard.first), try XCTUnwrap(standard.last))
+        XCTAssertGreaterThan(try XCTUnwrap(accessible.first), try XCTUnwrap(accessible.last))
+        XCTAssertGreaterThan(try XCTUnwrap(accessible.first), try XCTUnwrap(standard.first))
+    }
+
+    func testChoiceFitsOnlyTheVisibleFaceAndHiddenContentTakesNoSpace() async throws {
+        let feedback = Array(repeating: "No options are currently available.", count: 5).joined(separator: " ")
+        let value = try ServerUIRendererFixture.changing(RemoteRendererFixture.json(), path: "/document/pages/0/components/7/props/unavailableText", to: .string(feedback))
+        let caller = HostedCaller()
+        let (_, page, session, window) = try RemoteRendererFixture.host(size: CGSize(width: 355, height: 850), caller: caller, value: value, exactWidth: true)
+        defer { window.isHidden = true }
+        let atom = try XCTUnwrap(page.nodes["demo-hue-mode"]?.view as? UKServerUIRemoteAtom)
+        let row = try XCTUnwrap(HostedPage.descendants(of: atom).compactMap { $0 as? UKRemoteHueChoiceRow }.first)
+        let label = try XCTUnwrap(row.subviews.compactMap { $0 as? UILabel }.first { $0.text == feedback })
+        XCTAssertFalse(label.isHidden)
+        let width = row.bounds.width, missing = row.bounds.height
+        XCTAssertGreaterThan(width, 0)
+        session.controller.store.apply([.init(entityId: "select.demo_mode", state: "game",
+                                              attributes: ["options": .array([.string("game"), .string("video")])])])
+        let resized = await HostedPage.settle { label.isHidden && row.bounds.height > 0 && row.bounds.height < missing }
+        XCTAssertTrue(resized)
+        let available = row.bounds.height
+        row.isHidden = true
+        XCTAssertEqual(atom.gridHeight(forWidth: width), 0)
+        row.isHidden = false
+        XCTAssertEqual(atom.gridHeight(forWidth: width), available, accuracy: 1)
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
     func testAuthoredPageDeviceTileMeasuresAndRetainsIdentityAtAllFamilyWidths() throws {
         var value = try RemoteRendererFixture.json()
         let components = try XCTUnwrap(value["document"]?["pages"]?.array?[0]["components"]?.array)

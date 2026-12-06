@@ -350,6 +350,54 @@ struct BedLevelTests {
         #expect(ClockTime.normalized("24:00") == nil)
     }
 
+    @Test func formatsBedReadingsWithinTheCanonicalNumericDomain() {
+        #expect(BedFormat.temperature(72) == "72°F")
+        #expect(BedFormat.temperature(71.5) == "71.5°F")
+        #expect(BedFormat.temperature(91.25) == "91.2°F")
+        #expect(BedFormat.temperature(-91.25) == "-91.2°F")
+        #expect(BedFormat.temperature(71.75) == "71.8°F")
+        #expect(BedFormat.temperature(-71.75) == "-71.8°F")
+        #expect(BedFormat.temperature(-0.04) == "-0.0°F")
+        #expect(BedFormat.temperature(-0.0) == "0°F")
+        #expect(BedFormat.temperature(1234) == "1234°F")
+        #expect(BedFormat.temperature(nil) == "--°F")
+        #expect(BedFormat.temperature(Double(Int.min)) == "-9223372036854775808°F")
+        #expect(BedFormat.temperature(Double(Int.max).nextDown) == "9223372036854774784°F")
+
+        for invalid in [Double.nan, .infinity, -.infinity, Double(Int.max), Double(Int.min).nextDown, .greatestFiniteMagnitude] {
+            #expect(BedFormat.temperatureText(invalid) == nil)
+            #expect(BedFormat.temperature(invalid) == "--°F")
+        }
+
+        func metric(_ state: String, unit: String? = nil) -> String {
+            let attributes = unit.map { ["unit_of_measurement": JSONValue.string($0)] } ?? [:]
+            return BedFormat.metric(EntityState(entityId: "sensor.demo_reading", state: state, attributes: attributes))
+        }
+
+        #expect(metric("58.0", unit: "bpm") == "58 bpm")
+        #expect(metric("91.25", unit: "°F") == "91.3°F")
+        #expect(metric("-91.25", unit: "°F") == "-91.3°F")
+        #expect(metric("71.75", unit: "°F") == "71.8°F")
+        #expect(metric("-71.75", unit: "°F") == "-71.8°F")
+        #expect(metric("-0.04", unit: "°F") == "-0.0°F")
+        #expect(metric("-0.0", unit: "°F") == "0°F")
+        #expect(metric("1234", unit: "bpm") == "1234 bpm")
+        #expect(metric("restless") == "Restless")
+        #expect(metric("restless", unit: "s") == "Restless s")
+        #expect(metric("12", unit: "2") == "12 2")
+        #expect(metric("12bpm", unit: "bpm") == "12bpm bpm")
+        #expect(metric("restless bpm", unit: "bpm") == "Restless bpm")
+        #expect(metric("72°F", unit: "°F") == "72°F")
+        #expect(metric("9223372036854774784", unit: "°F") == "9223372036854774784°F")
+        #expect(metric("-9223372036854775808") == "-9223372036854775808")
+        #expect(metric("nan", unit: "°F") == "Unavailable")
+        #expect(metric("infinity", unit: "bpm") == "Unavailable")
+        #expect(metric("9223372036854775808", unit: "°F") == "Unavailable")
+        #expect(metric("1e300", unit: "rpm") == "Unavailable")
+        #expect(BedFormat.metric(nil) == "Unavailable")
+        #expect(BedFormat.metricText(EntityState(entityId: "sensor.demo_reading", state: "nan")) == nil)
+    }
+
     @Test func readsAlarmAndPhaseStates() {
         #expect(BedAlarmState(state: "ringing").isActive)
         #expect(BedAlarmState(state: "bogus") == .unavailable)

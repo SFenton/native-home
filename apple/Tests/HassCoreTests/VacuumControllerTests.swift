@@ -505,6 +505,36 @@ struct VacuumControllerTests {
         #expect(reconciled.rooms[2].status == .completed)
     }
 
+    @Test func whileAwayReadsOnlyItsExplicitCoordinatorSource() {
+        let own = VacuumOutcomeFixtures.source("D420", coordinatorSessionEntityId: "sensor.fixture_d420",
+            sender: "S040/1.5", destination: "P121", reportId: "fixture-report-d420")
+        let foreign = VacuumOutcomeFixtures.source("D421", coordinatorSessionEntityId: "sensor.fixture_d421",
+            sender: "S041/1.5", destination: "P123", reportId: "fixture-report-d421")
+        var ownConfig = main, foreignConfig = main
+        ownConfig.coordinatorSessionEntityId = own.coordinatorSessionEntityId
+        foreignConfig.coordinatorSessionEntityId = foreign.coordinatorSessionEntityId
+        let store = EntityStore(), caller = RecordingCaller()
+        let ownController = VacuumController(vacuum: ownConfig, store: store, caller: caller, reconciliationEntities: [:])
+        let foreignController = VacuumController(vacuum: foreignConfig, store: store, caller: caller, reconciliationEntities: [:])
+
+        #expect(ownController.whileAway == .empty, "absence invents no report")
+        #expect(foreignController.whileAway == .empty)
+        store.apply([foreign.entityState])
+        #expect(ownController.whileAway == .empty, "D421 is not a report for D420")
+        guard case let .typed(foreignReport) = foreignController.whileAway else {
+            Issue.record("foreign source did not resolve its own report"); return
+        }
+        #expect(foreignReport.rooms.map(\.roomId) == foreign.orderedResultIds)
+
+        store.apply([own.entityState])
+        guard case let .typed(ownReport) = ownController.whileAway else {
+            Issue.record("own source did not resolve its report"); return
+        }
+        #expect(ownReport.rooms.map(\.roomId) == own.orderedResultIds)
+        #expect(ownReport.rooms.map(\.roomId) != foreignReport.rooms.map(\.roomId))
+        #expect(caller.calls.isEmpty, "resolving a report is read-only")
+    }
+
     @Test func servicesAndActionHelpers() {
         let (vacuum, _, _, _, _) = make()
         #expect(!vacuum.hasService("script.demo_x"))

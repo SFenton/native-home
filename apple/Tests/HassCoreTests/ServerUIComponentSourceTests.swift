@@ -21,6 +21,46 @@ struct ServerUIComponentSourceTests {
         return try HouseConfigSource.$scoped.withValue(HouseConfigSource()) { try ServerUICompositionPublication.decode(bytes) }
     }
 
+    private static func withLastComponentOnLevel(_ file: String, collection: String, index: Int, nested: Bool = false) throws -> JSONValue {
+        guard case .object(var envelope) = try publication(file),
+              case .object(var document) = envelope["document"],
+              case .array(var surfaces) = document[collection],
+              case .object(var surface) = surfaces[index],
+              case .array(var components) = surface["components"],
+              let moved = components.popLast(),
+              case .array(var pages) = document["pages"],
+              case .object(let page) = pages[index],
+              case .array(let capabilities) = envelope["capabilities"] else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        surface["components"] = .array(components)
+        surfaces[index] = .object(surface)
+        document[collection] = .array(surfaces)
+        var level = page
+        level.removeValue(forKey: "navigation")
+        level.removeValue(forKey: "hides")
+        level.removeValue(forKey: "wideOpen")
+        level["id"] = .string("level-fixture")
+        level["title"] = .string("Fictional level")
+        level["toolbar"] = .object(["type": .string("replace"), "groups": .array([])])
+        level["components"] = nested ? .array([.object([
+            "id": .string("level-owner"), "title": .string("Level owner"), "type": .string("section"),
+            "layout": .object(["span": .number(1)]),
+            "props": .object([
+                "header": .string("Level owner"), "footer": .string(""), "style": .string("plain"),
+                "density": .string("thin"), "hasGlyphs": .bool(false),
+                "spacing": .object(["type": .string("token"), "name": .string("m")])
+            ]),
+            "children": .array([moved])
+        ])]) : .array([moved])
+        document["levels"] = .array([.object(level)])
+        envelope["document"] = .object(document)
+        var manifest = capabilities.compactMap(\.string)
+        if !manifest.contains("sh.sheet-levels@1") { manifest.append("sh.sheet-levels@1") }
+        envelope["capabilities"] = .array(manifest.sorted().map(JSONValue.string))
+        return .object(envelope)
+    }
+
     /// Every string under a `sourceId` key in `value`, in order.
     private static func sourceIds(in value: JSONValue) -> [String] {
         switch value {
@@ -85,6 +125,93 @@ struct ServerUIComponentSourceTests {
         let read = uses.flatMap(Self.sourceIds)
         #expect(Set(read).count == 2)
         #expect(Set(read) == Set(copies.compactMap { $0["id"]?.string }))
+    }
+
+    @Test func levelsExpandOwnedSourcesInSurfaceOrderWithEachBindings() throws {
+        for (file, entities) in [
+            ("accept/component-sources-two-uses.json", ["light.demo_lamp", "light.demo_porch"]),
+            ("accept/component-sources-no-params.json", ["light.demo_lamp", "light.demo_lamp"])
+        ] {
+            let authored = try Self.withLastComponentOnLevel(file, collection: "pages", index: 2)
+            let expansion = ServerUIComponentExpansion(authored)
+            let document = try #require(expansion.expanded["document"])
+            let appended = expansion.appendedSources.filter { $0.reference != nil }
+            let copies = appended.map(\.source)
+            #expect(expansion.issues.isEmpty)
+            #expect(copies.compactMap { $0["entityId"]?["value"]?.string } == entities)
+            let page = try #require(document["pages"]?.array?[2]["components"]?.array?.first)
+            let level = try #require(document["levels"]?.array?.first?["components"]?.array?.first)
+            #expect(Self.sourceIds(in: page) == [copies[0]["id"]?.string].compactMap { $0 })
+            #expect(Self.sourceIds(in: level) == [copies[1]["id"]?.string].compactMap { $0 })
+
+            let decoded = try HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
+                try ServerUICompositionPublication.decode(JSONEncoder().encode(authored))
+            }
+            #expect(decoded.document.pages[2].surface.components.count == 1)
+            #expect(decoded.document.levels.map(\.id) == ["level-fixture"])
+            #expect(decoded.document.levels[0].surface.components.count == 1)
+        }
+    }
+
+    @Test func nestedLevelUsesKeepTheirOwnerAndRemappedDiagnostics() throws {
+        let authored = try Self.withLastComponentOnLevel("accept/component-sources-two-uses.json", collection: "pages", index: 2, nested: true)
+        let expansion = ServerUIComponentExpansion(authored)
+        let section = try #require(expansion.expanded["document"]?["levels"]?.array?.first?["components"]?.array?.first)
+        let text = try #require(section["children"]?.array?.first)
+        #expect(text["id"]?.string == "lamp-b")
+        #expect(text["type"]?.string == "text")
+
+        guard case .object(var envelope) = authored,
+              case .object(var document) = envelope["document"],
+              case .array(var levels) = document["levels"],
+              case .object(var level) = levels[0],
+              case .array(var roots) = level["components"],
+              case .object(var owner) = roots[0],
+              case .array(var children) = owner["children"],
+              case .object(var reference) = children[0] else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        reference["args"] = .object(["lamp": .string("not-an-entity")])
+        children[0] = .object(reference)
+        owner["children"] = .array(children)
+        roots[0] = .object(owner)
+        level["components"] = .array(roots)
+        levels[0] = .object(level)
+        document["levels"] = .array(levels)
+        envelope["document"] = .object(document)
+        let invalid = ServerUIComponentExpansion(.object(envelope))
+        #expect(invalid.issues.contains {
+            $0.code == .invalidValue && $0.pointer == "/document/levels/0/components/0/children/0/args/lamp"
+        })
+    }
+
+    @Test func levelUsesSkipDocumentSourceIdsAndCountTowardTheSourceLimit() throws {
+        var collision = try Self.withLastComponentOnLevel("accept/component-sources-two-uses.json", collection: "pages", index: 2)
+        guard case .object(var envelope) = collision,
+              case .object(var document) = envelope["document"],
+              case .array(var sources) = document["dataSources"],
+              case .object(var own) = sources[0] else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        own["id"] = .string("tpl-3")
+        sources[0] = .object(own)
+        document["dataSources"] = .array(sources)
+        envelope["document"] = .object(document)
+        collision = .object(envelope)
+        let collided = ServerUIComponentExpansion(collision)
+        let level = try #require(collided.expanded["document"]?["levels"]?.array?.first?["components"]?.array?.first)
+        let levelSource = try #require(Self.sourceIds(in: level).first)
+        #expect(levelSource != "tpl-3")
+        #expect(collided.appendedSources.last?.source["id"]?.string == levelSource)
+
+        let limited = try Self.withLastComponentOnLevel(
+            "reject/component-sources-over-document-limit.json",
+            collection: "modals",
+            index: 0
+        )
+        let expansion = ServerUIComponentExpansion(limited)
+        #expect(expansion.issues.map(\.code) == [.limitExceeded, .limitExceeded])
+        #expect(expansion.issues.last?.pointer == "/document/levels/0/components/0/componentId")
     }
 
     @Test func theDocumentAndTheBodyAreNotChanged() throws {

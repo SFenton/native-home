@@ -94,6 +94,8 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
     var failed = false
     /// Sends one authored call with the control's new value (the slot names which of the control's calls it is).
     let dispatch: (ServerUICallService, JSONValue?, String) -> Void
+    /// Runs the whole send (current value, polarity and dispatch) in the installing view's current cell.
+    var withCurrentSender: (@escaping () -> Void) -> Void = { run in run() }
 
     var spec: UKServerUIControlSpec {
         let face: UKServerUIControlSpec.Face
@@ -175,9 +177,16 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
     }
 
     func send(_ value: D.LocalValue) {
+        withCurrentSender { resolve(value) }
+    }
+
+    private func resolve(_ value: D.LocalValue) {
         switch (control.kind, value) {
         case (.toggle, .boolean(let on)):
-            if let call = on ? control.onAction : control.offAction { dispatch(call, .bool(on), on ? "on" : "off") }
+            let current = control.isOn?.evaluate(reader) ?? .unknown
+            guard current != .unknown, on != (current == .yes),
+                  let call = on ? control.onAction : control.offAction else { return }
+            dispatch(call, .bool(on), on ? "on" : "off")
         case (.stepper, .number(let number)), (.slider, .number(let number)):
             if let call = control.action { dispatch(call, .number(number), "set") }
         case (.choice, .string(let id)):

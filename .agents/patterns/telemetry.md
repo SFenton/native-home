@@ -20,6 +20,7 @@
   - Settings → Performance (`PerformanceScreen`) shows scrolling per page, navigation per surface, page loading, live updates, actions and images.
   - **Export Telemetry** shares one JSON file containing the log plus the MetricKit payloads.
   - Gallery: `FENTON_GALLERY=performance` (seeded).
+  - `UKServerUIPerformanceProvider.Dependencies` separates the system report from a preview report. Preview recording, reset, cache clearing and export closures are scoped to the preview, while the canonical provider's defaults keep using `Telemetry`, `ImagePipeline` and `PerformanceReport`.
 - **Logic counters:** `logic.runs`, `logic.runUs` and `logic.skippedEqual` count authored-logic evaluations; see [logic-evaluation](../testing/apple/logic-evaluation.md).
 - **Privacy:** nothing leaves the device unless the user exports it. Records carry page names and entity ids, never values or credentials.
 

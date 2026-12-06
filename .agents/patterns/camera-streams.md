@@ -2,8 +2,8 @@
 
 > **What:** how live camera video is shared, started, stopped and brought back. **Read when:** touching `CameraStreamPool`, `CameraLiveModel`, a camera tile or the viewer, or anything that asks Home Assistant for a stream.
 
-- **One stream per camera.** `CameraStreamPool` owns one `CameraLiveModel` per camera; every tile and the viewer show it. Once shown it is retained for the session (`CameraStreamRetention`); a stream that fails every mode drops its retention. Views call `pool.appear` / `pool.disappear` and never start a stream themselves.
-- **A stream no view shows is paused after 4 s.** Retention keeps a shown stream running so Home, Security and the viewer share it instantly, but a page with no camera must not keep all four decoding.
+- **One stream per camera.** `CameraStreamPool` owns one retained `CameraLiveModel` per camera for every tile and viewer; exhausted modes drop retention. Views only call `pool.appear` / `pool.disappear`. Production registers once with the shared census; isolated tests inject it.
+- **No visible stream pauses after 4 s.** Retention keeps Home, Security and the viewer shared, but a page with no camera must not keep all four decoding.
   `CameraStreamPool.disappear` schedules `pauseAfterHidden` (4 s, long enough that a tab switch between pages that both show the camera never pauses it).
   When it fires with no viewers the session releases the camera (`CameraStreamRetention.release`) and `CameraLiveModel.pause()` keeps the last live frame (`pausedFrame`) on the tile's snapshot layer.
   A view showing the camera again cancels the pause or restarts the stream (`appear`); the last frame stays up until the first new one.

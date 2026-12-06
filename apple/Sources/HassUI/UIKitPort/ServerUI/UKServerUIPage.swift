@@ -577,7 +577,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     /// Whether a focused field, a presented controller, a running tab swap or an active form, paged row or device interaction must keep a new publication from replacing the page.
     func blocksShellPublication(ignoring presentation: UIViewController? = nil) -> Bool {
         func hasFocus(_ view: UIView) -> Bool { view.isFirstResponder || view.subviews.contains(where: hasFocus) }
-        return isViewLoaded && (hasFocus(view) || presentedViewController != nil && presentedViewController !== presentation || nodes.values.contains {
+        let visiblePresentation = presentedViewController?.isBeingDismissed == true ? nil : presentedViewController
+        return isViewLoaded && (hasFocus(view) || visiblePresentation != nil && visiblePresentation !== presentation || nodes.values.contains {
             ($0.view as? UKServerUILocalTabs)?.isTransitioning == true ||
             ($0.view as? UKServerUIPagedRow)?.blocksPublication == true || ($0.view as? UKRepeatView)?.blocksPublication == true ||
             ($0.view as? UKServerUIFormView)?.blocksPublication == true
@@ -1040,6 +1041,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             case .repeatNode(let value):
                 if let view = entry.view as? UKRepeatView, let template = value.template {
                     let (plan, records, awaitsFirstRows) = renderer.repeatContent(value)
+                    let recordIdentity = renderer.repeatRecordIdentity(value)
                     var hosts: [UKServerUICellHost] = []
                     var scopes: [UKServerUICellScope] = []
                     let count: Int
@@ -1057,7 +1059,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         scope.listRecords = { [weak renderer] in renderer?.repeatContent(value).values ?? [] }
                         cellScopes[scopeKey] = scope
                         retainedScopes[scopeKey] = scope
-                        scope.set(isPlaceholder ? nil : records[safe: index])
+                        scope.set(isPlaceholder ? nil : records[safe: index], identity: recordIdentity)
                         let (outerCell, outerKey) = (currentCell, cellKey)
                         (currentCell, cellKey) = (scope, key)
                         let content = node(isPlaceholder ? (value.placeholder ?? template) : template)
@@ -1166,7 +1168,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     }
                 }
             case .boundControl(let control):
-                bindBoundControl(control, entry: entry, renderer: renderer)
+                bindBoundControl(control, entry: entry, nodeKey: id, renderer: renderer)
             case .button(let button):
                 if let wrapper = entry.view as? UKServerUIPrimaryButton {
                     entry.bag.observe { [weak self, weak wrapper, weak renderer] in
@@ -1278,9 +1280,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                 alarmSpec = projection.spec
                                 // The renderer owns the immutable ticket before showing the provider's question.
                                 model.actions = [projection.spec.with(confirmation: nil)].items
+                                model.stateCandidates = alarm.states.map(\.appearance.text)
+                                    + [alarm.fallback.text, alarm.loadingText, alarm.unavailableText, alarm.errorText, alarm.hiddenText]
                             }
-                            model.stateCandidates = alarm.states.map(\.appearance.text)
-                                + [alarm.fallback.text, alarm.loadingText, alarm.unavailableText, alarm.errorText, alarm.hiddenText]
                             model.reapplyGeneration = self.context.store.reapplyGeneration
                             let resolution = StateStyle.alarm.resolve(
                                 EntityState(entityId: provider.entityID, state: projection.state ?? "unavailable"), entityId: provider.entityID)
@@ -1338,10 +1340,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     cell.kind = .link
                     cell.show(UKRowView.settingsLink(title: link.node.title, subtitle: link.subtitle,
                                                     symbol: link.icon.drawn, showsChevron: link.showsChevron))
-                    cell.makeElement(label: UKRowView.accessibilityLabel(title: link.node.title, subtitle: link.subtitle),
-                                     hint: link.hint, traits: .button, identifier: link.node.id)
-                    cell.isEnabled = renderer.isEnabled(link.action, from: self)
-                    cell.setAction { [weak self, weak cell] in
+                    row.makeButton(label: UKRowView.accessibilityLabel(title: link.node.title, subtitle: link.subtitle),
+                                   hint: link.hint, enabled: renderer.isEnabled(link.action, from: self),
+                                   identifier: link.node.id) { [weak self, weak cell] in
                         guard let self else { return }
                         self.renderer?.activate(link.action, from: self, source: cell)
                     }
@@ -1389,6 +1390,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                 bar.detach()
                 additionalSafeAreaInsets.bottom = 0
             }
+            node.revokeBoundCallbacks()
         }
         nodes = retained
         updateFormKeyboard()
@@ -1660,6 +1662,24 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
 
 }
 
+/// One revocable installation of a retained bound control's callbacks.
+@MainActor
+final class UKServerUIBoundCallbackInstallation {
+    let nodeKey: String
+    let control: ServerUICompositionDocument.BoundControl
+    /// One `enabledWhen` scope for this installation and cell, released with its callbacks and owning page.
+    private let enabledMemory = UKEnabledMemory()
+
+    init(nodeKey: String, control: ServerUICompositionDocument.BoundControl) {
+        self.nodeKey = nodeKey
+        self.control = control
+    }
+
+    func isEnabled(_ node: ServerUICompositionDocument.Node, in environment: some ServerUIReading) -> Bool {
+        enabledMemory.isEnabled(node.enabledWhen, id: nodeKey, in: environment)
+    }
+}
+
 /// One keyed native primitive and its observations, retained independently of its authored position.
 @MainActor
 final class UKServerUINode {
@@ -1701,6 +1721,24 @@ final class UKServerUINode {
     let textMemories = UKServerUITextMemories()
     private let kind: Kind
     private let weatherKind: ServerUICompositionDocument.WeatherPanel.Panel?
+    private var boundCallbackInstallation: UKServerUIBoundCallbackInstallation?
+
+    /// The callback installation for this exact authored owner, retaining it through value-only updates.
+    func installBoundCallbacks(nodeKey: String, control: ServerUICompositionDocument.BoundControl)
+        -> UKServerUIBoundCallbackInstallation {
+        if let current = boundCallbackInstallation, current.nodeKey == nodeKey, current.control == control {
+            return current
+        }
+        let next = UKServerUIBoundCallbackInstallation(nodeKey: nodeKey, control: control)
+        boundCallbackInstallation = next
+        return next
+    }
+
+    func ownsBoundCallbacks(_ installation: UKServerUIBoundCallbackInstallation) -> Bool {
+        boundCallbackInstallation === installation
+    }
+
+    func revokeBoundCallbacks() { boundCallbackInstallation = nil }
 
     init(_ component: ServerUICompositionDocument.Component, surface: TileSurface = .page) {
         kind = Self.kind(component)
@@ -1878,6 +1916,27 @@ final class UKServerUISettingsLink: UKServerUIFittingView, UKSettingsKinded {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// The authored node, rather than its decorative cell host, owns VoiceOver's button semantics.
+    func makeButton(label: String, hint: String?, enabled: Bool, identifier: String, action: @escaping () -> Void) {
+        cell.isEnabled = enabled
+        cell.setAction(enabled ? action : nil)
+        cell.isAccessibilityElement = false
+        cell.accessibilityLabel = nil
+        cell.accessibilityHint = nil
+        cell.accessibilityIdentifier = nil
+        isAccessibilityElement = true
+        accessibilityLabel = label
+        accessibilityHint = hint
+        accessibilityIdentifier = identifier
+        accessibilityTraits = enabled ? .button : [.button, .notEnabled]
+    }
+
+    override func accessibilityActivate() -> Bool {
+        guard cell.isEnabled, let action = cell.onTap else { return false }
+        action()
+        return true
+    }
 }
 
 // MARK: - Text adapter

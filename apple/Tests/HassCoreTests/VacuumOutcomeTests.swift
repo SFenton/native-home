@@ -37,6 +37,27 @@ struct VacuumOutcomeParserTests {
         #expect(contract.eventRoomNames["dining_room"] == "Dining Room")
     }
 
+    @Test func sourceReportsKeepDistinctReportsAndOrderedRows() throws {
+        let fixtures = [
+            VacuumOutcomeFixtures.source("D420", coordinatorSessionEntityId: "sensor.fixture_d420",
+                sender: "S040/1.5", destination: "P121", reportId: "fixture-report-d420"),
+            VacuumOutcomeFixtures.source("D421", coordinatorSessionEntityId: "sensor.fixture_d421",
+                sender: "S041/1.5", destination: "P123", reportId: "fixture-report-d421"),
+        ]
+        #expect(fixtures[0].reportId != fixtures[1].reportId)
+        #expect(fixtures[0].orderedResultIds != fixtures[1].orderedResultIds)
+        #expect(fixtures.map(\.backDestination) == ["S040", "S041"])
+        for fixture in fixtures {
+            guard case let .valid(contract) = VacuumOutcomeParser.parse(fixture.report) else {
+                Issue.record("source fixture did not parse"); continue
+            }
+            #expect(contract.rooms.map(\.roomId) == fixture.orderedResultIds)
+            #expect(contract.rooms.map(\.roomName) == ["Kitchen", "Office", "Living Room", "Dining Room"])
+            #expect(fixture.attributes == ["while_away_outcomes": fixture.report])
+            #expect(fixture.entityState.entityId == fixture.coordinatorSessionEntityId)
+        }
+    }
+
     @Test func classifiesProtocolProblems() {
         #expect(VacuumOutcomeParser.parse(nil) == .absent)
         #expect(VacuumOutcomeParser.parse(.null) == .absent)

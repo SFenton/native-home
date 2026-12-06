@@ -44,9 +44,19 @@ public final class SoloTripController {
 
     // MARK: - Page state
 
-    public private(set) var selectedTraveler: HouseholdResident?
+    public private(set) var selectedTraveler: HouseholdResident? {
+        didSet {
+            if (oldValue == nil) != (selectedTraveler == nil) { draftGeneration &+= 1 }
+        }
+    }
     /// The schedule editor sheet is open.
-    public var editorOpen = false
+    public var editorOpen = false {
+        didSet {
+            if oldValue != editorOpen { draftGeneration &+= 1 }
+        }
+    }
+    /// Advances at local draft-lifetime boundaries, never for schedule values.
+    @ObservationIgnored public private(set) var draftGeneration: UInt64 = 0
 
     /// The one presentation this page makes, for `sheet(item:)`.
     public enum Presentation: String, Identifiable, Sendable {
@@ -65,7 +75,11 @@ public final class SoloTripController {
     public var scheduleDraft: SoloTripDraft
     /// The return-time fields while a trip is engaged.
     public private(set) var returnDraft = WallClock(date: "", time: "")
-    public private(set) var returnDraftDirty = false
+    public private(set) var returnDraftDirty = false {
+        didSet {
+            if oldValue != returnDraftDirty { draftGeneration &+= 1 }
+        }
+    }
 
     private var scheduleAwaiting: (traveler: HouseholdResident, draft: SoloTripDraft)?
     private var toggleAwaitingSnapshot = false
@@ -253,12 +267,14 @@ public final class SoloTripController {
         selectedTraveler = selectedTraveler == resident ? nil : resident
     }
 
-    /// Opens the schedule editor with fresh default dates.
-    public func openEditor() {
-        guard selectedTraveler != nil, setupError == nil, !household.pending, !awaitingCommand else { return }
+    /// Opens a new schedule editor with default dates. A repeated request leaves the current draft intact.
+    @discardableResult
+    public func openEditor() -> Bool {
+        guard !editorOpen, selectedTraveler != nil, setupError == nil, !household.pending, !awaitingCommand else { return false }
         household.clearError()
         scheduleDraft = .makeDefault(now: now(), calendar: calendar)
         editorOpen = true
+        return true
     }
 
     /// Closes the editor unless a schedule request is in flight.

@@ -101,6 +101,27 @@ public enum RoomFormat {
         return value + unit
     }
 
+    /// A climate card's own temperature uses the room-detail precision. Other source aliases keep their text,
+    /// even when both aliases resolve to the same entity.
+    public static func roomCardSourceSubtitle(_ entity: EntityState?, kind: RoomCardKind,
+                                              primarySourceId: String, subtitleSourceId: String) -> String {
+        guard kind == .climate, primarySourceId == subtitleSourceId, let entity, entity.domain == "sensor" else {
+            return withUnit(entity)
+        }
+        let unit = entity.attributes["unit_of_measurement"]?.string ?? ""
+        let deviceClass = entity.attributes["device_class"]?.string
+        guard (deviceClass == nil || deviceClass == "temperature"), ["", "°C", "°F", "K"].contains(unit),
+              let temperature = entity.numericState, temperature.isFinite else {
+            return withUnit(entity)
+        }
+        for key in ["display_precision", "suggested_display_precision", "precision"] {
+            if let value = entity.attributes[key]?.finiteNumber, (0...6).contains(value), value.rounded() == value {
+                return withUnit(entity)
+            }
+        }
+        return RoomOverview.truncatedOneDecimal(temperature) + unit
+    }
+
     // MARK: - Air quality
 
     /// The AQI sensor next to a purifier's PM2.5 sensor (web `derivedAirPurifierEntityIds`).
@@ -130,10 +151,11 @@ public enum RoomFormat {
 
     // MARK: - Cards
 
-    /// `formatRoomSourceState`: a configured label, else the compact state.
+    /// `formatRoomSourceState`: a configured label, else occupancy words for occupancy cards or the compact state.
     public static func cardState(_ card: RoomCard, _ entity: EntityState?) -> String {
         guard let entity else { return "Unavailable" }
-        return card.stateLabels[entity.state] ?? compact(entity)
+        if let label = card.stateLabels[entity.state] { return label }
+        return card.kind == .occupancy ? occupancy(entity) : compact(entity)
     }
 
     /// The wash a card's state calls for: a configured state color, else an Eight Sleep side's `hvac_action`

@@ -206,20 +206,25 @@ public final class ServerUITodoProvider {
 
     /// Adds a plain todo or an admin attachment upload using the existing canonical service.
     public func add(name: String, images: [AdminTodoUpload.Image] = [],
-                    accessToken: @MainActor () async throws -> String) async throws {
+                    accessToken: @MainActor () async throws -> String,
+                    admission: @escaping @Sendable @MainActor () throws -> Void = {}) async throws {
         try begin()
         defer { end() }
         guard configuration.canAdd else { throw Failure.forbidden }
         let name = try Self.trimmed(name)
         if images.isEmpty {
+            try admission()
             try await service.callService("todo", "add_item", data: ["entity_id": configuration.entityId, "item": name])
         } else {
             guard configuration.allowsAttachments else { throw Failure.forbidden }
             if let error = AdminTodoUpload.validationError(count: images.count, sizes: images.map(\.data.count), mimeTypes: images.map(\.mimeType)) {
                 throw Failure.invalidAttachment(error)
             }
+            try admission()
+            let token = try await accessToken()
+            try admission()
             try await service.uploadAdminTodo(AdminTodoUpload(entityId: configuration.entityId, item: name, images: images),
-                                              accessToken: try await accessToken())
+                                              accessToken: token)
         }
     }
 

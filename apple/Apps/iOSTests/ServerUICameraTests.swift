@@ -1,4 +1,5 @@
 import HassCore
+import HassTelemetry
 import UIKit
 import XCTest
 @testable import HassUI
@@ -25,6 +26,10 @@ enum ServerUICameraHostedFixture {
 
     static func publication(_ json: JSONValue? = nil) throws -> ServerUICompositionPublication {
         try ServerUIRendererFixture.publication(json ?? self.json())
+    }
+
+    static func inertPool() -> CameraStreamPool {
+        CameraStreamPool(modes: [], observesApp: false, census: ResourceCensus())
     }
 
     static func authored(_ json: JSONValue) throws -> ServerUICompositionPublication {
@@ -114,7 +119,7 @@ final class ServerUICameraIntentTests: XCTestCase {
             XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .unavailableSource)
         }
         let host = try UKServerUIRenderer(publication: publication, context: context,
-            backdrop: ServerUIRendererFixture.backdrop(), cameraPool: CameraStreamPool(modes: [], observesApp: false), cameraReader: reader)
+            backdrop: ServerUIRendererFixture.backdrop(), cameraPool: ServerUICameraHostedFixture.inertPool(), cameraReader: reader)
         let index = publication.document.dataSources.count - 1
         let changed = try ServerUIRendererFixture.changing(ServerUICameraHostedFixture.json(),
             path: "/document/dataSources/\(index)/inputs/rtcStreamId", to: .string("unapproved"))
@@ -236,7 +241,7 @@ final class ServerUICameraIntentTests: XCTestCase {
         let publication = try ServerUICameraHostedFixture.publication()
         let caller = DelayedCaller(), store = ServerUICameraHostedFixture.store()
         defer { caller.complete() }
-        let pool = CameraStreamPool(modes: [], observesApp: false)
+        let pool = ServerUICameraHostedFixture.inertPool()
         let bindings = UKServerUIBindings(sources: publication.document.dataSources, context: UKContext(store: store, caller: caller), cameraPool: pool)
         let source = try XCTUnwrap(bindings.cameras["demo-camera-source"])
         try source.perform(.record)
@@ -256,7 +261,7 @@ final class ServerUICameraIntentTests: XCTestCase {
             if !hidden { store.apply([EntityState(entityId: "camera.demo_entry", state: "unavailable")]) }
             let source = UKServerUICameraSource(configuration: try ServerUICameraHostedFixture.descriptor(),
                                                 context: UKContext(store: store, caller: caller),
-                                                pool: CameraStreamPool(modes: [], observesApp: false), privacy: { hidden },
+                                                pool: ServerUICameraHostedFixture.inertPool(), privacy: { hidden },
                                                 saveSnapshot: { _, _ in XCTFail("Unavailable/private cameras must prevent the saver"); return .failed })
             XCTAssertEqual(source.status, hidden ? "Private camera" : "Camera unavailable")
             for intent in [ServerUICompositionDocument.CameraIntent.record, .snapshot, .sound] {
@@ -269,7 +274,7 @@ final class ServerUICameraIntentTests: XCTestCase {
     func testDeniedSnapshotStaysExplicitAndPinnedUntilAcknowledgedWithoutCallingPhotos() async throws {
         let source = UKServerUICameraSource(configuration: try ServerUICameraHostedFixture.descriptor(),
                                             context: UKContext(store: ServerUICameraHostedFixture.store()),
-                                            pool: CameraStreamPool(modes: [], observesApp: false),
+                                            pool: ServerUICameraHostedFixture.inertPool(),
                                             saveSnapshot: { _, _ in .denied })
         try source.perform(.snapshot)
         XCTAssertTrue(source.hasPendingIntent)
@@ -282,7 +287,7 @@ final class ServerUICameraIntentTests: XCTestCase {
 
     func testSnapshotResultsAndSoundUseInjectedNativePathsWithoutStartingAStream() async throws {
         for result in [CameraSnapshotSaver.Result.saved, .failed] {
-            let pool = CameraStreamPool(modes: [], observesApp: false)
+            let pool = ServerUICameraHostedFixture.inertPool()
             let source = UKServerUICameraSource(configuration: try ServerUICameraHostedFixture.descriptor(),
                                                 context: UKContext(store: ServerUICameraHostedFixture.store()), pool: pool,
                                                 saveSnapshot: { _, _ in result })
@@ -308,7 +313,7 @@ final class ServerUICameraIntentTests: XCTestCase {
         let host = try UKServerUIRenderer(publication: publication,
                                           context: UKContext(store: ServerUICameraHostedFixture.store(), caller: caller),
                                           backdrop: ServerUIRendererFixture.backdrop(),
-                                          cameraPool: CameraStreamPool(modes: [], observesApp: false),
+                                          cameraPool: ServerUICameraHostedFixture.inertPool(),
                                           cameraReader: ServerUICameraHostedFixture.reader())
         let source = try XCTUnwrap(host.bindings.cameras["demo-camera-source"])
         try source.perform(.record)
@@ -336,7 +341,7 @@ final class ServerUICameraIntentTests: XCTestCase {
     }
 
     func testPoolRejectsStreamRetargetingWithoutCreatingAnotherModel() throws {
-        let pool = CameraStreamPool(modes: [], observesApp: false)
+        let pool = ServerUICameraHostedFixture.inertPool()
         let source = UKServerUICameraSource(configuration: try ServerUICameraHostedFixture.descriptor(),
                                             context: UKContext(store: ServerUICameraHostedFixture.store()), pool: pool)
         let conflicting = HomeConfig.Camera(title: "Entry", entityId: source.camera.entityId, rtcStreamId: "demo_other",
@@ -350,7 +355,7 @@ final class ServerUICameraIntentTests: XCTestCase {
     func testAllFamilyPresentationsKeepStableAccessibleControlsAtAX5WithoutStartingStreams() throws {
         let controls = try authoredControls()
         for width: CGFloat in [320, 390, 540, 768, 1024] {
-            let pool = CameraStreamPool(modes: [], observesApp: false)
+            let pool = ServerUICameraHostedFixture.inertPool()
             let source = UKServerUICameraSource(configuration: try ServerUICameraHostedFixture.descriptor(),
                                                 context: UKContext(store: ServerUICameraHostedFixture.store(),
                                                                    caller: HostedCaller()), pool: pool)
@@ -517,7 +522,7 @@ final class ServerUICameraIntentTests: XCTestCase {
             json = try ServerUIRendererFixture.changing(json, path: "\(tilePath)/title", to: .string("Front Door"))
             json = try ServerUIRendererFixture.changing(json, path: "\(tilePath)/props/openHint",
                                                         to: .string("Opens the front door camera"))
-            let pool = CameraStreamPool(modes: [], observesApp: false)
+            let pool = ServerUICameraHostedFixture.inertPool()
             let host = try UKServerUIRenderer(publication: ServerUICameraHostedFixture.publication(json),
                                               context: UKContext(store: ServerUICameraHostedFixture.store()),
                                               backdrop: ServerUIRendererFixture.backdrop(), cameraPool: pool,
@@ -560,7 +565,7 @@ final class ServerUICameraJourneyTests: XCTestCase {
             let publication = try ServerUICameraHostedFixture.publication(json)
             let authored = try ServerUICameraHostedFixture.authored(json)
             XCTAssertEqual(authored.document, publication.document)
-            let pool = CameraStreamPool(modes: [], observesApp: false)
+            let pool = ServerUICameraHostedFixture.inertPool()
             let backdrop = try ServerUIRendererFixture.backdrop()
             let host = try UKServerUIRenderer(publication: publication,
                                               context: UKContext(store: ServerUICameraHostedFixture.store()),

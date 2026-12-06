@@ -20,6 +20,18 @@ final class FeedbackFormModel {
         case finished(FiledIssue)
         /// The message to show.
         case failed(String)
+
+        /// The upload counter or filing destination; other phases have no progress text.
+        func progressText(for kind: FeedbackKind) -> String? {
+            guard case let .sending(step, total) = self else { return nil }
+            return step < total ? "Uploading media \(step) of \(total - 1)…" : "Filing your \(kind.noun) on GitHub…"
+        }
+
+        /// Only media uploads can be stopped; the final issue request may already have arrived.
+        var canStopSending: Bool {
+            guard case let .sending(step, total) = self else { return false }
+            return step < total
+        }
     }
 
     /// Whether Home Assistant's Fenton Home Feedback integration can file reports.
@@ -34,6 +46,8 @@ final class FeedbackFormModel {
     private(set) var attachments: [FeedbackAttachment] = []
     private(set) var phase: Phase = .editing
     private(set) var availability: Availability = .checking
+    /// Changes only when an actual discard replaces the logical draft.
+    @ObservationIgnored private(set) var draftGeneration: UInt64 = 0
     /// Why the last picked file was refused, shown under Attach Media.
     private(set) var attachmentMessage: String?
     /// Picked items still being copied, so Submit waits for them.
@@ -307,7 +321,7 @@ final class FeedbackFormModel {
 
     /// Cancels an upload with the draft kept; ownership lasts until it unwinds. Filing cannot be stopped.
     func cancelSubmit() {
-        guard case .sending(let step, let total) = phase, step < total else { return }
+        guard phase.canStopSending else { return }
         submitTask?.cancel()
         // Retain ownership until cancellation unwinds; a late upload must not race a second submit.
     }
@@ -319,6 +333,7 @@ final class FeedbackFormModel {
         draft = FeedbackDraft(kind: draft.kind)
         phase = .editing
         attachmentMessage = nil
+        draftGeneration &+= 1
     }
 
     /// Returns from an error to the editable form.

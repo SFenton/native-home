@@ -4,7 +4,7 @@
  * Chips are capsules at least 48 pt tall: glyph, title, one-line state; a filled chip draws its fill with a 12% top highlight and full white state text;
  * an idle chip is the neutral thin module. EVERY width scrolls them in one row across the whole page, over a hinge too (owner, 2026-10-26); only an accessibility
  * Dynamic Type size wraps them so every chip is in view; chips start at the leading margin always; a WRAPPED rail with a hinge stops 24 pt short of the fold (ChipRailMetrics.hingeGap).
- * Colours follow the web (direction-g.md "Status chips follow the web"): Lights amber with an orange glyph; Security the mode fill; Climate follows the
+ * Colours follow the web (direction-g.md "Status chips follow the web"): Lights amber with a lifted orange glyph and Power dark amber-gold; Security the mode fill; Climate follows the
  * temperature (the web gradient at the mean of the range, scaled to 73% and darkened until white reads 4.5:1); Air Quality the AQI colour (web teal while
  * unset: #006E63); Occupancy a person glyph, outline when clear, filled with the green only while detected; Contact Sensors read the house (ContactChipState).
  * A fill or glyph colour change cross-fades in 0.6 s (0.2 s reduced), scoped to colour so the capsule never slides.
@@ -42,6 +42,7 @@
   var secNames = { armed_home: ['Armed Home', 'sec-home'], armed_away: ['Armed Away', 'sec-away'], armed_night: ['Armed Night', 'sec-night'], disarmed: ['Disarmed', 'sec-disarmed'], triggered: ['Alarm Triggered', 'sec-triggered'], arming: ['Arming', null], unknown: ['Unknown', null] };
   Mock.chips = {
     lights: function (on) { return { title: 'Lights', summary: on ? on + ' On' : 'All Off', symbol: 'lightbulb.2', family: 'lights', isActive: on > 0 }; },
+    power: function (on) { return { title: 'Power', summary: on ? 'On' : 'Off', symbol: 'bolt.fill', family: 'power', isActive: on }; },
     security: function (state) { var s = secNames[state] || secNames.unknown; return { title: 'Security', summary: s[0], symbol: 'shield', family: s[1], isActive: !!s[1] }; },
     /** range text like "68–72°F"; mean is the number the gradient is read at; colour overrides it (the helper input_text.demo_color_4). */
     climate: function (range, mean, color) { var rgb = color || gradient(mean); return { title: 'Climate', summary: range, symbol: 'thermometer.medium', family: 'climate', isActive: true, tint: fromWeb(rgb, [255, 204, 0]) }; },
@@ -65,8 +66,9 @@
     if (p.tint) { filled = true; fill = p.tint.fill; glyph = p.tint.glyph; }
     else if (p.isActive && p.family && p.family !== 'neutral') {
       filled = true;
-      fill = p.family === 'lights' ? 'var(--fam-lights-chip)' : 'var(--fam-' + p.family + '-fill)';
-      glyph = { lights: 1, climate: 1, contact: 1, air: 1 }[p.family] ? 'var(--fam-' + p.family + '-glyph)' : '#fff';
+      fill = p.family === 'lights' ? 'var(--fam-lights-chip)' : (p.family === 'power' ? 'var(--fam-power-chip)' : 'var(--fam-' + p.family + '-fill)');
+      glyph = p.family === 'lights' ? 'var(--fam-lights-chip-glyph)' :
+        ({ power: 1, climate: 1, contact: 1, air: 1 }[p.family] ? 'var(--fam-' + p.family + '-glyph)' : '#fff');
     }
     if (filled) { style['--cf'] = fill; style['--cg'] = glyph; }
     var label = p.title + ', ' + p.summary;
@@ -76,6 +78,7 @@
   }
   var CHIP_VARIANTS = [];
   [['lights', Mock.chips.lights(3)], ['lights-off', Mock.chips.lights(0)]].forEach(function (x) { CHIP_VARIANTS.push({ id: x[0], label: 'Lights · ' + x[1].summary, props: x[1] }); });
+  CHIP_VARIANTS.push({ id: 'power-on', label: 'Power · On', props: Mock.chips.power(true) });
   ['armed_home', 'armed_away', 'armed_night', 'disarmed', 'triggered', 'arming'].forEach(function (s) { CHIP_VARIANTS.push({ id: 'sec-' + s, label: 'Security · ' + s, props: Mock.chips.security(s) }); });
   [[50, '48–52°F'], [60, '58–62°F'], [68, '66–70°F'], [74, '72–76°F'], [80, '78–82°F'], [85, '83–87°F']].forEach(function (x) { CHIP_VARIANTS.push({ id: 'climate-' + x[0], label: 'Climate · gradient at ' + x[0] + '°F', props: Mock.chips.climate(x[1], x[0]) }); });
   CHIP_VARIANTS.push({ id: 'aqi', label: 'Air Quality (web teal)', props: Mock.chips.airQuality('AQI 18–42 · PM2.5 4–9') });

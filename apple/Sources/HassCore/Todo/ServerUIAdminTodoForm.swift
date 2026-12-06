@@ -25,7 +25,8 @@ public final class ServerUIAdminTodoForm: ServerUIAttachmentFormSession {
     private let draft: ServerUIValueForm
 
     /// Creates a server uiadmin todo form.
-    public init(provider: ServerUITodoProvider, accessToken: @escaping @MainActor () async throws -> String) throws {
+    public init(provider: ServerUITodoProvider, accessToken: @escaping @MainActor () async throws -> String,
+                admission: @escaping @Sendable @MainActor () throws -> Void = {}) throws {
         guard provider.configuration.canAdd, provider.configuration.allowsAttachments else {
             throw ServerUITodoProvider.Failure.forbidden
         }
@@ -36,7 +37,8 @@ public final class ServerUIAdminTodoForm: ServerUIAttachmentFormSession {
                 .init(key: "name", label: "Task", control: .multiline, rule: .string(maxLength: 1000), value: .string(""), required: true),
                 .text("images", "Images", "", control: .attachment),
             ]) { values in
-                try await provider.add(name: values.formString("name"), images: media.images, accessToken: accessToken)
+                try await provider.add(name: values.formString("name"), images: media.images,
+                                       accessToken: accessToken, admission: admission)
             }
     }
 

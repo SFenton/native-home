@@ -266,7 +266,7 @@ final class UKVacationModeContent: UKVacationContent {
         if controller.isConfirming {
             if confirmation != nil {
                 confirmDates?.update(range: controller.dateRange, invalid: controller.invalidDateRange)
-                confirmButton?.isEnabled = !controller.invalidDateRange
+                confirmButton?.isEnabled = controller.canConfirm
                 confirmButton?.accessibilityHint = controller.invalidDateRange ? Vacation.Copy.dateRangeError : ""
             } else if let presenter {
                 presentConfirmation(from: presenter)
@@ -282,10 +282,10 @@ final class UKVacationModeContent: UKVacationContent {
         let controller = controller
         let dates = UKVacationDateFieldsView(range: controller.dateRange, invalid: controller.invalidDateRange, identifierPrefix: "vacation.confirm",
                                              commitDelay: nil) { range, _ in controller.updatePendingRange(range) }
-        // Present but disabled while the range is invalid, so the sheet does not reflow when the error appears; the error above
-        // is the reason (HIG, Buttons: say why a button is disabled).
+        // Present but disabled while admission is refused, so the sheet does not reflow. Only an invalid range gets a hint here.
         let button = UKAwayButtons.prominent(title: Vacation.Copy.confirmAction, identifier: "vacation.confirm.action",
-                                             isEnabled: !controller.invalidDateRange, disabledReason: Vacation.Copy.dateRangeError) { controller.confirm() }
+                                             isEnabled: controller.canConfirm,
+                                             disabledReason: controller.invalidDateRange ? Vacation.Copy.dateRangeError : nil) { controller.confirm() }
         let stack = UIStackView.ukColumn([dates, button], spacing: HassTokens.Spacing.l)
         let page = UKHouseholdSheetContentController(content: UKHouseholdPaddedView(stack, insets: .ukAll(HassTokens.Spacing.l)))
         page.title = Vacation.Copy.confirmTitle

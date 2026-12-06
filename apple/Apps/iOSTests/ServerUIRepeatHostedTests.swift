@@ -173,6 +173,14 @@ struct ServerUIRepeatFixture {
 /// at the simulator's own, so each check reads the width the page really has.
 @MainActor
 final class ServerUIRepeatHostedTests: XCTestCase {
+    private var wasTelemetryEnabled = false
+
+    override func setUp() async throws {
+        try await super.setUp()
+        wasTelemetryEnabled = Telemetry.isEnabled
+        Telemetry.isEnabled = true
+    }
+
     // MARK: - Grouped sheet reveal
 
     func testAGroupedSheetCentresTheArcAndRevealsItsFirstRecordsOnce() async throws {
@@ -286,6 +294,7 @@ final class ServerUIRepeatHostedTests: XCTestCase {
     private typealias F = ServerUIRepeatFixture
 
     override func tearDown() async throws {
+        Telemetry.isEnabled = wasTelemetryEnabled
         UKMotion.reduceMotionOverride = nil
         HostedPage.hideTracked()
         HostedPage.resetGlobals()

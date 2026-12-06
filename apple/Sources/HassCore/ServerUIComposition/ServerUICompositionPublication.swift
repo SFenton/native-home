@@ -97,7 +97,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.climate-fan@1", "sh.climate-preset@1", "sh.climate-options@1",
         "sh.climate-status@1", "sh.climate-hub@1", "sh.climate-notice@1",
         "sh.todo-counts@1", "sh.settings-link@1", "sh.room-navigation@1",
-        "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1",
+        "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1", "sh.room-power-icon@1",
         "sh.room-visibility@1", "sh.air-purifier@1", "sh.bathroom-fan@1",
         "sh.grill@1", "sh.humidifier@1", "sh.humidifier-fault-notice@1",
         "sh.humidifier-scheduling@1", "sh.room-device-presentation@1",
@@ -127,11 +127,20 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         ServerUIGlobalChrome.understood ? supportedCapabilities + ServerUIGlobalChrome.all : supportedCapabilities
     }
 
+    /// Static supporting copy on a section header. Not advertised by the default reader.
+    public static let sectionHeaderDetailCapability = "sh.section-header-detail@1"
+
     /// Parses bounded, duplicate-key-aware JSON and compiles every definition, including hidden
     /// and unreachable ones. All failures are sanitized ``ServerUICompositionError`` values.
     /// Schema 2 allows a 2 MiB document, 64 KiB envelope overhead, 100,000 JSON values,
     /// 256 pages, 256 modals and 1,000 sources. Schema-1 decoding retains its own limits.
     public static func decode(_ bytes: Data) throws -> Self {
-        try ServerUICompositionCompiler.decode(bytes)
+        try ServerUICompositionCompiler.decode(bytes, accepting: Set(acceptedCapabilities))
+    }
+
+    /// Compiles for an explicit reader target. A target cannot enable a capability this compiler does not implement.
+    public static func decode(_ bytes: Data, targetCapabilities: Set<String>) throws -> Self {
+        let known = targetCapabilities.intersection(acceptedCapabilities + [sectionHeaderDetailCapability])
+        return try ServerUICompositionCompiler.decode(bytes, accepting: known)
     }
 }

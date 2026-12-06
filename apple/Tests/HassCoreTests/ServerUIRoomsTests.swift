@@ -26,7 +26,8 @@ import Testing
         document["pages"] = .array(pages)
         root["document"] = .object(document)
         root["capabilities"] = .array((P.firstSliceCapabilities + [
-            "sh.room-navigation@1", "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1", "sh.room-visibility@1"
+            "sh.room-navigation@1", "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1",
+            "sh.room-visibility@1", "sh.room-power-icon@1"
         ]).sorted().map(JSONValue.string))
         return .object(root)
     }
@@ -140,12 +141,28 @@ import Testing
               case .roomChip(let chip) = section.children[1] else { throw FixtureError() }
         #expect(section.layout == .leadRow)
         #expect(card.power?.sourceId == "source-room-power")
+        #expect(card.power?.icon?.name == "bolt.fill")
         #expect(card.action == .push(.init(pageId: "page-echo", arguments: .init(), origin: .sender, duplicate: .reuseNearest)))
         #expect(card.stateLabels.map(\.label) == ["Running", "Stopped"])
         #expect(chip.power == nil)
         let rooms = try navigation()
         #expect(rooms.items.map(\.visitKey) == ["demo-a", "demo-b"])
         #expect(rooms.items[0].action == .dismissThenPush(.init(pageId: "page-echo", arguments: .init(), origin: .sender, duplicate: .reuseNearest)))
+    }
+
+    @Test func roomPowerIconRequiresItsOwnCapability() throws {
+        var missing = try fixture()
+        let capabilities = try #require(missing["capabilities"]?.array).compactMap(\.string)
+        missing = try changing(missing, path: "/capabilities", to: .array(
+            capabilities.filter { $0 != "sh.room-power-icon@1" }.map(JSONValue.string)
+        ))
+        do {
+            _ = try decode(missing)
+            Issue.record("An authored room Power icon needs sh.room-power-icon@1")
+        } catch let error as ServerUICompositionError {
+            #expect(error.code == .capabilityManifestMismatch)
+            #expect(error.pointer == "/capabilities")
+        }
     }
 
     @Test func stableRankingUsesCanonicalCounterParsingAndFreezesWhileVisible() throws {

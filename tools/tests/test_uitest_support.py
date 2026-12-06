@@ -116,7 +116,8 @@ class IterationHoldTests(unittest.TestCase):
     def test_the_cli_reads_iterations_after_the_separator(self):
         env = {"FENTON_ROOT": str(Path(__file__).resolve().parents[2]), "PATH": "/usr/bin:/bin"}
         run = lambda *a: int(subprocess.run([sys.executable, str(SUPPORT), *a], env=env, capture_output=True, text=True).stdout)
-        self.assertGreater(run("hosted-hold", "--", "-test-iterations", "2"), run("hosted-hold"))
+        classes = ("ServerUITodoCollectionHostedTests", "ServerUIVacuumPixelsHostedTests")
+        self.assertGreater(run("hosted-hold", *classes, "--", "-test-iterations", "2"), run("hosted-hold", *classes))
         self.assertGreater(run("hold", "20", "-test-iterations", "6"), run("hold", "20"))
 
 

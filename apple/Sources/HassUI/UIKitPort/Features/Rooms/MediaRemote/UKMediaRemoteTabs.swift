@@ -229,7 +229,27 @@ final class UKAppTileView: UIControl, UKGridMeasuring {
     }
 }
 
-// MARK: - Apps
+// MARK: - Device rows
+
+private extension UIView {
+    /// The row prepares its labels' wrap widths in layoutSubviews.
+    func remoteRowSize(fitting size: CGSize) -> CGSize {
+        let width = size.width
+        guard width > 0, width.isFinite else { return .zero }
+        let originalWidth = bounds.width
+        if originalWidth != width {
+            bounds.size.width = width
+            setNeedsLayout()
+        }
+        layoutIfNeeded()
+        let height = ukMeasuredHeight(self, width: width)
+        if originalWidth != width {
+            bounds.size.width = originalWidth
+            setNeedsLayout()
+        }
+        return CGSize(width: width, height: height)
+    }
+}
 
 /// A list row of a label (a glyph, a title and optionally a subtitle) with an optional switch or checkmark at the trailing edge,
 /// 44 pt at least: the shape of the Devices and Hue Sync rows (`Label` in a `List` row). The row is the control: a tap anywhere on a
@@ -279,6 +299,8 @@ class UKRemoteLabelRow: UKRemoteControl {
     override var isEnabled: Bool {
         didSet { row.alpha = isEnabled ? 1 : 0.4 }
     }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize { remoteRowSize(fitting: size) }
 
     /// Shows the row's texts and glyph.
     func show(title: String, subtitle: String?, symbol: String, iconColor: UIColor, trailing: Trailing) {
@@ -460,7 +482,7 @@ final class UKRemoteHdmiRow: UKRemoteLabelRow {
 
 /// A short Hue Sync choice (`HueSyncTab.choice`), with a segmented control, an accessibility-size menu and unavailable copy.
 @MainActor
-final class UKRemoteHueChoiceRow: UIView {
+final class UKRemoteHueChoiceRow: UKRemoteMeasuredView {
     private let bag = UKObservationBag()
     private let unavailable = UILabel.uk(.body, ink: UKDesignInk.secondary)
     private let choice: UKSegmentedChoice<String>
@@ -493,10 +515,12 @@ final class UKRemoteHueChoiceRow: UIView {
             view.translatesAutoresizingMaskIntoConstraints = false
             NSLayoutConstraint.activate([
                 view.topAnchor.constraint(equalTo: topAnchor, constant: HassTokens.Spacing.xs),
-                view.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HassTokens.Spacing.xs),
                 view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
             ])
         }
+        // Only the visible face determines the row height.
+        let feedbackBottom = unavailable.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HassTokens.Spacing.xs)
+        let choiceBottom = choice.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HassTokens.Spacing.xs)
         unavailable.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
         bag.observe { [weak self] in
             guard let self else { return }
@@ -505,11 +529,22 @@ final class UKRemoteHueChoiceRow: UIView {
             let missing = options.isEmpty || (reportsUnavailable && select.unavailable)
             unavailable.isHidden = !missing
             choice.isHidden = missing
+            let bottom = missing ? feedbackBottom : choiceBottom
+            if !bottom.isActive {
+                (missing ? choiceBottom : feedbackBottom).isActive = false
+                bottom.isActive = true
+                ukRemeasureContainers()
+            }
             if choice.options != options { choice.options = options }
             if choice.selection != select.selected { choice.selection = select.selected }
             choice.isUserInteractionEnabled = !select.unavailable
             choice.alpha = select.unavailable ? 0.4 : 1
         }
+    }
+
+    override func gridHeight(forWidth width: CGFloat) -> CGFloat {
+        if !choice.isHidden, width.isFinite { choice.prepareMenu(forWidth: width) }
+        return super.gridHeight(forWidth: width)
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -551,6 +586,8 @@ final class UKRemoteHueBrightnessRow: UKRowView {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize { remoteRowSize(fitting: size) }
 
     private func refresh() {
         let display = readState()

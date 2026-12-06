@@ -19,7 +19,7 @@ Settings is composed from the publication ([architecture](../../platforms/apple/
 - **Home Assistant modal.** The row opens Home Assistant's own pages (`UKHomeAssistantWebPageViewController`) in a full-screen modal, single-page on every device and pose. HIG: Modality (full-screen for a self-contained task with its own navigation), Settings.
 - Sections: **Server** (address, connection, Home Assistant version), **Account** (name and role from `HassConnection.currentUser()`), **Home Assistant** (Settings `/config` for administrators and owners, Profile `/profile` for everyone), **Sign Out** with a confirmation dialog (HIG: Action sheets).
 - The read-only Server and Account form rows inset their content 16 pt on each side. At accessibility text sizes, values stack below their labels with the same inset.
-- The web links use grouped Settings rows with wrapping authored descriptions. Each link reads its title and description as one button.
+- The Settings and Profile web links each expose one button with the link trait and a wrapping authored description. The outer Home Assistant entry opens a native form and remains button-only.
 - Web pages push inside the full-screen modal's UIKit stack. Native Back returns to the same form without discarding it; trailing Close exits the cover through the form's normal exit guards. Reload and Home Assistant's own history Back are separate controls. HIG: Navigation bars, Modality.
   - `FrontendSession` writes the app's tokens into `localStorage.hassTokens` at document start, only on the server origin, in a non-persistent `WKWebsiteDataStore`, so the frontend opens signed in and nothing reaches disk.
   - Off-server links open in the browser.
@@ -29,6 +29,6 @@ Settings is composed from the publication ([architecture](../../platforms/apple/
 
 `settings-provider@1` and `settings-control` (`sh.settings-controls@1`) expose closed domain operations, not page-ID dispatch. The host registers immutable, session-owned providers before native preflight; a missing, cross-domain or unknown target rejects the candidate and keeps the last-good publication.
 
-- `UKServerUIPreferencesProvider` binds the blur, app-icon and About models.
-- `UKServerUIPerformanceProvider` projects the telemetry report into row collections.
+- `UKServerUIPreferencesProvider` binds the blur, app-icon and About models. The selected icon has a decorative check and border; its row owns the selected trait. The badge switch alone owns its label and optional hint.
+- `UKServerUIPerformanceProvider` reads one report per refresh. The six collections show measurements before summaries; an empty scrolling, loading or navigation section keeps its guidance, even beside MetricKit or “Shown instantly.”
 - `UKServerUIProfileProvider` renders read-only server and account values and role-gated web links. No credential or unrestricted connection enters a document.

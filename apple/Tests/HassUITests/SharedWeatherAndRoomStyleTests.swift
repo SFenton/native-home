@@ -1,4 +1,4 @@
-import HassCore
+@testable import HassCore
 import HassDesign
 import Testing
 @testable import HassUI
@@ -71,4 +71,5 @@ struct SharedWeatherAndRoomStyleTests {
         ]
         for (kind, family) in expected { #expect(RoomTileFace.family(kind, icon: "mdi:x") == family) }
     }
+
 }

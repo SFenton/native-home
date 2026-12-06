@@ -17,14 +17,13 @@ Web source: `ha-sfenton-react-dash@9ac2a46:src/components/hass/VacuumCard.tsx`, 
 | Section bar symbols | `HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs.swift` |
 | Map panel, status summary, report | `HassUI/UIKitPort/Features/Vacuums/UKVacuumMapPanel.swift` |
 | Area editor | `HassUI/UIKitPort/Features/Vacuums/UKVacuumAreaEditor.swift` |
-| Style, sections, descriptions, buttons, rows, chips | `HassUI/UIKitPort/Features/Vacuums/UKVacuumComponents.swift` |
+| Style, sections, descriptions, buttons, grid-measured status rows, chips | `HassUI/UIKitPort/Features/Vacuums/UKVacuumComponents.swift` |
 
 ## Configured composition primitives
 
 `ServerUIVacuumDescriptor` is the closed `vacuum@1` source contract. It supplies
-targets, ordered rooms/consumables, map focus/rotation/scale, scripts and report
-reconciliation entities explicitly. A composed source never consults the house
-registry. `UKServerUIVacuumSource` retains the canonical `VacuumController` and
+targets, rooms/consumables, map geometry, scripts and report entities explicitly;
+it never consults the house registry. `UKServerUIVacuumSource` retains the canonical `VacuumController` and
 `VacuumMapState`; recording callers and fixture loaders are injectable.
 
 `vacuum-control` selects one atomic primitive: card, map, status, notices,
@@ -70,7 +69,7 @@ Recipes use ordered local tabs (up to five) with the runtime tab availability fr
 - **Rooms or Area.** Area cleaning (Main Floor) and room selection exclude each other; choosing the other asks first and clears the first (alerts "Use Area?" and "Use Rooms?", `AlertCopy`, system `.alert` on every path: the tile, a room card and a map tap). Areas are drawn in the area editor and sent in centimetres (`x_min_cm`…).
 - **Smooth tab and mode changes.** The tab column draws a displayed key (tab + runtime mode) through `SmoothContentSwap`: a tab change fades the old tab out (0.13 s), swaps it while hidden and fades the new one in (0.17 s), like the web's `useSmoothDisplayedModalTab`. Starting or ending a clean (full ⇄ minimal) does the same with a layout animation between (web `useVacuumRuntimeContentTransition`). Reduce Motion swaps at once.
 - **Tab state lives outside the sheet's body**, so a tab change redraws only the tab column and never the map canvas. A tab change scrolls the column back to the tab control only when the control is under the bar or above it.
-- **Status tiles.** Under the map, Status, Battery and Dock are three equal read-only flat tiles in one row (the read-only face of the tile pattern: caption over value, toned glyph, no sheen, press or chevron); values never size a tile; one column at accessibility sizes. Locate stays the floating glass circle on the map. Notices (unavailable, current issue) follow the tiles.
+- **Status tiles.** Under the map, Status, Battery and Dock are three equal read-only flat tiles in one row (caption over value, toned glyph, no sheen, press or chevron); values never size a tile; one column at accessibility sizes. Locate stays the floating glass circle on the map. Notices (unavailable, current issue) follow the tiles.
 - **Settings are pop-up rows only** (section "Cleaning Settings"): Mode, Fan, Water and Passes, title left, value and `chevron.up.chevron.down` trailing, an inline `Picker` in a `Menu` with the value as the only menu source (a whole-row `Menu` label made the row vanish while open). No segmented controls in the sheet; at accessibility sizes the value sits under the title. A footer under the group replaces the long per-setting descriptions, which remain the VoiceOver hints. Mode values read "Vacuum", "Mop", "Vacuum and Mop" everywhere (`VacuumCleaningMode.label`); any other helper text is shown raw. This departs from the web, which shows the helper text as is.
 - **Conditional Water and Fan rows.** Water is absent when Mode is Vacuum, Fan when Mode is Mop. The row animates out and in: height with `MotionTokens.standard`, content with `MotionTokens.quick`; the group's background, hairlines and 26 pt corners belong to the container so they stay correct at every frame. Reduce Motion cross-fades the row in place at 0.2 s and changes the height at once. The target group (rooms ⇄ area) resizes the column with `standard` under the same rules ([motion](../design/motion.md) section 6 exception).
 - **Reveal guard rails.** The change never animates on a reconnect or a cold launch from the snapshot, and applies at once while the sheet scrolls. Signposts are `LayoutChange` pages `Vacuum.settingRows` and `Vacuum.target` ([performance](../testing/apple/performance.md), Layout changes).

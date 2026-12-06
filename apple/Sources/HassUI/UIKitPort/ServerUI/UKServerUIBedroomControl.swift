@@ -631,7 +631,9 @@ final class UKServerUIBedroomControl: UIStackView, UKGridWrapping, UKFitCaching,
         let metric = value.parameter
         let unavailable = value.unavailableText
         let config = bed.config
-        if metric == "current-temperature" { return bed.currentTemperature.map { BedFormat.temperature($0) } ?? unavailable }
+        if metric == "current-temperature" {
+            return bed.currentTemperature.flatMap { BedFormat.temperatureText($0) } ?? unavailable
+        }
         let ids = ["loop-temperature": config.pumpLoopTemperatureEntityId, "pump-rpm": config.pumpRpmEntityId,
                    "heart-rate": config.heartRateEntityId, "breathing": config.breathingRateEntityId, "hrv": config.hrvEntityId]
         if metric == "pump-status" {
@@ -640,7 +642,7 @@ final class UKServerUIBedroomControl: UIStackView, UKGridWrapping, UKFitCaching,
             return (states.contains { $0.state == "on" } ? value.activeLabel : value.inactiveLabel) ?? unavailable
         }
         guard let id = metric.flatMap({ ids[$0] }), let state = bed.store.entity(id).state, !state.isUnavailable else { return unavailable }
-        return BedFormat.metric(state)
+        return BedFormat.metricText(state) ?? unavailable
     }
 
     // MARK: - Wake controls
@@ -888,13 +890,21 @@ final class UKServerUIBedroomControl: UIStackView, UKGridWrapping, UKFitCaching,
             guard let alarm else { refused(onError); return }
             message = question.message(for: alarm)
         } else { message = question.message }
-        let alert = UIAlertController(title: question.title, message: message, preferredStyle: .actionSheet)
-        alert.addAction(UIAlertAction(title: question.confirmLabel, style: .destructive) { _ in action() })
-        alert.addAction(UIAlertAction(title: question.cancelLabel, style: .cancel))
+        let spec = value.kind == .delete
+            ? AlertCopy.delete("Alarm", detail: message.isEmpty ? nil : message)
+            : AlertCopy.Spec(
+                title: question.title,
+                message: message.isEmpty ? nil : message,
+                confirm: .init(title: question.confirmLabel, role: .destructive),
+                cancel: .init(title: question.cancelLabel, role: .cancel)
+            )
+        let alert = UIAlertController(title: spec.title, message: spec.message, preferredStyle: .actionSheet)
+        alert.addAction(UIAlertAction(title: spec.cancel.title, style: .cancel))
+        alert.addAction(UIAlertAction(title: spec.confirm.title, style: .destructive) { _ in action() })
         UKPopoverSource.view(source).attach(to: alert.popoverPresentationController, fallback: source)
         host.ukPresent(alert, identifiers: [
-            question.confirmLabel: value.node.id + ".confirm",
-            question.cancelLabel: value.node.id + ".cancel"
+            spec.confirm.title: value.node.id + ".confirm",
+            spec.cancel.title: value.node.id + ".cancel"
         ])
     }
 
