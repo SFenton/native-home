@@ -133,14 +133,15 @@ class RoleGuardWiringTests(unittest.TestCase):
     def test_every_session_starts_as_the_orchestrator(self):
         # Owner, 2026-11-03: sessions in this repo run through the orchestrator without `--agent`; an explicit `--agent` still
         # wins (the runner's reviewer). The allow-list is the planning set plus what an interactive main thread needs; it never
-        # holds Monitor (a shell path the Bash hooks do not see) or MCP tools beyond the named T3 four, and the headless worker is denied Artifact.
+        # holds Monitor (a shell path the Bash hooks do not see), the retired Artifact tool or MCP tools beyond the named T3 four; the headless worker still denies Artifact.
         settings = json.loads((self.ROOT / ".claude/settings.json").read_text())
         self.assertEqual(settings.get("agent"), "orchestrator")
         head = (self.ROOT / ".claude/agents/orchestrator.md").read_text().split("---")[1]
         line = re.search(r"(?m)^tools: (.*)$", head)
         self.assertIsNotNone(line)
         tools = {t.strip() for t in line.group(1).split(",")}
-        self.assertTrue({"Agent", "Bash", "Artifact", "AskUserQuestion", "ToolSearch"} <= tools)
+        self.assertTrue({"Agent", "Bash", "AskUserQuestion", "ToolSearch"} <= tools)
+        self.assertNotIn("Artifact", tools)
         # Exactly the four named T3 orchestration tools, never a wildcard.
         t3 = {"mcp__t3-code__orchestrator_capabilities", "mcp__t3-code__delegate_task", "mcp__t3-code__task_status",
               "mcp__t3-code__task_cancel"}

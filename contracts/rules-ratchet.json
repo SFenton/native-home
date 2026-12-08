@@ -44,7 +44,7 @@
   ".agents/design/duo-widths.md": {
    "forbidden": 21,
    "long_lines": 17,
-   "over_words": 2022
+   "over_words": 2016
   },
   ".agents/design/feedback-media-compression.md": {
    "forbidden": 3,
@@ -57,7 +57,7 @@
   },
   ".agents/design/mockups/README.md": {
    "forbidden": 5,
-   "long_lines": 6
+   "long_lines": 4
   },
   ".agents/design/mockups/components/README.md": {
    "over_words": 439

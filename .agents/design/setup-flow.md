@@ -2,7 +2,7 @@
 
 > **What:** the first-run and later-launch setup sheet that asks for notifications, explains Time Sensitive and asks for location, plus the Settings → Notifications entries that are the way back; decided 2026-10-27. **Read when:** touching the setup sheet, `SetupFlow`, `LocationPermissionSheet`, `NotificationsSettingsSection` or the permission copy.
 
-Mockups: [setup-flow-time-sensitive](mockups/proposals/setup-flow-time-sensitive/setup-flow-time-sensitive.html) (flow, who sees what, screens) and [settings-notifications-time-sensitive](mockups/proposals/settings-notifications-time-sensitive/settings-notifications-time-sensitive.html) (Settings entries, drawn on the real Settings kit). Both are on the owner's mockup hub.
+Mockups: [setup-flow-time-sensitive](mockups/proposals/setup-flow-time-sensitive/setup-flow-time-sensitive.html) (flow, who sees what, screens) and [settings-notifications-time-sensitive](mockups/proposals/settings-notifications-time-sensitive/settings-notifications-time-sensitive.html) (Settings entries, drawn on the real Settings kit). Both are in the mockup atlas.
 
 ## The goal
 

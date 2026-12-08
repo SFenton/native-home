@@ -34,7 +34,7 @@ Status block fields:
 | `question` | Required for `needs_research` and `needs_decision` |
 | `blocked_reason` | For `blocked`; `slot_wait: <gate>` is the wait ([waiting](token-economy.md#waiting)) |
 | `decision.owner_only` | Set only when the owner must decide ([levels](autonomy.md#levels)) |
-| `research_requests`, `implementation_specs`, `hub_republish` | Advisor requests; the last asks for a mockup hub republish |
+| `research_requests`, `implementation_specs` | Advisor requests |
 
 The interactive orchestrator writes its block to `build/status/<task>.json` with `tools/agent_status.py` and prints one short line; a headless session writes the runner's status file ([triage-agent](triage-agent.md)).
 
@@ -50,7 +50,6 @@ A guard is a tripwire for accident and habit. Answer a refusal by changing the w
 | `orchestrator_guard.py`, `research_write_guard.py`, `agent_model.py`, `subagent_report.py` | Role scope, spawn models, the status block |
 | `no_poll.py`, `bg_timeout_guard.py`, `stop_continue_guard.py`, `tier_guard.py` | [Waiting](token-economy.md#waiting) and test tiers |
 | `kill_guard.py`, `studio_guard.py` | Process kills ([capacity](token-economy.md#capacity)); the Studio API ([studio-publication](../platforms/apple/studio-publication.md)) |
-| `mockup_hub_guard.py` | A session with mockup changes ends with a hub publish |
 | `rules_guard.py` | [What a rule is](docs-conventions.md#what-a-rule-is), at write time |
 | `triage_session.py`, `triage_deny.py` | A headless session's deny list ([triage-agent](triage-agent.md)) |
 

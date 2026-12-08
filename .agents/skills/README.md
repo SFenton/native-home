@@ -8,7 +8,6 @@
 | [design-decision](design-decision/SKILL.md) | A design choice the owner has not made |
 | [fix-reported-issue](fix-reported-issue/SKILL.md) | A bug or feature from the request repo |
 | [land-pr](land-pr/SKILL.md) | Shipping a branch: pull request, review, verdict, arming the merge, waiting on CI |
-| [mockup-hub](mockup-hub/SKILL.md) | Publishing the mockup atlas to the hub Artifact |
 | [port-page](port-page/SKILL.md) | Bringing a web page to the UIKit app |
 | [pose-matrix](pose-matrix/SKILL.md) | The Verifier's check of a visible change in every device pose, and the evidence pack |
 | [research-note](research-note/SKILL.md) | The Researcher's sourced note: rung-0 lookups, precedents, release watches |

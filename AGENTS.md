@@ -16,7 +16,7 @@
 - **Sign-in.** Sign-in uses Home Assistant's login flow; only the refresh token persists, in Keychain ([auth](.agents/platforms/apple/auth.md)).
 - **Design authority.** Every UI decision cites its Apple HIG section; HIG wins over web parity, departures recorded. The React dashboard `SFenton/ha-sfenton-react-dash` is the behavior reference: read it, never edit it, cite `repo@sha:path:line`.
 - **Pattern first.** A behavior on several screens has one record in [patterns](.agents/patterns/README.md) and one canonical component. Extend it; sweep its consumers.
-- **Mockup atlas.** Every surface has a current mockup for iPhone, Duo and iPad ([mockups](.agents/design/mockups/README.md)). Consult it before a change, update it with the change, publish only through the hub ([mockup-hub](.agents/skills/mockup-hub/SKILL.md)).
+- **Mockup atlas.** Every surface has a current mockup for iPhone, Duo and iPad ([mockups](.agents/design/mockups/README.md)). Consult it before a change and update it with the change.
 - **Tests and docs.** New logic ships with unit tests; a UI change with a UX and an accessibility test per affected family, each written for all three families. Certification needs 95% logic line coverage ([testing](.agents/testing/apple/README.md)). Swift carries DocC `///` and `// MARK: -` regions.
 
 ## Roles

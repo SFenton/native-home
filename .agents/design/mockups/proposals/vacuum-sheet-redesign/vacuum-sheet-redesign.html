@@ -271,7 +271,7 @@ button.pr-tile { cursor: pointer; } button.pr-tile .val, button.pr-tile .g { col
   <li><b>Map:</b> ValetudoMapView.swift (remove drawNames, keep order badges and the hatch). Pattern patterns/valetudo-map.md: reverse "Room names are always drawn" (owner 2026-10-24) with the 2026-10-28 decision.</li>
   <li><b>Status and Locate:</b> VacuumMapPanel.swift (VacuumStatusChip FlowLayout becomes a four-tile grid, Locate leaves the map), VacuumComponents.swift (new tile view; VacuumSettingRow becomes pop-up only, or pop-up rows beside the existing segmented path if the alternative is chosen).</li>
   <li><b>Structure:</b> VacuumTabs.swift (VacuumControlsTab absorbs VacuumRoomsTab; target picker and the Selected Rooms row go; area row; VacuumAutoCleanTab toggles), VacuumSheet.swift (tab list, VacuumRuntime.tabs), ModalTabBar.swift (titled form for four or fewer sections at compact width). Pattern patterns/vacuum-sheet.md.</li>
-  <li><b>Atlas:</b> update vacuum-sheet, vacuum-area-editor and vacuum-switch-dialog mockups in the same PR; hub republish.</li>
+  <li><b>Atlas:</b> update vacuum-sheet, vacuum-area-editor and vacuum-switch-dialog mockups in the same PR.</li>
   <li><b>Tests:</b> journeys that tap the <code>vacuum.target</code> segments (VacuumJourneyTests, VacuumFlowTests, LightSheets journeys) and anything reading <code>vacuum.tabs</code> change; new accessibility tests on iPhone, Duo and iPad for the tile grid at AX5 (one column), the pop-up rows, the switch rows (name, role, value) and the four-item bar; unit tests for the merged tab's selection and area state; a scroll-cost measurement for the longer Clean section.</li>
   <li><b>New motion:</b> none. Colour cross-fades on room cards and tiles reuse the state token.</li>
 </ul>

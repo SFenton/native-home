@@ -17,4 +17,4 @@ description: Decides a design question the owner has not settled, by owner choic
    - `Rule home:` the file that holds the resulting rule;
    - `Gate:` `app_wide=no` for agent-initiated work, or `matches_request=yes` for owner-requested work.
 7. Write only the resulting rule, undated, in its rule home, and delete the wording it replaces.
-8. Update the surface's atlas mockup ([mockup-hub](../mockup-hub/SKILL.md)).
+8. Update the surface's [atlas mockup](../../design/mockups/README.md).
