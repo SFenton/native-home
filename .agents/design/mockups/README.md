@@ -2,7 +2,7 @@
 
 > **What:** the atlas of every page, modal, component and flow in S+H as the app draws it today, on iPhone, iPhone Duo and iPad, in every state, with its motion playable; plus the owner-review proposals. **Read when:** before you change or add anything visible (look the surface up here first), when you need to know how a screen looks or moves, or when you propose a change ([propose-first](../../workflow/propose-first.md)).
 
-**In Storybook:** run `npm ci` once, then `npm run storybook`, and open `http://127.0.0.1:6006`. The catalog, proposals and kit gallery are local-only and discoverable in the sidebar; `00 Hub/Atlas hub` preserves the previous gallery entry point. Storybook serves the existing standalone HTML in iframes, so the HTML, JavaScript, nested assets and controls in this folder remain the source of truth ([skills/mockup-hub](../../skills/mockup-hub/SKILL.md)). There is no hosted publication step.
+**In Storybook:** run `npm ci` once, then `npm run storybook`, and open `http://127.0.0.1:6006`. The catalog, proposals and kit gallery are local-only and discoverable in the sidebar; `00 Hub/Atlas hub` is a searchable gallery for the atlas and proposals. Storybook serves the existing standalone HTML in iframes, so the HTML, JavaScript, nested assets and controls in this folder remain the source of truth ([skills/mockup-hub](../../skills/mockup-hub/SKILL.md)). There is no hosted publication step.
 
 ## Find the mockup
 

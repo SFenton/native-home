@@ -11,7 +11,7 @@ The HTML, JavaScript, kit and `catalog.json` under `.agents/design/mockups/` rem
 1. **Author** the mockup as the atlas [README](../../design/mockups/README.md) requires: a folder with `<id>.html`, its README and a `catalog.json` entry with its `status`. Proposals follow the same form. Delete what is not true any more; do not annotate it.
 2. **Install once:** `npm ci`.
 3. **Check:** `npm run mockups:check`.
-4. **Open:** run the **Storybook** T3 project script or `npm run storybook` from the mockup's checkout. Use `http://127.0.0.1:6006` in Preview. `00 Hub/Atlas hub` preserves the gallery; the sidebar lists stories by kind and area.
+4. **Open:** run `npm run storybook` from the mockup's checkout and open `http://127.0.0.1:6006`. In T3, you can optionally configure a **Storybook** project launcher to run the same command and open Preview. `00 Hub/Atlas hub` is the searchable gallery; the sidebar lists stories by kind and area.
 5. **Build:** `npm run build-storybook` writes only gitignored files to `build/storybook/`. No hosted deployment or publication step exists.
 
-For requested browser work, call `preview_status`, then open or navigate Preview to environment port `6006`. Hand off the relevant `?path=/story/...` URL, not an inline HTML render. Story files regenerate from `catalog.json` on start/build; edit their sources, not the output.
+For requested browser work in T3, call `preview_status`, then open or navigate Preview to environment port `6006`. Hand off the relevant `?path=/story/...` URL, not an inline HTML render. Story files regenerate from `catalog.json` on start/build; edit their sources, not the output.
