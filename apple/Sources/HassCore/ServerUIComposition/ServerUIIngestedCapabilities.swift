@@ -18,9 +18,10 @@ public enum ServerUIIngestedCapabilities {
         "sh.bound-options-read@1", "sh.tile-disc-rules@1", "sh.grid-min-columns@1", "sh.bound-row-parts@1", "sh.check-face@1",
         "sh.room-device-expressions@1",
     ]
-    /// Components: component references and authored form and collection presentation.
+    /// Components: component references, authored form and collection presentation, and a form field's authored
+    /// initial value and choice options (`sh.form-field-values@1`).
     public static let components: [String] = [
-        "sh.collection-list-appearance@1", "sh.component-ref@1", "sh.form-presentation@1"
+        "sh.collection-list-appearance@1", "sh.component-ref@1", "sh.form-presentation@1", "sh.form-field-values@1"
     ]
     /// Layout: tab blocks, fallbacks and status counts (lane L3).
     public static let layout: [String] = [

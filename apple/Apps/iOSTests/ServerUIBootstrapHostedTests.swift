@@ -787,6 +787,16 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
             do { _ = try await adminFactory.open(); XCTFail("Guest opened the admin attachment editor") }
             catch { XCTAssertEqual(error as? ServerUITodoProvider.Failure, .forbidden) }
 
+            let withoutEverShelf = try UKServerUIRecordProviders(definition: definition,
+                authenticatedUserID: person.haUserId, service: service, recipes: recipes, todos: todos,
+                store: entities, accessToken: { "synthetic" }, isCurrentSession: { current },
+                serviceCatalog: EmptyServiceCatalog())
+            let unavailableFactory = try XCTUnwrap(withoutEverShelf.records.forms["records-inventory-pantry-scan"])
+            do { _ = try await unavailableFactory.open(); XCTFail("A home without EverShelf opened its scanner") }
+            catch { XCTAssertEqual(error as? ServerUIRecordFailure,
+                                   .unavailable("EverShelf isn't set up in Home Assistant.")) }
+            XCTAssertEqual(service.lastCall, "none", "The unavailable catalog does not issue an EverShelf call.")
+
             let scanFactory = try XCTUnwrap(first.records.forms["records-inventory-pantry-scan"])
             let scan = try await scanFactory.open()
             XCTAssertTrue(scan is UKServerUIScanForm)
@@ -1236,4 +1246,10 @@ private final class SuspendedFeedbackFiler: FeedbackFiling {
         XCTFail("Unexpected submit")
         throw CancellationError()
     }
+}
+
+
+@MainActor
+private final class EmptyServiceCatalog: HassServiceCatalog {
+    func serviceNames() async throws -> Set<String> { ["todo.add_item"] }
 }

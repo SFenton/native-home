@@ -47,13 +47,31 @@ final class InventoryStubCaller: EverShelfCalling {
     var responses: [String: JSONValue] = [:]
     /// Services that always throw.
     var errors: [String: InventoryStubError] = [:]
+    /// Services that never return until the caller cancels them.
+    var neverAnswers: Set<String> = []
+    /// Services whose pending answer was cancelled by their caller.
+    private(set) var cancelledServices: Set<String> = []
+    /// Every response deadline passed through the protocol.
+    private(set) var timeouts: [String: Duration?] = [:]
 
     func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
         _ = try await callServiceForResponse(domain, service, data: data)
     }
 
     func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable]) async throws -> JSONValue {
+        try await callServiceForResponse(domain, service, data: data, timeout: nil)
+    }
+
+    func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable], timeout: Duration?) async throws -> JSONValue {
         calls.append(("\(domain).\(service)", data.mapValues { JSONValue(any: $0) }))
+        timeouts[service] = timeout
+        if neverAnswers.contains(service) {
+            do { try await Task.sleep(for: .seconds(86_400)) }
+            catch is CancellationError {
+                cancelledServices.insert(service)
+                throw CancellationError()
+            }
+        }
         if let error = errors[service] { throw error }
         if var queue = queued[service], !queue.isEmpty {
             let next = queue.removeFirst()

@@ -1851,8 +1851,17 @@ struct ServerUICompositionCompiler {
             return .collection(collection)
         case "form":
             require("form")
-            let fields = try props.field("fields").array().map {
-                try D.Form.Field(key: $0.s("key"), label: $0.s("label"), control: $0.e("control"))
+            let fields = try props.field("fields").array().map { field in
+                if field.value["options"] != nil || field.value["value"] != nil { require("form-field-values") }
+                let options = try field.value["options"].map { _ in
+                    try field.field("options").array().map { option in
+                        try D.LocalField.Option(id: option.s("id"), label: option.s("label"))
+                    }
+                } ?? []
+                if Set(options.map(\.id)).count != options.count { add(.duplicateID, field.path("options")) }
+                let value = try field.optionalString("value").map(D.LocalValue.string)
+                return try D.Form.Field(key: field.s("key"), label: field.s("label"), control: field.e("control"),
+                                         value: value, options: options)
             }
             if Set(fields.map(\.key)).count != fields.count { add(.duplicateID, props.path("fields")) }
             if fields.contains(where: { $0.control == .scheduleDateTime }) { require("schedule-date-fields") }

@@ -946,7 +946,12 @@
    "swift": [
     "Inventory"
    ],
-   "journeys": []
+   "journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "layout_journeys": [
+    "ScanItemJourneyTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Inventory/InventoryScreen.swift",
@@ -982,7 +987,12 @@
     "Inventory",
     "ScanItem"
    ],
-   "journeys": []
+   "journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "layout_journeys": [
+    "ScanItemJourneyTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Location",
@@ -1332,7 +1342,12 @@
     "Inventory",
     "ScanItem"
    ],
-   "journeys": []
+   "journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "layout_journeys": [
+    "ScanItemJourneyTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassCore/Lights",
@@ -1721,7 +1736,12 @@
     "Inventory",
     "ScanItem"
    ],
-   "journeys": []
+   "journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "layout_journeys": [
+    "ScanItemJourneyTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/",
@@ -1965,6 +1985,12 @@
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Inventory/",
    "hosted": [
     "UKHostedSharedScanTests"
+   ],
+   "journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "layout_journeys": [
+    "ScanItemJourneyTests"
    ]
   },
   {
@@ -2908,6 +2934,66 @@
    "prefix": "apple/Tests/HassCoreTests/ServerUILogicEvaluation",
    "swift": [
     "ServerUILogicEvaluationTests"
+   ],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIScan",
+   "swift": [
+    "Inventory",
+    "ScanItem"
+   ],
+   "journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "layout_journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "hosted": [
+    "UKHostedSharedScanTests",
+    "ServerUIBootstrapHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView",
+   "swift": [
+    "Inventory",
+    "ScanItem"
+   ],
+   "journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "layout_journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "hosted": [
+    "UKHostedSharedScanTests",
+    "ServerUIShellRendererTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecordProviders",
+   "swift": [
+    "Inventory",
+    "ScanItem"
+   ],
+   "journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "layout_journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "hosted": [
+    "UKHostedSharedScanTests",
+    "ServerUIBootstrapHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Tests/HassCoreTests/InventoryTestSupport.swift",
+   "swift": [
+    "Inventory",
+    "ScanItem",
+    "EverShelfClientTests"
    ],
    "journeys": []
   }

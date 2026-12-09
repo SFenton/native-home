@@ -474,6 +474,8 @@
 .ui-settings .content { padding-top: 4px; display: flex; flex-direction: column; gap: 8px; }
 .ui-inline-alert { display: flex; gap: 8px; align-items: baseline; padding: 12px; border-radius: var(--radius-chip); background: rgba(255, 149, 0, .14); color: var(--ink, #fff); font-size: var(--fs-sub); }
 .ui-inline-alert .ui-sym { color: #FF9500; }
+.ui-inline-alert.info { background: none; padding: 0; }
+.ui-inline-alert.info .ui-sym { color: var(--ink-action, #0A84FF); }
 .ui-inline-alert.error { background: none; padding: 0; color: var(--ink-error, #FF6961); }
 .ui-inline-alert.error .ui-sym { color: var(--ink-error, #FF6961); }   /* HassTokens.Ink.error on the label and its icon */
 .ui-opt { display: flex; align-items: center; gap: 12px; padding: 12px; min-height: 44px; border-radius: var(--radius-chip); background: var(--g-module-thin); color: #fff; border: 0; font: inherit; text-align: left; width: 100%; cursor: pointer; }

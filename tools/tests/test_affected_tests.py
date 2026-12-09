@@ -200,22 +200,22 @@ class VacationRulesTests(unittest.TestCase):
 
 
 class InventoryRulesTests(unittest.TestCase):
-    """Inventory (contracts/test-map.json): the compiled pages and their journeys are gone, so its files select Swift suites only."""
+    """Inventory scan files select the Swift, hosted and layout journeys for all three families."""
     SRC = "apple/Sources/HassUI/UIKitPort/Features/Inventory/"
 
-    def test_inventory_files_select_the_swift_suites_and_no_journey(self):
+    def test_inventory_files_select_the_scan_suites_and_journey(self):
         for name in ("UKInventoryRow.swift", "UKFormRows.swift", "UKScanItemSheet.swift", "UKSomethingNew.swift"):
             result = pick(self.SRC + name)
             self.assertEqual(result["swift"], ["Inventory", "ScanItem"], name)
-            self.assertEqual((result["journeys"], result["unknown"]), ([], []), name)
+            self.assertEqual((result["journeys"], result["unknown"]), (["ScanItemJourneyTests"], []), name)
 
     def test_scan_files_also_select_the_scan_host_suites(self):
         self.assertIn("ScanItem", pick(self.SRC + "UKScanItemSheet.swift")["swift"])
         self.assertEqual(pick(self.SRC + "UKScanItemSheet.swift")["hosted"], ["UKHostedSharedScanTests"])
 
-    def test_inventory_is_not_layout_sensitive_and_runs_no_device(self):
+    def test_inventory_scan_is_layout_sensitive_on_all_devices(self):
         result = pick(self.SRC + "UKInventoryRow.swift")
-        self.assertEqual((result["families"], result["layout_sensitive"]), ([], False))
+        self.assertEqual((result["families"], result["layout_sensitive"]), (["iphone", "duo", "ipad"], True))
 
 
 class DiffTests(unittest.TestCase):

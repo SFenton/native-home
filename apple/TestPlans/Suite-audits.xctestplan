@@ -54,6 +54,7 @@
         "RoomDevicesGrillJourneyTests/testGrillPassesAudit()",
         "RoomDevicesGrillJourneyTests/testGrillPassesAuditInIPadLandscape()",
         "RoomTabLiveJourneyTests/testTheLandedRoomPassesTheAccessibilityAudit()",
+        "ScanItemJourneyTests/testScanSheetAccessibilityAudit()",
         "SettingsJourneyTests/testHaSettingsPassesAccessibilityAudit()",
         "SettingsJourneyTests/testSettingsTabPassesAccessibilityAudit()",
         "SettingsJourneyTests/testSignOutConfirmationPassesAudit()",

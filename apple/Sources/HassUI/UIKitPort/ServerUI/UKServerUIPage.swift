@@ -162,6 +162,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     /// Re-measures the body and the column bar after a layout pass.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        if formView?.hostsScanCamera == true { formView?.applyScanCameraGeometry() }
         if nodesRest, view.window != nil { wakeNodes() }
         if keyboardBodyLimit != nil { formView?.requestInitialFocus() }
         nodes.values.compactMap { $0.view as? UKServerUIPinnedActions }.forEach { $0.layoutChanged() }
@@ -247,8 +248,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             _ = self.bedroomDrafts.values.contains(where: \.blocksExit)
             self.renderer?.updateSettingsExitGuard()
         }
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLayoutDirection.self]) { (page: UKServerUIPage, _) in
-            page.render()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitLayoutDirection.self]) {
+            (page: UKServerUIPage, _) in page.render()
         }
     }
 

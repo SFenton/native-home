@@ -29,11 +29,14 @@ struct UKFormRow {
     var kind: UKFormRowKind
     /// The accessibility identifier of the row's control (the switch, the slider, the field) or of the row.
     var identifier: String?
+    /// Whether this row needs its hand-built inner view measured before UIKit can self-size the enclosing cell.
+    var measuresInnerView: Bool
 
-    init(id: String, identifier: String? = nil, _ kind: UKFormRowKind) {
+    init(id: String, identifier: String? = nil, _ kind: UKFormRowKind, measuresInnerView: Bool = false) {
         self.id = id
         self.identifier = identifier
         self.kind = kind
+        self.measuresInnerView = measuresInnerView
     }
 }
 
@@ -122,7 +125,7 @@ class UKFormViewController: UKPageViewController, UICollectionViewDelegate, UKSh
         collectionView.keyboardDismissMode = .interactive
         install(scrollView: collectionView)
 
-        let cell = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
+        let cell = UICollectionView.CellRegistration<UKFormListCell, String> { [weak self] cell, _, id in
             guard let row = self?.row(id) else { return }
             Self.configure(cell, row: row)
         }
@@ -181,6 +184,21 @@ class UKFormViewController: UKPageViewController, UICollectionViewDelegate, UKSh
     func setSections(_ newSections: [UKFormSection], animated: Bool = true, cause: ListUpdateCause? = nil) {
         sections = newSections
         if isViewLoaded { applySnapshot(cause: cause ?? (animated ? .live : .reset)) }
+    }
+
+    /// Re-measures the list once a retained custom row is visible and has changed height.
+    func remeasureForVisibleRow(containing view: UIView) {
+        guard collectionView.visibleCells.contains(where: { view.isDescendant(of: $0) }) else { return }
+        var indexPaths = [IndexPath]()
+        for section in 0..<collectionView.numberOfSections {
+            for item in 0..<collectionView.numberOfItems(inSection: section) {
+                indexPaths.append(IndexPath(item: item, section: section))
+            }
+        }
+        let invalidation = UICollectionViewLayoutInvalidationContext()
+        invalidation.invalidateItems(at: indexPaths)
+        collectionView.collectionViewLayout.invalidateLayout(with: invalidation)
+        collectionView.setNeedsLayout()
     }
 
     /// A person is removing the rows `ids`; the sections that hold them leave with the system animation and are announced as
@@ -242,12 +260,15 @@ class UKFormViewController: UKPageViewController, UICollectionViewDelegate, UKSh
     // MARK: Cells
 
     private static func configure(_ cell: UICollectionViewListCell, row: UKFormRow) {
+        (cell as? UKFormListCell)?.measuredInnerView = nil
         cell.backgroundConfiguration = nil
         cell.contentConfiguration = nil
         cell.accessories = []
         cell.accessibilityElements = nil
         cell.isAccessibilityElement = false
         cell.accessibilityIdentifier = nil
+        cell.accessibilityLabel = nil
+        cell.accessibilityValue = nil
         cell.accessibilityTraits = []
         switch row.kind {
         case let .toggle(title, isOn, onChange):
@@ -314,10 +335,28 @@ class UKFormViewController: UKPageViewController, UICollectionViewDelegate, UKSh
             content.accessibilityIdentifier = row.identifier
         case let .custom(build):
             // A grouped `Form` row is 52 pt at least (the toggles and pickers beside it are).
-            cell.contentConfiguration = UKCellContent(view: build(), insets: .zero, minHeight: 52)
+            let content = build()
+            cell.contentConfiguration = UKCellContent(
+                view: content, insets: .zero, minHeight: 52, measuresInnerView: row.measuresInnerView
+            )
+            if row.measuresInnerView { (cell as? UKFormListCell)?.measuredInnerView = content }
         case let .clear(build):
+            let content = build()
             cell.backgroundConfiguration = .clear()
-            cell.contentConfiguration = UKCellContent(view: build(), insets: .zero, minHeight: 0, ignoresMargins: true)
+            cell.contentConfiguration = UKCellContent(
+                view: content, insets: .zero, minHeight: 0, ignoresMargins: true,
+                measuresInnerView: row.measuresInnerView
+            )
+            if row.measuresInnerView { (cell as? UKFormListCell)?.measuredInnerView = content }
+            if row.measuresInnerView, content.isAccessibilityElement {
+                cell.isAccessibilityElement = true
+            }
+            if row.measuresInnerView {
+                cell.accessibilityIdentifier = content.accessibilityIdentifier
+                cell.accessibilityLabel = content.accessibilityLabel
+                cell.accessibilityValue = content.accessibilityValue
+                cell.accessibilityTraits = content.accessibilityTraits
+            }
         }
     }
 
@@ -340,6 +379,45 @@ class UKFormViewController: UKPageViewController, UICollectionViewDelegate, UKSh
     }
 }
 
+/// A form list cell that measures custom content at the width the list layout proposes.
+final class UKFormListCell: UICollectionViewListCell {
+    fileprivate var measuredInnerView: UIView?
+    private var measuredInnerHeight: CGFloat?
+
+    override func prepareForReuse() {
+        measuredInnerView = nil
+        measuredInnerHeight = nil
+        super.prepareForReuse()
+    }
+
+    func setMeasuredInnerHeight(_ height: CGFloat) {
+        measuredInnerHeight = height
+        setNeedsLayout()
+    }
+
+    override func preferredLayoutAttributesFitting(
+        _ layoutAttributes: UICollectionViewLayoutAttributes
+    ) -> UICollectionViewLayoutAttributes {
+        let configured = (contentConfiguration as? UKCellContent)
+        guard configured?.measuresInnerView == true || measuredInnerView != nil else {
+            return super.preferredLayoutAttributesFitting(layoutAttributes)
+        }
+        let attributes = ukFitted(layoutAttributes)
+        let view = measuredInnerView ?? configured?.view
+        guard let view else { return attributes }
+        let fitted = view.systemLayoutSizeFitting(
+            CGSize(width: max(1, layoutAttributes.size.width), height: 0),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
+        let height = measuredInnerHeight ?? fitted
+        if height.isFinite, height > 0, height < 20_000 {
+            attributes.size.height = ceil(max(HassTokens.minTarget, height))
+        }
+        return attributes
+    }
+}
+
 /// A cell content configuration that hosts a UIKit view with insets (the list cell's own margins apply at the sides).
 struct UKCellContent: UIContentConfiguration {
     var view: UIView
@@ -347,6 +425,8 @@ struct UKCellContent: UIContentConfiguration {
     var minHeight: CGFloat
     /// The view runs edge to edge, past the cell's layout margins.
     var ignoresMargins = false
+    /// The row's hand-built view needs an explicit inner measurement before the collection view can self-size it.
+    var measuresInnerView = false
 
     func makeContentView() -> UIView & UIContentView { UKCellContentView(self) }
     func updated(for state: UIConfigurationState) -> UKCellContent { self }
@@ -354,6 +434,10 @@ struct UKCellContent: UIContentConfiguration {
 
 final class UKCellContentView: UIView, UIContentView {
     var configuration: UIContentConfiguration { didSet { apply() } }
+
+    var measuresInnerView: Bool {
+        (configuration as? UKCellContent)?.measuresInnerView == true
+    }
 
     init(_ configuration: UKCellContent) {
         self.configuration = configuration
@@ -367,13 +451,32 @@ final class UKCellContentView: UIView, UIContentView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// A hosted view whose height nothing pins (a hand-built row) reports an unbounded height, which UIKit refuses: measure the view with a
-    /// compressed height instead, and never return less than the row's minimum.
+    override var intrinsicContentSize: CGSize {
+        guard let content = configuration as? UKCellContent,
+              content.measuresInnerView, bounds.width > 0 else { return super.intrinsicContentSize }
+        let width = bounds.width
+        let inner = content.view.systemLayoutSizeFitting(
+            CGSize(width: width, height: 0),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        let height = inner.height.isFinite && inner.height < 20_000
+            ? inner.height + content.insets.top + content.insets.bottom
+            : 0
+        return CGSize(width: UIView.noIntrinsicMetric, height: max(HassTokens.minTarget, height))
+    }
+
+    /// A measuring row uses its hand-built inner view's compressed height; other rows keep UIKit's normal fitted height.
     override func systemLayoutSizeFitting(_ targetSize: CGSize, withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
                                           verticalFittingPriority: UILayoutPriority) -> CGSize {
         var size = super.systemLayoutSizeFitting(targetSize, withHorizontalFittingPriority: horizontalFittingPriority, verticalFittingPriority: verticalFittingPriority)
         guard let content = configuration as? UKCellContent else { return size }
-        if !size.height.isFinite || size.height > 20_000 {
+        if content.measuresInnerView {
+            let inner = content.view.systemLayoutSizeFitting(CGSize(width: targetSize.width, height: 0), withHorizontalFittingPriority: .required,
+                                                             verticalFittingPriority: .fittingSizeLevel)
+            let measured = inner.height.isFinite && inner.height < 20_000 ? inner.height + content.insets.top + content.insets.bottom : 0
+            size.height = max(measured, content.minHeight, HassTokens.minTarget)
+        } else if !size.height.isFinite || size.height > 20_000 {
             let inner = content.view.systemLayoutSizeFitting(CGSize(width: targetSize.width, height: 0), withHorizontalFittingPriority: .required,
                                                              verticalFittingPriority: .fittingSizeLevel)
             let measured = inner.height.isFinite && inner.height < 20_000 ? inner.height + content.insets.top + content.insets.bottom : 0
@@ -385,6 +488,11 @@ final class UKCellContentView: UIView, UIContentView {
 
     private func apply() {
         guard let content = configuration as? UKCellContent else { return }
+        if content.measuresInnerView {
+            setContentCompressionResistancePriority(.required, for: .vertical)
+        } else if contentCompressionResistancePriority(for: .vertical) == .required {
+            setContentCompressionResistancePriority(.defaultHigh, for: .vertical)
+        }
         subviews.forEach { $0.removeFromSuperview() }
         content.view.translatesAutoresizingMaskIntoConstraints = false
         addSubview(content.view)

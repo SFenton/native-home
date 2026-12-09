@@ -1313,6 +1313,23 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             return
         }
         let leaving = exitForms(action, from: page)
+        if let question = leaving.compactMap(\.busyExitConfirmation).first {
+            UKAlerts.alert(.init(title: question.title, message: question.message,
+                                 confirm: .init(title: "Stop", role: .destructive)), from: exitPresenter(for: page)) {
+                [weak self, weak page] in
+                guard let self, let page else { submission?(.rejected); return }
+                do {
+                    try self.perform(action, from: page, source: source, symbol: symbol, control: control,
+                                     controlValues: controlValues, site: site, confirmed: confirmed,
+                                     deferredConfirmation: deferredConfirmation, submission: submission)
+                } catch let error as UKServerUIRendererError {
+                    self.onError(error); submission?(.rejected)
+                } catch {
+                    self.onError(self.blocked()); submission?(.rejected)
+                }
+            }
+            return
+        }
         if leaving.contains(where: \.needsDiscard) {
             guard !leaving.contains(where: \.blocksExit) else {
                 onError(blocked())

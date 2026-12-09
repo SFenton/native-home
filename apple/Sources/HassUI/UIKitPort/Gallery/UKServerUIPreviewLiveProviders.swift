@@ -307,7 +307,7 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         let registry = try UKServerUIRecordProviders(definition: definition, authenticatedUserID: identity,
             service: services, recipes: EverShelfRecipeService(caller: services), todos: TodoStore(service: services),
             store: live.connection.store, accessToken: { [services] in try await services.accessToken() },
-            isCurrentSession: { true }, retaining: recordProviders)
+            isCurrentSession: { true }, serviceCatalog: live.connection, retaining: recordProviders)
         recordProviders = registry
         return registry.records
     }

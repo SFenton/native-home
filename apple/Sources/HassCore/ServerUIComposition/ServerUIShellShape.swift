@@ -116,7 +116,9 @@ extension ServerUICompositionShape {
                                  ])),
                                  "fields": array(object(["key": id, "label": label,
                                     "control": .choice(["text", "multiline", "number", "toggle", "choice",
-                                                        "date", "time", "weekdays", "attachment", "options", "percent", "segmented", "scan-camera", "schedule-date-time"])]), 32, minimum: 1)]),
+                                                        "date", "time", "weekdays", "attachment", "options", "percent", "segmented", "scan-camera", "schedule-date-time"]),
+                                    "value": .optional(id),
+                                    "options": .optional(array(object(["id": id, "label": label]), 64, minimum: 1))]), 32, minimum: 1)]),
                 "success": .optional(action)
             ]),
             "recipe-part": node("recipe-part", [

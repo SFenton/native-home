@@ -156,6 +156,25 @@ final class UKHostedImageTests: DemoHouseTestCase {
 final class UKHostedFormTests: DemoHouseTestCase {
     private final class Probe: UKFormViewController {}
 
+    func testOrdinaryClearRowKeepsItsNaturalSubtitleHeight() {
+        let subtitle = UILabel()
+        subtitle.font = .ukFont(.subheadline)
+        subtitle.text = "Schedule summary"
+        let content = UKCellContent(
+            view: subtitle, insets: .zero, minHeight: 0, ignoresMargins: true
+        )
+        let row = UKCellContentView(content)
+        row.bounds.size.width = 320
+        row.setNeedsLayout()
+        row.layoutIfNeeded()
+        let fitting = row.systemLayoutSizeFitting(
+            CGSize(width: 320, height: 0),
+            withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
+        )
+        XCTAssertLessThan(fitting.height, HassTokens.minTarget,
+                          "non-camera clear rows keep subtitle-only forms at their natural height")
+    }
+
     func testEveryRowKindDrawsAndReportsWhatThePersonDoes() {
         var toggled: [Bool] = []
         var slid: [Float] = []

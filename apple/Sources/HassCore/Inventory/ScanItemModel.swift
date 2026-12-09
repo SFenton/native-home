@@ -83,6 +83,8 @@ public final class ScanItemModel {
     public let fallbackLocation: StorageLocation
     /// Whether the fallback is the page's own location (changes the hint's wording).
     public let fallbackIsPageDefault: Bool
+    /// The locations this authored scan form permits.
+    public let locationOptions: [StorageLocation]
 
     @ObservationIgnored public var calendar: InventoryCalendar
     @ObservationIgnored public var makeIdempotencyKey: () -> String = { "scan-\(UUID().uuidString.lowercased())" }
@@ -114,10 +116,16 @@ public final class ScanItemModel {
     // MARK: - Init
 
     /// Creates the flow for a page.
-    public init(space: InventorySpace, client: EverShelfClient, calendar: InventoryCalendar = .current) {
-        fallbackLocation = space.defaultScanLocation
-        fallbackIsPageDefault = space.hasOwnScanLocation
-        location = space.defaultScanLocation
+    public init(space: InventorySpace, client: EverShelfClient, calendar: InventoryCalendar = .current,
+                locationOptions: [StorageLocation]? = nil, defaultLocation: StorageLocation? = nil) {
+        let offered = locationOptions.flatMap { $0.isEmpty ? nil : $0 } ?? StorageLocation.allCases
+        let nativeDefault = space.defaultScanLocation
+        let fallback = defaultLocation.flatMap { offered.contains($0) ? $0 : nil }
+            ?? (offered.contains(nativeDefault) ? nativeDefault : offered.first ?? nativeDefault)
+        fallbackLocation = fallback
+        fallbackIsPageDefault = space.location == fallback
+        self.locationOptions = offered
+        location = fallback
         self.client = client
         self.calendar = calendar
     }
@@ -207,6 +215,23 @@ public final class ScanItemModel {
             lastScannedBarcode = nil
             lookupStatus = .idle
         }
+    }
+
+    /// Cancels a response that is still in flight while preserving the draft for another attempt.
+    public func cancelInFlight() {
+        serviceGeneration += 1
+        prepareGeneration += 1
+        locationGeneration += 1
+        isProcessing = false
+        prepareTask?.cancel()
+        prepareTask = nil
+        prepareTaskIdentity = ""
+        locationTask?.cancel()
+        locationTask = nil
+        if lookupStatus == .resolving { lookupStatus = .idle }
+        if expiryStatus == .reading { expiryStatus = .idle }
+        if addStatus == .adding { addStatus = .idle; step = .review }
+        cameraStatus = .idle
     }
 
     /// Clears the scan and starts the barcode camera again.
@@ -642,10 +667,10 @@ public final class ScanItemModel {
         switch step {
         case .barcode:
             barcodeCameraHidden ? "Review or enter the product name before continuing."
-                : "Use the product barcode to look up item details. Center the barcode inside the camera window and hold steady."
+                : "Use the product barcode to look up item details.\n\nCenter the barcode inside the camera window and hold steady."
         case .expiry:
             if !expiryCameraHidden {
-                "Take a clear photo of the printed expiration date. Center it inside the camera window and keep the label flat."
+                "Take a clear photo of the printed expiration date.\n\nCenter it inside the camera window and keep the label flat."
             } else if hasSuccessfulExpiryRead {
                 "Review or adjust the expiration date before continuing."
             } else {
@@ -657,31 +682,38 @@ public final class ScanItemModel {
     }
 
     /// A lookup or read result worth showing under the camera or field, if any.
-    public var statusMessage: String? {
+    public var status: ServerUIFormStatus? {
         switch step {
         case .barcode:
             switch lookupStatus {
-            case .notFound: detectedBarcode.map { "No barcode match found for \($0)." }
-            case let .failed(message): message
-            default: nil
+            case .found where !name.isEmpty:
+                return .init(message: "Found \(name).", severity: .info, identifier: "scan.status")
+            case .notFound:
+                guard let detectedBarcode else { return nil }
+                return .init(message: "No barcode match found for \(detectedBarcode).", severity: .warning, identifier: "scan.status")
+            case let .failed(message):
+                return .init(message: message, severity: .error, identifier: "scan.status")
+            default: return nil
             }
         case .expiry:
             switch expiryStatus {
-            case .notFound: "No expiration date found in that image."
-            case let .failed(message): message
-            default: nil
+            case let .found(date):
+                return .init(message: "Expiration date read: \(date).", severity: .info, identifier: "scan.status")
+            case .notFound:
+                return .init(message: "No expiration date found in that image.", severity: .warning, identifier: "scan.status")
+            case let .failed(message):
+                return .init(message: message, severity: .error, identifier: "scan.status")
+            default: return nil
             }
-        default: nil
+        case .review, .adding: return nil
         }
     }
 
-    /// Whether ``statusMessage`` is an error (vs. a no-match notice).
-    public var statusIsError: Bool {
-        switch (step, lookupStatus, expiryStatus) {
-        case (.barcode, .failed, _), (.expiry, _, .failed): true
-        default: false
-        }
-    }
+    /// A lookup or read result worth saying under the camera or field.
+    public var statusMessage: String? { status?.message }
+
+    /// Whether ``statusMessage`` is an error.
+    public var statusIsError: Bool { status?.severity == .error }
 
     /// Forward button title on the barcode page.
     public var barcodeForwardTitle: String {

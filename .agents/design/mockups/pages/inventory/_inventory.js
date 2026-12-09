@@ -94,8 +94,8 @@
     '.inv-pane .bd{padding:20px 16px 24px;overflow:hidden}',
     /* scan */
     '.inv-scan{display:flex;flex-direction:column;gap:20px}',
-    '.inv-scan .lead{margin:0;padding:0 16px;font-size:var(--fs-sub);color:var(--ink-sheet-2)}',
-    '.inv-cam{position:relative;aspect-ratio:4/5;max-width:400px;width:100%;margin:0 auto;border-radius:var(--radius-module);overflow:hidden;background:#000;color:#fff;display:flex;align-items:center;justify-content:center}',
+    '.inv-scan .lead{margin:0;padding:0 16px;font-size:var(--fs-sub);color:var(--ink-sheet-2);white-space:pre-line}',
+    '.inv-cam{position:relative;aspect-ratio:4/5;max-width:400px;min-height:180px;max-height:42vh;width:100%;margin:0 auto;border-radius:var(--radius-module);overflow:hidden;background:#000;color:#fff;display:flex;align-items:center;justify-content:center}',
     '.inv-cam.live::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 70% at 50% 40%,#3a3d33,#15170f 70%,#080906)}',
     '.inv-cam .reticle{position:absolute;left:12%;right:12%;top:38%;height:24%;border:2px solid rgba(255,255,255,.55);border-radius:12px}',
     '.inv-cam .reticle::after{content:"";position:absolute;left:8%;right:8%;top:50%;height:1.5px;background:rgba(255,80,60,.8)}',
@@ -467,33 +467,37 @@
       var inner;
       if (cam === 'starting') inner = h('div.msg', K_.ArcSpinner({ size: 'page' }), 'Starting camera…');
       else if (cam === 'unavailable') inner = h('div.msg', h('span', { html: I('exclamationmark.circle') }), 'Camera unavailable. Enter the details manually.');
-      else if (cam === 'denied') inner = h('div.msg', h('span', { html: I('exclamationmark.circle') }), 'Camera access is off. Allow it in Settings, or enter the details manually.');
+      else if (cam === 'denied') inner = h('div.msg', h('span', { html: I('exclamationmark.circle') }), 'Camera access is off. Allow it in Settings, or enter the details manually.', h('button', { type: 'button', style: { minHeight: '44px' } }, 'Open Settings'));
       else if (cam === 'simulated') inner = h('div.sim', h('span', { html: I(symbol) }), h('button', { type: 'button' }, symbol === 'camera' ? 'Simulate Photo' : 'Simulate Scan'));
       else inner = symbol === 'barcode.viewfinder' ? h('div.reticle') : null;
-      var cardEl = h('div.inv-cam' + (cam === 'live' ? '.live' : ''), { role: 'img', 'aria-label': label }, inner, cam === 'live' && activity ? h('div.inv-pill', { role: 'status', 'aria-label': activity }, K_.ArcSpinner({ size: 'compact', label: activity }), activity) : null);
+      var landscape = ctx.w > ctx.h;
+      var heightCap = Math.max(180, ctx.h * (ctx.w / ctx.h > .625 ? .38 : .42));
+      var cardEl = h('div.inv-cam' + (cam === 'live' ? '.live' : ''), { role: 'img', 'aria-label': label, style: { aspectRatio: landscape ? '16 / 9' : '4 / 5', maxHeight: heightCap + 'px' } }, inner, cam === 'live' && activity ? h('div.inv-pill', { role: 'status', 'aria-label': activity }, K_.ArcSpinner({ size: 'compact', label: activity }), activity) : null);
       return [cardEl, h('button.inv-manual', { type: 'button' }, h('span', { html: I('keyboard') }), manual)];
     }
     function productHeader(name, code) { return h('div.ui-form', { style: { padding: '8px 16px', background: 'transparent' } }, h('div.inv-product', { role: 'group', 'aria-label': (name || 'New Item') + (code ? ', Barcode ' + code : '') }, h('div.tile', { html: I(code ? 'barcode' : 'square.and.pencil') }), h('div', h('div.nm', name || 'New Item'), code ? h('div.bc', 'Barcode ' + code) : null))); }
     var BC = '0123456789012';
     switch (step) {
       case 'barcode-camera':
-        sub = 'Scan Barcode · Step 1 of 3'; lead = 'Use the product barcode to look up item details. Center the barcode inside the camera window and hold steady.';
+        sub = 'Scan Barcode · Step 1 of 3'; lead = 'Use the product barcode to look up item details.\n\nCenter the barcode inside the camera window and hold steady.';
         body = camera('barcode.viewfinder', 'Live item scan camera feed', 'Manually Enter Name', 'Looking for a Barcode'); footer = [{ t: 'Skip Barcode' }]; break;
       case 'barcode-processing': sub = 'Scan Barcode · Step 1 of 3'; lead = ''; body = [h('div.ui-form', h('div.inv-proc', { role: 'status' }, K_.ArcSpinner({ size: 'compact' }), 'Processing…'))]; break;
       case 'barcode-found': case 'barcode-notfound': case 'barcode-failed': {
         sub = 'Enter Product Name · Step 1 of 3'; lead = 'Review or enter the product name before continuing.';
         var found = step === 'barcode-found';
+        if (found) body.push(K_.InlineAlert({ message: 'Found Greek Yogurt.', severity: 'info', symbol: 'info.circle.fill' }));
         if (step === 'barcode-notfound') body.push(K_.InlineAlert({ message: 'No barcode match found for ' + BC + '.', severity: 'warning' }));
         if (step === 'barcode-failed') body.push(K_.InlineAlert({ message: 'Unable to resolve barcode.', severity: 'error' }));
         body.push(sect('What item are you adding?', h('div.ui-form', nameRow(found ? 'Greek Yogurt' : ''), fieldBtn('Scan Barcode Again', 'inv-link'))));
         footer = [{ t: 'Next', primary: found || step === 'barcode-notfound', disabled: !found }]; break; }
       case 'expiry-camera':
-        sub = 'Expiration Date · Step 2 of 3'; lead = 'Take a clear photo of the printed expiration date. Center it inside the camera window and keep the label flat.'; toolbar.leading = 'back'; toolbar.backLabel = 'Back to Barcode Scan';
+        sub = 'Expiration Date · Step 2 of 3'; lead = 'Take a clear photo of the printed expiration date.\n\nCenter it inside the camera window and keep the label flat.'; toolbar.leading = 'back'; toolbar.backLabel = 'Back to Barcode Scan';
         body = camera('camera', 'Live expiration date camera feed', 'Manually Enter Expiration Date', null); footer = [{ t: 'Read Expiration Date', primary: true }, { t: 'Skip Expiration' }]; break;
       case 'expiry-manual': case 'expiry-read': case 'expiry-notfound': case 'expiry-failed': {
         sub = 'Expiration Date · Step 2 of 3'; toolbar.leading = 'back'; toolbar.backLabel = 'Back to Barcode Scan';
         var read = step === 'expiry-read', date = read ? 365 : (o.date == null ? null : o.date);
         lead = read ? 'Review or adjust the expiration date before continuing.' : 'Enter the expiration date manually, or read it from the camera.';
+        if (read) body.push(K_.InlineAlert({ message: 'Expiration date read: 2030-01-15.', severity: 'info', symbol: 'info.circle.fill' }));
         if (step === 'expiry-notfound') body.push(K_.InlineAlert({ message: 'No expiration date found in that image.', severity: 'warning' }));
         if (step === 'expiry-failed') body.push(K_.InlineAlert({ message: 'AI-based expiration date parsing is unavailable. Please enter the expiration date manually or try again later.', severity: 'error' }));
         body.push(sect('When does it expire?', h('div.ui-form', expiryRows(date, read))));
@@ -505,22 +509,26 @@
         toolbar.trailing = 'confirm'; toolbar.confirm = { title: 'Add to ' + loc, enabled: true };
         var qerr = step === 'review-qty-error';
         body.push(sect(null, productHeader('Greek Yogurt', BC)));
-        var detail = [nameRow('Greek Yogurt'), h('div.ui-field.stack', h('span.lb', 'How Many'), h('span.va.ctl', h('span.val', { role: 'textbox', 'aria-label': 'Quantity', style: qerr ? { color: 'var(--ink-error)' } : null }, qerr ? '0' : '1'),
-          h('span.inv-step', h('button', { type: 'button', 'aria-label': 'Decrease', disabled: '', html: I('minus') }), h('button', { type: 'button', 'aria-label': 'Increase', html: I('plus') })))), ].concat(expiryRows(o.date == null ? 7 : o.date, false), [h('div.ui-field', h('span.lb', 'Prepared Food'), K_.Toggle({ on: false, label: 'Prepared Food' }))]);
-        body.push(sect('What item are you adding?', h('div.ui-form', detail), h('div', qerr ? h('p.ui-formfoot', { style: { color: 'var(--ink-error)' } }, 'Quantity must be at least 1.') : null, h('p.ui-formfoot', 'Prepared Food marks an item that does not need classification.'))));
+        var item = [nameRow('Greek Yogurt'), h('div.ui-field.stack', h('span.lb', 'How Many'), h('span.va.ctl', h('span.val', { role: 'textbox', 'aria-label': 'Quantity', style: qerr ? { color: 'var(--ink-error)' } : null }, qerr ? '0' : '1'),
+          h('span.inv-step', h('button', { type: 'button', 'aria-label': 'Decrease', disabled: '', html: I('minus') }), h('button', { type: 'button', 'aria-label': 'Increase', html: I('plus') }))))];
+        body.push(sect('What item are you adding?', h('div.ui-form', item), qerr ? h('p.ui-formfoot', { style: { color: 'var(--ink-error)' } }, 'Quantity must be at least 1.') : null));
         body.push(sect('Where should it be stored?', optRows(LOCS, loc), o.hint || 'Suggested for this product by Pantryhub.'));
+        body.push(sect('When does it expire?', h('div.ui-form', expiryRows(o.date == null ? 7 : o.date, false))));
+        body.push(sect(null, h('div.ui-form', h('div.ui-field', h('span.lb', 'Prepared Food'), K_.Toggle({ on: false, label: 'Prepared Food' }))), 'Prepared Food marks an item that does not need classification.'));
         if (step === 'review-add-error') body.push(K_.InlineAlert({ message: 'Unable to add this item to ' + loc + '.', severity: 'error' }));
         break; }
-      case 'adding': sub = 'Adding Item'; lead = ''; toolbar = { leading: 'none', trailing: 'none' };
+      case 'adding': case 'adding-stop': sub = 'Adding Item'; lead = ''; toolbar = { leading: 'cancel', trailing: 'none' };
         body = [h('div.ui-form', h('div.inv-result', { role: 'status' }, K_.ArcSpinner({ size: 'compact' }), 'Adding to ' + loc + '…'))]; break;
-      case 'added': sub = 'Item Added'; lead = ''; toolbar = { leading: 'none', trailing: 'close' };
+      case 'added': sub = 'Item Added'; lead = ''; toolbar = { leading: 'none', trailing: K_.SheetCloseItem() };
         body = [h('div.ui-form', h('div.inv-result', { role: 'status' }, h('span.okc', { html: I('checkmark.circle.fill') }), 'Added to ' + loc))]; break;
     }
     function fbtn(b) { return b.primary ? K_.PrimaryButton({ title: b.t, disabled: b.disabled }) : h('button.inv-gray', { type: 'button', disabled: b.disabled ? '' : null }, b.t); }
     var footNodes = footer.map(fbtn);
     var content = h('div.inv-scan', lead ? h('p.lead', lead) : null, body, ax && footNodes.length ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } }, footNodes) : null);
+    var duoRail = ctx.device.family === 'duo' && ctx.device.verticalBar;
     var opts = { title: 'Add Item', subtitle: sub, detent: 'large', size: 'form', content: content, leading: toolbar.leading === 'back' ? K_.BackButton({ label: toolbar.backLabel }) : (toolbar.leading === 'none' ? 'none' : 'cancel'),
-      trailing: toolbar.trailing, confirm: toolbar.confirm, grabber: step !== 'adding' };
+      trailing: toolbar.trailing, confirm: toolbar.confirm, grabber: duoRail && step !== 'adding' && step !== 'adding-stop' };
+    if (step === 'adding-stop') opts.alert = K_.Alert({ title: 'Stop Waiting?', message: 'The item may still be added to ' + loc + '.', buttons: [{ title: 'Cancel', role: 'cancel' }, { title: 'Stop', role: 'destructive' }] });
     Inv._foot = !ax && footNodes.length ? h('div.inv-foot', footNodes) : null;
     return opts;
   };
@@ -529,7 +537,22 @@
     var opts = Inv.scanSheet(ctx, o); var foot = Inv._foot; Inv._foot = null;
     opts.presenter = presenter === undefined ? Inv.page(ctx, { space: (o && o.space) || 'all-food', noFab: true }) : presenter;
     var host = Mock.sheet(ctx, opts);
-    if (foot) { var modal = host.querySelector('.ui-modal'); if (modal) modal.appendChild(foot); }
+    var modal = host.querySelector('.ui-modal'), panel = host.querySelector('.ui-sheet');
+    if (foot && modal) modal.appendChild(foot);
+    if (ctx.device.family === 'duo' && ctx.device.verticalBar && panel && modal) {
+      var railWidth = ctx.device.rail;
+      panel.style.width = 'calc(100% - ' + railWidth + 'px)';
+      panel.style.height = '100%';
+      panel.style.marginRight = railWidth + 'px';
+      var header = modal.querySelector('.ui-mhead');
+      var rail = h('div.ui-scan-rail', { style: { position: 'absolute', top: 0, right: 0, bottom: 0, width: railWidth + 'px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', paddingTop: '18px', background: 'var(--sheet-ground)' } });
+      if (header) {
+        var controls = [header.children[0], header.children[2]];
+        controls.forEach(function (control) { if (control && (control.tagName === 'BUTTON' || (control.querySelector && control.querySelector('button')))) rail.appendChild(control); });
+      }
+      host.style.justifyContent = 'flex-start';
+      host.appendChild(rail);
+    }
     return host;
   };
 
