@@ -20,4 +20,4 @@
 | [Tab navigation (tab bar, re-tap, badge)](tab-navigation/tab-navigation.html) | `tab-navigation` | shipped | iphone, duo, ipad |  |
 | [Zoom transition (designed, not wired)](zoom-transition/zoom-transition.html) | `zoom-transition` | designed-not-wired | iphone, duo, ipad |  |
 
-Open any file in a browser (`python3 -m http.server --directory .agents/design/mockups`). How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).
+Open the local catalog with `npm run storybook` at `http://127.0.0.1:6006`. How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).

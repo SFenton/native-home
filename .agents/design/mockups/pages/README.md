@@ -120,4 +120,4 @@
 |---|---|---|---|---|
 | [Apple Watch app (stub)](watch/watch-app/watch-app.html) | `watch-app` | placeholder | watch |  |
 
-Open any file in a browser (`python3 -m http.server --directory .agents/design/mockups`). How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).
+Open the local catalog with `npm run storybook` at `http://127.0.0.1:6006`. How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).

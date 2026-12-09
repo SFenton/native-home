@@ -8,7 +8,7 @@
   ".agents/design/action-navigation-tiles.md": {
    "forbidden": 22,
    "long_lines": 11,
-   "over_words": 610
+   "over_words": 608
   },
   ".agents/design/apple/duo.md": {
    "forbidden": 25,
@@ -57,10 +57,10 @@
   },
   ".agents/design/mockups/README.md": {
    "forbidden": 5,
-   "long_lines": 6
+   "long_lines": 5
   },
   ".agents/design/mockups/components/README.md": {
-   "over_words": 439
+   "over_words": 438
   },
   ".agents/design/mockups/components/bedroom/bed-side-tile/README.md": {
    "forbidden": 2
@@ -411,7 +411,7 @@
    "links": 1
   },
   ".agents/design/mockups/modals/README.md": {
-   "over_words": 189
+   "over_words": 188
   },
   ".agents/design/mockups/modals/bedroom/bed-alarm-day-page/README.md": {
    "forbidden": 1

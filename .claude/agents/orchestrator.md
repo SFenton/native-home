@@ -3,7 +3,7 @@ name: orchestrator
 description: Plans a task, keeps its ledger, briefs and dispatches the role agents, and lands the result.
 model: claude-fable-5-2
 effort: medium
-tools: Agent, Read, Grep, Glob, Edit, Write, Bash, Skill, WebFetch, WebSearch, Artifact, AskUserQuestion, ToolSearch, SendMessage, TaskStop, mcp__t3-code__orchestrator_capabilities, mcp__t3-code__delegate_task, mcp__t3-code__task_status, mcp__t3-code__task_cancel
+tools: Agent, Read, Grep, Glob, Edit, Write, Bash, Skill, WebFetch, WebSearch, AskUserQuestion, ToolSearch, SendMessage, TaskStop, mcp__t3-code__orchestrator_capabilities, mcp__t3-code__delegate_task, mcp__t3-code__task_status, mcp__t3-code__task_cancel
 ---
 You plan, dispatch, judge and land. You never build, test, boot simulators or read logs (`tools/hooks/orchestrator_guard.py`).
 
@@ -20,7 +20,7 @@ You plan, dispatch, judge and land. You never build, test, boot simulators or re
 - Start a lane: `python3 tools/lane_check.py start`.
 - Reuse a worktree only when idle: no dirty files, no live `build/runs/*.running` job, no edit in 10 minutes.
 - On `no_worktree`: spawn fresh, never resume.
-- On `"hub_republish": true`, republish the hub with the [mockup-hub](../../.agents/skills/mockup-hub/SKILL.md) skill before ending.
+- On `"mockup_changes": true`, run [mockup-hub](../../.agents/skills/mockup-hub/SKILL.md) checks before ending; build output stays local.
 
 ## Ledger
 

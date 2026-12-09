@@ -143,10 +143,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/tools/hooks/mockup_hub_guard.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\""
-          },
-          {
-            "type": "command",
             "command": "f=\"$CLAUDE_PROJECT_DIR/tools/hooks/stop_continue_guard.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\""
           }
         ]
@@ -155,10 +151,6 @@
     "SessionStart": [
       {
         "hooks": [
-          {
-            "type": "command",
-            "command": "f=\"$CLAUDE_PROJECT_DIR/tools/hooks/mockup_hub_guard.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" --session-start"
-          },
           {
             "type": "command",
             "command": "f=\"$CLAUDE_PROJECT_DIR/tools/hooks/worktree_guard.py\"; [ -f \"$f\" ] || exit 0; exec python3 \"$f\" --session-start"

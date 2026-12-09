@@ -1,6 +1,6 @@
 {
   "id": "learning.home",
-  "version": 35,
+  "version": 36,
   "type": "choice",
   "mode": "shadow",
   "description": "Which document should record a durable learning? Criteria are generated from the AGENTS.md and .agents docs (`python3 tools/jev_ask.py sync`).",
@@ -165,7 +165,7 @@
     ".agents/skills/design-decision/SKILL.md": "Design decision: how agents decide a design question the owner has not settled, and where the decision is recorded. (read when: a choice changes navigation, presentation or a shared pattern. Rules: [propose-first](../../workflow/propose-first.md).)",
     ".agents/skills/fix-reported-issue/SKILL.md": "Fix a reported issue: the order of work for one request from the request repo, whoever works it. (read when: starting any reported bug or feature, before editing code.)",
     ".agents/skills/land-pr/SKILL.md": "Land a pull request: the steps from a finished branch to a merged pull request. (read when: work is ready to land, or you are the Reviewer recording a verdict. Rules: [pr-lifecycle](../../workflow/pr-lifecycle.md#landing).)",
-    ".agents/skills/mockup-hub/SKILL.md": "Mockup hub: how the mockup atlas, proposals and kit gallery are published as one multi-page Artifact. (read when: you add, change or propose a mockup, or the owner asks where to view one.)",
+    ".agents/skills/mockup-hub/SKILL.md": "Mockup hub: how the mockup atlas, proposals and kit gallery are browsed in one local Storybook catalog. (read when: you add, change or propose a mockup, or the owner asks where to view one.)",
     ".agents/skills/port-page/SKILL.md": "Port a page: procedure for bringing a web page to the UIKit app. (read when: starting a page port. Rules: [uikit-port](../../platforms/apple/uikit-port.md), [feature lane](../../platforms/apple/uikit-port-feature-lane.md).)",
     ".agents/skills/pose-matrix/SKILL.md": "Pose matrix: how the Verifier checks a visible change in every pose and records the evidence pack. (read when: a change touches layout, sizing, a sheet, a split or navigation chrome. Reference: [devices](../../testing/apple/devices.md).)",
     ".agents/skills/research-note/SKILL.md": "Research note: the output format and source rules for the Researcher. (read when: the question is whether a system API exists, what other apps do, or whether a release changed something we use. Rules: [change-loop](../../workflow/change-loop.md#rung-0).)",

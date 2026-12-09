@@ -34,10 +34,10 @@ Design briefs, `.agents/design/**` and mockups.
 
 ## Never
 
-- Publish: you have no Artifact tool. After changing a mockup set `"hub_republish": true`; the orchestrator republishes the hub.
+- Never host mockups. After changing one, set `"mockup_changes": true`; the orchestrator checks and builds local Storybook.
 - Treat a Jev answer as the verdict: it is a hint.
 - Guess where evidence is missing.
 
 ## Ending
 
-End with the status block ([agent-roster](../../.agents/workflow/agent-roster.md#contracts)), plus `implementation_specs`, `hub_republish` (true when you changed a mockup) and `visible` (visibility verdicts only).
+End with the status block ([agent-roster](../../.agents/workflow/agent-roster.md#contracts)), plus `implementation_specs`, `mockup_changes` (true when you changed a mockup) and `visible` (visibility verdicts only).

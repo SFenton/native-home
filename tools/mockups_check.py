@@ -107,9 +107,8 @@ def check_status(entry):
 def base_ref():
     """The ref a PR lands into.
 
-    `origin/$GITHUB_BASE_REF` when CI sets it and the ref exists. Otherwise the lane's base as
-    `tools/hooks/mockup_hub_guard.lane_base` resolves it: `branch.<name>.sh-base`, then the remote default
-    (`refs/remotes/origin/HEAD`), then `origin/main` (logic copied, the hook is untouched).
+    `origin/$GITHUB_BASE_REF` when CI sets it and the ref exists. Otherwise the lane's base is
+    `branch.<name>.sh-base`, then the remote default (`refs/remotes/origin/HEAD`), then `origin/main`.
     """
     name = os.environ.get("GITHUB_BASE_REF", "").strip()
     if name and vcs("rev-parse", "--verify", "-q", f"origin/{name}")[0] == 0:

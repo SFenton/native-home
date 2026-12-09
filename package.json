@@ -1,0 +1,20 @@
+{
+  "name": "native-home-mockups",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.20.0",
+  "scripts": {
+    "mockups:check": "python3 tools/mockups_check.py && python3 tools/mockups_index.py --check && python3 tools/storybook_catalog.py --check",
+    "mockups:hub": "python3 tools/mockups_hub.py",
+    "mockups:stories": "python3 tools/storybook_catalog.py --write",
+    "mockups:prepare": "npm run mockups:stories && npm run mockups:hub",
+    "storybook": "STORYBOOK_DISABLE_TELEMETRY=1 npm run mockups:prepare && STORYBOOK_DISABLE_TELEMETRY=1 storybook dev --ci --host 127.0.0.1 --port 6006 --exact-port --no-version-updates",
+    "build-storybook": "STORYBOOK_DISABLE_TELEMETRY=1 npm run mockups:prepare && STORYBOOK_DISABLE_TELEMETRY=1 storybook build --output-dir build/storybook --quiet"
+  },
+  "devDependencies": {
+    "@storybook/html-vite": "11.0.3",
+    "storybook": "11.0.3",
+    "vite": "8.4.2"
+  }
+}

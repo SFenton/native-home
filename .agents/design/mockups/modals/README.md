@@ -163,4 +163,4 @@
 | [Vacuum area editor (pushed)](vacuums/vacuum-area-editor/vacuum-area-editor.html) | `vacuum-area-editor` | shipped | iphone, duo, ipad | from `vacuum-sheet` |
 | [Vacuum sheet (Controls, Rooms, Auto-Clean, Dock, Info)](vacuums/vacuum-sheet/vacuum-sheet.html) | `vacuum-sheet` | shipped | iphone, duo, ipad | from `vacuums`, `room-page`; opens `vacuum-area-editor`, `vacuum-outcome-report`, `vacuum-switch-dialog` |
 
-Open any file in a browser (`python3 -m http.server --directory .agents/design/mockups`). How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).
+Open the local catalog with `npm run storybook` at `http://127.0.0.1:6006`. How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).
