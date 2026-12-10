@@ -281,6 +281,69 @@ struct ServerUIFormFlowEngineTests {
         engine.close()
     }
 
+    @Test func doublePressingSameInputOperationJoinsDuringFingerprint() async throws {
+        var fingerprintWaiter: CheckedContinuation<String, Never>?
+        var callWaiter: CheckedContinuation<JSONValue, any Error>?
+        let host = ServerUIFormFlowManualHost()
+        host.callHandler = { _ in
+            try await withCheckedThrowingContinuation { callWaiter = $0 }
+        }
+        let op = ServerUIFormFlow.Operation(
+            id: "op0", kind: .response, service: "fixture.op0", target: nil, data: [],
+            timeoutSeconds: 10, mode: .blocking, busyText: nil, when: nil,
+            reuse: true, idempotencyKey: nil, failWhen: nil,
+            failureText: .literal(.string("Failed")), blocksSubmit: false,
+            assign: [], then: [], status: [], exitWhileBusy: nil
+        )
+        let steps = [
+            ServerUIFormFlow.Step(
+                id: "one", title: "One", instructions: [],
+                groups: [.init(id: "g1", title: nil, footer: nil, visibleWhen: nil, fields: [])],
+                primary: .init(label: .literal(.string("Next")), actions: [.run(operation: "op0"), .next], enabledWhen: nil),
+                secondary: nil, onEnter: []
+            ),
+            ServerUIFormFlow.Step(
+                id: "two", title: "Two", instructions: [],
+                groups: [.init(id: "g2", title: nil, footer: nil, visibleWhen: nil, fields: [])],
+                primary: .init(label: .literal(.string("Next")), actions: [.next], enabledWhen: nil),
+                secondary: nil, onEnter: []
+            ),
+            ServerUIFormFlow.Step(
+                id: "three", title: "Three", instructions: [],
+                groups: [.init(id: "g3", title: nil, footer: nil, visibleWhen: nil, fields: [])],
+                primary: .init(label: .literal(.string("Done")), actions: [.submit], enabledWhen: nil),
+                secondary: nil, onEnter: []
+            ),
+        ]
+        let engine = ServerUIFormFlowEngine(
+            flow: flow(operations: [op], primaryActions: [], steps: steps),
+            reader: ServerUIFormFlowEmptyReading(), host: host,
+            fingerprintInput: { _, _ in
+                await withCheckedContinuation { fingerprintWaiter = $0 }
+            },
+            countBytes: { await ServerUIFormFlowData.byteCount($0) }
+        )
+
+        let first = Task { @MainActor in await engine.press("primary") }
+        #expect(await eventually { fingerprintWaiter != nil })
+        let second = Task { @MainActor in await engine.press("primary") }
+        await flush()
+
+        #expect(engine.snapshot().step == "one")
+        #expect(engine.states["op0"] == .running)
+        fingerprintWaiter?.resume(returning: "fp-1")
+        #expect(await eventually { callWaiter != nil })
+        #expect(engine.snapshot().step == "one")
+        #expect(host.requests.count == 1)
+
+        callWaiter?.resume(returning: .object([:]))
+        await first.value
+        await second.value
+        #expect(host.requests.count == 1)
+        #expect(engine.states["op0"] == .succeeded)
+        engine.close()
+    }
+
     @Test func payloadCapsRejectLargeRequestsAndResponses() async throws {
         let large = String(repeating: "x", count: ServerUIFormFlowData.maximumRequestBytes)
         let host = ServerUIFormFlowManualHost()

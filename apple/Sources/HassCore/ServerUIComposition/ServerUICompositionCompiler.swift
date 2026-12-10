@@ -69,6 +69,7 @@ struct ServerUICompositionCompiler {
     var providerRefs: [ServerUIFlowProviderRef] = []
     /// Form-flow refresh targets, checked once every collection and pipeline is known.
     var formFlowRefreshRefs: [(id: String, pointer: String, isSource: Bool)] = []
+    /// Tolerates evaluation-corpus subjects that Studio's runner never validates.
     var formFlowEvaluationOnly = false
     private var nodeCount = 0
     private var localFields: [D.LocalField] = []

@@ -196,17 +196,36 @@ public final class ServerUIFormFlowEngine {
         let task: Task<Void, Never>
     }
 
+    @MainActor
     private final class OperationJob {
         let id: String
         let generation: Int
-        let work: () async -> Void
-        let continuation: CheckedContinuation<Void, Never>
-        init(id: String, generation: Int, work: @escaping () async -> Void,
-             continuation: CheckedContinuation<Void, Never>) {
+        var work: (() async -> Void)?
+        private var completed = false
+        private var continuation: CheckedContinuation<Void, Never>?
+
+        init(id: String, generation: Int) {
             self.id = id
             self.generation = generation
-            self.work = work
-            self.continuation = continuation
+        }
+
+        func wait() async {
+            guard !completed else { return }
+            await withCheckedContinuation { continuation in
+                if completed {
+                    continuation.resume()
+                } else {
+                    self.continuation = continuation
+                }
+            }
+        }
+
+        func complete() {
+            guard !completed else { return }
+            completed = true
+            let continuation = self.continuation
+            self.continuation = nil
+            continuation?.resume()
         }
     }
 
@@ -428,6 +447,7 @@ public final class ServerUIFormFlowEngine {
             failureMessages[operation.id] = nil
         }
         closed = true
+        pump()
     }
 
     /// Applies the exit policy, closing only when confirmed or no prompt is required.
@@ -526,6 +546,7 @@ public final class ServerUIFormFlowEngine {
         states[id] = .idle
         inFlight[id] = nil
         failureMessages[id] = nil
+        pump()
     }
 
     private func abandon(_ id: String) {
@@ -643,6 +664,7 @@ public final class ServerUIFormFlowEngine {
             states[id] = .skipped
             inFlight[id] = nil
             failureMessages[id] = nil
+            pump()
             return
         }
         if clearStatus {
@@ -655,11 +677,9 @@ public final class ServerUIFormFlowEngine {
         do {
             evaluated = try ServerUIFormFlowData.operationInput(for: operation, reading: reading(input: input))
         } catch {
-            abandon(id)
             let generation = (generations[id] ?? 0) + 1
             generations[id] = generation
             states[id] = .running
-            inFlight[id] = nil
             fail(operation, generation: generation, cause: error)
             return
         }
@@ -670,10 +690,7 @@ public final class ServerUIFormFlowEngine {
             return
         }
         if reusesInput, let lastSuccess = lastSuccess[id], inputsMatch(evaluated, lastSuccess) {
-            abandon(id)
-            generations[id, default: 0] += 1
             states[id] = .succeeded
-            inFlight[id] = nil
             return
         }
 
@@ -681,30 +698,40 @@ public final class ServerUIFormFlowEngine {
         let generation = (generations[id] ?? 0) + 1
         generations[id] = generation
         states[id] = .running
-        inFlight[id] = nil
-        let fingerprint = await fingerprintInput(evaluated.target, evaluated.data)
-        guard !closed, generation == generations[id], states[id] == .running else { return }
-
-        let prepared = ServerUIFormFlowOperationInput(
-            target: evaluated.target, data: evaluated.data, fingerprint: fingerprint
-        )
-        let callInput = withIdempotency(operation: operation, target: evaluated.target,
-                                        data: evaluated.data, fingerprint: fingerprint)
+        let job = OperationJob(id: id, generation: generation)
+        queuedJobs.append(job)
+        pump()
         let task: Task<Void, Never> = Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self else { job.complete(); return }
+            let fingerprint = await self.fingerprintInput(evaluated.target, evaluated.data)
+            guard !self.closed, generation == self.generations[id], self.states[id] == .running else {
+                self.drop(job)
+                return
+            }
+            let prepared = ServerUIFormFlowOperationInput(
+                target: evaluated.target, data: evaluated.data, fingerprint: fingerprint
+            )
+            let callInput = self.withIdempotency(operation: operation, target: evaluated.target,
+                                                 data: evaluated.data, fingerprint: fingerprint)
             let requestBytes = await self.countBytes(callInput.data)
-            guard !self.closed, generation == self.generations[id], self.states[id] == .running else { return }
+            guard !self.closed, generation == self.generations[id], self.states[id] == .running else {
+                self.drop(job)
+                return
+            }
             guard requestBytes <= ServerUIFormFlowData.maximumRequestBytes else {
+                self.drop(job)
                 self.fail(operation, generation: generation,
                           cause: ServerUIFormFlowData.EvaluationError.requestPayloadTooLarge)
                 return
             }
-            await self.enqueue(id: id, generation: generation) { [weak self] in
+            job.work = { [weak self] in
                 await self?.run(operation, id: id, generation: generation, callInput: callInput,
                                 input: prepared, captureInput: input)
             }
+            self.pump()
+            await job.wait()
         }
-        inFlight[id] = InFlight(input: prepared, generation: generation, task: task)
+        inFlight[id] = InFlight(input: evaluated, generation: generation, task: task)
         if waitForCompletion {
             await task.value
             if inFlight[id]?.generation == generation { inFlight[id] = nil }
@@ -832,31 +859,32 @@ public final class ServerUIFormFlowEngine {
         }
     }
 
-    private func enqueue(id: String, generation: Int, work: @escaping () async -> Void) async {
-        await withCheckedContinuation { continuation in
-            queuedJobs.append(OperationJob(id: id, generation: generation, work: work, continuation: continuation))
-            pump()
-        }
+    private func drop(_ job: OperationJob) {
+        queuedJobs.removeAll { $0 === job }
+        job.complete()
+        pump()
     }
 
     private func pump() {
-        while activeJobs.count < 4, !queuedJobs.isEmpty {
-            let job = queuedJobs.removeFirst()
-            if job.generation != generations[job.id] || states[job.id] != .running {
-                job.continuation.resume()
+        while activeJobs.count < 4, let head = queuedJobs.first {
+            if closed || head.generation != generations[head.id] || states[head.id] != .running {
+                queuedJobs.removeFirst()
+                head.complete()
                 continue
             }
-            activeJobs.append(job)
+            guard let work = head.work else { break }
+            queuedJobs.removeFirst()
+            activeJobs.append(head)
             Task { @MainActor [weak self] in
-                await job.work()
-                self?.finish(job)
+                await work()
+                self?.finish(head)
             }
         }
     }
 
     private func finish(_ job: OperationJob) {
         activeJobs.removeAll { $0 === job }
-        job.continuation.resume()
+        job.complete()
         pump()
     }
 
