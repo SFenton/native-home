@@ -64,8 +64,14 @@ enum UKWrapWidth {
 /// A plain container (a holder for a centred column, a padded cell) that keeps its wrapping labels at its own width less `reserved`.
 /// Use it where a view has no subclass of its own to call ``UKWrapWidth`` from `layoutSubviews`. Its width must come from its parent.
 final class UKWrapHost: UIView {
-    var labels: [UILabel] = [] { didSet { setNeedsLayout() } }
-    var reserved: CGFloat = 0 { didSet { setNeedsLayout() } }
+    var labels: [UILabel] = [] { didSet { invalidateIntrinsicContentSize(); setNeedsLayout() } }
+    var reserved: CGFloat = 0 { didSet { invalidateIntrinsicContentSize(); setNeedsLayout() } }
+    var minimumHeight: CGFloat = 0 { didSet { invalidateIntrinsicContentSize(); setNeedsLayout() } }
+
+    override var intrinsicContentSize: CGSize {
+        guard minimumHeight > 0 else { return super.intrinsicContentSize }
+        return CGSize(width: UIView.noIntrinsicMetric, height: minimumHeight)
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

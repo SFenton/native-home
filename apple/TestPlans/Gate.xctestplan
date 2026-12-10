@@ -52,6 +52,7 @@
         "RoomChromeLiveJourneyTests",
         "RoomDevicesCaptureJourneyTests",
         "RoomTabLiveJourneyTests",
+        "ScanItemJourneyTests/testScanFlowScreenshots()",
         "ServerUIProdSmokeJourneyTests",
         "SettingsJourneyTests",
         "SpotlightJourneyTests",

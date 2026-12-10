@@ -1,5 +1,6 @@
 #if os(iOS)
 import HassCore
+import os
 
 // MARK: - Authenticated record registrations
 
@@ -18,6 +19,10 @@ final class UKServerUIRecordProviders {
 
     /// Everything a registry is built from besides the session: when it changes the registry is replaced.
     struct Definition: Equatable {
+        struct ScanForm: Equatable, Sendable {
+            let options: [String]
+            let value: String?
+        }
         /// The household's people, a fact of house configuration.
         let people: [HouseConfig.Person]
         /// The document's record pages by source id, in document order.
@@ -26,6 +31,8 @@ final class UKServerUIRecordProviders {
         let absent: Set<String>
         /// The `add` and `edit` forms of an absent collection, with the fields the document asks of them.
         let absentForms: [String: [String: ServerUICompositionDocument.Form.Control]]
+        /// Authored provider-owned scan choices, including unsupported keys that are logged and ignored by the session.
+        let scanForms: [String: ScanForm]
 
         init(people: [HouseConfig.Person], document: ServerUICompositionDocument) {
             self.people = people
@@ -47,7 +54,12 @@ final class UKServerUIRecordProviders {
                 }
             }
             visit((document.surfaces).flatMap(\.components))
+            var scanForms: [String: ScanForm] = [:]
             for form in formNodes {
+                if let location = form.fields.first(where: { $0.key == "location" }) {
+                    let value = location.value.flatMap { if case .string(let text) = $0 { text } else { nil } }
+                    scanForms[form.providerId] = .init(options: location.options.map(\.id), value: value)
+                }
                 for suffix in ["-add", "-edit"] where form.providerId.hasSuffix(suffix) {
                     if absent.contains(String(form.providerId.dropLast(suffix.count))) {
                         forms[form.providerId] = Dictionary(form.fields.map { ($0.key, $0.control) }, uniquingKeysWith: { first, _ in first })
@@ -56,10 +68,12 @@ final class UKServerUIRecordProviders {
             }
             self.absent = absent
             absentForms = forms
+            self.scanForms = scanForms
         }
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.people == rhs.people && lhs.absent == rhs.absent && lhs.absentForms == rhs.absentForms
+                && lhs.scanForms == rhs.scanForms
                 && lhs.collections.map(\.id) == rhs.collections.map(\.id) && lhs.collections.map(\.page) == rhs.collections.map(\.page)
         }
     }
@@ -68,6 +82,8 @@ final class UKServerUIRecordProviders {
          service: any TodoServicing, recipes: any RecipeServing, todos: TodoStore,
          store: EntityStore, accessToken: @escaping @MainActor () async throws -> String,
          isCurrentSession: @escaping @Sendable @MainActor () -> Bool,
+         inventoryTimeouts: EverShelfClient.Timeouts = .standard,
+         serviceCatalog: (any HassServiceCatalog)? = nil,
          retaining previous: UKServerUIRecordProviders? = nil) throws {
         self.definition = definition
         let scope = try ServerUISummaryScope(authenticatedUserID: authenticatedUserID, people: definition.people)
@@ -81,7 +97,7 @@ final class UKServerUIRecordProviders {
             assignees.append(.init(userId: nil, assignee: homeImprovement.value, name: homeImprovement.label))
         }
         let people = try ServerUITodoPeople(people: assignees, anyone: "Anyone", viewer: "You", unknownPrefix: "User")
-        let inventory = previous?.inventory ?? InventoryModels(client: EverShelfClient(caller: service))
+        let inventory = previous?.inventory ?? InventoryModels(client: EverShelfClient(caller: service, timeouts: inventoryTimeouts))
         let food = previous?.food ?? RecipeBrowsingSource(models: FoodModels(service: recipes))
         self.inventory = inventory
         self.food = food
@@ -109,14 +125,35 @@ final class UKServerUIRecordProviders {
             records.forms[id + "-edit"] = source.editorFactory
             records.forms[id + "-sort"] = source.preferencesFactory(sort: true)
             records.forms[id + "-filter"] = source.preferencesFactory(sort: false)
+            let authored = definition.scanForms[id + "-scan"]
+            let authoredLocations = authored?.options.compactMap(StorageLocation.init(rawValue:))
+            let unknownLocations = authored.map { $0.options.filter { StorageLocation(rawValue: $0) == nil } } ?? []
+            let authoredDefault = authored?.value.flatMap(StorageLocation.init(rawValue:))
+            if !unknownLocations.isEmpty {
+                Logger(subsystem: "com.sfenton.home", category: "inventory-scan")
+                    .notice("Ignoring unsupported authored scan locations: \(unknownLocations.joined(separator: ", "))")
+            }
+            if let value = authored?.value, authoredDefault == nil {
+                Logger(subsystem: "com.sfenton.home", category: "inventory-scan")
+                    .notice("Ignoring unsupported authored scan default: \(value)")
+            }
+            let offered = authoredLocations?.isEmpty == false ? authoredLocations : nil
+            let initial = offered.flatMap { offered in
+                authoredDefault.flatMap { offered.contains($0) ? $0 : nil }
+            }
             records.forms[id + "-scan"] = UKServerUIScanForm.factory(sourceID: id,
-                makeModel: { ScanItemModel(space: space, client: inventory.everShelf) }) {
-                // A successful add is not retried when this refresh fails.
+                makeModel: { ScanItemModel(space: space, client: inventory.everShelf,
+                    locationOptions: offered, defaultLocation: initial) },
+                available: {
+                    guard let serviceCatalog else { return }
+                    let names = try await serviceCatalog.serviceNames()
+                    guard names.contains(where: { $0.hasPrefix("evershelf.") }) else {
+                        throw ServerUIRecordFailure.unavailable("EverShelf isn't set up in Home Assistant.")
+                    }
+                }) {
+                // A successful add is not retried when this bounded refresh fails.
                 try await model.refresh()
-                for other in InventorySpace.allCases where other != space {
-                    let loaded = inventory.model(for: other)
-                    if loaded.phase == .content { try await loaded.refresh() }
-                }
+                try await inventory.refreshLoaded(excluding: space)
             }
         }
 

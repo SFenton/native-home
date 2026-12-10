@@ -72,4 +72,99 @@ struct ScanCameraControllerTests {
         #expect(controller.simulatedBarcode == (ProcessInfo.processInfo.environment["FENTON_GALLERY_BARCODE"] ?? "0123456789012"))
         #expect(controller.source == .simulated)
     }
+
+    @Test func barcodeThrottleDropsRepeatedCodesAndCoolsDownAfterRescan() {
+        var throttle = BarcodeThrottle(cooldown: .milliseconds(800))
+        let start = ContinuousClock.Instant.now
+        let first = throttle.accept("1", at: start)
+        let same = throttle.accept("1", at: start.advanced(by: .milliseconds(799)))
+        let different = throttle.accept("2", at: start.advanced(by: .milliseconds(799)))
+        throttle.resumeScanning(at: start.advanced(by: .seconds(1)))
+        let early = throttle.accept("3", at: start.advanced(by: .milliseconds(1_799)))
+        let ready = throttle.accept("3", at: start.advanced(by: .milliseconds(1_800)))
+        #expect(first && !same && different && !early && ready)
+    }
+
+    @Test func rescanCooldownDelaysTheNextServiceCallButAcceptsOneAfterTheWindow() async throws {
+        let server = EverShelfFixtureServer(rows: [])
+        let model = ScanItemModel(space: .fridge, client: EverShelfClient(caller: server), calendar: calendar)
+        let controller = ScanCameraController(source: .simulated, simulatedBarcode: "0123456789012")
+
+        await controller.simulate(on: model)
+        #expect(server.calls.count == 1)
+        model.scanBarcodeAgain()
+        controller.resumeScanning()
+        await controller.simulate(on: model)
+        #expect(server.calls.count == 1, "no second lookup starts inside the cooldown")
+        try await Task.sleep(for: .milliseconds(850))
+        await controller.simulate(on: model)
+        #expect(server.calls.count == 2, "the same barcode can be delivered after the cooldown")
+    }
+
+    @Test func stopDuringStartLeavesTheLiveBoxStopped() async {
+        let model = makeModel()
+        let start = SuspendedCameraStart()
+        let events = BoxEvents()
+        let live = ScanCameraController.LiveHarness(
+            start: { _ in events.values.append("start"); await start.wait() },
+            stop: { events.values.append("stop") },
+            capturePhoto: { Data() },
+            setOnBarcode: { _ in },
+            resumeScanning: {}
+        )
+        let controller = ScanCameraController(source: .live, live: live)
+        let syncing = Task { await controller.sync(with: model) }
+        while !start.started { await Task.yield() }
+        controller.stop()
+        start.resume()
+        await syncing.value
+        #expect(events.values == ["start", "stop", "stop"])
+        #expect(model.cameraStatus != .ready)
+    }
+
+    @Test func captureAfterAnUnfinishedCaptureStillWorks() async {
+        enum CaptureFailure: Error { case unfinished }
+        var captures = 0
+        let live = ScanCameraController.LiveHarness(
+            start: { _ in }, stop: {},
+            capturePhoto: {
+                captures += 1
+                if captures == 1 { throw CaptureFailure.unfinished }
+                return Data([0xFF, 0xD8, 0xFF, 0xD9])
+            },
+            setOnBarcode: { _ in }, resumeScanning: {}
+        )
+        let model = makeModel()
+        let controller = ScanCameraController(source: .live, live: live)
+        model.goToExpiryStep()
+        await controller.captureExpiry(for: model)
+        #expect(model.cameraStatus == .failed(ScanCameraController.unavailableMessage))
+        await controller.captureExpiry(for: model)
+        #expect(model.expiryStatus == .found("2030-01-15"))
+    }
+
+}
+
+
+@MainActor
+private final class SuspendedCameraStart {
+    private(set) var started = false
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    func wait() async {
+        started = true
+        await withCheckedContinuation { self.continuation = $0 }
+    }
+
+    func resume() {
+        let continuation = continuation
+        self.continuation = nil
+        continuation?.resume()
+    }
+}
+
+
+@MainActor
+private final class BoxEvents {
+    var values: [String] = []
 }

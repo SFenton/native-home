@@ -45,3 +45,17 @@ Also launched from Kitchen and Food hub FABs. Three steps with back buttons ("Ba
 - New: `InventoryRow` (title, subtitle, tone, cart/edit/delete with spinner-check) and `QuantityStepper` -> HassDesign, pattern doc `inventory-row.md`. `ExpiryDate` helpers (HassCore, local-calendar, port tests). `InventoryListModel` (load/search/group/sort/filter), `InventoryItemEditor`, `InventoryScreen(location:)` (Features/Food). `ScanItemSheet` with VisionKit `DataScannerViewController` (barcodes, symbologies above) and a still capture for `read_expiry_image` (keep server OCR; optionally pre-fill with Vision text recognition) (Features/Food; camera permission string in Info.plist). Gallery pages: InventoryRow states, QuantityStepper, FilterSheet.
 - Split view: single page on phones, Duo folded/unfolded portrait, iPad portrait. Unfolded landscape and iPad landscape: list primary, item editor in the secondary column (instead of a sheet); scan stays a sheet.
 - Open questions: replace `window.prompt` quantity prompts with native alerts with text fields (assumed yes)? Should the list live-refresh on `sensor.demo_sensor_15` changes (web only reloads on actions/search)? Is "Library" (`altro`) still a valid scan destination with no page of its own?
+
+
+## Configured vs native
+
+| K | Configuration owns | Native owns today |
+|---|---|---|
+| K1 | The publication can name inventory pages and a scan form. | Six `InventorySpace` providers are registered; `evershelf` service availability gates opening. |
+| K2 | The `location` field can author option ids and labels (`options`, negotiated by `sh.form-field-values@1`). | Unknown ids are rejected at the provider boundary; known EverShelf storage keys supply native titles. |
+| K3 | The `location` field's `value` may name the starting option (`sh.form-field-values@1`). | `InventorySpace.defaultScanLocation` is the fallback when no valid authored default exists. |
+| K4 | The publication eventually names form-flow services. | `EverShelfClient` owns the EverShelf domain and service names. |
+| K5 | Copy slots belong to a future maker flow. | The scan provider owns EverShelf-specific suggestion and failure copy. |
+| K6 | Future field options own presets, bounds, camera symbologies and image quality. | Quick expiry presets, quantity 999, barcode symbologies and 1600 px JPEG scaling are native constants. |
+| K7 | `HouseConfig` owns the grocery target. | The native client reads that configured target and calls `todo.add_item`. |
+| K8 | A future `sh.form-flow@1` owns steps and operation order. | `ScanItemModel` owns barcode → expiry → review → adding, prepare/suggest sequencing and idempotency. |

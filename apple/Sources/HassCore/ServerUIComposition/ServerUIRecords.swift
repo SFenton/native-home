@@ -58,6 +58,16 @@ extension ServerUICompositionDocument {
             public let key: String
             public let label: String
             public let control: Control
+            /// An authored initial value for a provider-owned draft when the control is a choice.
+            public let value: LocalValue?
+            /// Authored values a provider may use instead of its compiled defaults.
+            public let options: [LocalField.Option]
+
+            public init(key: String, label: String, control: Control, value: LocalValue? = nil,
+                        options: [LocalField.Option] = []) {
+                self.key = key; self.label = label; self.control = control
+                self.value = value; self.options = options
+            }
         }
         /// The authored control choices.
         public enum Control: String, Sendable {
@@ -158,6 +168,39 @@ public struct ServerUIFormGroup: Equatable, Sendable {
     }
 }
 
+/// How a busy multi-step provider permits exit without letting other native forms change behaviour.
+public enum ServerUIBusyExit: Equatable, Sendable {
+    /// Preserve the existing form rule: exit stays blocked until work ends.
+    case blocked
+    /// Cancel the in-flight response and leave without another prompt.
+    case cancel
+    /// Ask before discarding the wait, because the underlying mutation may still land.
+    case confirm(title: String, message: String)
+}
+
+/// Provider-owned copy above a form's fields.
+public struct ServerUIFormHeader: Equatable, Sendable {
+    public let subtitle: String?
+    public let instructions: String?
+
+    public init(subtitle: String?, instructions: String?) {
+        self.subtitle = subtitle; self.instructions = instructions
+    }
+}
+
+/// Provider-owned feedback shown after the header and announced to assistive technology.
+public struct ServerUIFormStatus: Equatable, Sendable {
+    public enum Severity: Equatable, Sendable { case info, warning, error }
+
+    public let message: String
+    public let severity: Severity
+    public let identifier: String
+
+    public init(message: String, severity: Severity, identifier: String) {
+        self.message = message; self.severity = severity; self.identifier = identifier
+    }
+}
+
 /// The generic host never needs an authenticated connection or a domain controller.
 @MainActor
 public protocol ServerUIFormSession: AnyObject {
@@ -165,6 +208,10 @@ public protocol ServerUIFormSession: AnyObject {
     var groups: [ServerUIFormGroup] { get }
     var hasChanges: Bool { get }
     var isBusy: Bool { get }
+    var exitWhileBusy: ServerUIBusyExit { get }
+    var header: ServerUIFormHeader? { get }
+    var status: ServerUIFormStatus? { get }
+    var saveLabelOverride: String? { get }
     var canSave: Bool { get }
     var error: String? { get }
     var canReset: Bool { get }
@@ -176,6 +223,10 @@ public protocol ServerUIFormSession: AnyObject {
 }
 
 extension ServerUIFormSession {
+    public var exitWhileBusy: ServerUIBusyExit { .blocked }
+    public var header: ServerUIFormHeader? { nil }
+    public var status: ServerUIFormStatus? { nil }
+    public var saveLabelOverride: String? { nil }
     public var canReset: Bool { hasChanges && !isBusy }
     public var resetLabel: String { "Reset Changes" }
 }
@@ -205,10 +256,16 @@ public struct ServerUIFormProgress: Equatable, Sendable {
     public let forwardEnabled: Bool
     public let hasPrevious: Bool
     public let canSubmit: Bool
+    /// A trailing action that completes the flow instead of submitting it again; the title is its accessibility label.
+    public let completionTitle: String?
+    /// The provider-owned accessibility identifier for the completion action.
+    public let completionIdentifier: String?
     /// Creates a server uiform progress.
-    public init(subtitle: String, forwardTitle: String?, forwardEnabled: Bool, hasPrevious: Bool, canSubmit: Bool) {
+    public init(subtitle: String, forwardTitle: String?, forwardEnabled: Bool, hasPrevious: Bool, canSubmit: Bool,
+                completionTitle: String? = nil, completionIdentifier: String? = nil) {
         self.subtitle = subtitle; self.forwardTitle = forwardTitle; self.forwardEnabled = forwardEnabled
-        self.hasPrevious = hasPrevious; self.canSubmit = canSubmit
+        self.hasPrevious = hasPrevious; self.canSubmit = canSubmit; self.completionTitle = completionTitle
+        self.completionIdentifier = completionIdentifier
     }
 }
 

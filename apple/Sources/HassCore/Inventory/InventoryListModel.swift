@@ -288,10 +288,20 @@ public final class InventoryModels {
         return model
     }
 
-    /// Refreshes every page that has loaded (after Scan Item adds stock).
-    public func refreshLoaded() async {
-        for model in models.values where model.phase == .content {
-            _ = try? await model.refresh()
+    /// Refreshes every loaded page concurrently after Scan Item adds stock.
+    public func refreshLoaded(excluding space: InventorySpace? = nil) async throws {
+        let loaded = models.filter { key, model in key != space && model.phase == .content }.map(\.value)
+        let tasks = loaded.map { model in Task { @MainActor in try await model.refresh() } }
+        var firstFailure: (any Error)?
+        for task in tasks {
+            do { _ = try await task.value }
+            catch { if firstFailure == nil { firstFailure = error } }
         }
+        if let firstFailure { throw firstFailure }
+    }
+
+    /// Refreshes loaded pages best-effort for callers that have no retry surface.
+    public func refreshLoaded() async {
+        try? await refreshLoaded(excluding: nil)
     }
 }

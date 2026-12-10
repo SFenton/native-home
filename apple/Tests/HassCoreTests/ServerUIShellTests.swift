@@ -222,6 +222,42 @@ import Testing
         #expect(nodes[1].ownActions == [.back])
     }
 
+    @Test func authoredFormChoiceCarriesOptionsAndDefault() throws {
+        let capability = "sh.form-field-values@1"
+        func compile(declared: Bool = true, extra: [String: JSONValue]) throws -> ServerUICompositionPublication {
+            try publication(capabilities: declared ? [capability] : []) { nodes in
+                var form = try object(nodes[1]), props = try object(form["props"])
+                var fields = try #require(props["fields"]?.array)
+                var field: [String: JSONValue] = [
+                    "key": .string("location"), "label": .string("Location"), "control": .string("options")
+                ]
+                field.merge(extra) { _, new in new }
+                fields.append(.object(field))
+                props["fields"] = .array(fields); form["props"] = .object(props); nodes[1] = .object(form)
+            }
+        }
+        let authored: [String: JSONValue] = [
+            "value": .string("frigo"),
+            "options": .array([
+                .object(["id": .string("frigo"), "label": .string("Fridge")]),
+                .object(["id": .string("freezer"), "label": .string("Freezer")]),
+            ]),
+        ]
+        // An older reader refuses either key unless the document declares the capability.
+        for key in ["value", "options"] {
+            #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) {
+                try compile(declared: false, extra: [key: try #require(authored[key])])
+            }
+        }
+        let plan = try compile(extra: authored)
+        guard case .form(let form) = plan.document.pages[2].surface.components[1],
+              let location = form.fields.first(where: { $0.key == "location" }) else {
+            Issue.record("Expected an authored location field"); return
+        }
+        #expect(location.value == .string("frigo"))
+        #expect(location.options.map(\.id) == ["frigo", "freezer"])
+    }
+
     @Test func collectionListAppearanceNegotiatesWithoutChangingTheDefaultContract() throws {
         let capability = "sh.collection-list-appearance@1"
         func compile(template: String = "todo", appearance: String? = "inset-grouped", declared: Bool = true)

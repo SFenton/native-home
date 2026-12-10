@@ -30,6 +30,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     private var leaveDepth: Bool?
     private var stepBackItem: UIBarButtonItem?
     private var doneItem: UIBarButtonItem?
+    private var announcedStatus: String?
     private var chromePending = false
     private var forwardBar: UKPagePinnedBar?
     private var factory: UKServerUIFormFactory?
@@ -46,8 +47,21 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     private let scanReadAgain = UKFormActionRow(title: "Read Expiration Date", ink: UKDesignInk.action, identifier: "scan.readAgain")
 
     var blocksPublication: Bool { blocksExit || session?.hasChanges == true }
-    var blocksExit: Bool { opening || commandPrompt || saving || session?.isBusy == true }
-    var needsDiscard: Bool { definition?.selectionOnly == false && session?.hasChanges == true }
+    var blocksExit: Bool {
+        guard !opening, !commandPrompt else { return true }
+        let allowsBusyExit = session?.isBusy == true && session?.exitWhileBusy != .blocked
+        return (saving || session?.isBusy == true) && !allowsBusyExit
+    }
+    /// An edited draft always asks before it is dropped (modal-sheet rule 15), also while a `.cancel` busy exit
+    /// would end in-flight work; only a `.confirm` busy exit asks its own question instead.
+    var needsDiscard: Bool {
+        guard definition?.selectionOnly == false, session?.hasChanges == true else { return false }
+        return busyExitConfirmation == nil
+    }
+    var busyExitConfirmation: (title: String, message: String)? {
+        guard session?.isBusy == true, case let .confirm(title, message)? = session?.exitWhileBusy else { return nil }
+        return (title, message)
+    }
 
     init() { super.init(frame: .zero) }
     @available(*, unavailable)
@@ -69,7 +83,12 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
             form = controller
             sizeObservation = controller.collectionView.observe(\.contentSize, options: [.new]) { [weak self] _, _ in
                 DispatchQueue.main.async { MainActor.assumeIsolated {
-                    self?.ukRemeasureContainers(includingSelf: true)
+                    guard let self, let collection = self.form?.collectionView else { return }
+                    let height = collection.contentSize.height
+                    guard height.isFinite else { return }
+                    let target = max(1, ceil(height))
+                    guard abs(self.bounds.height - target) > 0.5 / max(1, self.traitCollection.displayScale) else { return }
+                    self.ukRemeasureContainers(includingSelf: true)
                 } }
             }
         }
@@ -100,7 +119,18 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                     }
                     self.session = session
                     self.opening = false
-                    self.bag.observe { [weak self] in self?.render(tracked: true) }
+                    self.bag.observe(track: { [weak self] in
+                        guard let session = self?.session else { return }
+                        _ = session.groups
+                        _ = session.hasChanges
+                        _ = session.isBusy
+                        _ = session.canSave
+                        _ = session.error
+                        _ = session.header
+                        _ = session.status
+                        _ = session.saveLabelOverride
+                        if let stepped = session as? any ServerUISteppedFormSession { _ = stepped.progress }
+                    }, apply: { [weak self] in self?.render(tracked: true) })
                 } catch {
                     self?.opening = false
                     self?.failure = error.localizedDescription
@@ -111,9 +141,32 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         } else { render() }
     }
 
+    var hostsScanCamera: Bool { session is UKServerUIScanForm }
+
+    /// Applies camera geometry synchronously from the page's layout pass.
+    func applyScanCameraGeometry() {
+        guard hostsScanCamera, let form, let scroller = page?.pageScroll else { return }
+        let cameras = controls.values.compactMap { $0.view as? UKServerUIScanCamera }
+        guard !cameras.isEmpty else { return }
+        form.collectionView.selfSizingInvalidation = .enabledIncludingConstraints
+        forwardBar?.layoutChanged()
+        let footer = scanFooter.clearanceAnchor
+        var changed = false
+        for camera in cameras where camera.applyGeometry(in: scroller, before: footer) {
+            changed = true
+        }
+        if changed {
+            cameras.forEach { form.remeasureForVisibleRow(containing: $0) }
+            form.collectionView.collectionViewLayout.invalidateLayout()
+            form.collectionView.setNeedsLayout()
+            ukRemeasureContainers(includingSelf: true)
+            page?.view.setNeedsLayout()
+        }
+    }
+
     func applyChrome() {
         guard let page, let definition else { return }
-        let title = (session as? UKServerUIScanForm)?.needsRefresh == true ? "Retry Refresh" : definition.saveLabel
+        let title = session?.saveLabelOverride ?? definition.saveLabel
         if confirmTitle != title {
             confirmTitle = title
             confirm = UKSheetConfirmItem(title, isEnabled: false, busyTitle: "Saving",
@@ -175,32 +228,46 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                         forwardBar = bar
                         bar.install(in: page)
                     }
+                    forwardHost.isHidden = false
+                } else {
+                    removeForwardBar()
                 }
-                forwardHost.isHidden = traitCollection.ukIsAccessibilitySize
                 forwardBar?.layoutChanged()
             } else {
-                forwardHost.isHidden = true
-                forwardBar?.layoutChanged()
+                removeForwardBar()
             }
         } else if let subtitle = definition.presentation?.subtitle {
             page.setNavigationSubtitleOverride(subtitle, for: .form)
         } else {
             page.removeNavigationSubtitleOverride(for: .form)
         }
-        if let scan = session as? UKServerUIScanForm, scan.model.addStatus == .added, scan.error == nil, !scan.isBusy {
+        if let stepped = session as? any ServerUISteppedFormSession,
+           stepped.progress.completionTitle != nil, !stepped.isBusy {
             left = []
             if doneItem == nil {
-                doneItem = UKSheetItems.close(identifier: definition.node.id + ".done") { [weak page] in
+                doneItem = UKSheetItems.close(
+                    identifier: stepped.progress.completionIdentifier ?? definition.node.id + ".done") { [weak page] in
                     guard let page else { return }
                     page.renderer?.activate(definition.success ?? .dismiss(scope: .currentModal), from: page)
                 }
             }
+            doneItem?.accessibilityLabel = stepped.progress.completionTitle
             page.navigationItem.rightBarButtonItems = doneItem.map { [$0] } ?? []
         }
         let columns = page.parent as? UKColumnsViewController
         if columns != nil { left = [] }
         setLeft(left, on: page.navigationItem)
         columns?.pageStateChanged()
+    }
+
+    private func removeForwardBar() {
+        forwardHost.isHidden = true
+        guard let forwardBar else { return }
+        forwardBar.follow(nil)
+        forwardBar.removeMaterial()
+        forwardHost.removeFromSuperview()
+        if self.forwardBar != nil { page?.additionalSafeAreaInsets.bottom = 0 }
+        self.forwardBar = nil
     }
 
     /// Assigns the leading items only when the set changed, so UIKit keeps the same item instances between ticks.
@@ -253,8 +320,19 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         }
         if let session {
             if let inventory = session as? ServerUIInventoryForm { page?.title = inventory.model.title }
+            if let header = session.header, let section = UKScanItemViewController.headerSection(header) {
+                sections.append(section)
+            }
+            if let status = session.status {
+                sections.append(UKScanItemViewController.statusSection(status))
+                if announcedStatus != status.message {
+                    announcedStatus = status.message
+                    UIAccessibility.post(notification: .announcement, argument: status.message)
+                }
+            } else {
+                announcedStatus = nil
+            }
             if let scan = session as? UKServerUIScanForm {
-                if let header = UKScanItemViewController.headerSection(model: scan.model) { sections.append(header) }
                 scanReadAgain.show(title: scan.model.readExpiryTitle, isEnabled: !scan.isBusy && scan.camera.source != .unavailable)
                 scanReadAgain.onTap = { [weak self] in
                     guard !scan.isBusy, scan.camera.source != .unavailable else { return }
@@ -350,18 +428,24 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                     }
                     controls[key] = control
                     control.update(value, !session.isBusy && !saving && value.enabled)
+                    control.textField?.delegate = self
                     if field.key == presentation?.initialFocus {
                         focusField = control.textField
                         submitOnReturn = presentation?.submitOnReturn == true
                     }
-                    if value.control == .scanCamera { rows.append(.init(id: key, .clear { control.view })) }
+                    if value.control == .scanCamera {
+                        rows.append(.init(id: key, .clear { control.view }, measuresInnerView: true))
+                    }
                     else { rows.append(.init(id: key, .custom { control.view })) }
                 }
-                if group.id == "details", let scan = session as? UKServerUIScanForm {
+                if group.id == "item", let scan = session as? UKServerUIScanForm {
                     if scan.model.step == .barcode {
-                        rows.append(.init(id: "scan-again", .button(title: scan.model.scanBarcodeTitle) { [weak self] in
+                        rows.append(.init(id: "scan-again", identifier: "scan.scanAgain",
+                            .button(title: scan.model.scanBarcodeTitle) { [weak self] in
                             guard !scan.isBusy else { return }
-                            scan.model.scanBarcodeAgain(); self?.render()
+                            scan.camera.resumeScanning()
+                            scan.model.scanBarcodeAgain()
+                            self?.render()
                         }))
                     }
                 }
@@ -411,6 +495,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
             submitField?.delegate = self
         }
         form.setSections(sections, animated: false)
+        page?.view.setNeedsLayout()
         if let inventory = session as? ServerUIInventoryForm, inventory.model.isFinished, !finishedNavigation {
             finishedNavigation = true
             Task { [weak self] in
@@ -447,7 +532,10 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     }
 
     func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        guard textField === returnField else { return true }
+        guard textField === returnField else {
+            textField.resignFirstResponder()
+            return false
+        }
         save()
         return false
     }
@@ -514,10 +602,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         page?.removeNavigationSubtitleOverride(for: .form)
         do { try session?.discard() }
         catch { page?.renderer?.onError(.init(code: .interactionBlocked, pointer: "/document/form")) }
-        forwardBar?.follow(nil)
-        forwardHost.removeFromSuperview()
-        if forwardBar != nil { page?.additionalSafeAreaInsets.bottom = 0 }
-        forwardBar = nil
+        removeForwardBar()
         form?.willMove(toParent: nil)
         form?.view.removeFromSuperview()
         form?.removeFromParent()

@@ -56,7 +56,7 @@ final class UKServerUIPreviewFixtureCaller: HassServiceResponding {
 
 /// Canonical todo and inventory fixtures share the preview's entity boxes; unknown services fail explicitly.
 @MainActor @Observable
-final class UKServerUIPreviewFixtureRecords: TodoServicing {
+final class UKServerUIPreviewFixtureRecords: TodoServicing, HassServiceCatalog {
     enum Failure: Error, LocalizedError {
         case unsupportedService
         var errorDescription: String? { "This service is not supported by the isolated gallery." }
@@ -101,6 +101,15 @@ final class UKServerUIPreviewFixtureRecords: TodoServicing {
         guard isCurrent else { throw CancellationError() }
     }
 
+
+    func serviceNames() async throws -> Set<String> {
+        try requireCurrent()
+        return [
+            "evershelf.list_inventory", "evershelf.resolve_barcode", "evershelf.prepare_scanned_product",
+            "evershelf.suggest_location", "evershelf.read_expiry_image", "evershelf.add_scanned_item",
+        ]
+    }
+
     func todoItems(entityId: String) async throws -> [TodoItem] {
         try requireCurrent()
         guard listIDs.contains(entityId) else { throw Failure.unsupportedService }
@@ -121,11 +130,15 @@ final class UKServerUIPreviewFixtureRecords: TodoServicing {
     }
 
     func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable]) async throws -> JSONValue {
+        try await callServiceForResponse(domain, service, data: data, timeout: nil)
+    }
+
+    func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable], timeout: Duration?) async throws -> JSONValue {
         try requireCurrent()
         if failsCalls { throw UKServerUIPreviewFault.callFailed }
-        if domain == "evershelf" { return try await inventory.callServiceForResponse(domain, service, data: data) }
+        if domain == "evershelf" { return try await inventory.callServiceForResponse(domain, service, data: data, timeout: timeout) }
         guard domain == "donetick", service == "get_task" else { throw Failure.unsupportedService }
-        return try await chores.callServiceForResponse(domain, service, data: data)
+        return try await chores.callServiceForResponse(domain, service, data: data, timeout: timeout)
     }
 
     func uploadAdminTodo(_ upload: AdminTodoUpload, accessToken: String) async throws {

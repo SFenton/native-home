@@ -3957,8 +3957,12 @@
       "title": "Add Item scanner (barcode, expiry, review)",
       "path": "modals/inventory/scan-item-sheet",
       "sources": [
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIScanForm.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecordProviders.swift",
         "apple/Sources/HassUI/UIKitPort/Features/Inventory/UKScanItemSheet.swift",
-        "apple/Sources/HassUI/Features/Inventory/ScanCamera.swift"
+        "apple/Sources/HassUI/Features/Inventory/ScanCamera.swift",
+        "apple/Sources/HassCore/Inventory/ScanItemModel.swift"
       ],
       "docs": [
         ".agents/pages/inventory/ios.md"
@@ -3977,16 +3981,16 @@
       ],
       "appearance": "system-sheet",
       "statesHint": [
-        "step 1 barcode (looking / resolving / found)",
-        "step 2 expiry",
-        "step 3 review (How Many)",
-        "adding",
-        "camera unavailable|failed",
-        "simulated camera",
+        "barcode camera / simulated / processing / found / not found / failure",
+        "expiry camera / manual / read / failure",
+        "review: item, location, expiration, prepared",
+        "adding with Stop Waiting confirm",
+        "done",
+        "camera denied with Settings",
         "ax5"
       ],
       "motionHint": [
-        "step pages cross-fade; camera status pill"
+        "step cuts; camera status arc; no cross-fade"
       ],
       "inFlight": null,
       "owner": "inventory",

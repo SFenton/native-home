@@ -13,6 +13,10 @@
       "reason": "Generic Optional-to-Bool binding helper; not a UI behavior."
     },
     {
+      "glob": "apple/Sources/HassDesign/ScanCameraGeometry.swift",
+      "reason": "Pure scan-sheet geometry shared by the native and server forms; it is feature math, not a reusable UI behavior."
+    },
+    {
       "glob": "apple/Sources/HassDesign/AppIconArtwork.swift",
       "reason": "The app icon art, shared by the icon renderer and the Live Activity corner mark; art, not a screen behavior."
     },

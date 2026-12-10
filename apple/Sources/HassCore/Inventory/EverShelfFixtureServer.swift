@@ -95,6 +95,10 @@ public final class EverShelfFixtureServer: EverShelfCalling {
         try await respond(domain, service, data)
     }
 
+    public func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable], timeout: Duration?) async throws -> JSONValue {
+        try await respond(domain, service, data)
+    }
+
     /// Fixture failure.
     public struct Failure: LocalizedError {
         public var errorDescription: String?
@@ -103,6 +107,9 @@ public final class EverShelfFixtureServer: EverShelfCalling {
     private func respond(_ domain: String, _ service: String, _ raw: [String: any Sendable]) async throws -> JSONValue {
         let data = raw.mapValues { JSONValue(any: $0) }
         calls.append(Self.describe(domain, service, data))
+        if Self.shouldHang(domain: domain, service: service, calls: calls) {
+            try await Task.sleep(for: .seconds(86_400))
+        }
         if latency > .zero { try? await Task.sleep(for: latency) }
         if failing.contains("\(domain).\(service)") { throw Failure(errorDescription: "EverShelf is unavailable") }
         switch (domain, service) {
@@ -123,6 +130,18 @@ public final class EverShelfFixtureServer: EverShelfCalling {
         default: break
         }
         return .null
+    }
+
+
+    private static func shouldHang(domain: String, service: String, calls: [String]) -> Bool {
+        guard domain == "evershelf", let requested = ProcessInfo.processInfo.environment["FENTON_GALLERY_HANG"] else { return false }
+        switch requested {
+        case "resolve": return service == "resolve_barcode"
+        case "read": return service == "read_expiry_image"
+        case "add": return service == "add_scanned_item"
+        case "refresh": return service == "list_inventory" && calls.contains { $0.hasPrefix("evershelf.add_scanned_item ") }
+        default: return false
+        }
     }
 
     // MARK: - Services

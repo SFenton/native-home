@@ -165,6 +165,7 @@ final class UKServerUIFeedbackProvider: NSObject, UKServerUISettingsProvider,
         let strip = UIStackView.ukColumn(spacing: 0)
         let button = UIButton(configuration: .plain())
         button.configuration?.title = control.node.title
+        button.accessibilityTraits.insert(.button)
         button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         button.showsMenuAsPrimaryAction = true
         button.menu = UIMenu(children: [

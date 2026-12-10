@@ -908,6 +908,20 @@
    }
   },
   {
+   "name": "ScanCameraGeometry",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/ScanCameraGeometry.swift",
+   "pattern": null,
+   "internal": true,
+   "internalReason": "Pure scan-sheet geometry shared by the native and server forms; it is feature math, not a reusable UI behavior.",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
    "name": "ScheduleDateField",
    "kind": "struct",
    "file": "apple/Sources/HassDesign/ScheduleDateField.swift",

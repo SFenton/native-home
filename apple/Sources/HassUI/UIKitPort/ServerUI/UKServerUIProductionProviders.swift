@@ -483,7 +483,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             service: caller, recipes: EverShelfRecipeService(caller: caller), todos: recordStore, store: connection.store,
             accessToken: { [caller] in try await caller.accessToken() },
             isCurrentSession: { [weak session, connection] in session?.isCurrentConnection(connection) == true },
-            retaining: recordWindows[key])
+            serviceCatalog: connection, retaining: recordWindows[key])
         recordWindows[key] = registry
         return registry.records
     }
@@ -581,8 +581,12 @@ final class UKServerUISessionCaller: HassServiceResponding, HassScheduleStoring,
     }
 
     func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable]) async throws -> JSONValue {
+        try await callServiceForResponse(domain, service, data: data, timeout: nil)
+    }
+
+    func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable], timeout: Duration?) async throws -> JSONValue {
         try validate()
-        let response = try await connection.callServiceForResponse(domain, service, data: data)
+        let response = try await connection.callServiceForResponse(domain, service, data: data, timeout: timeout)
         try validate()
         return response
     }

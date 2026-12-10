@@ -46,7 +46,7 @@ struct ScanItemModelTests {
         #expect(model.locationHint == "Using the current page default until EverShelf finds a better match.")
         #expect(model.subtitle == "Scan Barcode · Step 1 of 3")
         #expect(model.instructions
-            == "Use the product barcode to look up item details. Center the barcode inside the camera window and hold steady.")
+            == "Use the product barcode to look up item details.\n\nCenter the barcode inside the camera window and hold steady.")
         #expect(model.wantedCamera == .barcode)
         #expect(model.barcodeForwardTitle == "Skip Barcode")
         #expect(!model.barcodeForwardDisabled)
@@ -95,6 +95,76 @@ struct ScanItemModelTests {
 
     // MARK: Barcode
 
+    @Test func lookupFailsWhenHomeAssistantNeverAnswers() async {
+        let caller = InventoryStubCaller()
+        caller.neverAnswers = ["resolve_barcode"]
+        let client = EverShelfClient(caller: caller, timeouts: .init(resolve: .milliseconds(40)))
+        let model = ScanItemModel(space: .fridge, client: client, calendar: InventoryFixtures.calendar())
+
+        await model.didDetectBarcode(barcode)
+
+        #expect(model.lookupStatus == .failed("Home Assistant didn't answer. Check the connection and try again."))
+        #expect(!model.isProcessing)
+        #expect(caller.timeouts["resolve_barcode"] == .milliseconds(40))
+    }
+
+    @Test func lateAnswerAfterTimeoutIsIgnored() async {
+        let server = EverShelfFixtureServer(rows: [])
+        server.latency = .milliseconds(80)
+        let model = ScanItemModel(space: .fridge,
+            client: EverShelfClient(caller: server, timeouts: .init(resolve: .milliseconds(20))),
+            calendar: InventoryFixtures.calendar())
+        await model.didDetectBarcode(barcode)
+        let failed = model.lookupStatus
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(model.lookupStatus == failed)
+        #expect(model.name.isEmpty)
+    }
+
+    @Test func readExpiryFailsAfterItsTimeout() async {
+        let caller = InventoryStubCaller()
+        caller.neverAnswers = ["read_expiry_image"]
+        let model = ScanItemModel(space: .fridge,
+            client: EverShelfClient(caller: caller, timeouts: .init(readExpiry: .milliseconds(40))),
+            calendar: InventoryFixtures.calendar())
+        model.goToExpiryStep()
+        await model.readExpiry(jpeg: Data([1]))
+        #expect(model.expiryStatus == .failed("Home Assistant didn't answer. Check the connection and try again."))
+        #expect(!model.isProcessing)
+        model.readExpiryAgain()
+        model.cameraDidStart()
+        #expect(model.canReadExpiry, "the camera remains available after a read timeout")
+    }
+
+    @Test func cancelInFlightClearsBusy() async {
+        let caller = InventoryStubCaller()
+        caller.neverAnswers = ["resolve_barcode"]
+        let model = ScanItemModel(space: .fridge,
+            client: EverShelfClient(caller: caller, timeouts: .init(resolve: .seconds(5))),
+            calendar: InventoryFixtures.calendar())
+        let lookup = Task { await model.didDetectBarcode(barcode) }
+        #expect(await eventually { model.lookupStatus == .resolving })
+        model.cancelInFlight()
+        #expect(!model.isProcessing)
+        #expect(model.lookupStatus == .idle)
+        lookup.cancel()
+        await lookup.value
+    }
+
+    @Test func cancelInFlightCancelsThePrepareTask() async {
+        let caller = InventoryStubCaller()
+        caller.neverAnswers = ["prepare_scanned_product"]
+        let model = ScanItemModel(space: .fridge,
+            client: EverShelfClient(caller: caller, timeouts: .init(prepare: .seconds(5))),
+            calendar: InventoryFixtures.calendar())
+        model.setName("Milk")
+        model.goToExpiryStep()
+        #expect(await eventually { caller.calls.contains { $0.name == "evershelf.prepare_scanned_product" } })
+        model.cancelInFlight()
+        #expect(await eventually { caller.cancelledServices.contains("prepare_scanned_product") })
+    }
+
+
     @Test func barcodeFound() async {
         let (model, server) = makeModel()
         await model.didDetectBarcode(" \(barcode)\n")
@@ -112,7 +182,7 @@ struct ScanItemModelTests {
         #expect(!model.barcodeForwardDisabled)
         #expect(model.scanBarcodeTitle == "Scan Barcode Again")
         #expect(model.hasBarcodeValue)
-        #expect(model.statusMessage == nil)
+        #expect(model.statusMessage == "Found Greek Yogurt.")
         #expect(model.canAdd)
         #expect(server.calls == ["evershelf.resolve_barcode barcode=\(barcode)"])
 
@@ -227,7 +297,7 @@ struct ScanItemModelTests {
         #expect(!model.expiryCameraHidden)
         #expect(model.wantedCamera == .expiry)
         #expect(model.instructions
-            == "Take a clear photo of the printed expiration date. Center it inside the camera window and keep the label flat.")
+            == "Take a clear photo of the printed expiration date.\n\nCenter it inside the camera window and keep the label flat.")
         #expect(model.expiryForwardTitle == "Skip Expiration")
         #expect(!model.expiryForwardDisabled)
         #expect(model.readExpiryTitle == "Read Expiration Date")
@@ -457,6 +527,22 @@ struct ScanItemModelTests {
     }
 
     // MARK: Location
+
+    @Test func authoredLocationSubsetAndDefaultReplaceTheNativeList() {
+        let model = ScanItemModel(space: .pantry,
+            client: EverShelfClient(caller: EverShelfFixtureServer(rows: [])),
+            calendar: InventoryFixtures.calendar(), locationOptions: [.fridge, .freezer], defaultLocation: .freezer)
+        #expect(model.locationOptions == [.fridge, .freezer])
+        #expect(model.location == .freezer)
+        #expect(model.fallbackLocation == .freezer)
+        #expect(!model.fallbackIsPageDefault)
+
+        let withoutDefault = ScanItemModel(space: .pantry,
+            client: EverShelfClient(caller: EverShelfFixtureServer(rows: [])),
+            calendar: InventoryFixtures.calendar(), locationOptions: [.fridge, .freezer])
+        #expect(withoutDefault.fallbackLocation == .fridge)
+        #expect(withoutDefault.location == .fridge)
+    }
 
     @Test func selectLocationIsManual() {
         let (model, _) = makeModel()
@@ -720,6 +806,23 @@ struct ScanItemModelTests {
         #expect(model.addStatus == .idle)
         #expect(model.quantityError == "Quantity must be at least 1.")
         #expect(server.calls.isEmpty)
+    }
+
+    @Test func addFailsAndKeepsItsKeyWhenTheAnswerNeverComes() async {
+        let caller = InventoryStubCaller()
+        caller.neverAnswers = ["add_scanned_item"]
+        let model = ScanItemModel(space: .fridge,
+            client: EverShelfClient(caller: caller, timeouts: .init(prepare: .milliseconds(40), add: .milliseconds(40))),
+            calendar: InventoryFixtures.calendar())
+        model.makeIdempotencyKey = { "retry-key" }
+        model.setName("Milk")
+        await model.add()
+        #expect(model.addStatus == .failed("Home Assistant didn't answer. Check the connection and try again."))
+        #expect(model.step == .review)
+        await model.add()
+        let adds = caller.calls.filter { $0.name == "evershelf.add_scanned_item" }
+        #expect(adds.count == 2)
+        #expect(adds.allSatisfy { $0.data["idempotency_key"] == .string("retry-key") })
     }
 
     @Test func addFailureReturnsToReview() async {

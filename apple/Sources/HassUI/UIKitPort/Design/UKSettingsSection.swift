@@ -10,25 +10,40 @@ final class UKInlineAlertView: UIView {
     typealias Severity = InlineAlert.Severity
     private let icon = UIImageView()
     private let text: UILabel
+    private let stack = UIStackView()
+    private let contentAlignment: UIStackView.Alignment
     private let inset: CGFloat
+    private let stacksAtAccessibilitySizes: Bool
 
     init(_ message: String, symbol: String? = nil, severity: Severity = .warning,
-         alignment: UIStackView.Alignment = .firstBaseline) {
+         alignment: UIStackView.Alignment = .firstBaseline, stacksAtAccessibilitySizes: Bool = false) {
         text = UILabel.uk(.subheadline, ink: severity == .error ? UKDesignInk.error : UKDesignInk.primary)
+        contentAlignment = alignment
         inset = severity == .warning ? HassTokens.Spacing.m : 0
+        self.stacksAtAccessibilitySizes = stacksAtAccessibilitySizes
         super.init(frame: .zero)
-        let symbolName = symbol ?? (severity == .error ? "exclamationmark.circle.fill" : "exclamationmark.triangle.fill")
+        let symbolName = symbol ?? (severity == .error ? "exclamationmark.circle.fill"
+            : severity == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill")
         icon.isAccessibilityElement = false
         icon.setContentHuggingPriority(.required, for: .horizontal)
         icon.setContentCompressionResistancePriority(.required, for: .horizontal)
         text.text = message
-        let stack = UIStackView(arrangedSubviews: [icon, text])
-        stack.axis = .horizontal
-        stack.alignment = alignment
+        if stacksAtAccessibilitySizes { text.numberOfLines = 0 }
+        stack.addArrangedSubview(icon)
+        stack.addArrangedSubview(text)
+        updateStackAxis()
         stack.spacing = HassTokens.Spacing.s
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
         switch severity {
+        case .info:
+            icon.image = UIImage(systemName: symbolName, withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.subheadline)))
+            icon.tintColor = UKDesignInk.action
+            NSLayoutConstraint.activate([
+                stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+                stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            ])
+            accessibilityLabel = "Information: \(message)"
         case .warning:
             icon.image = UIImage(systemName: symbolName, withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.body)))
             icon.tintColor = UKDesignInk.warning
@@ -56,9 +71,40 @@ final class UKInlineAlertView: UIView {
         text.isAccessibilityElement = true
     }
 
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard stacksAtAccessibilitySizes,
+              previousTraitCollection?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory else { return }
+        updateStackAxis()
+        setNeedsLayout()
+        invalidateIntrinsicContentSize()
+    }
+
+    private func updateStackAxis() {
+        let stacks = stacksAtAccessibilitySizes && traitCollection.ukIsAccessibilitySize
+        stack.axis = stacks ? .vertical : .horizontal
+        stack.alignment = stacks ? .leading : contentAlignment
+    }
+
+    override func systemLayoutSizeFitting(_ targetSize: CGSize,
+                                          withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
+                                          verticalFittingPriority: UILayoutPriority) -> CGSize {
+        var size = super.systemLayoutSizeFitting(targetSize, withHorizontalFittingPriority: horizontalFittingPriority,
+                                                verticalFittingPriority: verticalFittingPriority)
+        guard stacksAtAccessibilitySizes,
+              targetSize.width.isFinite, targetSize.width > 0, targetSize.width < 20_000 else { return size }
+        size.height = max(size.height, fittedHeight(forWidth: targetSize.width))
+        return size
+    }
+
     /// The wrapped message must fit after subtracting the symbol and warning margins.
     func fittedHeight(forWidth width: CGFloat) -> CGFloat {
         let iconSize = icon.intrinsicContentSize
+        if stacksAtAccessibilitySizes && traitCollection.ukIsAccessibilitySize {
+            let textWidth = max(1, width - 2 * inset)
+            let textSize = text.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude))
+            return ceil(2 * inset + iconSize.height + stack.spacing + textSize.height)
+        }
         let textWidth = max(1, width - 2 * inset - max(0, iconSize.width) - HassTokens.Spacing.s)
         let textSize = text.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude))
         return ceil(2 * inset + max(iconSize.height, textSize.height))

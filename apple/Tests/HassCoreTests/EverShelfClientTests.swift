@@ -11,6 +11,21 @@ import Testing
 struct EverShelfClientTests {
     typealias Row = EverShelfFixtureServer.Row
 
+    @MainActor
+    private final class LegacyCaller: EverShelfCalling {
+        private(set) var responses = 0
+
+        func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
+            _ = try await callServiceForResponse(domain, service, data: data)
+        }
+
+        func callServiceForResponse(_ domain: String, _ service: String,
+                                    data: [String: any Sendable]) async throws -> JSONValue {
+            responses += 1
+            return .object(["source": .string("legacy")])
+        }
+    }
+
     private func makeServer() -> EverShelfFixtureServer {
         EverShelfFixtureServer(rows: [
             Row(id: 1, name: "Whole Milk", quantity: 1, location: .fridge, expiryDate: "2026-10-14", productId: 21, brand: "Acme"),
@@ -22,6 +37,22 @@ struct EverShelfClientTests {
     }
 
     // MARK: listInventory
+
+    #if DEBUG
+    @Test func galleryTimeoutOverrideAppliesToEveryService() {
+        let key = "FENTON_EVERSHELF_TIMEOUT_MS"
+        let previous = getenv(key).map { String(cString: $0) }
+        setenv(key, "125", 1)
+        defer {
+            if let previous { setenv(key, previous, 1) }
+            else { unsetenv(key) }
+        }
+        let timeouts = EverShelfClient.Timeouts.gallery
+        #expect(timeouts == .init(list: .milliseconds(125), page: .milliseconds(125), resolve: .milliseconds(125),
+                                 prepare: .milliseconds(125), suggest: .milliseconds(125), readExpiry: .milliseconds(125),
+                                 add: .milliseconds(125)))
+    }
+    #endif
 
     @Test func listsOneLocation() async throws {
         let server = makeServer()
@@ -250,6 +281,48 @@ struct EverShelfClientTests {
 
     // MARK: Scan Item services
 
+    @Test func everyResponseServiceCarriesItsDeadline() async throws {
+        let caller = InventoryStubCaller()
+        caller.responses["list_inventory"] = .object(["inventory": .array([])])
+        caller.responses["resolve_barcode"] = .object(["found": .bool(false)])
+        caller.responses["prepare_scanned_product"] = .object(["success": .bool(true)])
+        caller.responses["suggest_location"] = .object(["success": .bool(true)])
+        caller.responses["read_expiry_image"] = .object(["success": .bool(true)])
+        caller.responses["add_scanned_item"] = .object(["success": .bool(true)])
+        let deadlines = EverShelfClient.Timeouts(list: .seconds(1), page: .seconds(2), resolve: .seconds(3),
+                                                 prepare: .seconds(4), suggest: .seconds(5), readExpiry: .seconds(6), add: .seconds(7))
+        let client = EverShelfClient(caller: caller, timeouts: deadlines)
+        _ = try await client.listInventory(location: nil)
+        #expect(caller.timeouts["list_inventory"] == .seconds(1))
+        _ = try await client.pageItems(location: nil, query: "")
+        _ = try await client.resolveBarcode("1")
+        _ = try await client.prepareScannedProduct([:])
+        _ = try await client.suggestLocation([:])
+        _ = try await client.readExpiryImage(dataURL: "data:image/jpeg;base64,AA")
+        try await client.addScannedItem([:], location: .pantry)
+        #expect(caller.timeouts == [
+            "list_inventory": .seconds(2), "resolve_barcode": .seconds(3),
+            "prepare_scanned_product": .seconds(4), "suggest_location": .seconds(5),
+            "read_expiry_image": .seconds(6), "add_scanned_item": .seconds(7),
+        ])
+    }
+
+    @Test func timeoutMapsToCommandTimeout() async {
+        let caller = InventoryStubCaller()
+        caller.neverAnswers = ["resolve_barcode"]
+        let client = EverShelfClient(caller: caller, timeouts: .init(resolve: .milliseconds(30)))
+        await #expect(throws: CommandTimeout(command: "evershelf.resolve_barcode")) {
+            _ = try await client.resolveBarcode("1")
+        }
+    }
+
+    @Test func protocolDefaultForwardsADeadlineToAnUntimedConformer() async throws {
+        let legacy = LegacyCaller()
+        #expect(try await legacy.callServiceForResponse("demo", "read", data: [:], timeout: .seconds(3))
+            == .object(["source": .string("legacy")]))
+        #expect(legacy.responses == 1)
+    }
+
     @Test func resolvesBarcodes() async throws {
         let server = makeServer()
         let client = EverShelfClient(caller: server)
@@ -439,6 +512,8 @@ struct EverShelfClientTests {
         #expect(ServiceErrorText.message(for: Described(errorDescription: ""), fallback: "f") == "f")
         #expect(ServiceErrorText.message(for: Described(errorDescription: nil), fallback: "f") == "f")
         #expect(ServiceErrorText.message(for: Plain(), fallback: "f") == "f")
+        #expect(ServiceErrorText.message(for: CommandTimeout(command: "evershelf.resolve_barcode"), fallback: "f")
+            == "Home Assistant didn't answer. Check the connection and try again.")
     }
 
     // MARK: HassConnection
@@ -474,6 +549,14 @@ struct EverShelfClientTests {
         let request = try await pendingRequest(mock)
         request.completion(.success(.empty))
         #expect(try await call.value == .null)
+    }
+
+    @Test func connectionResponseHonoursTheDeadline() async {
+        let (connection, mock) = makeConnection()
+        await #expect(throws: CommandTimeout.self) {
+            _ = try await connection.callServiceForResponse("evershelf", "resolve_barcode", data: [:], timeout: .milliseconds(30))
+        }
+        #expect(mock.cancelledRequests.count == 1)
     }
 
     @Test func connectionFailureThrows() async throws {
