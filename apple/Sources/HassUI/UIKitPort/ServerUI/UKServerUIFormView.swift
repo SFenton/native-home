@@ -83,7 +83,12 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
             form = controller
             sizeObservation = controller.collectionView.observe(\.contentSize, options: [.new]) { [weak self] _, _ in
                 DispatchQueue.main.async { MainActor.assumeIsolated {
-                    self?.ukRemeasureContainers(includingSelf: true)
+                    guard let self, let collection = self.form?.collectionView else { return }
+                    let height = collection.contentSize.height
+                    guard height.isFinite else { return }
+                    let target = max(1, ceil(height))
+                    guard abs(self.bounds.height - target) > 0.5 / max(1, self.traitCollection.displayScale) else { return }
+                    self.ukRemeasureContainers(includingSelf: true)
                 } }
             }
         }

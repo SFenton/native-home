@@ -200,19 +200,22 @@ final class UKServerUIScanCamera: UIView {
     }
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    /// A self-sizing collection can transiently detach and reattach the camera cell; the session owns real shutdown.
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { cameraTask?.cancel(); session.camera.stop(); cameraKey = "" }
-        else { update() }
+        if window != nil { syncCamera() }
+    }
+    private func syncCamera() {
+        let model = session.model
+        let key = "\(model.step.rawValue)|\(model.wantedCamera?.rawValue ?? "-")"
+        guard window != nil, cameraKey != key else { return }
+        cameraKey = key
+        cameraTask?.cancel()
+        cameraTask = Task { await session.camera.sync(with: model) }
     }
     private func update() {
         let model = session.model, camera = session.camera
-        let key = "\(model.step.rawValue)|\(model.wantedCamera?.rawValue ?? "-")"
-        if window != nil, cameraKey != key {
-            cameraKey = key
-            cameraTask?.cancel()
-            cameraTask = Task { await camera.sync(with: model) }
-        }
+        syncCamera()
         finder.update(model: model, camera: camera)
         guard shownStep != model.step else { return }
         shownStep = model.step

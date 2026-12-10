@@ -56,12 +56,32 @@ final class UKScanItemViewController: UKFormViewController {
         ]) {
             (controller: UKScanItemViewController, _) in
             controller.cameraGeometryChanged()
+            controller.render()
         }
         // The step's buttons are the page's pinned bar: the form scrolls under it (soft bottom edge) and clears it, never clipping at it.
         footerHost.translatesAutoresizingMaskIntoConstraints = false
         pinFooter()
         wireRows()
-        bag.observe { [weak self] in self?.render() }
+        bag.observe(track: { [model] in
+            _ = model.step
+            _ = model.barcodeCameraHidden
+            _ = model.expiryCameraHidden
+            _ = model.cameraStatus
+            _ = model.lookupStatus
+            _ = model.detectedBarcode
+            _ = model.expiryStatus
+            _ = model.hasSuccessfulExpiryRead
+            _ = model.isProcessing
+            _ = model.name
+            _ = model.brand
+            _ = model.quantityText
+            _ = model.quantityError
+            _ = model.location
+            _ = model.locationStatus
+            _ = model.expiryDate
+            _ = model.preparedFood
+            _ = model.addStatus
+        }, apply: { [weak self] in self?.render() })
         bag.observe { [weak self] in self?.syncCamera() }
         #if DEBUG
         // FENTON_SCAN_AUTOSIMULATE=1 reads the simulated barcode a moment after the sheet opens (screenshots, crash repros).
@@ -745,6 +765,8 @@ final class UKCameraStatusPill: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    var displayedText: String? { label.text }
+
     func show(_ text: String) {
         label.text = text
         accessibilityLabel = text
@@ -753,8 +775,9 @@ final class UKCameraStatusPill: UIView {
     /// The most the pill may take: the feed's width, which the card fixes. The title wraps within it (never at the pill's own width).
     func setMaxWidth(_ width: CGFloat) {
         let padding = horizontalPadding(forWidth: width)
-        leadingPadding.constant = padding
-        trailingPadding.constant = -padding
+        let tolerance = 0.5 / max(1, traitCollection.displayScale)
+        if abs(leadingPadding.constant - padding) > tolerance { leadingPadding.constant = padding }
+        if abs(trailingPadding.constant + padding) > tolerance { trailingPadding.constant = -padding }
         UKWrapWidth.set(label, to: labelWidth(forWidth: width, padding: padding))
     }
 
@@ -823,6 +846,9 @@ final class UKScanCameraColumn: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// The laid-out manual alternative height, without measuring during a geometry pass.
+    var manualHeight: CGFloat { max(HassTokens.minTarget, manual.bounds.height) }
+
     /// The row's complete height, including the manual alternative, at the card's current width.
     var minimumHeight: CGFloat {
         let width = finder.row.bounds.width > 0 ? finder.row.bounds.width : 400
@@ -873,7 +899,6 @@ final class UKScanCameraColumn: UIView {
             collection.collectionViewLayout.invalidateLayout()
         }
         collection.setNeedsLayout()
-        DispatchQueue.main.async { [weak collection] in collection?.layoutIfNeeded() }
     }
 
     /// Tells the form that this row's self-sized height changed since its last geometry pass.
@@ -977,15 +1002,17 @@ final class UKScanViewfinder: UIView {
     private var reportedLayoutSize: CGSize?
     private var lastGeometry: GeometryKey?
     private weak var revealScroller: UIScrollView?
-    private var revealedFor: RevealedGeometry?
+    private var revealedFor: GeometryKey?
     private var userOwnsScroll = false
     #if DEBUG
     private(set) var geometryApplyCount = 0
+    private(set) var geometryLayoutPassCount = 0
     #endif
 
     private struct GeometryKey: Equatable {
         let input: ScanCameraGeometry.Input
         let floor: FloorSignature
+        let contentSize: CGSize
     }
 
     private struct FloorSignature: Equatable {
@@ -993,13 +1020,10 @@ final class UKScanViewfinder: UIView {
         let simulatedHidden: Bool
         let statusText: String?
         let pillHidden: Bool
+        let pillText: String?
         let contentSizeCategory: UIContentSizeCategory
     }
 
-    private struct RevealedGeometry: Equatable {
-        let input: ScanCameraGeometry.Input
-        let step: ScanItemModel.Step
-    }
 
     init(symbol: String, label: String, step: ScanItemModel.Step) {
         feedLabel = label
@@ -1113,18 +1137,19 @@ final class UKScanViewfinder: UIView {
     func applyGeometry(in scroller: UIScrollView, before footer: UIView) -> Bool {
         guard let input = geometryInput(in: scroller, before: footer) else { return false }
         installRevealTracking(in: scroller)
+        #if DEBUG
+        geometryLayoutPassCount += 1
+        #endif
         let floor = FloorSignature(
             step: step,
             simulatedHidden: simulated.isHidden,
             statusText: statusText.text,
             pillHidden: pill.isHidden,
+            pillText: pill.displayedText,
             contentSizeCategory: traitCollection.preferredContentSizeCategory
         )
-        let key = GeometryKey(input: input, floor: floor)
-        if key == lastGeometry {
-            revealIfNeeded(in: scroller, input: input)
-            return false
-        }
+        let key = GeometryKey(input: input, floor: floor, contentSize: scroller.contentSize)
+        if key == lastGeometry { return false }
         lastGeometry = key
 
         let output = ScanCameraGeometry.resolve(input, floor: minimumCardHeight(forWidth:))
@@ -1161,17 +1186,14 @@ final class UKScanViewfinder: UIView {
             #if DEBUG
             geometryApplyCount += 1
             #endif
-        } else {
-            revealIfNeeded(in: scroller, input: input)
         }
+        revealIfNeeded(in: scroller, input: input, key: key)
         return changed
     }
 
     func geometryInput(in scroller: UIScrollView, before footer: UIView) -> ScanCameraGeometry.Input? {
         guard let window, row.bounds.width > 0, scroller.bounds.height > 0 else { return nil }
-        let maximumWidth = min(400, row.bounds.width)
-        let manualHeight = (row.superview as? UKScanCameraColumn)
-            .map { max(HassTokens.minTarget, $0.minimumHeight - row.preferredHeight) } ?? HassTokens.minTarget
+        let manualHeight = (row.superview as? UKScanCameraColumn)?.manualHeight ?? HassTokens.minTarget
         let rowTopAtRest = row.convert(.zero, to: scroller).y + scroller.adjustedContentInset.top
         let footerVisible = footer.window === window && !footer.isHidden && footer.alpha > 0 && footer.bounds.height > 0
         let scrollerTopInWindow = scroller.convert(scroller.bounds.origin, to: nil).y
@@ -1179,9 +1201,8 @@ final class UKScanViewfinder: UIView {
             ? footer.convert(.zero, to: nil).y - scrollerTopInWindow
             : scroller.bounds.height - scroller.adjustedContentInset.bottom
         let displayScale = max(1, traitCollection.displayScale)
-        let floor = minimumCardHeight(forWidth: maximumWidth)
         guard rowTopAtRest.isFinite, clearBottom.isFinite, clearBottom > 0,
-              manualHeight.isFinite, displayScale.isFinite, floor.isFinite else { return nil }
+              manualHeight.isFinite, displayScale.isFinite else { return nil }
         return ScanCameraGeometry.Input(
             landscape: window.bounds.width > window.bounds.height,
             rowWidth: row.bounds.width,
@@ -1190,7 +1211,7 @@ final class UKScanViewfinder: UIView {
             clearBottom: clearBottom,
             manualHeight: manualHeight,
             displayScale: displayScale,
-            floorKey: [floor]
+            floorKey: []
         )
     }
 
@@ -1198,6 +1219,7 @@ final class UKScanViewfinder: UIView {
         guard revealScroller !== scroller else { return }
         revealScroller?.panGestureRecognizer.removeTarget(self, action: #selector(scrollerPanned(_:)))
         revealScroller = scroller
+        lastGeometry = nil
         revealedFor = nil
         userOwnsScroll = false
         scroller.panGestureRecognizer.addTarget(self, action: #selector(scrollerPanned(_:)))
@@ -1211,42 +1233,30 @@ final class UKScanViewfinder: UIView {
         userOwnsScroll = true
     }
 
-    private func revealIfNeeded(in scroller: UIScrollView, input: ScanCameraGeometry.Input) {
-        if step != revealedFor?.step { userOwnsScroll = false }
+    private func revealIfNeeded(in scroller: UIScrollView, input: ScanCameraGeometry.Input, key: GeometryKey) {
+        if step != revealedFor?.floor.step { userOwnsScroll = false }
         guard !userOwnsScroll, !traitCollection.ukIsAccessibilitySize,
               !scroller.isTracking, !scroller.isDragging, !scroller.isDecelerating,
-              let column = row.superview as? UKScanCameraColumn else { return }
+              key != revealedFor, let column = row.superview as? UKScanCameraColumn else { return }
 
-        let key = RevealedGeometry(input: input, step: step)
         let minimumOffset = -scroller.adjustedContentInset.top
         let maximumOffset = max(
             minimumOffset,
             scroller.contentSize.height - scroller.bounds.height + scroller.adjustedContentInset.bottom
         )
-        let geometryChanged = key != revealedFor
         let columnBottomInFrame = column.convert(CGPoint(x: 0, y: column.bounds.height), to: scroller).y
             - scroller.contentOffset.y
         guard minimumOffset.isFinite, maximumOffset.isFinite,
               columnBottomInFrame.isFinite, scroller.contentOffset.y.isFinite else { return }
-        let baseOffset = geometryChanged ? minimumOffset : scroller.contentOffset.y
-        let baseBottom = geometryChanged
-            ? columnBottomInFrame + scroller.contentOffset.y - minimumOffset
-            : columnBottomInFrame
+        let baseBottom = columnBottomInFrame + scroller.contentOffset.y - minimumOffset
         let offset = ScanCameraGeometry.revealOffset(
-            current: baseOffset,
+            current: minimumOffset,
             columnBottomInFrame: baseBottom,
             clearBottom: input.clearBottom,
             minOffset: minimumOffset,
             maxOffset: maximumOffset,
             displayScale: input.displayScale
-        ) ?? (geometryChanged ? minimumOffset : scroller.contentOffset.y)
-        let fittedHeight = column.systemLayoutSizeFitting(
-            CGSize(width: column.bounds.width, height: 0),
-            withHorizontalFittingPriority: .required,
-            verticalFittingPriority: .fittingSizeLevel
-        ).height
-        let contentSizeSettled = abs(column.bounds.height - fittedHeight) <= 0.5 / input.displayScale
-        guard offset < maximumOffset || contentSizeSettled else { return }
+        ) ?? minimumOffset
         if abs(offset - scroller.contentOffset.y) > 0.5 / input.displayScale {
             scroller.setContentOffset(CGPoint(x: scroller.contentOffset.x, y: offset), animated: false)
         }

@@ -1885,6 +1885,15 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return self
     }
 
+    private static func containsScanCamera(in components: [D.Component]) -> Bool {
+        components.contains { component in
+            if case .form(let form) = component, form.fields.contains(where: { $0.control == .scanCamera }) {
+                return true
+            }
+            return containsScanCamera(in: component.childComponents)
+        }
+    }
+
     private func installModal(_ definition: D.Modal, pages: [UKServerUIPage], instance: UUID, from page: UKServerUIPage) {
         guard let root = pages.first else { return }
         let id = definition.id
@@ -1901,6 +1910,14 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         switch definition.presentation.height {
         case .full: options.height = .full
         case .fitted(let follows, _): options.height = follows == .root ? .fitted : .fittedToTopPage
+        }
+        if pages.contains(where: { Self.containsScanCamera(in: $0.definition.components) }) {
+            #if DEBUG
+            if definition.presentation.height != .full {
+                NSLog("Forcing full-height presentation for scan modal %@", id)
+            }
+            #endif
+            options.height = .full
         }
         options.appearance = definition.presentation.appearance == .dark ? .dark : .system
         options.isFullScreen = definition.presentation.fullScreen

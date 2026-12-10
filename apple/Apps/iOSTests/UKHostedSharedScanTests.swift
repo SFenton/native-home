@@ -51,7 +51,8 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
 
     private func productionHost(using service: ProductionScanService,
                                 timeouts: EverShelfClient.Timeouts = .standard,
-                                size: CGSize = .init(width: 393, height: 852)) async throws ->
+                                size: CGSize = .init(width: 393, height: 852),
+                                modalHeight: JSONValue = .object(["type": .string("full")])) async throws ->
         (host: UKServerUIRenderer, window: UIWindow, page: UKServerUIPage) {
         let production = try productionForm(using: service, timeouts: timeouts)
         let session = try await production.open()
@@ -79,9 +80,11 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
         json = try ServerUIRendererFixture.changing(json, path: "/document/modals/0/components", to: .array([form]))
         json = try ServerUIRendererFixture.changing(json, path: "/document/modals/0/title", to: .string("Add Item"))
         json = try ServerUIRendererFixture.changing(
-            json, path: "/document/modals/0/presentation/height", to: .object(["type": .string("full")])
+            json, path: "/document/modals/0/presentation/height", to: modalHeight
         )
-        let capabilities = Set(try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string) + ["sh.form@1"])
+        var extensions = ["sh.form@1"]
+        if modalHeight["type"]?.string == "fitted" { extensions.append("sh.sheet-fit@1") }
+        let capabilities = Set(try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string) + extensions)
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
             to: .array(capabilities.sorted().map(JSONValue.string)))
         let publication = try ServerUIRendererFixture.publication(json)
@@ -287,7 +290,7 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
         _ = server
     }
 
-    func testCameraGeometrySurvivesRotationAndAX5() throws {
+    func testCameraGeometrySurvivesRotationAndAX5() async throws {
         let poses: [(name: String, portrait: CGSize, landscape: CGSize?)] = [
             ("iPhone 17e", CGSize(width: 390, height: 844), nil),
             ("iPhone 17", CGSize(width: 402, height: 874), nil),
@@ -300,9 +303,18 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
             defer { window.isHidden = true }
             let tolerance = 1 / max(1, window.traitCollection.displayScale)
             let root: UIView = page.view
+            let cameraReady = await FeatureHost.settleAsync(until: {
+                let liveIDs = Set(HostedPage.descendants(of: root).compactMap { view in
+                    !view.isHidden && view.window != nil ? view.accessibilityIdentifier : nil
+                })
+                return liveIDs.contains("scan.simulate") && liveIDs.contains("scan.cameraPill")
+            })
+            XCTAssertTrue(cameraReady, "\(pose.name): the simulated camera and status pill finish rendering")
 
             func view(_ id: String) throws -> UIView {
-                try XCTUnwrap(HostedPage.descendants(of: root).first {
+                root.setNeedsLayout()
+                root.layoutIfNeeded()
+                return try XCTUnwrap(HostedPage.descendants(of: root).first {
                     $0.accessibilityIdentifier == id && !$0.isHidden && $0.window != nil
                 }, "\(pose.name): \(id)")
             }
@@ -323,6 +335,8 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
                 FeatureHost.settle(0.4)
             }
             func assertCameraFits() throws {
+                root.setNeedsLayout()
+                root.layoutIfNeeded()
                 let camera = try view("scan.camera")
                 let (finder, footer) = finderAndFooter()
                 let input = try XCTUnwrap(
@@ -460,7 +474,12 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
             }
 
             model.goToExpiryStep()
-            FeatureHost.settle(0.4)
+            let expiryCamera = await FeatureHost.settleAsync(until: {
+                HostedPage.descendants(of: root).contains {
+                    $0.accessibilityIdentifier == "scan.simulate" && !$0.isHidden && $0.window != nil
+                }
+            })
+            XCTAssertTrue(expiryCamera, "\(pose.name): expiry camera row finishes rendering")
             let photo = try view("scan.simulate")
             XCTAssertLessThanOrEqual(frame(photo).maxY, frame(try cameraOwning(photo)).maxY + tolerance,
                                      "\(pose.name): Simulate Photo fits at AX5")
@@ -494,11 +513,8 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
                 root.setNeedsLayout()
                 root.layoutIfNeeded()
                 await FeatureHost.settleAsync(0.1)
-                let clampedManual = try view("scan.manualName").convert(try view("scan.manualName").bounds, to: window)
-                let clampedFooter = try view("scan.forward").convert(try view("scan.forward").bounds, to: window)
-                XCTAssertLessThanOrEqual(clampedManual.maxY + HassTokens.Spacing.l,
-                                         clampedFooter.minY + tolerance,
-                                         "\(pose): a UIKit clamp without a pan is revealed again")
+                XCTAssertEqual(scroller.contentOffset.y, minimumOffset, accuracy: tolerance,
+                               "\(pose): a non-pan accessibility or programmatic scroll is not undone")
             }
             let maximumOffset = max(minimumOffset,
                 scroller.contentSize.height - scroller.bounds.height + scroller.adjustedContentInset.bottom)
@@ -811,33 +827,64 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
         _ = await save.result
     }
 
-    func testScanModalsPresentFullHeight() throws {
+    func testScanModalsPresentFullHeight() async throws {
         let gallery = try UKInventoryScanServerGallery.makePublication()
         let galleryModal = try XCTUnwrap(gallery.document.modals.first {
             $0.id == "modal-scan"
         })
         XCTAssertEqual(galleryModal.presentation.height, .full)
 
-        let (_, page, window, _) = sheet()
+        let fitted: JSONValue = .object([
+            "type": .string("fitted"),
+            "follows": .string("top-page"),
+            "firstOpen": .string("canonical@1"),
+        ])
+        let (host, window, _) = try await productionHost(using: ProductionScanService(), modalHeight: fitted)
         defer { window.isHidden = true }
-        let nativeModal = try XCTUnwrap(page.navigationController as? UKHassModalController)
-        XCTAssertEqual(nativeModal.options.height, .full)
+        XCTAssertEqual(try XCTUnwrap(host.modal).options.height, .full,
+                       "the renderer upgrades a Studio-authored fitted scan modal to full height")
     }
 
-    func testIdleScanGeometryDoesNotWrite() async {
-        let (_, page, window, _) = sheet(source: .simulated, size: CGSize(width: 466, height: 678))
-        defer { window.isHidden = true }
-        await FeatureHost.settleAsync(0.5)
-        let finder = HostedPage.descendants(of: page.view).compactMap { $0 as? UKScanViewfinder }.first
-        guard let finder else {
-            XCTFail("camera finder")
-            return
+    func testIdleScanGeometryDoesNotWrite() async throws {
+        func assertIdle(_ root: UIView, pose: String) async throws {
+            await FeatureHost.settleAsync(0.5)
+            let finder = try XCTUnwrap(
+                HostedPage.descendants(of: root).compactMap { $0 as? UKScanViewfinder }.first,
+                "\(pose): camera finder"
+            )
+            let writes = finder.geometryApplyCount
+            let passes = finder.geometryLayoutPassCount
+            await FeatureHost.settleAsync(1)
+            XCTAssertEqual(finder.geometryApplyCount, writes, "\(pose): an idle camera performs no geometry writes")
+            XCTAssertLessThanOrEqual(
+                finder.geometryLayoutPassCount - passes, 4,
+                "\(pose): an idle camera does not sustain a layout-pass loop"
+            )
+            root.setNeedsLayout()
+            root.layoutIfNeeded()
+            XCTAssertEqual(finder.geometryApplyCount, writes, "\(pose): a forced layout remains idempotent")
         }
-        let writes = finder.geometryApplyCount
-        await FeatureHost.settleAsync(0.5)
-        page.view.setNeedsLayout()
-        page.view.layoutIfNeeded()
-        XCTAssertEqual(finder.geometryApplyCount, writes, "an idle camera performs no geometry writes")
+
+        let (_, nativePage, nativeWindow, _) = sheet(
+            source: .simulated, size: CGSize(width: 466, height: 678)
+        )
+        defer { nativeWindow.isHidden = true }
+        try await assertIdle(nativePage.view, pose: "native")
+        nativeWindow.isHidden = true
+
+        let service = ProductionScanService()
+        let (host, serverWindow, serverPage) = try await productionHost(using: service)
+        defer { serverWindow.isHidden = true }
+        let session = try XCTUnwrap(serverPage.formView?.session as? UKServerUIScanForm)
+        let next = try XCTUnwrap(HostedPage.descendants(of: serverPage.view).compactMap { $0 as? UIButton }.first {
+            $0.accessibilityIdentifier == "scan.forward" && !$0.isHidden
+        })
+        XCTAssertTrue(next.isEnabled)
+        next.sendActions(for: .touchUpInside)
+        let advanced = await FeatureHost.settleAsync(until: { session.model.step == .expiry })
+        XCTAssertTrue(advanced, "the real server-form Next action advances the scan")
+        try await assertIdle(serverPage.view, pose: "server after Next")
+        XCTAssertNotNil(host)
     }
 
     func testProductionLandscapeFooterPromotesNextAfterLookup() async throws {
@@ -881,6 +928,8 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
             }
         }
         XCTAssertGreaterThanOrEqual(stableSamples, 2, "scan geometry settles before the footer assertion")
+        page.view.setNeedsLayout()
+        page.view.layoutIfNeeded()
         let manualFrame = manual.convert(manual.bounds, to: window)
         let footerFrame = initialForward.convert(initialForward.bounds, to: window)
         XCTAssertLessThanOrEqual(manualFrame.maxY + HassTokens.Spacing.l, footerFrame.minY + tolerance,

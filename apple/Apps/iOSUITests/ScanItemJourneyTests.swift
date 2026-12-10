@@ -330,7 +330,7 @@ final class ScanItemJourneyTests: JourneyTestCase {
                 object: app
             )
             let result = XCTWaiter().wait(for: [expectation], timeout: 10)
-            XCTAssertEqual(result, .completed, "camera and footer did not settle for two samples")
+            XCTAssertEqual(result, .completed, "camera did not settle for two samples")
         }
 
         func assertGeometry(_ app: XCUIApplication, pose: String) {
@@ -352,9 +352,8 @@ final class ScanItemJourneyTests: JourneyTestCase {
             let clearanceBound = abs(
                 manual.frame.maxY + 16 - forward.frame.minY
             ) <= tolerance && camera.frame.height <= camera.frame.width * multiplier + tolerance
-            let floorBound = manualClears
             let cameraFrame = camera.frame, manualFrame = manual.frame, footerFrame = forward.frame
-            XCTAssertTrue((aspectBound && manualClears) || clearanceBound || floorBound,
+            XCTAssertTrue((aspectBound && manualClears) || clearanceBound,
                           "\(pose): camera geometry is unbound; camera=\(cameraFrame) manual=\(manualFrame) footer=\(footerFrame) window=\(windowFrame)")
             XCTAssertTrue(manualClears,
                           "\(pose): manual entry crosses the footer; manual=\(manualFrame) footer=\(footerFrame)")
