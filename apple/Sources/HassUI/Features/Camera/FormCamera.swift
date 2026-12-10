@@ -64,11 +64,37 @@ final class FormCameraController {
 
     /// The live-camera operations an injected host test replaces without a physical device.
     struct LiveHarness {
-        var start: (Bool) async throws -> Void
+        var start: (Bool, [BarcodeSymbology], Duration) async throws -> Void
         var stop: () -> Void
-        var capturePhoto: () async throws -> Data
+        var capturePhoto: (CGFloat, CGFloat) async throws -> Data
         var setOnBarcode: (@escaping @Sendable (String) -> Void) -> Void
         var resumeScanning: () -> Void
+
+        init(start: @escaping (Bool, [BarcodeSymbology], Duration) async throws -> Void,
+             stop: @escaping () -> Void,
+             capturePhoto: @escaping (CGFloat, CGFloat) async throws -> Data,
+             setOnBarcode: @escaping (@escaping @Sendable (String) -> Void) -> Void,
+             resumeScanning: @escaping () -> Void) {
+            self.start = start
+            self.stop = stop
+            self.capturePhoto = capturePhoto
+            self.setOnBarcode = setOnBarcode
+            self.resumeScanning = resumeScanning
+        }
+
+        init(start: @escaping (Bool) async throws -> Void,
+             stop: @escaping () -> Void,
+             capturePhoto: @escaping () async throws -> Data,
+             setOnBarcode: @escaping (@escaping @Sendable (String) -> Void) -> Void,
+             resumeScanning: @escaping () -> Void) {
+            self.init(
+                start: { barcodes, _, _ in try await start(barcodes) },
+                stop: stop,
+                capturePhoto: { _, _ in try await capturePhoto() },
+                setOnBarcode: setOnBarcode,
+                resumeScanning: resumeScanning
+            )
+        }
     }
 
     private struct MissingLiveCamera: Error {}
@@ -89,6 +115,7 @@ final class FormCameraController {
     @ObservationIgnored private var barcodeThrottle = BarcodeThrottle()
     @ObservationIgnored private var liveGeneration = 0
 
+    /// Creates a camera controller using the selected source and optional live test implementation.
     init(source: Source = FormCameraController.defaultSource,
          simulatedBarcode: String = ProcessInfo.processInfo.environment["FENTON_GALLERY_BARCODE"] ?? "0123456789012",
          live: LiveHarness? = nil) {
@@ -97,10 +124,12 @@ final class FormCameraController {
         self.live = live
     }
 
+    /// Resolves the device-appropriate camera source unless a test or gallery selects simulation.
     static var defaultSource: Source {
         source(for: ProcessInfo.processInfo.environment)
     }
 
+    /// Resolves a camera source from the supplied launch environment.
     static func source(for environment: [String: String]) -> Source {
         #if DEBUG
         if environment["FENTON_FORM_CAMERA"] == "simulated"
@@ -194,9 +223,10 @@ final class FormCameraController {
             status = .failed(Self.unavailableMessage)
             return nil
         case .live:
+            let generation = liveGeneration
             do {
                 let jpeg: Data
-                if let live { jpeg = try await live.capturePhoto() }
+                if let live { jpeg = try await live.capturePhoto(maxSide, quality) }
                 else {
                     #if os(iOS)
                     jpeg = try await box.capturePhoto(maxSide: maxSide, quality: quality)
@@ -204,9 +234,11 @@ final class FormCameraController {
                     throw MissingLiveCamera()
                     #endif
                 }
+                guard generation == liveGeneration, !Task.isCancelled else { return nil }
                 stop()
                 return jpeg
             } catch {
+                guard generation == liveGeneration, !Task.isCancelled else { return nil }
                 status = .failed(Self.unavailableMessage)
                 return nil
             }
@@ -216,11 +248,13 @@ final class FormCameraController {
     /// Selects a mode without starting hardware; used by the temporary ``ScanCameraController`` adapter.
     func select(mode: Mode) {
         self.mode = mode
-        if case let .barcode(_, cooldown) = mode {
+        if case let .barcode(_, cooldown) = mode,
+           barcodeThrottle.cooldown != cooldown {
             barcodeThrottle = BarcodeThrottle(cooldown: cooldown)
         }
     }
 
+    /// Returns the configured fixture image while the simulated controller is in photo mode.
     func simulatedPhoto() -> Data? {
         guard case .photo = mode else { return nil }
         return Self.simulatedPhoto
@@ -229,6 +263,7 @@ final class FormCameraController {
     private static let simulatedPhoto = Data([0xFF, 0xD8, 0xFF, 0xD9])
 
     private func startLive(mode: Mode) async {
+        liveGeneration += 1
         let generation = liveGeneration
         #if os(iOS)
         if live == nil {
@@ -267,7 +302,7 @@ final class FormCameraController {
             }
             if let live {
                 live.setOnBarcode(delivery)
-                try await live.start(barcodes)
+                try await live.start(barcodes, symbologies, cooldown)
             } else {
                 #if os(iOS)
                 box.setOnBarcode(delivery)
@@ -285,8 +320,9 @@ final class FormCameraController {
     }
 
     private func deliverBarcode(_ code: String) {
-        guard case .barcode = mode,
-              barcodeThrottle.accept(code, at: .now) else { return }
+        guard case .barcode = mode else { return }
+        if source == .simulated,
+           !barcodeThrottle.accept(code, at: .now) { return }
         onBarcode?(code)
     }
 }
@@ -436,7 +472,9 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
             queue.async {
                 do {
                     try self.configure()
-                    self.barcodeThrottle = BarcodeThrottle(cooldown: cooldown)
+                    if self.barcodeThrottle.cooldown != cooldown {
+                        self.barcodeThrottle = BarcodeThrottle(cooldown: cooldown)
+                    }
                     let types = barcodes
                         ? symbologies.map(\.objectType).filter(self.metadata.availableMetadataObjectTypes.contains)
                         : []
@@ -520,13 +558,14 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
-        let result: Result<Data, Error>
-        if error == nil, let data = photo.fileDataRepresentation() {
-            result = .success(Self.downscaled(data, maxSide: photoMaxSide, quality: photoQuality))
-        } else {
-            result = .failure(error ?? CaptureError.unavailable)
+        guard error == nil, let data = photo.fileDataRepresentation() else {
+            queue.async { self.finishPhoto(.failure(CaptureError.unavailable)) }
+            return
         }
-        queue.async { self.finishPhoto(result) }
+        queue.async {
+            let resized = Self.downscaled(data, maxSide: self.photoMaxSide, quality: self.photoQuality)
+            self.finishPhoto(.success(resized))
+        }
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {

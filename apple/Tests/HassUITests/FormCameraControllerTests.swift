@@ -94,6 +94,7 @@ struct ScanCameraControllerTests {
         #expect(server.calls.count == 1)
         model.scanBarcodeAgain()
         controller.resumeScanning()
+        await controller.sync(with: model)
         await controller.simulate(on: model)
         #expect(server.calls.count == 1, "no second lookup starts inside the cooldown")
         try await Task.sleep(for: .milliseconds(850))
@@ -106,9 +107,9 @@ struct ScanCameraControllerTests {
         let start = SuspendedCameraStart()
         let events = BoxEvents()
         let live = ScanCameraController.LiveHarness(
-            start: { _ in events.values.append("start"); await start.wait() },
+            start: { _, _, _ in events.values.append("start"); await start.wait() },
             stop: { events.values.append("stop") },
-            capturePhoto: { Data() },
+            capturePhoto: { _, _ in Data() },
             setOnBarcode: { _ in },
             resumeScanning: {}
         )
@@ -126,8 +127,8 @@ struct ScanCameraControllerTests {
         enum CaptureFailure: Error { case unfinished }
         var captures = 0
         let live = ScanCameraController.LiveHarness(
-            start: { _ in }, stop: {},
-            capturePhoto: {
+            start: { _, _, _ in }, stop: {},
+            capturePhoto: { _, _ in
                 captures += 1
                 if captures == 1 { throw CaptureFailure.unfinished }
                 return Data([0xFF, 0xD8, 0xFF, 0xD9])
@@ -163,6 +164,22 @@ private final class SuspendedCameraStart {
     }
 }
 
+@MainActor
+private final class SuspendedPhotoCapture {
+    private(set) var started = false
+    private var continuation: CheckedContinuation<Data, Never>?
+
+    func wait() async -> Data {
+        started = true
+        return await withCheckedContinuation { self.continuation = $0 }
+    }
+
+    func resume(with data: Data = Data([0xFF, 0xD8, 0xFF, 0xD9])) {
+        let continuation = continuation
+        self.continuation = nil
+        continuation?.resume(returning: data)
+    }
+}
 
 @MainActor
 private final class BoxEvents {
@@ -172,7 +189,7 @@ private final class BoxEvents {
 
 @MainActor
 struct FormCameraControllerTests {
-    @Test func barcodeModeUsesCustomSymbologiesAndCooldown() async {
+    @Test func barcodeModeUsesCustomSymbologiesAndCooldown() async throws {
         let mode = FormCameraController.Mode.barcode(
             symbologies: [.ean8, .code128],
             cooldown: .seconds(2)
@@ -185,9 +202,63 @@ struct FormCameraControllerTests {
         #expect(controller.mode == mode)
         #expect(controller.status == .ready)
         #expect(controller.simulate() == "123")
-        #expect(controller.simulate() == nil, "the configured cooldown suppresses duplicate values")
+        try await Task.sleep(for: .milliseconds(850))
+        #expect(controller.simulate() == nil, "the custom cooldown lasts beyond the default 800 ms")
         controller.resumeScanning()
         #expect(controller.simulate() == nil, "rescan starts a fresh cooldown window")
+        #expect(decoded == ["123"])
+    }
+
+    @Test func syncingDoesNotResetTheActiveRescanCooldown() async throws {
+        let mode = FormCameraController.Mode.barcode(
+            symbologies: BarcodeSymbology.grocery,
+            cooldown: .milliseconds(800)
+        )
+        let controller = FormCameraController(source: .simulated, simulatedBarcode: "123")
+        var decoded: [String] = []
+        controller.onBarcode = { decoded.append($0) }
+
+        await controller.start(mode)
+        #expect(controller.simulate() == "123")
+        controller.resumeScanning()
+        await controller.sync(mode: mode)
+        #expect(controller.simulate() == nil)
+        try await Task.sleep(for: .milliseconds(850))
+        #expect(controller.simulate() == "123")
+        #expect(decoded == ["123", "123"])
+    }
+
+    @Test func liveBarcodeStartReceivesConfigurationAndDeliversCodes() async {
+        var barcodes: Bool?
+        var symbologies: [BarcodeSymbology]?
+        var cooldown: Duration?
+        var delivery: (@Sendable (String) -> Void)?
+        let live = FormCameraController.LiveHarness(
+            start: { receivedBarcodes, receivedSymbologies, receivedCooldown in
+                barcodes = receivedBarcodes
+                symbologies = receivedSymbologies
+                cooldown = receivedCooldown
+            },
+            stop: {},
+            capturePhoto: { _, _ in Data() },
+            setOnBarcode: { delivery = $0 },
+            resumeScanning: {}
+        )
+        let controller = FormCameraController(source: .live, live: live)
+        var decoded: [String] = []
+        controller.onBarcode = { decoded.append($0) }
+        let mode = FormCameraController.Mode.barcode(
+            symbologies: [.ean8, .code128],
+            cooldown: .seconds(2)
+        )
+
+        await controller.start(mode)
+        delivery?("123")
+        await Task.yield()
+
+        #expect(barcodes == true)
+        #expect(symbologies == [.ean8, .code128])
+        #expect(cooldown == .seconds(2))
         #expect(decoded == ["123"])
     }
 
@@ -203,6 +274,33 @@ struct FormCameraControllerTests {
         #expect(photo == Data([0xFF, 0xD8, 0xFF, 0xD9]))
     }
 
+    @Test func livePhotoPassesCaptureConfiguration() async {
+        var maxSide: CGFloat?
+        var quality: CGFloat?
+        var stops = 0
+        let live = FormCameraController.LiveHarness(
+            start: { _, _, _ in },
+            stop: { stops += 1 },
+            capturePhoto: { receivedMaxSide, receivedQuality in
+                maxSide = receivedMaxSide
+                quality = receivedQuality
+                return Data([0xFF, 0xD8])
+            },
+            setOnBarcode: { _ in },
+            resumeScanning: {}
+        )
+        let controller = FormCameraController(source: .live, live: live)
+
+        await controller.start(.photo(maxSide: 900, quality: 0.65))
+        let photo = await controller.capturePhoto()
+
+        #expect(photo == Data([0xFF, 0xD8]))
+        #expect(maxSide == 900)
+        #expect(quality == 0.65)
+        #expect(stops == 1)
+        #expect(controller.status == .off)
+    }
+
     @Test func unavailableCameraReportsFailureAndDoesNotOfferSettings() async {
         let controller = FormCameraController(source: .unavailable)
         await controller.sync(mode: .barcode(symbologies: BarcodeSymbology.grocery, cooldown: .milliseconds(800)))
@@ -216,9 +314,9 @@ struct FormCameraControllerTests {
         let start = SuspendedCameraStart()
         let events = BoxEvents()
         let live = FormCameraController.LiveHarness(
-            start: { _ in events.values.append("start"); await start.wait() },
+            start: { _, _, _ in events.values.append("start"); await start.wait() },
             stop: { events.values.append("stop") },
-            capturePhoto: { Data() },
+            capturePhoto: { _, _ in Data() },
             setOnBarcode: { _ in },
             resumeScanning: {}
         )
@@ -238,6 +336,59 @@ struct FormCameraControllerTests {
         #expect(events.values == ["start", "stop", "stop"])
         #expect(controller.mode == .off)
         #expect(controller.status == .off)
+    }
+
+    @Test func stoppingDuringLivePhotoCaptureDoesNotReviveTheCamera() async {
+        let capture = SuspendedPhotoCapture()
+        var stops = 0
+        let live = FormCameraController.LiveHarness(
+            start: { _, _, _ in },
+            stop: { stops += 1 },
+            capturePhoto: { _, _ in await capture.wait() },
+            setOnBarcode: { _ in },
+            resumeScanning: {}
+        )
+        let controller = FormCameraController(source: .live, live: live)
+        await controller.start(.photo(maxSide: 1600, quality: 0.8))
+        let capturing = Task { await controller.capturePhoto() }
+        while !capture.started { await Task.yield() }
+
+        controller.stop()
+        capture.resume()
+        let photo = await capturing.value
+
+        #expect(photo == nil)
+        #expect(stops == 1)
+        #expect(controller.mode == .off)
+        #expect(controller.status == .off)
+    }
+
+    @Test func resyncingDuringLivePhotoCaptureDoesNotStopTheNewSession() async {
+        let capture = SuspendedPhotoCapture()
+        var starts = 0
+        var stops = 0
+        let live = FormCameraController.LiveHarness(
+            start: { _, _, _ in starts += 1 },
+            stop: { stops += 1 },
+            capturePhoto: { _, _ in await capture.wait() },
+            setOnBarcode: { _ in },
+            resumeScanning: {}
+        )
+        let controller = FormCameraController(source: .live, live: live)
+        let mode = FormCameraController.Mode.photo(maxSide: 1600, quality: 0.8)
+        await controller.start(mode)
+        let capturing = Task { await controller.capturePhoto() }
+        while !capture.started { await Task.yield() }
+
+        await controller.sync(mode: mode)
+        capture.resume()
+        let photo = await capturing.value
+
+        #expect(photo == nil)
+        #expect(starts == 2)
+        #expect(stops == 0)
+        #expect(controller.mode == mode)
+        #expect(controller.status == .ready)
     }
 
     @Test func formCameraEnvironmentFlagSelectsSimulation() {
