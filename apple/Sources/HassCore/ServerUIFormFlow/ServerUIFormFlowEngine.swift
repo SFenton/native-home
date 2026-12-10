@@ -136,12 +136,19 @@ public final class ServerUIFormFlowEngine {
 
     /// The authored flow.
     public let flow: ServerUIFormFlow
+    /// The current draft values, keyed by authored draft id.
     public private(set) var draft: [String: JSONValue] = [:]
+    /// The draft ids the viewer has edited or cleared.
     public private(set) var touched: Set<String> = []
+    /// The current state of every authored operation.
     public private(set) var states: [String: ServerUIFormFlow.Operation.State] = [:]
+    /// The current status message, if any.
     public private(set) var status: ServerUIFormFlowStatus?
+    /// The current blocking error text, if any.
     public private(set) var error: String?
+    /// Whether submission completed successfully.
     public private(set) var done = false
+    /// Whether this engine has been closed.
     public private(set) var closed = false
 
     /// The active step id.
@@ -159,7 +166,7 @@ public final class ServerUIFormFlowEngine {
     @ObservationIgnored private let operationDefinitions: [String: ServerUIFormFlow.Operation]
     @ObservationIgnored private var generations: [String: Int] = [:]
     @ObservationIgnored private var results: [String: JSONValue] = [:]
-    @ObservationIgnored private var lastSuccess: [String: String] = [:]
+    @ObservationIgnored private var lastSuccess: [String: ServerUIFormFlowOperationInput] = [:]
     @ObservationIgnored private var failureMessages: [String: String] = [:]
     @ObservationIgnored private var inFlight: [String: InFlight] = [:]
     @ObservationIgnored private var idempotency: [String: (fingerprint: String, value: String)] = [:]
@@ -171,13 +178,20 @@ public final class ServerUIFormFlowEngine {
     @ObservationIgnored private var activeJobs: [OperationJob] = []
     @ObservationIgnored private var queuedJobs: [OperationJob] = []
     @ObservationIgnored private var openTask: Task<Void, Never>?
+    @ObservationIgnored private var openStarted = false
+    @ObservationIgnored private var openWaiters: [CheckedContinuation<Void, Never>] = []
+    @ObservationIgnored private let fingerprintInput: Fingerprinter
+    @ObservationIgnored private let countBytes: ByteCounter
     private var stepIndex = 0
     @ObservationIgnored private var lastScanAt = Date.distantPast
 
     private static let logger = Logger(subsystem: "com.sfenton.home", category: "form-flow")
 
+    typealias Fingerprinter = @MainActor (JSONValue?, JSONValue) async -> String
+    typealias ByteCounter = @MainActor (JSONValue) async -> Int
+
     private struct InFlight {
-        let fingerprint: String
+        let input: ServerUIFormFlowOperationInput
         let generation: Int
         let task: Task<Void, Never>
     }
@@ -244,12 +258,25 @@ public final class ServerUIFormFlowEngine {
     }
 
     /// Creates an engine, evaluates initial draft values, and enters step one.
-    public init(flow: ServerUIFormFlow, reader: any ServerUIReading, host: any ServerUIFormFlowHost) {
+    public convenience init(flow: ServerUIFormFlow, reader: any ServerUIReading, host: any ServerUIFormFlowHost) {
+        self.init(
+            flow: flow, reader: reader, host: host,
+            fingerprintInput: { target, data in
+                await ServerUIFormFlowData.fingerprint(target: target, data: data)
+            },
+            countBytes: { await ServerUIFormFlowData.byteCount($0) }
+        )
+    }
+
+    init(flow: ServerUIFormFlow, reader: any ServerUIReading, host: any ServerUIFormFlowHost,
+         fingerprintInput: @escaping Fingerprinter, countBytes: @escaping ByteCounter) {
         self.flow = flow
         self.reader = reader
         self.host = host
-        self.draftDefinitions = Dictionary(uniqueKeysWithValues: flow.draft.map { ($0.key, $0) })
-        self.operationDefinitions = Dictionary(uniqueKeysWithValues: flow.operations.map { ($0.id, $0) })
+        self.fingerprintInput = fingerprintInput
+        self.countBytes = countBytes
+        draftDefinitions = Dictionary(uniqueKeysWithValues: flow.draft.map { ($0.key, $0) })
+        operationDefinitions = Dictionary(uniqueKeysWithValues: flow.operations.map { ($0.id, $0) })
         for operation in flow.operations {
             states[operation.id] = .idle
             generations[operation.id] = 0
@@ -259,8 +286,19 @@ public final class ServerUIFormFlowEngine {
                   let value = initial.evaluate(reading(input: nil)).json else { continue }
             _ = assignDraft(definition.key, value: value, byUser: false)
         }
-        openTask = Task { @MainActor [weak self] in
-            await self?.runActions(flow.steps[0].onEnter, byUser: false)
+        let onEnter = flow.steps[0].onEnter
+        var asyncIndex = 0
+        while asyncIndex < onEnter.count,
+              applySynchronousAction(onEnter[asyncIndex], byUser: false, input: nil) {
+            asyncIndex += 1
+        }
+        let remaining = Array(onEnter.dropFirst(asyncIndex))
+        if remaining.isEmpty {
+            releaseOpen()
+        } else {
+            openTask = Task { @MainActor [weak self] in
+                await self?.runActions(remaining, byUser: false, opening: true)
+            }
         }
     }
 
@@ -417,10 +455,34 @@ public final class ServerUIFormFlowEngine {
     // MARK: Actions and navigation
 
     private func awaitOpen() async {
-        if let openTask { await openTask.value }
+        guard !openStarted else { return }
+        await withCheckedContinuation { openWaiters.append($0) }
     }
 
-    private func runActions(_ actions: [ServerUIFormFlow.Action], byUser: Bool, input: JSONValue? = nil) async {
+    private func releaseOpen() {
+        guard !openStarted else { return }
+        openStarted = true
+        let waiters = openWaiters
+        openWaiters.removeAll(keepingCapacity: true)
+        for waiter in waiters { waiter.resume() }
+    }
+
+    private func applySynchronousAction(_ action: ServerUIFormFlow.Action, byUser: Bool, input: JSONValue?) -> Bool {
+        switch action {
+        case let .set(key, value):
+            setValue(.set(key: key, value: value), byUser: byUser)
+            return true
+        case .cancel(let id):
+            cancel(id)
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func runActions(_ actions: [ServerUIFormFlow.Action], byUser: Bool, input: JSONValue? = nil,
+                            opening: Bool = false) async {
+        if opening { releaseOpen() }
         for action in actions {
             if closed { return }
             switch action {
@@ -593,21 +655,25 @@ public final class ServerUIFormFlowEngine {
         do {
             evaluated = try ServerUIFormFlowData.operationInput(for: operation, reading: reading(input: input))
         } catch {
+            abandon(id)
             let generation = (generations[id] ?? 0) + 1
             generations[id] = generation
             states[id] = .running
+            inFlight[id] = nil
             fail(operation, generation: generation, cause: error)
             return
         }
-        let fingerprint = await ServerUIFormFlowData.fingerprint(target: evaluated.target, data: evaluated.data)
-        guard !closed else { return }
+
         let reusesInput = sameInput || operation.reuse
-        if reusesInput, let existing = inFlight[id], existing.fingerprint == fingerprint {
+        if reusesInput, let existing = inFlight[id], inputsMatch(evaluated, existing.input) {
             if waitForCompletion { await existing.task.value }
             return
         }
-        if reusesInput, lastSuccess[id] == fingerprint {
+        if reusesInput, let lastSuccess = lastSuccess[id], inputsMatch(evaluated, lastSuccess) {
+            abandon(id)
+            generations[id, default: 0] += 1
             states[id] = .succeeded
+            inFlight[id] = nil
             return
         }
 
@@ -615,16 +681,30 @@ public final class ServerUIFormFlowEngine {
         let generation = (generations[id] ?? 0) + 1
         generations[id] = generation
         states[id] = .running
+        inFlight[id] = nil
+        let fingerprint = await fingerprintInput(evaluated.target, evaluated.data)
+        guard !closed, generation == generations[id], states[id] == .running else { return }
+
+        let prepared = ServerUIFormFlowOperationInput(
+            target: evaluated.target, data: evaluated.data, fingerprint: fingerprint
+        )
         let callInput = withIdempotency(operation: operation, target: evaluated.target,
                                         data: evaluated.data, fingerprint: fingerprint)
         let task: Task<Void, Never> = Task { @MainActor [weak self] in
             guard let self else { return }
+            let requestBytes = await self.countBytes(callInput.data)
+            guard !self.closed, generation == self.generations[id], self.states[id] == .running else { return }
+            guard requestBytes <= ServerUIFormFlowData.maximumRequestBytes else {
+                self.fail(operation, generation: generation,
+                          cause: ServerUIFormFlowData.EvaluationError.requestPayloadTooLarge)
+                return
+            }
             await self.enqueue(id: id, generation: generation) { [weak self] in
                 await self?.run(operation, id: id, generation: generation, callInput: callInput,
-                                fingerprint: fingerprint, captureInput: input)
+                                input: prepared, captureInput: input)
             }
         }
-        inFlight[id] = InFlight(fingerprint: fingerprint, generation: generation, task: task)
+        inFlight[id] = InFlight(input: prepared, generation: generation, task: task)
         if waitForCompletion {
             await task.value
             if inFlight[id]?.generation == generation { inFlight[id] = nil }
@@ -636,14 +716,15 @@ public final class ServerUIFormFlowEngine {
         }
     }
 
+    private func inputsMatch(_ lhs: ServerUIFormFlowOperationInput,
+                              _ rhs: ServerUIFormFlowOperationInput) -> Bool {
+        lhs.target == rhs.target && lhs.data == rhs.data
+    }
+
     private func run(_ operation: ServerUIFormFlow.Operation, id: String, generation: Int,
-                     callInput: (target: JSONValue?, data: JSONValue), fingerprint: String,
+                     callInput: (target: JSONValue?, data: JSONValue), input: ServerUIFormFlowOperationInput,
                      captureInput: JSONValue?) async {
-        guard generation == generations[id], states[id] == .running else { return }
-        guard await ServerUIFormFlowData.byteCount(callInput.data) <= ServerUIFormFlowData.maximumRequestBytes else {
-            fail(operation, generation: generation, cause: ServerUIFormFlowData.EvaluationError.invalidTarget)
-            return
-        }
+        guard !closed, generation == generations[id], states[id] == .running else { return }
         pendingCalls.append(ServerUIFormFlowCallSnapshot(id: id, service: operation.service,
                                                          target: callInput.target, data: callInput.data))
         let request = ServerUIFormFlowCallRequest(id: id, service: operation.service, target: callInput.target,
@@ -658,11 +739,14 @@ public final class ServerUIFormFlowEngine {
         case .abandoned:
             return
         }
-        guard generation == generations[id], states[id] == .running else { return }
-        guard await ServerUIFormFlowData.byteCount(response) <= ServerUIFormFlowData.maximumResponseBytes else {
-            fail(operation, generation: generation, cause: ServerUIFormFlowData.EvaluationError.invalidTarget)
+        guard !closed, generation == generations[id], states[id] == .running else { return }
+        guard await countBytes(response) <= ServerUIFormFlowData.maximumResponseBytes else {
+            guard !closed, generation == generations[id], states[id] == .running else { return }
+            fail(operation, generation: generation,
+                 cause: ServerUIFormFlowData.EvaluationError.responsePayloadTooLarge)
             return
         }
+        guard !closed, generation == generations[id], states[id] == .running else { return }
         let current = (id: id, response: response)
         if let failWhen = operation.failWhen, condition(failWhen, current: current) {
             fail(operation, generation: generation, response: response)
@@ -670,7 +754,7 @@ public final class ServerUIFormFlowEngine {
         }
         results[id] = response
         states[id] = .succeeded
-        lastSuccess[id] = fingerprint
+        lastSuccess[id] = input
         for assignment in operation.assign {
             guard generation == generations[id] else { return }
             if let when = assignment.when, !condition(when, current: current) { continue }

@@ -15,6 +15,8 @@ enum ServerUIFormFlowData {
 
     enum EvaluationError: Error, Equatable {
         case invalidTarget
+        case requestPayloadTooLarge
+        case responsePayloadTooLarge
     }
 
     @MainActor

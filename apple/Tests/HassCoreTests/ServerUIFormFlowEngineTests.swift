@@ -68,7 +68,7 @@ private struct ServerUIFormFlowRichReading: ServerUIReading {
     func readRaw(sourceId: String) -> ServerUIReadResult { .value(.string("on")) }
     func readChanged(sourceId: String) -> ServerUIReadResult { .value(.string("2026-01-01T00:00:00Z")) }
     func viewerPersonState() -> ServerUIReadResult { .value(.string("home")) }
-    var viewer: ServerUIViewer? { .init(userId: "user", isAdmin: true, personEntityId: "person.demo") }
+    var viewer: ServerUIViewer? { .init(userId: "user", isAdmin: true, personEntityId: "person.demo_viewer") }
     var controlValue: JSONValue? { .string("control") }
     var controlValues: [String: JSONValue] { ["stop": .number(3)] }
     var clock: ServerUIClock? { .init(now: "2026-01-02T03:04:05", utcOffsetMinutes: 60) }
@@ -161,6 +161,124 @@ struct ServerUIFormFlowEngineTests {
         #expect(engine.states["op0"] == .failed)
         #expect(!engine.isBusy)
         #expect(engine.error == "Failed")
+    }
+
+    @Test func cancellingDuringFingerprintLeavesTheOperationIdleAndUnsent() async throws {
+        var fingerprintWaiter: CheckedContinuation<String, Never>?
+        let host = ServerUIFormFlowManualHost()
+        let operation = operation("op0", mode: .blocking)
+        let cancel = ServerUIFormFlow.Field(
+            id: "cancel", key: nil, label: "Cancel",
+            control: .button([.cancel(operation: "op0")], role: .default),
+            placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil
+        )
+        let engine = ServerUIFormFlowEngine(
+            flow: flow(operations: [operation], fields: [cancel]),
+            reader: ServerUIFormFlowEmptyReading(), host: host,
+            fingerprintInput: { _, _ in
+                await withCheckedContinuation { fingerprintWaiter = $0 }
+            },
+            countBytes: { await ServerUIFormFlowData.byteCount($0) }
+        )
+        let starting = Task { @MainActor in await engine.press("primary") }
+        #expect(await eventually { fingerprintWaiter != nil })
+        #expect(engine.isBusy)
+
+        await engine.press("cancel")
+        #expect(engine.states["op0"] == .idle)
+        #expect(!engine.isBusy)
+        #expect(host.requests.isEmpty)
+        fingerprintWaiter?.resume(returning: "fingerprint")
+        await starting.value
+        #expect(host.requests.isEmpty)
+        engine.close()
+    }
+
+    @Test func cancellationDuringRequestSizingNeverUsesAConcurrencySlot() async throws {
+        var sizingWaiter: CheckedContinuation<Int, Never>?
+        var fastWaiters: [String: CheckedContinuation<JSONValue, any Error>] = [:]
+        let host = ServerUIFormFlowManualHost()
+        host.callHandler = { request in
+            try await withCheckedThrowingContinuation { fastWaiters[request.id] = $0 }
+        }
+        let large = operation("op0", mode: .blocking, data: [
+            .value(key: "payload", value: .literal(.string("sizing")), when: nil)
+        ])
+        let fast = (1...4).map { operation("op\($0)") }
+        let cancel = ServerUIFormFlow.Field(
+            id: "cancel", key: nil, label: "Cancel",
+            control: .button([.cancel(operation: "op0")], role: .default),
+            placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil
+        )
+        let runFast = ServerUIFormFlow.Field(
+            id: "fast", key: nil, label: "Run fast",
+            control: .button(fast.map { .run(operation: $0.id) }, role: .default),
+            placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil
+        )
+        let engine = ServerUIFormFlowEngine(
+            flow: flow(operations: [large] + fast, fields: [cancel, runFast]),
+            reader: ServerUIFormFlowEmptyReading(), host: host,
+            fingerprintInput: { target, data in
+                await ServerUIFormFlowData.fingerprint(target: target, data: data)
+            },
+            countBytes: { value in
+                if value == .object(["payload": .string("sizing")]) {
+                    return await withCheckedContinuation { sizingWaiter = $0 }
+                }
+                return await ServerUIFormFlowData.byteCount(value)
+            }
+        )
+        let starting = Task { @MainActor in await engine.press("primary") }
+        #expect(await eventually { sizingWaiter != nil })
+
+        await engine.press("cancel")
+        #expect(engine.states["op0"] == .idle)
+        await engine.press("fast")
+        #expect(await eventually { host.requests.count == 4 })
+        #expect(host.requests.map(\.id) == ["op1", "op2", "op3", "op4"])
+        sizingWaiter?.resume(returning: 1)
+        await starting.value
+        await flush()
+        #expect(host.requests.allSatisfy { $0.id != "op0" })
+
+        for waiter in fastWaiters.values { waiter.resume(returning: .null) }
+        await flush()
+        engine.close()
+    }
+
+    @Test func stepZeroSynchronousSetupRunsAtInitAndBlockingWorkCanBeCancelled() async throws {
+        var onEnterCall: CheckedContinuation<JSONValue, any Error>?
+        let host = ServerUIFormFlowManualHost()
+        host.callHandler = { _ in
+            try await withCheckedThrowingContinuation { onEnterCall = $0 }
+        }
+        let operation = operation("op0", mode: .blocking)
+        let step = ServerUIFormFlow.Step(
+            id: "details", title: "Details", instructions: [],
+            groups: [.init(id: "main", title: nil, footer: nil, visibleWhen: nil, fields: [])],
+            primary: .init(label: .literal(.string("Continue")), actions: [], enabledWhen: nil),
+            secondary: .init(label: .literal(.string("Cancel")),
+                             actions: [.cancel(operation: "op0")], enabledWhen: nil),
+            onEnter: [
+                .set(key: "title", value: .operand(.literal(.string("Ready")))),
+                .run(operation: "op0")
+            ]
+        )
+        let engine = ServerUIFormFlowEngine(
+            flow: flow(operations: [operation], primaryActions: [], steps: [step]),
+            reader: ServerUIFormFlowEmptyReading(), host: host
+        )
+        #expect(engine.draft["title"] == .string("Ready"))
+        #expect(engine.snapshot().draft["title"] == .string("Ready"))
+        #expect(await eventually { onEnterCall != nil })
+        #expect(engine.isBusy)
+
+        await engine.press("secondary")
+        #expect(engine.states["op0"] == .idle)
+        #expect(!engine.isBusy)
+        onEnterCall?.resume(returning: .null)
+        await flush()
+        engine.close()
     }
 
     @Test func payloadCapsRejectLargeRequestsAndResponses() async throws {
@@ -428,14 +546,14 @@ struct ServerUIFormFlowEngineTests {
         #expect(refreshed == [.provider("inventory")])
 
         let response = Task { try await host.call(.init(id: "response", service: "demo.answer",
-                                                         target: .object(["entity_id": .string("light.demo")]),
+                                                         target: .object(["entity_id": .string("light.demo_lamp")]),
                                                          data: .object(["number": .number(2)]),
                                                          timeout: .seconds(3), response: true)) }
         let responseRequest = try await pending(mock)
         #expect(responseRequest.request.shouldRetry == false)
         #expect(responseRequest.request.data["domain"] as? String == "demo")
         #expect(responseRequest.request.data["return_response"] as? Bool == true)
-        #expect((responseRequest.request.data["target"] as? [String: Any])?["entity_id"] as? String == "light.demo")
+        #expect((responseRequest.request.data["target"] as? [String: Any])?["entity_id"] as? String == "light.demo_lamp")
         #expect((responseRequest.request.data["service_data"] as? [String: Any])?["number"] as? Int == 2)
         responseRequest.completion(.success(HAData(value: ["response": ["ok": true]])))
         #expect(try await response.value == .object(["ok": .bool(true)]))
