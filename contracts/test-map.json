@@ -2809,6 +2809,24 @@
    "journeys": []
   },
   {
+   "prefix": "apple/Sources/HassCore/ServerUIFormFlow/",
+   "swift": [
+    "ServerUIFormFlowEngineTests",
+    "ServerUIFormFlowEvaluationTests",
+    "ServerUIFormFlowParityTests",
+    "ServerUIFormFlowCompilerTests"
+   ],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Tests/HassCoreTests/ContractCorpus/evaluation/form-flow-",
+   "swift": [
+    "ServerUIFormFlowEvaluationTests",
+    "ServerUIExpressionCorpusTests"
+   ],
+   "journeys": []
+  },
+  {
    "prefix": "apple/Sources/HassCore/ServerUIFlow/",
    "swift": [
     "ServerUIFlowSessionTests",
