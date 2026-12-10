@@ -1219,6 +1219,7 @@ enum ServerUICompositionShape {
             case .limitExceeded:
                 guard issue.pointer.hasPrefix(rootPointer + "/") else { return true }
                 let parts = issue.pointer.dropFirst(rootPointer.count + 1).split(separator: "/").map(String.init)
+                if isInsideLiteralValue(parts, in: root) { return true }
                 if case .array(let items)? = value(at: parts, in: root), !items.isEmpty { return false }
                 return true
             case .invalidValue:
@@ -1242,6 +1243,24 @@ enum ServerUICompositionShape {
                 return false
             }
         }
+    }
+
+    private static func isInsideLiteralValue(_ parts: [String], in root: JSONValue) -> Bool {
+        var current = root
+        for part in parts {
+            switch current {
+            case .object(let object):
+                if object["type"] == .string("literal"), part == "value" { return true }
+                guard let next = object[part] else { return false }
+                current = next
+            case .array(let array):
+                guard let index = Int(part), array.indices.contains(index) else { return false }
+                current = array[index]
+            default:
+                return false
+            }
+        }
+        return false
     }
 
     private static func value(at parts: [String], in root: JSONValue) -> JSONValue? {

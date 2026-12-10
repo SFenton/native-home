@@ -433,7 +433,15 @@ struct ServerUIFormFlowCompilerTests {
             (.object(["key": .string("a"), "value": .object(["type": .string("control")])]),
              ["sh.operands@1"], .invalidCombination, "\(prefix)/value"),
             (.object(["key": .string("a"), "value": .object(["type": .string("item"), "path": .array([.string("__proto__")])])]),
-             ["sh.operands@1", "sh.pipeline-operands@1"], .invalidCombination, "\(prefix)/value")
+             ["sh.operands@1", "sh.pipeline-operands@1"], .invalidCombination, "\(prefix)/value"),
+            (.object(["key": .string("a"), "value": .object([
+                "type": .string("literal"),
+                "value": .array((0..<65).map { .number(Double($0)) })
+            ])]), [], .limitExceeded, "\(prefix)/value/value"),
+            (.object(["key": .string("a"), "value": .object([
+                "type": .string("literal"),
+                "value": .array([.array([.array([.array([.array([.number(1)])])])])])
+            ])]), [], .limitExceeded, "\(prefix)/value/value/0/0/0/0")
         ]
         for (entry, caps, expectedCode, expectedPointer) in probes {
             let doc = try changingForm(in: base) { root, props in
