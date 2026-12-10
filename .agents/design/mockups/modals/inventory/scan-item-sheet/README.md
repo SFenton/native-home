@@ -11,6 +11,9 @@
   scroll the form. Geometry is recomputed after rotation, fold and text-size layout changes; the sheet uses only its full-height detent.
 - Feedback: the result status row follows the header; info, warning and error carry an icon and text; scan status alone opts into AX vertical stacking; VoiceOver announces a changed status
 - Motion: step changes are cuts; the camera status arc and quantity stepper keep the recorded rules
-- Devices: iPhone, Duo folded and unfolded portrait and landscape, and iPad portrait and landscape are mocked; the iPhone, iPad, folded Duo portrait and unfolded Duo portrait simulator journeys and accessibility audits pass, while unfolded and folded Duo landscape journeys and the Duo rotation round trip (both blocked by pose tooling, #262), physical-device evidence and full accessibility-tree certification remain outstanding
+- Devices: iPhone, Duo folded and unfolded in both orientations, and iPad in both orientations are mocked.
+  - Passing: the iPhone, iPad and Duo portrait simulator journeys and accessibility audits.
+  - Outstanding: Duo landscape journeys and the Duo rotation round trip (blocked by the Duo pose tooling).
+  - Outstanding: physical-device evidence and full accessibility-tree certification.
 - Modal chrome: the full-height form keeps the shared sheet grabber and rail policy: no grabber on iPhone/iPad, a grabber on the Duo full-height sheet, none while Add is in flight, and the sheet's bar items in the Duo rail
 - Exit: lookups and reads never ask “Stop Waiting?”; a draft (a scanned barcode or typed name counts) asks “Discard changes?” on Cancel or swipe-down, also while a lookup or read runs, and discarding cancels that work; Back returns one step without asking; Add asks “Stop Waiting?” instead; Close completes a successful add
