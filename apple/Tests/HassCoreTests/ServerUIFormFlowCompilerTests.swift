@@ -63,27 +63,214 @@ struct ServerUIFormFlowCompilerTests {
         ) == expected, "\(item.file) threw \(thrown); expected \(expected)")
     }
 
-    @Test func valueModelIsEquatable() {
-        let label = ServerUIOperand.literal(.string("Next"))
-        let action = ServerUIFormFlow.StepAction(label: label, actions: [.submit], enabledWhen: nil)
-        let flow = ServerUIFormFlow(
-            title: nil,
-            subtitle: nil,
-            draft: [.init(key: "name", kind: .text)],
-            steps: [.init(id: "one", title: nil, instructions: [], groups: [
-                .init(id: "main", title: nil, footer: nil, visibleWhen: nil, fields: [
-                    .init(id: "name", key: "name", label: "Name", control: .text,
-                          placeholder: nil, required: true, visibleWhen: nil, enabledWhen: nil)
+    @Test func viewerOnlyPredicateRequiresConditionsCapability() throws {
+        let file = "reject/pending-form-flow-minimal.json"
+        let fixture = try changingForm(in: file) { _, props in
+            try mutateFlow(&props) { flow in
+                try mutateOperation(&flow, at: 0) { operation in
+                    operation["when"] = .object(["type": .string("viewer"), "isAdmin": .bool(true)])
+                }
+            }
+        }
+        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) {
+            try decode(fixture, from: file)
+        }
+
+        var root = try #require(dictionary(fixture))
+        addCapability("sh.conditions@1", to: &root)
+        _ = try decode(.object(root), from: file)
+    }
+
+    @Test func capturePredicateReadsInputOnlyForCaptureOperations() throws {
+        let file = "reject/pending-photo-capture-basic.json"
+        func fixture(captureRuns: Bool) throws -> JSONValue {
+            try changingForm(in: file) { root, props in
+                addCapability("sh.conditions@1", to: &root)
+                try mutateFlow(&props) { flow in
+                    try mutateOperation(&flow, at: 0) { operation in
+                        var data = try #require(operation["data"]?.array)
+                        var entry = try #require(dictionary(data[0]))
+                        entry["when"] = .object([
+                            "type": .string("exists"),
+                            "value": inputRead
+                        ])
+                        entry["value"] = .object(["type": .string("literal"), "value": .string("capture")])
+                        data[0] = .object(entry)
+                        operation["data"] = .array(data)
+                    }
+                    if !captureRuns {
+                        var steps = try #require(flow["steps"]?.array)
+                        var step = try #require(dictionary(steps[0]))
+                        var groups = try #require(step["groups"]?.array)
+                        var group = try #require(dictionary(groups[0]))
+                        var fields = try #require(group["fields"]?.array)
+                        var field = try #require(dictionary(fields[1]))
+                        var capture = try #require(dictionary(field["capture"]))
+                        capture["onCapture"] = .array([.object(["type": .string("submit")])])
+                        field["capture"] = .object(capture)
+                        fields[1] = .object(field)
+                        group["fields"] = .array(fields)
+                        groups[0] = .object(group)
+                        step["groups"] = .array(groups)
+                        steps[0] = .object(step)
+                        flow["steps"] = .array(steps)
+                    }
+                }
+            }
+        }
+
+        _ = try decode(fixture(captureRuns: true), from: file)
+        #expect(throws: ServerUICompositionError(.invalidCombination,
+            "/document/pages/2/components/0/props/flow/operations/0/data/0/when/value/from")) {
+            try decode(fixture(captureRuns: false), from: file)
+        }
+    }
+
+    @Test func noteValueReferencesAreChecked() throws {
+        let file = "reject/pending-form-flow-minimal.json"
+        let fixture = try changingForm(in: file) { _, props in
+            try mutateFlow(&props) { flow in
+                var steps = try #require(flow["steps"]?.array)
+                var step = try #require(dictionary(steps[0]))
+                var groups = try #require(step["groups"]?.array)
+                var group = try #require(dictionary(groups[0]))
+                var fields = try #require(group["fields"]?.array)
+                fields.append(.object([
+                    "id": .string("note"), "label": .string("Note"), "control": .string("note"),
+                    "value": draftRead("missing")
+                ]))
+                group["fields"] = .array(fields)
+                groups[0] = .object(group)
+                step["groups"] = .array(groups)
+                steps[0] = .object(step)
+                flow["steps"] = .array(steps)
+            }
+        }
+        #expect(throws: ServerUICompositionError(.invalidReference,
+            "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/1/value/from/key")) {
+            try decode(fixture, from: file)
+        }
+    }
+
+    @Test func listItemReferencesUseItemsPointer() throws {
+        let file = "reject/pending-form-flow-minimal.json"
+        let fixture = try changingForm(in: file) { _, props in
+            try mutateFlow(&props) { flow in
+                try mutateOperation(&flow, at: 0) { operation in
+                    var data = try #require(operation["data"]?.array)
+                    var entry = try #require(dictionary(data[0]))
+                    entry["value"] = .object(["type": .string("list"), "items": .array([draftRead("missing")])])
+                    data[0] = .object(entry)
+                    operation["data"] = .array(data)
+                }
+            }
+        }
+        #expect(throws: ServerUICompositionError(.invalidReference,
+            "/document/pages/2/components/0/props/flow/operations/0/data/0/value/items/0/from/key")) {
+            try decode(fixture, from: file)
+        }
+    }
+
+    @Test func servicePatternMatchesStudio() throws {
+        let file = "reject/pending-form-flow-minimal.json"
+        let fixture = try changingForm(in: file) { _, props in
+            try mutateFlow(&props) { flow in
+                try mutateOperation(&flow, at: 0) { operation in
+                    operation["service"] = .string(String(repeating: "1", count: 200) + ".save")
+                }
+            }
+        }
+        _ = try decode(fixture, from: file)
+    }
+
+    @Test(arguments: ["barcode-scanner", "photo-capture"])
+    func providerFlowControlEmitsOnlyInvalidCombination(_ control: String) throws {
+        let file = "accept/form-presentation-all.json"
+        let fixture = try changingForm(in: file) { _, props in
+            var fields = try #require(props["fields"]?.array)
+            var field = try #require(dictionary(fields[0]))
+            field["control"] = .string(control)
+            fields[0] = .object(field)
+            props["fields"] = .array(fields)
+        }
+        let pointer = "/document/pages/2/components/0/props/fields/0/control"
+        let found = ServerUICompositionShape.issues(of: fixture, against: ServerUICompositionShape.publication)
+            .filter { $0.pointer == pointer }
+        #expect(found.count == 1)
+        #expect(found.first == ServerUICompositionError(.invalidCombination, pointer))
+    }
+
+    @Test func nonFlowReadDiagnosticsKeepLegacyCodesAndOrder() {
+        let makeRead: (JSONValue, JSONValue) -> JSONValue = { from, kind in
+            .object([
+                "type": .string("read"), "from": from, "as": kind, "missing": .string("unavailable")
+            ])
+        }
+
+        var nonObject = ServerUIExpressionParser()
+        _ = nonObject.operand(makeRead(.string("bad"), .string("string")), at: "/value")
+        #expect(nonObject.issues == [.init(.invalidValue, "/value/from")])
+
+        var malformed = ServerUIExpressionParser()
+        let from: JSONValue = .object([
+            "type": .number(1), "sourceId": .string("source-demo"), "path": .array([.string("state")])
+        ])
+        _ = malformed.operand(makeRead(from, .number(1)), at: "/value")
+        #expect(malformed.issues == [
+            .init(.unknownVariant, "/value/from/type"),
+            .init(.unknownVariant, "/value/as")
+        ])
+
+        var input = ServerUIExpressionParser()
+        _ = input.operand(makeRead(.object(["type": .string("input")]), .string("string")), at: "/value")
+        #expect(input.issues == [.init(.invalidCombination, "/value/from")])
+    }
+
+    @Test func expressionIssuesDoNotHideEarlierSemanticIssue() throws {
+        let file = "reject/pending-photo-capture-basic.json"
+        let fixture = try changingForm(in: file) { root, props in
+            addCapability("sh.conditions@1", to: &root)
+            try mutateFlow(&props) { flow in
+                var draft = try #require(flow["draft"]?.array)
+                var entry = try #require(dictionary(draft[0]))
+                entry["initial"] = .object([
+                    "type": .string("read"),
+                    "from": .object([
+                        "type": .string("source"), "sourceId": .string("missing-source"),
+                        "path": .array([.string("state")])
+                    ]),
+                    "as": .string("string"), "missing": .string("unavailable")
                 ])
-            ], primary: action, secondary: nil, onEnter: [])],
-            operations: [],
-            submit: .init(operation: "submit", ensure: [], requires: nil, requiresText: nil,
-                          done: .init(mode: .dismiss, title: label, message: nil), refresh: []),
-            exit: nil,
-            unavailableText: nil
-        )
-        #expect(flow == flow)
-        #expect(flow.draft.first?.kind == .text)
+                draft[0] = .object(entry)
+                flow["draft"] = .array(draft)
+                try mutateOperation(&flow, at: 0) { operation in
+                    var data = try #require(operation["data"]?.array)
+                    var item = try #require(dictionary(data[0]))
+                    item["when"] = .object(["type": .string("exists"), "value": inputRead])
+                    data[0] = .object(item)
+                    operation["data"] = .array(data)
+                }
+                var steps = try #require(flow["steps"]?.array)
+                var step = try #require(dictionary(steps[0]))
+                var groups = try #require(step["groups"]?.array)
+                var group = try #require(dictionary(groups[0]))
+                var fields = try #require(group["fields"]?.array)
+                var field = try #require(dictionary(fields[1]))
+                var capture = try #require(dictionary(field["capture"]))
+                capture["onCapture"] = .array([.object(["type": .string("submit")])])
+                field["capture"] = .object(capture)
+                fields[1] = .object(field)
+                group["fields"] = .array(fields)
+                groups[0] = .object(group)
+                step["groups"] = .array(groups)
+                steps[0] = .object(step)
+                flow["steps"] = .array(steps)
+            }
+        }
+        #expect(throws: ServerUICompositionError(.invalidReference,
+            "/document/pages/2/components/0/props/flow/draft/0/initial/from/sourceId")) {
+            try decode(fixture, from: file)
+        }
     }
 
     @Test func parserScopesFlowExpressions() {
@@ -137,6 +324,74 @@ struct ServerUIFormFlowCompilerTests {
         #expect(facts.issues.map(\.code).allSatisfy { $0 == .invalidCombination })
         #expect(facts.issues.map(\.pointer).contains("/operand"))
         #expect(facts.issues.map(\.pointer).contains("/predicate"))
+    }
+
+    private func changingForm(in file: String,
+                              _ change: (inout [String: JSONValue], inout [String: JSONValue]) throws -> Void) throws -> JSONValue {
+        var root = try #require(dictionary(try JSONDecoder().decode(JSONValue.self, from: corpusBytes(file))))
+        var document = try #require(dictionary(root["document"]))
+        var pages = try #require(document["pages"]?.array)
+        var page = try #require(dictionary(pages[2]))
+        var components = try #require(page["components"]?.array)
+        var component = try #require(dictionary(components[0]))
+        var props = try #require(dictionary(component["props"]))
+        try change(&root, &props)
+        component["props"] = .object(props)
+        components[0] = .object(component)
+        page["components"] = .array(components)
+        pages[2] = .object(page)
+        document["pages"] = .array(pages)
+        root["document"] = .object(document)
+        return .object(root)
+    }
+
+    private func dictionary(_ value: JSONValue?) -> [String: JSONValue]? {
+        guard case .object(let object)? = value else { return nil }
+        return object
+    }
+
+    private func mutateFlow(_ props: inout [String: JSONValue],
+                            _ change: (inout [String: JSONValue]) throws -> Void) throws {
+        var flow = try #require(dictionary(props["flow"]))
+        try change(&flow)
+        props["flow"] = .object(flow)
+    }
+
+    private func mutateOperation(_ flow: inout [String: JSONValue], at index: Int,
+                                 _ change: (inout [String: JSONValue]) throws -> Void) throws {
+        var operations = try #require(flow["operations"]?.array)
+        var operation = try #require(dictionary(operations[index]))
+        try change(&operation)
+        operations[index] = .object(operation)
+        flow["operations"] = .array(operations)
+    }
+
+    private func addCapability(_ id: String, to root: inout [String: JSONValue]) {
+        var capabilities = root["capabilities"]?.array ?? []
+        if !capabilities.contains(.string(id)) { capabilities.append(.string(id)) }
+        capabilities.sort { ($0.string ?? "") < ($1.string ?? "") }
+        root["capabilities"] = .array(capabilities)
+    }
+
+    private func draftRead(_ key: String) -> JSONValue {
+        .object([
+            "type": .string("read"), "from": .object(["type": .string("draft"), "key": .string(key)]),
+            "as": .string("string"), "missing": .string("unavailable")
+        ])
+    }
+
+    private var inputRead: JSONValue {
+        .object([
+            "type": .string("read"), "from": .object(["type": .string("input")]),
+            "as": .string("string"), "missing": .string("unavailable")
+        ])
+    }
+
+    private func decode(_ fixture: JSONValue, from file: String) throws -> ServerUICompositionPublication {
+        let item = try #require(ServerUIContractCorpusTests.cases.first { $0.file == file })
+        return try HouseConfigSource.$scoped.withValue(ServerUIContractCorpusTests.house(for: item)) {
+            try ServerUICompositionCompiler.decode(JSONEncoder().encode(fixture), accepting: Self.accepting)
+        }
     }
 
     private func corpusBytes(_ file: String) throws -> Data {

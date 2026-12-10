@@ -2,6 +2,24 @@ import CryptoKit
 import Foundation
 import FentonActivityModel
 
+private func formFlowContainsPredicate(_ value: JSONValue) -> Bool {
+    let predicateTypes = Set(["state", "numeric", "viewer", "viewer-person", "all", "any", "not",
+                              "compare", "in", "exists", "touched", "operation"])
+    switch value {
+    case .array(let values):
+        return values.contains(where: formFlowContainsPredicate)
+    case .object(let object):
+        if object["type"] == .string("literal") { return false }
+        if let type = object["type"]?.string,
+           predicateTypes.contains(type), !(type == "viewer" && object["field"] != nil) {
+            return true
+        }
+        return object.values.contains(where: formFlowContainsPredicate)
+    default:
+        return false
+    }
+}
+
 // MARK: - Pure compilation
 
 struct ServerUICompositionCompiler {
@@ -1861,6 +1879,9 @@ struct ServerUICompositionCompiler {
             require("form")
             if props.value["flow"] != nil {
                 require("form-flow")
+                if let authoredFlow = props.value["flow"], formFlowContainsPredicate(authoredFlow) {
+                    require("conditions")
+                }
                 let flow = try formFlow(props.field("flow"))
                 let usesBarcode = flow.steps.flatMap(\.groups).flatMap(\.fields).contains { field in
                     if case .barcodeScanner = field.control { true } else { false }
@@ -1877,7 +1898,7 @@ struct ServerUICompositionCompiler {
                     step.primary.enabledWhen != nil || step.secondary?.enabledWhen != nil
                         || step.groups.contains(where: { $0.fields.contains(where: { $0.enabledWhen != nil }) })
                 }) { require("enabled-when") }
-                let draft = Dictionary(grouping: flow.draft, by: \.key).mapValues { $0[0] }
+                let draft = Dictionary(grouping: flow.draft, by: \.key).mapValues { $0[$0.count - 1] }
                 let fields = flow.steps.flatMap(\.groups).flatMap(\.fields).compactMap { field -> D.Form.Field? in
                     guard let key = field.key, let source = draft[key] else { return nil }
                     let control: D.Form.Control

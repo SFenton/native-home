@@ -1183,7 +1183,7 @@ enum ServerUICompositionShape {
             _ = parser.operand(value, at: pointer)
             issues += parser.issues
         case .formPredicate:
-            var parser = ServerUIExpressionParser(formFlow: true)
+            var parser = ServerUIExpressionParser(formFlow: true, formFlowCapture: true)
             _ = parser.predicate(value, at: pointer)
             issues += parser.issues
         case .objectUnion(let key, let present, let absent):

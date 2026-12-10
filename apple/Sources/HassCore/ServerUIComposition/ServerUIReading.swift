@@ -47,7 +47,6 @@ public struct ServerUIViewer: Equatable, Sendable {
     }
 }
 
-
 /// The live values available only while a form flow is evaluated.
 public protocol ServerUIFormFlowReading: Sendable {
     /// Reads the current value of a draft key.

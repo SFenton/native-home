@@ -8,16 +8,6 @@ extension ServerUICompositionCompiler {
         let draftCursors = try c.field("draft").array()
         let stepCursors = try c.field("steps").array()
         let operationCursors = try c.value["operations"].map { try Cursor($0, c.path("operations")).array() } ?? []
-        var draftKinds: [String: ServerUIFormFlow.DraftKind] = [:]
-        for item in draftCursors {
-            if let key = try? item.s("key"), draftKinds[key] == nil,
-               let kind: ServerUIFormFlow.DraftKind = try? item.e("kind") {
-                draftKinds[key] = kind
-            }
-        }
-        let stepIDs = Set(stepCursors.compactMap { try? $0.s("id") })
-        let operationIDs = Set(operationCursors.compactMap { try? $0.s("id") })
-
         var captureOps: Set<String> = []
         for step in stepCursors {
             let groups = try step.field("groups").array()
@@ -180,7 +170,7 @@ extension ServerUICompositionCompiler {
                                     subtitle: try formFlowOptionalOperand(c, "subtitle", at: c.pointer),
                                     draft: draft, steps: steps, operations: operations, submit: submit, exit: exit,
                                     unavailableText: try c.optionalString("unavailableText"))
-        try checkFormFlow(flow, at: c.pointer, draftKinds: draftKinds, stepIDs: stepIDs, operationIDs: operationIDs)
+        try checkFormFlow(flow, at: c.pointer)
         return flow
     }
 
@@ -191,9 +181,10 @@ extension ServerUICompositionCompiler {
         if parser.usedOperands { require("operands") }
         for need in parser.needs { require(need) }
         if !parser.references.isEmpty { require("bindings") }
-        if let first = parser.issues.first { issues += parser.issues; throw first }
-        guard let value else { throw Issue(.invalidValue, c.pointer) }
-        return value
+        issues += parser.issues
+        if let value { return value }
+        guard parser.issues.isEmpty else { return .literal(.string("")) }
+        throw Issue(.invalidValue, c.pointer)
     }
 
     private mutating func formFlowPredicate(_ c: Cursor, capture: Bool = false) throws -> ServerUIPredicate {
@@ -202,9 +193,10 @@ extension ServerUICompositionCompiler {
         expressionRefs += parser.references
         for need in parser.needs { require(need) }
         if !parser.references.isEmpty { require("bindings") }
-        if let first = parser.issues.first { issues += parser.issues; throw first }
-        guard let value else { throw Issue(.invalidValue, c.pointer) }
-        return value
+        issues += parser.issues
+        if let value { return value }
+        guard parser.issues.isEmpty else { return .viewer(isAdmin: true, userIds: nil) }
+        throw Issue(.invalidValue, c.pointer)
     }
 
     private mutating func formFlowOptionalOperand(_ c: Cursor, _ key: String, at: String,
@@ -362,12 +354,10 @@ extension ServerUICompositionCompiler {
 
     // MARK: - Semantic checks
 
-    private mutating func checkFormFlow(_ flow: ServerUIFormFlow, at: String,
-                                        draftKinds: [String: ServerUIFormFlow.DraftKind],
-                                        stepIDs: Set<String>, operationIDs: Set<String>) throws {
-        let drafts = Dictionary(grouping: flow.draft, by: \.key).mapValues { $0[0] }
-        let operations = Dictionary(grouping: flow.operations, by: \.id).mapValues { $0[0] }
-        let steps = Dictionary(grouping: flow.steps, by: \.id).mapValues { $0[0] }
+    private mutating func checkFormFlow(_ flow: ServerUIFormFlow, at: String) throws {
+        let drafts = Dictionary(grouping: flow.draft, by: \.key).mapValues { $0[$0.count - 1] }
+        let operations = Dictionary(grouping: flow.operations, by: \.id).mapValues { $0[$0.count - 1] }
+        let steps = Dictionary(grouping: flow.steps, by: \.id).mapValues { $0[$0.count - 1] }
 
         for (index, draft) in flow.draft.enumerated() {
             if let initial = draft.initial {
@@ -482,7 +472,7 @@ extension ServerUICompositionCompiler {
                 switch terminal.action {
                 case .next where stepIndex + 1 < flow.steps.count: targets.insert(stepIndex + 1)
                 case .goto(let id):
-                    if let target = flow.steps.firstIndex(where: { $0.id == id }) { targets.insert(target) }
+                    if let target = flow.steps.lastIndex(where: { $0.id == id }) { targets.insert(target) }
                 case .submit: submitSteps.insert(stepIndex)
                 default: break
                 }
@@ -512,9 +502,6 @@ extension ServerUICompositionCompiler {
         inspectFormFlowOperand(flow.submit.done.title, at: at + "/submit/done/title", drafts: drafts, operations: operations)
         if let message = flow.submit.done.message { inspectFormFlowOperand(message, at: at + "/submit/done/message", drafts: drafts, operations: operations) }
         checkFormFlowThenGraph(flow.operations, at: at)
-        _ = draftKinds
-        _ = stepIDs
-        _ = operationIDs
     }
 
     private mutating func addDuplicatePointers(_ values: [String], at: String, suffix: String) {
@@ -567,7 +554,8 @@ extension ServerUICompositionCompiler {
             if presets.isEmpty { add(.missingRequired, at + "/presets") }
         case .button(let actions, _):
             if actions.isEmpty { add(.missingRequired, at + "/do") }
-        case .note: break
+        case .note(let value):
+            inspectFormFlowOperand(value, at: at + "/value", drafts: drafts, operations: operations)
         case .barcodeScanner(let scanner):
             if let armed = scanner.armedWhen { inspectFormFlowPredicate(armed, at: at + "/scanner/armedWhen", drafts: drafts, operations: operations) }
         case .photoCapture(let capture):
@@ -585,7 +573,6 @@ extension ServerUICompositionCompiler {
             if runs.isEmpty || !carriesInput { add(.invalidValue, at + "/capture/onCapture") }
         default: break
         }
-        _ = operations
     }
 
     private mutating func inspectFormFlowOperand(_ operand: ServerUIOperand, at: String,
@@ -606,8 +593,10 @@ extension ServerUICompositionCompiler {
             inspectFormFlowOperand(subject, at: at + "/of", drafts: drafts, operations: operations)
             for (index, branch) in cases.enumerated() { inspectFormFlowOperand(branch.then, at: at + "/cases/\(index)/then", drafts: drafts, operations: operations) }
             inspectFormFlowOperand(otherwise, at: at + "/otherwise", drafts: drafts, operations: operations)
-        case .math(_, let args), .list(let args):
+        case .math(_, let args):
             for (index, arg) in args.enumerated() { inspectFormFlowOperand(arg, at: at + "/args/\(index)", drafts: drafts, operations: operations) }
+        case .list(let items):
+            for (index, item) in items.enumerated() { inspectFormFlowOperand(item, at: at + "/items/\(index)", drafts: drafts, operations: operations) }
         case .object(let fields):
             for key in fields.keys.sorted() {
                 if let value = fields[key] { inspectFormFlowOperand(value, at: at + "/fields/" + key, drafts: drafts, operations: operations) }
@@ -710,7 +699,7 @@ extension ServerUICompositionCompiler {
 
     private mutating func checkFormFlowThenGraph(_ operations: [ServerUIFormFlow.Operation], at: String) {
         var byID: [String: Int] = [:]
-        for (index, operation) in operations.enumerated() where byID[operation.id] == nil { byID[operation.id] = index }
+        for (index, operation) in operations.enumerated() { byID[operation.id] = index }
         var visiting: Set<String> = [], visited: Set<String> = []
         var cyclic = false
         func visit(_ id: String, edge: String? = nil) {
@@ -734,7 +723,7 @@ extension ServerUICompositionCompiler {
         var longest: [String: Int] = [:]
         func length(_ id: String) -> Int {
             if let value = longest[id] { return value }
-            let value = operations.first(where: { $0.id == id })?.then.compactMap { byID[$0] != nil ? 1 + length($0) : nil }.max() ?? 0
+            let value = byID[id].flatMap { operations[$0].then.compactMap { byID[$0] != nil ? 1 + length($0) : nil }.max() } ?? 0
             longest[id] = value
             return value
         }

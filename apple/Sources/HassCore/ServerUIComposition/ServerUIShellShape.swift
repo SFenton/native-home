@@ -56,7 +56,7 @@ extension ServerUICompositionShape {
         absent: object(["pick": array(.text(64, blank: false), 16, minimum: 1), "from": formFlowResultReference]))
     private static let formFlowOperation: Shape = object([
         "id": id, "kind": .choice(["response", "fire"]),
-        "service": .pattern("^[a-z][a-z0-9_]*\\.[a-z0-9_]+$", 160),
+        "service": .pattern("^[a-z0-9_]+\\.[a-z0-9_]+$", Int.max),
         "target": .optional(.formOperand(initial: false)),
         "data": array(formFlowDataEntry, ServerUIFormFlow.Limits.data),
         "timeoutSeconds": .rangedNumber(1, 60, integer: true),
@@ -236,7 +236,8 @@ extension ServerUICompositionShape {
                         ])),
                         "fields": array(object(["key": id, "label": label,
                             "control": .choice(["text", "multiline", "number", "toggle", "choice",
-                                                 "date", "time", "weekdays", "attachment", "options", "percent", "segmented", "scan-camera", "schedule-date-time"]),
+                                                 "date", "time", "weekdays", "attachment", "options", "percent", "segmented", "scan-camera", "schedule-date-time",
+                                                 "barcode-scanner", "photo-capture"]),
                             "value": .optional(id),
                             "options": .optional(array(object(["id": id, "label": label]), 64, minimum: 1))]), 32, minimum: 1)]),
                     flow: formFlowShape

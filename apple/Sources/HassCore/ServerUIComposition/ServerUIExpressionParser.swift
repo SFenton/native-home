@@ -169,6 +169,19 @@ struct ServerUIExpressionParser {
         case "read":
             guard let object = fields(json, pointer, ["type", "from", "as", "missing"]) else { return nil }
             if object["missing"] != .string("unavailable") { add(.unknownVariant, pointer + "/missing") }
+            let flowReadTypes = ["draft", "result", "input"]
+            let rawFromType = object["from"]?["type"]?.string
+            if !formFlow, rawFromType.map({ !flowReadTypes.contains($0) }) ?? true {
+                guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "sourceId", "path"]) else { return nil }
+                if from["type"] != .string("source") { add(.unknownVariant, pointer + "/from/type") }
+                guard case .string(let raw)? = object["as"], let kind = ServerUICompositionDocument.ScalarKind(rawValue: raw) else {
+                    add(object["as"] == nil ? .missingRequired : .unknownVariant, pointer + "/as")
+                    return nil
+                }
+                guard let (sourceId, path) = source(from, pointer + "/from") else { return nil }
+                references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind))
+                return .read(sourceId: sourceId, path: path, as: kind)
+            }
             guard case .string(let fromType)? = object["from"]?["type"] else {
                 add(object["from"]?["type"] == nil ? .missingRequired : .invalidValue, pointer + "/from/type")
                 return nil
@@ -200,7 +213,7 @@ struct ServerUIExpressionParser {
                     return .result(operation: operation, path: path, as: kind)
                 }
                 guard fields(object["from"] ?? .null, pointer + "/from", ["type"]) != nil else { return nil }
-                if !formFlowCapture { add(.invalidCombination, pointer + "/from") }
+                if formFlow && !formFlowCapture { add(.invalidCombination, pointer + "/from") }
                 return .input(as: kind)
             default:
                 add(.unknownVariant, pointer + "/from/type")
