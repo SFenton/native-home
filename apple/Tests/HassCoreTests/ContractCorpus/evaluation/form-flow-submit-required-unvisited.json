@@ -1,0 +1,226 @@
+{
+  "format": 1,
+  "name": "form-flow-submit-required-unvisited",
+  "note": "Goto skips a step with a blank required field, which does not refuse submit.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "start",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "id": "start-note",
+                  "label": "Start",
+                  "control": "note",
+                  "value": {
+                    "type": "literal",
+                    "value": "Start"
+                  }
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "goto",
+                "step": "review"
+              }
+            ]
+          }
+        },
+        {
+          "id": "skipped",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Skipped title",
+                  "control": "text",
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "next"
+              }
+            ]
+          }
+        },
+        {
+          "id": "review",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "id": "review-note",
+                  "label": "Review",
+                  "control": "note",
+                  "value": {
+                    "type": "literal",
+                    "value": "Review"
+                  }
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "save": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "primary"
+      },
+      {
+        "press": "primary"
+      },
+      {
+        "settle": "save"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "review",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "review-note"
+        ],
+        "done": false
+      },
+      {
+        "step": "review",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "running"
+        },
+        "calls": [
+          {
+            "id": "save",
+            "service": "fixture.save",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": true,
+        "canSubmit": false,
+        "visibleFields": [
+          "review-note"
+        ],
+        "done": false
+      },
+      {
+        "step": "review",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "review-note"
+        ],
+        "done": true
+      }
+    ]
+  }
+}

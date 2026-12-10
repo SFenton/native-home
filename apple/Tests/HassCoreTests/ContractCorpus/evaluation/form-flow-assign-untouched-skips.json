@@ -1,0 +1,215 @@
+{
+  "format": 1,
+  "name": "form-flow-assign-untouched-skips",
+  "note": "A response assign with untouched policy preserves a user edit.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-assign",
+                  "label": "Run assign",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "assign"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "assign",
+          "kind": "response",
+          "service": "fixture.assign",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to assign."
+          },
+          "assign": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "assign",
+                  "path": [
+                    "title"
+                  ]
+                },
+                "as": "string",
+                "missing": "unavailable"
+              },
+              "policy": "untouched"
+            }
+          ]
+        }
+      ],
+      "submit": {
+        "operation": "assign",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "assign": [
+        {
+          "after": 0,
+          "json": {
+            "title": "Server"
+          }
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "set": {
+          "key": "title",
+          "value": "User"
+        }
+      },
+      {
+        "press": "run-assign"
+      },
+      {
+        "settle": "assign"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "title": "User"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "assign": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-assign"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "User"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "assign": "running"
+        },
+        "calls": [
+          {
+            "id": "assign",
+            "service": "fixture.assign",
+            "data": {
+              "title": "User"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-assign"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "User"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "assign": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-assign"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

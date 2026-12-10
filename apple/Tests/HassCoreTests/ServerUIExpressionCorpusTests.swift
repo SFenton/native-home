@@ -23,7 +23,7 @@ struct ServerUIExpressionCorpusTests {
     nonisolated static let directory = ServerUIContractCorpusTests.directory.appendingPathComponent("evaluation", isDirectory: true)
 
     nonisolated static let cases: [Case] = {
-        let names = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0.hasSuffix(".json") }.sorted()
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0.hasSuffix(".json") && !$0.hasPrefix("form-flow-") }.sorted()
         return names.compactMap { name in
             guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
                   let file = try? JSONDecoder().decode(JSONValue.self, from: data),
@@ -34,7 +34,7 @@ struct ServerUIExpressionCorpusTests {
     }()
 
     @Test func theCorpusIsWholeAndNamedByItsFiles() throws {
-        let names = try FileManager.default.contentsOfDirectory(atPath: Self.directory.path).filter { $0.hasSuffix(".json") }
+        let names = try FileManager.default.contentsOfDirectory(atPath: Self.directory.path).filter { $0.hasSuffix(".json") && !$0.hasPrefix("form-flow-") }
         #expect(Self.cases.count == names.count, "a file did not decode")
         #expect(Self.cases.count >= 284 + 35 + 133 + 80)
         let answers = Set(Self.cases.compactMap { $0.expected["tri"]?.string })

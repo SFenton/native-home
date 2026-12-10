@@ -1,0 +1,196 @@
+{
+  "format": 1,
+  "name": "form-flow-navigation-history",
+  "note": "Goto pushes the visit and Back returns to that origin, not array order.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "start",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "goto",
+                "step": "review"
+              }
+            ]
+          }
+        },
+        {
+          "id": "skipped",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "goto",
+                "step": "review"
+              }
+            ]
+          }
+        },
+        {
+          "id": "review",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "back",
+                  "label": "Back",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "back"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {}
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "primary"
+      },
+      {
+        "press": "back"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "review",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "back"
+        ],
+        "done": false
+      },
+      {
+        "step": "start",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

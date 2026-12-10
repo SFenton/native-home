@@ -1,0 +1,158 @@
+{
+  "format": 1,
+  "name": "form-flow-edit-touches",
+  "note": "User edits and user set actions touch a key; set clear untouches it.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        },
+        {
+          "key": "amount",
+          "kind": "number"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "clear",
+                  "label": "Clear",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "set",
+                      "key": "title",
+                      "value": {
+                        "type": "clear"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {}
+  },
+  "expected": {
+    "events": [
+      {
+        "set": {
+          "key": "title",
+          "value": "Edited"
+        }
+      },
+      {
+        "press": "clear"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "title": "Edited"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "clear"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

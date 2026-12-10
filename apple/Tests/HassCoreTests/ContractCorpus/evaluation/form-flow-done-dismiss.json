@@ -1,0 +1,161 @@
+{
+  "format": 1,
+  "name": "form-flow-done-dismiss",
+  "note": "A dismissing submit completes immediately.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-save",
+                  "label": "Run save",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "save"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "dismiss",
+          "title": {
+            "type": "literal",
+            "value": "Item Added"
+          },
+          "message": {
+            "type": "literal",
+            "value": "Added to Pantry"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "save": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "primary"
+      },
+      {
+        "settle": "save"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "running"
+        },
+        "calls": [
+          {
+            "id": "save",
+            "service": "fixture.save",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": true,
+        "canSubmit": false,
+        "visibleFields": [
+          "title",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-save"
+        ],
+        "done": true
+      }
+    ]
+  }
+}

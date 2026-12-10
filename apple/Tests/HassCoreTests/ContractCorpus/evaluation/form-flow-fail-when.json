@@ -1,0 +1,182 @@
+{
+  "format": 1,
+  "name": "form-flow-fail-when",
+  "note": "A matching failWhen marks the response failed and never assigns it.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-check",
+                  "label": "Run check",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "check"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "check",
+          "kind": "response",
+          "service": "fixture.check",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to check."
+          },
+          "failWhen": {
+            "type": "compare",
+            "op": "eq",
+            "left": {
+              "type": "read",
+              "from": {
+                "type": "result",
+                "operation": "check",
+                "path": [
+                  "success"
+                ]
+              },
+              "as": "boolean",
+              "missing": "unavailable"
+            },
+            "right": {
+              "type": "literal",
+              "value": false
+            }
+          }
+        }
+      ],
+      "submit": {
+        "operation": "check",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "check": [
+        {
+          "after": 0,
+          "json": {
+            "success": false
+          }
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "run-check"
+      },
+      {
+        "settle": "check"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "check": "running"
+        },
+        "calls": [
+          {
+            "id": "check",
+            "service": "fixture.check",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-check"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "check": "failed"
+        },
+        "calls": [],
+        "status": {
+          "text": "Unable to check.",
+          "severity": "error"
+        },
+        "error": "Unable to check.",
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-check"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

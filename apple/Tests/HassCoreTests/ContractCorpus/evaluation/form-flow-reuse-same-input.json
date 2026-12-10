@@ -1,0 +1,315 @@
+{
+  "format": 1,
+  "name": "form-flow-reuse-same-input",
+  "note": "Equal successful input makes no call; changed input calls again.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-reuse",
+                  "label": "Run reuse",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "reuse"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "reuse",
+          "kind": "response",
+          "service": "fixture.reuse",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to reuse."
+          },
+          "reuse": "same-input"
+        }
+      ],
+      "submit": {
+        "operation": "reuse",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "reuse": [
+        {
+          "after": 0,
+          "json": {
+            "ok": true
+          }
+        },
+        {
+          "after": 0,
+          "json": {
+            "ok": true
+          }
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "set": {
+          "key": "title",
+          "value": "One"
+        }
+      },
+      {
+        "press": "run-reuse"
+      },
+      {
+        "settle": "reuse"
+      },
+      {
+        "press": "run-reuse"
+      },
+      {
+        "set": {
+          "key": "title",
+          "value": "Two"
+        }
+      },
+      {
+        "press": "run-reuse"
+      },
+      {
+        "settle": "reuse"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "title": "One"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "reuse": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-reuse"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "One"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "reuse": "running"
+        },
+        "calls": [
+          {
+            "id": "reuse",
+            "service": "fixture.reuse",
+            "data": {
+              "title": "One"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-reuse"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "One"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "reuse": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-reuse"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "One"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "reuse": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-reuse"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "Two"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "reuse": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-reuse"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "Two"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "reuse": "running"
+        },
+        "calls": [
+          {
+            "id": "reuse",
+            "service": "fixture.reuse",
+            "data": {
+              "title": "Two"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-reuse"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "Two"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "reuse": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-reuse"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

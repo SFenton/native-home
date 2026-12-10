@@ -1,0 +1,143 @@
+{
+  "format": 1,
+  "name": "form-flow-date-presets-months",
+  "note": "Adding a calendar month clamps January 31 to February 28 and runs also.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "expiry",
+          "kind": "date"
+        },
+        {
+          "key": "active",
+          "kind": "boolean"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "expiry",
+                  "id": "expiryQuick",
+                  "label": "Expiry",
+                  "control": "date-presets",
+                  "presets": [
+                    {
+                      "label": "Next month",
+                      "add": {
+                        "months": 1
+                      }
+                    }
+                  ],
+                  "also": [
+                    {
+                      "type": "set",
+                      "key": "active",
+                      "value": {
+                        "type": "operand",
+                        "value": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {}
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "expiryQuick"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "expiry": "2026-02-28",
+          "active": true
+        },
+        "touched": [
+          "active",
+          "expiry"
+        ],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "expiryQuick"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

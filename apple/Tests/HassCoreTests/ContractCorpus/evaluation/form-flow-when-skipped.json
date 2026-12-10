@@ -1,0 +1,135 @@
+{
+  "format": 1,
+  "name": "form-flow-when-skipped",
+  "note": "A false operation when skips the call and its then chain.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-skip",
+                  "label": "Run skip",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "skip"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "skip",
+          "kind": "response",
+          "service": "fixture.skip",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to skip."
+          },
+          "when": {
+            "type": "compare",
+            "op": "eq",
+            "left": {
+              "type": "literal",
+              "value": 1
+            },
+            "right": {
+              "type": "literal",
+              "value": 2
+            }
+          }
+        }
+      ],
+      "submit": {
+        "operation": "skip",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {}
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "run-skip"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "skip": "skipped"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-skip"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

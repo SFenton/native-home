@@ -1,0 +1,242 @@
+{
+  "format": 1,
+  "name": "form-flow-submit-required-hidden",
+  "note": "Required fields hidden at submit time do not refuse submit, including fields in a hidden group.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "showRequired",
+          "kind": "boolean",
+          "initial": {
+            "type": "literal",
+            "value": true
+          }
+        },
+        {
+          "key": "title",
+          "kind": "text"
+        },
+        {
+          "key": "details",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "showRequired",
+                  "label": "Show required",
+                  "control": "toggle"
+                },
+                {
+                  "key": "title",
+                  "label": "Conditional title",
+                  "control": "text",
+                  "required": true,
+                  "visibleWhen": {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "showRequired"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "conditional",
+              "visibleWhen": {
+                "type": "compare",
+                "op": "eq",
+                "left": {
+                  "type": "read",
+                  "from": {
+                    "type": "draft",
+                    "key": "showRequired"
+                  },
+                  "as": "boolean",
+                  "missing": "unavailable"
+                },
+                "right": {
+                  "type": "literal",
+                  "value": true
+                }
+              },
+              "fields": [
+                {
+                  "key": "details",
+                  "label": "Conditional details",
+                  "control": "text",
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "save": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "set": {
+          "key": "showRequired",
+          "value": false
+        }
+      },
+      {
+        "press": "primary"
+      },
+      {
+        "settle": "save"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "showRequired": false
+        },
+        "touched": [
+          "showRequired"
+        ],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "showRequired"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "showRequired": false
+        },
+        "touched": [
+          "showRequired"
+        ],
+        "ops": {
+          "save": "running"
+        },
+        "calls": [
+          {
+            "id": "save",
+            "service": "fixture.save",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": true,
+        "canSubmit": false,
+        "visibleFields": [
+          "showRequired"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "showRequired": false
+        },
+        "touched": [
+          "showRequired"
+        ],
+        "ops": {
+          "save": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "showRequired"
+        ],
+        "done": true
+      }
+    ]
+  }
+}

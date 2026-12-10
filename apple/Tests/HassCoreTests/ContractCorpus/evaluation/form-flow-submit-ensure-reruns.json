@@ -1,0 +1,378 @@
+{
+  "format": 1,
+  "name": "form-flow-submit-ensure-reruns",
+  "note": "Changed ensure input runs again before submit.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-prepare",
+                  "label": "Run prepare",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "prepare"
+                    }
+                  ]
+                },
+                {
+                  "id": "run-save",
+                  "label": "Run save",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "save"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "prepare",
+          "kind": "response",
+          "service": "fixture.prepare",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to prepare."
+          },
+          "reuse": "same-input"
+        },
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "ensure": [
+          "prepare"
+        ],
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Saved"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "prepare": [
+        {
+          "after": 0,
+          "json": {}
+        },
+        {
+          "after": 0,
+          "json": {}
+        }
+      ],
+      "save": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "set": {
+          "key": "title",
+          "value": "Before"
+        }
+      },
+      {
+        "press": "run-prepare"
+      },
+      {
+        "settle": "prepare"
+      },
+      {
+        "set": {
+          "key": "title",
+          "value": "After"
+        }
+      },
+      {
+        "press": "primary"
+      },
+      {
+        "settle": "prepare"
+      },
+      {
+        "settle": "save"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "title": "Before"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "prepare": "idle",
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "Before"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "prepare": "running",
+          "save": "idle"
+        },
+        "calls": [
+          {
+            "id": "prepare",
+            "service": "fixture.prepare",
+            "data": {
+              "title": "Before"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "Before"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "prepare": "succeeded",
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "After"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "prepare": "succeeded",
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "After"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "prepare": "running",
+          "save": "idle"
+        },
+        "calls": [
+          {
+            "id": "prepare",
+            "service": "fixture.prepare",
+            "data": {
+              "title": "After"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "After"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "prepare": "succeeded",
+          "save": "running"
+        },
+        "calls": [
+          {
+            "id": "save",
+            "service": "fixture.save",
+            "data": {
+              "title": "After"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": true,
+        "canSubmit": false,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "After"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "prepare": "succeeded",
+          "save": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,199 @@
+{
+  "format": 1,
+  "name": "form-flow-assign-coercion-skip",
+  "note": "A coercion failure skips only that assignment.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        },
+        {
+          "key": "amount",
+          "kind": "number"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-assign",
+                  "label": "Run assign",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "assign"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "assign",
+          "kind": "response",
+          "service": "fixture.assign",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to assign."
+          },
+          "assign": [
+            {
+              "key": "amount",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "assign",
+                  "path": [
+                    "title"
+                  ]
+                },
+                "as": "string",
+                "missing": "unavailable"
+              },
+              "policy": "always"
+            },
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "assign",
+                  "path": [
+                    "title"
+                  ]
+                },
+                "as": "string",
+                "missing": "unavailable"
+              },
+              "policy": "always"
+            }
+          ]
+        }
+      ],
+      "submit": {
+        "operation": "assign",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "assign": [
+        {
+          "after": 0,
+          "json": {
+            "title": "Text answer"
+          }
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "run-assign"
+      },
+      {
+        "settle": "assign"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "assign": "running"
+        },
+        "calls": [
+          {
+            "id": "assign",
+            "service": "fixture.assign",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-assign"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "Text answer"
+        },
+        "touched": [],
+        "ops": {
+          "assign": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-assign"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

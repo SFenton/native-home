@@ -1,0 +1,3559 @@
+{
+  "format": 1,
+  "name": "form-flow-add-item-manual",
+  "note": "Manual Add Item skips the scanner and carries mode manual with no barcode.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "barcode",
+          "kind": "text",
+          "maxLength": 64
+        },
+        {
+          "key": "manual",
+          "kind": "boolean",
+          "initial": {
+            "type": "literal",
+            "value": false
+          }
+        },
+        {
+          "key": "name",
+          "kind": "text",
+          "maxLength": 200
+        },
+        {
+          "key": "brand",
+          "kind": "text",
+          "maxLength": 200
+        },
+        {
+          "key": "quantity",
+          "kind": "number",
+          "initial": {
+            "type": "literal",
+            "value": 1
+          },
+          "bounds": {
+            "min": 1,
+            "max": 999,
+            "step": 1
+          }
+        },
+        {
+          "key": "expiryManual",
+          "kind": "boolean",
+          "initial": {
+            "type": "literal",
+            "value": false
+          }
+        },
+        {
+          "key": "hasExpiry",
+          "kind": "boolean",
+          "initial": {
+            "type": "literal",
+            "value": false
+          }
+        },
+        {
+          "key": "expiry",
+          "kind": "date"
+        },
+        {
+          "key": "prepared",
+          "kind": "boolean",
+          "initial": {
+            "type": "literal",
+            "value": false
+          }
+        },
+        {
+          "key": "productId",
+          "kind": "number"
+        },
+        {
+          "key": "location",
+          "kind": "choice",
+          "initial": {
+            "type": "literal",
+            "value": "dispensa"
+          },
+          "options": [
+            {
+              "value": "dispensa",
+              "label": "Pantry"
+            },
+            {
+              "value": "frigo",
+              "label": "Fridge"
+            },
+            {
+              "value": "freezer",
+              "label": "Freezer"
+            },
+            {
+              "value": "spice_rack",
+              "label": "Spice Rack"
+            },
+            {
+              "value": "cabinet",
+              "label": "Cabinet"
+            },
+            {
+              "value": "altro",
+              "label": "Library"
+            }
+          ]
+        }
+      ],
+      "steps": [
+        {
+          "id": "barcode",
+          "instructions": [
+            {
+              "type": "choose",
+              "cases": [
+                {
+                  "when": {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "manual"
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      },
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "barcode"
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "type": "literal",
+                    "value": "Review or enter the product name before continuing."
+                  }
+                }
+              ],
+              "otherwise": {
+                "type": "literal",
+                "value": "Use the product barcode to look up item details."
+              }
+            },
+            {
+              "type": "choose",
+              "cases": [
+                {
+                  "when": {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "manual"
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      },
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "barcode"
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "type": "literal",
+                    "value": ""
+                  }
+                }
+              ],
+              "otherwise": {
+                "type": "literal",
+                "value": "Center the barcode inside the camera window and hold steady."
+              }
+            }
+          ],
+          "groups": [
+            {
+              "id": "camera",
+              "visibleWhen": {
+                "type": "all",
+                "of": [
+                  {
+                    "type": "not",
+                    "of": {
+                      "type": "compare",
+                      "op": "eq",
+                      "left": {
+                        "type": "read",
+                        "from": {
+                          "type": "draft",
+                          "key": "manual"
+                        },
+                        "as": "boolean",
+                        "missing": "unavailable"
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "not",
+                    "of": {
+                      "type": "exists",
+                      "value": {
+                        "type": "read",
+                        "from": {
+                          "type": "draft",
+                          "key": "barcode"
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      }
+                    }
+                  }
+                ]
+              },
+              "fields": [
+                {
+                  "key": "barcode",
+                  "label": "Barcode",
+                  "control": "barcode-scanner",
+                  "scanner": {
+                    "symbologies": [
+                      "ean-13",
+                      "ean-8",
+                      "upc-e",
+                      "upc-a",
+                      "code-128"
+                    ],
+                    "cooldownMs": 800,
+                    "onValue": [
+                      {
+                        "type": "run",
+                        "operation": "resolve"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "manualName",
+                  "label": "Manually Enter Name",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "set",
+                      "key": "manual",
+                      "value": {
+                        "type": "operand",
+                        "value": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "item",
+              "visibleWhen": {
+                "type": "any",
+                "of": [
+                  {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "manual"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  },
+                  {
+                    "type": "exists",
+                    "value": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "barcode"
+                      },
+                      "as": "string",
+                      "missing": "unavailable"
+                    }
+                  }
+                ]
+              },
+              "fields": [
+                {
+                  "key": "name",
+                  "label": "Product Name",
+                  "control": "text",
+                  "required": true
+                },
+                {
+                  "id": "scanAgain",
+                  "label": "Scan Barcode Again",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "cancel",
+                      "operation": "resolve"
+                    },
+                    {
+                      "type": "cancel",
+                      "operation": "prepare"
+                    },
+                    {
+                      "type": "set",
+                      "key": "barcode",
+                      "value": {
+                        "type": "clear"
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "key": "name",
+                      "value": {
+                        "type": "clear"
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "key": "productId",
+                      "value": {
+                        "type": "clear"
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "key": "manual",
+                      "value": {
+                        "type": "operand",
+                        "value": {
+                          "type": "literal",
+                          "value": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "choose",
+              "cases": [
+                {
+                  "when": {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "manual"
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      },
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "barcode"
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      },
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "name"
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "type": "literal",
+                    "value": "Next"
+                  }
+                }
+              ],
+              "otherwise": {
+                "type": "literal",
+                "value": "Skip Barcode"
+              }
+            },
+            "enabledWhen": {
+              "type": "all",
+              "of": [
+                {
+                  "type": "not",
+                  "of": {
+                    "type": "operation",
+                    "id": "resolve",
+                    "is": [
+                      "running"
+                    ]
+                  }
+                },
+                {
+                  "type": "any",
+                  "of": [
+                    {
+                      "type": "not",
+                      "of": {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "manual"
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "exists",
+                      "value": {
+                        "type": "read",
+                        "from": {
+                          "type": "draft",
+                          "key": "name"
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "do": [
+              {
+                "type": "run",
+                "operation": "prepare"
+              },
+              {
+                "type": "next"
+              }
+            ]
+          }
+        },
+        {
+          "id": "expiry",
+          "instructions": [
+            {
+              "type": "choose",
+              "cases": [
+                {
+                  "when": {
+                    "type": "all",
+                    "of": [
+                      {
+                        "type": "not",
+                        "of": {
+                          "type": "compare",
+                          "op": "eq",
+                          "left": {
+                            "type": "read",
+                            "from": {
+                              "type": "draft",
+                              "key": "expiryManual"
+                            },
+                            "as": "boolean",
+                            "missing": "unavailable"
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": true
+                          }
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "of": {
+                          "type": "compare",
+                          "op": "eq",
+                          "left": {
+                            "type": "read",
+                            "from": {
+                              "type": "draft",
+                              "key": "hasExpiry"
+                            },
+                            "as": "boolean",
+                            "missing": "unavailable"
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "type": "literal",
+                    "value": "Take a clear photo of the printed expiration date."
+                  }
+                },
+                {
+                  "when": {
+                    "type": "operation",
+                    "id": "readExpiry",
+                    "is": [
+                      "succeeded"
+                    ]
+                  },
+                  "then": {
+                    "type": "literal",
+                    "value": "Review or adjust the expiration date before continuing."
+                  }
+                }
+              ],
+              "otherwise": {
+                "type": "literal",
+                "value": "Enter the expiration date manually, or read it from the camera."
+              }
+            },
+            {
+              "type": "choose",
+              "cases": [
+                {
+                  "when": {
+                    "type": "all",
+                    "of": [
+                      {
+                        "type": "not",
+                        "of": {
+                          "type": "compare",
+                          "op": "eq",
+                          "left": {
+                            "type": "read",
+                            "from": {
+                              "type": "draft",
+                              "key": "expiryManual"
+                            },
+                            "as": "boolean",
+                            "missing": "unavailable"
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": true
+                          }
+                        }
+                      },
+                      {
+                        "type": "not",
+                        "of": {
+                          "type": "compare",
+                          "op": "eq",
+                          "left": {
+                            "type": "read",
+                            "from": {
+                              "type": "draft",
+                              "key": "hasExpiry"
+                            },
+                            "as": "boolean",
+                            "missing": "unavailable"
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": true
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "type": "literal",
+                    "value": "Center it inside the camera window and keep the label flat."
+                  }
+                }
+              ],
+              "otherwise": {
+                "type": "literal",
+                "value": ""
+              }
+            }
+          ],
+          "groups": [
+            {
+              "id": "camera",
+              "visibleWhen": {
+                "type": "all",
+                "of": [
+                  {
+                    "type": "not",
+                    "of": {
+                      "type": "compare",
+                      "op": "eq",
+                      "left": {
+                        "type": "read",
+                        "from": {
+                          "type": "draft",
+                          "key": "expiryManual"
+                        },
+                        "as": "boolean",
+                        "missing": "unavailable"
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "not",
+                    "of": {
+                      "type": "compare",
+                      "op": "eq",
+                      "left": {
+                        "type": "read",
+                        "from": {
+                          "type": "draft",
+                          "key": "hasExpiry"
+                        },
+                        "as": "boolean",
+                        "missing": "unavailable"
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": true
+                      }
+                    }
+                  }
+                ]
+              },
+              "fields": [
+                {
+                  "id": "photo",
+                  "label": "Expiration Date",
+                  "control": "photo-capture",
+                  "capture": {
+                    "maxSide": 1600,
+                    "quality": 0.8,
+                    "shutterLabel": "Read Expiration Date",
+                    "onCapture": [
+                      {
+                        "type": "run",
+                        "operation": "readExpiry"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "manualDate",
+                  "label": "Manually Enter Expiration Date",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "set",
+                      "key": "expiryManual",
+                      "value": {
+                        "type": "operand",
+                        "value": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "expiration",
+              "visibleWhen": {
+                "type": "any",
+                "of": [
+                  {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "expiryManual"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  },
+                  {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "hasExpiry"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  }
+                ]
+              },
+              "fields": [
+                {
+                  "key": "hasExpiry",
+                  "label": "Expiration Date",
+                  "control": "toggle"
+                },
+                {
+                  "key": "expiry",
+                  "label": "Expires",
+                  "control": "date",
+                  "visibleWhen": {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "hasExpiry"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  }
+                },
+                {
+                  "id": "readAgain",
+                  "label": "Read Expiration Date",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "set",
+                      "key": "expiryManual",
+                      "value": {
+                        "type": "operand",
+                        "value": {
+                          "type": "literal",
+                          "value": false
+                        }
+                      }
+                    },
+                    {
+                      "type": "set",
+                      "key": "hasExpiry",
+                      "value": {
+                        "type": "operand",
+                        "value": {
+                          "type": "literal",
+                          "value": false
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "quick",
+              "title": {
+                "type": "literal",
+                "value": "Quick Expiration Dates"
+              },
+              "visibleWhen": {
+                "type": "any",
+                "of": [
+                  {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "expiryManual"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  },
+                  {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "hasExpiry"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  }
+                ]
+              },
+              "fields": [
+                {
+                  "key": "expiry",
+                  "id": "expiryQuick",
+                  "label": "Expires In",
+                  "control": "date-presets",
+                  "presets": [
+                    {
+                      "label": "3 Days",
+                      "add": {
+                        "days": 3
+                      }
+                    },
+                    {
+                      "label": "1 Week",
+                      "add": {
+                        "days": 7
+                      }
+                    },
+                    {
+                      "label": "1 Month",
+                      "add": {
+                        "months": 1
+                      }
+                    },
+                    {
+                      "label": "6 Months",
+                      "add": {
+                        "months": 6
+                      }
+                    },
+                    {
+                      "label": "1 Year",
+                      "add": {
+                        "months": 12
+                      }
+                    }
+                  ],
+                  "also": [
+                    {
+                      "type": "set",
+                      "key": "hasExpiry",
+                      "value": {
+                        "type": "operand",
+                        "value": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "choose",
+              "cases": [
+                {
+                  "when": {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "expiryManual"
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      },
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "expiry"
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      }
+                    ]
+                  },
+                  "then": {
+                    "type": "literal",
+                    "value": "Next"
+                  }
+                }
+              ],
+              "otherwise": {
+                "type": "literal",
+                "value": "Skip Expiration"
+              }
+            },
+            "enabledWhen": {
+              "type": "all",
+              "of": [
+                {
+                  "type": "not",
+                  "of": {
+                    "type": "operation",
+                    "id": "readExpiry",
+                    "is": [
+                      "running"
+                    ]
+                  }
+                },
+                {
+                  "type": "any",
+                  "of": [
+                    {
+                      "type": "not",
+                      "of": {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "expiryManual"
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "not",
+                      "of": {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "hasExpiry"
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    },
+                    {
+                      "type": "exists",
+                      "value": {
+                        "type": "read",
+                        "from": {
+                          "type": "draft",
+                          "key": "expiry"
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "do": [
+              {
+                "type": "next"
+              }
+            ]
+          }
+        },
+        {
+          "id": "review",
+          "instructions": [
+            {
+              "type": "format",
+              "pattern": "Confirm the item details before adding it to your {loc}.",
+              "args": {
+                "loc": {
+                  "type": "map",
+                  "of": {
+                    "type": "read",
+                    "from": {
+                      "type": "draft",
+                      "key": "location"
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  },
+                  "cases": [
+                    {
+                      "equals": "dispensa",
+                      "then": {
+                        "type": "literal",
+                        "value": "pantry"
+                      }
+                    },
+                    {
+                      "equals": "frigo",
+                      "then": {
+                        "type": "literal",
+                        "value": "fridge"
+                      }
+                    },
+                    {
+                      "equals": "freezer",
+                      "then": {
+                        "type": "literal",
+                        "value": "freezer"
+                      }
+                    },
+                    {
+                      "equals": "spice_rack",
+                      "then": {
+                        "type": "literal",
+                        "value": "spice rack"
+                      }
+                    },
+                    {
+                      "equals": "cabinet",
+                      "then": {
+                        "type": "literal",
+                        "value": "cabinet"
+                      }
+                    },
+                    {
+                      "equals": "altro",
+                      "then": {
+                        "type": "literal",
+                        "value": "library"
+                      }
+                    }
+                  ],
+                  "otherwise": {
+                    "type": "literal",
+                    "value": "library"
+                  }
+                }
+              }
+            }
+          ],
+          "groups": [
+            {
+              "id": "item",
+              "fields": [
+                {
+                  "key": "name",
+                  "label": "Product Name",
+                  "control": "text",
+                  "required": true
+                },
+                {
+                  "key": "quantity",
+                  "label": "Quantity",
+                  "control": "number"
+                }
+              ]
+            },
+            {
+              "id": "location",
+              "title": {
+                "type": "literal",
+                "value": "Where should it be stored?"
+              },
+              "footer": {
+                "type": "choose",
+                "cases": [
+                  {
+                    "when": {
+                      "type": "touched",
+                      "key": "location"
+                    },
+                    "then": {
+                      "type": "literal",
+                      "value": "Location selected manually."
+                    }
+                  },
+                  {
+                    "when": {
+                      "type": "any",
+                      "of": [
+                        {
+                          "type": "operation",
+                          "id": "prepare",
+                          "is": [
+                            "running"
+                          ]
+                        },
+                        {
+                          "type": "operation",
+                          "id": "suggest",
+                          "is": [
+                            "running"
+                          ]
+                        }
+                      ]
+                    },
+                    "then": {
+                      "type": "literal",
+                      "value": "Checking previous items and the best storage location…"
+                    }
+                  },
+                  {
+                    "when": {
+                      "type": "compare",
+                      "op": "eq",
+                      "left": {
+                        "type": "read",
+                        "from": {
+                          "type": "result",
+                          "operation": "suggest",
+                          "path": [
+                            "location"
+                          ]
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": "unknown"
+                      }
+                    },
+                    "then": {
+                      "type": "literal",
+                      "value": "No confident match; using the app default."
+                    }
+                  },
+                  {
+                    "when": {
+                      "type": "in",
+                      "value": {
+                        "type": "read",
+                        "from": {
+                          "type": "result",
+                          "operation": "suggest",
+                          "path": [
+                            "source"
+                          ]
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      },
+                      "in": [
+                        {
+                          "type": "literal",
+                          "value": "history_barcode"
+                        },
+                        {
+                          "type": "literal",
+                          "value": "history_name"
+                        }
+                      ]
+                    },
+                    "then": {
+                      "type": "literal",
+                      "value": "Selected from your previous EverShelf entries."
+                    }
+                  },
+                  {
+                    "when": {
+                      "type": "operation",
+                      "id": "suggest",
+                      "is": [
+                        "succeeded"
+                      ]
+                    },
+                    "then": {
+                      "type": "literal",
+                      "value": "Suggested for this product by EverShelf."
+                    }
+                  },
+                  {
+                    "when": {
+                      "type": "operation",
+                      "id": "suggest",
+                      "is": [
+                        "failed"
+                      ]
+                    },
+                    "then": {
+                      "type": "literal",
+                      "value": "Storage suggestion unavailable; using the app default."
+                    }
+                  }
+                ],
+                "otherwise": {
+                  "type": "literal",
+                  "value": "Using the app default until EverShelf finds a better match."
+                }
+              },
+              "fields": [
+                {
+                  "key": "location",
+                  "label": "Location",
+                  "control": "choice"
+                }
+              ]
+            },
+            {
+              "id": "expiration",
+              "fields": [
+                {
+                  "key": "hasExpiry",
+                  "label": "Expiration Date",
+                  "control": "toggle"
+                },
+                {
+                  "key": "expiry",
+                  "label": "Expires",
+                  "control": "date",
+                  "visibleWhen": {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "hasExpiry"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "prepared",
+              "fields": [
+                {
+                  "key": "prepared",
+                  "label": "Prepared Food",
+                  "control": "toggle"
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Add Item"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "resolve",
+          "kind": "response",
+          "service": "evershelf.resolve_barcode",
+          "timeoutSeconds": 15,
+          "mode": "blocking",
+          "busyText": {
+            "type": "literal",
+            "value": "Looking Up Product"
+          },
+          "data": [
+            {
+              "key": "barcode",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "barcode"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to resolve barcode."
+          },
+          "assign": [
+            {
+              "key": "name",
+              "policy": "always",
+              "when": {
+                "type": "compare",
+                "op": "eq",
+                "left": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "resolve",
+                    "path": [
+                      "found"
+                    ]
+                  },
+                  "as": "boolean",
+                  "missing": "unavailable"
+                },
+                "right": {
+                  "type": "literal",
+                  "value": true
+                }
+              },
+              "value": {
+                "type": "choose",
+                "cases": [
+                  {
+                    "when": {
+                      "type": "exists",
+                      "value": {
+                        "type": "read",
+                        "from": {
+                          "type": "result",
+                          "operation": "resolve",
+                          "path": [
+                            "product",
+                            "name"
+                          ]
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      }
+                    },
+                    "then": {
+                      "type": "read",
+                      "from": {
+                        "type": "result",
+                        "operation": "resolve",
+                        "path": [
+                          "product",
+                          "name"
+                        ]
+                      },
+                      "as": "string",
+                      "missing": "unavailable"
+                    }
+                  },
+                  {
+                    "when": {
+                      "type": "exists",
+                      "value": {
+                        "type": "read",
+                        "from": {
+                          "type": "result",
+                          "operation": "resolve",
+                          "path": [
+                            "product",
+                            "product_name"
+                          ]
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      }
+                    },
+                    "then": {
+                      "type": "read",
+                      "from": {
+                        "type": "result",
+                        "operation": "resolve",
+                        "path": [
+                          "product",
+                          "product_name"
+                        ]
+                      },
+                      "as": "string",
+                      "missing": "unavailable"
+                    }
+                  }
+                ],
+                "otherwise": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "resolve",
+                    "path": [
+                      "product",
+                      "title"
+                    ]
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                }
+              }
+            },
+            {
+              "key": "brand",
+              "policy": "always",
+              "when": {
+                "type": "compare",
+                "op": "eq",
+                "left": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "resolve",
+                    "path": [
+                      "found"
+                    ]
+                  },
+                  "as": "boolean",
+                  "missing": "unavailable"
+                },
+                "right": {
+                  "type": "literal",
+                  "value": true
+                }
+              },
+              "value": {
+                "type": "choose",
+                "cases": [
+                  {
+                    "when": {
+                      "type": "exists",
+                      "value": {
+                        "type": "read",
+                        "from": {
+                          "type": "result",
+                          "operation": "resolve",
+                          "path": [
+                            "product",
+                            "brand"
+                          ]
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      }
+                    },
+                    "then": {
+                      "type": "read",
+                      "from": {
+                        "type": "result",
+                        "operation": "resolve",
+                        "path": [
+                          "product",
+                          "brand"
+                        ]
+                      },
+                      "as": "string",
+                      "missing": "unavailable"
+                    }
+                  }
+                ],
+                "otherwise": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "resolve",
+                    "path": [
+                      "product",
+                      "brands"
+                    ]
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                }
+              }
+            },
+            {
+              "key": "prepared",
+              "policy": "untouched",
+              "when": {
+                "type": "compare",
+                "op": "eq",
+                "left": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "resolve",
+                    "path": [
+                      "found"
+                    ]
+                  },
+                  "as": "boolean",
+                  "missing": "unavailable"
+                },
+                "right": {
+                  "type": "literal",
+                  "value": true
+                }
+              },
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "resolve",
+                  "path": [
+                    "product",
+                    "prepared_food"
+                  ]
+                },
+                "as": "boolean",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "productId",
+              "policy": "always",
+              "when": {
+                "type": "compare",
+                "op": "eq",
+                "left": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "resolve",
+                    "path": [
+                      "found"
+                    ]
+                  },
+                  "as": "boolean",
+                  "missing": "unavailable"
+                },
+                "right": {
+                  "type": "literal",
+                  "value": true
+                }
+              },
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "resolve",
+                  "path": [
+                    "product",
+                    "id"
+                  ]
+                },
+                "as": "number",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "status": [
+            {
+              "when": {
+                "type": "all",
+                "of": [
+                  {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "result",
+                        "operation": "resolve",
+                        "path": [
+                          "found"
+                        ]
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  },
+                  {
+                    "type": "exists",
+                    "value": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "name"
+                      },
+                      "as": "string",
+                      "missing": "unavailable"
+                    }
+                  }
+                ]
+              },
+              "severity": "info",
+              "text": {
+                "type": "format",
+                "pattern": "Found {name}.",
+                "args": {
+                  "name": {
+                    "type": "read",
+                    "from": {
+                      "type": "draft",
+                      "key": "name"
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  }
+                }
+              }
+            },
+            {
+              "severity": "warning",
+              "text": {
+                "type": "format",
+                "pattern": "No barcode match found for {code}.",
+                "args": {
+                  "code": {
+                    "type": "read",
+                    "from": {
+                      "type": "draft",
+                      "key": "barcode"
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  }
+                }
+              }
+            }
+          ],
+          "then": [
+            "prepare"
+          ]
+        },
+        {
+          "id": "prepare",
+          "kind": "response",
+          "service": "evershelf.prepare_scanned_product",
+          "timeoutSeconds": 15,
+          "mode": "background",
+          "reuse": "same-input",
+          "blocksSubmit": true,
+          "when": {
+            "type": "exists",
+            "value": {
+              "type": "read",
+              "from": {
+                "type": "draft",
+                "key": "name"
+              },
+              "as": "string",
+              "missing": "unavailable"
+            }
+          },
+          "data": [
+            {
+              "pick": [
+                "barcode",
+                "category",
+                "image_url",
+                "default_quantity",
+                "unit",
+                "notes",
+                "package_unit",
+                "nutriments"
+              ],
+              "from": {
+                "operation": "resolve",
+                "path": [
+                  "product"
+                ]
+              }
+            },
+            {
+              "key": "barcode",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "barcode"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "brand",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "brand"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "name",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "name"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "prepared_food",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "prepared"
+                },
+                "as": "boolean",
+                "missing": "unavailable"
+              },
+              "when": {
+                "type": "touched",
+                "key": "prepared"
+              }
+            },
+            {
+              "key": "product_id",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "productId"
+                },
+                "as": "number",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "failWhen": {
+            "type": "any",
+            "of": [
+              {
+                "type": "compare",
+                "op": "eq",
+                "left": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "prepare",
+                    "path": [
+                      "success"
+                    ]
+                  },
+                  "as": "boolean",
+                  "missing": "unavailable"
+                },
+                "right": {
+                  "type": "literal",
+                  "value": false
+                }
+              },
+              {
+                "type": "not",
+                "of": {
+                  "type": "exists",
+                  "value": {
+                    "type": "read",
+                    "from": {
+                      "type": "result",
+                      "operation": "prepare",
+                      "path": [
+                        "id"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  }
+                }
+              },
+              {
+                "type": "not",
+                "of": {
+                  "type": "exists",
+                  "value": {
+                    "type": "read",
+                    "from": {
+                      "type": "result",
+                      "operation": "prepare",
+                      "path": [
+                        "product_fingerprint"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  }
+                }
+              }
+            ]
+          },
+          "failureText": {
+            "type": "choose",
+            "cases": [
+              {
+                "when": {
+                  "type": "exists",
+                  "value": {
+                    "type": "read",
+                    "from": {
+                      "type": "result",
+                      "operation": "prepare",
+                      "path": [
+                        "message"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  }
+                },
+                "then": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "prepare",
+                    "path": [
+                      "message"
+                    ]
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                }
+              }
+            ],
+            "otherwise": {
+              "type": "literal",
+              "value": "Couldn't save this product. Try again."
+            }
+          },
+          "assign": [
+            {
+              "key": "productId",
+              "policy": "always",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "prepare",
+                  "path": [
+                    "id"
+                  ]
+                },
+                "as": "number",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "prepared",
+              "policy": "untouched",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "prepare",
+                  "path": [
+                    "prepared_food"
+                  ]
+                },
+                "as": "boolean",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "then": [
+            "suggest"
+          ]
+        },
+        {
+          "id": "suggest",
+          "kind": "response",
+          "service": "evershelf.suggest_location",
+          "timeoutSeconds": 10,
+          "mode": "background",
+          "reuse": "same-input",
+          "when": {
+            "type": "not",
+            "of": {
+              "type": "touched",
+              "key": "location"
+            }
+          },
+          "data": [
+            {
+              "key": "mode",
+              "value": {
+                "type": "choose",
+                "cases": [
+                  {
+                    "when": {
+                      "type": "compare",
+                      "op": "eq",
+                      "left": {
+                        "type": "read",
+                        "from": {
+                          "type": "draft",
+                          "key": "manual"
+                        },
+                        "as": "boolean",
+                        "missing": "unavailable"
+                      },
+                      "right": {
+                        "type": "literal",
+                        "value": true
+                      }
+                    },
+                    "then": {
+                      "type": "literal",
+                      "value": "manual"
+                    }
+                  }
+                ],
+                "otherwise": {
+                  "type": "literal",
+                  "value": "barcode"
+                }
+              }
+            },
+            {
+              "key": "name",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "name"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "barcode",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "barcode"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "category",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "resolve",
+                  "path": [
+                    "product",
+                    "category"
+                  ]
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "product_id",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "productId"
+                },
+                "as": "number",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "product_fingerprint",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "prepare",
+                  "path": [
+                    "product_fingerprint"
+                  ]
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "failWhen": {
+            "type": "any",
+            "of": [
+              {
+                "type": "compare",
+                "op": "eq",
+                "left": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "suggest",
+                    "path": [
+                      "success"
+                    ]
+                  },
+                  "as": "boolean",
+                  "missing": "unavailable"
+                },
+                "right": {
+                  "type": "literal",
+                  "value": false
+                }
+              },
+              {
+                "type": "not",
+                "of": {
+                  "type": "in",
+                  "value": {
+                    "type": "read",
+                    "from": {
+                      "type": "result",
+                      "operation": "suggest",
+                      "path": [
+                        "location"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  },
+                  "in": [
+                    {
+                      "type": "literal",
+                      "value": "dispensa"
+                    },
+                    {
+                      "type": "literal",
+                      "value": "frigo"
+                    },
+                    {
+                      "type": "literal",
+                      "value": "freezer"
+                    },
+                    {
+                      "type": "literal",
+                      "value": "spice_rack"
+                    },
+                    {
+                      "type": "literal",
+                      "value": "cabinet"
+                    },
+                    {
+                      "type": "literal",
+                      "value": "altro"
+                    },
+                    {
+                      "type": "literal",
+                      "value": "unknown"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          "failureText": {
+            "type": "literal",
+            "value": ""
+          },
+          "assign": [
+            {
+              "key": "location",
+              "policy": "untouched",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "suggest",
+                  "path": [
+                    "location"
+                  ]
+                },
+                "as": "string",
+                "missing": "unavailable"
+              },
+              "when": {
+                "type": "compare",
+                "op": "ne",
+                "left": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "suggest",
+                    "path": [
+                      "location"
+                    ]
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                },
+                "right": {
+                  "type": "literal",
+                  "value": "unknown"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "readExpiry",
+          "kind": "response",
+          "service": "evershelf.read_expiry_image",
+          "timeoutSeconds": 45,
+          "mode": "blocking",
+          "busyText": {
+            "type": "literal",
+            "value": "Reading Expiration Date"
+          },
+          "data": [
+            {
+              "key": "image",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "input"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "failWhen": {
+            "type": "all",
+            "of": [
+              {
+                "type": "not",
+                "of": {
+                  "type": "all",
+                  "of": [
+                    {
+                      "type": "any",
+                      "of": [
+                        {
+                          "type": "compare",
+                          "op": "eq",
+                          "left": {
+                            "type": "read",
+                            "from": {
+                              "type": "result",
+                              "operation": "readExpiry",
+                              "path": [
+                                "success"
+                              ]
+                            },
+                            "as": "boolean",
+                            "missing": "unavailable"
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": true
+                          }
+                        },
+                        {
+                          "type": "compare",
+                          "op": "eq",
+                          "left": {
+                            "type": "read",
+                            "from": {
+                              "type": "result",
+                              "operation": "readExpiry",
+                              "path": [
+                                "found"
+                              ]
+                            },
+                            "as": "boolean",
+                            "missing": "unavailable"
+                          },
+                          "right": {
+                            "type": "literal",
+                            "value": true
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "any",
+                      "of": [
+                        {
+                          "type": "exists",
+                          "value": {
+                            "type": "read",
+                            "from": {
+                              "type": "result",
+                              "operation": "readExpiry",
+                              "path": [
+                                "expiry_date"
+                              ]
+                            },
+                            "as": "string",
+                            "missing": "unavailable"
+                          }
+                        },
+                        {
+                          "type": "exists",
+                          "value": {
+                            "type": "read",
+                            "from": {
+                              "type": "result",
+                              "operation": "readExpiry",
+                              "path": [
+                                "date"
+                              ]
+                            },
+                            "as": "string",
+                            "missing": "unavailable"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "exists",
+                "value": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "readExpiry",
+                    "path": [
+                      "error"
+                    ]
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                }
+              }
+            ]
+          },
+          "failureText": {
+            "type": "choose",
+            "cases": [
+              {
+                "when": {
+                  "type": "compare",
+                  "op": "eq",
+                  "left": {
+                    "type": "read",
+                    "from": {
+                      "type": "result",
+                      "operation": "readExpiry",
+                      "path": [
+                        "http_code"
+                      ]
+                    },
+                    "as": "number",
+                    "missing": "unavailable"
+                  },
+                  "right": {
+                    "type": "literal",
+                    "value": 429
+                  }
+                },
+                "then": {
+                  "type": "literal",
+                  "value": "AI-based expiration date parsing is unavailable. Please enter the expiration date manually or try again later."
+                }
+              },
+              {
+                "when": {
+                  "type": "exists",
+                  "value": {
+                    "type": "read",
+                    "from": {
+                      "type": "result",
+                      "operation": "readExpiry",
+                      "path": [
+                        "error"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  }
+                },
+                "then": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "readExpiry",
+                    "path": [
+                      "error"
+                    ]
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                }
+              }
+            ],
+            "otherwise": {
+              "type": "literal",
+              "value": "Unable to read expiration date."
+            }
+          },
+          "assign": [
+            {
+              "key": "hasExpiry",
+              "policy": "always",
+              "when": {
+                "type": "all",
+                "of": [
+                  {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "success"
+                            ]
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      },
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "found"
+                            ]
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "expiry_date"
+                            ]
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      },
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "date"
+                            ]
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "value": {
+                "type": "literal",
+                "value": true
+              }
+            },
+            {
+              "key": "expiry",
+              "policy": "always",
+              "when": {
+                "type": "all",
+                "of": [
+                  {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "success"
+                            ]
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      },
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "found"
+                            ]
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "expiry_date"
+                            ]
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      },
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "date"
+                            ]
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "value": {
+                "type": "choose",
+                "cases": [
+                  {
+                    "when": {
+                      "type": "exists",
+                      "value": {
+                        "type": "read",
+                        "from": {
+                          "type": "result",
+                          "operation": "readExpiry",
+                          "path": [
+                            "expiry_date"
+                          ]
+                        },
+                        "as": "string",
+                        "missing": "unavailable"
+                      }
+                    },
+                    "then": {
+                      "type": "read",
+                      "from": {
+                        "type": "result",
+                        "operation": "readExpiry",
+                        "path": [
+                          "expiry_date"
+                        ]
+                      },
+                      "as": "string",
+                      "missing": "unavailable"
+                    }
+                  }
+                ],
+                "otherwise": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "readExpiry",
+                    "path": [
+                      "date"
+                    ]
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                }
+              }
+            }
+          ],
+          "status": [
+            {
+              "when": {
+                "type": "all",
+                "of": [
+                  {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "success"
+                            ]
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      },
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "found"
+                            ]
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "expiry_date"
+                            ]
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      },
+                      {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "result",
+                            "operation": "readExpiry",
+                            "path": [
+                              "date"
+                            ]
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "severity": "info",
+              "text": {
+                "type": "format",
+                "pattern": "Expiration date read: {date}.",
+                "args": {
+                  "date": {
+                    "type": "read",
+                    "from": {
+                      "type": "draft",
+                      "key": "expiry"
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  }
+                }
+              }
+            },
+            {
+              "severity": "warning",
+              "text": {
+                "type": "literal",
+                "value": "No expiration date found in that image."
+              }
+            }
+          ]
+        },
+        {
+          "id": "add",
+          "kind": "response",
+          "service": "evershelf.add_scanned_item",
+          "timeoutSeconds": 20,
+          "mode": "blocking",
+          "idempotencyKey": "idempotency_key",
+          "exitWhileBusy": "confirm",
+          "busyText": {
+            "type": "literal",
+            "value": "Adding Item"
+          },
+          "data": [
+            {
+              "pick": [
+                "category",
+                "image_url",
+                "default_quantity",
+                "unit",
+                "notes",
+                "package_unit",
+                "nutriments"
+              ],
+              "from": {
+                "operation": "resolve",
+                "path": [
+                  "product"
+                ]
+              }
+            },
+            {
+              "key": "barcode",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "barcode"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "brand",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "brand"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "location",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "location"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "name",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "name"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "quantity",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "quantity"
+                },
+                "as": "number",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "expiry_date",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "expiry"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              },
+              "when": {
+                "type": "compare",
+                "op": "eq",
+                "left": {
+                  "type": "read",
+                  "from": {
+                    "type": "draft",
+                    "key": "hasExpiry"
+                  },
+                  "as": "boolean",
+                  "missing": "unavailable"
+                },
+                "right": {
+                  "type": "literal",
+                  "value": true
+                }
+              }
+            },
+            {
+              "key": "expiry_user_set",
+              "value": {
+                "type": "literal",
+                "value": true
+              },
+              "when": {
+                "type": "all",
+                "of": [
+                  {
+                    "type": "compare",
+                    "op": "eq",
+                    "left": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "hasExpiry"
+                      },
+                      "as": "boolean",
+                      "missing": "unavailable"
+                    },
+                    "right": {
+                      "type": "literal",
+                      "value": true
+                    }
+                  },
+                  {
+                    "type": "exists",
+                    "value": {
+                      "type": "read",
+                      "from": {
+                        "type": "draft",
+                        "key": "expiry"
+                      },
+                      "as": "string",
+                      "missing": "unavailable"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "key": "prepared_food",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "prepared"
+                },
+                "as": "boolean",
+                "missing": "unavailable"
+              },
+              "when": {
+                "type": "touched",
+                "key": "prepared"
+              }
+            },
+            {
+              "key": "product_id",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "productId"
+                },
+                "as": "number",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "failWhen": {
+            "type": "compare",
+            "op": "eq",
+            "left": {
+              "type": "read",
+              "from": {
+                "type": "result",
+                "operation": "add",
+                "path": [
+                  "success"
+                ]
+              },
+              "as": "boolean",
+              "missing": "unavailable"
+            },
+            "right": {
+              "type": "literal",
+              "value": false
+            }
+          },
+          "failureText": {
+            "type": "choose",
+            "cases": [
+              {
+                "when": {
+                  "type": "exists",
+                  "value": {
+                    "type": "read",
+                    "from": {
+                      "type": "result",
+                      "operation": "add",
+                      "path": [
+                        "message"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  }
+                },
+                "then": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "add",
+                    "path": [
+                      "message"
+                    ]
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                }
+              },
+              {
+                "when": {
+                  "type": "exists",
+                  "value": {
+                    "type": "read",
+                    "from": {
+                      "type": "result",
+                      "operation": "add",
+                      "path": [
+                        "error"
+                      ]
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  }
+                },
+                "then": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "add",
+                    "path": [
+                      "error"
+                    ]
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                }
+              }
+            ],
+            "otherwise": {
+              "type": "format",
+              "pattern": "Unable to add this item to {loc}.",
+              "args": {
+                "loc": {
+                  "type": "map",
+                  "of": {
+                    "type": "read",
+                    "from": {
+                      "type": "draft",
+                      "key": "location"
+                    },
+                    "as": "string",
+                    "missing": "unavailable"
+                  },
+                  "cases": [
+                    {
+                      "equals": "dispensa",
+                      "then": {
+                        "type": "literal",
+                        "value": "Pantry"
+                      }
+                    },
+                    {
+                      "equals": "frigo",
+                      "then": {
+                        "type": "literal",
+                        "value": "Fridge"
+                      }
+                    },
+                    {
+                      "equals": "freezer",
+                      "then": {
+                        "type": "literal",
+                        "value": "Freezer"
+                      }
+                    },
+                    {
+                      "equals": "spice_rack",
+                      "then": {
+                        "type": "literal",
+                        "value": "Spice Rack"
+                      }
+                    },
+                    {
+                      "equals": "cabinet",
+                      "then": {
+                        "type": "literal",
+                        "value": "Cabinet"
+                      }
+                    },
+                    {
+                      "equals": "altro",
+                      "then": {
+                        "type": "literal",
+                        "value": "Library"
+                      }
+                    }
+                  ],
+                  "otherwise": {
+                    "type": "literal",
+                    "value": "Library"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "submit": {
+        "operation": "add",
+        "ensure": [
+          "prepare"
+        ],
+        "requires": {
+          "type": "exists",
+          "value": {
+            "type": "read",
+            "from": {
+              "type": "draft",
+              "key": "name"
+            },
+            "as": "string",
+            "missing": "unavailable"
+          }
+        },
+        "requiresText": {
+          "type": "format",
+          "pattern": "Product name is required before adding to {loc}.",
+          "args": {
+            "loc": {
+              "type": "map",
+              "of": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "location"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              },
+              "cases": [
+                {
+                  "equals": "dispensa",
+                  "then": {
+                    "type": "literal",
+                    "value": "Pantry"
+                  }
+                },
+                {
+                  "equals": "frigo",
+                  "then": {
+                    "type": "literal",
+                    "value": "Fridge"
+                  }
+                },
+                {
+                  "equals": "freezer",
+                  "then": {
+                    "type": "literal",
+                    "value": "Freezer"
+                  }
+                },
+                {
+                  "equals": "spice_rack",
+                  "then": {
+                    "type": "literal",
+                    "value": "Spice Rack"
+                  }
+                },
+                {
+                  "equals": "cabinet",
+                  "then": {
+                    "type": "literal",
+                    "value": "Cabinet"
+                  }
+                },
+                {
+                  "equals": "altro",
+                  "then": {
+                    "type": "literal",
+                    "value": "Library"
+                  }
+                }
+              ],
+              "otherwise": {
+                "type": "literal",
+                "value": "Library"
+              }
+            }
+          }
+        },
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Item Added"
+          },
+          "message": {
+            "type": "format",
+            "pattern": "Added to {loc}",
+            "args": {
+              "loc": {
+                "type": "map",
+                "of": {
+                  "type": "read",
+                  "from": {
+                    "type": "draft",
+                    "key": "location"
+                  },
+                  "as": "string",
+                  "missing": "unavailable"
+                },
+                "cases": [
+                  {
+                    "equals": "dispensa",
+                    "then": {
+                      "type": "literal",
+                      "value": "Pantry"
+                    }
+                  },
+                  {
+                    "equals": "frigo",
+                    "then": {
+                      "type": "literal",
+                      "value": "Fridge"
+                    }
+                  },
+                  {
+                    "equals": "freezer",
+                    "then": {
+                      "type": "literal",
+                      "value": "Freezer"
+                    }
+                  },
+                  {
+                    "equals": "spice_rack",
+                    "then": {
+                      "type": "literal",
+                      "value": "Spice Rack"
+                    }
+                  },
+                  {
+                    "equals": "cabinet",
+                    "then": {
+                      "type": "literal",
+                      "value": "Cabinet"
+                    }
+                  },
+                  {
+                    "equals": "altro",
+                    "then": {
+                      "type": "literal",
+                      "value": "Library"
+                    }
+                  }
+                ],
+                "otherwise": {
+                  "type": "literal",
+                  "value": "Library"
+                }
+              }
+            }
+          }
+        },
+        "refresh": [
+          {
+            "providerId": "records-inventory-pantry"
+          },
+          {
+            "providerId": "records-inventory-all-food"
+          },
+          {
+            "providerId": "records-inventory-fridge"
+          },
+          {
+            "providerId": "records-inventory-freezer"
+          },
+          {
+            "providerId": "records-inventory-spice-rack"
+          },
+          {
+            "providerId": "records-inventory-cabinet"
+          }
+        ]
+      },
+      "unavailableText": "EverShelf isn't set up in Home Assistant.",
+      "subtitle": {
+        "type": "format",
+        "pattern": "{title} · Step {n} of {c}",
+        "args": {
+          "n": {
+            "type": "step",
+            "part": "number"
+          },
+          "c": {
+            "type": "step",
+            "part": "count"
+          },
+          "title": {
+            "type": "map",
+            "of": {
+              "type": "step",
+              "part": "id"
+            },
+            "cases": [
+              {
+                "equals": "barcode",
+                "then": {
+                  "type": "choose",
+                  "cases": [
+                    {
+                      "when": {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "manual"
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      },
+                      "then": {
+                        "type": "literal",
+                        "value": "Enter Product Name"
+                      }
+                    }
+                  ],
+                  "otherwise": {
+                    "type": "literal",
+                    "value": "Scan Barcode"
+                  }
+                }
+              },
+              {
+                "equals": "expiry",
+                "then": {
+                  "type": "literal",
+                  "value": "Expiration Date"
+                }
+              }
+            ],
+            "otherwise": {
+              "type": "literal",
+              "value": "Review Item"
+            }
+          }
+        }
+      },
+      "exit": {
+        "whileBusy": "cancel",
+        "confirm": {
+          "title": "Stop Waiting?",
+          "message": "The item may still be added.",
+          "confirmLabel": "Stop"
+        },
+        "withChanges": "confirm"
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "prepare": [
+        {
+          "after": 0,
+          "json": {
+            "success": true,
+            "id": "42",
+            "product_fingerprint": "fp-42",
+            "prepared_food": false
+          }
+        }
+      ],
+      "suggest": [
+        {
+          "after": 0,
+          "json": {
+            "success": true,
+            "location": "frigo",
+            "source": "history_barcode"
+          }
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "manualName"
+      },
+      {
+        "set": {
+          "key": "name",
+          "value": "Loose Tomatoes"
+        }
+      },
+      {
+        "press": "primary"
+      },
+      {
+        "settle": "prepare"
+      },
+      {
+        "settle": "suggest"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "barcode",
+        "draft": {
+          "manual": true,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa"
+        },
+        "touched": [
+          "manual"
+        ],
+        "ops": {
+          "resolve": "idle",
+          "prepare": "idle",
+          "suggest": "idle",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "name",
+          "scanAgain"
+        ],
+        "done": false
+      },
+      {
+        "step": "barcode",
+        "draft": {
+          "manual": true,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "name": "Loose Tomatoes"
+        },
+        "touched": [
+          "manual",
+          "name"
+        ],
+        "ops": {
+          "resolve": "idle",
+          "prepare": "idle",
+          "suggest": "idle",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "name",
+          "scanAgain"
+        ],
+        "done": false
+      },
+      {
+        "step": "expiry",
+        "draft": {
+          "manual": true,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "name": "Loose Tomatoes"
+        },
+        "touched": [
+          "manual",
+          "name"
+        ],
+        "ops": {
+          "resolve": "idle",
+          "prepare": "running",
+          "suggest": "idle",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [
+          {
+            "id": "prepare",
+            "service": "evershelf.prepare_scanned_product",
+            "data": {
+              "name": "Loose Tomatoes"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "photo",
+          "manualDate"
+        ],
+        "done": false
+      },
+      {
+        "step": "expiry",
+        "draft": {
+          "manual": true,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "dispensa",
+          "name": "Loose Tomatoes",
+          "productId": 42
+        },
+        "touched": [
+          "manual",
+          "name"
+        ],
+        "ops": {
+          "resolve": "idle",
+          "prepare": "succeeded",
+          "suggest": "running",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [
+          {
+            "id": "suggest",
+            "service": "evershelf.suggest_location",
+            "data": {
+              "mode": "manual",
+              "name": "Loose Tomatoes",
+              "product_id": 42,
+              "product_fingerprint": "fp-42"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "photo",
+          "manualDate"
+        ],
+        "done": false
+      },
+      {
+        "step": "expiry",
+        "draft": {
+          "manual": true,
+          "quantity": 1,
+          "expiryManual": false,
+          "hasExpiry": false,
+          "prepared": false,
+          "location": "frigo",
+          "name": "Loose Tomatoes",
+          "productId": 42
+        },
+        "touched": [
+          "manual",
+          "name"
+        ],
+        "ops": {
+          "resolve": "idle",
+          "prepare": "succeeded",
+          "suggest": "succeeded",
+          "readExpiry": "idle",
+          "add": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "photo",
+          "manualDate"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

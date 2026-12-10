@@ -1,0 +1,166 @@
+{
+  "format": 1,
+  "name": "form-flow-submit-required-first",
+  "note": "Two blank required fields on visited steps refuse with the first field in flow order.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "details",
+          "kind": "text"
+        },
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "first",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Zulu title",
+                  "control": "text",
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "next"
+              }
+            ]
+          }
+        },
+        {
+          "id": "review",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "details",
+                  "label": "Alpha details",
+                  "control": "text",
+                  "required": true
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {}
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "primary"
+      },
+      {
+        "press": "primary"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "review",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "details"
+        ],
+        "done": false
+      },
+      {
+        "step": "review",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": {
+          "text": "Zulu title is required.",
+          "severity": "error"
+        },
+        "error": "Zulu title is required.",
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "details"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

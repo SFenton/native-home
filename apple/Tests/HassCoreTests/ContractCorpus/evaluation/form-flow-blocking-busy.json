@@ -1,0 +1,236 @@
+{
+  "format": 1,
+  "name": "form-flow-blocking-busy",
+  "note": "Only a running blocking operation makes the form busy.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-block",
+                  "label": "Run block",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "block"
+                    }
+                  ]
+                },
+                {
+                  "id": "run-background",
+                  "label": "Run background",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "background"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "block",
+          "kind": "response",
+          "service": "fixture.block",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to block."
+          },
+          "busyText": {
+            "type": "literal",
+            "value": "Working"
+          }
+        },
+        {
+          "id": "background",
+          "kind": "response",
+          "service": "fixture.background",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to background."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "block",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "block": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ],
+      "background": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "run-block"
+      },
+      {
+        "settle": "block"
+      },
+      {
+        "press": "run-background"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "block": "running",
+          "background": "idle"
+        },
+        "calls": [
+          {
+            "id": "block",
+            "service": "fixture.block",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": true,
+        "canSubmit": false,
+        "visibleFields": [
+          "title",
+          "run-block",
+          "run-background"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "block": "succeeded",
+          "background": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-block",
+          "run-background"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "block": "succeeded",
+          "background": "running"
+        },
+        "calls": [
+          {
+            "id": "background",
+            "service": "fixture.background",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-block",
+          "run-background"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

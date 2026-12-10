@@ -1,0 +1,151 @@
+{
+  "format": 1,
+  "name": "form-flow-open-initials",
+  "note": "Initial values read params, a source and the clock once, while nothing is touched.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "fromParam",
+          "kind": "text",
+          "initial": {
+            "type": "param",
+            "name": "name"
+          }
+        },
+        {
+          "key": "fromSource",
+          "kind": "text",
+          "initial": {
+            "type": "read",
+            "from": {
+              "type": "source",
+              "sourceId": "fixture",
+              "path": [
+                "name"
+              ]
+            },
+            "as": "string",
+            "missing": "unavailable"
+          }
+        },
+        {
+          "key": "today",
+          "kind": "date",
+          "initial": {
+            "type": "clock",
+            "part": "today"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "fromParam",
+                  "label": "Param",
+                  "control": "text"
+                },
+                {
+                  "key": "fromSource",
+                  "label": "Source",
+                  "control": "text"
+                },
+                {
+                  "key": "today",
+                  "label": "Today",
+                  "control": "date"
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "dismiss",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {},
+    "params": {
+      "name": "From parameter"
+    },
+    "sources": {
+      "fixture/name": {
+        "status": "value",
+        "value": "From source"
+      }
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "tick": 0
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "fromParam": "From parameter",
+          "fromSource": "From source",
+          "today": "2026-01-31"
+        },
+        "touched": [],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "fromParam",
+          "fromSource",
+          "today"
+        ],
+        "done": false
+      }
+    ]
+  }
+}
