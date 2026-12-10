@@ -20,8 +20,9 @@ apple/Apps/*/Info.plist
 apple/Apps/*/*.entitlements
 .build/
 
-# Local build output (xcodebuild -derivedDataPath, result bundles).
+# Local build output (xcodebuild -derivedDataPath, result bundles, Storybook).
 build/
+node_modules/
 
 # Design skills installed locally by tools/install_design_skills.sh. app-designer-pro is a paid skill and this
 # repo is public, so neither copy is committed.

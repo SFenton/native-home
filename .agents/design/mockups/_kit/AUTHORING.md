@@ -138,7 +138,7 @@ Every mockup carries a dated review from the `apple-hig` skill and one from `swi
 5. **Appearance.** Pages are always dark (on the dimmed house photo); sheets follow the system appearance except the always-dark ones (Weather, camera viewer, Login, Location permission: pass `appearance: 'dark'` to `Mock.sheet` and `alwaysDark: true` to the config). Show both for sheets.
 6. **Reuse before you write.** Check `_kit/components/` ([README.md](README.md)) and [patterns](../../../patterns/README.md); one component, one implementation.
 7. **Accessible HTML.** Real `<button>`, labels, `aria-label` on icon buttons, 44 pt targets, 4.5:1 text. The mockup is for people and agents to read.
-8. **Check before you commit.** Serve the folder (`python3 -m http.server 8077 --directory .agents/design/mockups`), open the page in the browser pane, flip every control (device, state, appearance, text size, Reduce Motion, Reduce Transparency), press Play all, and confirm no console errors, no banner, and no clipped text at `ax5`. `python3 tools/mockups_check.py` must pass.
+8. **Check before you commit.** Run `npm run storybook` and open `http://127.0.0.1:6006`; select the story, flip every control (device, state, appearance, text size, Reduce Motion, Reduce Transparency), press Play all, and confirm no console errors, no banner, and no clipped text at `ax5`. `npm run mockups:check` must pass.
 9. **Update the catalog and the folder README** in the same change as the mockup (`mockup` path in `catalog.json`).
 
 ## Folder README template

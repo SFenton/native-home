@@ -55,7 +55,7 @@ def kind_page(kind, items):
     for a in areas:
         sub = [i for i in items if i["area"] == a]
         lines += ["## %s (%d)" % (a, len(sub)), ""] + table(sub, folder) + [""]
-    lines += ["Open any file in a browser (`python3 -m http.server --directory .agents/design/mockups`). How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).", ""]
+    lines += ["Open the local catalog with `npm run storybook` at `http://127.0.0.1:6006`. How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).", ""]
     return "\n".join(lines)
 
 

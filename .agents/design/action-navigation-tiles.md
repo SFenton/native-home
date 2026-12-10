@@ -2,7 +2,7 @@
 
 > **What:** the decided convention for tiles that do something, tiles that open something, and tiles that only show state, plus the motion of their action buttons. **Read when:** adding, changing or reviewing any tile with an action, a chevron, or no action at all; building the action strip.
 
-Proposal: [action-navigation-tiles.html](mockups/proposals/action-navigation-tiles/action-navigation-tiles.html) (in the [mockup hub](mockups/README.md)), architecture: [architecture.md](mockups/proposals/action-navigation-tiles/architecture.md). **Owner picked option B with every refinement on 2026-10-26**; the open questions take the recommended defaults below until the owner answers them otherwise.
+Proposal: [action-navigation-tiles.html](mockups/proposals/action-navigation-tiles/action-navigation-tiles.html) (in [Storybook](mockups/README.md)), architecture: [architecture.md](mockups/proposals/action-navigation-tiles/architecture.md). **Owner picked option B with every refinement on 2026-10-26**; the open questions take the recommended defaults below until the owner answers them otherwise.
 
 ## Goal
 

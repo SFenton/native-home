@@ -209,4 +209,4 @@
 | [S+H Home Integration notification banner](widgets/push-notification-banner/push-notification-banner.html) | `push-notification-banner` | shipped | iphone, duo |  |
 | [Spotlight results and App Shortcuts](widgets/spotlight-and-shortcuts/spotlight-and-shortcuts.html) | `spotlight-and-shortcuts` | shipped | iphone, duo |  |
 
-Open any file in a browser (`python3 -m http.server --directory .agents/design/mockups`). How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).
+Open the local catalog with `npm run storybook` at `http://127.0.0.1:6006`. How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).
