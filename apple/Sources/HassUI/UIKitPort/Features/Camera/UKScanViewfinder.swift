@@ -110,7 +110,6 @@ final class UKCameraStatusPill: UIView {
     }
 }
 
-
 /// The camera card (26 pt corners, on the sheet ground) with its status pill: the live feed, the simulated viewfinder, or the camera's
 /// status.
 final class UKScanViewfinder: UIView {
@@ -120,6 +119,7 @@ final class UKScanViewfinder: UIView {
     enum Step: Equatable {
         case barcode, photo
 
+        /// Preserves the legacy `"expiry"` row identifier for photo mode until M4 retires the old sheet.
         var rawValue: String { self == .barcode ? "barcode" : "expiry" }
     }
 
@@ -684,6 +684,5 @@ final class UKScanViewfinder: UIView {
         onGeometryNeedsUpdate()
     }
 }
-
 
 #endif

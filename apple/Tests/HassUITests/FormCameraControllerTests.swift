@@ -143,9 +143,7 @@ struct ScanCameraControllerTests {
         await controller.captureExpiry(for: model)
         #expect(model.expiryStatus == .found("2030-01-15"))
     }
-
 }
-
 
 @MainActor
 private final class SuspendedCameraStart {
@@ -185,7 +183,6 @@ private final class SuspendedPhotoCapture {
 private final class BoxEvents {
     var values: [String] = []
 }
-
 
 @MainActor
 struct FormCameraControllerTests {
@@ -388,6 +385,66 @@ struct FormCameraControllerTests {
         #expect(starts == 2)
         #expect(stops == 0)
         #expect(controller.mode == mode)
+        #expect(controller.status == .ready)
+    }
+
+    @Test func supersededLiveStartDoesNotStopTheNewerSession() async {
+        let firstStart = SuspendedCameraStart()
+        var starts = 0
+        var stops = 0
+        let live = FormCameraController.LiveHarness(
+            start: { _, _, _ in
+                starts += 1
+                if starts == 1 { await firstStart.wait() }
+            },
+            stop: { stops += 1 },
+            capturePhoto: { _, _ in Data() },
+            setOnBarcode: { _ in },
+            resumeScanning: {}
+        )
+        let controller = FormCameraController(source: .live, live: live)
+        let firstMode = FormCameraController.Mode.photo(maxSide: 1600, quality: 0.8)
+        let secondMode = FormCameraController.Mode.barcode(symbologies: [.ean13], cooldown: .milliseconds(800))
+        let stale = Task { await controller.sync(mode: firstMode) }
+        while !firstStart.started { await Task.yield() }
+
+        await controller.sync(mode: secondMode)
+        firstStart.resume()
+        await stale.value
+
+        #expect(starts == 2)
+        #expect(stops == 0)
+        #expect(controller.mode == secondMode)
+        #expect(controller.status == .ready)
+    }
+
+    @Test func stoppedThenRestartedLiveStartDoesNotStopTheNewerSession() async {
+        let firstStart = SuspendedCameraStart()
+        var starts = 0
+        var stops = 0
+        let live = FormCameraController.LiveHarness(
+            start: { _, _, _ in
+                starts += 1
+                if starts == 1 { await firstStart.wait() }
+            },
+            stop: { stops += 1 },
+            capturePhoto: { _, _ in Data() },
+            setOnBarcode: { _ in },
+            resumeScanning: {}
+        )
+        let controller = FormCameraController(source: .live, live: live)
+        let secondMode = FormCameraController.Mode.barcode(symbologies: [.ean13], cooldown: .milliseconds(800))
+        let stale = Task { await controller.sync(mode: .photo(maxSide: 1600, quality: 0.8)) }
+        while !firstStart.started { await Task.yield() }
+
+        controller.stop()
+        await controller.sync(mode: secondMode)
+        firstStart.resume()
+        await stale.value
+
+        #expect(starts == 2)
+        #expect(stops == 1)
+        #expect(controller.mode == secondMode)
         #expect(controller.status == .ready)
     }
 

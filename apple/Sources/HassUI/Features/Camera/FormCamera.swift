@@ -114,6 +114,7 @@ final class FormCameraController {
     @ObservationIgnored private let live: LiveHarness?
     @ObservationIgnored private var barcodeThrottle = BarcodeThrottle()
     @ObservationIgnored private var liveGeneration = 0
+    @ObservationIgnored private var startToken = 0
 
     /// Creates a camera controller using the selected source and optional live test implementation.
     init(source: Source = FormCameraController.defaultSource,
@@ -224,6 +225,7 @@ final class FormCameraController {
             return nil
         case .live:
             let generation = liveGeneration
+            let token = startToken
             do {
                 let jpeg: Data
                 if let live { jpeg = try await live.capturePhoto(maxSide, quality) }
@@ -234,11 +236,11 @@ final class FormCameraController {
                     throw MissingLiveCamera()
                     #endif
                 }
-                guard generation == liveGeneration, !Task.isCancelled else { return nil }
+                guard generation == liveGeneration, token == startToken, !Task.isCancelled else { return nil }
                 stop()
                 return jpeg
             } catch {
-                guard generation == liveGeneration, !Task.isCancelled else { return nil }
+                guard generation == liveGeneration, token == startToken, !Task.isCancelled else { return nil }
                 status = .failed(Self.unavailableMessage)
                 return nil
             }
@@ -263,7 +265,8 @@ final class FormCameraController {
     private static let simulatedPhoto = Data([0xFF, 0xD8, 0xFF, 0xD9])
 
     private func startLive(mode: Mode) async {
-        liveGeneration += 1
+        startToken += 1
+        let token = startToken
         let generation = liveGeneration
         #if os(iOS)
         if live == nil {
@@ -271,9 +274,11 @@ final class FormCameraController {
             case .authorized: break
             case .notDetermined:
                 guard await AVCaptureDevice.requestAccess(for: .video) else {
+                    guard token == startToken, generation == liveGeneration, !Task.isCancelled else { return }
                     status = .failed(Self.deniedMessage)
                     return
                 }
+                guard token == startToken else { return }
                 guard generation == liveGeneration, !Task.isCancelled else { stop(); return }
             default:
                 status = .failed(Self.deniedMessage)
@@ -311,10 +316,11 @@ final class FormCameraController {
                 throw MissingLiveCamera()
                 #endif
             }
+            guard token == startToken else { return }
             guard generation == liveGeneration, !Task.isCancelled else { stop(); return }
             status = .ready
         } catch {
-            guard generation == liveGeneration, !Task.isCancelled else { return }
+            guard token == startToken, generation == liveGeneration, !Task.isCancelled else { return }
             status = .failed(Self.unavailableMessage)
         }
     }
@@ -559,7 +565,7 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         guard error == nil, let data = photo.fileDataRepresentation() else {
-            queue.async { self.finishPhoto(.failure(CaptureError.unavailable)) }
+            queue.async { self.finishPhoto(.failure(error ?? CaptureError.unavailable)) }
             return
         }
         queue.async {
