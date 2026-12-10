@@ -1214,7 +1214,12 @@ enum ServerUICompositionShape {
         guard unsupported.isEmpty, !issues.isEmpty else { return false }
         return issues.allSatisfy { issue in
             switch issue.code {
-            case .unknownField, .limitExceeded:
+            case .unknownField:
+                return true
+            case .limitExceeded:
+                guard issue.pointer.hasPrefix(rootPointer + "/") else { return true }
+                let parts = issue.pointer.dropFirst(rootPointer.count + 1).split(separator: "/").map(String.init)
+                if case .array(let items)? = value(at: parts, in: root), !items.isEmpty { return false }
                 return true
             case .invalidValue:
                 guard issue.pointer.hasPrefix(rootPointer + "/") else { return false }
@@ -1222,7 +1227,7 @@ enum ServerUICompositionShape {
                 guard let leaf = value(at: parts, in: root) else { return false }
                 switch parts {
                 case ["days"], ["months"]:
-                    if case .number(let n) = leaf { return n.isFinite }
+                    if case .number(let n) = leaf { return n.isFinite && n.rounded() == n }
                     return false
                 case ["providerId"], ["sourceId"], ["key"], ["from", "operation"]:
                     if case .string = leaf { return true }

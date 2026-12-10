@@ -388,6 +388,64 @@ struct ServerUIFormFlowCompilerTests {
         let err3 = #expect(throws: ServerUICompositionError.self) { _ = try decode(budgetAndIndex, from: base) }
         #expect(err3?.code == .limitExceeded)
         #expect(err3?.pointer == "/document/pages/2/components/0/props/flow/operations/0")
+
+        let duplicateAndControl = try changingForm(in: base) { root, props in
+            addCapability("sh.operands@1", to: &root)
+            try mutateFlow(&props) { flow in
+                var draft = try #require(flow["draft"]?.array)
+                draft.append(draft[0])
+                flow["draft"] = .array(draft)
+                try mutateOperation(&flow, at: 0) { op in
+                    op["target"] = .object(["type": .string("control")])
+                }
+            }
+        }
+        let err4 = #expect(throws: ServerUICompositionError.self) { _ = try decode(duplicateAndControl, from: base) }
+        #expect(err4?.code == .duplicateID)
+        #expect(err4?.pointer == "/document/pages/2/components/0/props/flow/draft/1/key")
+    }
+
+    @Test func dataEntryPreservesExpressionSemanticIssues() throws {
+        let base = "reject/pending-form-flow-minimal.json"
+        let prefix = "/document/pages/2/components/0/props/flow/operations/0/data/0"
+        let probes: [(JSONValue, [String], ServerUICompositionError.Code, String)] = [
+            (.object(["key": .string("a"), "value": .object([
+                "type": .string("math"), "op": .string("add"),
+                "args": .array([.object(["type": .string("literal"), "value": .number(1)])])
+            ])]), ["sh.operands@1", "sh.pipeline-operands@1"], .invalidCombination, "\(prefix)/value/args"),
+            (.object(["key": .string("a"), "value": .object(["type": .string("literal"), "value": .string("x")]),
+                      "when": .object(["type": .string("numeric"), "sourceId": .string("s"), "path": .array([.string("state")])])]),
+             ["sh.conditions@1"], .invalidCombination, "\(prefix)/when"),
+            (.object(["key": .string("a"), "value": .object(["type": .string("literal"), "value": .string("x")]),
+                      "when": .object([
+                          "type": .string("compare"), "op": .string("eq"),
+                          "left": .object(["type": .string("literal"), "value": .string("a")]),
+                          "right": .object(["type": .string("literal"), "value": .number(1)])
+                      ])]),
+             ["sh.conditions@1", "sh.operands@1"], .bindingType, "\(prefix)/when/right"),
+            (.object(["key": .string("a"), "value": .object([
+                "type": .string("format"), "pattern": .string("{a}"),
+                "args": .object(["a": .object(["type": .string("literal"), "value": .number(1)])]),
+                "formats": .object(["a": .object(["number": .object([
+                    "maximumFractionDigits": .number(2), "minimumFractionDigits": .number(5)
+                ])])])
+            ])]), ["sh.operands@1", "sh.pipeline-operands@1"], .invalidCombination, "\(prefix)/value/formats/a/number/minimumFractionDigits"),
+            (.object(["key": .string("a"), "value": .object(["type": .string("control")])]),
+             ["sh.operands@1"], .invalidCombination, "\(prefix)/value"),
+            (.object(["key": .string("a"), "value": .object(["type": .string("item"), "path": .array([.string("__proto__")])])]),
+             ["sh.operands@1", "sh.pipeline-operands@1"], .invalidCombination, "\(prefix)/value")
+        ]
+        for (entry, caps, expectedCode, expectedPointer) in probes {
+            let doc = try changingForm(in: base) { root, props in
+                for cap in caps { addCapability(cap, to: &root) }
+                try mutateFlow(&props) { flow in
+                    try mutateOperation(&flow, at: 0) { op in op["data"] = .array([entry]) }
+                }
+            }
+            let err = #expect(throws: ServerUICompositionError.self) { _ = try decode(doc, from: base) }
+            #expect(err?.code == expectedCode)
+            #expect(err?.pointer == expectedPointer)
+        }
     }
 
     @Test func nonDiscriminatedUnionsCollapseToUnionPointerLikeStudio() throws {
@@ -412,7 +470,13 @@ struct ServerUIFormFlowCompilerTests {
                       "pick": .array([.string("b")])]),
              .unknownField, "\(flowPrefix)/operations/0/data/0/pick"),
             (.object(["pick": .array([]), "from": .object(["operation": .string("save"), "path": .array([.string("x")])])]),
-             .limitExceeded, "\(flowPrefix)/operations/0/data/0/pick")
+             .limitExceeded, "\(flowPrefix)/operations/0/data/0/pick"),
+            (.object(["pick": .array((0..<17).map { .string("k\($0)") }),
+                      "from": .object(["operation": .string("save"), "path": .array([.string("x")])])]),
+             .unknownVariant, "\(flowPrefix)/operations/0/data/0"),
+            (.object(["pick": .array([.string("k")]),
+                      "from": .object(["operation": .string("save"), "path": .array((0..<9).map { .string("p\($0)") })])]),
+             .unknownVariant, "\(flowPrefix)/operations/0/data/0")
         ]
         for (entry, expectedCode, expectedPointer) in dataProbes {
             let doc = try changingForm(in: base) { _, props in
@@ -486,6 +550,22 @@ struct ServerUIFormFlowCompilerTests {
         let todayErr = #expect(throws: ServerUICompositionError.self) { _ = try decode(badTodayAdd, from: base) }
         #expect(todayErr?.code == .unknownVariant)
         #expect(todayErr?.pointer == "\(flowPrefix)/steps/0/onEnter/0/value/add")
+
+        let floatTodayAdd = try changingForm(in: base) { _, props in
+            try mutateFlow(&props) { flow in
+                var steps = try #require(flow["steps"]?.array)
+                var step = try #require(dictionary(steps[0]))
+                step["onEnter"] = .array([.object([
+                    "type": .string("set"), "key": .string("title"),
+                    "value": .object(["type": .string("today"), "add": .object(["days": .number(1.5)])])
+                ])])
+                steps[0] = .object(step)
+                flow["steps"] = .array(steps)
+            }
+        }
+        let floatErr = #expect(throws: ServerUICompositionError.self) { _ = try decode(floatTodayAdd, from: base) }
+        #expect(floatErr?.code == .unknownVariant)
+        #expect(floatErr?.pointer == "\(flowPrefix)/steps/0/onEnter/0/value/add")
     }
 
     private func changingForm(in file: String,

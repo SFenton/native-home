@@ -943,6 +943,7 @@ struct ServerUIExpressionParser {
 
     private mutating func add(_ code: Issue.Code, _ pointer: String) {
         if evaluationOnly, code == .bindingType || code == .invalidCombination { return }
+        if formFlowStructureOnly, code == .bindingType || code == .invalidCombination || code == .invalidReference { return }
         issues.append(Issue(code, pointer))
     }
 
