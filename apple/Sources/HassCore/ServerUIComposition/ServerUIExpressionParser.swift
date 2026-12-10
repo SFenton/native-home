@@ -632,7 +632,7 @@ struct ServerUIExpressionParser {
             if !number.isFinite { add(.invalidValue, pointer); return false }
         case .bool: break
         case .null:
-            if evaluationOnly || formFlow { return true }
+            if evaluationOnly { return true }
             add(.invalidValue, pointer)
             return false
         case .array(let items):

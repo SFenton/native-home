@@ -155,15 +155,18 @@ struct ServerUIFormFlowEvaluationTests {
 
     @Test func aStaleSettleTickOfFiveSecondsIsRejected() async throws {
         let item = try #require(Self.cases.first { $0.file == "form-flow-stale-settle-keeps-new-deadline" })
-        await #expect(throws: FormFlowEvaluationError.self) {
+        await #expect {
             try await Self.run(item, replaceTick: 3_999, with: 5_000)
+        } throws: { error in
+            guard case .timeoutDeadline = error as? FormFlowEvaluationError else { return false }
+            return true
         }
     }
 
     private static func run(_ item: Case, replaceTick: Int? = nil, with replacement: Int? = nil) async throws -> [ServerUIFormFlowSnapshot] {
         let flowJSON = try #require(item.value["subject"]?["formflow"])
         var compiler = ServerUICompositionCompiler()
-        let flow = try compiler.formFlow(Cursor(flowJSON, ""))
+        let flow = try compiler.formFlow(Cursor(flowJSON, ""), evaluationOnly: true)
         let env = try #require(item.value["env"])
         let clockText = try #require(env["clock"]?.string)
         let now = try #require(ISO8601DateFormatter().date(from: clockText))

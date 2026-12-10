@@ -109,7 +109,7 @@ struct ServerUIFormFlowParityTests {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("evaluation/form-flow-add-item-happy.json")
         let file = try! JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         var compiler = ServerUICompositionCompiler()
-        return try! compiler.formFlow(Cursor(file["subject"]?["formflow"] ?? .null, ""))
+        return try! compiler.formFlow(Cursor(file["subject"]?["formflow"] ?? .null, ""), evaluationOnly: true)
     }()
 
     private func assertParity(_ trace: Trace) async throws {
