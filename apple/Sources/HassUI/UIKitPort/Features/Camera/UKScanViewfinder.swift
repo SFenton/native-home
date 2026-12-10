@@ -117,15 +117,17 @@ final class UKScanViewfinder: UIView {
     // MARK: - Model-agnostic presentation
 
     /// A model-free camera presentation consumed by form-flow camera rows.
-    enum Step: Equatable { case barcode, photo
-        fileprivate var scanStep: ScanItemModel.Step { self == .barcode ? .barcode : .expiry }
+    enum Step: Equatable {
+        case barcode, photo
+
+        var rawValue: String { self == .barcode ? "barcode" : "expiry" }
     }
 
     /// Generic camera state shown by the card.
-    enum Status { case ready, loading(String), failed(String) }
+    enum Status: Equatable { case ready, loading(String), failed(String) }
 
     /// Everything the viewfinder needs to render without knowing a form model.
-    struct Configuration {
+    struct Configuration: Equatable {
         let step: Step
         let source: FormCameraController.Source
         let symbol: String
@@ -135,6 +137,18 @@ final class UKScanViewfinder: UIView {
         let activityText: String?
         let offersSettings: Bool
         let preview: AVCaptureSession?
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.step == rhs.step
+                && lhs.source == rhs.source
+                && lhs.symbol == rhs.symbol
+                && lhs.label == rhs.label
+                && lhs.simulateTitle == rhs.simulateTitle
+                && lhs.status == rhs.status
+                && lhs.activityText == rhs.activityText
+                && lhs.offersSettings == rhs.offersSettings
+                && lhs.preview === rhs.preview
+        }
 
         init(step: Step, source: FormCameraController.Source, symbol: String, label: String,
              simulateTitle: String, status: Status, activityText: String? = nil,
@@ -155,11 +169,12 @@ final class UKScanViewfinder: UIView {
     var onSimulate: () -> Void = {}
     /// Asks the owning form to remeasure after a camera, text-size, or geometry change.
     var onGeometryNeedsUpdate: () -> Void = {}
-    private(set) var step: ScanItemModel.Step
+    private(set) var step: Step
     /// The row the form holds: the card, capped at 400 pt and centred.
     let row = UKScanCameraRow()
 
     private var feedLabel: String
+    private var appliedConfiguration: Configuration?
     private let preview = CameraPreview.PreviewView()
     private let simulated = UIStackView()
     private let simulatedIcon = UIImageView()
@@ -189,7 +204,7 @@ final class UKScanViewfinder: UIView {
     }
 
     private struct FloorSignature: Equatable {
-        let step: ScanItemModel.Step
+        let step: Step
         let simulatedHidden: Bool
         let statusText: String?
         let pillHidden: Bool
@@ -199,8 +214,7 @@ final class UKScanViewfinder: UIView {
         let contentSizeCategory: UIContentSizeCategory
     }
 
-
-    init(symbol: String, label: String, step: ScanItemModel.Step) {
+    init(symbol: String, label: String, step: Step) {
         feedLabel = label
         self.step = step
         super.init(frame: .zero)
@@ -545,8 +559,9 @@ final class UKScanViewfinder: UIView {
     }
 
     private func configure(for step: ScanItemModel.Step) {
-        self.step = step
-        let barcode = step == .barcode
+        let viewfinderStep: Step = step == .barcode ? .barcode : .photo
+        self.step = viewfinderStep
+        let barcode = viewfinderStep == .barcode
         feedLabel = barcode ? "Live item scan camera feed" : "Live expiration date camera feed"
         accessibilityLabel = feedLabel
         preview.accessibilityLabel = feedLabel
@@ -557,6 +572,7 @@ final class UKScanViewfinder: UIView {
     }
 
     func update(model: ScanItemModel, camera: ScanCameraController) {
+        appliedConfiguration = nil
         configure(for: model.step)
         switch camera.source {
         case .live:
@@ -597,14 +613,17 @@ final class UKScanViewfinder: UIView {
     }
     // MARK: - Configuration application
 
+    /// Creates a viewfinder whose presentation is independent of a form model.
     convenience init(configuration: Configuration) {
-        self.init(symbol: configuration.symbol, label: configuration.label, step: configuration.step.scanStep)
+        self.init(symbol: configuration.symbol, label: configuration.label, step: configuration.step)
         apply(configuration)
     }
 
     /// Applies a camera presentation that is independent of `ScanItemModel`.
     func apply(_ configuration: Configuration) {
-        step = configuration.step.scanStep
+        guard appliedConfiguration != configuration else { return }
+        appliedConfiguration = configuration
+        step = configuration.step
         feedLabel = configuration.label
         accessibilityLabel = configuration.label
         preview.accessibilityLabel = configuration.label
@@ -615,19 +634,23 @@ final class UKScanViewfinder: UIView {
         )
         simulateButton.configuration?.title = configuration.simulateTitle
 
+        let previewSession: AVCaptureSession?
         switch configuration.source {
         case .live:
-            preview.previewLayer.session = configuration.preview
+            previewSession = configuration.preview
             preview.isHidden = false
             simulated.isHidden = true
         case .simulated:
-            preview.previewLayer.session = nil
+            previewSession = nil
             preview.isHidden = true
             simulated.isHidden = false
         case .unavailable:
-            preview.previewLayer.session = nil
+            previewSession = nil
             preview.isHidden = true
             simulated.isHidden = true
+        }
+        if preview.previewLayer.session !== previewSession {
+            preview.previewLayer.session = previewSession
         }
 
         switch configuration.status {
@@ -660,29 +683,6 @@ final class UKScanViewfinder: UIView {
         ukRemeasureContainers(includingSelf: true)
         onGeometryNeedsUpdate()
     }
-
-    /// Compatibility overload for the legacy scan form.
-    func apply(step: ScanItemModel.Step, camera: ScanCameraController, statusText: String?,
-               preview: AVCaptureSession?) {
-        let genericStep: Step = step == .barcode ? .barcode : .photo
-        let status: Status = if let statusText {
-            camera.status == .starting || statusText == "Starting camera…"
-                ? .loading(statusText) : .failed(statusText)
-        } else {
-            .ready
-        }
-        apply(Configuration(
-            step: genericStep,
-            source: camera.source,
-            symbol: step == .barcode ? "barcode.viewfinder" : "camera",
-            label: step == .barcode ? "Live item scan camera feed" : "Live expiration date camera feed",
-            simulateTitle: step == .barcode ? "Simulate Scan" : "Simulate Photo",
-            status: status,
-            offersSettings: statusText.map(FormCameraController.offersSettings) ?? false,
-            preview: preview
-        ))
-    }
-
 }
 
 

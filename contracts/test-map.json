@@ -990,6 +990,7 @@
    "prefix": "apple/Sources/HassUI/Features/Camera/",
    "swift": [
     "FormCamera",
+    "ScanCamera",
     "Inventory",
     "ScanItem"
    ],
@@ -1008,6 +1009,7 @@
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Camera/",
    "swift": [
     "FormCamera",
+    "ScanCamera",
     "Inventory",
     "ScanItem"
    ],
