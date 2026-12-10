@@ -237,7 +237,8 @@ public struct ServerUIFlowTyping {
                 shapes[name] = sub(fields[name]!, "fields", name, facts: &facts, budget: &budget)
             }
             return .record(shapes)
-        case .control, .controlStopper, .rawState, .lastChanged, .listCount, .listIncludes, .count:
+        case .control, .controlStopper, .rawState, .lastChanged, .listCount, .listIncludes, .count,
+             .draft, .result, .input, .step:
             report(&facts, .invalidCombination, at)
             return .any
         case .choose(let cases, let otherwise):
@@ -302,7 +303,7 @@ public struct ServerUIFlowTyping {
             for (index, part) in parts.enumerated() { typeWhere(part, scope, at: join(at, "of", index), &facts, counter: &counter, depth: depth + 1) }
         case .not(let part): typeWhere(part, scope, at: join(at, "of"), &facts, counter: &counter, depth: depth + 1)
         // The document leaves read a source or the signed-in person by name; a flow reads through a parameter's `read` and `viewer` instead.
-        case .state, .numeric, .viewer, .viewerPerson: report(&facts, .invalidCombination, at)
+        case .state, .numeric, .viewer, .viewerPerson, .touched, .operation: report(&facts, .invalidCombination, at)
         case .exists(let value): _ = operand(value, "value", facts: &facts)
         case .in(let value, let options):
             let subject = operand(value, "value", facts: &facts)

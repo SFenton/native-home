@@ -23,7 +23,8 @@ public extension ServerUIOperand {
         func add(_ operand: ServerUIOperand) { if total < cap { total += operand.readSites(upTo: cap - total) } }
         switch self {
         case .read, .rawState, .lastChanged, .listCount: return 1
-        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock: return 0
+        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock,
+             .draft, .result, .input, .step: return 0
         case .listIncludes(_, _, let value): return 1 + value.readSites(upTo: cap)
         case .count(let entries): for entry in entries where total < cap { total += entry.test.readSites(upTo: cap - total) }
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): add(from); add(to)
@@ -47,7 +48,7 @@ public extension ServerUIOperand {
 
     fileprivate var isScopeFree: Bool {
         switch self {
-        case .item, .index, .param, .control, .controlStopper: false
+        case .item, .index, .param, .control, .controlStopper, .draft, .result, .input, .step: false
         case .literal, .read, .viewer, .clock, .rawState, .lastChanged, .listCount: true
         case .listIncludes(_, _, let value): value.isScopeFree
         case .count(let entries): entries.allSatisfy { $0.test.isScopeFree }
@@ -67,7 +68,7 @@ public extension ServerUIPredicate {
         func add(_ operand: ServerUIOperand) { if total < cap { total += operand.readSites(upTo: cap - total) } }
         switch self {
         case .state: return 1
-        case .viewer, .viewerPerson: return 0
+        case .viewer, .viewerPerson, .touched, .operation: return 0
         case .numeric(_, _, let above, let below): total = 1; if let above { add(above) }; if let below { add(below) }
         case .all(let items), .any(let items): for item in items where total < cap { total += item.readSites(upTo: cap - total) }
         case .not(let item): return item.readSites(upTo: cap)
@@ -84,6 +85,7 @@ public extension ServerUIPredicate {
     fileprivate var isScopeFree: Bool {
         switch self {
         case .state, .viewer, .viewerPerson: true
+        case .touched, .operation: false
         case .numeric(_, _, let above, let below): (above?.isScopeFree ?? true) && (below?.isScopeFree ?? true)
         case .all(let items), .any(let items): items.allSatisfy(\.isScopeFree)
         case .not(let item): item.isScopeFree

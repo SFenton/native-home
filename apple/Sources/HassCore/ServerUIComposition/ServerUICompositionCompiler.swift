@@ -46,6 +46,8 @@ struct ServerUICompositionCompiler {
     /// The Data Flows compiled so far, and the nodes that name a flow (or any source) as the provider of their rows (`sh.pipeline@1`).
     var flowCount = 0
     var providerRefs: [ServerUIFlowProviderRef] = []
+    /// Form-flow refresh targets, checked once every collection and pipeline is known.
+    var formFlowRefreshRefs: [(id: String, pointer: String, isSource: Bool)] = []
     private var nodeCount = 0
     private var localFields: [D.LocalField] = []
     /// The document's decoded style library, which `state-tile` nodes check their bindings against.
@@ -1640,10 +1642,16 @@ struct ServerUICompositionCompiler {
                 if case .form = $0 { return true }
                 return false
             })) { add(.invalidCombination, c.pointer) }
-            for kind in ["form", "pinned-actions"] {
-                let count = try c.array().filter { try $0.s("type") == kind }.count
-                if count > 1 { add(.invalidCombination, c.pointer) }
+            let rawRoots = try c.array()
+            let formIndexes = rawRoots.enumerated().compactMap { offset, item -> Int? in
+                (try? item.s("type")) == "form" ? offset : nil
             }
+            if formIndexes.count > 1 {
+                let hasFlow = formIndexes.contains { rawRoots[$0].value["props"]?["flow"] != nil }
+                add(.invalidCombination, hasFlow ? c.pointer + "/\(formIndexes[1])" : c.pointer)
+            }
+            let pinnedCount = rawRoots.filter { (try? $0.s("type")) == "pinned-actions" }.count
+            if pinnedCount > 1 { add(.invalidCombination, c.pointer) }
         }
         // Failed fragments are never returned as an accepted plan: compile checks all collected
         // diagnostics before returning. Continue only to order independent semantic failures.
@@ -1851,6 +1859,56 @@ struct ServerUICompositionCompiler {
             return .collection(collection)
         case "form":
             require("form")
+            if props.value["flow"] != nil {
+                require("form-flow")
+                let flow = try formFlow(props.field("flow"))
+                let usesBarcode = flow.steps.flatMap(\.groups).flatMap(\.fields).contains { field in
+                    if case .barcodeScanner = field.control { true } else { false }
+                }
+                let usesPhoto = flow.steps.flatMap(\.groups).flatMap(\.fields).contains { field in
+                    if case .photoCapture = field.control { true } else { false }
+                }
+                if usesBarcode { require("barcode-scanner") }
+                if usesPhoto { require("photo-capture") }
+                if flow.steps.contains(where: { step in
+                    step.groups.contains(where: { $0.visibleWhen != nil || $0.fields.contains(where: { $0.visibleWhen != nil }) })
+                }) { require("visible-when") }
+                if flow.steps.contains(where: { step in
+                    step.primary.enabledWhen != nil || step.secondary?.enabledWhen != nil
+                        || step.groups.contains(where: { $0.fields.contains(where: { $0.enabledWhen != nil }) })
+                }) { require("enabled-when") }
+                let draft = Dictionary(grouping: flow.draft, by: \.key).mapValues { $0[0] }
+                let fields = flow.steps.flatMap(\.groups).flatMap(\.fields).compactMap { field -> D.Form.Field? in
+                    guard let key = field.key, let source = draft[key] else { return nil }
+                    let control: D.Form.Control
+                    switch field.control {
+                    case .text: control = .text
+                    case .multiline: control = .multiline
+                    case .number: control = .number
+                    case .toggle: control = .toggle
+                    case .choice: control = .choice
+                    case .date, .datePresets(_, _): control = .date
+                    case .time: control = .time
+                    case .percent: control = .percent
+                    case .segmented: control = .segmented
+                    case .barcodeScanner: control = .scanCamera
+                    case .button, .note, .photoCapture: return nil
+                    }
+                    let options = source.options?.map { D.LocalField.Option(id: $0.value, label: $0.label) } ?? []
+                    return D.Form.Field(key: key, label: field.label, control: control, options: options)
+                }
+                let success = try c.value["success"].map { _ in try action(c.field("success")) }
+                if let success {
+                    switch success {
+                    case .back, .dismiss, .dismissThenPush: break
+                    default: add(.invalidCombination, c.path("success"))
+                    }
+                }
+                var form = D.Form(node: node, providerId: "form-flow:\(node.id)", fields: fields,
+                                  saveLabel: "", selectionOnly: false, success: success)
+                form.flow = flow
+                return .form(form)
+            }
             let fields = try props.field("fields").array().map { field in
                 if field.value["options"] != nil || field.value["value"] != nil { require("form-field-values") }
                 let options = try field.value["options"].map { _ in
@@ -2951,6 +3009,17 @@ struct ServerUICompositionCompiler {
                 add(.invalidReference, pointer + "/from/path")
             case .profileAccount, .settingsProvider:
                 add(.invalidReference, pointer + "/from/path")
+            }
+        }
+        let collectionProviderIDs = Set(providerRefs.map(\.id))
+        let pipelineSourceIDs = Set(sources.compactMap { id, source -> String? in
+            if case .pipeline(_, _) = source { id } else { nil }
+        })
+        for reference in formFlowRefreshRefs {
+            if reference.isSource {
+                if !pipelineSourceIDs.contains(reference.id) { add(.invalidReference, reference.pointer) }
+            } else if !collectionProviderIDs.contains(reference.id) {
+                add(.invalidReference, reference.pointer)
             }
         }
         checkFlowProviders(sources)

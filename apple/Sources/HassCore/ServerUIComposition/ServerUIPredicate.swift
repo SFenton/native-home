@@ -25,6 +25,10 @@ public indirect enum ServerUIPredicate: Hashable, Sendable {
     case `in`(value: ServerUIOperand, options: [ServerUIOperand])
     /// The operand has a value that is not `null` (`sh.conditions@1`).
     case exists(ServerUIOperand)
+    /// The user edited a form-flow draft key since open or its last clear.
+    case touched(String)
+    /// A form-flow operation is in one of the authored states.
+    case operation(String, Set<ServerUIFormFlow.Operation.State>)
 
     /// How a ``compare(_:left:right:)`` relates its two operands.
     public enum CompareOp: String, Sendable, CaseIterable {
@@ -48,7 +52,7 @@ public indirect enum ServerUIPredicate: Hashable, Sendable {
         case .state(let id, _, _): [id]
         case .numeric(let id, _, let above, let below):
             Set([id]).union(above?.sourceIds ?? []).union(below?.sourceIds ?? [])
-        case .viewer, .viewerPerson: []
+        case .viewer, .viewerPerson, .touched, .operation: []
         case .all(let items), .any(let items): items.reduce(into: Set<String>()) { $0.formUnion($1.sourceIds) }
         case .not(let item): item.sourceIds
         case .compare(_, let left, let right): left.sourceIds.union(right.sourceIds)
@@ -61,7 +65,7 @@ public indirect enum ServerUIPredicate: Hashable, Sendable {
     public var readsViewer: Bool {
         switch self {
         case .viewer, .viewerPerson: true
-        case .state: false
+        case .state, .touched, .operation: false
         case .numeric(_, _, let above, let below): above?.readsViewer == true || below?.readsViewer == true
         case .all(let items), .any(let items): items.contains { $0.readsViewer }
         case .not(let item): item.readsViewer
@@ -74,7 +78,7 @@ public indirect enum ServerUIPredicate: Hashable, Sendable {
     /// Whether the predicate reads the clock anywhere, so the app ticks it once a minute only while something does.
     public var readsClock: Bool {
         switch self {
-        case .state, .viewer, .viewerPerson: false
+        case .state, .viewer, .viewerPerson, .touched, .operation: false
         case .numeric(_, _, let above, let below): above?.readsClock == true || below?.readsClock == true
         case .all(let items), .any(let items): items.contains { $0.readsClock }
         case .not(let item): item.readsClock
@@ -123,6 +127,12 @@ public indirect enum ServerUIPredicate: Hashable, Sendable {
         case .exists(let value):
             guard case .value(let found) = value.evaluate(environment) else { return .unknown }
             return found == .null ? .no : .yes
+        case .touched(let key):
+            guard let flow = environment.formFlow else { return .unknown }
+            return flow.touched(key) ? .yes : .no
+        case .operation(let id, let states):
+            guard let state = environment.formFlow?.state(id) else { return .unknown }
+            return states.contains(state) ? .yes : .no
         case .in(let value, let options):
             let subject = value.evaluate(environment)
             let evaluated = options.map { $0.evaluate(environment) }

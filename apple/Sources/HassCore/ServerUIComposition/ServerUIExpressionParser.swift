@@ -57,6 +57,12 @@ struct ServerUIExpressionParser {
     private let controlStoppers: [String]?
     /// True inside a Data Flow, where `item` and `param` may stand and `control` may not.
     private let flow: Bool
+    /// True inside a form flow, where draft, result, input and step forms may stand.
+    private let formFlow: Bool
+    /// A draft initial may read document values but never flow-local state.
+    private let formFlowInitial: Bool
+    /// An operation data entry run by photo capture may read the supplied input.
+    private let formFlowCapture: Bool
 
     /// Builds the typed form without the compiler's judgement on where an expression may stand and what kinds it combines: no
     /// `binding_type` or `invalid_combination` issue, and a `null` literal is allowed. Evaluation is total, so the evaluation corpus
@@ -72,10 +78,15 @@ struct ServerUIExpressionParser {
     }
     private let scope: Scope?
 
-    init(allowControl: Bool = false, controlStoppers: [String]? = nil, flow: Bool = false, evaluationOnly: Bool = false, scope: Scope? = nil) {
+    init(allowControl: Bool = false, controlStoppers: [String]? = nil, flow: Bool = false,
+         formFlow: Bool = false, formFlowInitial: Bool = false, formFlowCapture: Bool = false,
+         evaluationOnly: Bool = false, scope: Scope? = nil) {
         self.allowControl = allowControl
         self.controlStoppers = controlStoppers
         self.flow = flow
+        self.formFlow = formFlow
+        self.formFlowInitial = formFlowInitial
+        self.formFlowCapture = formFlowCapture
         self.evaluationOnly = evaluationOnly
         self.scope = scope
     }
@@ -158,18 +169,46 @@ struct ServerUIExpressionParser {
         case "read":
             guard let object = fields(json, pointer, ["type", "from", "as", "missing"]) else { return nil }
             if object["missing"] != .string("unavailable") { add(.unknownVariant, pointer + "/missing") }
-            guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "sourceId", "path"]) else { return nil }
-            if from["type"] != .string("source") { add(.unknownVariant, pointer + "/from/type") }
+            guard case .string(let fromType)? = object["from"]?["type"] else {
+                add(object["from"]?["type"] == nil ? .missingRequired : .invalidValue, pointer + "/from/type")
+                return nil
+            }
             guard case .string(let raw)? = object["as"], let kind = ServerUICompositionDocument.ScalarKind(rawValue: raw) else {
                 add(object["as"] == nil ? .missingRequired : .unknownVariant, pointer + "/as")
                 return nil
             }
-            guard let (sourceId, path) = source(from, pointer + "/from") else { return nil }
-            references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind))
-            return .read(sourceId: sourceId, path: path, as: kind)
+            switch fromType {
+            case "source":
+                guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "sourceId", "path"]),
+                      let (sourceId, path) = source(from, pointer + "/from") else { return nil }
+                references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind))
+                return .read(sourceId: sourceId, path: path, as: kind)
+            case "draft", "result", "input":
+                needs.insert("form-flow")
+                if !formFlow { add(.invalidCombination, pointer + "/from") }
+                if fromType == "draft" {
+                    guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "key"]),
+                          let key = formFlowKey(from["key"], pointer + "/from/key") else { return nil }
+                    if formFlowInitial { add(.invalidCombination, pointer) }
+                    return .draft(key: key, as: kind)
+                }
+                if fromType == "result" {
+                    guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "operation", "path"]),
+                          let operation = formFlowIdentifier(from["operation"], pointer + "/from/operation"),
+                          let path = formFlowResultPath(from["path"], pointer + "/from/path") else { return nil }
+                    if formFlowInitial { add(.invalidCombination, pointer) }
+                    return .result(operation: operation, path: path, as: kind)
+                }
+                guard fields(object["from"] ?? .null, pointer + "/from", ["type"]) != nil else { return nil }
+                if !formFlowCapture { add(.invalidCombination, pointer + "/from") }
+                return .input(as: kind)
+            default:
+                add(.unknownVariant, pointer + "/from/type")
+                return nil
+            }
         case "control":
             guard let object = fields(json, pointer, ["type"], ["stopper"]) else { return nil }
-            if !allowControl || flow { add(.invalidCombination, pointer) }
+            if !allowControl || flow || formFlow { add(.invalidCombination, pointer) }
             let stopper = object["stopper"].flatMap { identifier($0, pointer + "/stopper") }
             if let controlStoppers {
                 if let stopper {
@@ -194,8 +233,9 @@ struct ServerUIExpressionParser {
             needs.insert("pipeline-operands")
             guard let object = fields(json, pointer, ["type", "path"]) else { return nil }
             var itemShape: ServerUIFlowShape?
-            if flow {
+            if flow || formFlow {
                 // A flow's own scope.
+                if formFlow { add(.invalidCombination, pointer) }
             } else if let scope {
                 needs.insert("repeat")
                 if case .cell(let shape, let placeholder) = scope {
@@ -222,12 +262,13 @@ struct ServerUIExpressionParser {
         case "index":
             needs.insert("repeat")
             guard fields(json, pointer, ["type"]) != nil else { return nil }
-            if !flow, scope == nil { add(.invalidCombination, pointer) }
+            if !flow, !formFlow, scope == nil { add(.invalidCombination, pointer) }
+            if formFlow { add(.invalidCombination, pointer) }
             return .index
         case "param":
             needs.insert("pipeline-operands")
             guard let object = fields(json, pointer, ["type", "name"]) else { return nil }
-            if !flow { add(.invalidCombination, pointer) }
+            if !flow, !formFlow { add(.invalidCombination, pointer) }
             guard case .string(let name)? = object["name"], ServerUICompositionShape.matches(name, "^[A-Za-z_][A-Za-z0-9_]{0,31}$") else {
                 add(object["name"] == nil ? .missingRequired : .invalidValue, pointer + "/name")
                 return nil
@@ -243,7 +284,7 @@ struct ServerUIExpressionParser {
             if part == .nowSecond {
                 // The second clock is the page's own 1 Hz tick; a flow runs once on the minute clock it is given.
                 needs.insert("countdown")
-                if flow { add(.invalidCombination, pointer) }
+                if flow || formFlow { add(.invalidCombination, pointer) }
             }
             return .clock(part)
         case "date":
@@ -257,6 +298,16 @@ struct ServerUIExpressionParser {
             let to = operand(object["to"] ?? .null, pointer + "/to", depth: depth + 1)
             guard let from, let to, object["op"] == .string("days-between") || progress || seconds else { return nil }
             return progress ? .progress(from: from, to: to) : seconds ? .secondsBetween(from: from, to: to) : .date(from: from, to: to)
+        case "step":
+            needs.insert("form-flow")
+            guard let object = fields(json, pointer, ["type", "part"]),
+                  case .string(let rawPart)? = object["part"],
+                  let part = ServerUIOperand.StepPart(rawValue: rawPart) else {
+                add(object["part"] == nil ? .missingRequired : .unknownVariant, pointer + "/part")
+                return nil
+            }
+            if !formFlow || formFlowInitial { add(.invalidCombination, pointer) }
+            return .step(part)
         case "raw-state":
             needs.insert("raw-state")
             guard let object = fields(json, pointer, ["type", "sourceId"]) else { return nil }
@@ -540,6 +591,13 @@ struct ServerUIExpressionParser {
             case .boolean: .boolean
             }
         case .viewer(let field): field == .isAdmin ? .boolean : .string
+        case .draft(_, let kind), .result(_, _, let kind), .input(let kind):
+            switch kind {
+            case .string, .entityID: .string
+            case .number: .number
+            case .boolean: .boolean
+            }
+        case .step(let part): part == .number || part == .count ? .number : .string
         case .format, .clock, .rawState, .lastChanged: .string
         case .math, .date, .progress, .secondsBetween, .index, .listCount, .count: .number
         case .listIncludes: .boolean
@@ -670,6 +728,35 @@ struct ServerUIExpressionParser {
             guard let object = fields(json, pointer, ["type", "value"]),
                   let value = operand(object["value"] ?? .null, pointer + "/value", depth: depth + 1) else { return nil }
             return .exists(value)
+        case "touched":
+            needs.insert("conditions")
+            needs.insert("form-flow")
+            guard let object = fields(json, pointer, ["type", "key"]),
+                  let key = formFlowKey(object["key"], pointer + "/key") else { return nil }
+            if !formFlow || formFlowInitial { add(.invalidCombination, pointer) }
+            return .touched(key)
+        case "operation":
+            needs.insert("conditions")
+            needs.insert("form-flow")
+            guard let object = fields(json, pointer, ["type", "id", "is"]),
+                  let id = formFlowIdentifier(object["id"], pointer + "/id"),
+                  case .array(let items)? = object["is"] else {
+                add(object["is"] == nil ? .missingRequired : .invalidValue, pointer + "/is")
+                return nil
+            }
+            if items.isEmpty || items.count > ServerUIFormFlow.Operation.State.allCases.count {
+                add(.limitExceeded, pointer + "/is")
+            }
+            var states: Set<ServerUIFormFlow.Operation.State> = []
+            for (index, item) in items.enumerated() {
+                guard case .string(let name) = item, let state = ServerUIFormFlow.Operation.State(rawValue: name) else {
+                    add(.unknownVariant, pointer + "/is/\(index)")
+                    continue
+                }
+                states.insert(state)
+            }
+            if !formFlow || formFlowInitial { add(.invalidCombination, pointer) }
+            return states.count == items.count && !items.isEmpty ? .operation(id, states) : nil
         default:
             add(.unknownVariant, pointer + "/type")
             return nil
@@ -733,6 +820,43 @@ struct ServerUIExpressionParser {
             add(.unknownVariant, pointer + "/type")
             return (.policy, [], nil)
         }
+    }
+
+    private mutating func formFlowKey(_ value: JSONValue?, _ pointer: String) -> String? {
+        guard case .string(let text)? = value,
+              ServerUICompositionShape.matches(text, "^[A-Za-z][A-Za-z0-9_]{0,39}$") else {
+            add(value == nil ? .missingRequired : .invalidValue, pointer)
+            return nil
+        }
+        return text
+    }
+
+    private mutating func formFlowIdentifier(_ value: JSONValue?, _ pointer: String) -> String? {
+        guard case .string(let text)? = value, ServerUICompositionShape.validID(text) else {
+            add(value == nil ? .missingRequired : .invalidValue, pointer)
+            return nil
+        }
+        return text
+    }
+
+    private mutating func formFlowResultPath(_ value: JSONValue?, _ pointer: String) -> [String]? {
+        guard case .array(let raw)? = value, (1...8).contains(raw.count) else {
+            add(value == nil ? .missingRequired : .limitExceeded, pointer)
+            return nil
+        }
+        var result: [String] = []
+        for (index, item) in raw.enumerated() {
+            guard case .string(let segment) = item,
+                  segment.utf8.count <= 160,
+                  ServerUICompositionShape.matches(segment, "^[A-Za-z0-9_-]+$"),
+                  !segment.allSatisfy(\.isNumber),
+                  !["__proto__", "prototype", "constructor"].contains(segment) else {
+                add(.invalidValue, pointer + "/\(index)")
+                continue
+            }
+            result.append(segment)
+        }
+        return result.count == raw.count ? result : nil
     }
 
     private mutating func source(_ object: [String: JSONValue], _ pointer: String) -> (String, [String])? {

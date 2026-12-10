@@ -16,6 +16,8 @@ enum ServerUICompositionShape {
         /// A number between the bounds, or `null` (`sh.chart@1` literal points: a value not known).
         case nullableNumber(Double, Double)
         case number(Double, Double, integer: Bool)
+        /// A form-flow number whose out-of-range values are invalid values, not document limits.
+        case rangedNumber(Double, Double, integer: Bool)
         case choice([String])
         case variant(String, [String: Shape])
         /// As ``variant``, but a tag no variant takes is refused at the value itself (the whole choice is the wrong one), as a union is.
@@ -58,6 +60,12 @@ enum ServerUICompositionShape {
         case flowOperand, flowPredicate
         /// A shape of the flow shape language (`sh.pipeline@1`).
         case flowShape
+        /// Selects the provider or flow variant of a form's props and reports their exclusivity rules.
+        case formProps(provider: Shape, flow: Shape)
+        /// An operand or predicate in a form flow, with draft-initial scope when requested.
+        case formOperand(initial: Bool), formPredicate
+        /// One of two strict object shapes, selected by the presence of `key`.
+        case objectUnion(key: String, present: Shape, absent: Shape)
     }
 
     typealias Issue = ServerUICompositionError
@@ -949,6 +957,9 @@ enum ServerUICompositionShape {
             guard case .number(let number) = value, number.isFinite else { issue(.invalidValue); return }
             if integer, number.rounded() != number { issue(.invalidValue) }
             if number < minimum || number > maximum { issue(.limitExceeded) }
+        case .rangedNumber(let minimum, let maximum, let integer):
+            guard case .number(let number) = value, number.isFinite else { issue(.invalidValue); return }
+            if (integer && number.rounded() != number) || number < minimum || number > maximum { issue(.invalidValue) }
         case .choice(let choices):
             guard case .string(let text) = value else { issue(.invalidValue); return }
             if !choices.contains(text) { issue(.unknownVariant) }
@@ -1142,6 +1153,41 @@ enum ServerUICompositionShape {
             issues += parser.issues
         case .flowShape:
             issues += ServerUIFlowShape.issues(in: value, at: pointer)
+        case .formProps(let provider, let flow):
+            guard case .object(let props) = value else { visit(value, provider); return }
+            if let authoredFlow = props["flow"] {
+                visit(authoredFlow, flow, at: ServerUICompositionJSON.pointer(pointer, "flow"))
+                let providerKeys = ["providerId", "saveLabel", "selectionOnly", "fields"]
+                if providerKeys.contains(where: { props[$0] != nil }) {
+                    issue(.invalidCombination, ServerUICompositionJSON.pointer(pointer, "flow"))
+                }
+                if props["presentation"] != nil {
+                    issue(.invalidCombination, ServerUICompositionJSON.pointer(pointer, "presentation"))
+                }
+                let known = Set(providerKeys + ["presentation", "flow"])
+                for key in props.keys where !known.contains(key) {
+                    issue(.unknownField, ServerUICompositionJSON.pointer(pointer, key))
+                }
+            } else {
+                visit(value, provider)
+                if case .array(let fields)? = props["fields"] {
+                    for (index, field) in fields.enumerated() {
+                        if field["control"] == .string("barcode-scanner") || field["control"] == .string("photo-capture") {
+                            issue(.invalidCombination, "\(pointer)/fields/\(index)/control")
+                        }
+                    }
+                }
+            }
+        case .formOperand(let initial):
+            var parser = ServerUIExpressionParser(formFlow: true, formFlowInitial: initial, formFlowCapture: true)
+            _ = parser.operand(value, at: pointer)
+            issues += parser.issues
+        case .formPredicate:
+            var parser = ServerUIExpressionParser(formFlow: true)
+            _ = parser.predicate(value, at: pointer)
+            issues += parser.issues
+        case .objectUnion(let key, let present, let absent):
+            visit(value, value[key] != nil ? present : absent)
         case .allOrIdentifiers(let maximum):
             if value == .string("all") { return }
             visit(value, .array(.identifier, 1, maximum))

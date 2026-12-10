@@ -1,0 +1,763 @@
+import Foundation
+
+// MARK: - Form-flow compilation
+
+extension ServerUICompositionCompiler {
+    /// Compiles the strict `props.flow` form variant and checks all references and semantic combinations.
+    mutating func formFlow(_ c: Cursor) throws -> ServerUIFormFlow {
+        let draftCursors = try c.field("draft").array()
+        let stepCursors = try c.field("steps").array()
+        let operationCursors = try c.value["operations"].map { try Cursor($0, c.path("operations")).array() } ?? []
+        var draftKinds: [String: ServerUIFormFlow.DraftKind] = [:]
+        for item in draftCursors {
+            if let key = try? item.s("key"), draftKinds[key] == nil,
+               let kind: ServerUIFormFlow.DraftKind = try? item.e("kind") {
+                draftKinds[key] = kind
+            }
+        }
+        let stepIDs = Set(stepCursors.compactMap { try? $0.s("id") })
+        let operationIDs = Set(operationCursors.compactMap { try? $0.s("id") })
+
+        var captureOps: Set<String> = []
+        for step in stepCursors {
+            let groups = try step.field("groups").array()
+            for group in groups {
+                for field in try group.field("fields").array() {
+                    guard let capture = field.value["capture"], case .array(let actions) = capture["onCapture"] else { continue }
+                    for action in actions where action["type"] == .string("run") {
+                        if let operation = action["operation"]?.string { captureOps.insert(operation) }
+                    }
+                }
+            }
+        }
+
+        var draft: [ServerUIFormFlow.DraftKey] = []
+        for (index, item) in draftCursors.enumerated() {
+            let path = c.path("draft") + "/\(index)"
+            let kind: ServerUIFormFlow.DraftKind = try item.e("kind")
+            let initial = try formFlowOptionalOperand(item, "initial", at: path, initial: true)
+            var bounds: ServerUIFormFlow.Bounds?
+            if item.value["bounds"] != nil {
+                let field = try item.field("bounds")
+                bounds = try .init(min: field.n("min"), max: field.n("max"),
+                                    step: field.value["step"].map { _ in try field.n("step") })
+                if let bounds, bounds.min > bounds.max { add(.invalidValue, field.pointer) }
+            }
+            let options = try item.value["options"].map { _ in
+                try item.field("options").array().map { option in
+                    try ServerUIFormFlow.Option(value: option.s("value"), label: option.s("label"))
+                }
+            }
+            let key = try item.s("key")
+            if kind == .choice, options == nil { add(.missingRequired, item.path("options")) }
+            if kind != .choice, options != nil { add(.invalidCombination, item.path("options")) }
+            if kind != .text, item.value["maxLength"] != nil { add(.invalidCombination, item.path("maxLength")) }
+            if kind != .number, bounds != nil { add(.invalidCombination, item.path("bounds")) }
+            let maxLength: Int? = try item.value["maxLength"].map { _ in try item.i("maxLength") }
+            draft.append(.init(key: key, kind: kind, initial: initial, maxLength: maxLength, bounds: bounds, options: options))
+        }
+        addDuplicatePointers(try draftCursors.map { try $0.s("key") }, at: c.path("draft"), suffix: "key")
+
+        var operations: [ServerUIFormFlow.Operation] = []
+        for (index, item) in operationCursors.enumerated() {
+            let path = c.path("operations") + "/\(index)"
+            let id = try item.s("id")
+            let capture = captureOps.contains(id)
+            let target = try formFlowOptionalOperand(item, "target", at: path)
+            let busyText = try formFlowOptionalOperand(item, "busyText", at: path)
+            let when = try formFlowOptionalPredicate(item, "when", at: path)
+            let failWhen = try formFlowOptionalPredicate(item, "failWhen", at: path)
+            let failureText = try formFlowOperand(item.field("failureText"))
+            var data: [ServerUIFormFlow.DataEntry] = []
+            for entry in try item.field("data").array() {
+                if entry.value["key"] != nil {
+                    let value = try formFlowOperand(entry.field("value"), capture: capture)
+                    let condition = try formFlowOptionalPredicate(entry, "when", at: entry.pointer, capture: capture)
+                    data.append(.value(key: try entry.s("key"), value: value, when: condition))
+                } else {
+                    let reference = try formFlowResultReference(entry.field("from"))
+                    data.append(.pick(try entry.field("pick").array().map { try $0.string() }, from: reference))
+                }
+            }
+            var assignments: [ServerUIFormFlow.Assignment] = []
+            if item.value["assign"] != nil {
+                for entry in try item.field("assign").array() {
+                    assignments.append(.init(key: try entry.s("key"),
+                                             value: try formFlowOperand(entry.field("value")),
+                                             policy: try entry.e("policy"),
+                                             when: try formFlowOptionalPredicate(entry, "when", at: entry.pointer)))
+                }
+            }
+            var statuses: [ServerUIFormFlow.Status] = []
+            if item.value["status"] != nil {
+                for entry in try item.field("status").array() {
+                    statuses.append(.init(when: try formFlowOptionalPredicate(entry, "when", at: entry.pointer),
+                                          text: try formFlowOperand(entry.field("text")),
+                                          severity: try entry.e("severity")))
+                }
+            }
+            let kind: ServerUIFormFlow.Operation.Kind = try item.e("kind")
+            if kind == .fire, item.value["assign"] != nil { add(.invalidCombination, item.path("assign")) }
+            let mode: ServerUIFormFlow.Operation.Mode = try item.e("mode")
+            if item.value["exitWhileBusy"] != nil, mode != .blocking { add(.invalidCombination, item.path("exitWhileBusy")) }
+            let idempotencyKey = try item.optionalString("idempotencyKey")
+            if let idempotencyKey, data.contains(where: {
+                switch $0 {
+                case .value(let key, _, _): key == idempotencyKey
+                case .pick(let keys, _): keys.contains(idempotencyKey)
+                }
+            }) { add(.invalidCombination, item.path("idempotencyKey")) }
+            operations.append(.init(id: id, kind: kind, service: try item.s("service"), target: target, data: data,
+                                    timeoutSeconds: try item.i("timeoutSeconds"), mode: mode, busyText: busyText,
+                                    when: when, reuse: item.value["reuse"] != nil,
+                                    idempotencyKey: idempotencyKey, failWhen: failWhen, failureText: failureText,
+                                    blocksSubmit: item.value["blocksSubmit"] == .bool(true), assign: assignments,
+                                    then: try item.value["then"].map { _ in try item.field("then").array().map { try $0.string() } } ?? [],
+                                    status: statuses,
+                                    exitWhileBusy: try item.value["exitWhileBusy"].map { _ in try item.e("exitWhileBusy") }))
+        }
+        addDuplicatePointers(try operationCursors.map { try $0.s("id") }, at: c.path("operations"), suffix: "id")
+
+        var steps: [ServerUIFormFlow.Step] = []
+        var allFields: [ServerUIFormFlow.Field] = []
+        for (stepIndex, item) in stepCursors.enumerated() {
+            let stepBase = c.path("steps") + "/\(stepIndex)"
+            let instructions = try item.value["instructions"].map { _ in
+                try item.field("instructions").array().map { try formFlowOperand($0) }
+            } ?? []
+            var groups: [ServerUIFormFlow.Group] = []
+            for (groupIndex, rawGroup) in (try item.field("groups").array()).enumerated() {
+                let groupPath = stepBase + "/groups/\(groupIndex)"
+                var fields: [ServerUIFormFlow.Field] = []
+                for (fieldIndex, rawField) in (try rawGroup.field("fields").array()).enumerated() {
+                    let fieldPath = groupPath + "/fields/\(fieldIndex)"
+                    fields.append(try formFlowField(rawField, at: fieldPath))
+                }
+                groups.append(.init(id: try rawGroup.s("id"),
+                                    title: try formFlowOptionalOperand(rawGroup, "title", at: groupPath),
+                                    footer: try formFlowOptionalOperand(rawGroup, "footer", at: groupPath),
+                                    visibleWhen: try formFlowOptionalPredicate(rawGroup, "visibleWhen", at: groupPath),
+                                    fields: fields))
+                allFields.append(contentsOf: fields)
+            }
+            let primary = try formFlowStepAction(item.field("primary"))
+            let secondary = try item.value["secondary"].map { _ in try formFlowStepAction(item.field("secondary")) }
+            let onEnter = try item.value["onEnter"].map { _ in try formFlowActions(item.field("onEnter")) } ?? []
+            steps.append(.init(id: try item.s("id"), title: try item.optionalString("title"), instructions: instructions,
+                               groups: groups, primary: primary, secondary: secondary, onEnter: onEnter))
+        }
+        addDuplicatePointers(try stepCursors.map { try $0.s("id") }, at: c.path("steps"), suffix: "id")
+        if allFields.count > ServerUIFormFlow.Limits.fields { add(.limitExceeded, c.path("steps")) }
+
+        let submitCursor = try c.field("submit")
+        let submit = try ServerUIFormFlow.Submit(
+            operation: submitCursor.s("operation"),
+            ensure: submitCursor.value["ensure"].map { _ in try submitCursor.field("ensure").array().map { try $0.string() } } ?? [],
+            requires: formFlowOptionalPredicate(submitCursor, "requires", at: submitCursor.pointer),
+            requiresText: formFlowOptionalOperand(submitCursor, "requiresText", at: submitCursor.pointer),
+            done: formFlowDone(submitCursor.field("done")),
+            refresh: submitCursor.value["refresh"].map { _ in try formFlowRefreshes(submitCursor.field("refresh")) } ?? []
+        )
+        if submit.requires != nil, submit.requiresText == nil { add(.missingRequired, submitCursor.path("requiresText")) }
+
+        var exit: ServerUIFormFlow.Exit?
+        if c.value["exit"] != nil {
+            let raw = try c.field("exit")
+            var confirmation: ServerUIFormFlow.Confirmation?
+            if raw.value["confirm"] != nil {
+                let copy = try raw.field("confirm")
+                confirmation = try .init(title: copy.s("title"), message: copy.s("message"), confirmLabel: copy.s("confirmLabel"))
+            }
+            exit = try .init(whileBusy: raw.e("whileBusy"), confirmation: confirmation,
+                             withChanges: raw.value["withChanges"].map { _ in try raw.e("withChanges") })
+        }
+        if exit?.whileBusy == .confirm, exit?.confirmation == nil { add(.missingRequired, c.path("exit") + "/confirm") }
+        if exit?.confirmation == nil, operations.contains(where: { $0.mode == .blocking && ($0.exitWhileBusy ?? exit?.whileBusy) == .confirm }) {
+            add(.missingRequired, c.path("exit") + "/confirm")
+        }
+
+        let flow = ServerUIFormFlow(title: try c.optionalString("title"),
+                                    subtitle: try formFlowOptionalOperand(c, "subtitle", at: c.pointer),
+                                    draft: draft, steps: steps, operations: operations, submit: submit, exit: exit,
+                                    unavailableText: try c.optionalString("unavailableText"))
+        try checkFormFlow(flow, at: c.pointer, draftKinds: draftKinds, stepIDs: stepIDs, operationIDs: operationIDs)
+        return flow
+    }
+
+    private mutating func formFlowOperand(_ c: Cursor, initial: Bool = false, capture: Bool = false) throws -> ServerUIOperand {
+        var parser = ServerUIExpressionParser(formFlow: true, formFlowInitial: initial, formFlowCapture: capture)
+        let value = parser.operand(c.value, at: c.pointer)
+        expressionRefs += parser.references
+        if parser.usedOperands { require("operands") }
+        for need in parser.needs { require(need) }
+        if !parser.references.isEmpty { require("bindings") }
+        if let first = parser.issues.first { issues += parser.issues; throw first }
+        guard let value else { throw Issue(.invalidValue, c.pointer) }
+        return value
+    }
+
+    private mutating func formFlowPredicate(_ c: Cursor, capture: Bool = false) throws -> ServerUIPredicate {
+        var parser = ServerUIExpressionParser(formFlow: true, formFlowCapture: capture)
+        let value = parser.predicate(c.value, at: c.pointer)
+        expressionRefs += parser.references
+        for need in parser.needs { require(need) }
+        if !parser.references.isEmpty { require("bindings") }
+        if let first = parser.issues.first { issues += parser.issues; throw first }
+        guard let value else { throw Issue(.invalidValue, c.pointer) }
+        return value
+    }
+
+    private mutating func formFlowOptionalOperand(_ c: Cursor, _ key: String, at: String,
+                                                   initial: Bool = false) throws -> ServerUIOperand? {
+        guard c.value[key] != nil else { return nil }
+        return try formFlowOperand(c.field(key), initial: initial)
+    }
+
+    private mutating func formFlowOptionalPredicate(_ c: Cursor, _ key: String, at: String,
+                                                     capture: Bool = false) throws -> ServerUIPredicate? {
+        guard c.value[key] != nil else { return nil }
+        return try formFlowPredicate(c.field(key), capture: capture)
+    }
+
+    private mutating func formFlowResultReference(_ c: Cursor) throws -> ServerUIFormFlow.ResultReference {
+        let path = try c.field("path").array().map { try $0.string() }
+        for (index, segment) in path.enumerated() {
+            if segment.utf8.count > 160 || !ServerUICompositionShape.matches(segment, "^[A-Za-z0-9_-]+$")
+                || segment.allSatisfy(\.isNumber) || ["__proto__", "prototype", "constructor"].contains(segment) {
+                add(.invalidValue, c.path("path") + "/\(index)")
+            }
+        }
+        return try .init(operation: c.s("operation"), path: path)
+    }
+
+    private mutating func formFlowActions(_ c: Cursor) throws -> [ServerUIFormFlow.Action] {
+        try c.array().map { try formFlowAction($0) }
+    }
+
+    private mutating func formFlowAction(_ c: Cursor) throws -> ServerUIFormFlow.Action {
+        switch try c.s("type") {
+        case "set":
+            let raw = try c.field("value")
+            let value: ServerUIFormFlow.SetValue
+            switch try raw.s("type") {
+            case "clear": value = .clear
+            case "operand": value = try .operand(formFlowOperand(raw.field("value")))
+            case "today":
+                if raw.value["add"] != nil {
+                    let add = try raw.field("add")
+                    value = .today(add: try formFlowDateOffset(add))
+                } else { value = .today(add: nil) }
+            default: throw Issue(.unknownVariant, raw.path("type"))
+            }
+            return try .set(key: c.s("key"), value: value)
+        case "run": return try .run(operation: c.s("operation"))
+        case "cancel": return try .cancel(operation: c.s("operation"))
+        case "next": return .next
+        case "goto": return try .goto(step: c.s("step"))
+        case "back": return .back
+        case "submit": return .submit
+        default: throw Issue(.unknownVariant, c.path("type"))
+        }
+    }
+
+    private mutating func formFlowDateOffset(_ c: Cursor) throws -> ServerUIFormFlow.DateOffset {
+        if c.value["days"] != nil { return try .days(c.i("days")) }
+        return try .months(c.i("months"))
+    }
+
+    private mutating func formFlowStepAction(_ c: Cursor) throws -> ServerUIFormFlow.StepAction {
+        try .init(label: formFlowOperand(c.field("label")), actions: formFlowActions(c.field("do")),
+                  enabledWhen: formFlowOptionalPredicate(c, "enabledWhen", at: c.pointer))
+    }
+
+    private mutating func formFlowField(_ c: Cursor, at: String) throws -> ServerUIFormFlow.Field {
+        let controlName = try c.s("control")
+        if controlName != "date-presets", c.value["presets"] != nil { add(.invalidCombination, c.path("presets")) }
+        else if controlName != "date-presets", c.value["also"] != nil { add(.invalidCombination, c.path("also")) }
+        if controlName != "button", c.value["do"] != nil { add(.invalidCombination, c.path("do")) }
+        else if controlName != "button", c.value["role"] != nil { add(.invalidCombination, c.path("role")) }
+        if controlName != "note", c.value["value"] != nil { add(.invalidCombination, c.path("value")) }
+        if controlName != "barcode-scanner", c.value["scanner"] != nil { add(.invalidCombination, c.path("scanner")) }
+        if controlName != "photo-capture", c.value["capture"] != nil { add(.invalidCombination, c.path("capture")) }
+        if controlName == "date-presets", c.value["presets"] == nil { add(.missingRequired, c.path("presets")) }
+        if controlName == "button", c.value["do"] == nil { add(.missingRequired, c.path("do")) }
+        if controlName == "note", c.value["value"] == nil { add(.missingRequired, c.path("value")) }
+        let control: ServerUIFormFlow.Control
+        switch controlName {
+        case "text": control = .text
+        case "multiline": control = .multiline
+        case "number": control = .number
+        case "toggle": control = .toggle
+        case "choice": control = .choice
+        case "date": control = .date
+        case "time": control = .time
+        case "percent": control = .percent
+        case "segmented": control = .segmented
+        case "date-presets":
+            let presets = try c.value["presets"].map { _ in
+                try c.field("presets").array().map { preset in
+                    try ServerUIFormFlow.Preset(label: preset.s("label"), add: formFlowDateOffset(preset.field("add")))
+                }
+            } ?? []
+            let also = try c.value["also"].map { _ in try formFlowActions(c.field("also")) } ?? []
+            control = .datePresets(presets, also: also)
+        case "button":
+            let actions = try c.value["do"].map { _ in try formFlowActions(c.field("do")) } ?? []
+            control = try .button(actions, role: c.value["role"].map { _ in try c.e("role") } ?? .default)
+        case "note":
+            control = try .note(c.value["value"].map { _ in try formFlowOperand(c.field("value")) } ?? .literal(.string("")))
+        case "barcode-scanner":
+            if c.value["scanner"] == nil { add(.missingRequired, c.path("scanner")) }
+            let scanner: ServerUIFormFlow.Scanner
+            if c.value["scanner"] != nil {
+                let raw = try c.field("scanner")
+                scanner = try .init(symbologies: raw.field("symbologies").array().map { try $0.enumeration() },
+                                    cooldownMilliseconds: raw.i("cooldownMs"),
+                                    armedWhen: formFlowOptionalPredicate(raw, "armedWhen", at: raw.pointer),
+                                    onValue: formFlowActions(raw.field("onValue")))
+            } else {
+                scanner = .init(symbologies: [], cooldownMilliseconds: 800, armedWhen: nil, onValue: [])
+            }
+            control = .barcodeScanner(scanner)
+        case "photo-capture":
+            if c.value["capture"] == nil { add(.missingRequired, c.path("capture")) }
+            let capture: ServerUIFormFlow.Capture
+            if c.value["capture"] != nil {
+                let raw = try c.field("capture")
+                capture = try .init(maxSide: raw.i("maxSide"), quality: raw.n("quality"),
+                                    shutterLabel: raw.s("shutterLabel"), onCapture: formFlowActions(raw.field("onCapture")))
+            } else {
+                capture = .init(maxSide: 1600, quality: 0.8, shutterLabel: "Capture", onCapture: [])
+            }
+            control = .photoCapture(capture)
+        default: throw Issue(.unknownVariant, c.path("control"))
+        }
+        return try .init(id: c.optionalString("id"), key: c.optionalString("key"), label: c.s("label"),
+                         control: control, placeholder: c.optionalString("placeholder"),
+                         required: c.value["required"] == .bool(true),
+                         visibleWhen: formFlowOptionalPredicate(c, "visibleWhen", at: c.pointer),
+                         enabledWhen: formFlowOptionalPredicate(c, "enabledWhen", at: c.pointer))
+    }
+
+    private mutating func formFlowDone(_ c: Cursor) throws -> ServerUIFormFlow.Done {
+        try .init(mode: c.e("mode"), title: formFlowOperand(c.field("title")),
+                  message: formFlowOptionalOperand(c, "message", at: c.pointer))
+    }
+
+    private mutating func formFlowRefreshes(_ c: Cursor) throws -> [ServerUIFormFlow.Refresh] {
+        var result: [ServerUIFormFlow.Refresh] = []
+        for item in try c.array() {
+            if item.value["providerId"] != nil {
+                let id = try item.s("providerId")
+                formFlowRefreshRefs.append((id: id, pointer: item.path("providerId"), isSource: false))
+                result.append(.provider(id))
+            } else {
+                let id = try item.s("sourceId")
+                formFlowRefreshRefs.append((id: id, pointer: item.path("sourceId"), isSource: true))
+                result.append(.source(id))
+            }
+        }
+        return result
+    }
+
+    // MARK: - Semantic checks
+
+    private mutating func checkFormFlow(_ flow: ServerUIFormFlow, at: String,
+                                        draftKinds: [String: ServerUIFormFlow.DraftKind],
+                                        stepIDs: Set<String>, operationIDs: Set<String>) throws {
+        let drafts = Dictionary(grouping: flow.draft, by: \.key).mapValues { $0[0] }
+        let operations = Dictionary(grouping: flow.operations, by: \.id).mapValues { $0[0] }
+        let steps = Dictionary(grouping: flow.steps, by: \.id).mapValues { $0[0] }
+
+        for (index, draft) in flow.draft.enumerated() {
+            if let initial = draft.initial {
+                inspectFormFlowOperand(initial, at: at + "/draft/\(index)/initial", drafts: drafts, operations: operations)
+            }
+        }
+        if let subtitle = flow.subtitle { inspectFormFlowOperand(subtitle, at: at + "/subtitle", drafts: drafts, operations: operations) }
+
+        for (index, operation) in flow.operations.enumerated() {
+            let base = at + "/operations/\(index)"
+            if let target = operation.target { inspectFormFlowOperand(target, at: base + "/target", drafts: drafts, operations: operations) }
+            if let busyText = operation.busyText { inspectFormFlowOperand(busyText, at: base + "/busyText", drafts: drafts, operations: operations) }
+            if let when = operation.when { inspectFormFlowPredicate(when, at: base + "/when", drafts: drafts, operations: operations) }
+            if let failWhen = operation.failWhen { inspectFormFlowPredicate(failWhen, at: base + "/failWhen", drafts: drafts, operations: operations) }
+            inspectFormFlowOperand(operation.failureText, at: base + "/failureText", drafts: drafts, operations: operations)
+            for (offset, entry) in operation.data.enumerated() {
+                switch entry {
+                case .value(_, let value, let when):
+                    if let when { inspectFormFlowPredicate(when, at: base + "/data/\(offset)/when", drafts: drafts, operations: operations) }
+                    inspectFormFlowOperand(value, at: base + "/data/\(offset)/value", drafts: drafts, operations: operations)
+                case .pick(_, let reference):
+                    if !operations.keys.contains(reference.operation) {
+                        add(.invalidReference, base + "/data/\(offset)/from/operation")
+                    }
+                }
+            }
+            for (offset, assignment) in operation.assign.enumerated() {
+                let path = base + "/assign/\(offset)"
+                if drafts[assignment.key] == nil { add(.invalidReference, path + "/key") }
+                if let when = assignment.when { inspectFormFlowPredicate(when, at: path + "/when", drafts: drafts, operations: operations) }
+                inspectFormFlowOperand(assignment.value, at: path + "/value", drafts: drafts, operations: operations)
+            }
+            for (offset, next) in operation.then.enumerated() where operations[next] == nil {
+                add(.invalidReference, base + "/then/\(offset)")
+            }
+            for (offset, status) in operation.status.enumerated() {
+                if let when = status.when { inspectFormFlowPredicate(when, at: base + "/status/\(offset)/when", drafts: drafts, operations: operations) }
+                inspectFormFlowOperand(status.text, at: base + "/status/\(offset)/text", drafts: drafts, operations: operations)
+            }
+            var operandNodes = operation.target.map(formFlowOperandNodeCount) ?? 0
+            var predicateNodes = operation.when.map(formFlowPredicateNodeCount) ?? 0
+            predicateNodes += operation.failWhen.map(formFlowPredicateNodeCount) ?? 0
+            for entry in operation.data {
+                if case .value(_, let value, let condition) = entry {
+                    operandNodes += formFlowOperandNodeCount(value)
+                    predicateNodes += condition.map(formFlowPredicateNodeCount) ?? 0
+                }
+            }
+            if operandNodes + predicateNodes > ServerUIFormFlow.Limits.operationOperandNodes {
+                add(.limitExceeded, base)
+            }
+        }
+
+        var reachable: [Int: [Int]] = [:]
+        var submitSteps: Set<Int> = []
+        for (stepIndex, step) in flow.steps.enumerated() {
+            let base = at + "/steps/\(stepIndex)"
+            for (offset, instruction) in step.instructions.enumerated() {
+                inspectFormFlowOperand(instruction, at: base + "/instructions/\(offset)", drafts: drafts, operations: operations)
+            }
+            var terminals: [(action: ServerUIFormFlow.Action, index: Int)] = []
+            func checkActions(_ actions: [ServerUIFormFlow.Action], _ path: String) {
+                for (offset, action) in actions.enumerated() {
+                    checkFormFlowAction(action, at: path + "/\(offset)", drafts: drafts, steps: steps, operations: operations,
+                                        stepIndex: stepIndex, stepCount: flow.steps.count)
+                }
+                for (offset, action) in actions.enumerated() where action.isTerminal { terminals.append((action, offset)) }
+            }
+            func checkStepAction(_ action: ServerUIFormFlow.StepAction, _ path: String) {
+                let before = terminals.count
+                checkActions(action.actions, path + "/do")
+                let found = terminals[before...].map { $0 }
+                if found.isEmpty { add(.invalidValue, path + "/do") }
+                else if found.count > 1 || found[0].index != action.actions.count - 1 {
+                    let blamed = found.count > 1 ? found[1].index : found[0].index
+                    add(.invalidValue, path + "/do/\(blamed)")
+                }
+                if let enabled = action.enabledWhen {
+                    inspectFormFlowPredicate(enabled, at: path + "/enabledWhen", drafts: drafts, operations: operations)
+                }
+                inspectFormFlowOperand(action.label, at: path + "/label", drafts: drafts, operations: operations)
+            }
+            checkStepAction(step.primary, base + "/primary")
+            if let secondary = step.secondary { checkStepAction(secondary, base + "/secondary") }
+            checkActions(step.onEnter, base + "/onEnter")
+
+            var fieldIDs: Set<String> = []
+            for (groupIndex, group) in step.groups.enumerated() {
+                let groupPath = base + "/groups/\(groupIndex)"
+                if let title = group.title { inspectFormFlowOperand(title, at: groupPath + "/title", drafts: drafts, operations: operations) }
+                if let footer = group.footer { inspectFormFlowOperand(footer, at: groupPath + "/footer", drafts: drafts, operations: operations) }
+                if let visible = group.visibleWhen { inspectFormFlowPredicate(visible, at: groupPath + "/visibleWhen", drafts: drafts, operations: operations) }
+                for (fieldIndex, field) in group.fields.enumerated() {
+                    let fieldPath = groupPath + "/fields/\(fieldIndex)"
+                    if let identity = field.identity {
+                        if !fieldIDs.insert(identity).inserted { add(.duplicateID, fieldPath + "/id") }
+                    } else { add(.missingRequired, fieldPath + "/id") }
+                    if let visible = field.visibleWhen { inspectFormFlowPredicate(visible, at: fieldPath + "/visibleWhen", drafts: drafts, operations: operations) }
+                    if let enabled = field.enabledWhen { inspectFormFlowPredicate(enabled, at: fieldPath + "/enabledWhen", drafts: drafts, operations: operations) }
+                    switch field.control {
+                    case .datePresets(_, let actions): checkActions(actions, fieldPath + "/also")
+                    case .button(let actions, _): checkActions(actions, fieldPath + "/do")
+                    case .barcodeScanner(let scanner): checkActions(scanner.onValue, fieldPath + "/scanner/onValue")
+                    case .photoCapture(let capture): checkActions(capture.onCapture, fieldPath + "/capture/onCapture")
+                    default: break
+                    }
+                    checkFormFlowField(field, at: fieldPath, drafts: drafts, operations: operations)
+                }
+            }
+            var targets: Set<Int> = []
+            for terminal in terminals {
+                switch terminal.action {
+                case .next where stepIndex + 1 < flow.steps.count: targets.insert(stepIndex + 1)
+                case .goto(let id):
+                    if let target = flow.steps.firstIndex(where: { $0.id == id }) { targets.insert(target) }
+                case .submit: submitSteps.insert(stepIndex)
+                default: break
+                }
+            }
+            reachable[stepIndex] = Array(targets)
+        }
+        var reached: Set<Int> = [0]
+        var queue = [0]
+        while !queue.isEmpty {
+            let current = queue.removeFirst()
+            for target in reachable[current] ?? [] where !reached.contains(target) {
+                reached.insert(target)
+                queue.append(target)
+            }
+        }
+        for index in flow.steps.indices where !reached.contains(index) { add(.invalidReference, at + "/steps/\(index)/id") }
+        if submitSteps.isDisjoint(with: reached) { add(.invalidReference, at + "/submit") }
+
+        if let operation = operations[flow.submit.operation] {
+            if operation.mode != .blocking { add(.invalidCombination, at + "/submit/operation") }
+        } else { add(.invalidReference, at + "/submit/operation") }
+        for (index, id) in flow.submit.ensure.enumerated() where operations[id] == nil {
+            add(.invalidReference, at + "/submit/ensure/\(index)")
+        }
+        if let requires = flow.submit.requires { inspectFormFlowPredicate(requires, at: at + "/submit/requires", drafts: drafts, operations: operations) }
+        if let text = flow.submit.requiresText { inspectFormFlowOperand(text, at: at + "/submit/requiresText", drafts: drafts, operations: operations) }
+        inspectFormFlowOperand(flow.submit.done.title, at: at + "/submit/done/title", drafts: drafts, operations: operations)
+        if let message = flow.submit.done.message { inspectFormFlowOperand(message, at: at + "/submit/done/message", drafts: drafts, operations: operations) }
+        checkFormFlowThenGraph(flow.operations, at: at)
+        _ = draftKinds
+        _ = stepIDs
+        _ = operationIDs
+    }
+
+    private mutating func addDuplicatePointers(_ values: [String], at: String, suffix: String) {
+        var seen: Set<String> = []
+        for (index, value) in values.enumerated() where !seen.insert(value).inserted {
+            add(.duplicateID, at + "/\(index)/\(suffix)")
+        }
+    }
+
+    private mutating func checkFormFlowAction(_ action: ServerUIFormFlow.Action, at: String,
+                                     drafts: [String: ServerUIFormFlow.DraftKey],
+                                     steps: [String: ServerUIFormFlow.Step],
+                                     operations: [String: ServerUIFormFlow.Operation],
+                                     stepIndex: Int, stepCount: Int) {
+        switch action {
+        case .set(let key, let value):
+            if drafts[key] == nil { add(.invalidReference, at + "/key") }
+            if case .operand(let operand) = value { inspectFormFlowOperand(operand, at: at + "/value/value", drafts: drafts, operations: operations) }
+        case .run(let id), .cancel(let id):
+            if operations[id] == nil { add(.invalidReference, at + "/operation") }
+        case .next where stepIndex == stepCount - 1:
+            add(.invalidReference, at)
+        case .goto(let id):
+            if steps[id] == nil { add(.invalidReference, at + "/step") }
+        default: break
+        }
+    }
+
+    private mutating func checkFormFlowField(_ field: ServerUIFormFlow.Field, at: String,
+                                             drafts: [String: ServerUIFormFlow.DraftKey],
+                                             operations: [String: ServerUIFormFlow.Operation]) {
+        let needsKey: Bool
+        let expected: ServerUIFormFlow.DraftKind
+        switch field.control {
+        case .text, .multiline: needsKey = true; expected = .text
+        case .number, .percent: needsKey = true; expected = .number
+        case .toggle: needsKey = true; expected = .boolean
+        case .choice, .segmented: needsKey = true; expected = .choice
+        case .date, .time, .datePresets(_, _): needsKey = true; expected = .date
+        case .barcodeScanner: needsKey = true; expected = .text
+        case .button, .note, .photoCapture: needsKey = false; expected = .text
+        }
+        let draft = field.key.flatMap { drafts[$0] }
+        if needsKey, draft == nil { add(field.key == nil ? .missingRequired : .invalidReference, at + "/key") }
+        if !needsKey, field.key != nil { add(.invalidCombination, at + "/key") }
+        if needsKey, let draft, draft.kind != expected { add(.bindingType, at + "/control") }
+
+        switch field.control {
+        case .datePresets(let presets, _):
+            if presets.isEmpty { add(.missingRequired, at + "/presets") }
+        case .button(let actions, _):
+            if actions.isEmpty { add(.missingRequired, at + "/do") }
+        case .note: break
+        case .barcodeScanner(let scanner):
+            if let armed = scanner.armedWhen { inspectFormFlowPredicate(armed, at: at + "/scanner/armedWhen", drafts: drafts, operations: operations) }
+        case .photoCapture(let capture):
+            let runs = capture.onCapture.compactMap { action -> String? in
+                if case .run(let id) = action { id } else { nil }
+            }
+            let carriesInput = runs.contains { id in
+                operations[id]?.data.contains(where: { entry in
+                    if case .value(_, let value, let condition) = entry {
+                        return formFlowOperandReadsInput(value) || condition.map(formFlowPredicateReadsInput) == true
+                    }
+                    return false
+                }) == true
+            }
+            if runs.isEmpty || !carriesInput { add(.invalidValue, at + "/capture/onCapture") }
+        default: break
+        }
+        _ = operations
+    }
+
+    private mutating func inspectFormFlowOperand(_ operand: ServerUIOperand, at: String,
+                                        drafts: [String: ServerUIFormFlow.DraftKey],
+                                        operations: [String: ServerUIFormFlow.Operation]) {
+        switch operand {
+        case .draft(let key, let kind):
+            guard let draft = drafts[key] else { add(.invalidReference, at + "/from/key"); return }
+            let actual: ServerUICompositionDocument.ScalarKind = draft.kind == .boolean ? .boolean : draft.kind == .number ? .number : .string
+            if kind != actual { add(.bindingType, at + "/as") }
+        case .result(let id, _, _):
+            if operations[id] == nil { add(.invalidReference, at + "/from/operation") }
+        case .format(_, let args, _):
+            for key in args.keys.sorted() {
+                if let value = args[key] { inspectFormFlowOperand(value, at: at + "/args/" + key, drafts: drafts, operations: operations) }
+            }
+        case .map(let subject, let cases, let otherwise):
+            inspectFormFlowOperand(subject, at: at + "/of", drafts: drafts, operations: operations)
+            for (index, branch) in cases.enumerated() { inspectFormFlowOperand(branch.then, at: at + "/cases/\(index)/then", drafts: drafts, operations: operations) }
+            inspectFormFlowOperand(otherwise, at: at + "/otherwise", drafts: drafts, operations: operations)
+        case .math(_, let args), .list(let args):
+            for (index, arg) in args.enumerated() { inspectFormFlowOperand(arg, at: at + "/args/\(index)", drafts: drafts, operations: operations) }
+        case .object(let fields):
+            for key in fields.keys.sorted() {
+                if let value = fields[key] { inspectFormFlowOperand(value, at: at + "/fields/" + key, drafts: drafts, operations: operations) }
+            }
+        case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to):
+            inspectFormFlowOperand(from, at: at + "/from", drafts: drafts, operations: operations)
+            inspectFormFlowOperand(to, at: at + "/to", drafts: drafts, operations: operations)
+        case .listIncludes(_, _, let value):
+            inspectFormFlowOperand(value, at: at + "/value", drafts: drafts, operations: operations)
+        case .choose(let cases, let otherwise):
+            for (index, branch) in cases.enumerated() {
+                inspectFormFlowPredicate(branch.when, at: at + "/cases/\(index)/when", drafts: drafts, operations: operations)
+                inspectFormFlowOperand(branch.then, at: at + "/cases/\(index)/then", drafts: drafts, operations: operations)
+            }
+            inspectFormFlowOperand(otherwise, at: at + "/otherwise", drafts: drafts, operations: operations)
+        case .count(let entries):
+            for (index, entry) in entries.enumerated() { inspectFormFlowPredicate(entry.test, at: at + "/of/\(index)/test", drafts: drafts, operations: operations) }
+        default: break
+        }
+    }
+
+    private mutating func inspectFormFlowPredicate(_ predicate: ServerUIPredicate, at: String,
+                                          drafts: [String: ServerUIFormFlow.DraftKey],
+                                          operations: [String: ServerUIFormFlow.Operation]) {
+        switch predicate {
+        case .touched(let key): if drafts[key] == nil { add(.invalidReference, at + "/key") }
+        case .operation(let id, _): if operations[id] == nil { add(.invalidReference, at + "/id") }
+        case .numeric(_, _, let above, let below):
+            if let above { inspectFormFlowOperand(above, at: at + "/above", drafts: drafts, operations: operations) }
+            if let below { inspectFormFlowOperand(below, at: at + "/below", drafts: drafts, operations: operations) }
+        case .all(let values), .any(let values):
+            for (index, value) in values.enumerated() { inspectFormFlowPredicate(value, at: at + "/of/\(index)", drafts: drafts, operations: operations) }
+        case .not(let value): inspectFormFlowPredicate(value, at: at + "/of", drafts: drafts, operations: operations)
+        case .compare(_, let left, let right):
+            inspectFormFlowOperand(left, at: at + "/left", drafts: drafts, operations: operations)
+            inspectFormFlowOperand(right, at: at + "/right", drafts: drafts, operations: operations)
+        case .in(let value, let options):
+            inspectFormFlowOperand(value, at: at + "/value", drafts: drafts, operations: operations)
+            for (index, option) in options.enumerated() { inspectFormFlowOperand(option, at: at + "/in/\(index)", drafts: drafts, operations: operations) }
+        case .exists(let value): inspectFormFlowOperand(value, at: at + "/value", drafts: drafts, operations: operations)
+        default: break
+        }
+    }
+
+    private func formFlowOperandNodeCount(_ operand: ServerUIOperand) -> Int {
+        switch operand {
+        case .format(_, let args, _): return 1 + args.values.reduce(0) { $0 + formFlowOperandNodeCount($1) }
+        case .map(let value, let cases, let otherwise):
+            return 1 + formFlowOperandNodeCount(value) + cases.reduce(0) { $0 + formFlowOperandNodeCount($1.then) } + formFlowOperandNodeCount(otherwise)
+        case .math(_, let args), .list(let args): return 1 + args.reduce(0) { $0 + formFlowOperandNodeCount($1) }
+        case .object(let fields): return 1 + fields.values.reduce(0) { $0 + formFlowOperandNodeCount($1) }
+        case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to):
+            return 1 + formFlowOperandNodeCount(from) + formFlowOperandNodeCount(to)
+        case .listIncludes(_, _, let value): return 1 + formFlowOperandNodeCount(value)
+        case .choose(let cases, let otherwise):
+            return 1 + cases.reduce(0) { $0 + formFlowPredicateNodeCount($1.when) + formFlowOperandNodeCount($1.then) } + formFlowOperandNodeCount(otherwise)
+        case .count(let entries): return 1 + entries.reduce(0) { $0 + formFlowPredicateNodeCount($1.test) }
+        default: return 1
+        }
+    }
+
+    private func formFlowPredicateNodeCount(_ predicate: ServerUIPredicate) -> Int {
+        switch predicate {
+        case .numeric(_, _, let above, let below): return 1 + (above.map(formFlowOperandNodeCount) ?? 0) + (below.map(formFlowOperandNodeCount) ?? 0)
+        case .all(let values), .any(let values): return 1 + values.reduce(0) { $0 + formFlowPredicateNodeCount($1) }
+        case .not(let value): return 1 + formFlowPredicateNodeCount(value)
+        case .compare(_, let left, let right): return 1 + formFlowOperandNodeCount(left) + formFlowOperandNodeCount(right)
+        case .in(let value, let options): return 1 + formFlowOperandNodeCount(value) + options.reduce(0) { $0 + formFlowOperandNodeCount($1) }
+        case .exists(let value): return 1 + formFlowOperandNodeCount(value)
+        default: return 1
+        }
+    }
+
+    private func formFlowOperandReadsInput(_ operand: ServerUIOperand) -> Bool {
+        switch operand {
+        case .input: true
+        case .format(_, let args, _): args.values.contains(where: formFlowOperandReadsInput)
+        case .map(let of, let cases, let otherwise): formFlowOperandReadsInput(of) || cases.contains { formFlowOperandReadsInput($0.then) } || formFlowOperandReadsInput(otherwise)
+        case .math(_, let args), .list(let args): args.contains(where: formFlowOperandReadsInput)
+        case .object(let fields): fields.values.contains(where: formFlowOperandReadsInput)
+        case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): formFlowOperandReadsInput(from) || formFlowOperandReadsInput(to)
+        case .listIncludes(_, _, let value): formFlowOperandReadsInput(value)
+        case .choose(let cases, let otherwise): cases.contains { formFlowPredicateReadsInput($0.when) || formFlowOperandReadsInput($0.then) } || formFlowOperandReadsInput(otherwise)
+        case .count(let entries): entries.contains { formFlowPredicateReadsInput($0.test) }
+        default: false
+        }
+    }
+
+    private func formFlowPredicateReadsInput(_ predicate: ServerUIPredicate) -> Bool {
+        switch predicate {
+        case .numeric(_, _, let above, let below): (above.map(formFlowOperandReadsInput) ?? false) || (below.map(formFlowOperandReadsInput) ?? false)
+        case .all(let values), .any(let values): values.contains(where: formFlowPredicateReadsInput)
+        case .not(let value): formFlowPredicateReadsInput(value)
+        case .compare(_, let left, let right): formFlowOperandReadsInput(left) || formFlowOperandReadsInput(right)
+        case .in(let value, let options): formFlowOperandReadsInput(value) || options.contains(where: formFlowOperandReadsInput)
+        case .exists(let value): formFlowOperandReadsInput(value)
+        default: false
+        }
+    }
+
+    private mutating func checkFormFlowThenGraph(_ operations: [ServerUIFormFlow.Operation], at: String) {
+        var byID: [String: Int] = [:]
+        for (index, operation) in operations.enumerated() where byID[operation.id] == nil { byID[operation.id] = index }
+        var visiting: Set<String> = [], visited: Set<String> = []
+        var cyclic = false
+        func visit(_ id: String, edge: String? = nil) {
+            if visiting.contains(id) {
+                cyclic = true
+                if let edge { add(.invalidReference, edge) }
+                return
+            }
+            if visited.contains(id) { return }
+            visiting.insert(id)
+            if let index = byID[id] {
+                for (offset, next) in operations[index].then.enumerated() where byID[next] != nil {
+                    visit(next, edge: at + "/operations/\(index)/then/\(offset)")
+                }
+            }
+            visiting.remove(id)
+            visited.insert(id)
+        }
+        for operation in operations { visit(operation.id) }
+        guard !cyclic else { return }
+        var longest: [String: Int] = [:]
+        func length(_ id: String) -> Int {
+            if let value = longest[id] { return value }
+            let value = operations.first(where: { $0.id == id })?.then.compactMap { byID[$0] != nil ? 1 + length($0) : nil }.max() ?? 0
+            longest[id] = value
+            return value
+        }
+        for operation in operations { _ = length(operation.id) }
+        var reported: Set<String> = []
+        func depth(_ id: String, _ amount: Int, edge: String? = nil) {
+            if amount > ServerUIFormFlow.Limits.thenDepth + 1 {
+                if let edge, reported.insert(edge).inserted { add(.limitExceeded, edge) }
+                return
+            }
+            if amount - 1 + (longest[id] ?? 0) <= ServerUIFormFlow.Limits.thenDepth { return }
+            guard let index = byID[id] else { return }
+            for (offset, next) in operations[index].then.enumerated() where byID[next] != nil {
+                depth(next, amount + 1, edge: at + "/operations/\(index)/then/\(offset)")
+            }
+        }
+        for operation in operations { depth(operation.id, 1) }
+    }
+
+}
+
+private extension ServerUIFormFlow.Action {
+    var isTerminal: Bool {
+        switch self { case .next, .goto, .submit: true; default: false }
+    }
+}

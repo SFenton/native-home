@@ -38,6 +38,8 @@ extension ServerUICompositionDocument {
         public let selectionOnly: Bool
         public let success: Action?
         public var presentation: Presentation? = nil
+        /// The authored flow variant, when the form is not provider-backed.
+        public var flow: ServerUIFormFlow? = nil
 
         /// Optional chrome and keyboard behavior for a form supplied as a single stable group.
         public struct Presentation: Equatable, Sendable {

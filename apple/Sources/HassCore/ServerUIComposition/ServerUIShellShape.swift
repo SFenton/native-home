@@ -25,6 +25,125 @@ extension ServerUICompositionShape {
         ])
     }()
 
+    // MARK: - Form-flow grammar
+
+    private static let formFlowAction: Shape = {
+        .variant("type", [
+            "set": object(["type": fixed("set"), "key": flowDraftKey,
+                "value": .variant("type", [
+                    "clear": object(["type": fixed("clear")]),
+                    "operand": object(["type": fixed("operand"), "value": .formOperand(initial: false)]),
+                    "today": object(["type": fixed("today"), "add": .optional(.objectUnion(key: "days",
+                        present: object(["days": .rangedNumber(-3650, 3650, integer: true)]),
+                        absent: object(["months": .rangedNumber(-120, 120, integer: true)])))])
+                ])]),
+            "run": object(["type": fixed("run"), "operation": id]),
+            "cancel": object(["type": fixed("cancel"), "operation": id]),
+            "next": object(["type": fixed("next")]),
+            "goto": object(["type": fixed("goto"), "step": id]),
+            "back": object(["type": fixed("back")]),
+            "submit": object(["type": fixed("submit")])
+        ])
+    }()
+
+    private static let flowDraftKey = Shape.pattern("^[A-Za-z][A-Za-z0-9_]{0,39}$", 40)
+    private static let formFlowDateOffset: Shape = .objectUnion(key: "days",
+        present: object(["days": .rangedNumber(0, 3650, integer: true)]),
+        absent: object(["months": .rangedNumber(1, 120, integer: true)]))
+    private static let formFlowResultReference = object(["operation": id, "path": array(.text(160, blank: false), 8, minimum: 1)])
+    private static let formFlowDataEntry: Shape = .objectUnion(key: "key",
+        present: object(["key": .text(64, blank: false), "value": .formOperand(initial: false), "when": .optional(.formPredicate)]),
+        absent: object(["pick": array(.text(64, blank: false), 16, minimum: 1), "from": formFlowResultReference]))
+    private static let formFlowOperation: Shape = object([
+        "id": id, "kind": .choice(["response", "fire"]),
+        "service": .pattern("^[a-z][a-z0-9_]*\\.[a-z0-9_]+$", 160),
+        "target": .optional(.formOperand(initial: false)),
+        "data": array(formFlowDataEntry, ServerUIFormFlow.Limits.data),
+        "timeoutSeconds": .rangedNumber(1, 60, integer: true),
+        "mode": .choice(["blocking", "background"]),
+        "busyText": .optional(.formOperand(initial: false)), "when": .optional(.formPredicate),
+        "reuse": .optional(fixed("same-input")), "idempotencyKey": .optional(id),
+        "failWhen": .optional(.formPredicate), "failureText": .formOperand(initial: false),
+        "blocksSubmit": .optional(.bool),
+        "assign": .optional(array(object(["key": flowDraftKey, "value": .formOperand(initial: false),
+                                          "policy": .choice(["always", "untouched"]), "when": .optional(.formPredicate)]), ServerUIFormFlow.Limits.assigns)),
+        "then": .optional(array(id, ServerUIFormFlow.Limits.then)),
+        "status": .optional(array(object(["when": .optional(.formPredicate), "text": .formOperand(initial: false),
+                                          "severity": .choice(["info", "warning", "error"])]), ServerUIFormFlow.Limits.status, minimum: 1)),
+        "exitWhileBusy": .optional(.choice(["cancel", "confirm"]))
+    ])
+
+    private static let formFlowField: Shape = object([
+        "id": .optional(id), "key": .optional(flowDraftKey), "label": label,
+        "control": .choice(["text", "multiline", "number", "toggle", "choice", "date", "time", "percent", "segmented",
+                             "date-presets", "button", "note", "barcode-scanner", "photo-capture"]),
+        "placeholder": .optional(label), "required": .optional(.bool),
+        "visibleWhen": .optional(.formPredicate), "enabledWhen": .optional(.formPredicate),
+        "value": .optional(.formOperand(initial: false)),
+        "presets": .optional(array(object(["label": .text(40, blank: false), "add": formFlowDateOffset]),
+                                   ServerUIFormFlow.Limits.presets, minimum: 1)),
+        "also": .optional(array(formFlowAction, 2)),
+        "do": .optional(array(formFlowAction, 6, minimum: 1)),
+        "role": .optional(.choice(["default", "destructive"])),
+        "scanner": .optional(object([
+            "symbologies": array(.choice(["ean-13", "ean-8", "upc-e", "upc-a", "code-128", "code-39", "qr", "data-matrix"]),
+                                ServerUIFormFlow.Limits.symbologies, minimum: 1),
+            "cooldownMs": .rangedNumber(250, 5000, integer: true),
+            "armedWhen": .optional(.formPredicate), "onValue": array(formFlowAction, 6)
+        ])),
+        "capture": .optional(object([
+            "maxSide": .rangedNumber(640, 2048, integer: true),
+            "quality": .rangedNumber(0.3, 0.95, integer: false),
+            "shutterLabel": .text(40, blank: false), "onCapture": array(formFlowAction, 6, minimum: 1)
+        ]))
+    ])
+
+    private static let formFlowStepAction = object([
+        "label": .formOperand(initial: false), "do": array(formFlowAction, 6, minimum: 1),
+        "enabledWhen": .optional(.formPredicate)
+    ])
+    private static let formFlowStep = object([
+        "id": id, "title": .optional(.text(80, blank: false)),
+        "instructions": .optional(array(.formOperand(initial: false), ServerUIFormFlow.Limits.instructions)),
+        "groups": array(object([
+            "id": id, "title": .optional(.formOperand(initial: false)), "footer": .optional(.formOperand(initial: false)),
+            "visibleWhen": .optional(.formPredicate),
+            "fields": array(formFlowField, ServerUIFormFlow.Limits.groupFields, minimum: 1)
+        ]), ServerUIFormFlow.Limits.groups, minimum: 1),
+        "primary": formFlowStepAction, "secondary": .optional(formFlowStepAction),
+        "onEnter": .optional(array(formFlowAction, 4))
+    ])
+
+    private static let formFlowShape: Shape = object([
+        "title": .optional(.text(80, blank: false)), "subtitle": .optional(.formOperand(initial: false)),
+        "draft": array(object([
+            "key": flowDraftKey, "kind": .choice(["text", "number", "boolean", "date", "choice"]),
+            "initial": .optional(.formOperand(initial: true)),
+            "maxLength": .optional(.rangedNumber(1, 2000, integer: true)),
+            "bounds": .optional(object(["min": .number(-Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude, integer: false),
+                                        "max": .number(-Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude, integer: false),
+                                        "step": .optional(.rangedNumber(Double.leastNonzeroMagnitude, Double.greatestFiniteMagnitude, integer: false))])),
+            "options": .optional(array(object(["value": id, "label": .text(80, blank: false)]), 24, minimum: 1))
+        ]), ServerUIFormFlow.Limits.draft, minimum: 1),
+        "steps": array(formFlowStep, ServerUIFormFlow.Limits.steps, minimum: 1),
+        "operations": .optional(array(formFlowOperation, ServerUIFormFlow.Limits.operations)),
+        "submit": object([
+            "operation": id, "ensure": .optional(array(id, ServerUIFormFlow.Limits.ensure)),
+            "requires": .optional(.formPredicate), "requiresText": .optional(.formOperand(initial: false)),
+            "done": object(["mode": .choice(["confirm", "dismiss"]), "title": .formOperand(initial: false),
+                            "message": .optional(.formOperand(initial: false))]),
+            "refresh": .optional(array(.objectUnion(key: "providerId",
+                present: object(["providerId": id]), absent: object(["sourceId": id])), ServerUIFormFlow.Limits.refresh))
+        ]),
+        "exit": .optional(object([
+            "whileBusy": .choice(["cancel", "confirm"]),
+            "confirm": .optional(object(["title": .text(80, blank: false), "message": .text(300, blank: false),
+                                         "confirmLabel": .text(40, blank: false)])),
+            "withChanges": .optional(.choice(["discard", "confirm"]))
+        ])),
+        "unavailableText": .optional(.text(200, blank: false))
+    ])
+
     static func shellNodes(base: [String: Shape]) -> [String: Shape] {
         func node(_ type: String, _ extra: [String: Shape]) -> Shape {
             object(base.merging(["type": fixed(type)]) { _, rhs in rhs }.merging(extra) { _, rhs in rhs })
@@ -108,17 +227,20 @@ extension ServerUICompositionShape {
                 "selection": .optional(action)
             ]),
             "form": node("form", [
-                "props": object(["providerId": id, "saveLabel": label, "selectionOnly": .bool,
-                                 "presentation": .optional(object([
-                                    "initialFocus": .optional(id), "sectionHeader": .optional(title),
-                                    "sectionFooter": .optional(.text(500, blank: false)), "subtitle": .optional(title),
-                                    "submitOnReturn": .optional(.trueOnly)
-                                 ])),
-                                 "fields": array(object(["key": id, "label": label,
-                                    "control": .choice(["text", "multiline", "number", "toggle", "choice",
-                                                        "date", "time", "weekdays", "attachment", "options", "percent", "segmented", "scan-camera", "schedule-date-time"]),
-                                    "value": .optional(id),
-                                    "options": .optional(array(object(["id": id, "label": label]), 64, minimum: 1))]), 32, minimum: 1)]),
+                "props": .formProps(
+                    provider: object(["providerId": id, "saveLabel": label, "selectionOnly": .bool,
+                        "presentation": .optional(object([
+                            "initialFocus": .optional(id), "sectionHeader": .optional(title),
+                            "sectionFooter": .optional(.text(500, blank: false)), "subtitle": .optional(title),
+                            "submitOnReturn": .optional(.trueOnly)
+                        ])),
+                        "fields": array(object(["key": id, "label": label,
+                            "control": .choice(["text", "multiline", "number", "toggle", "choice",
+                                                 "date", "time", "weekdays", "attachment", "options", "percent", "segmented", "scan-camera", "schedule-date-time"]),
+                            "value": .optional(id),
+                            "options": .optional(array(object(["id": id, "label": label]), 64, minimum: 1))]), 32, minimum: 1)]),
+                    flow: formFlowShape
+                ),
                 "success": .optional(action)
             ]),
             "recipe-part": node("recipe-part", [
