@@ -62,6 +62,7 @@ final class UKScanItemViewController: UKFormViewController {
         footerHost.translatesAutoresizingMaskIntoConstraints = false
         pinFooter()
         wireRows()
+        // Track every stored observable property of `ScanItemModel` that `render()` reads; a new one is not re-rendered until added here.
         bag.observe(track: { [model] in
             _ = model.step
             _ = model.barcodeCameraHidden
@@ -1021,6 +1022,8 @@ final class UKScanViewfinder: UIView {
         let statusText: String?
         let pillHidden: Bool
         let pillText: String?
+        let statusStackHidden: Bool
+        let settingsHidden: Bool
         let contentSizeCategory: UIContentSizeCategory
     }
 
@@ -1146,6 +1149,8 @@ final class UKScanViewfinder: UIView {
             statusText: statusText.text,
             pillHidden: pill.isHidden,
             pillText: pill.displayedText,
+            statusStackHidden: statusStack.isHidden,
+            settingsHidden: settings.isHidden,
             contentSizeCategory: traitCollection.preferredContentSizeCategory
         )
         let key = GeometryKey(input: input, floor: floor, contentSize: scroller.contentSize)

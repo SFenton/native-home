@@ -225,6 +225,9 @@ Neither can turn an arbitrary scalar provider into an upload/camera interface.
 header, footer and processing atoms. A successful add followed by a failed refresh
 retries only refresh, not the add. Detaching cancels opening and camera work; a late
 factory result is discarded rather than attached to a departed page.
+A modal whose pages hold a `scan-camera` field always presents at `.full` height,
+whatever `presentation.height` declares: the camera geometry resolves against the
+full sheet, never a fitted detent. A detached camera row still stops the camera.
 
 ## Production adapters
 

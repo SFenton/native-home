@@ -208,7 +208,8 @@ final class UKServerUIScanCamera: UIView {
     private func syncCamera() {
         let model = session.model
         let key = "\(model.step.rawValue)|\(model.wantedCamera?.rawValue ?? "-")"
-        guard window != nil, cameraKey != key else { return }
+        // Only starting needs a window; a stop (manual entry, Review) must run even after the row detaches.
+        guard cameraKey != key, window != nil || model.wantedCamera == nil else { return }
         cameraKey = key
         cameraTask?.cancel()
         cameraTask = Task { await session.camera.sync(with: model) }

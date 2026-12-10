@@ -312,7 +312,6 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
             XCTAssertTrue(cameraReady, "\(pose.name): the simulated camera and status pill finish rendering")
 
             func view(_ id: String) throws -> UIView {
-                root.setNeedsLayout()
                 root.layoutIfNeeded()
                 return try XCTUnwrap(HostedPage.descendants(of: root).first {
                     $0.accessibilityIdentifier == id && !$0.isHidden && $0.window != nil
@@ -335,7 +334,6 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
                 FeatureHost.settle(0.4)
             }
             func assertCameraFits() throws {
-                root.setNeedsLayout()
                 root.layoutIfNeeded()
                 let camera = try view("scan.camera")
                 let (finder, footer) = finderAndFooter()
@@ -519,7 +517,7 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
             let maximumOffset = max(minimumOffset,
                 scroller.contentSize.height - scroller.bounds.height + scroller.adjustedContentInset.bottom)
             if maximumOffset > minimumOffset + 1 {
-                XCTAssertLessThan(scroller.contentOffset.y, maximumOffset - 0.5,
+                XCTAssertLessThan(scroller.contentOffset.y, maximumOffset - tolerance,
                                   "\(pose): reveal does not run to the end of content")
             }
 
@@ -534,9 +532,9 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
             root.setNeedsLayout()
             root.layoutIfNeeded()
             await FeatureHost.settleAsync(0.6)
-            XCTAssertEqual(scroller.contentOffset.x, userOffset.x, accuracy: 1,
+            XCTAssertEqual(scroller.contentOffset.x, userOffset.x, accuracy: tolerance,
                            "\(pose): a later model update preserves the horizontal offset")
-            XCTAssertEqual(scroller.contentOffset.y, userOffset.y, accuracy: 1,
+            XCTAssertEqual(scroller.contentOffset.y, userOffset.y, accuracy: tolerance,
                            "\(pose): a later model update does not fight the user's scroll")
 
             changeStep()
@@ -727,6 +725,30 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
                                      camera.convert(camera.bounds, to: window).maxY,
                                      "\(name): Open Settings fits at AX5")
         }
+    }
+
+    /// A detached camera row must still stop the live camera when the person leaves the scan step.
+    func testServerCameraStopsAfterItsRowDetaches() async throws {
+        final class Events { var values: [String] = [] }
+        let log = Events()
+        let live = ScanCameraController.LiveHarness(
+            start: { _ in log.values.append("start") }, stop: { log.values.append("stop") },
+            capturePhoto: { Data() }, setOnBarcode: { _ in }, resumeScanning: {}
+        )
+        let model = ScanItemModel(space: .pantry, client: EverShelfClient(caller: EverShelfFixtureServer.sample()))
+        let session = UKServerUIScanForm(sourceID: "records-inventory-pantry-scan", model: model,
+                                         camera: ScanCameraController(source: .live, live: live)) {}
+        let camera = UKServerUIScanCamera(session)
+        let window = HostedPage.show(UIViewController(), size: CGSize(width: 393, height: 852))
+        window.rootViewController?.view.addSubview(camera)
+        let started = await FeatureHost.settleAsync(until: { log.values.contains("start") })
+        XCTAssertTrue(started, "the live camera starts while its row is in a window")
+        camera.removeFromSuperview()
+        log.values.removeAll()
+        model.enterNameManually()
+        let stopped = await FeatureHost.settleAsync(until: { log.values.contains("stop") })
+        XCTAssertTrue(stopped, "manual entry stops the camera even though its row left the window: \(log.values)")
+        XCTAssertFalse(log.values.contains("start"), "a detached row never starts the camera")
     }
 
     func testServerSessionExposesWebGroupAndCompletionHooks() async throws {
