@@ -2,6 +2,9 @@ import CryptoKit
 import Foundation
 import FentonActivityModel
 
+// MARK: - Form-flow capability helpers
+
+/// Mirrors Studio `formFlowCapabilities`'s `hasPredicate`, reporting whether a flow JSON tree contains a predicate node.
 private func formFlowContainsPredicate(_ value: JSONValue) -> Bool {
     let predicateTypes = Set(["state", "numeric", "viewer", "viewer-person", "all", "any", "not",
                               "compare", "in", "exists", "touched", "operation"])

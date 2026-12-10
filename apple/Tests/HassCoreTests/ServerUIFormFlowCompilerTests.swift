@@ -326,6 +326,168 @@ struct ServerUIFormFlowCompilerTests {
         #expect(facts.issues.map(\.pointer).contains("/predicate"))
     }
 
+    @Test func shapePassDefersFlowContextExpressionRejectionsToCompiler() throws {
+        let base = "reject/pending-form-flow-minimal.json"
+        let duplicateAndIndex = try changingForm(in: base) { root, props in
+            addCapability("sh.repeat@1", to: &root)
+            addCapability("sh.operands@1", to: &root)
+            try mutateFlow(&props) { flow in
+                var draft = try #require(flow["draft"]?.array)
+                draft.append(draft[0])
+                flow["draft"] = .array(draft)
+                try mutateOperation(&flow, at: 0) { op in
+                    op["target"] = .object(["type": .string("index")])
+                }
+            }
+        }
+        let err1 = #expect(throws: ServerUICompositionError.self) { _ = try decode(duplicateAndIndex, from: base) }
+        #expect(err1?.code == .duplicateID)
+        #expect(err1?.pointer == "/document/pages/2/components/0/props/flow/draft/1/key")
+
+        let duplicateAndNowSecond = try changingForm(in: base) { root, props in
+            addCapability("sh.countdown@1", to: &root)
+            addCapability("sh.pipeline-operands@1", to: &root)
+            addCapability("sh.operands@1", to: &root)
+            try mutateFlow(&props) { flow in
+                var draft = try #require(flow["draft"]?.array)
+                draft.append(draft[0])
+                flow["draft"] = .array(draft)
+                try mutateOperation(&flow, at: 0) { op in
+                    op["data"] = .array([.object([
+                        "key": .string("ts"),
+                        "value": .object(["type": .string("clock"), "part": .string("now-second")])
+                    ])])
+                }
+            }
+        }
+        let err2 = #expect(throws: ServerUICompositionError.self) { _ = try decode(duplicateAndNowSecond, from: base) }
+        #expect(err2?.code == .duplicateID)
+        #expect(err2?.pointer == "/document/pages/2/components/0/props/flow/draft/1/key")
+
+        let budgetAndIndex = try changingForm(in: base) { root, props in
+            addCapability("sh.repeat@1", to: &root)
+            addCapability("sh.operands@1", to: &root)
+            try mutateFlow(&props) { flow in
+                try mutateOperation(&flow, at: 0) { op in
+                    var entries: [JSONValue] = []
+                    for i in 0..<6 {
+                        let items: [JSONValue] = (0..<25).map { j in
+                            i == 5 && j == 3
+                                ? .object(["type": .string("index")])
+                                : .object(["type": .string("literal"), "value": .string("x")])
+                        }
+                        entries.append(.object([
+                            "key": .string("k\(i)"),
+                            "value": .object(["type": .string("list"), "items": .array(items)])
+                        ]))
+                    }
+                    op["data"] = .array(entries)
+                }
+            }
+        }
+        let err3 = #expect(throws: ServerUICompositionError.self) { _ = try decode(budgetAndIndex, from: base) }
+        #expect(err3?.code == .limitExceeded)
+        #expect(err3?.pointer == "/document/pages/2/components/0/props/flow/operations/0")
+    }
+
+    @Test func nonDiscriminatedUnionsCollapseToUnionPointerLikeStudio() throws {
+        let base = "reject/pending-form-flow-minimal.json"
+        let flowPrefix = "/document/pages/2/components/0/props/flow"
+
+        // 1. data[] union: aborting branch collapses to unknown_variant at data/0; single dirty branch keeps inner issue.
+        let dataProbes: [(JSONValue, ServerUICompositionError.Code, String)] = [
+            (.object(["key": .string("a"), "value": .object(["type": .string("bogus")])]),
+             .unknownVariant, "\(flowPrefix)/operations/0/data/0"),
+            (.object(["key": .string("a"), "value": .object(["type": .string("literal"), "value": .string("x")]),
+                      "when": .object(["type": .string("bogus")])]),
+             .unknownVariant, "\(flowPrefix)/operations/0/data/0"),
+            (.object(["key": .string("a"), "value": .object(["type": .string("literal")])]),
+             .unknownVariant, "\(flowPrefix)/operations/0/data/0"),
+            (.object(["key": .string("a"), "value": .object([
+                "type": .string("read"), "as": .string("string"), "missing": .string("unavailable"),
+                "from": .object(["type": .string("draft")])
+            ])]),
+             .unknownVariant, "\(flowPrefix)/operations/0/data/0"),
+            (.object(["key": .string("a"), "value": .object(["type": .string("literal"), "value": .string("x")]),
+                      "pick": .array([.string("b")])]),
+             .unknownField, "\(flowPrefix)/operations/0/data/0/pick"),
+            (.object(["pick": .array([]), "from": .object(["operation": .string("save"), "path": .array([.string("x")])])]),
+             .limitExceeded, "\(flowPrefix)/operations/0/data/0/pick")
+        ]
+        for (entry, expectedCode, expectedPointer) in dataProbes {
+            let doc = try changingForm(in: base) { _, props in
+                try mutateFlow(&props) { flow in
+                    try mutateOperation(&flow, at: 0) { op in op["data"] = .array([entry]) }
+                }
+            }
+            let err = #expect(throws: ServerUICompositionError.self) { _ = try decode(doc, from: base) }
+            #expect(err?.code == expectedCode)
+            #expect(err?.pointer == expectedPointer)
+        }
+
+        // 2. submit.refresh[] union: both-dirty ({providerId, sourceId}) and both-abort ({foo}) collapse to refresh/0.
+        for entry in [
+            JSONValue.object(["providerId": .string("a"), "sourceId": .string("b")]),
+            JSONValue.object(["foo": .string("bar")])
+        ] {
+            let doc = try changingForm(in: base) { _, props in
+                try mutateFlow(&props) { flow in
+                    var submit = try #require(dictionary(flow["submit"]))
+                    submit["refresh"] = .array([entry])
+                    flow["submit"] = .object(submit)
+                }
+            }
+            let err = #expect(throws: ServerUICompositionError.self) { _ = try decode(doc, from: base) }
+            #expect(err?.code == .unknownVariant)
+            #expect(err?.pointer == "\(flowPrefix)/submit/refresh/0")
+        }
+
+        // 3. set.today.add and preset.add unions: {days, months} collapses to unknown_variant at add.
+        let presetBase = "reject/pending-form-flow-date-presets.json"
+        let badPresetAdd = try changingForm(in: presetBase) { _, props in
+            try mutateFlow(&props) { flow in
+                var steps = try #require(flow["steps"]?.array)
+                var step = try #require(dictionary(steps[0]))
+                var groups = try #require(step["groups"]?.array)
+                var group = try #require(dictionary(groups[0]))
+                var fields = try #require(group["fields"]?.array)
+                for index in fields.indices {
+                    if var field = dictionary(fields[index]), var presets = field["presets"]?.array,
+                       var preset = dictionary(presets[0]) {
+                        preset["add"] = .object(["days": .number(1), "months": .number(1)])
+                        presets[0] = .object(preset)
+                        field["presets"] = .array(presets)
+                        fields[index] = .object(field)
+                    }
+                }
+                group["fields"] = .array(fields)
+                groups[0] = .object(group)
+                step["groups"] = .array(groups)
+                steps[0] = .object(step)
+                flow["steps"] = .array(steps)
+            }
+        }
+        let presetErr = #expect(throws: ServerUICompositionError.self) { _ = try decode(badPresetAdd, from: presetBase) }
+        #expect(presetErr?.code == .unknownVariant)
+        #expect(presetErr?.pointer.hasSuffix("/presets/0/add") == true)
+
+        let badTodayAdd = try changingForm(in: base) { _, props in
+            try mutateFlow(&props) { flow in
+                var steps = try #require(flow["steps"]?.array)
+                var step = try #require(dictionary(steps[0]))
+                step["onEnter"] = .array([.object([
+                    "type": .string("set"), "key": .string("title"),
+                    "value": .object(["type": .string("today"), "add": .object(["days": .number(1), "months": .number(1)])])
+                ])])
+                steps[0] = .object(step)
+                flow["steps"] = .array(steps)
+            }
+        }
+        let todayErr = #expect(throws: ServerUICompositionError.self) { _ = try decode(badTodayAdd, from: base) }
+        #expect(todayErr?.code == .unknownVariant)
+        #expect(todayErr?.pointer == "\(flowPrefix)/steps/0/onEnter/0/value/add")
+    }
+
     private func changingForm(in file: String,
                               _ change: (inout [String: JSONValue], inout [String: JSONValue]) throws -> Void) throws -> JSONValue {
         var root = try #require(dictionary(try JSONDecoder().decode(JSONValue.self, from: corpusBytes(file))))

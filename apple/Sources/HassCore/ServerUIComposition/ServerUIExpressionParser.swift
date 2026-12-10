@@ -63,6 +63,8 @@ struct ServerUIExpressionParser {
     private let formFlowInitial: Bool
     /// An operation data entry run by photo capture may read the supplied input.
     private let formFlowCapture: Bool
+    /// Structure-only pass defers flow-context `invalid_combination` checks to the semantic compiler.
+    private let formFlowStructureOnly: Bool
 
     /// Builds the typed form without the compiler's judgement on where an expression may stand and what kinds it combines: no
     /// `binding_type` or `invalid_combination` issue, and a `null` literal is allowed. Evaluation is total, so the evaluation corpus
@@ -80,13 +82,14 @@ struct ServerUIExpressionParser {
 
     init(allowControl: Bool = false, controlStoppers: [String]? = nil, flow: Bool = false,
          formFlow: Bool = false, formFlowInitial: Bool = false, formFlowCapture: Bool = false,
-         evaluationOnly: Bool = false, scope: Scope? = nil) {
+         formFlowStructureOnly: Bool = false, evaluationOnly: Bool = false, scope: Scope? = nil) {
         self.allowControl = allowControl
         self.controlStoppers = controlStoppers
         self.flow = flow
         self.formFlow = formFlow
         self.formFlowInitial = formFlowInitial
         self.formFlowCapture = formFlowCapture
+        self.formFlowStructureOnly = formFlowStructureOnly
         self.evaluationOnly = evaluationOnly
         self.scope = scope
     }
@@ -202,18 +205,18 @@ struct ServerUIExpressionParser {
                 if fromType == "draft" {
                     guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "key"]),
                           let key = formFlowKey(from["key"], pointer + "/from/key") else { return nil }
-                    if formFlowInitial { add(.invalidCombination, pointer) }
+                    if formFlowInitial, !formFlowStructureOnly { add(.invalidCombination, pointer) }
                     return .draft(key: key, as: kind)
                 }
                 if fromType == "result" {
                     guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "operation", "path"]),
                           let operation = formFlowIdentifier(from["operation"], pointer + "/from/operation"),
                           let path = formFlowResultPath(from["path"], pointer + "/from/path") else { return nil }
-                    if formFlowInitial { add(.invalidCombination, pointer) }
+                    if formFlowInitial, !formFlowStructureOnly { add(.invalidCombination, pointer) }
                     return .result(operation: operation, path: path, as: kind)
                 }
                 guard fields(object["from"] ?? .null, pointer + "/from", ["type"]) != nil else { return nil }
-                if formFlow && !formFlowCapture { add(.invalidCombination, pointer + "/from") }
+                if formFlow, !formFlowCapture, !formFlowStructureOnly { add(.invalidCombination, pointer + "/from") }
                 return .input(as: kind)
             default:
                 add(.unknownVariant, pointer + "/from/type")
@@ -221,7 +224,7 @@ struct ServerUIExpressionParser {
             }
         case "control":
             guard let object = fields(json, pointer, ["type"], ["stopper"]) else { return nil }
-            if !allowControl || flow || formFlow { add(.invalidCombination, pointer) }
+            if !allowControl || flow || (formFlow && !formFlowStructureOnly) { add(.invalidCombination, pointer) }
             let stopper = object["stopper"].flatMap { identifier($0, pointer + "/stopper") }
             if let controlStoppers {
                 if let stopper {
@@ -248,7 +251,7 @@ struct ServerUIExpressionParser {
             var itemShape: ServerUIFlowShape?
             if flow || formFlow {
                 // A flow's own scope.
-                if formFlow { add(.invalidCombination, pointer) }
+                if formFlow, !formFlowStructureOnly { add(.invalidCombination, pointer) }
             } else if let scope {
                 needs.insert("repeat")
                 if case .cell(let shape, let placeholder) = scope {
@@ -276,7 +279,7 @@ struct ServerUIExpressionParser {
             needs.insert("repeat")
             guard fields(json, pointer, ["type"]) != nil else { return nil }
             if !flow, !formFlow, scope == nil { add(.invalidCombination, pointer) }
-            if formFlow { add(.invalidCombination, pointer) }
+            if formFlow, !formFlowStructureOnly { add(.invalidCombination, pointer) }
             return .index
         case "param":
             needs.insert("pipeline-operands")
@@ -297,7 +300,7 @@ struct ServerUIExpressionParser {
             if part == .nowSecond {
                 // The second clock is the page's own 1 Hz tick; a flow runs once on the minute clock it is given.
                 needs.insert("countdown")
-                if flow || formFlow { add(.invalidCombination, pointer) }
+                if flow || (formFlow && !formFlowStructureOnly) { add(.invalidCombination, pointer) }
             }
             return .clock(part)
         case "date":
@@ -319,7 +322,7 @@ struct ServerUIExpressionParser {
                 add(object["part"] == nil ? .missingRequired : .unknownVariant, pointer + "/part")
                 return nil
             }
-            if !formFlow || formFlowInitial { add(.invalidCombination, pointer) }
+            if !formFlow || (formFlowInitial && !formFlowStructureOnly) { add(.invalidCombination, pointer) }
             return .step(part)
         case "raw-state":
             needs.insert("raw-state")
@@ -746,7 +749,7 @@ struct ServerUIExpressionParser {
             needs.insert("form-flow")
             guard let object = fields(json, pointer, ["type", "key"]),
                   let key = formFlowKey(object["key"], pointer + "/key") else { return nil }
-            if !formFlow || formFlowInitial { add(.invalidCombination, pointer) }
+            if !formFlow || (formFlowInitial && !formFlowStructureOnly) { add(.invalidCombination, pointer) }
             return .touched(key)
         case "operation":
             needs.insert("conditions")
@@ -768,7 +771,7 @@ struct ServerUIExpressionParser {
                 }
                 states.insert(state)
             }
-            if !formFlow || formFlowInitial { add(.invalidCombination, pointer) }
+            if !formFlow || (formFlowInitial && !formFlowStructureOnly) { add(.invalidCombination, pointer) }
             return states.count == items.count && !items.isEmpty ? .operation(id, states) : nil
         default:
             add(.unknownVariant, pointer + "/type")

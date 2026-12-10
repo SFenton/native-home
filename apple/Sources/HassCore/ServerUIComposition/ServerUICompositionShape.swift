@@ -1179,19 +1179,81 @@ enum ServerUICompositionShape {
                 }
             }
         case .formOperand(let initial):
-            var parser = ServerUIExpressionParser(formFlow: true, formFlowInitial: initial, formFlowCapture: true)
+            var parser = ServerUIExpressionParser(formFlow: true, formFlowInitial: initial,
+                                                  formFlowCapture: true, formFlowStructureOnly: true)
             _ = parser.operand(value, at: pointer)
             issues += parser.issues
         case .formPredicate:
-            var parser = ServerUIExpressionParser(formFlow: true, formFlowCapture: true)
+            var parser = ServerUIExpressionParser(formFlow: true, formFlowCapture: true, formFlowStructureOnly: true)
             _ = parser.predicate(value, at: pointer)
             issues += parser.issues
-        case .objectUnion(let key, let present, let absent):
-            visit(value, value[key] != nil ? present : absent)
+        case .objectUnion(_, let present, let absent):
+            guard case .object = value else { issue(.unknownVariant); return }
+            var firstIssues: [Issue] = [], firstUnsupported: [Issue] = []
+            var secondIssues: [Issue] = [], secondUnsupported: [Issue] = []
+            walk(value, shape: present, pointer: pointer, issues: &firstIssues, unsupported: &firstUnsupported)
+            walk(value, shape: absent, pointer: pointer, issues: &secondIssues, unsupported: &secondUnsupported)
+            if firstIssues.isEmpty && firstUnsupported.isEmpty { return }
+            if secondIssues.isEmpty && secondUnsupported.isEmpty { return }
+            let firstDirty = isDirtyUnionBranch(firstIssues, firstUnsupported, root: value, rootPointer: pointer)
+            let secondDirty = isDirtyUnionBranch(secondIssues, secondUnsupported, root: value, rootPointer: pointer)
+            if firstDirty != secondDirty {
+                issues += firstDirty ? firstIssues : secondIssues
+                unsupported += firstDirty ? firstUnsupported : secondUnsupported
+            } else {
+                issue(.unknownVariant)
+            }
         case .allOrIdentifiers(let maximum):
             if value == .string("all") { return }
             visit(value, .array(.identifier, 1, maximum))
         }
+    }
+
+    private static func isDirtyUnionBranch(_ issues: [Issue], _ unsupported: [Issue],
+                                           root: JSONValue, rootPointer: String) -> Bool {
+        guard unsupported.isEmpty, !issues.isEmpty else { return false }
+        return issues.allSatisfy { issue in
+            switch issue.code {
+            case .unknownField, .limitExceeded:
+                return true
+            case .invalidValue:
+                guard issue.pointer.hasPrefix(rootPointer + "/") else { return false }
+                let parts = issue.pointer.dropFirst(rootPointer.count + 1).split(separator: "/").map(String.init)
+                guard let leaf = value(at: parts, in: root) else { return false }
+                switch parts {
+                case ["days"], ["months"]:
+                    if case .number(let n) = leaf { return n.isFinite }
+                    return false
+                case ["providerId"], ["sourceId"], ["key"], ["from", "operation"]:
+                    if case .string = leaf { return true }
+                    return false
+                default:
+                    if parts.count == 2 && parts[0] == "pick" || parts.count == 3 && parts[0] == "from" && parts[1] == "path" {
+                        if case .string = leaf { return true }
+                    }
+                    return false
+                }
+            default:
+                return false
+            }
+        }
+    }
+
+    private static func value(at parts: [String], in root: JSONValue) -> JSONValue? {
+        var current = root
+        for part in parts {
+            switch current {
+            case .object(let object):
+                guard let next = object[part] else { return nil }
+                current = next
+            case .array(let array):
+                guard let index = Int(part), array.indices.contains(index) else { return nil }
+                current = array[index]
+            default:
+                return nil
+            }
+        }
+        return current
     }
 }
 
