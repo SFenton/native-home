@@ -987,8 +987,9 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Inventory/ScanCamera.swift",
+   "prefix": "apple/Sources/HassUI/Features/Camera/",
    "swift": [
+    "FormCamera",
     "Inventory",
     "ScanItem"
    ],
@@ -997,6 +998,28 @@
    ],
    "layout_journeys": [
     "ScanItemJourneyTests"
+   ],
+   "hosted": [
+    "UKHostedSharedScanTests",
+    "ScanCameraHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Camera/",
+   "swift": [
+    "FormCamera",
+    "Inventory",
+    "ScanItem"
+   ],
+   "journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "layout_journeys": [
+    "ScanItemJourneyTests"
+   ],
+   "hosted": [
+    "UKHostedSharedScanTests",
+    "ScanCameraHostedTests"
    ]
   },
   {

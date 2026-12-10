@@ -168,3 +168,81 @@ private final class SuspendedCameraStart {
 private final class BoxEvents {
     var values: [String] = []
 }
+
+
+@MainActor
+struct FormCameraControllerTests {
+    @Test func barcodeModeUsesCustomSymbologiesAndCooldown() async {
+        let mode = FormCameraController.Mode.barcode(
+            symbologies: [.ean8, .code128],
+            cooldown: .seconds(2)
+        )
+        let controller = FormCameraController(source: .simulated, simulatedBarcode: "123")
+        var decoded: [String] = []
+        controller.onBarcode = { decoded.append($0) }
+
+        await controller.sync(mode: mode)
+        #expect(controller.mode == mode)
+        #expect(controller.status == .ready)
+        #expect(controller.simulate() == "123")
+        #expect(controller.simulate() == nil, "the configured cooldown suppresses duplicate values")
+        controller.resumeScanning()
+        #expect(controller.simulate() == nil, "rescan starts a fresh cooldown window")
+        #expect(decoded == ["123"])
+    }
+
+    @Test func photoModeCapturesTheConfiguredSimulatedPhoto() async {
+        let mode = FormCameraController.Mode.photo(maxSide: 900, quality: 0.65)
+        let controller = FormCameraController(source: .simulated)
+
+        await controller.start(mode)
+        let photo = await controller.capturePhoto()
+
+        #expect(controller.mode == mode)
+        #expect(controller.status == .ready)
+        #expect(photo == Data([0xFF, 0xD8, 0xFF, 0xD9]))
+    }
+
+    @Test func unavailableCameraReportsFailureAndDoesNotOfferSettings() async {
+        let controller = FormCameraController(source: .unavailable)
+        await controller.sync(mode: .barcode(symbologies: BarcodeSymbology.grocery, cooldown: .milliseconds(800)))
+
+        #expect(controller.status == .failed(FormCameraController.unavailableMessage))
+        #expect(!FormCameraController.offersSettings(controller.status))
+        #expect(FormCameraController.offersSettings(.failed(FormCameraController.deniedMessage)))
+    }
+
+    @Test func offModeInvalidatesALiveStartStillInFlight() async {
+        let start = SuspendedCameraStart()
+        let events = BoxEvents()
+        let live = FormCameraController.LiveHarness(
+            start: { _ in events.values.append("start"); await start.wait() },
+            stop: { events.values.append("stop") },
+            capturePhoto: { Data() },
+            setOnBarcode: { _ in },
+            resumeScanning: {}
+        )
+        let controller = FormCameraController(source: .live, live: live)
+        let syncing = Task {
+            await controller.sync(mode: .barcode(
+                symbologies: [.ean13],
+                cooldown: .milliseconds(250)
+            ))
+        }
+
+        while !start.started { await Task.yield() }
+        controller.stop()
+        start.resume()
+        await syncing.value
+
+        #expect(events.values == ["start", "stop", "stop"])
+        #expect(controller.mode == .off)
+        #expect(controller.status == .off)
+    }
+
+    @Test func formCameraEnvironmentFlagSelectsSimulation() {
+        #if DEBUG
+        #expect(FormCameraController.source(for: ["FENTON_FORM_CAMERA": "simulated"]) == .simulated)
+        #endif
+    }
+}

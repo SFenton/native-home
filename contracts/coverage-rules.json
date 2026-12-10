@@ -137,7 +137,7 @@
       "apple/Sources/HassUI/Features/HouseConfig/HouseConfigCopy.swift",
       "apple/Sources/HassUI/Features/HouseConfig/HouseLayoutState.swift",
       "apple/Sources/HassUI/Features/HouseConfig/HouseLayoutSummary.swift",
-      "apple/Sources/HassUI/Features/Inventory/ScanCamera.swift",
+      "apple/Sources/HassUI/Features/Camera/FormCamera.swift",
       "apple/Sources/HassUI/Features/Location/LocationDevice.swift",
       "apple/Sources/HassUI/Features/Location/LocationPermissionCopy.swift",
       "apple/Sources/HassUI/Features/Login/DebugSignInStub.swift",
