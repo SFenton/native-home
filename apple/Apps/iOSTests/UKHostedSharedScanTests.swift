@@ -898,10 +898,13 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
         let (host, serverWindow, serverPage) = try await productionHost(using: service)
         defer { serverWindow.isHidden = true }
         let session = try XCTUnwrap(serverPage.formView?.session as? UKServerUIScanForm)
-        let next = try XCTUnwrap(HostedPage.descendants(of: serverPage.view).compactMap { $0 as? UIButton }.first {
-            $0.accessibilityIdentifier == "scan.forward" && !$0.isHidden
-        })
-        XCTAssertTrue(next.isEnabled)
+        func forward() -> UIButton? {
+            HostedPage.descendants(of: serverPage.view).compactMap { $0 as? UIButton }.first {
+                $0.accessibilityIdentifier == "scan.forward" && !$0.isHidden && $0.isEnabled
+            }
+        }
+        _ = await FeatureHost.settleAsync(until: { forward() != nil })
+        let next = try XCTUnwrap(forward(), "the server form shows an enabled Next")
         next.sendActions(for: .touchUpInside)
         let advanced = await FeatureHost.settleAsync(until: { session.model.step == .expiry })
         XCTAssertTrue(advanced, "the real server-form Next action advances the scan")
