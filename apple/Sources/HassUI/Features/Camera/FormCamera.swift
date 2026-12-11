@@ -11,9 +11,22 @@ import UIKit
 
 /// A barcode format the form camera can read.
 enum BarcodeSymbology: CaseIterable, Equatable, Sendable {
-    case ean13, ean8, upce, code128, code39, itf14
+    case ean13, ean8, upce, upcA, code128, code39, itf14, qr, dataMatrix
 
-    static let grocery: [BarcodeSymbology] = [.ean13, .ean8, .upce, .code128, .code39, .itf14]
+    static let grocery: [BarcodeSymbology] = [.ean13, .ean8, .upce, .upcA, .code128, .code39, .itf14]
+
+    init(_ symbology: ServerUIFormFlow.Symbology) {
+        self = switch symbology {
+        case .ean13: .ean13
+        case .ean8: .ean8
+        case .upcE: .upce
+        case .upcA: .upcA
+        case .code128: .code128
+        case .code39: .code39
+        case .qr: .qr
+        case .dataMatrix: .dataMatrix
+        }
+    }
 }
 
 /// A pure, queue-owned barcode cooldown used by both live and simulated cameras.
@@ -598,9 +611,12 @@ private extension BarcodeSymbology {
         case .ean13: .ean13
         case .ean8: .ean8
         case .upce: .upce
+        case .upcA: .ean13
         case .code128: .code128
         case .code39: .code39
         case .itf14: .itf14
+        case .qr: .qr
+        case .dataMatrix: .dataMatrix
         }
     }
 }

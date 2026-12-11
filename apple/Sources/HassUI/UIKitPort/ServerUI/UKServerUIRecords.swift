@@ -129,7 +129,7 @@ struct UKServerUIRecords {
         return true
     }
 
-    func validate(_ document: ServerUICompositionDocument) throws {
+    func validate(_ document: ServerUICompositionDocument, hasFormFlowHost: Bool = false) throws {
         func unavailable(_ pointer: String) throws -> Never {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: pointer)
         }
@@ -174,9 +174,13 @@ struct UKServerUIRecords {
                     }
                 case .form(let value):
                     guard root else { throw UKServerUIRendererError(code: .unsupportedPolicy, pointer: path) }
-                    guard let factory = forms[value.providerId], factory.selectionOnly == value.selectionOnly,
-                          Dictionary(value.fields.map { ($0.key, $0.control) }, uniquingKeysWith: { first, _ in first }) == factory.fields
-                    else { try unavailable(path + "/props") }
+                    if value.flow != nil {
+                        guard hasFormFlowHost else { try unavailable(path + "/props/flow") }
+                    } else {
+                        guard let factory = forms[value.providerId], factory.selectionOnly == value.selectionOnly,
+                              Dictionary(value.fields.map { ($0.key, $0.control) }, uniquingKeysWith: { first, _ in first }) == factory.fields
+                        else { try unavailable(path + "/props") }
+                    }
                 case .recipePart(let value):
                     if recipes[value.providerId] == nil { try unavailable(path + "/props/providerId") }
                 case .pinnedActions(let value):

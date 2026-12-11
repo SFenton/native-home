@@ -88,6 +88,11 @@ final class UKFormActionRow: UKRowButton {
         accessibilityIdentifier = identifier
     }
 
+    convenience init(title: String, role: ServerUIFormFlow.ButtonRole, identifier: String) {
+        self.init(title: title, ink: role == .destructive ? UKDesignInk.danger : UKDesignInk.action,
+                  identifier: identifier)
+    }
+
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 

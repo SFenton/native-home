@@ -58,6 +58,12 @@ final class UKCameraStatusPill: UIView {
 
     var displayedText: String? { label.text }
 
+    /// Holds the continuous arc still for deterministic hosted and gallery captures.
+    var holdsSpinnerStill: Bool {
+        get { arc.isPaused }
+        set { arc.isPaused = newValue }
+    }
+
     func show(_ text: String) {
         label.text = text
         accessibilityLabel = text
@@ -319,6 +325,12 @@ final class UKScanViewfinder: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window != nil { onGeometryNeedsUpdate() }
+    }
+
+    /// Holds all continuous camera arcs still while this view is shown in the form-flow fixture gallery.
+    func holdSpinnersStill(_ hold: Bool) {
+        statusArc.isPaused = hold
+        pill.holdsSpinnerStill = hold
     }
 
     /// Applies the current camera geometry during the host's layout pass.

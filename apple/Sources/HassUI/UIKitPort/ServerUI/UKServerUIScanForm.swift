@@ -7,7 +7,7 @@ import UIKit
 // MARK: - Canonical scan lifecycle behind the generic form
 
 @MainActor @Observable
-final class UKServerUIScanForm: ServerUISteppedFormSession {
+final class UKServerUIScanForm: ServerUISteppedFormSession, UKServerUIFormSessionViews {
     let identity: ServerUIDraft.Identity
     let model: ScanItemModel
     let camera: ScanCameraController
@@ -16,6 +16,11 @@ final class UKServerUIScanForm: ServerUISteppedFormSession {
     private var closed = false
     private var failure: String?
     private var saving = false
+    private let scanFooter = UKScanFooterView()
+    private let scanProduct = UKScanProductHeaderView()
+    private let scanReadAgain = UKFormActionRow(
+        title: "Read Expiration Date", ink: UKDesignInk.action, identifier: "scan.readAgain"
+    )
 
     init(sourceID: String, model: ScanItemModel, camera: ScanCameraController,
          added: @escaping () async throws -> Void) {
@@ -33,6 +38,7 @@ final class UKServerUIScanForm: ServerUISteppedFormSession {
     }
     var canSave: Bool { !closed && !isBusy && ((model.step == .review && model.canAdd) || (submitted && failure != nil)) }
     var canReset: Bool { false }
+    var dismissesOnSave: Bool { false }
     var needsRefresh: Bool { submitted && failure != nil }
     var error: String? { failure ?? model.addError }
     var header: ServerUIFormHeader? {
@@ -152,6 +158,78 @@ final class UKServerUIScanForm: ServerUISteppedFormSession {
         closed = true
     }
 
+    var hostsCameraViewfinder: Bool { true }
+
+    func canRender(_ field: ServerUIFormValue) -> Bool {
+        field.control == .scanCamera || (field.control == .number && field.key == "quantity")
+    }
+
+    func control(for field: ServerUIFormValue, identifier: String,
+                 report: @escaping (any Error) -> Void) -> UKServerUIFormControl? {
+        if field.control == .number, field.key == "quantity" {
+            let control = UKScanQuantityRow()
+            control.onChange = { [weak self] in if self?.isBusy == false { self?.model.setQuantityText($0) } }
+            control.onStep = { [weak self] in if self?.isBusy == false { self?.model.setQuantityText(String(Int($0))) } }
+            control.onSubmit = { [weak self] in _ = self?.model.validateQuantity() }
+            return UKServerUIFormControl(view: control) { [weak self] _, enabled in
+                control.show(text: self?.model.quantityText ?? "")
+                control.isUserInteractionEnabled = enabled
+            }
+        }
+        guard field.control == .scanCamera else { return nil }
+        let control = UKServerUIScanCamera(self)
+        return UKServerUIFormControl(view: control) { _, enabled in
+            control.isUserInteractionEnabled = enabled
+        }
+    }
+
+    func footerView(forwardAction: @escaping () -> Void) -> (view: UIView, clearanceAnchor: UIView)? {
+        guard model.step == .barcode || model.step == .expiry, !isBusy else { return nil }
+        scanFooter.update(model: model, camera: camera, step: model.step)
+        scanFooter.onForward = forwardAction
+        scanFooter.onReadExpiry = { [weak self] in
+            guard let self else { return }
+            Task { await self.camera.captureExpiry(for: self.model) }
+        }
+        return (scanFooter, scanFooter.clearanceAnchor)
+    }
+
+    func leadingSections(render: @escaping () -> Void) -> [UKFormSection] {
+        scanReadAgain.show(title: model.readExpiryTitle, isEnabled: !isBusy && camera.source != .unavailable)
+        scanReadAgain.onTap = { [weak self] in
+            guard let self, !self.isBusy, self.camera.source != .unavailable else { return }
+            self.model.readExpiryAgain()
+            render()
+        }
+        if model.isProcessing {
+            return [.init(id: "processing", rows: [.init(id: "processing", .clear { UKScanItemViewController.processingView() })])]
+        }
+        if model.step == .review {
+            scanProduct.show(name: model.name, barcode: model.detectedBarcode)
+            return [.init(id: "product", rows: [.init(id: "product", .custom { [scanProduct] in scanProduct })])]
+        }
+        if model.step == .adding {
+            return [UKScanItemViewController.addingSection(model: model)]
+        }
+        return []
+    }
+
+    func trailingRows(forGroup groupID: String, render: @escaping () -> Void) -> [UKFormRow] {
+        guard groupID == "item", model.step == .barcode else { return [] }
+        return [.init(id: "scan-again", identifier: "scan.scanAgain",
+            .button(title: model.scanBarcodeTitle) { [weak self] in
+                guard let self, !self.isBusy else { return }
+                self.camera.resumeScanning()
+                self.model.scanBarcodeAgain()
+                render()
+            })]
+    }
+
+    func trailingSections(afterGroup groupID: String, render: @escaping () -> Void) -> [UKFormSection] {
+        guard groupID == "quick" else { return [] }
+        return [.init(id: "read-again", rows: [.init(id: "read-again", .custom { [scanReadAgain] in scanReadAgain })])]
+    }
+
     static func factory(sourceID: String, makeModel: @escaping () -> ScanItemModel,
                         makeCamera: @escaping () -> ScanCameraController = { ScanCameraController() },
                         available: @escaping () async throws -> Void = {},
@@ -168,7 +246,7 @@ final class UKServerUIScanForm: ServerUISteppedFormSession {
 // MARK: - Camera atoms, not a feature controller
 
 @MainActor
-final class UKServerUIScanCamera: UIView {
+final class UKServerUIScanCamera: UIView, UKFormCameraGeometryHost {
     private let session: UKServerUIScanForm
     private let finder = UKScanViewfinder(symbol: "barcode.viewfinder", label: "Live item scan camera feed", step: .barcode)
     private var cameraColumn: UKScanCameraColumn!
@@ -230,8 +308,8 @@ final class UKServerUIScanCamera: UIView {
 
     /// Applies the camera height after the owning collection view has laid out its cells.
     @discardableResult
-    func applyGeometry(in scroller: UIScrollView, before footer: UIView) -> Bool {
-        finder.applyGeometry(in: scroller, before: footer)
+    func applyGeometry(in scroller: UIScrollView, before footer: UIView?) -> Bool {
+        finder.applyGeometry(in: scroller, before: footer ?? scroller)
     }
 }
 #endif
