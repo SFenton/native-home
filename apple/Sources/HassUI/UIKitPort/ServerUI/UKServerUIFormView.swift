@@ -250,7 +250,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
             }
             if let footer = activeFooter() {
                 cameraFooterAnchor = footer.clearanceAnchor
-                if !traitCollection.ukIsAccessibilitySize {
+                if !usesInlineStepFooter {
                     if footer.view.superview !== forwardHost {
                         forwardHost.addSubview(footer.view)
                         footer.view.ukPin(to: forwardHost)
@@ -293,6 +293,10 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         if columns != nil { left = [] }
         setLeft(left, on: page.navigationItem)
         columns?.pageStateChanged()
+    }
+
+    private var usesInlineStepFooter: Bool {
+        traitCollection.ukIsAccessibilitySize || page?.traitCollection.ukIsAccessibilitySize == true
     }
 
     private func activeFooter() -> (view: UIView, clearanceAnchor: UIView)? {
@@ -509,7 +513,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                     return row
                 })]))
             }
-            if traitCollection.ukIsAccessibilitySize, let footer = activeFooter() {
+            if usesInlineStepFooter, let footer = activeFooter() {
                 sections.append(.init(id: "step-footer", rows: [.init(id: "step-footer", .clear { footer.view })]))
             }
         }
