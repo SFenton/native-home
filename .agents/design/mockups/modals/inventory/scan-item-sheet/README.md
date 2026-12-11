@@ -1,7 +1,7 @@
 # Add Item scanner (modal)
 > **What:** the three-step Add Item sheet: barcode (or typed name), expiration date, review, adding and Close; one full-height production-rendered form sheet. **Read when:** you change the server-driven scan form, model or camera controller.
 - Mockup: [scan-item-sheet.html](scan-item-sheet.html) · status shipped · reviewed 2026-12-07
-- Sources: `apple/Sources/HassUI/UIKitPort/ServerUI/{UKServerUIScanForm,UKServerUIFormView,UKServerUIRecordProviders}.swift`, `apple/Sources/HassUI/UIKitPort/Features/Inventory/UKScanItemSheet.swift`, `apple/Sources/HassUI/Features/Inventory/ScanCamera.swift`, `apple/Sources/HassCore/Inventory/ScanItemModel.swift`
+- Sources: `apple/Sources/HassUI/UIKitPort/ServerUI/{UKServerUIScanForm,UKServerUIFormView,UKServerUIRecordProviders}.swift`, `apple/Sources/HassUI/UIKitPort/Features/Inventory/UKScanItemSheet.swift`, `apple/Sources/HassUI/Features/Camera/FormCamera.swift`, `apple/Sources/HassCore/Inventory/ScanItemModel.swift`
 - Spec: `.agents/pages/inventory/spec.md`, `ios.md` · patterns: modal-sheet, floating-actions, info-box
 - States: default, processing, barcode found/not found/failed, camera unavailable/denied/starting, simulated, expiry camera/manual/read/not found/failed, review in web order, add error, adding with cancel-while-busy, added with Close, AX5
 - Geometry: one preview; 4:5 in portrait and 16:9 in landscape when space permits, capped at 400 pt from the sheet scroller's
