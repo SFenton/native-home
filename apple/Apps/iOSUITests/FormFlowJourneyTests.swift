@@ -171,15 +171,15 @@ final class FormFlowJourneyTests: JourneyTestCase {
 
     func testFooterAndFieldsRemainReachableAtAX5() {
         let app = openFlow(arguments: FentonHomeApp.ax5)
-        tap("scan.simulate", in: app)
-        let name = element("formflow.barcode.name", in: app)
-        XCTAssertTrue(name.appears(timeout: 5))
-        name.tap()
-        name.typeText("Oat Milk")
+        let camera = element("formflow.barcode.barcode", in: app)
         let primary = element("formflow.primary", in: app)
+        XCTAssertFalse(camera.frame.isEmpty)
         XCTAssertTrue(primary.waitForExistence(timeout: 5))
         XCTAssertTrue(primary.isHittable || scrollTo(primary, in: app, scroller: { app.collectionViews.firstMatch }))
         XCTAssertLessThanOrEqual(primary.frame.maxX, app.windows.firstMatch.frame.maxX + 1)
+        XCTAssertLessThanOrEqual(camera.frame.maxX, app.windows.firstMatch.frame.maxX + 1)
+        tap("formflow.primary", in: app)
+        XCTAssertTrue(element("formflow.expiry.photo", in: app).appears(timeout: 5))
     }
 
     func testFormFlowAccessibilityAudit() throws {
