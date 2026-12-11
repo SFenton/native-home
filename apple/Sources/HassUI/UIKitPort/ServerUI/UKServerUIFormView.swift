@@ -63,7 +63,13 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         return (title, message)
     }
 
-    init() { super.init(frame: .zero) }
+    init() {
+        super.init(frame: .zero)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (form: UKServerUIFormView, _) in
+            form.render()
+            form.page?.refreshChrome()
+        }
+    }
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
