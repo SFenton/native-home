@@ -23,10 +23,32 @@ final class FormFlowJourneyTests: JourneyTestCase {
         return started
     }
 
+    private func bringIntoTree(_ id: String, in app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+        let item = element(id, in: app)
+        if item.exists { return true }
+        let list = app.collectionViews.firstMatch
+        let window = app.windows.firstMatch
+        guard !list.frame.isEmpty, !window.frame.isEmpty else { return false }
+        let x = (list.frame.midX - window.frame.minX) / window.frame.width
+        let bottom = (list.frame.maxY - window.frame.minY) / window.frame.height - 0.08
+        let top = (list.frame.minY - window.frame.minY) / window.frame.height + 0.08
+        let deadline = Date().addingTimeInterval(timeout)
+        var round = 0
+        while Date() < deadline {
+            let down = round % 2 == 0
+            let start = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: down ? bottom : top))
+            let finish = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: down ? top : bottom))
+            start.press(forDuration: 0.05, thenDragTo: finish)
+            if item.waitForExistence(timeout: 0.5) { return true }
+            round += 1
+        }
+        return item.exists
+    }
+
     private func tap(_ id: String, in app: XCUIApplication, timeout: TimeInterval = 10) {
         let control = element(id, in: app)
-        if !control.waitForExistence(timeout: 1), app.collectionViews.firstMatch.exists {
-            for _ in 0..<6 where !control.exists { app.collectionViews.firstMatch.swipeUp() }
+        if !control.waitForExistence(timeout: 1) {
+            _ = bringIntoTree(id, in: app, timeout: min(timeout, 5))
         }
         XCTAssertTrue(control.waitForExistence(timeout: timeout), "Missing \(id): \(app.debugDescription)")
         if control.wait(for: \.isHittable, toEqual: true, timeout: min(timeout, 3)) { control.tap(); return }
