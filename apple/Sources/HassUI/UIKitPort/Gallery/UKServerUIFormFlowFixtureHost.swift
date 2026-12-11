@@ -21,6 +21,7 @@ final class ServerUIFormFlowFixtureHost: ServerUIFormFlowHost {
 
     private let responses: [String: [JSONValue]]
     private let clockValue: Date
+    private let clockStartedAt = Date()
     private let clockZone: TimeZone
     private let variant: Variant
     private let hang: String?
@@ -39,6 +40,8 @@ final class ServerUIFormFlowFixtureHost: ServerUIFormFlowHost {
     }
 
     func call(_ request: ServerUIFormFlowCallRequest) async throws -> JSONValue {
+        let call = calls[request.id, default: 0]
+        calls[request.id] = call + 1
         if hang == request.id {
             if timeoutMilliseconds > 0, variant == .timeout {
                 try await Task.sleep(for: .milliseconds(timeoutMilliseconds))
@@ -46,12 +49,10 @@ final class ServerUIFormFlowFixtureHost: ServerUIFormFlowHost {
             }
             try await Task.sleep(for: .seconds(86_400))
         }
-        if variant == .timeout, request.id == "resolve", calls[request.id, default: 0] == 0 {
+        if variant == .timeout, request.id == "resolve", call == 0 {
             try await Task.sleep(for: .milliseconds(timeoutMilliseconds))
             throw ServerUIFormFlowHostError.timeout
         }
-        let call = calls[request.id, default: 0]
-        calls[request.id] = call + 1
         let values = responses[request.id] ?? [.null]
         let delay = delay(for: request.id, call: call)
         if delay > 0 { try await Task.sleep(for: .milliseconds(delay)) }
@@ -59,7 +60,7 @@ final class ServerUIFormFlowFixtureHost: ServerUIFormFlowHost {
         return switched(value, for: request.id)
     }
 
-    func now() -> Date { clockValue }
+    func now() -> Date { clockValue.addingTimeInterval(Date().timeIntervalSince(clockStartedAt)) }
     var timeZone: TimeZone { clockZone }
     func uuid() -> String { UUID().uuidString.lowercased() }
     func refresh(_ target: ServerUIFormFlow.Refresh) async throws {}

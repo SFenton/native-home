@@ -194,6 +194,25 @@ struct FormCameraControllerTests {
         #expect(BarcodeSymbology.grocery.contains(.upcA))
     }
 
+    @Test func upcOnlyDeliveryDropsTheEANLeadingZeroWithoutChangingEAN13() async {
+        var upcCodes: [String] = []
+        let upc = FormCameraController(
+            source: .simulated,
+            simulatedBarcode: "0123456789012"
+        )
+        upc.onBarcode = { upcCodes.append($0) }
+        await upc.start(.barcode(symbologies: [.upcA], cooldown: .milliseconds(800)))
+        #expect(upc.simulate() == "123456789012")
+        #expect(upcCodes == ["123456789012"])
+
+        let ean = FormCameraController(
+            source: .simulated,
+            simulatedBarcode: "0123456789012"
+        )
+        await ean.start(.barcode(symbologies: [.upcA, .ean13], cooldown: .milliseconds(800)))
+        #expect(ean.simulate() == "0123456789012")
+    }
+
     @Test func barcodeModeUsesCustomSymbologiesAndCooldown() async throws {
         let mode = FormCameraController.Mode.barcode(
             symbologies: [.ean8, .code128],

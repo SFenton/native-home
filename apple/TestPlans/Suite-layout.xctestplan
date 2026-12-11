@@ -20,7 +20,6 @@
       },
       "parallelizable": false,
       "selectedTests": [
-        "FormFlowJourneyTests",
         "LayoutJourneyTests",
         "ModalSizingJourneyTests",
         "RoomChromeLiveJourneyTests",

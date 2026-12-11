@@ -24,7 +24,9 @@ enum UKFormFlowGallery {
                   let userID = DemoHouse.config.chores.people.first?.haUserId else {
                 return UKGalleryNoteViewController(title: "Form flow: fixture unavailable")
             }
-            let publication = try ServerUICompositionPublication.decode(publicationData())
+            let publication = try ServerUICompositionPublication.decode(
+                publicationData(confirmLabel: environment["FENTON_FORMFLOW_CONFIRM_LABEL"])
+            )
             let store = EntityStore()
             let fixtures = try UKServerUIPreviewFixtures(
                 configuration: .init(viewerUserID: userID, administrator: true), store: store
@@ -48,15 +50,16 @@ enum UKFormFlowGallery {
     }
 
     /// Builds a minimal launch-and-modal publication around the Studio flow from the pending corpus document.
-    static func publicationData() throws -> Data {
+    /// - Parameter confirmLabel: An optional hosted-test override for the authored busy-exit action.
+    static func publicationData(confirmLabel: String? = nil) throws -> Data {
         guard let corpus = try JSONSerialization.jsonObject(with: UKServerUIFormFlowFixtures.publication) as? [String: Any],
               let corpusDocument = corpus["document"] as? [String: Any],
               let pages = corpusDocument["pages"] as? [[String: Any]],
-              let authoredFlow = pages.lazy.compactMap { page -> Any? in
+              var authoredFlow = pages.lazy.compactMap { page -> [String: Any]? in
                   guard let components = page["components"] as? [[String: Any]],
                         let component = components.first(where: { $0["id"] as? String == "form-flow-fixture" }),
                         let props = component["props"] as? [String: Any] else { return nil }
-                  return props["flow"]
+                  return props["flow"] as? [String: Any]
               }.first,
               var root = try JSONSerialization.jsonObject(with: Data(base.utf8)) as? [String: Any],
               var document = root["document"] as? [String: Any],
@@ -66,6 +69,15 @@ enum UKFormFlowGallery {
               !components.isEmpty,
               var props = components[0]["props"] as? [String: Any] else {
             throw CocoaError(.coderValueNotFound)
+        }
+        if let confirmLabel {
+            guard var exit = authoredFlow["exit"] as? [String: Any],
+                  var confirmation = exit["confirm"] as? [String: Any] else {
+                throw CocoaError(.coderValueNotFound)
+            }
+            confirmation["confirmLabel"] = confirmLabel
+            exit["confirm"] = confirmation
+            authoredFlow["exit"] = exit
         }
         props["flow"] = authoredFlow
         components[0]["props"] = props

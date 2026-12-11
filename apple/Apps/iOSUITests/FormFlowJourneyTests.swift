@@ -139,11 +139,10 @@ final class FormFlowJourneyTests: JourneyTestCase {
         let status = element("formflow.status", in: app)
         XCTAssertTrue(status.appears(timeout: 5))
         XCTAssertTrue(status.label.contains("Unable to resolve barcode"), status.label)
-        XCTAssertTrue(element("formflow.barcode.scanAgain", in: app).waitForExistence(timeout: 5))
-        app.terminate()
-        let retry = openFlow()
-        resolveBarcode(retry)
-        XCTAssertTrue(element("formflow.barcode.name", in: retry).exists)
+        tap("formflow.barcode.scanAgain", in: app)
+        Thread.sleep(forTimeInterval: 0.85)
+        tap("scan.simulate", in: app)
+        XCTAssertTrue(element("formflow.barcode.name", in: app).appears(timeout: 10))
     }
 
     func testReviewFieldOrderMatchesThePublication() throws {
