@@ -171,7 +171,7 @@ final class UKServerUIScanForm: ServerUISteppedFormSession, UKServerUIFormSessio
             control.onChange = { [weak self] in if self?.isBusy == false { self?.model.setQuantityText($0) } }
             control.onStep = { [weak self] in if self?.isBusy == false { self?.model.setQuantityText(String(Int($0))) } }
             control.onSubmit = { [weak self] in _ = self?.model.validateQuantity() }
-            return UKServerUIFormControl(view: control) { [weak self] _, enabled in
+            return UKServerUIFormControl(view: control, updatesOnEveryRender: true) { [weak self] _, enabled in
                 control.show(text: self?.model.quantityText ?? "")
                 control.isUserInteractionEnabled = enabled
             }

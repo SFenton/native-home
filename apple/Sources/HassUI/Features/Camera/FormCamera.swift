@@ -28,10 +28,19 @@ enum BarcodeSymbology: CaseIterable, Equatable, Sendable {
         }
     }
 
-    /// Removes the EAN-13 prefix zero only when the authored request is UPC-A rather than EAN-13.
-    static func normalize(_ code: String, for symbologies: [BarcodeSymbology]) -> String {
+    /// Deduplicates symbologies onto AVFoundation's metadata vocabulary while preserving order (`.upcA` shares `.ean13`).
+    static func captureSymbologies(for symbologies: [BarcodeSymbology]) -> [BarcodeSymbology] {
+        symbologies.reduce(into: []) { result, symbology in
+            let canonical: BarcodeSymbology = symbology == .upcA ? .ean13 : symbology
+            if !result.contains(canonical) { result.append(canonical) }
+        }
+    }
+
+    /// Removes the EAN-13 prefix zero for UPC-A-only scans and rejects non-UPC-A 13-digit numeric EAN-13 codes.
+    static func normalize(_ code: String, for symbologies: [BarcodeSymbology]) -> String? {
         guard symbologies.contains(.upcA), !symbologies.contains(.ean13), code.count == 13,
-              code.first == "0" else { return code }
+              code.allSatisfy(\.isNumber) else { return code }
+        guard code.first == "0" else { return nil }
         return String(code.dropFirst())
     }
 }
@@ -228,9 +237,9 @@ final class FormCameraController {
     /// Simulates one barcode scan when the requested mode is barcode capture.
     @discardableResult
     func simulate() -> String? {
-        guard case let .barcode(symbologies, _) = mode else { return nil }
-        let barcode = BarcodeSymbology.normalize(simulatedBarcode, for: symbologies)
-        guard barcodeThrottle.accept(barcode, at: .now) else { return nil }
+        guard case let .barcode(symbologies, _) = mode,
+              let barcode = BarcodeSymbology.normalize(simulatedBarcode, for: symbologies),
+              barcodeThrottle.accept(barcode, at: .now) else { return nil }
         onBarcode?(barcode)
         return barcode
     }
@@ -347,8 +356,8 @@ final class FormCameraController {
     }
 
     private func deliverBarcode(_ code: String) {
-        guard case let .barcode(symbologies, _) = mode else { return }
-        let barcode = BarcodeSymbology.normalize(code, for: symbologies)
+        guard case let .barcode(symbologies, _) = mode,
+              let barcode = BarcodeSymbology.normalize(code, for: symbologies) else { return }
         if source == .simulated,
            !barcodeThrottle.accept(barcode, at: .now) { return }
         onBarcode?(barcode)
@@ -505,11 +514,9 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
                     }
                     let types: [AVMetadataObject.ObjectType]
                     if barcodes {
-                        let available = symbologies.map(\.objectType)
+                        types = BarcodeSymbology.captureSymbologies(for: symbologies)
+                            .map(\.objectType)
                             .filter(self.metadata.availableMetadataObjectTypes.contains)
-                        types = available.reduce(into: []) { result, type in
-                            if !result.contains(type) { result.append(type) }
-                        }
                     } else {
                         types = []
                     }

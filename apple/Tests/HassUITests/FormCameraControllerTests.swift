@@ -211,6 +211,11 @@ struct FormCameraControllerTests {
         )
         await ean.start(.barcode(symbologies: [.upcA, .ean13], cooldown: .milliseconds(800)))
         #expect(ean.simulate() == "0123456789012")
+
+        #expect(BarcodeSymbology.captureSymbologies(for: [.ean13, .upcA, .qr, .ean13]) == [.ean13, .qr])
+        #expect(BarcodeSymbology.captureSymbologies(for: [.upcA, .ean13]) == [.ean13])
+        #expect(BarcodeSymbology.normalize("4006381333931", for: [.upcA]) == nil)
+        #expect(BarcodeSymbology.normalize("4006381333931", for: [.upcA, .ean13]) == "4006381333931")
     }
 
     @Test func barcodeModeUsesCustomSymbologiesAndCooldown() async throws {

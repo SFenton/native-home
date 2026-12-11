@@ -140,7 +140,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
                           secondaryTitle: "Skip", secondaryEnabled: true)
             let row = UKServerUIBarcodeScannerRow(
                 configuration: .init(symbologies: [.ean13], cooldownMilliseconds: 800, armedWhen: nil, onValue: []),
-                identifier: "camera.geometry",
+                identifier: "formflow.test.camera",
                 camera: FormCameraController(source: .simulated),
                 armed: { true }, onScan: { _ in }
             )
@@ -155,16 +155,25 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
             ])
             let window = HostedPage.show(host, size: CGSize(width: width, height: 852))
             scroller.frame = host.view.bounds
-            row.frame = CGRect(x: 16, y: 32, width: min(600, width - 32), height: 500)
+            row.frame = CGRect(x: 16, y: 32, width: min(600, width - 32), height: scroller.bounds.height)
             host.view.layoutIfNeeded()
             row.update(enabled: true)
             XCTAssertTrue(row.applyGeometry(in: scroller, before: footer))
             host.view.layoutIfNeeded()
-            let finder = try XCTUnwrap(FeatureHost.view("camera.geometry", in: host.view) as? UKScanViewfinder)
-            let finderFrame = finder.convert(finder.bounds, to: host.view)
+            let finder = try XCTUnwrap(FeatureHost.view("formflow.test.camera", in: host.view) as? UKScanViewfinder)
             let footerFrame = footer.convert(footer.bounds, to: host.view)
+            let scrollerFrame = scroller.convert(scroller.bounds, to: host.view)
+            let visibleFooterInput = try XCTUnwrap(finder.geometryInput(in: scroller, before: footer))
+            XCTAssertEqual(visibleFooterInput.clearBottom, footerFrame.minY - scrollerFrame.minY, accuracy: 0.5,
+                           "visible footer sets clearBottom to the footer top at width \(width)")
+            let finderFrame = finder.convert(finder.bounds, to: host.view)
             XCTAssertLessThanOrEqual(finderFrame.maxY, footerFrame.minY + 0.5,
                                      "the real camera clears the AX5 footer at width \(width)")
+
+            footer.isHidden = true
+            _ = finder.applyGeometry(in: scroller, before: footer)
+            host.view.layoutIfNeeded()
+            let hiddenFooterHeight = finder.bounds.height
 
             let nilFooterInput = try XCTUnwrap(finder.geometryInput(in: scroller, before: nil))
             XCTAssertEqual(nilFooterInput.clearBottom,
@@ -172,11 +181,8 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
                            accuracy: 0.5)
             _ = finder.applyGeometry(in: scroller, before: nil)
             host.view.layoutIfNeeded()
-            let height = finder.bounds.height
-            _ = finder.applyGeometry(in: scroller, before: nil)
-            host.view.layoutIfNeeded()
-            XCTAssertEqual(finder.bounds.height, height, accuracy: 0.5,
-                           "camera height is stable with no footer at width \(width)")
+            XCTAssertEqual(finder.bounds.height, hiddenFooterHeight, accuracy: 0.5,
+                           "nil footer matches hidden-footer camera height at width \(width)")
             window.isHidden = true
         }
     }
