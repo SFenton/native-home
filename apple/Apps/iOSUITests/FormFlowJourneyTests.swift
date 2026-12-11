@@ -1,0 +1,196 @@
+import XCTest
+
+/// Authored Add Item flow: the corpus behavior rendered through FENTON_GALLERY=form-flow on iPhone, Duo and iPad.
+@MainActor
+final class FormFlowJourneyTests: JourneyTestCase {
+    override class var rotatingFamilies: [FentonHomeApp.Family] { [.iPad] }
+
+    private func openFlow(variant: String? = nil, hang: String? = nil, timeoutMS: Int? = nil,
+                          arguments: [String] = [], owner: String = #function) -> XCUIApplication {
+        let app = FentonHomeApp.makeApp()
+        app.launchEnvironment["FENTON_FORM_FLOW_TEST"] = owner
+        app.launchEnvironment["FENTON_GALLERY"] = "form-flow"
+        app.launchEnvironment["FENTON_SCAN_CAMERA"] = "simulated"
+        app.launchEnvironment["FENTON_FORM_CAMERA"] = "simulated"
+        if let variant { app.launchEnvironment["FENTON_FORMFLOW_VARIANT"] = variant }
+        if let hang { app.launchEnvironment["FENTON_GALLERY_HANG"] = hang }
+        if let timeoutMS { app.launchEnvironment["FENTON_FORMFLOW_TIMEOUT_MS"] = String(timeoutMS) }
+        app.launchArguments += arguments
+        let started = startApp(app)
+        XCTAssertTrue(element("formflow.barcode.barcode", in: started).appears(timeout: 20),
+                      "The form-flow gallery did not open: \(started.debugDescription)")
+        settleScreen(timeout: 5)
+        return started
+    }
+
+    private func tap(_ id: String, in app: XCUIApplication, timeout: TimeInterval = 10) {
+        let control = element(id, in: app)
+        if !control.waitForExistence(timeout: 1), app.collectionViews.firstMatch.exists {
+            for _ in 0..<6 where !control.exists { app.collectionViews.firstMatch.swipeUp() }
+        }
+        XCTAssertTrue(control.waitForExistence(timeout: timeout), "Missing \(id): \(app.debugDescription)")
+        if control.wait(for: \.isHittable, toEqual: true, timeout: min(timeout, 3)) { control.tap(); return }
+        let window = app.windows.firstMatch.frame
+        if control.isEnabled, !control.frame.isEmpty,
+           window.contains(CGPoint(x: control.frame.midX, y: control.frame.midY)) {
+            control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            return
+        }
+        scrollTo(control, in: app, scroller: { app.collectionViews.firstMatch }, deadline: timeout)
+        XCTAssertTrue(control.wait(for: \.isEnabled, toEqual: true, timeout: timeout))
+        control.tap()
+    }
+
+    private func resolveBarcode(_ app: XCUIApplication) {
+        tap("scan.simulate", in: app)
+        XCTAssertTrue(element("formflow.status", in: app).appears(timeout: 10))
+        XCTAssertTrue(element("formflow.barcode.name", in: app).appears(timeout: 10))
+    }
+
+    private func openReview(_ app: XCUIApplication) {
+        resolveBarcode(app)
+        settleScreen(timeout: 3)
+        tap("formflow.primary", in: app)
+        XCTAssertTrue(element("formflow.expiry.photo", in: app).appears(timeout: 10))
+        tap("formflow.expiry.photo.shutter", in: app)
+        settleScreen(timeout: 3)
+        XCTAssertTrue(element("formflow.status", in: app).disappears(timeout: 0.5)
+                      || element("formflow.primary", in: app).wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        tap("formflow.primary", in: app)
+        XCTAssertTrue(element("formflow.review.name", in: app).appears(timeout: 10), app.debugDescription)
+    }
+
+    func testHappyPathAddsAndShowsDone() {
+        let app = openFlow()
+        openReview(app)
+        tap("formflow.primary", in: app)
+        let done = element("formflow.done.state", in: app)
+        XCTAssertTrue(done.appears(timeout: 10), app.debugDescription)
+        XCTAssertTrue(done.label.contains("Item Added"), done.label)
+        let action = element("formflow.done", in: app)
+        XCTAssertEqual(action.label, "Done")
+        action.tap()
+        XCTAssertTrue(element("formflow.open", in: app).appears(timeout: 5))
+    }
+
+    func testManualNameAndDatePresetPath() {
+        let app = openFlow()
+        tap("formflow.barcode.manualName", in: app)
+        let name = app.textFields["formflow.barcode.name"]
+        XCTAssertTrue(name.appears(timeout: 5))
+        name.tap()
+        name.typeText("Oat Milk")
+        tap("formflow.primary", in: app)
+        tap("formflow.expiry.manualDate", in: app)
+        tap("formflow.expiry.expiryQuick.1", in: app)
+        tap("formflow.primary", in: app)
+        XCTAssertTrue(element("formflow.review.name", in: app).appears(timeout: 5))
+    }
+
+    func testCancelDuringHungLookupClosesWithoutStopWaitingPrompt() {
+        let app = openFlow(hang: "resolve")
+        tap("scan.simulate", in: app)
+        XCTAssertTrue(element("formflow.busy", in: app).appears(timeout: 5))
+        let cancel = app.buttons["sheet.cancel"]
+        XCTAssertTrue(cancel.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(element("formflow.open", in: app).appears(timeout: 5))
+        XCTAssertFalse(app.alerts["Stop Waiting?"].exists)
+    }
+
+    func testCancelDuringHungAddConfirmsStopWaiting() {
+        let app = openFlow(hang: "add")
+        openReview(app)
+        tap("formflow.primary", in: app)
+        XCTAssertTrue(element("formflow.busy", in: app).appears(timeout: 5))
+        tap("formflow.back", in: app)
+        let alert = app.alerts["Stop Waiting?"]
+        XCTAssertTrue(alert.appears(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.allElementsBoundByIndex.contains { $0.label == "The item may still be added." })
+        alert.buttons["Stop"].tap()
+        XCTAssertTrue(element("formflow.open", in: app).appears(timeout: 5))
+    }
+
+    func testTimeoutShowsStatusAndRescanRetry() {
+        let app = openFlow(variant: "timeout", timeoutMS: 80)
+        tap("scan.simulate", in: app)
+        let status = element("formflow.status", in: app)
+        XCTAssertTrue(status.appears(timeout: 5))
+        XCTAssertTrue(status.label.contains("Unable to resolve barcode"), status.label)
+        XCTAssertTrue(element("formflow.barcode.scanAgain", in: app).waitForExistence(timeout: 5))
+        app.terminate()
+        let retry = openFlow()
+        resolveBarcode(retry)
+        XCTAssertTrue(element("formflow.barcode.name", in: retry).exists)
+    }
+
+    func testReviewFieldOrderMatchesThePublication() throws {
+        let app = openFlow()
+        openReview(app)
+        let ids = ["formflow.review.name", "formflow.review.quantity", "formflow.review.location",
+                   "formflow.review.hasExpiry", "formflow.review.prepared"]
+        let window = app.windows.firstMatch.frame
+        func onScreen(_ id: String) -> CGRect? {
+            let item = element(id, in: app)
+            let frame = item.frame
+            return item.exists && !frame.isEmpty && window.contains(CGPoint(x: frame.midX, y: frame.midY)) ? frame : nil
+        }
+        for (above, below) in zip(ids, ids.dropFirst()) {
+            XCTAssertTrue(scrollTo(element(below, in: app), in: app, scroller: { app.collectionViews.firstMatch }, deadline: 10))
+            if onScreen(above) == nil {
+                XCTAssertTrue(scrollTo(element(above, in: app), in: app, scroller: { app.collectionViews.firstMatch }, deadline: 10))
+            }
+            let upper = try XCTUnwrap(onScreen(above))
+            let lower = try XCTUnwrap(onScreen(below))
+            XCTAssertLessThan(upper.minY, lower.minY, "\(above) precedes \(below)")
+        }
+    }
+
+    func testRescanCooldownIgnoresAnImmediateRepeat() {
+        let app = openFlow()
+        resolveBarcode(app)
+        tap("formflow.barcode.scanAgain", in: app)
+        tap("scan.simulate", in: app)
+        XCTAssertFalse(element("formflow.busy", in: app).waitForExistence(timeout: 0.9),
+                       "the same barcode is suppressed during the authored cooldown")
+    }
+
+    func testCameraKeepsLandscapeGeometry() throws {
+        try XCTSkipIf(FentonHomeApp.family == .iPhone, "iPhone is portrait-locked")
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCUIDevice.shared.orientation = .portrait
+        let app = openFlow()
+        let camera = element("formflow.barcode.barcode", in: app)
+        XCTAssertTrue(camera.appears(timeout: 5))
+        XCUIDevice.shared.orientation = .landscapeLeft
+        camera.settled(maxWait: 10)
+        let window = app.windows.firstMatch.frame
+        XCTAssertLessThanOrEqual(camera.frame.maxY, window.maxY + 1)
+        XCTAssertTrue(element("formflow.primary", in: app).isHittable)
+    }
+
+    func testFooterAndFieldsRemainReachableAtAX5() {
+        let app = openFlow(arguments: FentonHomeApp.ax5)
+        tap("scan.simulate", in: app)
+        let name = element("formflow.barcode.name", in: app)
+        XCTAssertTrue(name.appears(timeout: 5))
+        name.tap()
+        name.typeText("Oat Milk")
+        let primary = element("formflow.primary", in: app)
+        XCTAssertTrue(primary.waitForExistence(timeout: 5))
+        XCTAssertTrue(primary.isHittable || scrollTo(primary, in: app, scroller: { app.collectionViews.firstMatch }))
+        XCTAssertLessThanOrEqual(primary.frame.maxX, app.windows.firstMatch.frame.maxX + 1)
+    }
+
+    func testFormFlowAccessibilityAudit() throws {
+        func audit(arguments: [String]) throws {
+            let app = openFlow(arguments: arguments)
+            XCTAssertTrue(element("formflow.barcode.manualName", in: app).appears(timeout: 5))
+            let large: (() throws -> XCUIApplication)? = arguments.isEmpty
+                ? { self.openFlow(arguments: FentonHomeApp.ax5) } : nil
+            try FentonHomeApp.audit(app, ax5Page: large, presenter: app.buttons["formflow.open"])
+        }
+        try audit(arguments: [])
+        try audit(arguments: FentonHomeApp.ax5)
+    }
+}

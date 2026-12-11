@@ -22,7 +22,8 @@
   "ModalSizingJourneyTests",
   "TileLayoutJourneyTests",
   "RoomTabLiveJourneyTests",
-  "RoomChromeLiveJourneyTests"
+  "RoomChromeLiveJourneyTests",
+  "FormFlowJourneyTests"
  ],
  "ignore": [
   ".agents/",
@@ -992,17 +993,21 @@
     "FormCamera",
     "ScanCamera",
     "Inventory",
-    "ScanItem"
+    "ScanItem",
+    "ServerUIFormFlow"
    ],
    "journeys": [
-    "ScanItemJourneyTests"
+    "ScanItemJourneyTests",
+    "FormFlowJourneyTests"
    ],
    "layout_journeys": [
-    "ScanItemJourneyTests"
+    "ScanItemJourneyTests",
+    "FormFlowJourneyTests"
    ],
    "hosted": [
     "UKHostedSharedScanTests",
-    "ScanCameraHostedTests"
+    "ScanCameraHostedTests",
+    "UKServerUIFormFlowHostedTests"
    ]
   },
   {
@@ -1014,14 +1019,17 @@
     "ScanItem"
    ],
    "journeys": [
-    "ScanItemJourneyTests"
+    "ScanItemJourneyTests",
+    "FormFlowJourneyTests"
    ],
    "layout_journeys": [
-    "ScanItemJourneyTests"
+    "ScanItemJourneyTests",
+    "FormFlowJourneyTests"
    ],
    "hosted": [
     "UKHostedSharedScanTests",
-    "ScanCameraHostedTests"
+    "ScanCameraHostedTests",
+    "UKServerUIFormFlowHostedTests"
    ]
   },
   {
@@ -2605,7 +2613,8 @@
     "ServerUIRoomsRendererTests",
     "UKHostedShellTests",
     "UKHostedRootTests",
-    "ServerUILogicCountersHostedTests"
+    "ServerUILogicCountersHostedTests",
+    "UKServerUIFormFlowHostedTests"
    ]
   },
   {
@@ -3006,17 +3015,21 @@
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView",
    "swift": [
     "Inventory",
-    "ScanItem"
+    "ScanItem",
+    "ServerUIFormFlow"
    ],
    "journeys": [
-    "ScanItemJourneyTests"
+    "ScanItemJourneyTests",
+    "FormFlowJourneyTests"
    ],
    "layout_journeys": [
-    "ScanItemJourneyTests"
+    "ScanItemJourneyTests",
+    "FormFlowJourneyTests"
    ],
    "hosted": [
     "UKHostedSharedScanTests",
-    "ServerUIShellRendererTests"
+    "ServerUIShellRendererTests",
+    "UKServerUIFormFlowHostedTests"
    ]
   },
   {
@@ -3044,6 +3057,66 @@
     "EverShelfClientTests"
    ],
    "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlow",
+   "swift": [
+    "ServerUIFormFlow",
+    "FormCamera"
+   ],
+   "journeys": [
+    "FormFlowJourneyTests"
+   ],
+   "layout_journeys": [
+    "FormFlowJourneyTests"
+   ],
+   "hosted": [
+    "UKServerUIFormFlowHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow",
+   "swift": [
+    "ServerUIFormFlow",
+    "FormCamera"
+   ],
+   "journeys": [
+    "FormFlowJourneyTests"
+   ],
+   "layout_journeys": [
+    "FormFlowJourneyTests"
+   ],
+   "hosted": [
+    "UKServerUIFormFlowHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow",
+   "swift": [
+    "ServerUIFormFlow",
+    "FormCamera"
+   ],
+   "journeys": [
+    "FormFlowJourneyTests"
+   ],
+   "layout_journeys": [
+    "FormFlowJourneyTests"
+   ],
+   "hosted": [
+    "UKServerUIFormFlowHostedTests"
+   ]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKFormFlowGallery",
+   "swift": [
+    "ServerUIFormFlow"
+   ],
+   "journeys": [
+    "FormFlowJourneyTests"
+   ],
+   "hosted": [
+    "UKServerUIFormFlowHostedTests"
+   ]
   }
  ],
  "changedEnvironment": {

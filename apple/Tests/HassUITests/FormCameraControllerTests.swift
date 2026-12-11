@@ -186,6 +186,14 @@ private final class BoxEvents {
 
 @MainActor
 struct FormCameraControllerTests {
+    @Test func formFlowSymbologiesMapEveryAuthoredValue() {
+        let authored: [ServerUIFormFlow.Symbology] = [.ean13, .ean8, .upcE, .upcA, .code128, .code39, .qr, .dataMatrix]
+        #expect(authored.map(BarcodeSymbology.init) == [
+            .ean13, .ean8, .upce, .upcA, .code128, .code39, .qr, .dataMatrix
+        ])
+        #expect(BarcodeSymbology.grocery.contains(.upcA))
+    }
+
     @Test func barcodeModeUsesCustomSymbologiesAndCooldown() async throws {
         let mode = FormCameraController.Mode.barcode(
             symbologies: [.ean8, .code128],
