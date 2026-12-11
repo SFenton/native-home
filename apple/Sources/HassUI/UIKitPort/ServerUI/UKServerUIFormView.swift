@@ -296,7 +296,8 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     }
 
     private var usesInlineStepFooter: Bool {
-        traitCollection.ukIsAccessibilitySize || page?.traitCollection.ukIsAccessibilitySize == true
+        (traitCollection.ukIsAccessibilitySize || page?.traitCollection.ukIsAccessibilitySize == true)
+            && (session as? any UKServerUIFormSessionViews)?.pinsFooterAtAccessibilitySizes != true
     }
 
     private func activeFooter() -> (view: UIView, clearanceAnchor: UIView)? {

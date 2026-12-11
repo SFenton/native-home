@@ -113,6 +113,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
     } }
     var backIdentifier: String { "formflow.back" }
     var confirmationIdentifier: String? { "formflow.primary" }
+    var pinsFooterAtAccessibilitySizes: Bool { true }
 
     func canRender(_ field: ServerUIFormValue) -> Bool { presentedField(id: field.key) != nil }
     func isValidDescriptor(_ field: ServerUIFormValue) -> Bool { canRender(field) }

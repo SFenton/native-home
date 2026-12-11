@@ -20,6 +20,8 @@ protocol UKServerUIFormSessionViews: AnyObject {
     var backIdentifier: String { get }
     /// The identifier of the trailing toolbar submit action.
     var confirmationIdentifier: String? { get }
+    /// Whether the step footer remains pinned at accessibility text sizes instead of becoming a lazy collection row.
+    var pinsFooterAtAccessibilitySizes: Bool { get }
     /// Whether a field needs a session-owned control before the generic registry runs.
     func canRender(_ field: ServerUIFormValue) -> Bool
     /// Whether a session-owned value has a valid native descriptor.
@@ -43,6 +45,7 @@ extension UKServerUIFormSessionViews {
     var hostsCameraViewfinder: Bool { false }
     var backIdentifier: String { "sheet.back" }
     var confirmationIdentifier: String? { nil }
+    var pinsFooterAtAccessibilitySizes: Bool { false }
     func canRender(_ field: ServerUIFormValue) -> Bool { false }
     func isValidDescriptor(_ field: ServerUIFormValue) -> Bool { field.isValidDescriptor }
     func fieldIdentifier(_ field: ServerUIFormValue) -> String? { nil }
