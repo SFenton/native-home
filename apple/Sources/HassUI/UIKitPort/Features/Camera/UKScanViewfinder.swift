@@ -335,7 +335,7 @@ final class UKScanViewfinder: UIView {
 
     /// Applies the current camera geometry during the host's layout pass.
     @discardableResult
-    func applyGeometry(in scroller: UIScrollView, before footer: UIView) -> Bool {
+    func applyGeometry(in scroller: UIScrollView, before footer: UIView?) -> Bool {
         guard let input = geometryInput(in: scroller, before: footer) else { return false }
         installRevealTracking(in: scroller)
         #if DEBUG
@@ -394,15 +394,17 @@ final class UKScanViewfinder: UIView {
         return changed
     }
 
-    func geometryInput(in scroller: UIScrollView, before footer: UIView) -> ScanCameraGeometry.Input? {
+    func geometryInput(in scroller: UIScrollView, before footer: UIView?) -> ScanCameraGeometry.Input? {
         guard let window, row.bounds.width > 0, scroller.bounds.height > 0 else { return nil }
         let manualHeight = (row.superview as? UKScanCameraColumn)?.manualHeight ?? HassTokens.minTarget
         let rowTopAtRest = row.convert(.zero, to: scroller).y + scroller.adjustedContentInset.top
-        let footerVisible = footer.window === window && !footer.isHidden && footer.alpha > 0 && footer.bounds.height > 0
         let scrollerTopInWindow = scroller.convert(scroller.bounds.origin, to: nil).y
-        let clearBottom = footerVisible
-            ? footer.convert(.zero, to: nil).y - scrollerTopInWindow
-            : scroller.bounds.height - scroller.adjustedContentInset.bottom
+        let clearBottom: CGFloat
+        if let footer, footer.window === window, !footer.isHidden, footer.alpha > 0, footer.bounds.height > 0 {
+            clearBottom = footer.convert(.zero, to: nil).y - scrollerTopInWindow
+        } else {
+            clearBottom = scroller.bounds.height - scroller.adjustedContentInset.bottom
+        }
         let displayScale = max(1, traitCollection.displayScale)
         guard rowTopAtRest.isFinite, clearBottom.isFinite, clearBottom > 0,
               manualHeight.isFinite, displayScale.isFinite else { return nil }

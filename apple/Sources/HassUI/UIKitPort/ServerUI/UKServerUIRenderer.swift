@@ -1328,7 +1328,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let leaving = exitForms(action, from: page)
         if let question = leaving.compactMap(\.busyExitConfirmation).first {
             UKAlerts.alert(.init(title: question.title, message: question.message,
-                                 confirm: .init(title: "Stop", role: .destructive)), from: exitPresenter(for: page)) {
+                                 confirm: .init(title: question.confirmLabel, role: .destructive)), from: exitPresenter(for: page)) {
                 [weak self, weak page] in
                 guard let self, let page else { submission?(.rejected); return }
                 do {

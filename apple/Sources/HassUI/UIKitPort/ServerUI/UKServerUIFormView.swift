@@ -3,6 +3,18 @@ import HassCore
 import HassDesign
 import UIKit
 
+// MARK: - Form accessibility announcements
+
+/// A test sink for status announcements; production always forwards to VoiceOver.
+@MainActor
+enum UKFormAnnouncements {
+    static var sink: ((String) -> Void)?
+
+    static func announce(_ message: String) {
+        if let sink { sink(message) } else { UIAccessibility.post(notification: .announcement, argument: message) }
+    }
+}
+
 // MARK: - Generic native form host
 
 /// A canonical inset-grouped form, embedded without a second vertical scroll owner.
@@ -58,9 +70,10 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
               session?.confirmsDiscard != false else { return false }
         return busyExitConfirmation == nil
     }
-    var busyExitConfirmation: (title: String, message: String)? {
-        guard session?.isBusy == true, case let .confirm(title, message)? = session?.exitWhileBusy else { return nil }
-        return (title, message)
+    var busyExitConfirmation: (title: String, message: String, confirmLabel: String)? {
+        guard session?.isBusy == true,
+              case let .confirm(title, message, confirmLabel)? = session?.exitWhileBusy else { return nil }
+        return (title, message, confirmLabel)
     }
 
     init() {
@@ -157,16 +170,23 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         } else { render() }
     }
 
+    /// Exposes the in-place update count to hosted performance assertions.
+    func retainedControlUpdateCount(_ identifier: String) -> Int? {
+        controls[identifier]?.updateCount
+    }
+
     var hostsScanCamera: Bool {
-        controls.values.contains { $0.view is any UKFormCameraGeometryHost }
-            || (session as? any UKServerUIFormSessionViews)?.hostsCameraViewfinder == true
+        controls.values.contains {
+            $0.view is any UKFormCameraGeometryHost && $0.view.window != nil && !$0.view.isHidden && $0.view.alpha > 0
+        } || (session as? any UKServerUIFormSessionViews)?.hostsCameraViewfinder == true
     }
 
     /// Applies camera geometry synchronously from the page's layout pass.
     func applyScanCameraGeometry() {
         guard hostsScanCamera, let form, let scroller = page?.pageScroll else { return }
         let cameras = controls.values.compactMap { control -> (view: UIView, host: any UKFormCameraGeometryHost)? in
-            guard let host = control.view as? any UKFormCameraGeometryHost else { return nil }
+            guard control.view.window != nil, !control.view.isHidden, control.view.alpha > 0,
+                  let host = control.view as? any UKFormCameraGeometryHost else { return nil }
             return (control.view, host)
         }
         guard !cameras.isEmpty else { return }
@@ -227,7 +247,8 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                         hasChanges: false, isEnabled: true, presenter: page
                     ) { [weak self] in
                         guard let self else { return }
-                        if self.session?.isBusy == true {
+                        if self.session?.isBusy == true,
+                           (self.session as? any UKServerUIFormSessionViews)?.backWhileBusyExits == true {
                             self.page?.renderer?.activate(.dismiss(scope: .currentModal), from: page)
                         } else {
                             do { try (self.session as? any ServerUISteppedFormSession)?.retreat() }
@@ -383,7 +404,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                 sections.append(UKFormChromeSections.status(status))
                 if announcedStatus != status.message {
                     announcedStatus = status.message
-                    UIAccessibility.post(notification: .announcement, argument: status.message)
+                    UKFormAnnouncements.announce(status.message)
                 }
             } else {
                 announcedStatus = nil
@@ -655,26 +676,32 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
 @MainActor
 final class UKServerUIFormControl {
     let view: UIView
-    let update: (ServerUIFormValue, Bool) -> Void
+    private let applyUpdate: (ServerUIFormValue, Bool) -> Void
     let measuresInnerView: Bool
     private(set) var textField: UITextField?
+    private let updatesOnEveryRender: Bool
+    private var renderedField: ServerUIFormValue?
+    private var renderedEnabled: Bool?
+    private(set) var updateCount = 0
 
-    init(view: UIView, measuresInnerView: Bool = false,
+    init(view: UIView, measuresInnerView: Bool = false, updatesOnEveryRender: Bool = false,
          update: @escaping (ServerUIFormValue, Bool) -> Void) {
         self.view = view
-        self.update = update
+        applyUpdate = update
         self.measuresInnerView = measuresInnerView
+        self.updatesOnEveryRender = updatesOnEveryRender
     }
 
     init(_ field: ServerUIFormValue, identifier: String, session: any ServerUIFormSession,
          page: UIViewController?, report: @escaping (any Error) -> Void,
          change: @escaping (ServerUICompositionDocument.LocalValue) -> Void) {
         measuresInnerView = false
+        updatesOnEveryRender = field.control == .attachment
         switch field.control {
         case .scheduleDateTime:
             let control = UKServerUIScheduleFields()
             view = control
-            update = { field, enabled in
+            applyUpdate = { field, enabled in
                 do { try control.apply([field], enabled: enabled) { _, seconds in change(.number(seconds)) } }
                 catch { report(error) }
             }
@@ -683,7 +710,7 @@ final class UKServerUIFormControl {
             textField = control
             control.addAction(UIAction { _ in change(.string(control.text ?? "")) }, for: .editingChanged)
             view = control.rowView
-            update = { field, enabled in
+            applyUpdate = { field, enabled in
                 if case .string(let value) = field.value, !control.isFirstResponder { control.text = value }
                 control.isEnabled = enabled
             }
@@ -692,7 +719,7 @@ final class UKServerUIFormControl {
             control.onChange = { change(.string($0)) }
             control.onHeightChange = { [weak control] in control?.ukRemeasureContainers() }
             view = control
-            update = { field, enabled in
+            applyUpdate = { field, enabled in
                 if case .string(let value) = field.value, !control.textView.isFirstResponder { control.text = value }
                 control.textView.isEditable = enabled
             }
@@ -700,14 +727,14 @@ final class UKServerUIFormControl {
             let control = UKFormSwitchRow(title: field.label, identifier: identifier)
             control.onToggle = { change(.boolean($0)) }
             view = control
-            update = { field, enabled in
+            applyUpdate = { field, enabled in
                 if case .boolean(let value) = field.value { control.show(isOn: value, isEnabled: enabled) }
             }
         case .number:
             let control = UKFormStepperRow(title: field.label, identifier: identifier)
             control.onChange = { change(.number($0)) }
             view = control
-            update = { field, enabled in
+            applyUpdate = { field, enabled in
                 if case .number(let value) = field.value, case .number(let min, let max, let step) = field.rule {
                     control.stepper.stepValue = step
                     control.show(current: value, minimum: min, maximum: max, display: InventoryFormat.quantity(value),
@@ -717,7 +744,7 @@ final class UKServerUIFormControl {
         case .choice, .options:
             let control = UKTodoPickerRow(title: field.label, identifier: identifier)
             view = control
-            update = { field, enabled in
+            applyUpdate = { field, enabled in
                 if case .string(let value) = field.value, case .choice(let options) = field.rule {
                     control.update(options: options.map { .init($0.label, $0.id) }, selected: value) { change(.string($0)) }
                 }
@@ -726,7 +753,7 @@ final class UKServerUIFormControl {
         case .percent:
             let control = UKPercentSliderRow(field.label, value: 0, identifier: identifier) { change(.number($0)) }
             view = control
-            update = { field, enabled in
+            applyUpdate = { field, enabled in
                 if case .number(let value) = field.value { control.value = value }
                 control.isEnabled = enabled
             }
@@ -739,7 +766,7 @@ final class UKServerUIFormControl {
                 title: { id in options.first(where: { $0.id == id })?.label ?? id },
                 selection: selected, identifier: identifier) { change(.string($0)) }
             view = control
-            update = { field, enabled in
+            applyUpdate = { field, enabled in
                 if case .string(let value) = field.value { control.selection = value }
                 control.isEnabled = enabled
             }
@@ -754,29 +781,39 @@ final class UKServerUIFormControl {
             control.accessibilityLabel = field.label; control.accessibilityIdentifier = identifier
             control.addAction(UIAction { _ in change(.string(formatter.string(from: control.date))) }, for: .valueChanged)
             view = UKTodoLabeledRow(title: field.label, trailing: control)
-            update = { field, enabled in
+            applyUpdate = { field, enabled in
                 if case .string(let value) = field.value, let date = formatter.date(from: value), control.date != date { control.date = date }
                 control.isEnabled = enabled
             }
         case .weekdays:
             view = UKServerUIRejected.view("weekdays control")
-            update = { _, _ in }
+            applyUpdate = { _, _ in }
         case .attachment:
             if let session = session as? any ServerUIAttachmentFormSession, let page {
                 let control = UKServerUIAttachments(session: session, page: page, report: report)
                 view = control
-                update = { _, _ in control.update() }
+                applyUpdate = { _, _ in control.update() }
             } else {
                 view = UKServerUIRejected.view("attachment session")
-                update = { _, _ in }
+                applyUpdate = { _, _ in }
                 report(UKServerUIRendererError(code: .unavailableSource, pointer: "/document/forms"))
             }
         case .scanCamera:
             view = UKServerUIRejected.view("camera session")
-            update = { _, _ in }
+            applyUpdate = { _, _ in }
             report(UKServerUIRendererError(code: .unavailableSource, pointer: "/document/forms"))
         }
     }
+
+    /// Applies only changed presentation state unless the control reads live session expressions directly.
+    func update(_ field: ServerUIFormValue, _ enabled: Bool) {
+        guard updatesOnEveryRender || renderedField != field || renderedEnabled != enabled else { return }
+        renderedField = field
+        renderedEnabled = enabled
+        updateCount += 1
+        applyUpdate(field, enabled)
+    }
+
 }
 
 

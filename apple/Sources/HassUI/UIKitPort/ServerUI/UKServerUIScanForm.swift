@@ -158,7 +158,7 @@ final class UKServerUIScanForm: ServerUISteppedFormSession, UKServerUIFormSessio
         closed = true
     }
 
-    var hostsCameraViewfinder: Bool { true }
+    var hostsCameraViewfinder: Bool { model.wantedCamera != nil }
 
     func canRender(_ field: ServerUIFormValue) -> Bool {
         field.control == .scanCamera || (field.control == .number && field.key == "quantity")
@@ -309,7 +309,7 @@ final class UKServerUIScanCamera: UIView, UKFormCameraGeometryHost {
     /// Applies the camera height after the owning collection view has laid out its cells.
     @discardableResult
     func applyGeometry(in scroller: UIScrollView, before footer: UIView?) -> Bool {
-        finder.applyGeometry(in: scroller, before: footer ?? scroller)
+        finder.applyGeometry(in: scroller, before: footer)
     }
 }
 #endif

@@ -18,6 +18,8 @@ protocol UKServerUIFormSessionViews: AnyObject {
     var hostsCameraViewfinder: Bool { get }
     /// The accessibility identifier of the step Back item.
     var backIdentifier: String { get }
+    /// Whether step Back leaves the modal when a blocking operation is running.
+    var backWhileBusyExits: Bool { get }
     /// The identifier of the trailing toolbar submit action.
     var confirmationIdentifier: String? { get }
     /// Whether the step footer remains pinned at accessibility text sizes instead of becoming a lazy collection row.
@@ -44,6 +46,7 @@ protocol UKServerUIFormSessionViews: AnyObject {
 extension UKServerUIFormSessionViews {
     var hostsCameraViewfinder: Bool { false }
     var backIdentifier: String { "sheet.back" }
+    var backWhileBusyExits: Bool { false }
     var confirmationIdentifier: String? { nil }
     var pinsFooterAtAccessibilitySizes: Bool { false }
     func canRender(_ field: ServerUIFormValue) -> Bool { false }

@@ -56,7 +56,8 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
     var exitWhileBusy: ServerUIBusyExit {
         guard flow.isBusy else { return .blocked }
         if let confirmation = flow.exitConfirmation {
-            return .confirm(title: confirmation.title, message: confirmation.message)
+            return .confirm(title: confirmation.title, message: confirmation.message,
+                             confirmLabel: confirmation.confirmLabel)
         }
         return .cancel
     }
@@ -112,6 +113,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         switch $0.control { case .barcodeScanner, .photoCapture: true; default: false }
     } }
     var backIdentifier: String { "formflow.back" }
+    var backWhileBusyExits: Bool { true }
     var confirmationIdentifier: String? { "formflow.primary" }
     var pinsFooterAtAccessibilitySizes: Bool { true }
 
@@ -134,7 +136,8 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
                 }, onScan: { [weak self] code in
                     Task { await self?.flow.scan(code) }
                 })
-            return UKServerUIFormControl(view: row, measuresInnerView: true) { _, enabled in row.update(enabled: enabled) }
+            return UKServerUIFormControl(view: row, measuresInnerView: true,
+                                          updatesOnEveryRender: scanner.armedWhen != nil) { _, enabled in row.update(enabled: enabled) }
         case let .photoCapture(capture):
             let row = UKServerUIPhotoCaptureRow(configuration: capture, identifier: identifier) { [weak self] dataURL in
                 Task { await self?.flow.capture(dataURL) }
@@ -159,7 +162,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
                 label.text = self.flatMap { $0.flow.engine.evaluate(operand) }.flatMap(Self.scalarText) ?? ""
                 label.accessibilityLabel = label.text
             }
-            return UKServerUIFormControl(view: label, update: update)
+            return UKServerUIFormControl(view: label, updatesOnEveryRender: true, update: update)
         default:
             return nil
         }
@@ -187,7 +190,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
             return [.init(id: "done", rows: [.init(id: "done", .clear { state })])]
         }
         if let busy = flow.busyText {
-            return [.init(id: "busy", rows: [.init(id: "busy", .clear { UKFormBusyRow(busy) })])]
+            return [.init(id: "busy", rows: [.init(id: "busy-\(busy)", .clear { UKFormBusyRow(busy) })])]
         }
         return []
     }

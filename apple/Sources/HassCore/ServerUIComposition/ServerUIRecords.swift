@@ -176,8 +176,8 @@ public enum ServerUIBusyExit: Equatable, Sendable {
     case blocked
     /// Cancel the in-flight response and leave without another prompt.
     case cancel
-    /// Ask before discarding the wait, because the underlying mutation may still land.
-    case confirm(title: String, message: String)
+    /// Ask before discarding the wait, using the authored button label, because the mutation may still land.
+    case confirm(title: String, message: String, confirmLabel: String = "Stop")
 }
 
 /// Provider-owned copy above a form's fields.

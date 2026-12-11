@@ -110,7 +110,7 @@ final class UKServerUIBarcodeScannerRow: UIView, UKFormCameraGeometryHost {
     }
 
     func applyGeometry(in scroller: UIScrollView, before footer: UIView?) -> Bool {
-        finder.applyGeometry(in: scroller, before: footer ?? scroller)
+        finder.applyGeometry(in: scroller, before: footer)
     }
 }
 #endif

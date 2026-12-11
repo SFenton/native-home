@@ -23,6 +23,8 @@ final class UKFormBusyRow: UIView {
         NSLayoutConstraint.activate([
             stack.centerXAnchor.constraint(equalTo: centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            stack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: HassTokens.Spacing.xl),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -HassTokens.Spacing.xl),
             stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: HassTokens.Spacing.xl),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -HassTokens.Spacing.xl),
             heightAnchor.constraint(greaterThanOrEqualToConstant: 160),
@@ -36,8 +38,7 @@ final class UKFormBusyRow: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        let fixture = ProcessInfo.processInfo.environment["FENTON_GALLERY"] == "form-flow"
-        if window == nil || fixture { spinner.stopAnimating() } else { spinner.startAnimating() }
+        if window == nil || UKDesign.animationsPaused { spinner.stopAnimating() } else { spinner.startAnimating() }
     }
 
     @available(*, unavailable)

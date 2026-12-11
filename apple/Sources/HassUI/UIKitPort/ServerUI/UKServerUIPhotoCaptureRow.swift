@@ -88,12 +88,15 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraGeometryHost {
         captureTask = Task { [weak self] in
             guard let self else { return }
             let data = await self.camera.capturePhoto()
-            guard let data else { self.captureTask = nil; return }
-            let base64 = await Task.detached(priority: .userInitiated) { data.base64EncodedString() }.value
-            self.onCapture("data:image/jpeg;base64," + base64)
+            if let data {
+                let base64 = await Task.detached(priority: .userInitiated) { data.base64EncodedString() }.value
+                self.onCapture("data:image/jpeg;base64," + base64)
+            }
             self.captureTask = nil
             self.syncCamera()
+            self.render()
         }
+        column.setManualEnabled(false)
     }
 
     private func render() {
@@ -116,7 +119,7 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraGeometryHost {
     }
 
     func applyGeometry(in scroller: UIScrollView, before footer: UIView?) -> Bool {
-        finder.applyGeometry(in: scroller, before: footer ?? scroller)
+        finder.applyGeometry(in: scroller, before: footer)
     }
 }
 #endif

@@ -27,6 +27,13 @@ enum BarcodeSymbology: CaseIterable, Equatable, Sendable {
         case .dataMatrix: .dataMatrix
         }
     }
+
+    /// Removes the EAN-13 prefix zero only when the authored request is UPC-A rather than EAN-13.
+    static func normalize(_ code: String, for symbologies: [BarcodeSymbology]) -> String {
+        guard symbologies.contains(.upcA), !symbologies.contains(.ean13), code.count == 13,
+              code.first == "0" else { return code }
+        return String(code.dropFirst())
+    }
 }
 
 /// A pure, queue-owned barcode cooldown used by both live and simulated cameras.
@@ -221,10 +228,11 @@ final class FormCameraController {
     /// Simulates one barcode scan when the requested mode is barcode capture.
     @discardableResult
     func simulate() -> String? {
-        guard case .barcode = mode,
-              barcodeThrottle.accept(simulatedBarcode, at: .now) else { return nil }
-        onBarcode?(simulatedBarcode)
-        return simulatedBarcode
+        guard case let .barcode(symbologies, _) = mode else { return nil }
+        let barcode = BarcodeSymbology.normalize(simulatedBarcode, for: symbologies)
+        guard barcodeThrottle.accept(barcode, at: .now) else { return nil }
+        onBarcode?(barcode)
+        return barcode
     }
 
     /// Captures one JPEG using the current photo settings.
@@ -339,10 +347,11 @@ final class FormCameraController {
     }
 
     private func deliverBarcode(_ code: String) {
-        guard case .barcode = mode else { return }
+        guard case let .barcode(symbologies, _) = mode else { return }
+        let barcode = BarcodeSymbology.normalize(code, for: symbologies)
         if source == .simulated,
-           !barcodeThrottle.accept(code, at: .now) { return }
-        onBarcode?(code)
+           !barcodeThrottle.accept(barcode, at: .now) { return }
+        onBarcode?(barcode)
     }
 }
 
@@ -494,9 +503,16 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
                     if self.barcodeThrottle.cooldown != cooldown {
                         self.barcodeThrottle = BarcodeThrottle(cooldown: cooldown)
                     }
-                    let types = barcodes
-                        ? symbologies.map(\.objectType).filter(self.metadata.availableMetadataObjectTypes.contains)
-                        : []
+                    let types: [AVMetadataObject.ObjectType]
+                    if barcodes {
+                        let available = symbologies.map(\.objectType)
+                            .filter(self.metadata.availableMetadataObjectTypes.contains)
+                        types = available.reduce(into: []) { result, type in
+                            if !result.contains(type) { result.append(type) }
+                        }
+                    } else {
+                        types = []
+                    }
                     self.metadata.metadataObjectTypes = types
                     if !self.session.isRunning { self.session.startRunning() }
                     continuation.resume()
