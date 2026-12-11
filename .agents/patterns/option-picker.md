@@ -11,3 +11,4 @@
   At default sizes use `segmentedControls[identifier].buttons[title]`. Use `modalTabBar` for sheet sections and this picker for swatches or longer choices.
 - Choose-one rows are `FilterOptionRow(title:subtitle:swatch:isSelected:action:)` (`HassDesign/FilterSheet.swift`): this sheet, the sort/filter sheets and the inventory sheets all draw it, so the checkmark, 44 pt height and `.isSelected` trait exist once. `SelectableOptionRow` (`SettingsSection.swift`) is the card variant with an icon and detail, used by the presence override. Moving either onto a system `Picker` changes the drawn row and needs a propose-first.
 - Options may carry a symbol and a hint (`sh.choice-icons@1`): segments draw images, each is an accessibility element with the hint after, and the menu shows both.
+- Form-flow date presets use the same single-choice checkmark row rule; [server-ui-form-flow](server-ui-form-flow.md) owns their evaluation and placement.
