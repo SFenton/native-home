@@ -3961,7 +3961,7 @@
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecordProviders.swift",
         "apple/Sources/HassUI/UIKitPort/Features/Inventory/UKScanItemSheet.swift",
-        "apple/Sources/HassUI/Features/Inventory/ScanCamera.swift",
+        "apple/Sources/HassUI/Features/Camera/FormCamera.swift",
         "apple/Sources/HassCore/Inventory/ScanItemModel.swift"
       ],
       "docs": [

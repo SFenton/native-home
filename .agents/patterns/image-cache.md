@@ -40,4 +40,4 @@ Each file below still breaks its guard and is allowed until it is fixed; remove 
 
 | File | Guard | What to do |
 |---|---|---|
-| `apple/Sources/HassUI/Features/Inventory/ScanCamera.swift` | `image-cache/no-uiimage-data-in-features` | downsizes a captured frame with `UIImage(data:)` (a one-shot capture, not a scrolling cell); route through `ImagePipeline` or move into `HassCore` |
+| `apple/Sources/HassUI/Features/Camera/FormCamera.swift` | `image-cache/no-uiimage-data-in-features` | downsizes a captured frame with `UIImage(data:)` (a one-shot capture, not a scrolling cell); route through `ImagePipeline` or move into `HassCore` |

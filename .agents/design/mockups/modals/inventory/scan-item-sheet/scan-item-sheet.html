@@ -16,7 +16,7 @@
   Mock.mount({
     kind: 'modal', id: 'scan-item-sheet', title: 'Add Item scanner', area: 'inventory', status: 'shipped',
     summary: 'The scan sheet keeps one preview, shows every lookup/read status under the header, reviews item, location, expiration and prepared groups in web order, and follows the shared modal exit guard. Busy Add asks first; success ends with the circle-X Close. Camera geometry follows the sheet viewport and measured camera content through rotation and Dynamic Type, with a 400 pt cap.',
-    source: ['apple/Sources/HassUI/UIKitPort/Features/Inventory/UKScanItemSheet.swift', 'apple/Sources/HassUI/Features/Inventory/ScanCamera.swift',
+    source: ['apple/Sources/HassUI/UIKitPort/Features/Inventory/UKScanItemSheet.swift', 'apple/Sources/HassUI/Features/Camera/FormCamera.swift',
       'apple/Sources/HassCore/Inventory/ScanItemModel.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIScanForm.swift',
       'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecordProviders.swift',
       'apple/Sources/HassUI/UIKitPort/Design/UKForm.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKPrimaryButton.swift'],

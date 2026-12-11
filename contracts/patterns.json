@@ -656,7 +656,7 @@
           "regex": "UIImage\\(data:",
           "allow": [],
           "debt": {
-            "apple/Sources/HassUI/Features/Inventory/ScanCamera.swift": 1
+            "apple/Sources/HassUI/Features/Camera/FormCamera.swift": 1
           },
           "message": "Views do not decode images with UIImage(data:); decode through ImagePipeline (image-cache)."
         }
