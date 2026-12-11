@@ -47,6 +47,26 @@ public struct ServerUIViewer: Equatable, Sendable {
     }
 }
 
+/// The live values available only while a form flow is evaluated.
+public protocol ServerUIFormFlowReading: Sendable {
+    /// Reads the current value of a draft key.
+    func draft(_ key: String) -> ServerUIReadResult
+    /// Reads the value of a successful operation result at `path`.
+    func result(operation: String, path: [String]) -> ServerUIReadResult
+    /// Whether the user edited `key` since open or its last clear.
+    func touched(_ key: String) -> Bool
+    /// The current state of an operation.
+    func state(_ operation: String) -> ServerUIFormFlow.Operation.State?
+    /// The zero-based active step index.
+    var step: Int { get }
+    /// The stable id of the active step.
+    var stepId: String? { get }
+    /// The number of steps in the flow.
+    var stepCount: Int { get }
+    /// The JPEG data URL supplied by a capture action, or `nil` outside capture evaluation.
+    var input: JSONValue? { get }
+}
+
 /// The values an operand or predicate is evaluated against. The app implements it over `EntityStore` boxes, so the entities an
 /// evaluation reads are exactly the ones an observation tracks.
 public protocol ServerUIReading {
@@ -81,6 +101,8 @@ public protocol ServerUIReading {
     var index: Int? { get }
     /// The evaluated value of the flow parameter `name` (`param` operands); `nil` when the flow has no such parameter.
     func parameter(_ name: String) -> JSONValue?
+    /// Form-flow-only draft, result, operation and capture values; `nil` outside a form flow.
+    var formFlow: (any ServerUIFormFlowReading)? { get }
     /// Flow mode: there is no `loading` or `unavailable`, a gap is `null` and a condition is yes or no.
     var isFlow: Bool { get }
     /// The language and region date styles are drawn in; `nil` draws United States English (``ServerUIDateFormat``).
@@ -102,6 +124,7 @@ public extension ServerUIReading {
     var item: JSONValue? { nil }
     var index: Int? { nil }
     func parameter(_ name: String) -> JSONValue? { nil }
+    var formFlow: (any ServerUIFormFlowReading)? { nil }
     var isFlow: Bool { false }
     var locale: Locale? { nil }
     func drawsSymbol(_ name: String) -> Bool { true }

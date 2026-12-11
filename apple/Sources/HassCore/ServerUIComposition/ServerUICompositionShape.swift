@@ -16,6 +16,8 @@ enum ServerUICompositionShape {
         /// A number between the bounds, or `null` (`sh.chart@1` literal points: a value not known).
         case nullableNumber(Double, Double)
         case number(Double, Double, integer: Bool)
+        /// A form-flow number whose out-of-range values are invalid values, not document limits.
+        case rangedNumber(Double, Double, integer: Bool)
         case choice([String])
         case variant(String, [String: Shape])
         /// As ``variant``, but a tag no variant takes is refused at the value itself (the whole choice is the wrong one), as a union is.
@@ -58,6 +60,12 @@ enum ServerUICompositionShape {
         case flowOperand, flowPredicate
         /// A shape of the flow shape language (`sh.pipeline@1`).
         case flowShape
+        /// Selects the provider or flow variant of a form's props and reports their exclusivity rules.
+        case formProps(provider: Shape, flow: Shape)
+        /// An operand or predicate in a form flow, with draft-initial scope when requested.
+        case formOperand(initial: Bool), formPredicate
+        /// One of two strict object shapes, selected by the presence of `key`.
+        case objectUnion(key: String, present: Shape, absent: Shape)
     }
 
     typealias Issue = ServerUICompositionError
@@ -949,6 +957,9 @@ enum ServerUICompositionShape {
             guard case .number(let number) = value, number.isFinite else { issue(.invalidValue); return }
             if integer, number.rounded() != number { issue(.invalidValue) }
             if number < minimum || number > maximum { issue(.limitExceeded) }
+        case .rangedNumber(let minimum, let maximum, let integer):
+            guard case .number(let number) = value, number.isFinite else { issue(.invalidValue); return }
+            if (integer && number.rounded() != number) || number < minimum || number > maximum { issue(.invalidValue) }
         case .choice(let choices):
             guard case .string(let text) = value else { issue(.invalidValue); return }
             if !choices.contains(text) { issue(.unknownVariant) }
@@ -1142,10 +1153,131 @@ enum ServerUICompositionShape {
             issues += parser.issues
         case .flowShape:
             issues += ServerUIFlowShape.issues(in: value, at: pointer)
+        case .formProps(let provider, let flow):
+            guard case .object(let props) = value else { visit(value, provider); return }
+            if let authoredFlow = props["flow"] {
+                visit(authoredFlow, flow, at: ServerUICompositionJSON.pointer(pointer, "flow"))
+                let providerKeys = ["providerId", "saveLabel", "selectionOnly", "fields"]
+                if providerKeys.contains(where: { props[$0] != nil }) {
+                    issue(.invalidCombination, ServerUICompositionJSON.pointer(pointer, "flow"))
+                }
+                if props["presentation"] != nil {
+                    issue(.invalidCombination, ServerUICompositionJSON.pointer(pointer, "presentation"))
+                }
+                let known = Set(providerKeys + ["presentation", "flow"])
+                for key in props.keys where !known.contains(key) {
+                    issue(.unknownField, ServerUICompositionJSON.pointer(pointer, key))
+                }
+            } else {
+                visit(value, provider)
+                if case .array(let fields)? = props["fields"] {
+                    for (index, field) in fields.enumerated() {
+                        if field["control"] == .string("barcode-scanner") || field["control"] == .string("photo-capture") {
+                            issue(.invalidCombination, "\(pointer)/fields/\(index)/control")
+                        }
+                    }
+                }
+            }
+        case .formOperand(let initial):
+            var parser = ServerUIExpressionParser(formFlow: true, formFlowInitial: initial,
+                                                  formFlowCapture: true, formFlowStructureOnly: true)
+            _ = parser.operand(value, at: pointer)
+            issues += parser.issues
+        case .formPredicate:
+            var parser = ServerUIExpressionParser(formFlow: true, formFlowCapture: true, formFlowStructureOnly: true)
+            _ = parser.predicate(value, at: pointer)
+            issues += parser.issues
+        case .objectUnion(_, let present, let absent):
+            guard case .object = value else { issue(.unknownVariant); return }
+            var firstIssues: [Issue] = [], firstUnsupported: [Issue] = []
+            var secondIssues: [Issue] = [], secondUnsupported: [Issue] = []
+            walk(value, shape: present, pointer: pointer, issues: &firstIssues, unsupported: &firstUnsupported)
+            walk(value, shape: absent, pointer: pointer, issues: &secondIssues, unsupported: &secondUnsupported)
+            if firstIssues.isEmpty && firstUnsupported.isEmpty { return }
+            if secondIssues.isEmpty && secondUnsupported.isEmpty { return }
+            let firstDirty = isDirtyUnionBranch(firstIssues, firstUnsupported, root: value, rootPointer: pointer)
+            let secondDirty = isDirtyUnionBranch(secondIssues, secondUnsupported, root: value, rootPointer: pointer)
+            if firstDirty != secondDirty {
+                issues += firstDirty ? firstIssues : secondIssues
+                unsupported += firstDirty ? firstUnsupported : secondUnsupported
+            } else {
+                issue(.unknownVariant)
+            }
         case .allOrIdentifiers(let maximum):
             if value == .string("all") { return }
             visit(value, .array(.identifier, 1, maximum))
         }
+    }
+
+    private static func isDirtyUnionBranch(_ issues: [Issue], _ unsupported: [Issue],
+                                           root: JSONValue, rootPointer: String) -> Bool {
+        guard unsupported.isEmpty, !issues.isEmpty else { return false }
+        return issues.allSatisfy { issue in
+            switch issue.code {
+            case .unknownField:
+                return true
+            case .limitExceeded:
+                guard issue.pointer.hasPrefix(rootPointer + "/") else { return true }
+                let parts = issue.pointer.dropFirst(rootPointer.count + 1).split(separator: "/").map(String.init)
+                if isInsideLiteralValue(parts, in: root) { return true }
+                if case .array(let items)? = value(at: parts, in: root), !items.isEmpty { return false }
+                return true
+            case .invalidValue:
+                guard issue.pointer.hasPrefix(rootPointer + "/") else { return false }
+                let parts = issue.pointer.dropFirst(rootPointer.count + 1).split(separator: "/").map(String.init)
+                guard let leaf = value(at: parts, in: root) else { return false }
+                switch parts {
+                case ["days"], ["months"]:
+                    if case .number(let n) = leaf { return n.isFinite && n.rounded() == n }
+                    return false
+                case ["providerId"], ["sourceId"], ["key"], ["from", "operation"]:
+                    if case .string = leaf { return true }
+                    return false
+                default:
+                    if parts.count == 2 && parts[0] == "pick" || parts.count == 3 && parts[0] == "from" && parts[1] == "path" {
+                        if case .string = leaf { return true }
+                    }
+                    return false
+                }
+            default:
+                return false
+            }
+        }
+    }
+
+    private static func isInsideLiteralValue(_ parts: [String], in root: JSONValue) -> Bool {
+        var current = root
+        for part in parts {
+            switch current {
+            case .object(let object):
+                if object["type"] == .string("literal"), part == "value" { return true }
+                guard let next = object[part] else { return false }
+                current = next
+            case .array(let array):
+                guard let index = Int(part), array.indices.contains(index) else { return false }
+                current = array[index]
+            default:
+                return false
+            }
+        }
+        return false
+    }
+
+    private static func value(at parts: [String], in root: JSONValue) -> JSONValue? {
+        var current = root
+        for part in parts {
+            switch current {
+            case .object(let object):
+                guard let next = object[part] else { return nil }
+                current = next
+            case .array(let array):
+                guard let index = Int(part), array.indices.contains(index) else { return nil }
+                current = array[index]
+            default:
+                return nil
+            }
+        }
+        return current
     }
 }
 

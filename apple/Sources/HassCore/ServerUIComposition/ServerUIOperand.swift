@@ -12,6 +12,14 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     case literal(JSONValue)
     /// The value at `path` of a declared source, as one kind.
     case read(sourceId: String, path: [String], as: ServerUICompositionDocument.ScalarKind)
+    /// A scalar from the active form flow's draft.
+    case draft(key: String, as: ServerUICompositionDocument.ScalarKind)
+    /// A scalar at `path` in the last successful result of `operation`.
+    case result(operation: String, path: [String], as: ServerUICompositionDocument.ScalarKind)
+    /// The capture input supplied to an operation, coerced to one scalar kind.
+    case input(as: ServerUICompositionDocument.ScalarKind)
+    /// The active form-flow step's one-based number, count or stable id.
+    case step(StepPart)
     /// The new value of the control that sent the action.
     case control
     /// One named stopper's value in the single call owned by a dial control.
@@ -61,6 +69,11 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     /// A viewer fact.
     public enum ViewerField: String, Sendable, CaseIterable { case userId, isAdmin, personEntityId }
 
+    /// The portion of a form-flow step exposed to expressions.
+    public enum StepPart: String, Sendable, CaseIterable {
+        case number, count, id
+    }
+
     /// One branch of a ``map(of:cases:otherwise:)``.
     public struct MapCase: Hashable, Sendable {
         public let equals: JSONValue
@@ -109,7 +122,8 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     /// The source ids this operand reads, computed from the tree (the compiler stores nothing per change).
     public var sourceIds: Set<String> {
         switch self {
-        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock: []
+        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock,
+             .draft, .result, .input, .step: []
         case .read(let id, _, _), .rawState(let id), .lastChanged(let id), .listCount(let id, _): [id]
         case .listIncludes(let id, _, let value): value.sourceIds.union([id])
         case .count(let entries): entries.reduce(into: Set<String>()) { $0.formUnion($1.test.sourceIds) }
@@ -128,7 +142,8 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var readsViewer: Bool {
         switch self {
         case .viewer: true
-        case .literal, .read, .control, .controlStopper, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount: false
+        case .literal, .read, .control, .controlStopper, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount,
+             .draft, .result, .input, .step: false
         case .count(let entries): entries.contains { $0.personEntityIds != nil || $0.test.readsViewer }
         case .listIncludes(_, _, let value): value.readsViewer
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.readsViewer || to.readsViewer
@@ -145,7 +160,8 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var usesControl: Bool {
         switch self {
         case .control, .controlStopper: true
-        case .literal, .read, .viewer, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .count: false
+        case .literal, .read, .viewer, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .count,
+             .draft, .result, .input, .step: false
         case .listIncludes(_, _, let value): value.usesControl
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.usesControl || to.usesControl
         case .choose(let cases, let otherwise): otherwise.usesControl || cases.contains { $0.then.usesControl }
@@ -160,7 +176,8 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var readsClock: Bool {
         switch self {
         case .clock: true
-        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .param, .rawState, .lastChanged, .listCount: false
+        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .param, .rawState, .lastChanged, .listCount,
+             .draft, .result, .input, .step: false
         case .listIncludes(_, _, let value): value.readsClock
         case .count(let entries): entries.contains { $0.test.readsClock }
         case .format(_, let args, let formats):
@@ -205,6 +222,26 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
             let result = environment.read(sourceId: sourceId, path: path)
             guard case .value(let value) = result else { return result }
             return Self.coerce(value, to: kind).map { .value($0) } ?? .unavailable
+        case .draft(let key, let kind):
+            guard let flow = environment.formFlow else { return .unavailable }
+            let result = flow.draft(key)
+            guard case .value(let value) = result else { return result }
+            return Self.coerce(value, to: kind).map { .value($0) } ?? .unavailable
+        case .result(let operation, let path, let kind):
+            guard let flow = environment.formFlow else { return .unavailable }
+            let result = flow.result(operation: operation, path: path)
+            guard case .value(let value) = result else { return result }
+            return Self.coerce(value, to: kind).map { .value($0) } ?? .unavailable
+        case .input(let kind):
+            guard let value = environment.formFlow?.input else { return .unavailable }
+            return Self.coerce(value, to: kind).map { .value($0) } ?? .unavailable
+        case .step(let part):
+            guard let flow = environment.formFlow else { return .unavailable }
+            switch part {
+            case .number: return .value(.number(Double(flow.step + 1)))
+            case .count: return .value(.number(Double(flow.stepCount)))
+            case .id: return flow.stepId.map { .value(.string($0)) } ?? .unavailable
+            }
         case .item(let path):
             guard let item = environment.item else { return .unavailable }
             return .value(Self.value(at: path, in: item))

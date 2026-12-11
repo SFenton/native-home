@@ -1,90 +1,36 @@
 # Maker-built form flows
 
-> **What:** proposal for `sh.form-flow@1`, native form-flow controls and the Studio editor. **Read when:** designing a maker-authored service-backed flow with steps, a draft and cancellable work. **Status:** proposal.
+> **What:** the `sh.form-flow@1` publication contract and its native runtime boundary. **Read when:** authoring or implementing a service-backed form with steps, draft values and cancellable work.
 
-## Shape
+## Contract
 
-A `form` node carries an inline `flow` instead of a `providerId`. The flow owns its draft, ordered steps and operations; the publication owns copy, fields, service names and layout through the existing composition primitives.
+A `form` node has either the existing provider props or one strict `props.flow`. The two variants are mutually exclusive; `presentation` and raw publication `fallback` are invalid with a flow. Native gives a flow form the reserved provider id `form-flow:<node-id>`, flattens bound fields into its existing form record, and keeps the `success` action limited to `back`, `dismiss` or `dismiss-then-push`.
 
-```json
-{
-  "kind": "form",
-  "flow": {
-    "draft": {
-      "barcode": {"type": "string"},
-      "name": {"type": "string", "required": true},
-      "quantity": {"type": "number", "default": 1, "min": 1, "max": 999},
-      "expiry": {"type": "date", "optional": true},
-      "location": {"type": "string", "default": "dispensa"},
-      "prepared": {"type": "bool", "default": false},
-      "product": {"type": "object"}
-    },
-    "steps": [
-      {"id": "barcode", "subtitle": "Scan Barcode",
-       "description": ["Point the camera at the barcode.", "Or enter the name."],
-       "fields": [
-         {"control": "barcode-scanner", "bind": "barcode", "cooldownMs": 800,
-          "onValue": {"run": "lookup"}},
-         {"control": "text", "bind": "name", "label": "What item are you adding?"}
-       ],
-       "forward": {"title": "Next", "skipTitle": "Skip Barcode", "to": "expiry"}},
-      {"id": "expiry", "fields": [
-         {"control": "photo-capture", "label": "Read Expiration Date",
-          "onValue": {"run": "readExpiry", "input": "image"}},
-         {"control": "date", "bind": "expiry", "optional": true}
-       ],
-       "forward": {"title": "Next", "skipTitle": "Skip Expiration", "to": "review"}},
-      {"id": "review", "fields": ["name", "quantity", "location", "expiry", "prepared"], "submit": true}
-    ],
-    "operations": {
-      "lookup": {"service": "evershelf.resolve_barcode", "data": {"barcode": {"draft": "barcode"}},
-                 "timeoutSeconds": 15, "busy": "Looking Up Product",
-                 "assign": {"product": "/", "name": "/product/name"},
-                 "failure": "We couldn't find that product. Enter its name."},
-      "readExpiry": {"service": "evershelf.read_expiry_image", "data": {"image": {"input": "image"}},
-                     "timeoutSeconds": 45, "busy": "Reading Expiration Date",
-                     "assign": {"expiry": "/expiry_date"}}
-    },
-    "submit": {"service": "evershelf.add_scanned_item",
-               "data": {"name": {"draft": "name"}, "quantity": {"draft": "quantity"},
-                        "location": {"draft": "location"}, "expiry_date": {"draft": "expiry"},
-                        "prepared_food": {"draft": "prepared"}},
-               "idempotencyKey": "idempotency_key", "timeoutSeconds": 20,
-               "done": {"title": "Added to {location}"}},
-    "cancel": {"whileBusy": "confirm-on-submit"}
-  }
-}
-```
+`sh.form-flow@1` owns the flow grammar, actions, operands and predicates. `sh.barcode-scanner@1` is required for a barcode field and `sh.photo-capture@1` for capture. Conditions, visibility, enablement and ordinary operand capabilities retain their existing ids. Pending Studio publications are lowered to an authored provider `fallback`; the native reader rejects `fallback` as an unknown field.
 
-Values reuse the Data Flow operand and JSON-pointer grammar: `{draft}`, `{input}`, `{variable}` and absolute pointers. `setDraft` is limited to a closed expression set (`today.addDays`, `clear`); the format is not a scripting language.
+- **Draft.** One to 32 scalar keys: `text`, `number`, `boolean`, `date` or `choice`. A text may declare `maxLength`; a number may declare bounds; a choice requires options.
+- **Steps.** One to eight steps, each with up to eight groups and 12 fields per group. A step action list ends in exactly one `next`, `goto` or `submit`.
+- **Fields.** Native input controls, `date-presets`, `button`, `note`, `barcode-scanner` and `photo-capture`. Controls bind to compatible scalar drafts; duplicate bindings are allowed when field ids differ.
+- **Operations.** Up to 16 `domain.service` calls. Each has a 1–60 second timeout, `response` or `fire` kind, `blocking` or `background` mode, data, failure copy and optional target, assigns, `then`, status, reuse and idempotency policy.
+- **Submit.** Names one blocking operation, optional `ensure`, a prerequisite predicate and copy, completion copy, and at most eight provider or pipeline refresh targets.
+- **Exit.** Each operation may override whether a busy close cancels or confirms. A flow may also confirm when the draft changed.
 
-## Native capabilities
+## Expressions
 
-- `sh.form-flow@1` parses and runs the draft, steps, operations, submit result and cancel policy in `UKServerUIFlowForm`.
-- `sh.control.barcode-scanner@1` writes a string through `barcode-scanner`; it reuses the queue-confined cooldown and single-preview camera atom from Add Item.
-- `sh.control.photo-capture@1` emits a downscaled JPEG data URL as operation input, never a draft value.
-- Every operation has a timeout from 1 to 60 seconds, including OCR operations. Native transport enforces it with the same response path as `ServerUIFlow`.
-- `cancel.whileBusy` is `cancel` or `confirm-on-submit`, never `block`. A generation counter drops late responses.
-- A submit carries the same idempotency key on retry. A done result can refresh a named collection before the trailing Close action activates.
-- The generic renderer reuses `UKServerUIFormView`, its progress, busy, header and status hooks, and the camera and capture controls.
-  It does not add downloaded scripts or page layout.
+Flow-only reads use tagged JSON: `read.from.type` may be `draft`, `result` or `input`. `step` supplies the number, count or id; `touched` and `operation` are predicates. Ordinary tagged operands compose unchanged, so sources, viewer values, dates and literals still follow the shared expression grammar.
 
-## Studio editor
+These forms are rejected outside `props.flow`. `draft[].initial` may read only open-time sources, viewer values, clocks and parameters. `input` is legal only in the data of an operation run by `photo-capture`. `item`, `index`, `control` and `clock: now-second` do not enter a form flow.
 
-The form node's **Flow** tab contains a draft schema table, draggable step list, per-step fields bound to draft keys, an operation list and a submit editor.
-Service choices include only services that declare `supports_response`. A response-path picker uses a maker-pressed sample call and states that the call can have side effects.
-Preview offers a simulated scanner, entered barcode and canned responses.
+## Runtime decisions
 
-Studio validation rejects an unknown bind, an operation without a timeout, an unreachable step, a cancel policy of `block`, an invalid assignment path, and a submit without an idempotency key when it mutates state. `schema.ts` gains the flow types; capability inventory names the three capabilities.
+- **D1.** Starting a chained operation keeps the status. A user start or a new matching status replaces it.
+- **D2.** `submit.requires` treats an empty or whitespace-only text value as missing. A refusal leaves the primary enabled.
+- **D3.** `reopen`, `exit.confirmed` and `exit.decision` are contract events. A session exposes `clear`, `canGoBack`, `presetSelected`, `close` and `exit(options)`; a discard exit is `{reason: "discard"}`, and host calls carry an id.
+- **D4.** Submit checks a false `requires` first. Otherwise it checks required fields in flow order on visited steps and reports the first missing value as `"<label> is required."`; the primary remains enabled.
+- **D5.** A hidden required field never refuses submit; visibility is evaluated at submit time together with its group.
 
-## Validation and rollout
-
-1. Native accepts and rejects `sh.form-flow@1`, `sh.control.barcode-scanner@1` and `sh.control.photo-capture@1` through shared `ContractCorpus` fixtures.
-2. Studio adds the capabilities to `capabilities.pending.json` only after native supports them.
-3. Studio publishes a dual publication: the new entry uses `flow`; the fallback keeps the native provider for older builds.
-4. Capability negotiation keeps the last good publication. Once the fleet floor supports all three capabilities, delete the fallback and native provider through the normal Studio publication tools.
-5. A first consumer is EverShelf Add Item. Its first primitives are the service-response timeout path, `ServerUIBusyExit`, `BarcodeThrottle` and the single-preview camera.
+Operations are never Data Flows. Response generations are bounded, stale settles are dropped, and `input` is a JPEG data URL rather than draft state. Refresh provider ids name document-wide `collection` or `row-collection` nodes; refresh source ids name `pipeline@1` data sources.
 
 ## Boundaries
 
-A flow can compose closed draft values, controls, conditions and Home Assistant services. It cannot author a page, route, arbitrary Swift closure, scripting language, local product database or optimistic mutation. Camera permission and unavailable states remain system-owned.
+The publication owns grammar, copy, field order and service intent. Native owns camera permission and unavailable states, layout, haptics, decode throttling, transport, timing, optimistic feedback and presentation. A flow cannot author routes, executable code, local storage, page layout or optimistic Home Assistant automation.
