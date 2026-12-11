@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "name": "form-flow-clear-event",
+  "note": "The clear session method removes a draft value and marks it touched.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-save",
+                  "label": "Run save",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "save"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {}
+  },
+  "expected": {
+    "events": [
+      {
+        "set": {
+          "key": "title",
+          "value": "Remove me"
+        }
+      },
+      {
+        "clear": "title"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "title": "Remove me"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "save": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-save"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

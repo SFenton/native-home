@@ -1,0 +1,160 @@
+{
+  "format": 1,
+  "name": "form-flow-timeout",
+  "note": "A host timeout becomes the operation failure text.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-slow",
+                  "label": "Run slow",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "slow"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "slow",
+          "kind": "response",
+          "service": "fixture.slow",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "That took too long."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "slow",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "slow": [
+        {
+          "after": 1000,
+          "error": "timeout"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "run-slow"
+      },
+      {
+        "settle": "slow"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "slow": "running"
+        },
+        "calls": [
+          {
+            "id": "slow",
+            "service": "fixture.slow",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-slow"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "slow": "failed"
+        },
+        "calls": [],
+        "status": {
+          "text": "That took too long.",
+          "severity": "error"
+        },
+        "error": "That took too long.",
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-slow"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

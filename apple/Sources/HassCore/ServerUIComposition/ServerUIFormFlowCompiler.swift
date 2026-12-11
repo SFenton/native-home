@@ -3,8 +3,11 @@ import Foundation
 // MARK: - Form-flow compilation
 
 extension ServerUICompositionCompiler {
-    /// Compiles the strict `props.flow` form variant and checks all references and semantic combinations.
-    mutating func formFlow(_ c: Cursor) throws -> ServerUIFormFlow {
+    /// Compiles the `props.flow` form variant and checks all references and semantic combinations.
+    /// Evaluation-only decoding tolerates corpus subjects that Studio's runner never submits to publication validation.
+    mutating func formFlow(_ c: Cursor, evaluationOnly: Bool = false) throws -> ServerUIFormFlow {
+        formFlowEvaluationOnly = evaluationOnly
+        defer { formFlowEvaluationOnly = false }
         let draftCursors = try c.field("draft").array()
         let stepCursors = try c.field("steps").array()
         let operationCursors = try c.value["operations"].map { try Cursor($0, c.path("operations")).array() } ?? []
@@ -175,7 +178,8 @@ extension ServerUICompositionCompiler {
     }
 
     private mutating func formFlowOperand(_ c: Cursor, initial: Bool = false, capture: Bool = false) throws -> ServerUIOperand {
-        var parser = ServerUIExpressionParser(formFlow: true, formFlowInitial: initial, formFlowCapture: capture)
+        var parser = ServerUIExpressionParser(formFlow: true, formFlowInitial: initial, formFlowCapture: capture,
+                                              evaluationOnly: formFlowEvaluationOnly)
         let value = parser.operand(c.value, at: c.pointer)
         expressionRefs += parser.references
         if parser.usedOperands { require("operands") }
@@ -188,7 +192,8 @@ extension ServerUICompositionCompiler {
     }
 
     private mutating func formFlowPredicate(_ c: Cursor, capture: Bool = false) throws -> ServerUIPredicate {
-        var parser = ServerUIExpressionParser(formFlow: true, formFlowCapture: capture)
+        var parser = ServerUIExpressionParser(formFlow: true, formFlowCapture: capture,
+                                              evaluationOnly: formFlowEvaluationOnly)
         let value = parser.predicate(c.value, at: c.pointer)
         expressionRefs += parser.references
         for need in parser.needs { require(need) }

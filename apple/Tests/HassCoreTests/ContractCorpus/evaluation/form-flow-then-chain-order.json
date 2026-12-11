@@ -1,0 +1,317 @@
+{
+  "format": 1,
+  "name": "form-flow-then-chain-order",
+  "note": "Then operations start after success in authored order.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-first",
+                  "label": "Run first",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "first"
+                    }
+                  ]
+                },
+                {
+                  "id": "run-second",
+                  "label": "Run second",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "second"
+                    }
+                  ]
+                },
+                {
+                  "id": "run-third",
+                  "label": "Run third",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "third"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "first",
+          "kind": "response",
+          "service": "fixture.first",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to first."
+          },
+          "then": [
+            "second"
+          ]
+        },
+        {
+          "id": "second",
+          "kind": "response",
+          "service": "fixture.second",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to second."
+          },
+          "then": [
+            "third"
+          ]
+        },
+        {
+          "id": "third",
+          "kind": "response",
+          "service": "fixture.third",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to third."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "first",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "first": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ],
+      "second": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ],
+      "third": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "run-first"
+      },
+      {
+        "settle": "first"
+      },
+      {
+        "settle": "second"
+      },
+      {
+        "settle": "third"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "first": "running",
+          "second": "idle",
+          "third": "idle"
+        },
+        "calls": [
+          {
+            "id": "first",
+            "service": "fixture.first",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-first",
+          "run-second",
+          "run-third"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "first": "succeeded",
+          "second": "running",
+          "third": "idle"
+        },
+        "calls": [
+          {
+            "id": "second",
+            "service": "fixture.second",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-first",
+          "run-second",
+          "run-third"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "first": "succeeded",
+          "second": "succeeded",
+          "third": "running"
+        },
+        "calls": [
+          {
+            "id": "third",
+            "service": "fixture.third",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-first",
+          "run-second",
+          "run-third"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "first": "succeeded",
+          "second": "succeeded",
+          "third": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-first",
+          "run-second",
+          "run-third"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

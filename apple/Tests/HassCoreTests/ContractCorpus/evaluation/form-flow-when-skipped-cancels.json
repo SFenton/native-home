@@ -1,0 +1,271 @@
+{
+  "format": 1,
+  "name": "form-flow-when-skipped-cancels",
+  "note": "A skipped rerun cancels the in-flight generation and discards its late response.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-lookup",
+                  "label": "Run lookup",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "lookup"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "lookup",
+          "kind": "response",
+          "service": "fixture.lookup",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to lookup."
+          },
+          "when": {
+            "type": "exists",
+            "value": {
+              "type": "read",
+              "from": {
+                "type": "draft",
+                "key": "title"
+              },
+              "as": "string",
+              "missing": "unavailable"
+            }
+          },
+          "assign": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "result",
+                  "operation": "lookup",
+                  "path": [
+                    "title"
+                  ]
+                },
+                "as": "string",
+                "missing": "unavailable"
+              },
+              "policy": "always"
+            }
+          ]
+        }
+      ],
+      "submit": {
+        "operation": "lookup",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "lookup": [
+        {
+          "after": 0,
+          "json": {
+            "title": "Late"
+          }
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "set": {
+          "key": "title",
+          "value": "One"
+        }
+      },
+      {
+        "press": "run-lookup"
+      },
+      {
+        "clear": "title"
+      },
+      {
+        "press": "run-lookup"
+      },
+      {
+        "settle": "lookup"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "title": "One"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "lookup": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-lookup"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "One"
+        },
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "lookup": "running"
+        },
+        "calls": [
+          {
+            "id": "lookup",
+            "service": "fixture.lookup",
+            "data": {
+              "title": "One"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-lookup"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "lookup": "running"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-lookup"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "lookup": "skipped"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-lookup"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [
+          "title"
+        ],
+        "ops": {
+          "lookup": "skipped"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-lookup"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

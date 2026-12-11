@@ -21,6 +21,19 @@ public struct ServerUIFormFlow: Equatable, Sendable {
     /// Copy shown when the submit service is unavailable.
     public let unavailableText: String?
 
+    /// Creates an authored form flow.
+    public init(title: String?, subtitle: ServerUIOperand?, draft: [DraftKey], steps: [Step], operations: [Operation],
+                submit: Submit, exit: Exit?, unavailableText: String?) {
+        self.title = title
+        self.subtitle = subtitle
+        self.draft = draft
+        self.steps = steps
+        self.operations = operations
+        self.submit = submit
+        self.exit = exit
+        self.unavailableText = unavailableText
+    }
+
     // MARK: - Limits
 
     /// Contract limits shared by the shape and semantic validator.
@@ -479,7 +492,7 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         }
 
         /// The runtime state of an operation.
-        public enum State: String, Equatable, Sendable, CaseIterable {
+        public enum State: String, Equatable, Sendable, CaseIterable, Codable {
             /// The operation has not run.
             case idle
             /// A call is in flight.
@@ -561,7 +574,7 @@ public struct ServerUIFormFlow: Equatable, Sendable {
     }
 
     /// The severity drawn for an operation status.
-    public enum Severity: String, Equatable, Sendable {
+    public enum Severity: String, Equatable, Sendable, Codable {
         /// Informational status.
         case info
         /// Warning status.

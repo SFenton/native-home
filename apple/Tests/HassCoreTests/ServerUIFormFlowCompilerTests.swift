@@ -304,6 +304,25 @@ struct ServerUIFormFlowCompilerTests {
         }
     }
 
+    @Test func publicationRejectsNullLiteralInFormFlow() throws {
+        let file = "reject/pending-form-flow-minimal.json"
+        let fixture = try changingForm(in: file) { _, props in
+            try mutateFlow(&props) { flow in
+                try mutateOperation(&flow, at: 0) { operation in
+                    operation["failureText"] = .object([
+                        "type": .string("literal"), "value": .null
+                    ])
+                }
+            }
+        }
+        #expect(throws: ServerUICompositionError(
+            .invalidValue,
+            "/document/pages/2/components/0/props/flow/operations/0/failureText/value"
+        )) {
+            try decode(fixture, from: file)
+        }
+    }
+
     @Test func flowOperandsAndPredicatesReturnUnavailableWithoutFlow() {
         let reading = EmptyFormFlowReading()
         #expect(ServerUIOperand.draft(key: "name", as: .string).evaluate(reading) == .unavailable)

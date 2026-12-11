@@ -1,0 +1,265 @@
+{
+  "format": 1,
+  "name": "form-flow-pick",
+  "note": "Pick copies present non-empty values and nested objects.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-source",
+                  "label": "Run source",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "source"
+                    }
+                  ]
+                },
+                {
+                  "id": "run-consume",
+                  "label": "Run consume",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "consume"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "source",
+          "kind": "response",
+          "service": "fixture.source",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to source."
+          }
+        },
+        {
+          "id": "consume",
+          "kind": "response",
+          "service": "fixture.consume",
+          "data": [
+            {
+              "pick": [
+                "title",
+                "empty"
+              ],
+              "from": {
+                "operation": "source",
+                "path": [
+                  "product"
+                ]
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to consume."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "source",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "source": [
+        {
+          "after": 0,
+          "json": {
+            "product": {
+              "title": "Soup",
+              "empty": "",
+              "nested": {
+                "code": "x"
+              }
+            }
+          }
+        }
+      ],
+      "consume": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "run-source"
+      },
+      {
+        "settle": "source"
+      },
+      {
+        "press": "run-consume"
+      },
+      {
+        "settle": "consume"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "source": "running",
+          "consume": "idle"
+        },
+        "calls": [
+          {
+            "id": "source",
+            "service": "fixture.source",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-source",
+          "run-consume"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "source": "succeeded",
+          "consume": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-source",
+          "run-consume"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "source": "succeeded",
+          "consume": "running"
+        },
+        "calls": [
+          {
+            "id": "consume",
+            "service": "fixture.consume",
+            "data": {
+              "title": "Soup"
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-source",
+          "run-consume"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "source": "succeeded",
+          "consume": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-source",
+          "run-consume"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,282 @@
+{
+  "format": 1,
+  "name": "form-flow-submit-blocked",
+  "note": "A failed blocksSubmit operation refuses submission with that operation failure.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-prepare",
+                  "label": "Run prepare",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "prepare"
+                    }
+                  ]
+                },
+                {
+                  "id": "run-save",
+                  "label": "Run save",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "save"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "prepare",
+          "kind": "response",
+          "service": "fixture.prepare",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to prepare."
+          },
+          "failWhen": {
+            "type": "exists",
+            "value": {
+              "type": "read",
+              "from": {
+                "type": "result",
+                "operation": "prepare",
+                "path": [
+                  "message"
+                ]
+              },
+              "as": "string",
+              "missing": "unavailable"
+            }
+          },
+          "blocksSubmit": true
+        },
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "ensure": [
+          "prepare"
+        ],
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Saved"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "prepare": [
+        {
+          "after": 0,
+          "json": {
+            "message": "Already saved."
+          }
+        },
+        {
+          "after": 0,
+          "json": {
+            "message": "Already saved."
+          }
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "run-prepare"
+      },
+      {
+        "settle": "prepare"
+      },
+      {
+        "press": "primary"
+      },
+      {
+        "settle": "prepare"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "prepare": "running",
+          "save": "idle"
+        },
+        "calls": [
+          {
+            "id": "prepare",
+            "service": "fixture.prepare",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "prepare": "failed",
+          "save": "idle"
+        },
+        "calls": [],
+        "status": {
+          "text": "Unable to prepare.",
+          "severity": "error"
+        },
+        "error": "Unable to prepare.",
+        "busy": false,
+        "canSubmit": false,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "prepare": "running",
+          "save": "idle"
+        },
+        "calls": [
+          {
+            "id": "prepare",
+            "service": "fixture.prepare",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "prepare": "failed",
+          "save": "idle"
+        },
+        "calls": [],
+        "status": {
+          "text": "Unable to prepare.",
+          "severity": "error"
+        },
+        "error": "Unable to prepare.",
+        "busy": false,
+        "canSubmit": false,
+        "visibleFields": [
+          "title",
+          "run-prepare",
+          "run-save"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

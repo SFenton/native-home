@@ -1,0 +1,170 @@
+{
+  "format": 1,
+  "name": "form-flow-unavailable-entry-omitted",
+  "note": "Unavailable data entries are omitted while literal null remains authored data.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        },
+        {
+          "key": "missing",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                },
+                {
+                  "id": "run-omit",
+                  "label": "Run omit",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "run",
+                      "operation": "omit"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "omit",
+          "kind": "response",
+          "service": "fixture.omit",
+          "data": [
+            {
+              "key": "missing",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "missing"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            },
+            {
+              "key": "literal",
+              "value": {
+                "type": "literal",
+                "value": null
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to omit."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "omit",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "omit": [
+        {
+          "after": 0,
+          "json": {}
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "press": "run-omit"
+      },
+      {
+        "settle": "omit"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "omit": "running"
+        },
+        "calls": [
+          {
+            "id": "omit",
+            "service": "fixture.omit",
+            "data": {
+              "literal": null
+            }
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-omit"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "omit": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "title",
+          "run-omit"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,392 @@
+{
+  "format": 1,
+  "name": "form-flow-scanner-armed",
+  "note": "A scan is ignored when its key is set; within cooldown a fresh scan is ignored too.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "barcode",
+          "kind": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "scan",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "barcode",
+                  "label": "Barcode",
+                  "control": "barcode-scanner",
+                  "scanner": {
+                    "symbologies": [
+                      "ean-13"
+                    ],
+                    "cooldownMs": 800,
+                    "armedWhen": {
+                      "type": "not",
+                      "of": {
+                        "type": "exists",
+                        "value": {
+                          "type": "read",
+                          "from": {
+                            "type": "draft",
+                            "key": "barcode"
+                          },
+                          "as": "string",
+                          "missing": "unavailable"
+                        }
+                      }
+                    },
+                    "onValue": [
+                      {
+                        "type": "run",
+                        "operation": "resolve"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "clear",
+                  "label": "Clear",
+                  "control": "button",
+                  "do": [
+                    {
+                      "type": "set",
+                      "key": "barcode",
+                      "value": {
+                        "type": "clear"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "resolve",
+          "kind": "response",
+          "service": "fixture.resolve",
+          "data": [
+            {
+              "key": "title",
+              "value": {
+                "type": "read",
+                "from": {
+                  "type": "draft",
+                  "key": "title"
+                },
+                "as": "string",
+                "missing": "unavailable"
+              }
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "background",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to resolve."
+          }
+        }
+      ],
+      "submit": {
+        "operation": "resolve",
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2026-01-31T12:00:00Z",
+    "timeZone": "UTC",
+    "responses": {
+      "resolve": [
+        {
+          "after": 0,
+          "json": {}
+        },
+        {
+          "after": 0,
+          "json": {}
+        }
+      ]
+    }
+  },
+  "expected": {
+    "events": [
+      {
+        "set": {
+          "key": "barcode",
+          "value": "Existing"
+        }
+      },
+      {
+        "scan": "First"
+      },
+      {
+        "press": "clear"
+      },
+      {
+        "scan": "Second"
+      },
+      {
+        "settle": "resolve"
+      },
+      {
+        "press": "clear"
+      },
+      {
+        "scan": "Third"
+      },
+      {
+        "tick": 900
+      },
+      {
+        "scan": "Fourth"
+      },
+      {
+        "settle": "resolve"
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "scan",
+        "draft": {
+          "barcode": "Existing"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {
+          "barcode": "Existing"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "resolve": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {
+          "barcode": "Second"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "running"
+        },
+        "calls": [
+          {
+            "id": "resolve",
+            "service": "fixture.resolve",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {
+          "barcode": "Second"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "resolve": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "resolve": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {},
+        "touched": [],
+        "ops": {
+          "resolve": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {
+          "barcode": "Fourth"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "running"
+        },
+        "calls": [
+          {
+            "id": "resolve",
+            "service": "fixture.resolve",
+            "data": {}
+          }
+        ],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      },
+      {
+        "step": "scan",
+        "draft": {
+          "barcode": "Fourth"
+        },
+        "touched": [
+          "barcode"
+        ],
+        "ops": {
+          "resolve": "succeeded"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "visibleFields": [
+          "barcode",
+          "clear"
+        ],
+        "done": false
+      }
+    ]
+  }
+}
