@@ -596,6 +596,7 @@ final class UKScanManualButton: UIButton {
         self.configuration = configuration
         accessibilityIdentifier = identifier
         accessibilityLabel = title
+        accessibilityTraits = .button
         addAction(UIAction { [weak self] _ in self?.onAction() }, for: .touchUpInside)
         translatesAutoresizingMaskIntoConstraints = false
         heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
