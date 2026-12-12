@@ -144,9 +144,12 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             context: UKContext(store: connection.store, caller: caller), responder: caller,
             canEditBedroom: canEditBedroom, bedrooms: supplied.bedrooms, remotes: supplied.remotes,
             collections: try presentationCollections(settings, for: publication), retaining: nil)
+        let preflightRecords = try prepared.bedroomRegistry.addingCollections(to: try records(for: publication))
         try UKServerUIRenderer.preflight(publication, collections: prepared.collections,
-            records: prepared.bedroomRegistry.addingCollections(to: records(for: publication)),
-            remoteProviders: prepared.remotes, store: connection.store, accountProvider: self, settingsProviders: settings,
+            records: preflightRecords,
+            remoteProviders: prepared.remotes, store: connection.store,
+            formFlowHost: formFlowHost(records: preflightRecords, window: validationSceneID),
+            accountProvider: self, settingsProviders: settings,
             shellHeader: shellHeader)
     }
 

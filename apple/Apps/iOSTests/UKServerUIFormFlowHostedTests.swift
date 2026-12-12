@@ -312,4 +312,27 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
                       "primary footer button must not be covered by a fallback button after busy ends")
         screen.window.isHidden = true
     }
+
+    func testProductionProvidersPreflightAcceptsFormFlowPublication() throws {
+        let directory = URL.temporaryDirectory.appendingPathComponent("formflow-providers-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let cache = HouseConfigCache(fileURL: directory.appendingPathComponent("house.json"))
+        let server = HassServer(baseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:1")))
+        try cache.save(DemoHouse.config, hash: "synthetic", server: server)
+        let session = AppSession(
+            tokenStore: InMemoryTokenStore(),
+            snapshotCache: EntitySnapshotCache(fileURL: directory.appendingPathComponent("entities.json")),
+            houseConfigCache: cache, buildDefault: nil, launchArguments: []
+        )
+        try session.didSignIn(server: server, tokens: .init(accessToken: "synthetic", expiresAt: .distantFuture,
+                                                          refreshToken: "synthetic"))
+        defer { session.signOut() }
+        guard case .signedIn(let connection, _) = session.phase else { return XCTFail("Missing synthetic session") }
+        session.setPublicationUser(try XCTUnwrap(DemoHouse.config.chores.people.first).haUserId, connection: connection)
+        let providers = UKServerUIProductionProviders(session: session, connection: connection)
+        let publication = try ServerUICompositionPublication.decode(UKFormFlowGallery.publicationData())
+        XCTAssertNoThrow(try providers.prepare(publication),
+                         "production preflight must supply formFlowHost when validating authored form-flow publications")
+    }
 }
