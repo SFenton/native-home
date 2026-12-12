@@ -61,6 +61,7 @@
     "server-ui-tab-areas": "Tab areas: the areas of a tab container, each drawn once for the tabs that name it. (components: UKServerUIAreaStack)",
     "server-ui-badges": "Badges: a count or short text on the top trailing corner of a tile or chip. (components: UKServerUIBadgeViews)",
     "server-ui-data-flow": "Data flow session: a document data source that asks Home Assistant, runs a closed list of steps and gives rows. (components: ServerUIFlowSession)",
+    "server-ui-form-flow": "Server UI form flow: an authored multi-step form with retained UIKit rows, Home Assistant operations, native camera controls and explicit exit policy. (components: ServerUIFormFlowEngine, UKServerUIFormFlowFactory, UKServerUIFormView)",
     "server-ui-chart-gauge": "Chart and linear gauge: the document-driven chart and linear gauge, with the weather chart and rail as the second consumer to converge. (components: UKChartView, UKLinearGaugeView)",
     "dial": "Dial and arc track: the generic circular display, authored stopper control and arc with a marker (sh.dial, sh.dial-control, sh.arc-track), with the weather compass, barometer and sun arc drawn through them. (components: UKDialView, UKDialControlView, UKArcTrackView)",
     "derived-value": "Derived value: logic over several entities used in more than one place is evaluated once for the session and wakes its readers only when its result changes. (components: DerivedValue, SharedLogic)"

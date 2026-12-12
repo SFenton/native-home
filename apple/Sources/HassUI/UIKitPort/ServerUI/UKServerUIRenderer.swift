@@ -29,6 +29,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     let localState: ServerUILocalState
     private(set) var collections: [String: ServerUIRowCollection]
     private(set) var records: UKServerUIRecords
+    /// The app-owned transport and refresh boundary for authored multi-step forms.
+    private(set) var formFlowHost: (any ServerUIFormFlowHost)?
     /// The signed-in account the profile nodes read, or `nil` when the host supplies none.
     let accountProvider: (any UKServerUIAccountProvider)?
     private(set) var settingsProviders: [String: any UKServerUISettingsProvider]
@@ -241,12 +243,13 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                           collections: [String: ServerUIRowCollection] = [:],
                           records: UKServerUIRecords = .init(),
                           remoteProviders: [String: ServerUIRemoteSession] = [:], store: EntityStore? = nil,
+                          formFlowHost: (any ServerUIFormFlowHost)? = nil,
                           accountProvider: (any UKServerUIAccountProvider)? = nil,
                           settingsProviders: [String: any UKServerUISettingsProvider] = [:],
                           shellHeader: UKServerUIShellHeaderSource? = nil) throws {
         try UKServerUIPreflight.validate(publication, collections: collections)
         try UKServerUISettingsProviders.validate(publication.document, providers: settingsProviders)
-        try records.validate(publication.document)
+        try records.validate(publication.document, hasFormFlowHost: formFlowHost != nil)
         if publication.capabilities.contains("sh.shell-header@1"), shellHeader == nil {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/navigation/chrome")
         }
@@ -269,6 +272,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     init(publication: ServerUICompositionPublication, context: UKContext, backdrop: HouseBackdropStore,
          collections: [String: ServerUIRowCollection] = [:],
          records: UKServerUIRecords = .init(),
+         formFlowHost: (any ServerUIFormFlowHost)? = nil,
          bedroomProviders: [String: UKServerUIBedroomProvider] = [:],
          remoteProviders: [String: ServerUIRemoteSession] = [:],
          deviceResponder: (any HassServiceResponding)? = nil,
@@ -288,9 +292,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             remotes: remoteProviders, collections: collections, retaining: nil)
         try Self.preflight(publication, collections: prepared.collections,
                            records: prepared.bedroomRegistry.addingCollections(to: records), remoteProviders: prepared.remotes,
-                           store: context.store, accountProvider: accountProvider, settingsProviders: settingsProviders,
+                           store: context.store, formFlowHost: formFlowHost,
+                           accountProvider: accountProvider, settingsProviders: settingsProviders,
                            shellHeader: shellHeader)
         self.settingsProviders = settingsProviders
+        self.formFlowHost = formFlowHost
         self.deviceProviders = prepared.domain
         self.deviceResponder = deviceResponder
         self.canEditBedroom = canEditBedroom
@@ -361,6 +367,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     func validateUpdate(_ candidate: ServerUICompositionPublication,
                         collections nextCollections: [String: ServerUIRowCollection]? = nil,
                         records nextRecords: UKServerUIRecords? = nil,
+                        formFlowHost nextFormFlowHost: (any ServerUIFormFlowHost)? = nil,
                         settingsProviders nextSettings: [String: any UKServerUISettingsProvider]? = nil,
                         bedroomProviders nextBedrooms: [String: UKServerUIBedroomProvider]? = nil,
                         remoteProviders nextRemotes: [String: ServerUIRemoteSession]? = nil,
@@ -370,6 +377,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let prepared = try prepareDeviceProviders(candidate, collections: nextCollections, bedrooms: nextBedrooms, remotes: nextRemotes,
                                                   canEditBedroom: nextCanEditBedroom)
         let replacementRecords = nextRecords ?? records
+        let replacementFormFlowHost = nextFormFlowHost ?? formFlowHost
         let replacesRecords = replacementRecords.identity != records.identity
         let replacementSettings = nextSettings ?? settingsProviders
         let replacesSettings = replacementSettings.keys.contains { settingsProviders[$0] !== replacementSettings[$0] }
@@ -380,7 +388,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         } ?? false
         try Self.preflight(candidate, collections: prepared.collections,
                            records: prepared.bedroomRegistry.addingCollections(to: replacementRecords), remoteProviders: prepared.remotes,
-                           store: pageContext.store, accountProvider: accountProvider, settingsProviders: replacementSettings,
+                           store: pageContext.store, formFlowHost: replacementFormFlowHost,
+                           accountProvider: accountProvider, settingsProviders: replacementSettings,
                            shellHeader: shellHeader)
         guard candidate.document.id == publication.document.id, candidate.publisherId == publication.publisherId else {
             throw UKServerUIRendererError(code: .differentDocument, pointer: "/document/id")
@@ -801,13 +810,16 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     func apply(publication candidate: ServerUICompositionPublication, backdrop: HouseBackdropStore,
                collections nextCollections: [String: ServerUIRowCollection]? = nil,
                records nextRecords: UKServerUIRecords? = nil,
+               formFlowHost nextFormFlowHost: (any ServerUIFormFlowHost)? = nil,
                settingsProviders nextSettings: [String: any UKServerUISettingsProvider]? = nil,
                bedroomProviders nextBedrooms: [String: UKServerUIBedroomProvider]? = nil,
                remoteProviders nextRemotes: [String: ServerUIRemoteSession]? = nil,
                canEditBedroom nextCanEditBedroom: Bool? = nil) throws {
-        if candidate == publication, backdrop === backdropStore, nextRecords == nil, nextBedrooms == nil, nextRemotes == nil,
+        if candidate == publication, backdrop === backdropStore, nextRecords == nil, nextFormFlowHost == nil,
+           nextBedrooms == nil, nextRemotes == nil,
            nextCanEditBedroom == nil, nextSettings == nil, nextCollections == nil { return }
-        try validateUpdate(candidate, collections: nextCollections, records: nextRecords, settingsProviders: nextSettings,
+        try validateUpdate(candidate, collections: nextCollections, records: nextRecords,
+                           formFlowHost: nextFormFlowHost, settingsProviders: nextSettings,
                            bedroomProviders: nextBedrooms, remoteProviders: nextRemotes,
                            canEditBedroom: nextCanEditBedroom)
         let prepared = try prepareDeviceProviders(candidate, collections: nextCollections, bedrooms: nextBedrooms, remotes: nextRemotes,
@@ -815,6 +827,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         try navigation.apply(catalog: ServerUINavigationCatalog(composition: candidate.document))
         try localState.apply(candidate.document.localState)
         if let nextRecords { records = nextRecords }
+        if let nextFormFlowHost { formFlowHost = nextFormFlowHost }
         if let nextSettings { settingsProviders = nextSettings }
         if let nextCollections { suppliedCollections = nextCollections }
         if let nextRemotes { remoteProviders = nextRemotes }
@@ -1315,18 +1328,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let leaving = exitForms(action, from: page)
         if let question = leaving.compactMap(\.busyExitConfirmation).first {
             UKAlerts.alert(.init(title: question.title, message: question.message,
-                                 confirm: .init(title: "Stop", role: .destructive)), from: exitPresenter(for: page)) {
+                                 confirm: .init(title: question.confirmLabel, role: .destructive)), from: exitPresenter(for: page)) {
                 [weak self, weak page] in
                 guard let self, let page else { submission?(.rejected); return }
-                do {
-                    try self.perform(action, from: page, source: source, symbol: symbol, control: control,
-                                     controlValues: controlValues, site: site, confirmed: confirmed,
-                                     deferredConfirmation: deferredConfirmation, submission: submission)
-                } catch let error as UKServerUIRendererError {
-                    self.onError(error); submission?(.rejected)
-                } catch {
-                    self.onError(self.blocked()); submission?(.rejected)
-                }
+                self.replayDiscard(leaving, action: action, from: page, source: source, symbol: symbol)
             }
             return
         }
@@ -1887,8 +1892,12 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     private static func containsScanCamera(in components: [D.Component]) -> Bool {
         components.contains { component in
-            if case .form(let form) = component, form.fields.contains(where: { $0.control == .scanCamera }) {
-                return true
+            if case .form(let form) = component {
+                let legacy = form.fields.contains(where: { $0.control == .scanCamera })
+                let authored = form.flow?.steps.flatMap(\.groups).flatMap(\.fields).contains { field in
+                    switch field.control { case .barcodeScanner, .photoCapture: true; default: false }
+                } == true
+                if legacy || authored { return true }
             }
             return containsScanCamera(in: component.childComponents)
         }
@@ -2008,7 +2017,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             do { try navigation.dismiss(presentationID: dismissed) }
             catch { onError(blocked()) }
         }
-        modal?.viewControllers.compactMap { $0 as? UKServerUIPage }.forEach { $0.retireBedroomDrafts() }
+        modal?.viewControllers.compactMap { $0 as? UKServerUIPage }.forEach {
+            try? $0.formView?.discard()
+            $0.retireBedroomDrafts()
+        }
         if let modal { delegates.removeValue(forKey: ObjectIdentifier(modal)) }
         modal = nil
         homeAssistantWeb = nil

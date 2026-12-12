@@ -142,6 +142,9 @@ public enum ServerUIIngestedCapabilities {
     /// the page is on top, and `navigation.tabsVisibility: "root-only"` hides the navigator on a pushed page.
     public static let pageChrome: [String] = ["sh.page-chrome-hide@1", "sh.tabs-visibility@1"]
 
+    /// Multi-step authored forms and their native camera rows (lane `form-flow`).
+    public static let formFlow: [String] = ["sh.form-flow@1", "sh.barcode-scanner@1", "sh.photo-capture@1"]
+
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + styleGlyphTint + surface + styleParts + tileContract + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + lightTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + boundHumidifierBoolean + boundHumidifierChoice + boundHumidifierTimer + humidifierFaultAlert + edgeOperands + counting + sheetLevels + foldSides + pageChrome }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + styleGlyphTint + surface + styleParts + tileContract + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + lightTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + boundHumidifierBoolean + boundHumidifierChoice + boundHumidifierTimer + humidifierFaultAlert + edgeOperands + counting + sheetLevels + foldSides + pageChrome + formFlow }
 }

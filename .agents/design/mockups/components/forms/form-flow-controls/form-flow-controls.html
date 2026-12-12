@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Form-flow controls · component mockup</title>
+<link rel="stylesheet" href="../../../_kit/kit.css">
+<script src="../../../_kit/kit.js"></script>
+<script src="../../../pages/settings/_household-forms.js"></script>
+</head><body><script>
+(function () {
+  var h = Mock.h, K = Mock.components;
+  var base = Mock.componentConfig('Form-flow controls');
+  function panel(kids) { return h('div', { className: 'ui-card', style: { display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px' } }, kids); }
+  function sw(items, options) { return function (ctx) { return HF.surfaces(ctx, items, options || { basis: 360 }); }; }
+  function camera(title, body, denied) { return panel([
+    h('div', { style: { minHeight: '210px', borderRadius: '20px', background: '#050505', color: 'white', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px', padding: '20px' } }, [
+      h('div', { style: { fontSize: '48px' } }, denied ? 'ⓘ' : '▣'),
+      h('div', { style: { textAlign: 'center' } }, body),
+      body.indexOf('unavailable') < 0 && !denied ? K.PrimaryButton({ title: title }) : null,
+    ]),
+    title === 'Simulate Scan' ? K.PrimaryButton({ title: 'Skip Barcode', secondary: true }) : null,
+  ].filter(Boolean)); }
+  function preset(label, selected, disabled) { var n = K.PrimaryButton({ title: label, secondary: !selected, disabled: disabled }); if (selected) n.appendChild(h('span', { style: { marginLeft: '8px' } }, '✓')); return n; }
+  function action(title, danger, disabled) { var n = K.PrimaryButton({ title: title, secondary: true, disabled: disabled }); if (danger) n.style.color = '#ff453a'; return n; }
+
+  Mock.mount(Object.assign(base, {
+    kind: 'component', id: 'form-flow-controls', title: 'Form-flow controls', area: 'design', status: 'shipped',
+    summary: 'Native rows for authored multi-step forms: barcode and photo cameras, date presets, field actions, notes, blocking progress, step footers, status alerts and completion. Each stays value-and-closure based; the server flow owns state and Home Assistant operations.',
+    source: ['apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKFormDatePresetsView.swift', 'apple/Sources/HassUI/UIKitPort/Features/Inventory/UKFormRows.swift'],
+    spec: ['.agents/patterns/server-ui-form-flow.md', '.agents/patterns/modal-sheet.md'],
+    patterns: ['server-ui-form-flow', 'modal-sheet', 'option-picker', 'info-box'],
+    hig: ['Buttons', 'Progress indicators', 'Pickers', 'Privacy', 'Dynamic Type', 'Accessibility'],
+    entities: [], kitComponents: ['PrimaryButton', 'InlineAlert'],
+    devices: ['iphone', 'duo-folded', 'duo-unfolded-portrait', 'duo-unfolded-landscape', 'ipad-portrait', 'ipad-landscape'],
+    states: Object.assign({}, base.states, {
+      'default': { title: 'Barcode scanner, armed', render: sw([{ label: 'Scanner', node: function () { return camera('Simulate Scan', 'Looking for a Barcode'); } }]) },
+      'camera-starting': { title: 'Camera starting', render: sw([{ label: 'Starting', node: function () { return camera('Starting camera…', 'Starting camera…'); } }]) },
+      'camera-denied': { title: 'Camera permission denied', render: sw([{ label: 'Denied', node: function () { return panel([camera('Simulate Scan', 'Camera access is off. Allow it in Settings.', true), K.PrimaryButton({ title: 'Open Settings', secondary: true })]); } }]) },
+      'camera-unavailable': { title: 'Camera unavailable', render: sw([{ label: 'Unavailable', node: function () { return camera('unavailable', 'Camera unavailable. Enter the details manually.', true); } }]) },
+      'photo': { title: 'Photo capture and shutter', render: sw([{ label: 'Photo', node: function () { return panel([camera('Simulate Photo', 'Take a clear photo of the expiration date.'), K.PrimaryButton({ title: 'Read Expiration Date' })]); } }]) },
+      'date-presets': { title: 'Date presets: one selection', render: sw([{ label: 'Quick Expiration Dates', node: function () { return panel([preset('3 Days', false), preset('1 Week', true), preset('1 Month', false), preset('1 Year', false)]); } }]) },
+      'actions': { title: 'Action and note controls', render: sw([{ label: 'Rows', node: function () { return panel([action('Manually Enter Name'), action('Delete Item', true), h('p', { style: { margin: '8px 0', opacity: .7 } }, 'Prepared food is kept separate from sealed inventory.')]); } }]) },
+      'busy': { title: 'Blocking operation', render: sw([{ label: 'Busy', node: function () { return panel([h('div', { style: { minHeight: '160px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: '12px' } }, [h('div', { style: { fontSize: '32px' } }, '◌'), h('div', {}, 'Looking Up Product')])]); } }]) },
+      'footer': { title: 'Step footer: primary and secondary', render: sw([{ label: 'Two actions', node: function () { return panel([K.PrimaryButton({ title: 'Next' }), K.PrimaryButton({ title: 'Skip Barcode', secondary: true })]); } }]) },
+      'disabled': { title: 'Disabled actions stay drawn', render: sw([{ label: 'Disabled', node: function () { return panel([K.PrimaryButton({ title: 'Next', disabled: true }), action('Read Expiration Date', false, true)]); } }]) },
+      'status': { title: 'Status severities', render: sw([{ label: 'Status', node: function () { return panel([K.InlineAlert({ message: 'Found Tomatoes.', severity: 'info' }), K.InlineAlert({ message: 'Storage suggestion unavailable; using the app default.', severity: 'warning' }), K.InlineAlert({ message: 'Unable to resolve barcode.', severity: 'error' })]); } }]) },
+      'done': { title: 'Done state', render: sw([{ label: 'Done', node: function () { return panel([h('div', { style: { fontSize: '64px', textAlign: 'center', color: '#30d158' } }, '✓'), h('h2', { style: { textAlign: 'center', margin: 0 } }, 'Item Added'), h('p', { style: { textAlign: 'center', margin: 0 } }, 'Added to Pantry')]); } }]) },
+      'ax5': { title: 'Accessibility 5', override: { ts: 'ax5' }, render: sw([{ label: 'Footer', node: function () { return panel([K.PrimaryButton({ title: 'Continue to Review' }), K.PrimaryButton({ title: 'Skip Expiration Date', secondary: true })]); } }]) },
+    }),
+    motion: [{ id: 'step-cut', what: 'Primary, secondary and busy rows swap in place without a transition', token: 'none: a cut', state: 'default', source: 'UKServerUIFormView.swift', reduce: 'unchanged' }],
+    a11y: [{ rule: 'Names and states', note: 'Every control has its authored field label; presets carry selected, disabled controls stay in the tree, and busy status reads "Busy".' }, { rule: 'Targets', note: 'Rows and buttons stay at least 44 pt, with the step and shutter actions using the 50 pt primary target.' }, { rule: 'Dynamic Type', note: 'Labels wrap and footer buttons stack at AX5; the form scrolls rather than clipping actions.' }, { rule: 'Camera', note: 'Denied cameras offer Open Settings and unavailable cameras state the native fallback copy.' }],
+    reviews: { date: '2026-12-11', hig: [{ rule: 'Buttons, Progress indicators, Pickers and Accessibility', verdict: 'pass', note: 'System controls and the shared form rows provide labels, selected and disabled traits, native progress and 44 pt targets.', by: 'apple-hig skill' }], swiftui: [{ rule: 'UIKit port', verdict: 'pass', note: 'The component is UIKit-only and delegates state through values and closures.', by: 'swiftui-pro skill' }] },
+    notes: ['The mockup uses kit stand-ins for the simulated black camera and native progress indicator.', 'The default and disabled camera states never expose a real photo.'],
+    changelog: [{ date: '2026-12-11', note: 'First pass: every authored form-flow control, camera failure and AX5 state.' }],
+  }));
+})();
+</script></body></html>

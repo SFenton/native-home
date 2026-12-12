@@ -186,6 +186,38 @@ private final class BoxEvents {
 
 @MainActor
 struct FormCameraControllerTests {
+    @Test func formFlowSymbologiesMapEveryAuthoredValue() {
+        let authored: [ServerUIFormFlow.Symbology] = [.ean13, .ean8, .upcE, .upcA, .code128, .code39, .qr, .dataMatrix]
+        #expect(authored.map(BarcodeSymbology.init) == [
+            .ean13, .ean8, .upce, .upcA, .code128, .code39, .qr, .dataMatrix
+        ])
+        #expect(BarcodeSymbology.grocery.contains(.upcA))
+    }
+
+    @Test func upcOnlyDeliveryDropsTheEANLeadingZeroWithoutChangingEAN13() async {
+        var upcCodes: [String] = []
+        let upc = FormCameraController(
+            source: .simulated,
+            simulatedBarcode: "0123456789012"
+        )
+        upc.onBarcode = { upcCodes.append($0) }
+        await upc.start(.barcode(symbologies: [.upcA], cooldown: .milliseconds(800)))
+        #expect(upc.simulate() == "123456789012")
+        #expect(upcCodes == ["123456789012"])
+
+        let ean = FormCameraController(
+            source: .simulated,
+            simulatedBarcode: "0123456789012"
+        )
+        await ean.start(.barcode(symbologies: [.upcA, .ean13], cooldown: .milliseconds(800)))
+        #expect(ean.simulate() == "0123456789012")
+
+        #expect(BarcodeSymbology.captureSymbologies(for: [.ean13, .upcA, .qr, .ean13]) == [.ean13, .qr])
+        #expect(BarcodeSymbology.captureSymbologies(for: [.upcA, .ean13]) == [.ean13])
+        #expect(BarcodeSymbology.normalize("4006381333931", for: [.upcA]) == nil)
+        #expect(BarcodeSymbology.normalize("4006381333931", for: [.upcA, .ean13]) == "4006381333931")
+    }
+
     @Test func barcodeModeUsesCustomSymbologiesAndCooldown() async throws {
         let mode = FormCameraController.Mode.barcode(
             symbologies: [.ean8, .code128],
@@ -446,6 +478,18 @@ struct FormCameraControllerTests {
         #expect(stops == 1)
         #expect(controller.mode == secondMode)
         #expect(controller.status == .ready)
+    }
+
+    @Test func startSimulatedArmsAndStopsSynchronously() {
+        let controller = FormCameraController(source: .simulated, simulatedBarcode: "123")
+        let mode = FormCameraController.Mode.barcode(symbologies: [.ean13], cooldown: .milliseconds(800))
+        controller.startSimulated(mode)
+        #expect(controller.mode == mode)
+        #expect(controller.status == .ready)
+        #expect(controller.simulate() == "123")
+        controller.startSimulated(.off)
+        #expect(controller.mode == .off)
+        #expect(controller.status == .off)
     }
 
     @Test func formCameraEnvironmentFlagSelectsSimulation() {
