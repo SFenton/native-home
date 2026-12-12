@@ -30,7 +30,7 @@ final class UKServerUIBarcodeScannerRow: UIView, UKFormCameraGeometryHost {
         )
         column = UKScanCameraColumn(finder: finder, showsManual: false)
         super.init(frame: .zero)
-        finder.holdSpinnersStill(ProcessInfo.processInfo.environment["FENTON_GALLERY"] == "form-flow")
+        finder.holdSpinnersStill(UKDesign.animationsPaused)
         finder.accessibilityIdentifier = identifier
         finder.onGeometryNeedsUpdate = { [weak self] in
             self?.ukRemeasureContainers(includingSelf: true)
@@ -87,7 +87,11 @@ final class UKServerUIBarcodeScannerRow: UIView, UKFormCameraGeometryHost {
         }
         guard camera.mode != mode else { return }
         cameraTask?.cancel()
-        cameraTask = Task { [camera, mode] in await camera.start(mode) }
+        if camera.source == .simulated {
+            camera.startSimulated(mode)
+        } else {
+            cameraTask = Task { [camera, mode] in await camera.start(mode) }
+        }
     }
 
     private func render() {

@@ -27,7 +27,7 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraGeometryHost {
         finder = UKScanViewfinder(symbol: "camera", label: "Live photo camera feed", step: .photo)
         column = UKScanCameraColumn(finder: finder)
         super.init(frame: .zero)
-        finder.holdSpinnersStill(ProcessInfo.processInfo.environment["FENTON_GALLERY"] == "form-flow")
+        finder.holdSpinnersStill(UKDesign.animationsPaused)
         finder.accessibilityIdentifier = identifier
         finder.onGeometryNeedsUpdate = { [weak self] in
             self?.ukRemeasureContainers(includingSelf: true)
@@ -79,7 +79,11 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraGeometryHost {
         }
         guard camera.mode != mode else { return }
         cameraTask?.cancel()
-        cameraTask = Task { [camera, mode] in await camera.start(mode) }
+        if camera.source == .simulated {
+            camera.startSimulated(mode)
+        } else {
+            cameraTask = Task { [camera, mode] in await camera.start(mode) }
+        }
     }
 
     private func capture() {

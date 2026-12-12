@@ -213,6 +213,17 @@ final class FormCameraController {
         await sync(mode: mode)
     }
 
+    /// Synchronously arms the simulated camera so a tap on `scan.simulate` cannot outpace an async start Task.
+    func startSimulated(_ mode: Mode) {
+        guard source == .simulated else { return }
+        guard case .off = mode else {
+            select(mode: mode)
+            status = .ready
+            return
+        }
+        stop()
+    }
+
     /// Stops the camera and invalidates a start that is still suspended on permission or session setup.
     func stop() {
         liveGeneration += 1

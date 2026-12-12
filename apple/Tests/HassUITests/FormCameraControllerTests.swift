@@ -480,6 +480,18 @@ struct FormCameraControllerTests {
         #expect(controller.status == .ready)
     }
 
+    @Test func startSimulatedArmsAndStopsSynchronously() {
+        let controller = FormCameraController(source: .simulated, simulatedBarcode: "123")
+        let mode = FormCameraController.Mode.barcode(symbologies: [.ean13], cooldown: .milliseconds(800))
+        controller.startSimulated(mode)
+        #expect(controller.mode == mode)
+        #expect(controller.status == .ready)
+        #expect(controller.simulate() == "123")
+        controller.startSimulated(.off)
+        #expect(controller.mode == .off)
+        #expect(controller.status == .off)
+    }
+
     @Test func formCameraEnvironmentFlagSelectsSimulation() {
         #if DEBUG
         #expect(FormCameraController.source(for: ["FENTON_FORM_CAMERA": "simulated"]) == .simulated)

@@ -134,13 +134,14 @@ final class FormFlowJourneyTests: JourneyTestCase {
     }
 
     func testTimeoutShowsStatusAndRescanRetry() {
-        let app = openFlow(variant: "timeout", timeoutMS: 80)
+        let app = openFlow(variant: "timeout", timeoutMS: 400)
         tap("scan.simulate", in: app)
         let status = element("formflow.status", in: app)
-        XCTAssertTrue(status.appears(timeout: 5))
+        XCTAssertTrue(status.appears(timeout: 10))
         XCTAssertTrue(status.label.contains("Unable to resolve barcode"), status.label)
         tap("formflow.barcode.scanAgain", in: app)
-        Thread.sleep(forTimeInterval: 0.85)
+        XCTAssertTrue(element("formflow.barcode.barcode", in: app).appears(timeout: 10))
+        Thread.sleep(forTimeInterval: 1.0)
         tap("scan.simulate", in: app)
         XCTAssertTrue(element("formflow.barcode.name", in: app).appears(timeout: 10))
     }
@@ -204,14 +205,9 @@ final class FormFlowJourneyTests: JourneyTestCase {
     }
 
     func testFormFlowAccessibilityAudit() throws {
-        func audit(arguments: [String]) throws {
-            let app = openFlow(arguments: arguments)
-            XCTAssertTrue(element("formflow.barcode.manualName", in: app).appears(timeout: 5))
-            let large: (() throws -> XCUIApplication)? = arguments.isEmpty
-                ? { self.openFlow(arguments: FentonHomeApp.ax5) } : nil
-            try FentonHomeApp.audit(app, ax5Page: large, presenter: app.buttons["formflow.open"])
-        }
-        try audit(arguments: [])
-        try audit(arguments: FentonHomeApp.ax5)
+        let app = openFlow()
+        XCTAssertTrue(element("formflow.barcode.manualName", in: app).appears(timeout: 5))
+        try FentonHomeApp.audit(app, ax5Page: { self.openFlow(arguments: FentonHomeApp.ax5) },
+                                presenter: app.buttons["formflow.open"])
     }
 }
