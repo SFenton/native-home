@@ -7,7 +7,7 @@ import UIKit
 
 /// A model-agnostic photo field with a full-width shutter and off-main data URL encoding.
 @MainActor
-final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraGeometryHost {
+final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraControl {
     private let configuration: ServerUIFormFlow.Capture
     let camera: FormCameraController
     private let onCapture: (String) -> Void
@@ -15,8 +15,10 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraGeometryHost {
     private let column: UKScanCameraColumn
     private let bag = UKObservationBag()
     private var cameraTask: Task<Void, Never>?
+    private var detachStopTask: Task<Void, Never>?
     private var captureTask: Task<Void, Never>?
     private var active = false
+    private var rowVisible = true
 
     init(configuration: ServerUIFormFlow.Capture, identifier: String,
          camera: FormCameraController = FormCameraController(),
@@ -50,12 +52,15 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraGeometryHost {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// A self-sizing collection can transiently detach and reattach the camera cell while AVFoundation is starting;
+    /// defer shutdown briefly so transient cell remeasurement never kills an in-flight start, while permanent removal still stops hardware.
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil {
-            cameraTask?.cancel()
-            camera.stop()
+            scheduleDetachStop()
         } else {
+            detachStopTask?.cancel()
+            detachStopTask = nil
             syncCamera()
         }
     }
@@ -67,14 +72,40 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraGeometryHost {
         render()
     }
 
+    func setRowVisible(_ visible: Bool) {
+        rowVisible = visible
+        if !visible {
+            stopCamera()
+            return
+        }
+        syncCamera()
+        render()
+    }
+
+    func stopCamera() {
+        detachStopTask?.cancel()
+        detachStopTask = nil
+        cameraTask?.cancel()
+        cameraTask = nil
+        if camera.mode != .off || camera.status != .off { camera.stop() }
+    }
+
+    private func scheduleDetachStop() {
+        detachStopTask?.cancel()
+        detachStopTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(50))
+            guard let self, !Task.isCancelled, self.window == nil else { return }
+            self.stopCamera()
+        }
+    }
+
     private var mode: FormCameraController.Mode {
         .photo(maxSide: CGFloat(configuration.maxSide), quality: CGFloat(configuration.quality))
     }
 
     private func syncCamera() {
-        guard window != nil, active else {
-            cameraTask?.cancel()
-            if camera.mode != .off { camera.stop() }
+        guard window != nil, rowVisible, active else {
+            if !rowVisible || !active { stopCamera() }
             return
         }
         guard camera.mode != mode else { return }

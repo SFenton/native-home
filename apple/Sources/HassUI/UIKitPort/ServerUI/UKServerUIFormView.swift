@@ -59,6 +59,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
 
     var blocksPublication: Bool { blocksExit || session?.hasChanges == true }
     var blocksExit: Bool {
+        guard !ended else { return false }
         guard !opening, !commandPrompt else { return true }
         let allowsBusyExit = session?.isBusy == true && session?.exitWhileBusy != .blocked
         return (saving || session?.isBusy == true) && !allowsBusyExit
@@ -66,12 +67,12 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     /// An edited draft always asks before it is dropped (modal-sheet rule 15), also while a `.cancel` busy exit
     /// would end in-flight work; only a `.confirm` busy exit asks its own question instead.
     var needsDiscard: Bool {
-        guard definition?.selectionOnly == false, session?.hasChanges == true,
+        guard !ended, definition?.selectionOnly == false, session?.hasChanges == true,
               session?.confirmsDiscard != false else { return false }
         return busyExitConfirmation == nil
     }
     var busyExitConfirmation: (title: String, message: String, confirmLabel: String)? {
-        guard session?.isBusy == true,
+        guard !ended, session?.isBusy == true,
               case let .confirm(title, message, confirmLabel)? = session?.exitWhileBusy else { return nil }
         return (title, message, confirmLabel)
     }
@@ -85,6 +86,11 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     }
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { stopCameras() }
+    }
 
     func bind(_ definition: ServerUICompositionDocument.Form, factory: UKServerUIFormFactory, page: UKServerUIPage) {
         self.page = page
@@ -360,8 +366,15 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
 
     func discard() throws {
         guard !blocksExit else { throw ServerUIRecordFailure.busy }
+        stopCameras()
         try session?.discard()
         ended = true
+    }
+
+    private func stopCameras() {
+        for control in controls.values {
+            (control.view as? any UKFormCameraControl)?.stopCamera()
+        }
     }
 
     func reopenIfNeeded() {
@@ -377,6 +390,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     private func render(tracked: Bool = false) {
         guard let definition, let form else { return }
         var sections: [UKFormSection] = []
+        var visibleControlKeys = Set<String>()
         var focusField: UITextField?
         var submitOnReturn = false
         if let message = unavailableMessage {
@@ -497,6 +511,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                         self?.render()
                     }
                     controls[controlKey] = control
+                    visibleControlKeys.insert(controlKey)
                     control.update(value, !session.isBusy && !saving && value.enabled)
                     control.textField?.delegate = self
                     if value.key == presentation?.initialFocus {
@@ -504,9 +519,9 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                         submitOnReturn = presentation?.submitOnReturn == true
                     }
                     if control.measuresInnerView || value.control == .scanCamera {
-                        rows.append(.init(id: key, .clear { control.view }, measuresInnerView: true))
+                        rows.append(.init(id: controlKey, .clear { control.view }, measuresInnerView: true))
                     }
-                    else { rows.append(.init(id: key, .custom { control.view })) }
+                    else { rows.append(.init(id: controlKey, .custom { control.view })) }
                 }
                 rows.append(contentsOf: (session as? any UKServerUIFormSessionViews)?.trailingRows(forGroup: group.id) { [weak self] in self?.render() } ?? [])
                 sections.append(.init(id: group.id, header: header, footer: footer, headerStyle: .system, rows: rows))
@@ -551,8 +566,17 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
             submitField?.delegate = self
         }
         form.setSections(sections, animated: false)
+        for (controlKey, control) in controls {
+            (control.view as? any UKFormCameraControl)?.setRowVisible(visibleControlKeys.contains(controlKey))
+        }
         page?.view.setNeedsLayout()
         if let inventory = session as? ServerUIInventoryForm, inventory.model.isFinished, !finishedNavigation {
+            finishedNavigation = true
+            Task { [weak self] in
+                guard let self, let page else { return }
+                page.renderer?.activate(definition.success ?? .dismiss(scope: .currentModal), from: page)
+            }
+        } else if let flowSession = session as? UKServerUIFormFlowSession, flowSession.dismissesOnSave, !finishedNavigation {
             finishedNavigation = true
             Task { [weak self] in
                 guard let self, let page else { return }
@@ -606,7 +630,8 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                 try await session.save()
                 saving = false
                 failure = nil
-                if session.dismissesOnSave, let action = definition?.success {
+                if session.dismissesOnSave,
+                   let action = definition?.success ?? (session is UKServerUIFormFlowSession ? .dismiss(scope: .currentModal) : nil) {
                     finishedNavigation = true
                     page.renderer?.activate(action, from: page)
                 }

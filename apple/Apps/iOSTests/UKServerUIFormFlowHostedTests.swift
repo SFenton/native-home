@@ -335,4 +335,108 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         XCTAssertNoThrow(try providers.prepare(publication),
                          "production preflight must supply formFlowHost when validating authored form-flow publications")
     }
+
+    func testCameraSurvivesTransientDetachDuringLiveStart() async throws {
+        for photo in [false, true] {
+            var starts = 0
+            var stops = 0
+            var resumeStart: CheckedContinuation<Void, Never>?
+            let live = FormCameraController.LiveHarness(
+                start: { _, _, _ in
+                    starts += 1
+                    await withCheckedContinuation { continuation in resumeStart = continuation }
+                },
+                stop: { stops += 1 },
+                capturePhoto: { _, _ in Data([0xFF, 0xD8]) },
+                setOnBarcode: { _ in },
+                resumeScanning: {}
+            )
+            let camera = FormCameraController(source: .live, live: live)
+            let row: UIView = photo
+                ? UKServerUIPhotoCaptureRow(
+                    configuration: .init(maxSide: 1600, quality: 0.8, shutterLabel: "Read Date", onCapture: []),
+                    identifier: "formflow.expiry.photo", camera: camera, onCapture: { _ in }
+                )
+                : UKServerUIBarcodeScannerRow(
+                    configuration: .init(symbologies: [.ean13], cooldownMilliseconds: 800, armedWhen: nil, onValue: []),
+                    identifier: "formflow.barcode.barcode", camera: camera, armed: { true }, onScan: { _ in }
+                )
+            let host = UIViewController()
+            host.view.addSubview(row)
+            row.frame = CGRect(x: 16, y: 16, width: 361, height: 500)
+            let window = HostedPage.show(host, size: CGSize(width: 393, height: 852))
+            (row as? UKServerUIBarcodeScannerRow)?.update(enabled: true)
+            (row as? UKServerUIPhotoCaptureRow)?.update(enabled: true)
+            let started = await FeatureHost.settleAsync(until: { resumeStart != nil })
+            XCTAssertTrue(started)
+            // Simulate a self-sizing collection cell detaching and immediately reattaching mid-start.
+            row.removeFromSuperview()
+            host.view.addSubview(row)
+            resumeStart?.resume()
+            resumeStart = nil
+            let ready = await FeatureHost.settleAsync(until: { camera.status == .ready })
+            XCTAssertTrue(ready, photo ? "photo camera must reach ready after transient detach" : "barcode camera must reach ready after transient detach")
+            XCTAssertEqual(starts, 1)
+            XCTAssertEqual(stops, 0)
+            (row as? any UKFormCameraControl)?.stopCamera()
+            window.isHidden = true
+        }
+    }
+
+    func testConfirmingDiscardDismissesDirtyFormFlowModal() async throws {
+        let screen = try await screen(size: CGSize(width: 393, height: 852))
+        await screen.session.press("manualName")
+        let dirty = await FeatureHost.settleAsync(until: { screen.session.hasChanges })
+        XCTAssertTrue(dirty)
+        let cancel = try XCTUnwrap(screen.page.navigationItem.leftBarButtonItem)
+        XCTAssertTrue(FeatureHost.press(cancel))
+        let asked = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: screen.renderer) != nil })
+        XCTAssertTrue(asked)
+        let alert = try XCTUnwrap(FeatureHost.alert(on: screen.renderer))
+        FeatureHost.answer(alert, alert.actions.first { $0.style == .destructive }?.title)
+        let dismissed = await FeatureHost.settleAsync(until: { screen.renderer.modal == nil })
+        XCTAssertTrue(dismissed, "confirming Discard Changes must dismiss the modal")
+        XCTAssertNil(screen.renderer.lastDiscardReplayError)
+        screen.window.isHidden = true
+    }
+
+    func testScanAgainReturnsFromManualEntryToBarcodeCamera() async throws {
+        let screen = try await screen(size: CGSize(width: 393, height: 852))
+        XCTAssertTrue(FeatureHost.press("formflow.barcode.manualName", in: screen.page.view))
+        let manualShown = await FeatureHost.settleAsync(until: {
+            FeatureHost.view("formflow.barcode.scanAgain", in: screen.page.view) != nil
+        })
+        XCTAssertTrue(manualShown)
+        XCTAssertTrue(FeatureHost.press("formflow.barcode.scanAgain", in: screen.page.view))
+        let cameraReturned = await FeatureHost.settleAsync(until: {
+            FeatureHost.view("formflow.barcode.barcode", in: screen.page.view) != nil
+        })
+        XCTAssertTrue(cameraReturned, "tapping Scan Barcode Again must return to the barcode scanner")
+        XCTAssertEqual(screen.session.engine.draft["manual"], .bool(false))
+        screen.window.isHidden = true
+    }
+
+    func testConfirmingBusyExitAlertDismissesModal() async throws {
+        let screen = try await screen(size: CGSize(width: 393, height: 852), hang: "add",
+                                       confirmLabel: "End Operation")
+        await screen.session.scan("12345")
+        await screen.session.press("primary")
+        await screen.session.capture("data:image/jpeg;base64,AAA=")
+        await screen.session.press("primary")
+        let save = Task { try await screen.session.save() }
+        let busy = await FeatureHost.settleAsync(until: { screen.session.isBusy })
+        XCTAssertTrue(busy)
+        let back = try XCTUnwrap(screen.page.navigationItem.leftBarButtonItem)
+        XCTAssertTrue(FeatureHost.press(back))
+        let asked = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: screen.renderer) != nil })
+        XCTAssertTrue(asked)
+        let alert = try XCTUnwrap(FeatureHost.alert(on: screen.renderer))
+        FeatureHost.answer(alert, "End Operation")
+        let dismissed = await FeatureHost.settleAsync(until: { screen.renderer.modal == nil })
+        XCTAssertTrue(dismissed, "confirming busy-exit alert must dismiss the modal")
+        XCTAssertNil(screen.renderer.lastDiscardReplayError)
+        save.cancel()
+        _ = await save.result
+        screen.window.isHidden = true
+    }
 }

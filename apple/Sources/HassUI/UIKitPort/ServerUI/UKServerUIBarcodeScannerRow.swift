@@ -5,9 +5,18 @@ import UIKit
 
 // MARK: - Barcode scanner row
 
+/// A form camera row whose live hardware lifecycle is coordinated with form visibility and disposal.
+@MainActor
+protocol UKFormCameraControl: UKFormCameraGeometryHost {
+    /// Updates whether the row is currently visible in the form's rendered sections.
+    func setRowVisible(_ visible: Bool)
+    /// Immediately cancels any pending start and stops live camera hardware.
+    func stopCamera()
+}
+
 /// A model-agnostic barcode field using the shared form camera and native scan geometry.
 @MainActor
-final class UKServerUIBarcodeScannerRow: UIView, UKFormCameraGeometryHost {
+final class UKServerUIBarcodeScannerRow: UIView, UKFormCameraControl {
     private let configuration: ServerUIFormFlow.Scanner
     let camera: FormCameraController
     private let armed: () -> Bool
@@ -16,7 +25,9 @@ final class UKServerUIBarcodeScannerRow: UIView, UKFormCameraGeometryHost {
     private let column: UKScanCameraColumn
     private let bag = UKObservationBag()
     private var cameraTask: Task<Void, Never>?
+    private var detachStopTask: Task<Void, Never>?
     private var active = false
+    private var rowVisible = true
 
     init(configuration: ServerUIFormFlow.Scanner, identifier: String,
          camera: FormCameraController = FormCameraController(),
@@ -55,12 +66,15 @@ final class UKServerUIBarcodeScannerRow: UIView, UKFormCameraGeometryHost {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// A self-sizing collection can transiently detach and reattach the camera cell while AVFoundation is starting;
+    /// defer shutdown briefly so transient cell remeasurement never kills an in-flight start, while permanent removal still stops hardware.
     override func didMoveToWindow() {
         super.didMoveToWindow()
         if window == nil {
-            cameraTask?.cancel()
-            camera.stop()
+            scheduleDetachStop()
         } else {
+            detachStopTask?.cancel()
+            detachStopTask = nil
             syncCamera()
         }
     }
@@ -72,6 +86,35 @@ final class UKServerUIBarcodeScannerRow: UIView, UKFormCameraGeometryHost {
         render()
     }
 
+    func setRowVisible(_ visible: Bool) {
+        let reappearing = visible && !rowVisible
+        rowVisible = visible
+        if !visible {
+            stopCamera()
+            return
+        }
+        if reappearing { camera.resumeScanning() }
+        syncCamera()
+        render()
+    }
+
+    func stopCamera() {
+        detachStopTask?.cancel()
+        detachStopTask = nil
+        cameraTask?.cancel()
+        cameraTask = nil
+        if camera.mode != .off || camera.status != .off { camera.stop() }
+    }
+
+    private func scheduleDetachStop() {
+        detachStopTask?.cancel()
+        detachStopTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(50))
+            guard let self, !Task.isCancelled, self.window == nil else { return }
+            self.stopCamera()
+        }
+    }
+
     private var mode: FormCameraController.Mode {
         .barcode(
             symbologies: configuration.symbologies.map(BarcodeSymbology.init),
@@ -80,9 +123,8 @@ final class UKServerUIBarcodeScannerRow: UIView, UKFormCameraGeometryHost {
     }
 
     private func syncCamera() {
-        guard window != nil, active else {
-            cameraTask?.cancel()
-            if camera.mode != .off { camera.stop() }
+        guard window != nil, rowVisible, active else {
+            if !rowVisible || !active { stopCamera() }
             return
         }
         guard camera.mode != mode else { return }

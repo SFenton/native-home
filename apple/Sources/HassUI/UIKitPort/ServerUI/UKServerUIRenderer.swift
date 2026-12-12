@@ -1331,15 +1331,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                                  confirm: .init(title: question.confirmLabel, role: .destructive)), from: exitPresenter(for: page)) {
                 [weak self, weak page] in
                 guard let self, let page else { submission?(.rejected); return }
-                do {
-                    try self.perform(action, from: page, source: source, symbol: symbol, control: control,
-                                     controlValues: controlValues, site: site, confirmed: confirmed,
-                                     deferredConfirmation: deferredConfirmation, submission: submission)
-                } catch let error as UKServerUIRendererError {
-                    self.onError(error); submission?(.rejected)
-                } catch {
-                    self.onError(self.blocked()); submission?(.rejected)
-                }
+                self.replayDiscard(leaving, action: action, from: page, source: source, symbol: symbol)
             }
             return
         }
@@ -2025,7 +2017,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             do { try navigation.dismiss(presentationID: dismissed) }
             catch { onError(blocked()) }
         }
-        modal?.viewControllers.compactMap { $0 as? UKServerUIPage }.forEach { $0.retireBedroomDrafts() }
+        modal?.viewControllers.compactMap { $0 as? UKServerUIPage }.forEach {
+            try? $0.formView?.discard()
+            $0.retireBedroomDrafts()
+        }
         if let modal { delegates.removeValue(forKey: ObjectIdentifier(modal)) }
         modal = nil
         homeAssistantWeb = nil

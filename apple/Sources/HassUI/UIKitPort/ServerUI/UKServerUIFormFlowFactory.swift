@@ -51,10 +51,10 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         }
     }
 
-    var hasChanges: Bool { !flow.engine.done && !flow.engine.touched.isEmpty }
-    var isBusy: Bool { flow.isBusy }
+    var hasChanges: Bool { !flow.engine.closed && !flow.engine.done && !flow.engine.touched.isEmpty }
+    var isBusy: Bool { !flow.engine.closed && flow.isBusy }
     var exitWhileBusy: ServerUIBusyExit {
-        guard flow.isBusy else { return .blocked }
+        guard isBusy else { return .blocked }
         if let confirmation = flow.exitConfirmation {
             return .confirm(title: confirmation.title, message: confirmation.message,
                              confirmLabel: confirmation.confirmLabel)
@@ -72,13 +72,13 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         guard currentPrimaryIsSubmit else { return nil }
         return actionTitle(currentStep.primary)
     }
-    var canSave: Bool { currentPrimaryIsSubmit && !flow.isBusy && primaryEnabled && flow.canSubmit }
+    var canSave: Bool { currentPrimaryIsSubmit && !isBusy && primaryEnabled && flow.canSubmit }
     var error: String? { nil }
     var canReset: Bool { false }
     var resetLabel: String { "Reset Changes" }
-    var dismissesOnSave: Bool { flow.engine.flow.submit.done.mode != .confirm }
-    var confirmsDiscard: Bool { !flow.isBusy && flow.engine.flow.exit?.withChanges == .confirm }
-    var guardsInteractiveDismissal: Bool { true }
+    var dismissesOnSave: Bool { flow.engine.done && flow.engine.flow.submit.done.mode != .confirm }
+    var confirmsDiscard: Bool { !flow.engine.closed && !isBusy && flow.engine.flow.exit?.withChanges == .confirm }
+    var guardsInteractiveDismissal: Bool { !flow.engine.closed && ((hasChanges && confirmsDiscard) || isBusy) }
 
     var progress: ServerUIFormProgress {
         if flow.engine.done {
@@ -151,7 +151,10 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
             return UKServerUIFormControl(view: row) { _, enabled in row.update(enabled: enabled) }
         case let .button(_, role):
             let row = UKFormActionRow(title: field.label, role: role, identifier: identifier)
-            row.onTap = { [weak self] in Task { await self?.flow.press(field.key) } }
+            row.onTap = { [weak self, weak row] in
+                row?.window?.endEditing(true)
+                Task { await self?.flow.press(field.key) }
+            }
             return UKServerUIFormControl(view: row) { _, enabled in row.show(isEnabled: enabled) }
         case let .note(operand):
             let label = UILabel.uk(.footnote, ink: UKDesignInk.secondary)
