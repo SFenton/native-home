@@ -159,6 +159,7 @@ final class UKServerUIScanForm: ServerUISteppedFormSession, UKServerUIFormSessio
     }
 
     var hostsCameraViewfinder: Bool { model.wantedCamera != nil }
+    var ownsStepFooter: Bool { true }
 
     func canRender(_ field: ServerUIFormValue) -> Bool {
         field.control == .scanCamera || (field.control == .number && field.key == "quantity")

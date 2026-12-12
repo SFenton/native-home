@@ -286,4 +286,30 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         XCTAssertEqual(screen.renderer.modal?.options.height, .full)
         screen.window.isHidden = true
     }
+
+    func testStepFooterRemainsHittableAfterBlockingOperationFinishes() async throws {
+        let screen = try await screen(size: CGSize(width: 393, height: 852), variant: "timeout", timeoutMS: 150)
+        let scanning = Task { await screen.session.scan("12345") }
+        let becameBusy = await FeatureHost.settleAsync(until: { screen.session.isBusy })
+        XCTAssertTrue(becameBusy)
+        screen.page.refreshChrome()
+        screen.page.view.layoutIfNeeded()
+        XCTAssertNil(FeatureHost.view("formflow.primary", in: screen.page.view)?.window,
+                     "no step footer is mounted while a blocking operation runs")
+        await scanning.value
+        let ready = await FeatureHost.settleAsync(until: {
+            !screen.session.isBusy && FeatureHost.view("formflow.primary", in: screen.page.view)?.window != nil
+        })
+        XCTAssertTrue(ready)
+        screen.page.refreshChrome()
+        screen.page.view.layoutIfNeeded()
+        let primary = try XCTUnwrap(FeatureHost.view("formflow.primary", in: screen.page.view))
+        XCTAssertFalse(primary.isHidden)
+        XCTAssertFalse(primary.bounds.isEmpty)
+        let center = primary.convert(CGPoint(x: primary.bounds.midX, y: primary.bounds.midY), to: screen.page.view)
+        let hit = screen.page.view.hitTest(center, with: nil)
+        XCTAssertTrue(hit === primary || hit?.isDescendant(of: primary) == true,
+                      "primary footer button must not be covered by a fallback button after busy ends")
+        screen.window.isHidden = true
+    }
 }

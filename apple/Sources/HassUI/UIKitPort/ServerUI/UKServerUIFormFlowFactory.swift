@@ -88,7 +88,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         }
         return .init(
             subtitle: flow.header?.subtitle ?? "",
-            forwardTitle: currentPrimaryIsSubmit ? nil : actionTitle(currentStep.primary),
+            forwardTitle: (flow.isBusy || currentPrimaryIsSubmit) ? nil : actionTitle(currentStep.primary),
             forwardEnabled: !flow.isBusy && primaryEnabled,
             hasPrevious: flow.canGoBack(),
             canSubmit: currentPrimaryIsSubmit
@@ -116,6 +116,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
     var backWhileBusyExits: Bool { true }
     var confirmationIdentifier: String? { "formflow.primary" }
     var pinsFooterAtAccessibilitySizes: Bool { true }
+    var ownsStepFooter: Bool { true }
 
     func canRender(_ field: ServerUIFormValue) -> Bool { presentedField(id: field.key) != nil }
     func isValidDescriptor(_ field: ServerUIFormValue) -> Bool { canRender(field) }

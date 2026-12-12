@@ -272,6 +272,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
             if let footer = activeFooter() {
                 cameraFooterAnchor = footer.clearanceAnchor
                 if !usesInlineStepFooter {
+                    for child in forwardHost.subviews where child !== footer.view { child.removeFromSuperview() }
                     if footer.view.superview !== forwardHost {
                         forwardHost.addSubview(footer.view)
                         footer.view.ukPin(to: forwardHost)
@@ -323,8 +324,9 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
 
     private func activeFooter() -> (view: UIView, clearanceAnchor: UIView)? {
         guard let session, let stepped = session as? any ServerUISteppedFormSession else { return nil }
-        if let custom = (session as? any UKServerUIFormSessionViews)?.footerView(forwardAction: forward.action) {
-            return custom
+        if let views = session as? any UKServerUIFormSessionViews {
+            if let custom = views.footerView(forwardAction: forward.action) { return custom }
+            if views.ownsStepFooter { return nil }
         }
         guard stepped.progress.forwardTitle != nil else { return nil }
         return (forward, forward)

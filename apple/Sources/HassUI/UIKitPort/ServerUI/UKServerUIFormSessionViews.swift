@@ -24,6 +24,8 @@ protocol UKServerUIFormSessionViews: AnyObject {
     var confirmationIdentifier: String? { get }
     /// Whether the step footer remains pinned at accessibility text sizes instead of becoming a lazy collection row.
     var pinsFooterAtAccessibilitySizes: Bool { get }
+    /// Whether ``footerView(forwardAction:)`` owns the step footer exclusively, so `nil` hides the footer instead of falling back.
+    var ownsStepFooter: Bool { get }
     /// Whether a field needs a session-owned control before the generic registry runs.
     func canRender(_ field: ServerUIFormValue) -> Bool
     /// Whether a session-owned value has a valid native descriptor.
@@ -49,6 +51,7 @@ extension UKServerUIFormSessionViews {
     var backWhileBusyExits: Bool { false }
     var confirmationIdentifier: String? { nil }
     var pinsFooterAtAccessibilitySizes: Bool { false }
+    var ownsStepFooter: Bool { false }
     func canRender(_ field: ServerUIFormValue) -> Bool { false }
     func isValidDescriptor(_ field: ServerUIFormValue) -> Bool { field.isValidDescriptor }
     func fieldIdentifier(_ field: ServerUIFormValue) -> String? { nil }
