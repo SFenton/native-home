@@ -221,7 +221,7 @@ struct FormCameraControllerTests {
     @Test func barcodeModeUsesCustomSymbologiesAndCooldown() async throws {
         let mode = FormCameraController.Mode.barcode(
             symbologies: [.ean8, .code128],
-            cooldown: .seconds(2)
+            cooldown: .seconds(60)
         )
         let controller = FormCameraController(source: .simulated, simulatedBarcode: "123")
         var decoded: [String] = []
