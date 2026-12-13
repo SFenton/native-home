@@ -19,6 +19,8 @@ final class FormFlowJourneyTests: JourneyTestCase {
         let started = startApp(app)
         XCTAssertTrue(element("formflow.barcode.barcode", in: started).appears(timeout: 20),
                       "The form-flow gallery did not open: \(started.debugDescription)")
+        XCTAssertTrue(element("scan.simulate", in: started).appears(timeout: 10),
+                      "The simulated camera did not settle: \(started.debugDescription)")
         settleScreen(timeout: 5)
         return started
     }
@@ -51,10 +53,27 @@ final class FormFlowJourneyTests: JourneyTestCase {
             _ = bringIntoTree(id, in: app, timeout: min(timeout, 5))
         }
         XCTAssertTrue(control.waitForExistence(timeout: timeout), "Missing \(id): \(app.debugDescription)")
-        if control.wait(for: \.isHittable, toEqual: true, timeout: min(timeout, 3)) { control.tap(); return }
         let window = app.windows.firstMatch.frame
-        if control.isEnabled, !control.frame.isEmpty,
-           window.contains(CGPoint(x: control.frame.midX, y: control.frame.midY)) {
+        let settleDeadline = Date().addingTimeInterval(min(timeout, 5))
+        var settledFrame: CGRect?
+        while Date() < settleDeadline {
+            if let snapshot = try? control.snapshot() {
+                let frame = snapshot.frame
+                let valid = !frame.isEmpty && frame.width.isFinite && frame.height.isFinite
+                    && frame.width > 0 && frame.height > 0
+                if valid {
+                    settledFrame = frame
+                    if window.contains(CGPoint(x: frame.midX, y: frame.midY)) {
+                        if control.isHittable { control.tap(); return }
+                    } else {
+                        break
+                    }
+                }
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        if let frame = settledFrame, control.isEnabled,
+           window.contains(CGPoint(x: frame.midX, y: frame.midY)) {
             control.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             return
         }

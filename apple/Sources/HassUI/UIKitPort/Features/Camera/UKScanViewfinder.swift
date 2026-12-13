@@ -541,11 +541,13 @@ final class UKScanViewfinder: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        guard bounds.width > 0, bounds.height > 0 else { return }
         preview.frame = bounds
-        let fit = CGSize(width: bounds.width - 2 * HassTokens.Spacing.l, height: bounds.height)
+        let fit = CGSize(width: max(1, bounds.width - 2 * HassTokens.Spacing.l), height: bounds.height)
         UKWrapWidth.set(statusText, to: fit.width)
-        pill.setMaxWidth(bounds.width - 2 * HassTokens.Spacing.m)
-        let pillSize = pill.systemLayoutSizeFitting(CGSize(width: bounds.width - 2 * HassTokens.Spacing.m, height: 0), withHorizontalFittingPriority: .fittingSizeLevel,
+        let pillMaxWidth = max(1, bounds.width - 2 * HassTokens.Spacing.m)
+        pill.setMaxWidth(pillMaxWidth)
+        let pillSize = pill.systemLayoutSizeFitting(CGSize(width: pillMaxWidth, height: 0), withHorizontalFittingPriority: .fittingSizeLevel,
                                                     verticalFittingPriority: .fittingSizeLevel)
         pill.frame = CGRect(x: (bounds.width - pillSize.width) / 2, y: bounds.height - HassTokens.Spacing.l - pillSize.height, width: pillSize.width, height: pillSize.height)
         let contentBottom = pill.isHidden ? bounds.height - HassTokens.Spacing.l : pill.frame.minY - HassTokens.Spacing.s
@@ -556,7 +558,7 @@ final class UKScanViewfinder: UIView {
             stack.frame = CGRect(x: (bounds.width - min(size.width, fit.width)) / 2, y: contentTop + max(0, (contentHeight - size.height) / 2),
                                  width: min(size.width, fit.width), height: size.height)
         }
-        if bounds.width > 0, reportedLayoutSize == nil
+        if reportedLayoutSize == nil
             || abs(bounds.width - (reportedLayoutSize?.width ?? 0)) > 0.5
             || abs(bounds.height - (reportedLayoutSize?.height ?? 0)) > 0.5 {
             reportedLayoutSize = bounds.size
