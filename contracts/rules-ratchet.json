@@ -60,7 +60,7 @@
    "long_lines": 5
   },
   ".agents/design/mockups/components/README.md": {
-   "over_words": 438
+   "over_words": 436
   },
   ".agents/design/mockups/components/bedroom/bed-side-tile/README.md": {
    "forbidden": 2
@@ -966,7 +966,7 @@
   ".agents/patterns/modal-sheet.md": {
    "forbidden": 28,
    "long_lines": 21,
-   "over_words": 4756
+   "over_words": 4755
   },
   ".agents/patterns/module-list.md": {
    "forbidden": 4,

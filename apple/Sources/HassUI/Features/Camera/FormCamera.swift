@@ -11,9 +11,38 @@ import UIKit
 
 /// A barcode format the form camera can read.
 enum BarcodeSymbology: CaseIterable, Equatable, Sendable {
-    case ean13, ean8, upce, code128, code39, itf14
+    case ean13, ean8, upce, upcA, code128, code39, itf14, qr, dataMatrix
 
-    static let grocery: [BarcodeSymbology] = [.ean13, .ean8, .upce, .code128, .code39, .itf14]
+    static let grocery: [BarcodeSymbology] = [.ean13, .ean8, .upce, .upcA, .code128, .code39, .itf14]
+
+    init(_ symbology: ServerUIFormFlow.Symbology) {
+        self = switch symbology {
+        case .ean13: .ean13
+        case .ean8: .ean8
+        case .upcE: .upce
+        case .upcA: .upcA
+        case .code128: .code128
+        case .code39: .code39
+        case .qr: .qr
+        case .dataMatrix: .dataMatrix
+        }
+    }
+
+    /// Deduplicates symbologies onto AVFoundation's metadata vocabulary while preserving order (`.upcA` shares `.ean13`).
+    static func captureSymbologies(for symbologies: [BarcodeSymbology]) -> [BarcodeSymbology] {
+        symbologies.reduce(into: []) { result, symbology in
+            let canonical: BarcodeSymbology = symbology == .upcA ? .ean13 : symbology
+            if !result.contains(canonical) { result.append(canonical) }
+        }
+    }
+
+    /// Removes the EAN-13 prefix zero for UPC-A-only scans and rejects non-UPC-A 13-digit numeric EAN-13 codes.
+    static func normalize(_ code: String, for symbologies: [BarcodeSymbology]) -> String? {
+        guard symbologies.contains(.upcA), !symbologies.contains(.ean13), code.count == 13,
+              code.allSatisfy(\.isNumber) else { return code }
+        guard code.first == "0" else { return nil }
+        return String(code.dropFirst())
+    }
 }
 
 /// A pure, queue-owned barcode cooldown used by both live and simulated cameras.
@@ -184,6 +213,17 @@ final class FormCameraController {
         await sync(mode: mode)
     }
 
+    /// Synchronously arms the simulated camera so a tap on `scan.simulate` cannot outpace an async start Task.
+    func startSimulated(_ mode: Mode) {
+        guard source == .simulated else { return }
+        guard case .off = mode else {
+            select(mode: mode)
+            status = .ready
+            return
+        }
+        stop()
+    }
+
     /// Stops the camera and invalidates a start that is still suspended on permission or session setup.
     func stop() {
         liveGeneration += 1
@@ -208,10 +248,11 @@ final class FormCameraController {
     /// Simulates one barcode scan when the requested mode is barcode capture.
     @discardableResult
     func simulate() -> String? {
-        guard case .barcode = mode,
-              barcodeThrottle.accept(simulatedBarcode, at: .now) else { return nil }
-        onBarcode?(simulatedBarcode)
-        return simulatedBarcode
+        guard case let .barcode(symbologies, _) = mode,
+              let barcode = BarcodeSymbology.normalize(simulatedBarcode, for: symbologies),
+              barcodeThrottle.accept(barcode, at: .now) else { return nil }
+        onBarcode?(barcode)
+        return barcode
     }
 
     /// Captures one JPEG using the current photo settings.
@@ -326,10 +367,11 @@ final class FormCameraController {
     }
 
     private func deliverBarcode(_ code: String) {
-        guard case .barcode = mode else { return }
+        guard case let .barcode(symbologies, _) = mode,
+              let barcode = BarcodeSymbology.normalize(code, for: symbologies) else { return }
         if source == .simulated,
-           !barcodeThrottle.accept(code, at: .now) { return }
-        onBarcode?(code)
+           !barcodeThrottle.accept(barcode, at: .now) { return }
+        onBarcode?(barcode)
     }
 }
 
@@ -481,9 +523,14 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
                     if self.barcodeThrottle.cooldown != cooldown {
                         self.barcodeThrottle = BarcodeThrottle(cooldown: cooldown)
                     }
-                    let types = barcodes
-                        ? symbologies.map(\.objectType).filter(self.metadata.availableMetadataObjectTypes.contains)
-                        : []
+                    let types: [AVMetadataObject.ObjectType]
+                    if barcodes {
+                        types = BarcodeSymbology.captureSymbologies(for: symbologies)
+                            .map(\.objectType)
+                            .filter(self.metadata.availableMetadataObjectTypes.contains)
+                    } else {
+                        types = []
+                    }
                     self.metadata.metadataObjectTypes = types
                     if !self.session.isRunning { self.session.startRunning() }
                     continuation.resume()
@@ -598,9 +645,12 @@ private extension BarcodeSymbology {
         case .ean13: .ean13
         case .ean8: .ean8
         case .upce: .upce
+        case .upcA: .ean13
         case .code128: .code128
         case .code39: .code39
         case .itf14: .itf14
+        case .qr: .qr
+        case .dataMatrix: .dataMatrix
         }
     }
 }

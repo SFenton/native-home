@@ -98,7 +98,12 @@ final class UKHostedSharedScanTests: DemoHouseTestCase {
         try host.perform(.present(modalId: "modal-swatch", arguments: .init(), ifPresented: .reject), from: root)
         XCTAssertTrue(HostedPage.until(8) { host.modal?.topViewController is UKServerUIPage })
         let page = try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
-        let opened = await FeatureHost.settleAsync(until: { page.formView?.session is UKServerUIScanForm })
+        let opened = await FeatureHost.settleAsync(until: {
+            page.formView?.session is UKServerUIScanForm
+                && HostedPage.descendants(of: page.view).contains {
+                    $0.accessibilityIdentifier == "scan.forward" && !$0.isHidden
+                }
+        })
         XCTAssertTrue(opened, "form=\(String(describing: page.formView)) opening=\(page.formView?.opening == true) errors=\(rendererErrors)")
         return (host, window, page)
     }

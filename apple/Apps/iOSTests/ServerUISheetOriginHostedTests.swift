@@ -737,8 +737,10 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
     }
 
     /// Cancel keeps the sheet, the tab and the edit; Discard lets the link through to the home tab.
-    private func assertAsksThenLands(_ host: UKServerUIRenderer, alert: UIAlertController, draft: ServerUIValueForm, sheetOpen: Bool) throws {
+    private func assertAsksThenLands(_ host: UKServerUIRenderer, alert: UIAlertController, from page: UKServerUIPage, draft: ServerUIValueForm, sheetOpen: Bool) throws {
+        XCTAssertTrue(spin({ !HostedPage.isTransitioning(page) }), "The first alert finished presenting")
         FeatureHost.answer(alert, try XCTUnwrap(alert.actions.first { $0.style == .cancel }?.title))
+        XCTAssertTrue(spin({ page.presentedViewController == nil && !HostedPage.isTransitioning(page) }), "Keep Editing closed the first alert")
         HostedPage.wait(0.3)
         XCTAssertEqual(host.modal != nil, sheetOpen, "Cancel keeps the sheet as it was")
         XCTAssertEqual(host.navigation.snapshot.selection, Self.tab, "Cancel keeps the tab")
@@ -749,7 +751,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
     func testADirtyFormOnTheLeavingTabAsksBeforeASheetLinkReachesAnotherTabsPage() throws {
         let (host, root, sheet, draft) = try dirtyLeavingTab()
         host.activate(push(Self.echo), from: sheet)
-        try assertAsksThenLands(host, alert: try askedAlert(from: sheet), draft: draft, sheetOpen: true)
+        try assertAsksThenLands(host, alert: try askedAlert(from: sheet), from: sheet, draft: draft, sheetOpen: true)
         host.activate(push(Self.echo), from: sheet)
         let alert = try askedAlert(from: sheet)
         try discardAndExpect(host, alert: alert, from: sheet, link: push(Self.echo), "Discard closes the sheet and lands on the home tab") {
@@ -767,7 +769,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         XCTAssertTrue(session)
         try draft.set(.string("Edited"), group: "item", field: "name")
         host.activate(push(Self.echo), from: root)
-        try assertAsksThenLands(host, alert: try askedAlert(from: root), draft: draft, sheetOpen: false)
+        try assertAsksThenLands(host, alert: try askedAlert(from: root), from: root, draft: draft, sheetOpen: false)
         host.activate(push(Self.echo), from: root)
         let alert = try askedAlert(from: root)
         try discardAndExpect(host, alert: alert, from: root, link: push(Self.echo), "Discard lands on the home tab and the page") {
@@ -851,7 +853,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         XCTAssertTrue(session)
         try draft.set(.string("Edited"), group: "item", field: "name")
         host.activate(push(Self.echo), from: root)
-        try assertAsksThenLands(host, alert: try askedAlert(from: root), draft: draft, sheetOpen: false)
+        try assertAsksThenLands(host, alert: try askedAlert(from: root), from: root, draft: draft, sheetOpen: false)
         host.activate(push(Self.echo), from: root)
         let alert = try askedAlert(from: root)
         try discardAndExpect(host, alert: alert, from: root, link: push(Self.echo), settled: false, "A slow Discard lands on the home tab and the page") {

@@ -3957,18 +3957,20 @@
       "title": "Add Item scanner (barcode, expiry, review)",
       "path": "modals/inventory/scan-item-sheet",
       "sources": [
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIScanForm.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecordProviders.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Inventory/UKScanItemSheet.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlowFactory.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow.swift",
+        "apple/Sources/HassUI/UIKitPort/Features/Camera/UKScanViewfinder.swift",
         "apple/Sources/HassUI/Features/Camera/FormCamera.swift",
-        "apple/Sources/HassCore/Inventory/ScanItemModel.swift"
+        "apple/Sources/HassCore/ServerUIFormFlow/ServerUIFormFlowEngine.swift"
       ],
       "docs": [
         ".agents/pages/inventory/ios.md"
       ],
       "patterns": [
-        "modal-sheet"
+        "modal-sheet",
+        "server-ui-form-flow"
       ],
       "presentedFrom": [
         "inventory-space"
@@ -7535,6 +7537,49 @@
       "mockup": "components/images/remote-image/remote-image.html",
       "status": "shipped",
       "weight": 1
+    },
+    {
+      "id": "form-flow-controls",
+      "kind": "component",
+      "area": "design",
+      "title": "Form-flow controls",
+      "path": "components/forms/form-flow-controls",
+      "sources": [
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift"
+      ],
+      "docs": [
+        ".agents/patterns/server-ui-form-flow.md"
+      ],
+      "patterns": [
+        "server-ui-form-flow"
+      ],
+      "presentedFrom": [],
+      "presents": [],
+      "devices": [
+        "iphone",
+        "duo",
+        "ipad"
+      ],
+      "appearance": "system-sheet",
+      "statesHint": [
+        "barcode and photo camera states",
+        "date presets and field actions",
+        "busy, disabled, error",
+        "footer and done",
+        "ax5"
+      ],
+      "motionHint": [
+        "step cuts; native activity indicators"
+      ],
+      "inFlight": null,
+      "owner": "server-ui",
+      "mockup": "components/forms/form-flow-controls/form-flow-controls.html",
+      "status": "shipped",
+      "weight": 2
     },
     {
       "id": "schedule-date-fields",

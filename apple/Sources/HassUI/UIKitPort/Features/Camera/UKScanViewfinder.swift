@@ -58,6 +58,12 @@ final class UKCameraStatusPill: UIView {
 
     var displayedText: String? { label.text }
 
+    /// Holds the continuous arc still for deterministic hosted and gallery captures.
+    var holdsSpinnerStill: Bool {
+        get { arc.isPaused }
+        set { arc.isPaused = newValue }
+    }
+
     func show(_ text: String) {
         label.text = text
         accessibilityLabel = text
@@ -321,9 +327,15 @@ final class UKScanViewfinder: UIView {
         if window != nil { onGeometryNeedsUpdate() }
     }
 
+    /// Holds all continuous camera arcs still while this view is shown in the form-flow fixture gallery.
+    func holdSpinnersStill(_ hold: Bool) {
+        statusArc.isPaused = hold
+        pill.holdsSpinnerStill = hold
+    }
+
     /// Applies the current camera geometry during the host's layout pass.
     @discardableResult
-    func applyGeometry(in scroller: UIScrollView, before footer: UIView) -> Bool {
+    func applyGeometry(in scroller: UIScrollView, before footer: UIView?) -> Bool {
         guard let input = geometryInput(in: scroller, before: footer) else { return false }
         installRevealTracking(in: scroller)
         #if DEBUG
@@ -382,15 +394,17 @@ final class UKScanViewfinder: UIView {
         return changed
     }
 
-    func geometryInput(in scroller: UIScrollView, before footer: UIView) -> ScanCameraGeometry.Input? {
+    func geometryInput(in scroller: UIScrollView, before footer: UIView?) -> ScanCameraGeometry.Input? {
         guard let window, row.bounds.width > 0, scroller.bounds.height > 0 else { return nil }
         let manualHeight = (row.superview as? UKScanCameraColumn)?.manualHeight ?? HassTokens.minTarget
         let rowTopAtRest = row.convert(.zero, to: scroller).y + scroller.adjustedContentInset.top
-        let footerVisible = footer.window === window && !footer.isHidden && footer.alpha > 0 && footer.bounds.height > 0
         let scrollerTopInWindow = scroller.convert(scroller.bounds.origin, to: nil).y
-        let clearBottom = footerVisible
-            ? footer.convert(.zero, to: nil).y - scrollerTopInWindow
-            : scroller.bounds.height - scroller.adjustedContentInset.bottom
+        let clearBottom: CGFloat
+        if let footer, footer.window === window, !footer.isHidden, footer.alpha > 0, footer.bounds.height > 0 {
+            clearBottom = footer.convert(.zero, to: nil).y - scrollerTopInWindow
+        } else {
+            clearBottom = scroller.bounds.height - scroller.adjustedContentInset.bottom
+        }
         let displayScale = max(1, traitCollection.displayScale)
         guard rowTopAtRest.isFinite, clearBottom.isFinite, clearBottom > 0,
               manualHeight.isFinite, displayScale.isFinite else { return nil }
@@ -527,11 +541,13 @@ final class UKScanViewfinder: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        guard bounds.width > 0, bounds.height > 0 else { return }
         preview.frame = bounds
-        let fit = CGSize(width: bounds.width - 2 * HassTokens.Spacing.l, height: bounds.height)
+        let fit = CGSize(width: max(1, bounds.width - 2 * HassTokens.Spacing.l), height: bounds.height)
         UKWrapWidth.set(statusText, to: fit.width)
-        pill.setMaxWidth(bounds.width - 2 * HassTokens.Spacing.m)
-        let pillSize = pill.systemLayoutSizeFitting(CGSize(width: bounds.width - 2 * HassTokens.Spacing.m, height: 0), withHorizontalFittingPriority: .fittingSizeLevel,
+        let pillMaxWidth = max(1, bounds.width - 2 * HassTokens.Spacing.m)
+        pill.setMaxWidth(pillMaxWidth)
+        let pillSize = pill.systemLayoutSizeFitting(CGSize(width: pillMaxWidth, height: 0), withHorizontalFittingPriority: .fittingSizeLevel,
                                                     verticalFittingPriority: .fittingSizeLevel)
         pill.frame = CGRect(x: (bounds.width - pillSize.width) / 2, y: bounds.height - HassTokens.Spacing.l - pillSize.height, width: pillSize.width, height: pillSize.height)
         let contentBottom = pill.isHidden ? bounds.height - HassTokens.Spacing.l : pill.frame.minY - HassTokens.Spacing.s
@@ -542,7 +558,7 @@ final class UKScanViewfinder: UIView {
             stack.frame = CGRect(x: (bounds.width - min(size.width, fit.width)) / 2, y: contentTop + max(0, (contentHeight - size.height) / 2),
                                  width: min(size.width, fit.width), height: size.height)
         }
-        if bounds.width > 0, reportedLayoutSize == nil
+        if reportedLayoutSize == nil
             || abs(bounds.width - (reportedLayoutSize?.width ?? 0)) > 0.5
             || abs(bounds.height - (reportedLayoutSize?.height ?? 0)) > 0.5 {
             reportedLayoutSize = bounds.size

@@ -102,7 +102,7 @@ public final class ServerUIFormFlowSession {
         case .warning: .warning
         case .error: .error
         }
-        return ServerUIFormStatus(message: status.text, severity: severity, identifier: "form-flow.status")
+        return ServerUIFormStatus(message: status.text, severity: severity, identifier: "formflow.status")
     }
 
     /// The generic stepped-form progress projection.
@@ -117,7 +117,7 @@ public final class ServerUIFormFlowSession {
             hasPrevious: engine.canGoBack(),
             canSubmit: engine.canSubmit,
             completionTitle: engine.done ? title : nil,
-            completionIdentifier: engine.done ? "form-flow.done" : nil
+            completionIdentifier: engine.done ? "formflow.done" : nil
         )
     }
 

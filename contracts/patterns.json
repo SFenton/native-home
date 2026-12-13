@@ -2640,6 +2640,57 @@
       "supersededBy": null
     },
     {
+      "id": "server-ui-form-flow",
+      "title": "Server UI form flow",
+      "status": "current",
+      "doc": ".agents/patterns/server-ui-form-flow.md",
+      "summary": "an authored multi-step form with retained UIKit rows, Home Assistant operations, native camera controls and explicit exit policy.",
+      "keywords": [
+        "form flow",
+        "ServerUIFormFlow",
+        "sh.form-flow",
+        "barcode scanner",
+        "photo capture",
+        "formflow"
+      ],
+      "web": [],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassCore/ServerUIFormFlow/ServerUIFormFlowEngine.swift",
+            "symbol": "ServerUIFormFlowEngine"
+          },
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlowFactory.swift",
+            "symbol": "UKServerUIFormFlowFactory"
+          },
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift",
+            "symbol": "UKServerUIFormView"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassCore/ServerUIFormFlow/**",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlow*.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift"
+      ],
+      "guards": [],
+      "related": {
+        "patterns": [
+          "server-ui-data-flow",
+          "modal-sheet",
+          "option-picker",
+          "info-box"
+        ]
+      },
+      "supersedes": [],
+      "supersededBy": null
+    },
+    {
       "id": "server-ui-chart-gauge",
       "title": "Chart and linear gauge",
       "status": "current",

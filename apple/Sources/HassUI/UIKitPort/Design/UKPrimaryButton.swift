@@ -29,11 +29,15 @@ public enum UKPrimaryButtonStyle {
 /// While `isBusy` the label gives way to an arc spinner and the busy title; the button keeps its colour and size and ignores
 /// presses; VoiceOver reads the title with value "Busy". Fill it horizontally with constraints (it takes its parent's width).
 public final class UKPrimaryButton: UIControl {
+    /// The visual emphasis of a form-flow step action.
+    public enum Prominence: Equatable, Sendable { case prominent, plain }
+
     /// The action; runs on touch-up inside unless the button is busy.
     public var action: () -> Void
     public var title: String { didSet { refresh() } }
     public var systemImage: String? { didSet { refresh() } }
     public var family: ColorFamily? { didSet { applyColors(animated: true) } }
+    public var prominence: Prominence { didSet { applyColors(animated: true) } }
     public var busyTitle: String? { didSet { refresh() } }
     public var isBusy: Bool { didSet { if isBusy != oldValue { refresh() } } }
 
@@ -53,11 +57,13 @@ public final class UKPrimaryButton: UIControl {
     private let content = UIStackView()
     private var lastColors: (fill: UIColor, label: UIColor)?
 
-    public init(_ title: String, systemImage: String? = nil, family: ColorFamily? = nil, isBusy: Bool = false,
+    public init(_ title: String, systemImage: String? = nil, family: ColorFamily? = nil,
+                prominence: Prominence = .prominent, isBusy: Bool = false,
                 busyTitle: String? = nil, action: @escaping () -> Void) {
         self.title = title
         self.systemImage = systemImage
         self.family = family
+        self.prominence = prominence
         self.isBusy = isBusy
         self.busyTitle = busyTitle
         self.action = action
@@ -121,7 +127,10 @@ public final class UKPrimaryButton: UIControl {
     }
 
     private func applyColors(animated: Bool) {
-        let colors = UKPrimaryButtonStyle.colors(family)
+        let prominent = UKPrimaryButtonStyle.colors(family)
+        let colors: (fill: UIColor, label: UIColor) = prominence == .plain
+            ? (UKDesignInk.primary.withAlphaComponent(0.2), UKDesignInk.primary)
+            : prominent
         defer { lastColors = colors }
         let apply = { [self] in
             fill.backgroundColor = colors.fill

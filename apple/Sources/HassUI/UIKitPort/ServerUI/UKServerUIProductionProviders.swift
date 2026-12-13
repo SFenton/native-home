@@ -144,9 +144,12 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             context: UKContext(store: connection.store, caller: caller), responder: caller,
             canEditBedroom: canEditBedroom, bedrooms: supplied.bedrooms, remotes: supplied.remotes,
             collections: try presentationCollections(settings, for: publication), retaining: nil)
+        let preflightRecords = try prepared.bedroomRegistry.addingCollections(to: try records(for: publication))
         try UKServerUIRenderer.preflight(publication, collections: prepared.collections,
-            records: prepared.bedroomRegistry.addingCollections(to: records(for: publication)),
-            remoteProviders: prepared.remotes, store: connection.store, accountProvider: self, settingsProviders: settings,
+            records: preflightRecords,
+            remoteProviders: prepared.remotes, store: connection.store,
+            formFlowHost: formFlowHost(records: preflightRecords, window: validationSceneID),
+            accountProvider: self, settingsProviders: settings,
             shellHeader: shellHeader)
     }
 
@@ -379,6 +382,19 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
                 result[id] = collection
             }
         }
+    }
+
+    /// The one Home Assistant transport and post-submit refresh boundary used by authored forms in a window.
+    func formFlowHost(records: UKServerUIRecords, window: UUID) -> HassConnectionFormFlowHost {
+        HassConnectionFormFlowHost(connection: connection, refresh: { [weak self] target in
+            guard let self else { return }
+            switch target {
+            case .provider(let id):
+                try await records.collections[id]?.load()
+            case .source(let id):
+                await flows.session(id, window: window)?.refresh()
+            }
+        })
     }
 
     /// What a Data Flow reads and calls: the one connection's feed and calls, the entity store and the signed-in person.

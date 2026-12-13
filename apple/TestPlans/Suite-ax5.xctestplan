@@ -25,6 +25,7 @@
         "ChromeHideJourneyTests/testAnItemsOnlyPageAtAX5()",
         "ChromeHideJourneyTests/testColumnsAtAX5()",
         "ChromeHideJourneyTests/testRootOnlyAtAX5()",
+        "FormFlowJourneyTests/testFooterAndFieldsRemainReachableAtAX5()",
         "HeaderButtonsJourneyTests/testBarKeepsItsSizesAtAX5()",
         "HeaderButtonsJourneyTests/testPhotoButtonKeepsItsSizeAtAX5()",
         "KeptTextJourneyTests/testKeptTextAtAX5()",

@@ -101,6 +101,36 @@ import Testing
         #expect(form.values["name"] == .string("Original"))
     }
 
+    @Test func formSessionAndCompositionDefaultsStayNativeAndStable() throws {
+        let defaults = DefaultingFormSession()
+        #expect(defaults.exitWhileBusy == .blocked)
+        #expect(defaults.header == nil && defaults.status == nil && defaults.saveLabelOverride == nil)
+        #expect(defaults.canReset && defaults.resetLabel == "Reset Changes")
+        #expect(defaults.dismissesOnSave && defaults.confirmsDiscard && !defaults.guardsInteractiveDismissal)
+
+        let node = ServerUICompositionDocument.Node(id: "form", title: "Form", span: 1)
+        let collection = ServerUICompositionDocument.Collection(
+            node: node, providerId: "records", template: .rows,
+            loadingText: "Loading", emptyText: "Empty", selection: nil
+        )
+        #expect(collection.bedroomLinks.isEmpty && collection.listAppearance == nil && !collection.pullsToRefresh)
+        let actions = ServerUICompositionDocument.PinnedActions(
+            node: node, searchProviderId: nil, searchPrompt: "", items: []
+        )
+        #expect(actions.style == .floating && actions.children.isEmpty)
+
+        let presentation = ServerUICompositionDocument.Form.Presentation(
+            initialFocus: nil, sectionHeader: nil, sectionFooter: nil,
+            subtitle: nil, submitOnReturn: false
+        )
+        #expect(!presentation.requiresSingleGroup)
+        let singleGroup = ServerUICompositionDocument.Form.Presentation(
+            initialFocus: "name", sectionHeader: nil, sectionFooter: nil,
+            subtitle: nil, submitOnReturn: false
+        )
+        #expect(singleGroup.requiresSingleGroup)
+    }
+
     @Test func optionalChoiceMayStartUnselectedButRejectsUnknownOptions() throws {
         let choice = ServerUIFormValue.choice("quick", "Quick Dates", "", [.init("Tomorrow", "tomorrow")], control: .options)
         let form = try ServerUIValueForm(identity: identity, fields: [choice]) { _ in }
@@ -111,4 +141,20 @@ import Testing
         #expect(form.values["quick"] == .string(""))
     }
 
+}
+
+
+@MainActor
+private final class DefaultingFormSession: ServerUIFormSession {
+    let identity = ServerUIDraft.Identity(ownerId: "form", recordId: "record")
+    let groups: [ServerUIFormGroup] = []
+    var hasChanges = true
+    var isBusy = false
+    var canSave = false
+    var error: String?
+
+    func set(_ value: ServerUICompositionDocument.LocalValue, group: String, field: String) throws {}
+    func save() async throws {}
+    func reset() throws {}
+    func discard() throws {}
 }

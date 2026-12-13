@@ -285,32 +285,7 @@ final class UKScanItemViewController: UKFormViewController {
 
     /// Provider-owned step copy rendered by the shared form host.
     static func headerSection(_ header: ServerUIFormHeader) -> UKFormSection? {
-        let subtitle = SheetSubtitle.isShown ? nil : header.subtitle
-        let instructions = header.instructions
-        let key = "\(subtitle ?? "")|\(instructions ?? "")"
-        guard subtitle != nil || instructions != nil else { return nil }
-        return UKFormSection(id: "header", rows: [UKFormRow(id: "header-\(key)", .clear {
-            let column = UIStackView()
-            column.axis = .vertical
-            column.spacing = HassTokens.Spacing.xs
-            if let subtitle {
-                let label = UILabel.uk(.subheadline, weight: .semibold, ink: UKDesignInk.secondary)
-                label.text = subtitle
-                label.accessibilityIdentifier = "scan.subtitle"
-                column.addArrangedSubview(label)
-            }
-            if let instructions {
-                let label = UILabel.uk(.body, ink: UKDesignInk.secondary)
-                let paragraph = NSMutableParagraphStyle()
-                paragraph.paragraphSpacing = 8
-                label.attributedText = NSAttributedString(string: instructions, attributes: [.paragraphStyle: paragraph])
-                column.addArrangedSubview(label)
-            }
-            let inset = UKScanInset(column, horizontal: HassTokens.Spacing.l, vertical: HassTokens.Spacing.s)
-            inset.isAccessibilityElement = true
-            inset.accessibilityLabel = [subtitle, instructions].compactMap { $0 }.joined(separator: ", ")
-            return inset
-        })])
+        UKFormChromeSections.header(header)
     }
 
     static func processingView() -> UIView {
@@ -344,20 +319,7 @@ final class UKScanItemViewController: UKFormViewController {
     }
 
     static func statusSection(_ status: ServerUIFormStatus) -> UKFormSection {
-        let severity: UKInlineAlertView.Severity = switch status.severity {
-        case .info: .info
-        case .warning: .warning
-        case .error: .error
-        }
-        return UKFormSection(id: "status", rows: [UKFormRow(id: "status-\(status.message)-\(status.severity)", .clear {
-            let alert = UKInlineAlertView(status.message, severity: severity, stacksAtAccessibilitySizes: true)
-            let inset = UKScanInset(alert, horizontal: HassTokens.Spacing.l, vertical: HassTokens.Spacing.xs)
-            inset.isAccessibilityElement = true
-            inset.accessibilityIdentifier = status.identifier
-            inset.accessibilityLabel = alert.accessibilityLabel
-            inset.accessibilityTraits = .staticText
-            return inset
-        })])
+        UKFormChromeSections.status(status)
     }
 
     private func cameraSection(finder: UKScanViewfinder, manualTitle: String, manualID: String, manual: @escaping () -> Void) -> UKFormSection {
@@ -634,6 +596,7 @@ final class UKScanManualButton: UIButton {
         self.configuration = configuration
         accessibilityIdentifier = identifier
         accessibilityLabel = title
+        accessibilityTraits = .button
         addAction(UIAction { [weak self] _ in self?.onAction() }, for: .touchUpInside)
         translatesAutoresizingMaskIntoConstraints = false
         heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
@@ -719,6 +682,7 @@ final class UKScanProductHeaderView: UIView {
 /// Lays out the camera and its manual-entry alternative as one intrinsically sized form row.
 final class UKScanCameraColumn: UIView {
     private let finder: UKScanViewfinder
+    private let showsManual: Bool
     private let manual = UKScanManualButton(title: "", identifier: "", action: {})
     private var onManual: () -> Void = {}
     private var measuredMinimumHeight: CGFloat = 0
@@ -726,11 +690,13 @@ final class UKScanCameraColumn: UIView {
     private var minimumHeightRevision = 1
     private var consumedMinimumHeightRevision = 0
 
-    init(finder: UKScanViewfinder) {
+    init(finder: UKScanViewfinder, showsManual: Bool = true) {
         self.finder = finder
+        self.showsManual = showsManual
         super.init(frame: .zero)
         finder.row.translatesAutoresizingMaskIntoConstraints = true
         manual.translatesAutoresizingMaskIntoConstraints = true
+        manual.isHidden = !showsManual
         addSubview(finder.row)
         addSubview(manual)
         manual.onAction = { [weak self] in self?.onManual() }
@@ -744,7 +710,7 @@ final class UKScanCameraColumn: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// The laid-out manual alternative height, without measuring during a geometry pass.
-    var manualHeight: CGFloat { max(HassTokens.minTarget, manual.bounds.height) }
+    var manualHeight: CGFloat { showsManual ? max(HassTokens.minTarget, manual.bounds.height) : 0 }
 
     /// The row's complete height, including the manual alternative, at the card's current width.
     var minimumHeight: CGFloat {
@@ -753,7 +719,7 @@ final class UKScanCameraColumn: UIView {
             CGSize(width: width, height: 0), withHorizontalFittingPriority: .required,
             verticalFittingPriority: .fittingSizeLevel
         ).height
-        return finder.row.preferredHeight + max(HassTokens.minTarget, buttonHeight)
+        return finder.row.preferredHeight + (showsManual ? max(HassTokens.minTarget, buttonHeight) : 0)
     }
 
     /// Changes the action below the camera without rebuilding the row that owns the running camera.
@@ -763,6 +729,12 @@ final class UKScanCameraColumn: UIView {
         manual.accessibilityLabel = title
         onManual = action
         remeasureMinimumHeight()
+    }
+
+    /// Updates the optional action's enabled state in place.
+    func setManualEnabled(_ enabled: Bool) {
+        manual.isEnabled = enabled
+        manual.alpha = enabled ? 1 : 0.4
     }
 
     /// Refreshes the exact form-row height after the camera or manual control changes its text metrics.
@@ -830,11 +802,11 @@ final class UKScanCameraColumn: UIView {
         remeasureMinimumHeight()
         let cameraHeight = finder.row.preferredHeight
         finder.row.frame = CGRect(x: 0, y: 0, width: bounds.width, height: cameraHeight)
-        let buttonHeight = max(HassTokens.minTarget, manual.systemLayoutSizeFitting(
+        let buttonHeight = showsManual ? max(HassTokens.minTarget, manual.systemLayoutSizeFitting(
             CGSize(width: bounds.width, height: 0),
             withHorizontalFittingPriority: .required,
             verticalFittingPriority: .fittingSizeLevel
-        ).height)
+        ).height) : 0
         manual.frame = CGRect(x: 0, y: cameraHeight, width: bounds.width, height: buttonHeight)
         remeasureMinimumHeight()
         if bounds.width > 0, reportedLayoutSize == nil
@@ -958,7 +930,7 @@ final class UKScanFooterView: UIView {
 
 }
 
-private final class UKScanInset: UIView {
+final class UKScanInset: UIView {
     private let child: UIView
     private let horizontal: CGFloat
     private let vertical: CGFloat

@@ -1,6 +1,6 @@
 # Components
 
-> **What:** every component mockup, by area, generated from [catalog.json](../catalog.json). **Read when:** you need to see how a component looks today, or to find the mockup to update. Reusable views: design-system pieces, per-feature pieces and extension surfaces.
+> **What:** every component mockup, by area, generated from [catalog.json](../catalog.json). **Read when:** view or update one. Reusable design, feature and extension views.
 
 ## bedroom (2)
 
@@ -37,7 +37,7 @@
 |---|---|---|---|---|
 | [Brightness tile (drag dragger)](tiles/brightness-tile/brightness-tile.html) | `brightness-tile` | shipped | iphone, duo, ipad |  |
 
-## design (33)
+## design (34)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
@@ -52,6 +52,7 @@
 | [Empty and error states (ContentUnavailable usage)](forms/content-unavailable/content-unavailable.html) | `content-unavailable` | shipped | iphone, duo, ipad |  |
 | [FilterSheet, FilterSection, FilterOptionRow](modals/filter-sheet/filter-sheet.html) | `filter-sheet` | shipped | iphone, duo, ipad |  |
 | [FloatingActionBar (actions, search)](controls/floating-action-bar/floating-action-bar.html) | `floating-action-bar` | shipped | iphone, duo, ipad |  |
+| [Form-flow controls](forms/form-flow-controls/form-flow-controls.html) | `form-flow-controls` | shipped | iphone, duo, ipad |  |
 | [GlassTile (five kinds)](tiles/glass-tile/glass-tile.html) | `glass-tile` | shipped | iphone, duo, ipad |  |
 | [HassModal, SheetCloseItem and hassSheet sizing](modals/hass-modal/hass-modal.html) | `hass-modal` | shipped | iphone, duo, ipad |  |
 | [HeaderEdgeFade (content fades under the header)](motion/header-edge-fade/header-edge-fade.html) | `header-edge-fade` | shipped | iphone, duo, ipad |  |

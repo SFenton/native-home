@@ -176,8 +176,8 @@ public enum ServerUIBusyExit: Equatable, Sendable {
     case blocked
     /// Cancel the in-flight response and leave without another prompt.
     case cancel
-    /// Ask before discarding the wait, because the underlying mutation may still land.
-    case confirm(title: String, message: String)
+    /// Ask before discarding the wait, using the authored button label, because the mutation may still land.
+    case confirm(title: String, message: String, confirmLabel: String = "Stop")
 }
 
 /// Provider-owned copy above a form's fields.
@@ -218,6 +218,9 @@ public protocol ServerUIFormSession: AnyObject {
     var error: String? { get }
     var canReset: Bool { get }
     var resetLabel: String { get }
+    var dismissesOnSave: Bool { get }
+    var confirmsDiscard: Bool { get }
+    var guardsInteractiveDismissal: Bool { get }
     func set(_ value: ServerUICompositionDocument.LocalValue, group: String, field: String) throws
     func save() async throws
     func reset() throws
@@ -231,6 +234,12 @@ extension ServerUIFormSession {
     public var saveLabelOverride: String? { nil }
     public var canReset: Bool { hasChanges && !isBusy }
     public var resetLabel: String { "Reset Changes" }
+    /// Whether a successful save should immediately run the authored success action.
+    public var dismissesOnSave: Bool { true }
+    /// Whether a changed draft asks before it is discarded by the host.
+    public var confirmsDiscard: Bool { true }
+    /// Whether interactive dismissal must enter the session's exit policy even without a generic dirty prompt.
+    public var guardsInteractiveDismissal: Bool { false }
 }
 
 /// Provider-owned destructive intent. Authored content cannot manufacture a command target.

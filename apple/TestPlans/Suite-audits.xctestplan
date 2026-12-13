@@ -30,6 +30,7 @@
         "FeedbackJourneyTests/testFeedbackRowsPassAudit()",
         "FloatingActionsJourneyTests/testFilterSheetPassesAccessibilityAudit()",
         "FloatingActionsJourneyTests/testPagePassesAccessibilityAudit()",
+        "FormFlowJourneyTests/testFormFlowAccessibilityAudit()",
         "LayoutJourneyTests/testSignInAuditsInSupportedOrientations()",
         "LayoutJourneyTests/testSignInAuditsInSupportedOrientationsInIPadLandscape()",
         "LightAppearanceAccountSheetJourneyTests",

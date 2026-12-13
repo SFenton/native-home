@@ -1188,8 +1188,14 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     view.bind(value, provider: source, page: self, scrolling: value.node.id == scrollerID)
                 }
             case .form(let value):
-                if let view = entry.view as? UKServerUIFormView, let factory = renderer.records.forms[value.providerId] {
-                    view.bind(value, factory: factory, page: self)
+                if let view = entry.view as? UKServerUIFormView {
+                    let factory: UKServerUIFormFactory? = if let flow = value.flow,
+                                                           let host = renderer.formFlowHost {
+                        UKServerUIFormFlowFactory.make(value, flow: flow, host: host, reader: renderer.reader())
+                    } else {
+                        renderer.records.forms[value.providerId]
+                    }
+                    if let factory { view.bind(value, factory: factory, page: self) }
                 }
             case .recipePart(let value):
                 if let view = entry.view as? UKServerUIRecipePartView, let source = renderer.records.recipes[value.providerId] {

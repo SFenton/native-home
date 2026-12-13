@@ -49,7 +49,8 @@ let package = Package(
                 "FentonActivityViews",
                 "HassDemoHouse",
                 .product(name: "WebRTC", package: "WebRTC", condition: .when(platforms: [.iOS])),
-            ]
+            ],
+            exclude: ["UIKitPort/ServerUI/README.md"]
         ),
         // The synthetic demo house (`DemoHouse`) for the DEBUG gallery and tests; the whole module is `#if DEBUG`, so Release links nothing.
         .target(name: "HassDemoHouse", dependencies: ["HassCore"]),
@@ -65,6 +66,14 @@ let package = Package(
                 "HassTestSupport",
                 .product(name: "HAKit+Mocks", package: "HAKit"),
                 .product(name: "Starscream", package: "Starscream"),
+            ],
+            exclude: [
+                "ContractCorpus", "GlobalChromeCorpus", "StateGolden", "ContractCorpusDepartures.txt",
+                "ServerUICameraFixture.json", "ServerUICompositionFixture.json", "ServerUIDeviceProvidersFixture.json",
+                "ServerUIHomeDomainsFixture.json", "ServerUIHomeFixture.json", "ServerUIPresentationFixture.json",
+                "ServerUIRecordsFixture.json", "ServerUIRemoteFixture.json", "ServerUIRoomsFixture.json",
+                "ServerUISecurityNodes.json", "ServerUIShellAtomsFixture.json", "ServerUIShellFixture.json",
+                "ServerUITodoP003Publication.json", "ServerUIVacuumDescriptorFixture.json",
             ]
         ),
         .testTarget(name: "HassDesignTests", dependencies: ["HassDesign"]),

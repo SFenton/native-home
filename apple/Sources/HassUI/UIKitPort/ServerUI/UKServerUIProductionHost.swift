@@ -186,8 +186,10 @@ final class UKServerUIProductionHost: UIViewController {
     func validate(_ publication: ServerUICompositionPublication) throws {
         let supplied = runtime.providers.supplementalProviders(for: publication)
         let settings = try runtime.providers.settings(for: publication, sceneID: sceneID)
+        let records = try runtime.providers.records(for: publication, sceneID: sceneID)
         try renderer?.validateUpdate(publication, collections: runtime.providers.presentationCollections(settings, for: publication),
-                                     records: runtime.providers.records(for: publication, sceneID: sceneID),
+                                     records: records,
+                                     formFlowHost: runtime.providers.formFlowHost(records: records, window: sceneID),
                                      settingsProviders: settings,
                                      bedroomProviders: supplied.bedrooms,
                                      remoteProviders: supplied.remotes, canEditBedroom: runtime.providers.canEditBedroom)
@@ -215,10 +217,12 @@ final class UKServerUIProductionHost: UIViewController {
         let records = try runtime.providers.records(for: publication, sceneID: sceneID)
         let settings = try runtime.providers.settings(for: publication, sceneID: sceneID, blur: backdrop.blur)
         let collections = try runtime.providers.presentationCollections(settings, for: publication, sceneID: sceneID, appState: appState)
+        let formFlowHost = runtime.providers.formFlowHost(records: records, window: sceneID)
         let (bedrooms, remotes) = runtime.providers.supplementalProviders(for: publication)
         let canEditBedroom = runtime.providers.canEditBedroom
         if let renderer {
-            try renderer.validateUpdate(publication, collections: collections, records: records, settingsProviders: settings,
+            try renderer.validateUpdate(publication, collections: collections, records: records,
+                                        formFlowHost: formFlowHost, settingsProviders: settings,
                                         bedroomProviders: bedrooms, remoteProviders: remotes,
                                         canEditBedroom: canEditBedroom)
             next = renderer
@@ -235,7 +239,7 @@ final class UKServerUIProductionHost: UIViewController {
             context.motion = session.motion
             context.shell = environment
             next = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
-                collections: collections, records: records,
+                collections: collections, records: records, formFlowHost: formFlowHost,
                 bedroomProviders: bedrooms, remoteProviders: remotes,
                 deviceResponder: runtime.providers.caller, scheduleStorage: runtime.providers.caller,
                 canEditBedroom: canEditBedroom,
@@ -257,7 +261,8 @@ final class UKServerUIProductionHost: UIViewController {
                 throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/theme/background")
             }
             if previous != nil {
-                try next.validateUpdate(publication, collections: collections, records: records, settingsProviders: settings,
+                try next.validateUpdate(publication, collections: collections, records: records,
+                                        formFlowHost: formFlowHost, settingsProviders: settings,
                                         bedroomProviders: bedrooms, remoteProviders: remotes,
                                         canEditBedroom: canEditBedroom)
             }
@@ -266,7 +271,7 @@ final class UKServerUIProductionHost: UIViewController {
             let attaching = renderer == nil
             if !attaching {
                 try next.apply(publication: publication, backdrop: backdrop, collections: collections, records: records,
-                               settingsProviders: settings, bedroomProviders: bedrooms, remoteProviders: remotes,
+                               formFlowHost: formFlowHost, settingsProviders: settings, bedroomProviders: bedrooms, remoteProviders: remotes,
                                canEditBedroom: canEditBedroom)
             } else {
                 addChild(next)
