@@ -689,4 +689,89 @@ struct ServerUIFormFlowEngineTests {
         await #expect(throws: ServerUIFormFlowHostError.timeout) { try await task.value }
     }
 
+    @Test func productionHostUnwrapsNestedServiceResponseEnvelope() async throws {
+        let (connection, mock) = makeConnection()
+        let host = HassConnectionFormFlowHost(connection: connection)
+        let wrapped = Task { try await host.call(.init(id: "wrapped", service: "evershelf.prepare_scanned_product",
+                                                       target: nil, data: .object(["name": .string("Milk")]),
+                                                       timeout: .seconds(3), response: true)) }
+        let request = try await pending(mock)
+        request.completion(.success(HAData(value: [
+            "response": ["service_response": ["success": true, "id": 42, "product_fingerprint": "fp-42"]],
+        ])))
+        #expect(try await wrapped.value == .object([
+            "success": .bool(true), "id": .number(42), "product_fingerprint": .string("fp-42"),
+        ]))
+        #expect(HassConnectionFormFlowHost.unwrapResponse(.object(["ok": .bool(true)])) == .object(["ok": .bool(true)]))
+        #expect(HassConnectionFormFlowHost.unwrapResponse(.null) == .null)
+    }
+
+    @Test func blockingFailureMessagePersistsAcrossStepsAndDistinguishesEnsureRetryability() async throws {
+        let host = ServerUIFormFlowManualHost()
+        var prepareCalls = 0
+        host.callHandler = { request in
+            if request.id == "prepare" {
+                prepareCalls += 1
+                return prepareCalls == 1 ? .object(["success": .bool(false)]) : .object(["success": .bool(true)])
+            }
+            return .object(["success": .bool(true)])
+        }
+        let prepareOp = ServerUIFormFlow.Operation(
+            id: "prepare", kind: .response, service: "fixture.prepare", target: nil, data: [],
+            timeoutSeconds: 15, mode: .background, busyText: nil, when: nil, reuse: true,
+            idempotencyKey: nil,
+            failWhen: .compare(.eq, left: .result(operation: "prepare", path: ["success"], as: .boolean), right: .literal(.bool(false))),
+            failureText: .literal(.string("Couldn't save this product. Try again.")),
+            blocksSubmit: true, assign: [], then: [], status: [], exitWhileBusy: nil
+        )
+        let saveOp = operation("save")
+        let step1 = ServerUIFormFlow.Step(
+            id: "step1", title: nil, instructions: [],
+            groups: [.init(id: "g1", title: nil, footer: nil, visibleWhen: nil,
+                           fields: [.init(id: nil, key: "title", label: "Title", control: .text,
+                                          placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil)])],
+            primary: .init(label: .literal(.string("Next")), actions: [.run(operation: "prepare"), .next], enabledWhen: nil),
+            secondary: nil, onEnter: []
+        )
+        let step2 = ServerUIFormFlow.Step(
+            id: "review", title: nil, instructions: [],
+            groups: [.init(id: "g2", title: nil, footer: nil, visibleWhen: nil,
+                           fields: [.init(id: nil, key: "title", label: "Title", control: .text,
+                                          placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil)])],
+            primary: .init(label: .literal(.string("Save")), actions: [.submit], enabledWhen: nil),
+            secondary: nil, onEnter: []
+        )
+        let retryable = ServerUIFormFlow(
+            title: nil, subtitle: nil, draft: [.init(key: "title", kind: .text)],
+            steps: [step1, step2], operations: [prepareOp, saveOp],
+            submit: .init(operation: "save", ensure: ["prepare"], requires: nil, requiresText: nil,
+                          done: .init(mode: .confirm, title: .literal(.string("Saved")), message: nil), refresh: []),
+            exit: nil, unavailableText: nil
+        )
+        let engine = ServerUIFormFlowEngine(flow: retryable, reader: ServerUIFormFlowEmptyReading(), host: host)
+        await engine.press("primary")
+        #expect(await eventually { engine.states["prepare"] == ServerUIFormFlow.Operation.State.failed })
+        #expect(engine.stepID == "review")
+        #expect(engine.blockingFailureMessage == "Couldn't save this product. Try again.")
+        #expect(!engine.hasUnrecoverableSubmitBlock, "failed submit.ensure blocker remains retryable")
+        await engine.press("primary")
+        #expect(engine.done)
+        #expect(engine.blockingFailureMessage == nil)
+
+        // A failed blocksSubmit operation NOT listed in submit.ensure is unrecoverable.
+        prepareCalls = 0
+        let unrecoverable = ServerUIFormFlow(
+            title: nil, subtitle: nil, draft: [.init(key: "title", kind: .text)],
+            steps: [step1, step2], operations: [prepareOp, saveOp],
+            submit: .init(operation: "save", ensure: [], requires: nil, requiresText: nil,
+                          done: .init(mode: .confirm, title: .literal(.string("Saved")), message: nil), refresh: []),
+            exit: nil, unavailableText: nil
+        )
+        let blockedEngine = ServerUIFormFlowEngine(flow: unrecoverable, reader: ServerUIFormFlowEmptyReading(), host: host)
+        await blockedEngine.press("primary")
+        #expect(await eventually { blockedEngine.states["prepare"] == ServerUIFormFlow.Operation.State.failed })
+        #expect(blockedEngine.blockingFailureMessage == "Couldn't save this product. Try again.")
+        #expect(blockedEngine.hasUnrecoverableSubmitBlock)
+    }
+
 }

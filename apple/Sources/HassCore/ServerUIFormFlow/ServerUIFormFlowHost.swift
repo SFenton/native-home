@@ -100,7 +100,7 @@ public final class HassConnectionFormFlowHost: ServerUIFormFlowHost {
                 let result = try await connection.callServiceReturningResult(
                     parts[0], parts[1], target: targetObject ?? [:], data: data.mapValues(\.foundationValue), timeout: request.timeout
                 )
-                return result["response"] ?? .null
+                return Self.unwrapResponse(result["response"] ?? .null)
             }
 
             var fields: [String: any Sendable] = [
@@ -109,12 +109,18 @@ public final class HassConnectionFormFlowHost: ServerUIFormFlowHost {
             if let target = request.target { fields["target"] = target.foundationValue }
             if request.response { fields["return_response"] = true }
             let result = JSONValue(haData: try await connection.sendCommand("call_service", data: fields, timeout: request.timeout))
-            return request.response ? result["response"] ?? .null : .null
+            return request.response ? Self.unwrapResponse(result["response"] ?? .null) : .null
         } catch is CommandTimeout {
             throw ServerUIFormFlowHostError.timeout
         } catch {
             throw ServerUIFormFlowHostError.transport(String(describing: error))
         }
+    }
+
+    /// Unwraps Home Assistant's optional nested `service_response` object so authored paths match EverShelf and Donetick clients.
+    static func unwrapResponse(_ response: JSONValue) -> JSONValue {
+        if let inner = response["service_response"], case .object = inner { return inner }
+        return response
     }
 
     public func now() -> Date { wallClock() }

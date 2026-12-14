@@ -1850,7 +1850,7 @@
                         "id"
                       ]
                     },
-                    "as": "string",
+                    "as": "number",
                     "missing": "unavailable"
                   }
                 }
@@ -3346,7 +3346,7 @@
           "after": 0,
           "json": {
             "success": true,
-            "id": "42",
+            "id": 42,
             "product_fingerprint": "fp-42",
             "prepared_food": false
           }
@@ -3355,7 +3355,7 @@
           "after": 0,
           "json": {
             "success": true,
-            "id": "42",
+            "id": 42,
             "product_fingerprint": "manual-apples",
             "prepared_food": false
           }

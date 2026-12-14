@@ -157,6 +157,18 @@ public final class ServerUIFormFlowEngine {
     public var isBusy: Bool { blockingBusy() }
     /// Whether no blocking operation or submit blocker prevents submission.
     public var canSubmit: Bool { submitReady() }
+    /// The failure message of the first failed `blocksSubmit` operation, so submit steps never hide why submission failed or is blocked.
+    public var blockingFailureMessage: String? {
+        guard let blocked = blockedOperation() else { return nil }
+        let message = failureMessages[blocked.id] ?? text(blocked.failureText)
+        return message.isEmpty ? nil : message
+    }
+    /// Whether a failed `blocksSubmit` operation cannot be retried by `submit.ensure` on submission.
+    public var hasUnrecoverableSubmitBlock: Bool {
+        flow.operations.contains {
+            $0.blocksSubmit && states[$0.id] == .failed && !flow.submit.ensure.contains($0.id)
+        }
+    }
     /// The visible field identities on the active step, in authored order.
     public var visibleFieldIDs: [String] { calculateVisibleFields() }
 

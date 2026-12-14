@@ -230,7 +230,7 @@ struct ServerUIFormFlowParityTests {
             "category": .string("canned"), "barcode": .string(Self.barcode), "prepared_food": .bool(false),
         ])])
         let notFound: JSONValue = .object(["found": .bool(false)])
-        let prepared: JSONValue = .object(["success": .bool(true), "id": .string("42"),
+        let prepared: JSONValue = .object(["success": .bool(true), "id": .number(42),
                                            "product_fingerprint": .string(String(repeating: "f", count: 64)), "prepared_food": .bool(false)])
         let suggested: JSONValue = .object(["success": .bool(true), "location": .string("dispensa"), "source": .string("history_barcode")])
         let expiry: JSONValue = .object(["success": .bool(true), "found": .bool(true), "expiry_date": .string("2027-01-31")])
