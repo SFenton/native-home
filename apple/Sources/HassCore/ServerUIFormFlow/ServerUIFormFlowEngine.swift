@@ -697,7 +697,8 @@ public final class ServerUIFormFlowEngine {
         }
 
         let reusesInput = sameInput || operation.reuse
-        if reusesInput, let existing = inFlight[id], inputsMatch(evaluated, existing.input) {
+        if reusesInput, states[id] == .running, let existing = inFlight[id],
+           existing.generation == generations[id], inputsMatch(evaluated, existing.input) {
             if waitForCompletion { await existing.task.value }
             return
         }
@@ -793,6 +794,7 @@ public final class ServerUIFormFlowEngine {
         }
         results[id] = response
         states[id] = .succeeded
+        if inFlight[id]?.generation == generation { inFlight[id] = nil }
         lastSuccess[id] = input
         for assignment in operation.assign {
             guard generation == generations[id] else { return }
@@ -860,6 +862,7 @@ public final class ServerUIFormFlowEngine {
                       response: JSONValue? = nil, cause: (any Error)? = nil) {
         guard generation == generations[operation.id] else { return }
         states[operation.id] = .failed
+        if inFlight[operation.id]?.generation == generation { inFlight[operation.id] = nil }
         let message = text(operation.failureText, current: response.map { (operation.id, $0) })
         failureMessages[operation.id] = message
         if !message.isEmpty {
