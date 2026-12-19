@@ -41,7 +41,7 @@ struct HomePageGallery {
 @Observable
 final class PageGalleryRecorder: HassServiceCalling {
     private(set) var lastCall = "None"
-    static let theaterShield = "media_player.demo_media_room_1"
+    static let mediaStreamer = "media_player.demo_media_room_1"
     @ObservationIgnored private let store: EntityStore
     @ObservationIgnored private let remote: GalleryServiceRecorder
 
@@ -53,7 +53,7 @@ final class PageGalleryRecorder: HassServiceCalling {
     func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
         lastCall = GalleryServiceRecorder.describe(domain, service, data)
         // Read before the forwarded recorder echoes: it flips the SHIELD on a toggle script, which would hide the state Power ran from.
-        let shieldWasOn = store.value(Self.theaterShield)?.state == "on"
+        let shieldWasOn = store.value(Self.mediaStreamer)?.state == "on"
         try await remote.callService(domain, service, data: data)
         echo(domain, service, data, shieldWasOn: shieldWasOn)
     }
@@ -69,9 +69,9 @@ final class PageGalleryRecorder: HassServiceCalling {
         // Gallery-only, so a journey and the motion perf test can flip a remote's action set from the page: Cinema Streamer's Power
         // turns it on as playing (transport and volume), and Next on it stops it (Power again).
         case ("script", _) where !ScriptPowerActions.toggleScript.isEmpty && service == ScriptPowerActions.toggleScript:
-            if shieldWasOn { update(Self.theaterShield) { $0.state = "playing" } }
-        case ("media_player", "media_next_track") where target == Self.theaterShield:
-            update(Self.theaterShield) { $0.state = "off" }
+            if shieldWasOn { update(Self.mediaStreamer) { $0.state = "playing" } }
+        case ("media_player", "media_next_track") where target == Self.mediaStreamer:
+            update(Self.mediaStreamer) { $0.state = "off" }
         case ("input_boolean", "turn_on"), ("input_boolean", "turn_off"):
             if let target { update(target) { $0.state = service == "turn_on" ? "on" : "off" } }
         case ("input_select", "select_option"):

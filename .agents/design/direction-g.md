@@ -114,7 +114,7 @@ People have no colour of their own. **Rooms do** (owner reversal, 2026-10-16: "r
 - A solid fill per room, a filled white glyph and white text, on or off, in every appearance. The palette names no room: it is sixteen fills in the document's room order, and a room takes the fill at its position in `rooms.grid.items` (`RoomNavigation.paletteIndex(forPath:)`, `RoomPalette.fill(at:)`), wrapping past sixteen.
 - The web colours rooms too (`ha-sfenton-react-dash@f5a7bf9:src/constants/atAGlance.ts:324-340`, `AREA_ITEMS`, drawn as `rgb(color / 0.6)` under white text by `src/components/core/Card.module.css`). Each room keeps its web hue.
 - Room colours now follow each room's position in the house document's room grid, so reordering rooms recolours the ones after it.
-- The raw web values are not usable as fills. Seven of the sixteen miss 4.5:1 with white once composited (Downstairs Hallway 2.9:1, Entryway 3.3:1, Living Room 3.6:1), and Media Room is `rgb(0 0 1)`, invisible on a dark tile.
+- The raw web values are not usable as fills. Seven of the sixteen miss 4.5:1 with white once composited (North Hallway 2.9:1, Entryway 3.3:1, Living Room 3.6:1), and Media Room is `rgb(0 0 1)`, invisible on a dark tile.
 - So each room is moved to a lightness where white holds at least 4.7:1. Every fill is also at least 0.05 (OKLab) from every other room and from every colour family and security mode fill, so a room never reads as a device or an alarm state.
 - Media Room (web black) takes a deep plum and Bathroom 1 (web grey) a slate; neither has a hue to keep.
 - Room cards in the chip overview sheets (Lights, Climate, Occupancy, Contacts, Air Quality) are status tiles, not navigation, and keep their state faces.
@@ -126,7 +126,7 @@ People have no colour of their own. **Rooms do** (owner reversal, 2026-10-16: "r
 | Gym | `#AF5F00` | Garage | `#A6222C` |
 | Bedroom 1 | `#3E3EB7` | Media Room | `#453057` |
 | Office | `#007E94` | Back Deck | `#195E20` |
-| Hallway | `#72492D` | Downstairs Hallway | `#637145` |
+| Hallway | `#72492D` | North Hallway | `#637145` |
 | Guest Bathroom | `#407B6E` | Bathroom 1 | `#59596F` |
 | Dining Room | `#975B46` | Entryway | `#7D7200` |
 

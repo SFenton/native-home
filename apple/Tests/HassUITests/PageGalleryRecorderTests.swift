@@ -17,14 +17,14 @@ struct PageGalleryRecorderTests {
     @Test func powerTurnsAnOnShieldIntoAPlayingOneAndNextStopsIt() async throws {
         let store = EntityStore()
         store.replaceAll(HomePageFixtures.states, freshness: .live)
-        store.apply([EntityState(entityId: PageGalleryRecorder.theaterShield, state: "on")])
+        store.apply([EntityState(entityId: PageGalleryRecorder.mediaStreamer, state: "on")])
         let recorder = PageGalleryRecorder(store: store)
         try await recorder.callService("script", ScriptPowerActions.toggleScript, data: [:])
-        await settle { store.value(PageGalleryRecorder.theaterShield)?.state == "playing" }
-        #expect(store.value(PageGalleryRecorder.theaterShield)?.state == "playing")
-        try await recorder.callService("media_player", "media_next_track", data: ["entity_id": PageGalleryRecorder.theaterShield])
-        await settle { store.value(PageGalleryRecorder.theaterShield)?.state == "off" }
-        #expect(store.value(PageGalleryRecorder.theaterShield)?.state == "off")
+        await settle { store.value(PageGalleryRecorder.mediaStreamer)?.state == "playing" }
+        #expect(store.value(PageGalleryRecorder.mediaStreamer)?.state == "playing")
+        try await recorder.callService("media_player", "media_next_track", data: ["entity_id": PageGalleryRecorder.mediaStreamer])
+        await settle { store.value(PageGalleryRecorder.mediaStreamer)?.state == "off" }
+        #expect(store.value(PageGalleryRecorder.mediaStreamer)?.state == "off")
         #expect(recorder.lastCall.contains("media_next_track"))
     }
 

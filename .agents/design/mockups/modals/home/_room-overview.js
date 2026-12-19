@@ -45,7 +45,7 @@
   var LIGHT_IDS = uniq([].concat.apply([], D.lights.map(function (g) { return g[2].map(function (i) { return i[1]; }); })));
   var CONTACT_IDS = uniq([].concat.apply([], D.contacts.map(function (g) { return g[2].map(function (i) { return i[1]; }); })));
   RO.lightTotal = LIGHT_IDS.length;
-  var BASE = { 'Living Room': 71, 'Guest Room': 69, 'Bedroom 1': 68, 'Gym': 70, 'Hallway': 69, 'Office': 72, 'Kitchen': 71, 'Dining Room': 70, 'Studio': 70, 'Media Room': 68, 'Downstairs Hallway': 68, 'Guest Bathroom': 70, 'Bathroom 1': 71, 'Entryway': 66 };
+  var BASE = { 'Living Room': 71, 'Guest Room': 69, 'Bedroom 1': 68, 'Gym': 70, 'Hallway': 69, 'Office': 72, 'Kitchen': 71, 'Dining Room': 70, 'Studio': 70, 'Media Room': 68, 'North Hallway': 68, 'Guest Bathroom': 70, 'Bathroom 1': 71, 'Entryway': 66 };
   var AIR = { 'Living Room': [12, 3.1, '#33cc66'], 'Guest Room': [18, 4.0, '#33cc66'], 'Office': [58, 16.2, '#ffd60a'], 'Bedroom 1': [9, 2.4, '#33cc66'], 'Studio': [74, 22.5, '#ff9f0a'], 'Media Room': [27, 7.2, '#33cc66'] };
   var VENTS = { 'cover.demo_living_room_1': 50, 'cover.demo_bedroom_1_1': 60, 'cover.demo_office_vent_1': 100, 'cover.demo_kitchen_vent_1': 30, 'cover.demo_media_room_vent_2': 75 };
 
@@ -80,7 +80,7 @@
     if (un) {
       E['input_text.demo_hallway_1'].st = 'unavailable';
       E['sensor.demo_front_door_temperature_1'].st = 'unavailable'; E['input_text.demo_front_door_door_1'].st = 'unavailable';
-      E['sensor.demo_downstairs_hallway_temperature_1'].st = 'unavailable'; E['input_text.demo_downstairs_hallway_1'].st = 'unavailable';
+      E['sensor.demo_north_hallway_temperature_1'].st = 'unavailable'; E['input_text.demo_north_hallway_1'].st = 'unavailable';
       E['cover.demo_gym_vent_1'] = { st: 'unavailable' };
     }
     // occupancy and contacts
@@ -233,7 +233,7 @@
 
   /* ---- tiles -------------------------------------------------------------------------------------------------------------------------------------------- */
   var ROOM_SYM = { 'Living Room': 'sofa', 'Guest Room': 'bed.double', 'Gym': 'dumbbell', 'Bedroom 1': 'bed.double', 'Office': 'desktopcomputer', 'Hallway': 'door.left.hand.open', 'Kitchen': 'stove', 'Studio': 'music.note',
-    'Garage': 'door.garage.closed', 'Media Room': 'film', 'Back Deck': 'flame', 'Downstairs Hallway': 'stairs', 'Guest Bathroom': 'shower', 'Bathroom 1': 'bathtub', 'Dining Room': 'fork.knife', 'Entryway': 'door.left.hand.closed' };
+    'Garage': 'door.garage.closed', 'Media Room': 'film', 'Back Deck': 'flame', 'North Hallway': 'stairs', 'Guest Bathroom': 'shower', 'Bathroom 1': 'bathtub', 'Dining Room': 'fork.knife', 'Entryway': 'door.left.hand.closed' };
   function contactSymbol(win, open) { return win ? (open ? 'window.vertical.open' : 'window.vertical.closed') : (open ? 'door.left.hand.open' : 'door.left.hand.closed'); }
   function overviewSymbol(kind, g, active) {
     if (kind === 'lights') return g[2].length > 1 ? 'lightbulb.2' : 'lightbulb';

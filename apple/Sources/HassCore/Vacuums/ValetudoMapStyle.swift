@@ -117,14 +117,14 @@ public enum ValetudoMapFixtures {
     public static func map(_ vacuumMapId: String) -> ValetudoMap {
         let vacuums = Vacuums.all
         if vacuums.first(where: { $0.vacuumMapId == vacuumMapId })?.zones.count ?? 0 > 4 { return mainFloor }
-        if vacuums.first(where: { $0.zones.count <= 4 })?.vacuumMapId == vacuumMapId { return musicRoom }
+        if vacuums.first(where: { $0.zones.count <= 4 })?.vacuumMapId == vacuumMapId { return studio }
         return simple(Box(minX: 637, maxX: 735, minY: 535, maxY: 688))
     }
 
-    static var musicRoom: ValetudoMap {
+    static var studio: ValetudoMap {
         let segments = [
             Box(id: "3", name: "Studio", minX: 638, maxX: 781, minY: 556, maxY: 667),
-            Box(id: "10", name: "Downstairs Hallway", minX: 710, maxX: 729, minY: 668, maxY: 713),
+            Box(id: "10", name: "North Hallway", minX: 710, maxX: 729, minY: 668, maxY: 713),
             Box(id: "12", name: "Bathroom 3", minX: 638, maxX: 709, minY: 668, maxY: 721),
             Box(id: "4", minX: 505, maxX: 630, minY: 545, maxY: 684),
         ]

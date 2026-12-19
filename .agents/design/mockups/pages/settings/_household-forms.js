@@ -109,7 +109,7 @@
   /* The 14 rooms in the web's order, with a fixture mode each (fixture data, not the house). */
   HF.ROOMS = [
     ['Living Room', 'enabled'], ['Kitchen', 'enabled'], ['Hallway', 'enabled'], ['Gym', 'quieted'], ['Guest Bathroom', 'off'], ['Guest Room', 'paused'], ['Office', 'enabled'],
-    ['Bedroom 1', 'paused'], ['Bathroom 1', 'enabled'], ['Dining Room', 'enabled'], ['Media Room', 'off'], ['Downstairs Hallway', 'enabled'], ['Studio', 'unavailable'], ['Upper Deck', 'enabled'],
+    ['Bedroom 1', 'paused'], ['Bathroom 1', 'enabled'], ['Dining Room', 'enabled'], ['Media Room', 'off'], ['North Hallway', 'enabled'], ['Studio', 'unavailable'], ['Upper Deck', 'enabled'],
   ];
 
   /* ---------------------------------------------------------------- tiles */

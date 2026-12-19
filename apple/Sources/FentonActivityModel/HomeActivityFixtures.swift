@@ -220,7 +220,7 @@ public enum HomeActivityFixtures {
         (HomeActivityAttributes(tag: "job.hot_flash", title: "Hot Flash", kind: "hot_flash", symbol: "hot_flash", tint: "cooling"),
          HomeActivityState(detail: line, value: ActivityValue(kind: .countdown, startTs: t - 140, endTs: t + remaining),
                            controls: [ActivityControl(id: "stop", title: "Stop")],
-                           url: "/sfenton-react-dash/home?path=master-bedroom"))
+                           url: "/sfenton-react-dash/home?path=bedroom-1"))
     }
 
     private static func complete(_ base: Base) -> Base {

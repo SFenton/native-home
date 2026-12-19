@@ -4,8 +4,8 @@ import XCTest
 /// The live publication gives every `page-room-*` page the global toolbar, so these journeys check, on the live server:
 /// - a room opened from Quick Links on a third tab (Security) shows Back, Quick Links and Profile, and the tab bar stays;
 /// - the room with the longest title keeps its large title clear of the Quick Links and Profile circles, at the default size and at
-///   AX5 (frames, not pixels). The collapsed title is not covered: Downstairs Hallway's content fits the window, even at AX5, so the
-///   page cannot scroll and the title never collapses. The journey records that (`title-collapse-not-reachable`) and would check the
+///   AX5 (frames, not pixels). A room whose content fits the window cannot scroll and its title never collapses. The journey records
+///   that (`title-collapse-not-reachable`) and would check the
 ///   collapsed title if a pose ever let it collapse;
 /// - a room card's sheet and a status chip's sheet show Close and neither Quick Links nor Profile.
 ///
@@ -14,9 +14,6 @@ import XCTest
 /// orientation; `TEST_RUNNER_FENTON_UITEST_ORIENTATION=landscape` rotates iPad and the unfolded Duo).
 @MainActor
 final class RoomChromeLiveJourneyTests: RoomLiveJourneyTestCase {
-    /// The room whose title is the longest the live Rooms level offers.
-    private static let longTitleRoom = "Downstairs Hallway"
-
     override class var rotatingFamilies: [FentonHomeApp.Family] { [.iPad, .iPhoneDuo] }
 
     // MARK: - Helpers
@@ -53,6 +50,19 @@ final class RoomChromeLiveJourneyTests: RoomLiveJourneyTestCase {
         assertRoomChrome(app, "room")
     }
 
+    /// Opens the hittable room tile with the longest visible label and returns that exact title.
+    private func openLongestVisibleRoom(_ app: XCUIApplication) -> String {
+        showRoomsLevel(app)
+        let tiles = roomTiles(app)
+        let tile = tiles.max { $0.label.count < $1.label.count }
+        XCTAssertNotNil(tile, "The Rooms level offers no hittable room title")
+        guard let tile else { return "" }
+        let title = tile.label
+        XCTAssertFalse(title.isEmpty, "The longest room tile has no title")
+        tile.tap()
+        return title
+    }
+
     /// The frames of the page title's text inside the header band, found by its label (the navigation bar element spans the width and is left out).
     private func titleFrames(_ app: XCUIApplication, _ title: String, above limit: CGFloat) -> [CGRect] {
         guard let snapshot = try? app.snapshot() else { return [] }
@@ -73,13 +83,14 @@ final class RoomChromeLiveJourneyTests: RoomLiveJourneyTestCase {
     }
 
     /// Checks the large title against both circles, then tries to collapse it; a page that fits cannot scroll, which is recorded, not failed.
-    private func assertTitleClearOfCircles(_ app: XCUIApplication, _ what: String) {
+    private func assertTitleClearOfCircles(_ app: XCUIApplication, title: String) {
+        let what = title
         func circles() -> [CGRect] { [app.buttons["quickLinks.open"].frame, app.buttons["nav.profile"].frame] }
         func assertClear(_ state: String) {
             let found = circles()
             XCTAssertTrue(found.allSatisfy { !$0.isEmpty }, "\(what) \(state): the header circles are missing")
             let band = (found.map(\.maxY).max() ?? 0) + 4
-            let titles = titleFrames(app, Self.longTitleRoom, above: band + 200)
+            let titles = titleFrames(app, title, above: band + 200)
             XCTAssertFalse(titles.isEmpty, "\(what) \(state): no title frame found, nothing was checked")
             for title in titles {
                 for circle in found {
@@ -89,9 +100,9 @@ final class RoomChromeLiveJourneyTests: RoomLiveJourneyTestCase {
         }
         shot(app, "title-large")
         assertClear("large")
-        let before = titleFrames(app, Self.longTitleRoom, above: .greatestFiniteMagnitude)
+        let before = titleFrames(app, title, above: .greatestFiniteMagnitude)
         scrollPageUp(app)
-        let collapsed = titleFrames(app, Self.longTitleRoom, above: .greatestFiniteMagnitude) != before
+        let collapsed = titleFrames(app, title, above: .greatestFiniteMagnitude) != before
         // A page whose content fits the window cannot scroll, so its title never collapses: the large title is then the only state and is
         // recorded as such (the evidence note names it), not failed.
         let note = XCTAttachment(string: collapsed ? "collapsed: the title moved on scroll" : "collapse not reachable: the page content fits the window")
@@ -144,24 +155,24 @@ final class RoomChromeLiveJourneyTests: RoomLiveJourneyTestCase {
 
     // MARK: - Long title
 
-    /// Downstairs Hallway at the default size: the large title and the two circles do not overlap. The collapsed title is not reachable (the content fits).
+    /// The longest visible room at the default size: the large title and the two circles do not overlap.
     func testTheLongestRoomTitleClearsTheCirclesAtTheDefaultSize() throws {
         let app = try FentonHomeApp.launchSignedIn(readyIdentifier: "nav.profile")
         XCTAssertTrue(app.navigationBars["Home"].appears(timeout: 10), "The app did not open on Home")
-        openRoom(app, named: Self.longTitleRoom)
-        waitForLanding(app, Self.longTitleRoom)
-        assertRoomChrome(app, Self.longTitleRoom)
-        assertTitleClearOfCircles(app, "default size")
+        let title = openLongestVisibleRoom(app)
+        waitForLanding(app, title)
+        assertRoomChrome(app, title)
+        assertTitleClearOfCircles(app, title: title)
     }
 
     /// The same at AX5, where the content still fits, so only the large title is checked.
     func testTheLongestRoomTitleClearsTheCirclesAtAX5() throws {
         let app = try FentonHomeApp.launchSignedIn(arguments: FentonHomeApp.ax5, readyIdentifier: "nav.profile")
         XCTAssertTrue(app.navigationBars["Home"].appears(timeout: 10), "The app did not open on Home")
-        openRoom(app, named: Self.longTitleRoom)
-        waitForLanding(app, "\(Self.longTitleRoom) at AX5")
-        assertRoomChrome(app, "\(Self.longTitleRoom) at AX5")
-        assertTitleClearOfCircles(app, "AX5")
+        let title = openLongestVisibleRoom(app)
+        waitForLanding(app, title)
+        assertRoomChrome(app, title)
+        assertTitleClearOfCircles(app, title: title)
     }
 
     // MARK: - Sheets

@@ -6,5 +6,5 @@ extension Vacuums {
     /// The demo house's first vacuum (the multi-room floor).
     static var mainFloor: VacuumConfig { all[0] }
     /// The demo house's second vacuum.
-    static var musicRoom: VacuumConfig { all[1] }
+    static var studio: VacuumConfig { all[1] }
 }

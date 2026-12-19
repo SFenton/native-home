@@ -13,7 +13,8 @@
 #   tools/ios_scrollcost.sh [--section gallery|live|finish|layers|backdrop|flyout|all (or a comma list: flyout,live)] [--only "Living Room,Live Home"] [--env shell|FILE]
 #                           [--label NAME] [--compare BASE.tsv] [--no-build] [--app PATH.app] [--disable headerFade,backdrop]
 #                           [--delay SECONDS] [--device-name "iPhone 17 Pro"] [--launch-env "KEY=VALUE ..."]
-#                           [--ab "base=KEY=VALUE;fix=" --rounds N]
+#                           [--ab "base=KEY=VALUE;fix=" --rounds N] [--surfaces FILE]
+#   --surfaces    Override tools/scrollcost-surfaces.txt (also FENTON_SCROLLCOST_SURFACES); relative paths are resolved before recursion.
 #   --launch-env  Extra launch environment for every surface (space separated).
 #   --ab          A/B in one hold, alternating (`.agents/testing/apple/performance.md`, "Measure A/B in one hold, alternating"): the
 #                 same app launched per variant, `name=KEY=VALUE KEY=VALUE` separated by `;` (an empty value is the plain app).
@@ -52,10 +53,12 @@ DEVICE_INNER=""
 UDID=""
 DERIVED="$ROOT/apple/.build/scrollcost-dd"
 VARIANT_ENV=""
+SURFACES="${FENTON_SCROLLCOST_SURFACES:-$ROOT/tools/scrollcost-surfaces.txt}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --section) SECTION="$2"; shift 2 ;;
     --only) ONLY="$2"; shift 2 ;;
+    --surfaces) SURFACES="$2"; shift 2 ;;
     --env) ENV_FILE="$2"; shift 2 ;;
     --label) LABEL="$2"; shift 2 ;;
     --compare) COMPARE="$2"; shift 2 ;;
@@ -75,6 +78,9 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown argument $1"; exit 2 ;;
   esac
 done
+SURFACES="$(python3 -c 'import sys; from pathlib import Path; print(Path(sys.argv[1]).resolve())' "$SURFACES")"
+if [[ ! -f "$SURFACES" || ! -r "$SURFACES" ]]; then echo "surfaces file is not readable: $SURFACES" >&2; exit 2; fi
+export FENTON_SCROLLCOST_SURFACES="$SURFACES"
 
 # Each --ab variant is `name=ENV...` (the environment may be empty, "fix="); a bare name would be launched as an env word.
 if [[ -n "$AB" ]]; then
@@ -85,7 +91,6 @@ if [[ -n "$AB" ]]; then
 fi
 
 TSV="$ROOT/apple/.build/scrollcost-$LABEL.tsv"
-SURFACES="$ROOT/tools/scrollcost-surfaces.txt"
 BUNDLE="com.sfenton.home"
 
 # Credentials come from the env file without echoing them; only [live] surfaces on a simulator use them.
@@ -179,7 +184,7 @@ if [[ -n "$DEVICE" ]]; then
   # --device-inner inside the hold, then prints the report here.
   if [[ -z "$DEVICE_INNER" ]]; then
     python3 "$ROOT/tools/devcap.py" run --device "$DEVICE" --hold 5400 --purpose "scrollcost on the phone ($(basename "$ROOT"))" -- \
-      "$ROOT/tools/ios_scrollcost.sh" --device-inner --device "$DEVICE" --label "$LABEL" ${ONLY:+--only "$ONLY"} \
+      "$ROOT/tools/ios_scrollcost.sh" --device-inner --device "$DEVICE" --label "$LABEL" --surfaces "$SURFACES" ${ONLY:+--only "$ONLY"} \
       ${DISABLE:+--disable "$DISABLE"} ${DELAY:+--delay "$DELAY"} ${LAUNCH_ENV:+--launch-env "$LAUNCH_ENV"}
   else
     rm -f "$TSV"
@@ -219,7 +224,7 @@ else
   UDID="$(python3 "$ROOT/tools/devcap.py" pick-sim --name "$DEVICE_NAME" --pool "${FENTON_SIM_POOL:-0}" ${PREFER[@]+"${PREFER[@]}"})"
   echo "$UDID" > "$LAST"
   python3 "$ROOT/tools/devcap.py" run --sim "$UDID" --hold 5400 --shutdown-on-timeout --purpose "scrollcost ($(basename "$ROOT"))" -- \
-    "$ROOT/tools/ios_scrollcost.sh" --inner --udid "$UDID" --app "$APP" --section "$SECTION" --label "$LABEL" ${ONLY:+--only "$ONLY"} \
+    "$ROOT/tools/ios_scrollcost.sh" --inner --udid "$UDID" --app "$APP" --section "$SECTION" --label "$LABEL" --surfaces "$SURFACES" ${ONLY:+--only "$ONLY"} \
     ${ENV_FILE:+--env "$ENV_FILE"} ${DISABLE:+--disable "$DISABLE"} ${DELAY:+--delay "$DELAY"} ${LAUNCH_ENV:+--launch-env "$LAUNCH_ENV"} \
     ${AB:+--ab "$AB" --rounds "$ROUNDS"}
 fi

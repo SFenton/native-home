@@ -211,7 +211,7 @@ struct VacuumRuntimeTests {
         #expect(VacuumRuntime.tabs(for: Vacuums.mainFloor, mode: .full, dockState: "idle") == [.controls, .zones, .autoClean, .more, .info])
         #expect(VacuumRuntime.tabs(for: Vacuums.mainFloor, mode: .minimal, dockState: "idle") == [.controls, .autoClean, .info])
         #expect(VacuumRuntime.tabs(for: Vacuums.mainFloor, mode: .minimal, dockState: "drying") == [.controls, .autoClean, .more, .info])
-        #expect(VacuumRuntime.tabs(for: Vacuums.theaterRoom, mode: .full, dockState: nil) == [.controls, .more, .info])
+        #expect(VacuumRuntime.tabs(for: Vacuums.mediaRoom, mode: .full, dockState: nil) == [.controls, .more, .info])
         #expect(VacuumTab.allCases.map(\.title) == ["Controls", "Rooms", "Auto-Clean", "Dock", "Info"])
         #expect(VacuumTab.allCases.allSatisfy { $0.icon.hasPrefix("mdi:") && $0.id == $0.rawValue })
     }
@@ -290,12 +290,12 @@ struct VacuumRuntimeTests {
         #expect(Vacuums.all.map(\.title) == ["Main Floor", "Studio", "Media room"])
         #expect(Vacuums.mainFloor.mapCameraEntityId == "camera.\(Vacuums.mainFloor.vacuumMapId)_map_data")
         #expect(Vacuums.outcomeReconciliations(Vacuums.mainFloor.vacuumMapId).count == 11)
-        #expect(Vacuums.outcomeReconciliations(Vacuums.musicRoom.vacuumMapId).isEmpty)
+        #expect(Vacuums.outcomeReconciliations(Vacuums.studio.vacuumMapId).isEmpty)
         #expect(Vacuums.autoCleanControls[0].isEnabled(state: "off"))
         #expect(!Vacuums.autoCleanControls[0].isEnabled(state: "on"))
         #expect(Vacuums.autoCleanControls[1].isEnabled(state: "on"))
         #expect(Vacuums.autoCleanControls.map(\.domain) == ["switch", "automation", "automation"])
         #expect(Vacuums.mainFloor.zones.first { $0.title == "Closet" }?.segmentName == "Bedroom 1 Closet")
-        #expect(Vacuums.musicRoom.zones[0].segmentName == "Studio")
+        #expect(Vacuums.studio.zones[0].segmentName == "Studio")
     }
 }

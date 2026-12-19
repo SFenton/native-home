@@ -38,7 +38,7 @@ struct HouseholdSettingsTests {
         #expect(Config.Admin.presenceRooms.count == 14)
         #expect(Config.Admin.presenceRooms.first?.title == "Living Room")
         #expect(Config.Admin.presenceRooms.last?.presenceEntityId == "switch.demo_back_deck_presence_1")
-        #expect(Config.Admin.autoResetTiles.map(\.entityId).contains("switch.demo_downstairs_hallway_presence_1"))
+        #expect(Config.Admin.autoResetTiles.map(\.entityId).contains("switch.demo_north_hallway_presence_1"))
         #expect(Set(Config.Admin.presenceRooms.map(\.presenceEntityId)).count == 14)
         #expect(Config.Admin.relayControl.paragraphs.count == 2)
         #expect(Config.Admin.autoReset.paragraphs.count == 2)

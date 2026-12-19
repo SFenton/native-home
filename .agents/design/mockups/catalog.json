@@ -810,7 +810,7 @@
       "owner": "rooms",
       "mockup": "pages/rooms/room-page/room-page.html",
       "status": "shipped",
-      "note": "Rooms: living-room, guest-room, master-bedroom, gym, hallway, office, kitchen, dining-room, back-deck, music-room, theater-room, downstairs-hallway, garage, guest-bathroom, master-bathroom, entryway. Single page in every pose. Bedroom 1 and Kitchen have their own items.",
+      "note": "Rooms: living-room, guest-room, bedroom-1, bedroom-2, hallway, office, kitchen, dining-room, garage, entryway. Single page in every pose. Bedroom 1 and Kitchen have their own items.",
       "weight": 3
     },
     {

@@ -218,7 +218,7 @@ struct VacuumControllerTests {
         let (vacuum, _, _, _, _) = make()
         #expect(vacuum.requiresMop(main.zones.first { $0.title == "Kitchen" }!))
         #expect(!vacuum.requiresMop(main.zones[0]))
-        #expect(vacuum.requiresMop(Vacuums.musicRoom.zones[0]))
+        #expect(vacuum.requiresMop(Vacuums.studio.zones[0]))
         #expect(vacuum.requiresMop(.init(title: "X", entityId: "input_boolean.demo_x", icon: "mdi:sofa")))
     }
 
@@ -601,7 +601,7 @@ struct ValetudoMapLoaderTests {
         let blank = ValetudoMapLoader { _ in png }
         await blank.run(url: nil, live: true)
         #expect(blank.provenance == .none)
-        blank.show(ValetudoMapFixtures.map(Vacuums.musicRoom.vacuumMapId), provenance: .live)
+        blank.show(ValetudoMapFixtures.map(Vacuums.studio.vacuumMapId), provenance: .live)
         #expect(blank.provenance == .live)
         blank.show(nil, provenance: .live)
         #expect(blank.provenance == .none)

@@ -41,7 +41,7 @@
     return h('div', { style: { background: '#14161c', borderRadius: '16px', padding: '14px', overflowX: 'auto' } }, h('table.la-tbl', h('thead', h('tr', ['Card', 'Modifier', 'Value', 'Colour'].map(function (t) { return h('th', t); }))), h('tbody', rows.map(function (r) { return h('tr', r.map(function (c) { return h('td', c); })); }))));
   }
   function links() {
-    var items = [['fan', '/sfenton-react-dash/home?path=guest-bathroom'], ['dishwasher', '/sfenton-react-dash/home?path=kitchen'], ['washer / dryer', '/sfenton-react-dash/home?path=laundry'], ['hot flash', '/sfenton-react-dash/home?path=master-bedroom'], ['vacuum and every vacuum problem', '/sfenton-react-dash/home?path=vacuums']];
+    var items = [['fan', '/sfenton-react-dash/home?path=guest-bathroom'], ['dishwasher', '/sfenton-react-dash/home?path=kitchen'], ['washer / dryer', '/sfenton-react-dash/home?path=laundry'], ['hot flash', '/sfenton-react-dash/home?path=bedroom-1'], ['vacuum and every vacuum problem', '/sfenton-react-dash/home?path=vacuums']];
     var body = items.map(function (i) { return [i[0], h('code', i[1]), h('code', 'fentonhome://liveactivity?url=' + encodeURIComponent(i[1]))]; });
     return h('div', { style: { background: '#14161c', borderRadius: '16px', padding: '14px', overflowX: 'auto' } },
       h('p.la-note', { style: { marginBottom: '10px' } }, 'widgetURL on the Lock Screen view and on the island. A card with no url just opens the app. The app reads it like a notification link (PushLink). The buttons are App Intents (JobControlIntent, a LiveActivityIntent) that run in the app\'s own process; nothing runs in the extension.'),

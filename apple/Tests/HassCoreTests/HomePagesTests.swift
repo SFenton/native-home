@@ -66,7 +66,7 @@ struct MediaPageConfigTests {
         #expect(await run("Game", states: [M.activeMediaSourceEntityId: M.Source.tv]).0.calls.map(\.service) == ["demo_studio_game"])
     }
 
-    @Test func theaterTilesRunTheirScriptsWithoutATarget() async {
+    @Test func mediaRoomTilesRunTheirScriptsWithoutATarget() async {
         let (caller, shown) = await run("Handheld Console", states: ["input_boolean.demo_switch_1": "off"])
         #expect(caller.calls == [RecordingCaller.Call(domain: "script", service: "demo_media_room_handheld_switch", data: [:])])
         #expect(!shown.isActive)

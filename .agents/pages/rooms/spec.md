@@ -18,7 +18,7 @@ Source: `ha-sfenton-react-dash@9ac2a46` `src/constants/roomPages.ts` (`ROOM_PAGE
 - An occupancy card uses Detected/Clear for its default state and distinguishes a reported Unknown from missing or Unavailable. Authored words take precedence. VoiceOver keeps the displayed unknown-state line without inventing one for a card that omits it; redaction masks both displayed and spoken readings as Hidden.
 - Dimmed: unavailable, a `disabledStates` state, or an inactive light/fan/grill/media/power card. Author-disabled cards do nothing; unavailable state sources leave authored navigation available while their commands stay disabled.
 - Washes: `stateColors` (towel rack on), Eight Sleep `hvac_action` (heating, cooling, idle; off with presence).
-- Personal titles: "Your Side" / "Your PC" for the signed-in resident, "<Name>'s Side" for the other.
+- Resident-relative titles: "Your Side" / "Your PC" for the signed-in resident, "<Name>'s Side" for the other.
 - Actions: towel racks flip with explicit `turn_on` / `turn_off` (never `toggle`); PCs press their on/off `input_button` from the shown power state; Studio sources run the remote's toggles.
 
 ## Sheets

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Sprinklers page (web route `/at-a-glance/sprinklers`): the two Orbit B-hyve faucet controllers.
+/// The Sprinklers page (web route `/at-a-glance/sprinklers`): irrigation faucet controllers.
 ///
 /// Source: `ha-sfenton-react-dash@9ac2a46:src/constants/sprinklers.ts`; copy from
 /// `src/i18n/locales/en/pages/sprinklers.json`. State reading is in ``SprinklerSnapshot``.
@@ -12,7 +12,7 @@ public enum SprinklersConfig {
         public var valveEntityId: String
     }
 
-    /// One B-hyve controller.
+    /// One irrigation controller.
     public struct Controller: Hashable, Sendable, Identifiable, Codable {
         public var id: String
         public var title: String

@@ -413,7 +413,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--export", default=str(ROOT / "build/ha/demo-house.json"))
     ap.add_argument("--out", default=str(ROOT / "build/ha/test-instance"))
     ap.add_argument("--units", choices=UNIT_SYSTEMS, default="imperial",
-                    help="the instance's unit system; temperatures are written in it (default imperial, like the real house)")
+                    help="the instance's unit system; temperatures are written in it (default imperial, like a production house)")
     args = ap.parse_args(argv)
     try:
         pkg = write_all(load_export(Path(args.export)), Path(args.out), args.units)

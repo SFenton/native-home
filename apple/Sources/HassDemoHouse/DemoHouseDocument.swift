@@ -1028,9 +1028,9 @@ extension DemoHouse {
     "title": "Media room"
    },
    {
-    "autoReenableEntityId": "switch.demo_downstairs_hallway_presence_1",
-    "presenceEntityId": "switch.demo_downstairs_hallway_presence_2",
-    "title": "Downstairs Hallway"
+    "autoReenableEntityId": "switch.demo_north_hallway_presence_1",
+    "presenceEntityId": "switch.demo_north_hallway_presence_2",
+    "title": "North Hallway"
    },
    {
     "autoReenableEntityId": "switch.demo_studio_presence_1",
@@ -5147,17 +5147,17 @@ extension DemoHouse {
     "room": "Media room"
    },
    {
-    "colorEntityId": "input_text.demo_downstairs_hallway_color_1",
-    "entityId": "input_text.demo_downstairs_hallway_1",
+    "colorEntityId": "input_text.demo_north_hallway_color_1",
+    "entityId": "input_text.demo_north_hallway_1",
     "items": [
      {
-      "colorEntityId": "input_text.demo_downstairs_hallway_color_1",
+      "colorEntityId": "input_text.demo_north_hallway_color_1",
       "contactCount": 1,
-      "entityId": "sensor.demo_downstairs_hallway_temperature_1",
+      "entityId": "sensor.demo_north_hallway_temperature_1",
       "title": "Presence"
      }
     ],
-    "room": "Downstairs Hallway"
+    "room": "North Hallway"
    },
    {
     "colorEntityId": "input_text.demo_color_3",
@@ -5479,8 +5479,8 @@ extension DemoHouse {
      "title": "Back Deck"
     },
     {
-     "accessCounterEntityId": "counter.demo_downstairs_hallway_1",
-     "accessKey": "downstairs-hallway",
+     "accessCounterEntityId": "counter.demo_north_hallway_1",
+     "accessKey": "north-hallway",
      "color": {
       "blue": 0.796078431372549,
       "green": 0.9254901960784314,
@@ -5488,8 +5488,8 @@ extension DemoHouse {
       "red": 0.9176470588235294
      },
      "icon": "mdi:stairs",
-     "path": "downstairs-hallway",
-     "title": "Downstairs Hallway"
+     "path": "north-hallway",
+     "title": "North Hallway"
     },
     {
      "accessCounterEntityId": "counter.demo_counter_1",
@@ -5831,15 +5831,15 @@ extension DemoHouse {
     "room": "Media room"
    },
    {
-    "entityId": "light.demo_downstairs_hallway_light_item_1",
+    "entityId": "light.demo_north_hallway_light_item_1",
     "items": [
      {
       "contactCount": 1,
-      "entityId": "light.demo_downstairs_hallway_light_item_1",
-      "title": "Downstairs Hallway Light"
+      "entityId": "light.demo_north_hallway_light_item_1",
+      "title": "North Hallway Light"
      }
     ],
-    "room": "Downstairs Hallway"
+    "room": "North Hallway"
    },
    {
     "entityId": "light.demo_switch_1",
@@ -6101,11 +6101,11 @@ extension DemoHouse {
     "items": [
      {
       "contactCount": 1,
-      "entityId": "binary_sensor.demo_downstairs_hallway_presence_1",
-      "title": "Downstairs Hallway"
+      "entityId": "binary_sensor.demo_north_hallway_presence_1",
+      "title": "North Hallway"
      }
     ],
-    "room": "Downstairs Hallway"
+    "room": "North Hallway"
    }
   ],
   "pages": [
@@ -8402,18 +8402,18 @@ extension DemoHouse {
     "title": "Media room"
    },
    {
-    "id": "downstairs-hallway",
+    "id": "north-hallway",
     "overviewCards": [
      {
       "activeStates": [],
       "climateActionTone": false,
       "disabledStates": [],
-      "entityId": "light.demo_downstairs_hallway_light_item_1",
+      "entityId": "light.demo_north_hallway_light_item_1",
       "icon": "mdi:lightbulb",
       "isFullWidth": false,
       "kind": "light",
       "modalItems": [],
-      "sheet": "light-downstairs-hallway",
+      "sheet": "light-north-hallway",
       "showState": true,
       "stateColors": {},
       "stateLabels": {},
@@ -8424,12 +8424,12 @@ extension DemoHouse {
       "activeStates": [],
       "climateActionTone": false,
       "disabledStates": [],
-      "entityId": "input_text.demo_downstairs_hallway_1",
+      "entityId": "input_text.demo_north_hallway_1",
       "icon": "mdi:thermometer",
       "isFullWidth": false,
       "kind": "climate",
       "modalItems": [],
-      "sheet": "climate-downstairs-hallway",
+      "sheet": "climate-north-hallway",
       "showState": true,
       "stateColors": {},
       "stateLabels": {},
@@ -8440,12 +8440,12 @@ extension DemoHouse {
       "activeStates": [],
       "climateActionTone": false,
       "disabledStates": [],
-      "entityId": "binary_sensor.demo_downstairs_hallway_presence_1",
+      "entityId": "binary_sensor.demo_north_hallway_presence_1",
       "icon": "mdi:motion-sensor",
       "isFullWidth": false,
       "kind": "occupancy",
       "modalItems": [],
-      "sheet": "downstairs-hallway-occupancy",
+      "sheet": "north-hallway-occupancy",
       "showState": true,
       "stateColors": {},
       "stateLabels": {},
@@ -8461,7 +8461,7 @@ extension DemoHouse {
       "isFullWidth": false,
       "kind": "contact",
       "modalItems": [],
-      "sheet": "door-downstairs-hallway",
+      "sheet": "door-north-hallway",
       "showState": false,
       "stateColors": {},
       "stateLabels": {},
@@ -8470,7 +8470,7 @@ extension DemoHouse {
      }
     ],
     "sections": [],
-    "title": "Downstairs Hallway"
+    "title": "North Hallway"
    },
    {
     "id": "garage",
@@ -9573,7 +9573,7 @@ extension DemoHouse {
       },
       {
        "id": "10",
-       "name": "Downstairs Hallway"
+       "name": "North Hallway"
       },
       {
        "id": "12",
@@ -9607,11 +9607,11 @@ extension DemoHouse {
       "title": "Clean Studio"
      },
      {
-      "entityId": "input_boolean.demo_downstairs_hallway_1",
+      "entityId": "input_boolean.demo_north_hallway_1",
       "icon": "mdi:wardrobe",
-      "mapName": "Downstairs Hallway",
+      "mapName": "North Hallway",
       "mopRequired": true,
-      "title": "Clean Downstairs Hallway"
+      "title": "Clean North Hallway"
      },
      {
       "entityId": "input_boolean.demo_bathroom_3_1",

@@ -86,7 +86,7 @@
   st.textContent = css;
 
   /* ---------------------------------------------------------------- fixtures */
-  /* Robots (Vacuums.mainFloor, musicRoom, theaterRoom). */
+  /* Robots (Vacuums.mainFloor, studio, mediaRoom). */
   vac.ROBOTS = {
     main: { title: 'Main Floor', battery: 87, hasAutoClean: true, zones: ['living_room', 'bedroom_1', 'kitchen', 'office', 'hallway', 'guest_room', 'bathroom_1', 'guest_bathroom', 'gym', 'closet', 'dining_room'], selectRooms: true, rot: 180, map: 'main' },
     music: { title: 'Studio', battery: 100, hasAutoClean: false, zones: ['music_room', 'ds_hallway', 'ds_bathroom'], selectRooms: true, rot: 0, map: 'music' },
@@ -95,7 +95,7 @@
   var ZONE = {
     living_room: ['Living Room', 'sofa'], bedroom_1: ['Bedroom 1', 'bed.double'], kitchen: ['Kitchen', 'refrigerator'], office: ['Office', 'laptopcomputer'], hallway: ['Hallway', 'cabinet'],
     guest_room: ['Guest Room', 'bed.double'], bathroom_1: ['Bathroom 1', 'shower'], guest_bathroom: ['Guest Bathroom', 'shower'], gym: ['Gym', 'dumbbell'], closet: ['Closet', 'cabinet'],
-    dining_room: ['Dining Room', 'fork.knife'], music_room: ['Clean Studio', 'guitars'], ds_hallway: ['Clean Downstairs Hallway', 'cabinet'], ds_bathroom: ['Clean Downstairs Bathroom', 'shower'],
+    dining_room: ['Dining Room', 'fork.knife'], music_room: ['Clean Studio', 'guitars'], ds_hallway: ['Clean North Hallway', 'cabinet'], ds_bathroom: ['Clean Guest Bathroom', 'shower'],
   };
   vac.zoneTitle = function (id) { return ZONE[id][0]; };
   /* Map rooms (viewBox units): id, name (the map's own name), x, y, w, h. */
@@ -103,7 +103,7 @@
     main: { w: 300, h: 360, rooms: [['living_room', 'Living Room', 0, 0, 150, 150], ['dining_room', 'Dining Room', 150, 0, 150, 70], ['kitchen', 'Kitchen', 150, 70, 150, 80], ['hallway', 'Hallway', 0, 150, 300, 30],
       ['bedroom_1', 'Bedroom 1', 0, 180, 110, 180], ['bathroom_1', 'Bathroom 1', 110, 180, 90, 80], ['closet', 'Bedroom 1 Closet', 110, 260, 90, 100], ['office', 'Office', 200, 180, 100, 50],
       ['gym', 'Gym', 200, 230, 100, 50], ['guest_room', 'Guest Room', 200, 280, 50, 80], ['guest_bathroom', 'Guest Bathroom', 250, 280, 50, 80]], dock: [14, 12], rot: 180 },
-    music: { w: 300, h: 200, rooms: [['music_room', 'Studio', 0, 0, 190, 200], ['ds_hallway', 'Downstairs Hallway', 190, 0, 110, 110], ['ds_bathroom', 'Downstairs Bathroom', 190, 110, 110, 90]], dock: [14, 100], rot: 0 },
+    music: { w: 300, h: 200, rooms: [['music_room', 'Studio', 0, 0, 190, 200], ['ds_hallway', 'North Hallway', 190, 0, 110, 110], ['ds_bathroom', 'Guest Bathroom', 190, 110, 110, 90]], dock: [14, 100], rot: 0 },
     theater: { w: 300, h: 220, rooms: [['t1', '', 0, 0, 200, 220], ['t2', '', 200, 0, 100, 120], ['t3', '', 200, 120, 100, 100]], dock: [14, 110], rot: 0, noNames: true },
   };
   var RAMP = ['#50565F', '#5A616B', '#454B54', '#565D66', '#4B5159', '#40464E', '#5E656F', '#4D535C', '#575E68', '#474D55'];
