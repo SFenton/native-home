@@ -9,14 +9,12 @@ import UIKit
 extension UKTileSwipeConfig {
     /// The swipe a document authored for a tile, or `nil` when it authored none: no pan, no adjustable trait, no hint.
     ///
-    /// A light group tile adjusts a light's brightness, so its bubble reads the light's own words: "Off" at the minimum and the level word
-    /// elsewhere (`sh.state-words@1`).
-    init?(_ swipe: ServerUITileSwipe?, lightGroup: Bool = false, words: ServerUIStateWords? = nil) {
+    init?(_ swipe: ServerUITileSwipe?) {
         guard let swipe else { return nil }
         self.init(swipe: TileSwipe(min: swipe.range.min, max: swipe.range.max, step: swipe.range.step, detent: swipe.detent),
-                  format: lightGroup ? words?.level ?? "{value}%" : swipe.format, zeroWord: lightGroup ? words?.off ?? "Off" : nil,
+                  format: swipe.format, zeroWord: swipe.zeroWord,
                   showsBand: swipe.showsBand, ticks: swipe.haptic == .detent,
-                  label: lightGroup ? "brightness" : (swipe.label ?? "value").lowercased())
+                  label: (swipe.label ?? "value").lowercased())
     }
 }
 
@@ -43,6 +41,7 @@ final class UKServerUITileSwipeBinding {
     @ObservationIgnored private var pending: (value: Double, liveAtCommit: Double?, deadline: ContinuousClock.Instant)?
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var enabled = false
+    @ObservationIgnored private var enabledWhenMemory: Bool?
     /// Read by the tile's observation, so an expired optimistic value draws the live one again.
     private var generation = 0
 
@@ -56,9 +55,13 @@ final class UKServerUITileSwipeBinding {
         controller = UKTileSwipeController(host: view, config: config)
         controller.isEnabled = { [weak self] in self?.enabled == true }
         controller.shownValue = { [weak self] in self?.shown() ?? config.swipe.min }
-        controller.onFrame = { [weak self, weak view] value in
-            guard let self, let view else { return }
-            view.showSwipeFrame(level: value.map { config.swipe.fraction(of: $0) }, usesBand: config.showsBand)
+        controller.onFrame = { [weak view] value in
+            guard let view else { return }
+            let liveFill = config.showsBand && tile.look.filledWhen != nil
+            view.showSwipeFrame(level: value.map { config.swipe.fraction(of: $0) },
+                                subtitle: liveFill ? value.map { swipe.format($0) } : nil,
+                                isActive: liveFill ? value.map { $0 > swipe.range.min } : nil,
+                                usesBand: config.showsBand, fillsWhenActive: liveFill)
         }
         controller.onCommit = { [weak self] value in self?.commit(value) }
         controller.holdsCommittedFrame = { [weak self] in self?.pending != nil }
@@ -85,9 +88,17 @@ final class UKServerUITileSwipeBinding {
         let current = live()
         if let held = pending, failed || current != held.liveAtCommit || ContinuousClock.now >= held.deadline { pending = nil }
         let value = pending?.value ?? current
-        enabled = allowed && !unknown && value != nil
+        var swipeAllowed = true
+        if let rule = swipe.enabledWhen, let renderer {
+            let reader = renderer.reader()
+            let answer = rule.condition.evaluate(reader)
+            if answer != .unknown { enabledWhenMemory = answer == .yes }
+            swipeAllowed = rule.isEnabled(previous: enabledWhenMemory, in: reader)
+        }
+        enabled = allowed && swipeAllowed && !unknown && value != nil
         let config = controller.config
         model.progress = config.showsBand ? value.map { config.swipe.fraction(of: $0) } : nil
+        model.showsSwipeTrack = swipe.rest == .track && swipe.showsBand && enabled
         view?.onAdjust = enabled ? { [weak controller] up in controller?.step(up: up) } : nil
         guard enabled, let value else { return }
         let words = controller.text(value)
@@ -97,8 +108,8 @@ final class UKServerUITileSwipeBinding {
     // MARK: Releasing
 
     private func commit(_ value: Double) {
-        guard let swipe = swipe.action, let page, let renderer, let view else { return }
-        let seconds = swipe.optimistic.first?.revertAfterSeconds ?? 4
+        guard let action = value <= swipe.range.min ? swipe.zeroAction ?? swipe.action : swipe.action, let page, let renderer, let view else { return }
+        let seconds = action.optimistic.first?.revertAfterSeconds ?? 4
         let deadline = ContinuousClock.now + .seconds(seconds)
         pending = (value, live(), deadline)
         expiry?.cancel()
@@ -108,7 +119,7 @@ final class UKServerUITileSwipeBinding {
             self?.generation += 1
         }
         generation += 1
-        renderer.activate(.callService(swipe), from: page, source: view, control: .number(value), site: tile.node.id, confirmed: true)
+        renderer.activate(.callService(action), from: page, source: view, control: .number(value), site: tile.node.id, confirmed: true)
     }
 }
 #endif

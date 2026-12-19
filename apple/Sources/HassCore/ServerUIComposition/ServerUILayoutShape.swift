@@ -48,6 +48,7 @@ extension ServerUICompositionShape {
     static let tileParts: Shape = {
         object(["subtitle": .optional(textValue(.text(2_000, blank: true))),
                 "progress": .optional(operand), "swipe": .optional(tileSwipe),
+                "glyphPlacement": .optional(.choice(["disc", "leading"])), "density": .optional(.choice(["regular", "compact"])),
                 "discs": .optional(array(object(["id": id, "icon": symbolSlot, "label": discLabel, "namesTile": .optional(.bool),
                                                  "action": action,
                                                  "visibleWhen": .optional(predicate), "whenUnknown": .optional(whenUnknown),

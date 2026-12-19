@@ -33,7 +33,6 @@ public struct ServerUIStateWords: Equatable, Sendable {
     }
 
     /// The keys each tile can draw; a key it cannot draw is refused, so no document holds a dead word.
-    public static let lightGroupKeys: Set<Key> = [.on, .off, .unavailable, .level]
     /// The keys a brightness light control draws.
     public static let brightnessKeys: Set<Key> = [.off, .unavailable, .level]
     /// The keys a room overview draws for a `home-status@1` projection: lights say `on` for one light and `count` for more.

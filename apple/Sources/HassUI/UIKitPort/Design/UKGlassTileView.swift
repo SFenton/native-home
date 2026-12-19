@@ -23,6 +23,9 @@ struct UKGlassTileModel {
     var softFillInk = false
     /// In a grid with equal row heights the tile keeps its own height at the top of its cell (`sh.tile-ink@1`, `cellFit: natural`).
     var keepsNaturalHeight = false
+    var keepsLeadingGlyph = false
+    var isCompact = false
+    var showsSwipeTrack = false
     var isActive: Bool
     var isUnavailable = false
     /// A navigation body's eligibility can differ from the availability of the state it shows.
@@ -139,7 +142,7 @@ struct UKGlassTileModel {
             isUnavailable: isUnavailable, isError: isError, isWarning: isWarning,
             showsArc: look?.showsArc == true && !usesItems, showsChevron: behavior == .navigate, level: progress,
             levelTint: progressTint, wash: wash, trailingInset: trailingInset, bottomInset: bottomInset, hidesGlyph: hidesGlyph, isFlat: isInert,
-            textFit: textFit, probeIdentifier: identifier)
+            textFit: textFit, probeIdentifier: identifier, isCompact: isCompact, showsSwipeTrack: showsSwipeTrack)
     }
 
     /// What VoiceOver reads for the value (`GlassTile.accessibilityValue`).
@@ -413,7 +416,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     private func width(textFloorOnly: Bool) -> CGFloat {
         let slot = slot(fit: .natural)
         let layout = environment.layout.resolved(accessibilitySize: accessibilitySize)
-        let carries = TileActionPlacement.carriesGlyph(behavior: model.behavior, slot: slot)
+        let carries = !model.keepsLeadingGlyph && TileActionPlacement.carriesGlyph(behavior: model.behavior, slot: slot)
         let glyphColumn = layout == .row && !carries ? GlassTileFace.rowGlyphWidth + HassTokens.Spacing.m : 0
         let strip = slot == .trailing ? TileActionButtonStyle.stripWidth(count: shownActions.count, diameter: diameter) + HassTokens.Spacing.s : 0
         let chevron = model.behavior == .navigate ? GlassTileFace.chevronReserve : 0
@@ -452,7 +455,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         let fit = fit(forWidth: width)
         var placement = Placement(fit: fit, slot: slot(fit: fit))
         placement.textFit = !isContentAware ? .natural : (fit == .natural ? .oneLine : .ticker)
-        placement.hidesGlyph = TileActionPlacement.carriesGlyph(behavior: model.behavior, slot: placement.slot)
+        placement.hidesGlyph = !model.keepsLeadingGlyph && TileActionPlacement.carriesGlyph(behavior: model.behavior, slot: placement.slot)
         placement.accessorySize = accessorySize(width: width)
         let s = HassTokens.Spacing.s
         if usesItems {
@@ -500,7 +503,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     }
 
     /// What a swipe in progress draws over the model: the band, the state line and the lit face follow the finger with no `configure`.
-    private var swipeFrame: (level: Double?, subtitle: String?, isActive: Bool?)?
+    private var swipeFrame: (level: Double?, subtitle: String?, isActive: Bool?, fillsWhenActive: Bool)?
     /// A committed swipe keeps its frame until the next `configure`, which already carries the optimistic value, and releases it in that pass.
     private var swipeFrameEndsAtConfigure = false
     /// Records every band level given to the face while true, for the tests of what a release draws.
@@ -516,14 +519,17 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         guard let swipeFrame else { return content }
         content.level = swipeFrame.level
         if let subtitle = swipeFrame.subtitle { content.subtitle = subtitle }
-        if let active = swipeFrame.isActive { content.isActive = active }
+        if let active = swipeFrame.isActive {
+            content.isActive = active
+            if swipeFrame.fillsWhenActive { content.family = active ? .lights : nil }
+        }
         return content
     }
 
-    /// Draws one sample of a swipe: the band at `level` (0 to 1), and for a light the state line and the lit face, without rebuilding the tile.
+    /// Draws one sample of a swipe: the band at `level` (0 to 1), and when `usesBand` is true the live state line and lit face, without rebuilding the tile.
     /// `nil` hands the face back to the model.
-    func showSwipeFrame(level: Double?, subtitle: String? = nil, isActive: Bool? = nil, usesBand: Bool = true) {
-        swipeFrame = level.map { (usesBand ? $0 : model.progress, subtitle, isActive) }
+    func showSwipeFrame(level: Double?, subtitle: String? = nil, isActive: Bool? = nil, usesBand: Bool = true, fillsWhenActive: Bool = false) {
+        swipeFrame = level.map { (usesBand ? $0 : model.progress, usesBand ? subtitle : nil, usesBand ? isActive : nil, usesBand && fillsWhenActive) }
         swipeFrameEndsAtConfigure = false
         let content = swipedContent(placement(width: layoutWidth))
         if tracesBand { bandTrace.append(content.level) }
@@ -576,6 +582,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     }
 
     @objc private func tapped() {
+        if swipe?.suppressesTap == true { return }
         if model.kind.playsTapFeedback { UKTapFeedback.tap() }
         // A body that performs an action runs the item it names (the primary of the set); the others open or run the tile's own action.
         if case let .perform(id) = model.behavior, model.usesItems {
@@ -637,7 +644,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
             }
         }
         // A read-only tile is not a button: touches pass through it.
-        if isInert { return nil }
+        if isInert && swipe == nil { return nil }
         return super.hitTest(point, with: event)
     }
 

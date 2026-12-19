@@ -110,6 +110,7 @@ public struct StateStyle: Equatable, Sendable, Identifiable {
                                fillInk: rule.fillInk ?? .white, discGlyph: rule.discGlyph)
         resolution.glyphTint = rule.glyphTint
         resolution.glyphTintDark = rule.glyphTintDark
+        resolution.leadingGlyph = rule.glyph
         return resolution
     }
 

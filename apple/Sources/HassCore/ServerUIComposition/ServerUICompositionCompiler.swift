@@ -194,6 +194,7 @@ struct ServerUICompositionCompiler {
     /// argument that names a page, a sheet or a source must find it.
     private mutating func compileComponents() {
         if components.usesComponents { require("component-ref") }
+        if components.usesValues { require("component-values") }
         issues += components.issues
         // A library body has no surface of its own: the push check runs where it is used.
         surfaceKind = .library
@@ -1277,11 +1278,11 @@ struct ServerUICompositionCompiler {
             let key = try state.s("state")
             if !states.insert(key).inserted { add(.invalidCombination, state.path("state")) }
             let appearance = try statusAppearance(state.field("appearance"))
-            if overview, appearance.glyph != nil { add(.invalidCombination, state.path("appearance") + "/glyph") }
+            if overview, appearance.glyph != nil { require("overview-glyph-tint") }
             return try .init(state: key, appearance: appearance, text: state.optionalString("text"))
         }
         let fallback = try statusAppearance(props.field("fallback"))
-        if overview, fallback.glyph != nil { add(.invalidCombination, props.path("fallback") + "/glyph") }
+        if overview, fallback.glyph != nil { require("overview-glyph-tint") }
         return try .init(node: node, sourceId: source, states: appearances, fallback: fallback,
                          announcement: props.e("announcement"), action: optionalHomeAction(actionOwner))
     }
@@ -1320,8 +1321,6 @@ struct ServerUICompositionCompiler {
             }
             forbidRules(in: children, at: c.path("children"))
             return .statusRail(.init(node: node, children: children))
-        case "light-group-tile":
-            return try .homeLightTile(homeLightTile(node, binding: props, props: props, projected: false))
         case "weather-panel":
             require("weather-panel"); require("home-weather"); require("bindings")
             let source = try props.s("sourceId")
@@ -1567,14 +1566,6 @@ struct ServerUICompositionCompiler {
         let gate = try c.field(key), sourceId = try gate.s("sourceId")
         visibilityRefs.append((sourceId, gate.path("sourceId")))
         return try .init(sourceId: sourceId, states: gate.field("states").array().map { try $0.string() })
-    }
-
-    private mutating func homeLightTile(_ node: D.Node, binding: Cursor, props: Cursor, projected: Bool) throws -> D.HomeLightTile {
-        require(projected ? "light-tile-face" : "light-group-tile"); require("home-light"); require("bindings")
-        let source = try binding.s("sourceId")
-        homeRefs.append((source, "home-light@1", binding.path("sourceId")))
-        return try .init(node: node, sourceId: source, swipe: tileSwipe(props, tile: .lightGroup),
-                         words: stateWords(props, allowed: ServerUIStateWords.lightGroupKeys))
     }
 
     private mutating func roomCard(_ c: Cursor, node: D.Node, chip: Bool, projected: Bool = false) throws -> D.RoomCard {
@@ -2459,8 +2450,6 @@ struct ServerUICompositionCompiler {
                 return try .cameraTile(cameraTile(c, node: node, binding: binding, props: props))
             case "room-state@1":
                 return try .roomCard(roomCard(c, node: node, chip: false, projected: true))
-            case "light-level@1":
-                return try .homeLightTile(homeLightTile(node, binding: binding, props: props, projected: true))
             case "status-overview@1":
                 require("overview-tile-face")
                 let overview = try props.field("overviewFace")

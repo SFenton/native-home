@@ -66,6 +66,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
     private var width: CGFloat = 0
     /// The latest `configure` a republish asked for while the finger was down, run once it lifts.
     private var deferred: (() -> Void)?
+    private(set) var suppressesTap = false
 
     /// Why the last drag was dropped without sending ("resign", "width 170.0 to 171.0", "detach"); tests and diagnostics read it.
     private(set) var lastCancelReason: String?
@@ -84,6 +85,8 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         pan.addTarget(self, action: #selector(panned(_:)))
         pan.delegate = self
         pan.name = "UKTileSwipe.pan"
+        pan.cancelsTouchesInView = true
+        pan.delaysTouchesBegan = false
         host.addGestureRecognizer(pan)
         bubble.alpha = 0
         bubble.isUserInteractionEnabled = false
@@ -164,6 +167,8 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
     private func sampleDidChange(_ value: Double) {
         let starting = dragValue == nil
         if starting {
+            (host as? UIControl)?.cancelTracking(with: nil)
+            suppressesTap = true
             Self.active = self
             setLifted(true)
         }
@@ -191,6 +196,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         let wasDragging = isDragging
         dragValue = nil
         lastSample = nil
+        if wasDragging { DispatchQueue.main.async { [weak self] in self?.suppressesTap = false } }
         if Self.active === self { Self.active = nil }
         setLifted(false)
         return wasDragging
@@ -270,12 +276,25 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
 
     /// A touch that starts on a disc is the disc's.
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        !(touch.view is UKTileActionDisc)
+        var current = touch.view
+        while let view = current {
+            if view is UKTileActionDisc { return false }
+            if view === host { break }
+            current = view.superview
+        }
+        return true
     }
 
     /// The shell's leading-edge pan, the iPad flyout's and the column edge pans take a touch that starts in their zone, even over a tile.
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
         other is UIScreenEdgePanGestureRecognizer
+    }
+
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        guard recognizer === pan, isEnabled(), host?.ukHasHorizontalScrollerAbove != true,
+              !(other is UIScreenEdgePanGestureRecognizer), other is UIPanGestureRecognizer,
+              let otherView = other.view, let host, host.isDescendant(of: otherView) else { return false }
+        return true
     }
 }
 

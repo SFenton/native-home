@@ -2039,7 +2039,6 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
    "hosted": [
-    "UKHostedRoomsBindingTests",
     "UKHostedCustomLightSheetTests",
     "UKHostedCustomRowTests"
    ]
@@ -2342,7 +2341,6 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/",
    "hosted": [
-    "UKHostedRoomsBindingTests",
     "ScrollCostDriverHostedTests",
     "FramePacingHostedTests",
     "LaunchCostProbeHostedTests"

@@ -15,14 +15,15 @@
     "sh.home-light@1",
     "sh.home-status@1",
     "sh.home-weather@1",
-    "sh.light-group-tile@1",
     "sh.page@1",
     "sh.room-overview-tile@1",
     "sh.sheet@1",
     "sh.shell@1",
+    "sh.state-style@1",
     "sh.status-chip@1",
     "sh.status-rail@1",
     "sh.symbols@1",
+    "sh.tiles@1",
     "sh.weather-panel@1"
   ],
   "document": {
@@ -277,12 +278,20 @@
           {
             "id": "fixture-light",
             "title": "Desk",
-            "type": "light-group-tile",
+            "type": "state-tile",
             "layout": {
               "span": 1
             },
-            "props": {
-              "sourceId": "fixture-light-source"
+            "props": {},
+            "icon": {
+              "type": "sf-symbol",
+              "name": "lightbulb",
+              "rendering": "canonical",
+              "unavailable": "fallback"
+            },
+            "binding": {
+              "entityId": "light.demo_study",
+              "styleId": "light-power"
             }
           }
         ]
@@ -627,6 +636,39 @@
     ],
     "variables": {},
     "assets": [],
-    "liveActivities": []
+    "liveActivities": [],
+    "stateStyles": {
+      "type": "state-styles@1",
+      "styles": [
+        {
+          "id": "light-power",
+          "name": "Light Power",
+          "domain": "light",
+          "rules": [
+            {
+              "states": [
+                "on"
+              ],
+              "class": "resting",
+              "active": true,
+              "text": "On"
+            },
+            {
+              "states": [
+                "off"
+              ],
+              "class": "resting",
+              "active": false,
+              "text": "Off"
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "text": "Unavailable"
+          }
+        }
+      ]
+    }
   }
 }

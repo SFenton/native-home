@@ -14,13 +14,14 @@ Code: `UKTileSwipeController`, `HassDesign/TileSwipe`, `TileInkDefault`.
 - Bubble at accessibility sizes: 44 pt tall, 84 pt wide at least. At most the tile's width, 8 pt clear above, 4 pt inside the scroller's top.
 - A tick at each detent line crossed, ends included, one per sample, never on the first.
 - Absent means off: no pan, no adjustable trait, no hint. Existing light tiles keep the 0 to 100 by 10 brightness swipe.
+- A generic `state-tile` can author `rest: track`, `zeroWord`, `zeroAction` and `enabledWhen` (`sh.tile-swipe-options@1`). The track is only drawn while enabled; the minimum may say `zeroWord` and send `zeroAction` instead of the ordinary action.
 - VoiceOver: adjustable, the value, increment and decrement by one detent, named actions "Increase" and "Decrease" plus the label.
 - Not the swipe: a vertical start, a disc, a horizontal scroller above, the edge pans, another tile dragging.
 - HIG: Sliders, Gestures, Accessibility. Volume departure: [entity-tile](entity-tile.md).
 
 ## State words (`sh.state-words@1`)
 
-- A light group tile, brightness tile and room overview tile say the document's `on`, `off`, `unavailable`, `count`, `level`.
+- A brightness tile and room overview tile say the document's `on`, `off`, `unavailable`, `count`, `level` as applicable.
 - `count` holds `{count}`, `level` holds `{value}`. The state line, the spoken value and the bubble use them; production's text fills the rest.
 
 ## Tile ink (`sh.tile-ink-default@1`)

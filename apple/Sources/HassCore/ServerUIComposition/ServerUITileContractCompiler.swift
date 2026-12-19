@@ -23,6 +23,19 @@ extension ServerUICompositionCompiler {
         swipe.label = try c.optionalString("label")
         if c.value["haptic"] != nil { swipe.haptic = try c.e("haptic") }
         if c.value["band"] != nil { swipe.showsBand = try c.b("band") }
+        if c.value["rest"] != nil { swipe.rest = try c.e("rest") }
+        if c.value["zeroWord"] != nil { swipe.zeroWord = try c.optionalString("zeroWord") }
+        if c.value["zeroAction"] != nil {
+            let outer = controlContext
+            controlContext = false
+            defer { controlContext = outer }
+            let call = try callService(c.field("zeroAction"))
+            if case .additional = call.confirmation { add(.invalidCombination, c.path("zeroAction") + "/confirmation") }
+            swipe.zeroAction = call
+        }
+        if c.value["enabledWhen"] != nil { swipe.enabledWhen = try enabled(c) }
+        if ["rest", "zeroWord", "zeroAction", "enabledWhen"].contains(where: { c.value[$0] != nil }) { require("tile-swipe-options") }
+        if swipe.rest == .track && !swipe.showsBand { add(.invalidCombination, c.path("rest")) }
         let present = Set(["value", "action", "format", "label"].filter { c.value[$0] != nil })
         for problem in ServerUITileSwipe.problems(range: swipe.range, detent: swipe.authoredDetent, format: swipe.format, present: present, tile: tile) {
             add(problem.code, c.pointer + problem.at)

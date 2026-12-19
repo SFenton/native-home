@@ -590,8 +590,8 @@ class HostedSelectionTests(unittest.TestCase):
         self.assertEqual(self.hosted(self.UK + "Features/Rooms/CustomLights/UKCustomLightRow.swift"),
                          ["UKHostedCustomLightSheetTests", "UKHostedCustomRowTests"])
         wide = self.hosted(self.UK + "Features/Rooms/UKRoomsParts.swift")
-        self.assertIn("UKHostedRoomsBindingTests", wide)
-        self.assertGreater(len(wide), 2)
+        self.assertIn("UKHostedCustomLightSheetTests", wide)
+        self.assertGreaterEqual(len(wide), 2)
 
     def test_a_hosted_only_rule_does_not_shadow_the_journey_rules(self):
         result = pick(self.UK + "Features/Household/UKVacation.swift")

@@ -14,7 +14,7 @@ extension ServerUIComponentExpansion {
         /// (it is compiled so the body's reads resolve, then dropped from the published document).
         let reference: String?
         /// The bound fields of the copy, under the source (`/entityId/value`), each to the parameter that filled it.
-        let bound: [String: String]
+        let bound: [String: (name: String, values: Bool)]
         /// For the stand-in of an entry's own Data Flow: where the flow is written in the library (`/document/componentLibrary/<i>/flows/<j>`),
         /// which the issues found in the stand-in move back to.
         var libraryPointer: String?
@@ -136,11 +136,11 @@ extension ServerUIComponentExpansion.Builder {
             guard case .object(var object) = source, let id = source["id"]?.string else { continue }
             object["id"] = .string(name)
             var next = JSONValue.object(object)
-            var bound: [String: String] = [:]
+            var bound: [String: (name: String, values: Bool)] = [:]
             for binding in entry.bindings where binding.sourceId == id {
                 guard let value = arguments[binding.parameter], let changed = Self.write(.string(value), to: next, field: binding.field) else { continue }
                 next = changed
-                bound[Self.fieldPointer(binding.field, under: "")] = binding.parameter
+                bound[Self.fieldPointer(binding.field, under: "")] = (binding.parameter, false)
             }
             appended.append(.init(source: next, reference: pointer, bound: bound))
         }

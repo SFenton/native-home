@@ -14,7 +14,8 @@ public struct ServerUITileSwipe: Equatable, Sendable {
     public static let maximumDetents = 25
 
     /// The tiles that take a swipe.
-    public enum Tile: Sendable { case lightGroup, state }
+    public enum Tile: Sendable { case state }
+    public enum Rest: String, Sendable { case band, track }
 
     /// The haptic spacing: a tick at each detent line, or none.
     public enum Haptic: String, Sendable, CaseIterable { case detent, none }
@@ -38,9 +39,9 @@ public struct ServerUITileSwipe: Equatable, Sendable {
 
     /// The range.
     public let range: Range
-    /// The number the tile shows now. A state tile's own; a light group tile's source owns it.
+    /// The number the tile shows now.
     public var value: ServerUIOperand?
-    /// The call a release sends, whose `control` carries the committed number. A light group tile's source owns it.
+    /// The call a release sends, whose `control` carries the committed number.
     public var action: ServerUICallService?
     /// The authored detent; `nil` takes ``detent``'s default.
     public var authoredDetent: Double?
@@ -48,9 +49,13 @@ public struct ServerUITileSwipe: Equatable, Sendable {
     public var haptic: Haptic = .detent
     /// Whether the tile draws its band, at rest and in a drag. The bubble is always drawn.
     public var showsBand = true
-    /// The bubble and spoken value, with `{value}` for the number. Absent on a light group tile, whose words are its own.
+    public var rest: Rest = .band
+    public var zeroWord: String?
+    public var zeroAction: ServerUICallService?
+    public var enabledWhen: ServerUIEnabledRule?
+    /// The bubble and spoken value, with `{value}` for the number.
     public var format: String?
-    /// What is adjusted, for VoiceOver ("Swipe up or down to adjust position."). A light group tile is fixed to "brightness".
+    /// What is adjusted, for VoiceOver ("Swipe up or down to adjust position.").
     public var label: String?
 
     /// Creates a swipe.
@@ -90,13 +95,16 @@ public struct ServerUITileSwipe: Equatable, Sendable {
         }
         if let format, formatProblem(format) { found.append(.init(code: .invalidValue, at: "/format")) }
         switch tile {
-        case .lightGroup:
-            for key in ["value", "action", "format", "label"] where present.contains(key) { found.append(.init(code: .invalidCombination, at: "/\(key)")) }
-            if range.min != 0 || range.max != 100 || range.step != 1 { found.append(.init(code: .invalidValue, at: "/range")) }
         case .state:
             for key in ["value", "action", "label"] where !present.contains(key) { found.append(.init(code: .missingRequired, at: "/\(key)")) }
         }
+
         return found
+    }
+
+    public func format(_ value: Double) -> String {
+        if value <= range.min, let zeroWord { return zeroWord }
+        return (format ?? "{value}").replacingOccurrences(of: "{value}", with: String(value.formatted(.number.precision(.fractionLength(0...6)))))
     }
 
     /// Whether `value` is a multiple of `step`, tolerating float noise.

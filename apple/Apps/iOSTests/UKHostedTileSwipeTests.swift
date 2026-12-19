@@ -526,25 +526,59 @@ final class UKHostedTileSwipeTests: XCTestCase {
     /// title (9.2 pt a character, 96 pt at least), and the 52 pt strip of the one power disc.
     private func studioMinimum(_ title: String) -> CGFloat { 24 + 42 + max((CGFloat(title.count) * 9.2).rounded(.up), 96) + 52 }
 
-    private func groupTile(_ title: String) -> UKLightGroupTileView {
-        let tile = UKLightGroupTileView(title: title, entityId: "light.demo_group", identifier: "tile", environment: UKTileEnvironment(), send: { _ in })
-        tile.update(state: EntityState(entityId: "light.demo_group", state: "off", attributes: ["supported_color_modes": .array([.string("brightness")])]))
-        return tile
+    private func groupTile(_ title: String) -> UKGlassTileView {
+        var model = UKGlassTileModel(title: title, subtitle: "Off", symbol: "lightbulb", isActive: false, behavior: .perform("power"),
+                                     actions: [TileActionItem(id: "power", verb: "Toggle", symbol: "power", phase: .ready, feedback: .momentary)],
+                                     identifier: "tile")
+        model.keepsLeadingGlyph = true
+        model.stateCandidates = ["Off", "100%"]
+        var environment = UKTileEnvironment()
+        environment.layout = .row
+        return UKGlassTileView(model: model, environment: environment)
+    }
+
+    func testGenericTileRailAndCompactGlyphKeepTheirOwnLayout() {
+        for (compact, leading) in [(false, false), (false, true), (true, true)] {
+            var model = UKGlassTileModel(title: "Generic", subtitle: "40", symbol: "circle", isActive: true, kind: .state)
+            model.isCompact = compact
+            model.keepsLeadingGlyph = leading
+            model.showsSwipeTrack = true
+            model.progress = 0.4
+            let tile = UKGlassTileView(model: model)
+            tile.frame = CGRect(x: 0, y: 0, width: 179, height: 90)
+            tile.layoutIfNeeded()
+            XCTAssertEqual(tile.face.content.isCompact, compact)
+            XCTAssertTrue(tile.face.content.showsSwipeTrack)
+            XCTAssertEqual(tile.face.content.level, 0.4)
+        }
+    }
+
+    func testGenericSwipeRestTrackAndZeroWordAreIndependentOfTheLightDefaults() throws {
+        let config = UKTileSwipeConfig(swipe: TileSwipe(min: 0, max: 50, step: 5, detent: 10),
+                                       format: "{value} units", zeroWord: "Minimum", showsBand: true, ticks: false, label: "position")
+        let tile = UKGlassTileView(model: .init(title: "Generic", symbol: "circle", isActive: false, kind: .state))
+        let controller = UKTileSwipeController(host: tile, config: config)
+        tile.swipe = controller
+        tile.frame = CGRect(x: 0, y: 0, width: 179, height: 90)
+        tile.layoutIfNeeded()
+        controller.shownValue = { 25 }
+        var committed: [Double] = []
+        controller.onCommit = { committed.append($0) }
+        XCTAssertEqual(controller.text(0), "Minimum")
+        XCTAssertEqual(controller.text(25), "25 units")
+        XCTAssertEqual(controller.adjustHint, "Swipe up or down to adjust position.")
+        XCTAssertEqual(controller.actionNoun, "Position")
+        drag(controller, tile: tile, [0.5, 0.8])
+        XCTAssertEqual(committed, [40])
     }
 
     /// The native minimum is two 12 pt paddings, the title measured at its 17 pt semibold (96 pt at least) and the 52 pt strip of the power disc:
     /// the disc carries the glyph, so there is no 42 pt glyph column. The Studio's `lightTileWidths` adds that column and estimates the title at
     /// 9.2 pt a character, so it asks for more than the app needs (a Studio finding, not a native one): it never asks for less.
     func testALightGroupTileReportsTheMinimumWidthItDrawsBy() throws {
-        let pinned: [(title: String, native: CGFloat)] = [("Lamp", 172), ("Kitchen Lights", 179), ("Primary Bedroom Lights", 249),
-                                                          ("Primary Bedroom Closet Ceiling Lights", 352)]
-        for (title, native) in pinned {
-            let tile = groupTile(title)
-            XCTAssertEqual(tile.gridMinimumWidth, native, accuracy: 1, "\(title)")
-            XCTAssertGreaterThanOrEqual(studioMinimum(title), tile.gridMinimumWidth, "the Studio never asks for less than the app (\(title))")
-        }
-        XCTAssertGreaterThan(groupTile("Primary Bedroom Closet Ceiling Lights").gridMinimumWidth, groupTile("Lamp").gridMinimumWidth, "a longer name asks for more")
-        XCTAssertEqual(groupTile("Lamp").gridMinimumWidth, 24 + 96 + 52, accuracy: 0.5, "a short name is held at the 96 pt text floor")
+        let short = groupTile("Lamp"), long = groupTile("Demo Long Generic Tile Name")
+        XCTAssertGreaterThan(long.gridMinimumWidth, short.gridMinimumWidth)
+        XCTAssertEqual(short.gridMinimumWidth, 24 + 42 + 96 + 52, accuracy: 1)
     }
 
     func testTwoLongNamedLightGroupTilesDoNotWrapOnAnyFamilyWidth() throws {
@@ -554,7 +588,7 @@ final class UKHostedTileSwipeTests: XCTestCase {
             defer { window.isHidden = true }
             let grid = UKDynamicGridView()
             host.view.addSubview(grid)
-            let names = ["Primary Bedroom Closet Lights", "Guest Bathroom Mirror Lights"]
+            let names = ["Demo Long Generic Tile Name", "Another Demo Generic Tile"]
             let tiles = names.map(groupTile)
             grid.regroupItems(tiles.map { UKGridItem($0) })
             grid.frame = CGRect(x: 0, y: 100, width: width, height: grid.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)

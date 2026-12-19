@@ -46,13 +46,14 @@ struct ServerUIComponentExpansion {
         let pointer: String
         let entry: Int
         /// The pointer inside the expansion of each bound field, to the parameter that filled it.
-        let bound: [String: String]
+        let bound: [String: (name: String, values: Bool)]
     }
 
     /// The publication the compiler decodes: references replaced, `componentLibrary` removed.
     let expanded: JSONValue
     /// Whether the document holds a library or a reference, so it needs `sh.component-ref@1`.
     let usesComponents: Bool
+    let usesValues: Bool
     /// Structural issues of the library and of the references, at the document's own pointers.
     let issues: [Issue]
     /// Every library body, in library order.
@@ -85,6 +86,7 @@ struct ServerUIComponentExpansion {
     private init(expanded: JSONValue, builder: Builder?) {
         self.expanded = expanded
         usesComponents = builder != nil
+        usesValues = builder?.usesValues ?? false
         issues = builder?.issues ?? []
         bodies = builder?.bodies ?? []
         argumentReferences = builder?.argumentReferences ?? []
@@ -112,12 +114,12 @@ struct ServerUIComponentExpansion {
             if source.reference == nil { return source.libraryPointer.map { Issue(issue.code, $0 + relative, capability: issue.capability) } }
             guard let reference = source.reference,
                   let parameter = source.bound.first(where: { relative == $0.key || relative.hasPrefix($0.key + "/") })?.value else { return nil }
-            return Issue(issue.code, ServerUICompositionJSON.pointer(reference + "/args", parameter), capability: issue.capability)
+            return Issue(issue.code, ServerUICompositionJSON.pointer(reference + (parameter.values ? "/values" : "/args"), parameter.name), capability: issue.capability)
         }
         guard let region = regions.first(where: { issue.pointer == $0.pointer || issue.pointer.hasPrefix($0.pointer + "/") }) else { return issue }
         let relative = String(issue.pointer.dropFirst(region.pointer.count))
         func moved(to pointer: String) -> Issue { Issue(issue.code, pointer, capability: issue.capability) }
-        if relative == "/args" || relative.hasPrefix("/args/") { return issue }
+        if relative == "/args" || relative.hasPrefix("/args/") || relative == "/values" || relative.hasPrefix("/values/") { return issue }
         // The reference's own `componentId` is where the builder reports what is wrong with the use itself.
         if relative == "/componentId" { return issue }
         // A limit counts the whole body in the place that uses it.
@@ -129,7 +131,7 @@ struct ServerUIComponentExpansion {
         if relative == "/id" || relative == "/layout" || relative == "/layout/span" || relative == "/layout/foldSide" { return moved(to: region.pointer + relative) }
         // A bound field, or anything inside one, is the argument's fault.
         if let parameter = region.bound.first(where: { relative == $0.key || relative.hasPrefix($0.key + "/") })?.value {
-            return moved(to: ServerUICompositionJSON.pointer(region.pointer + "/args", parameter))
+            return moved(to: ServerUICompositionJSON.pointer(region.pointer + (parameter.values ? "/values" : "/args"), parameter.name))
         }
         return nil
     }

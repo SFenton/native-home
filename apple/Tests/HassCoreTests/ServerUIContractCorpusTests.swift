@@ -77,8 +77,6 @@ struct ServerUIContractCorpusTests {
     /// structural issue; such a case cannot carry the pending refusal (`unsupported_capability`) because it declares no id. Each stays here
     /// until the current reader recognizes its id; from then on the exact first issue is checked like any other case.
     nonisolated static let undeclaredUseOfAPendingId: [String: String] = [
-        "reject/component-values-capability-missing.json": "sh.component-values@1",
-        "reject/component-values-key-capability-missing.json": "sh.component-values@1",
         "reject/fold-sides-capability-not-declared.json": "sh.fold-sides@1",
         "reject/fold-sides-switch-capability-not-declared.json": "sh.fold-sides@1",
         "reject/text-keep-read-missing-capability.json": "sh.text-keep@1",

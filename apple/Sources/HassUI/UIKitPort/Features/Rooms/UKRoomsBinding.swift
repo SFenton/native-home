@@ -60,48 +60,5 @@ enum UKRoomsBind {
         return view
     }
 
-    /// `LightGroupTile`: a brightness tile when the light dims, else a power tile. Both send explicit `turn_on` / `turn_off`.
-    static func lightTile(title: String, entityId: String, identifier: String, bag: UKObservationBag, environment: UKTileEnvironment,
-                          read: @escaping @MainActor () -> EntityState?, send: @escaping (LightControl.Command) -> Void) -> UIView {
-        let state = read()
-        if LightControl.isDimmable(state) {
-            let tile = UKBrightnessTileView(title: title, tint: UIColor(HassTokens.RGB.Tint.light), fillTint: fill(LightControl.rgb(of: state)),
-                                            percent: LightControl.percent(of: state), isUnavailable: state?.isUnavailable ?? true)
-            tile.environment = environment
-            tile.identifier = identifier
-            tile.onPower = { send(LightControl.power(entityId, on: $0)) }
-            tile.onBrightness = { send(LightControl.brightness(entityId, percent: Double($0))) }
-            bag.observe { [weak tile] in
-                let state = read()
-                tile?.update(fillTint: fill(LightControl.rgb(of: state)), percent: LightControl.percent(of: state),
-                             isUnavailable: state?.isUnavailable ?? true)
-            }
-            return tile
-        }
-        // An action tile with a `power` disc (owner, 2026-10-27; `PowerToggleActions`): explicit `turn_on` / `turn_off`, never `toggle`.
-        let provider = PowerToggleActions.entity(entityId)
-        func model() -> UKGlassTileModel {
-            let state = read()
-            let on = state?.state == "on"
-            let specs = provider.actions(for: state)
-            var model = UKGlassTileModel(
-                title: title, subtitle: state.map { $0.isUnavailable ? "Unavailable" : (on ? "On" : "Off") }, symbol: specs.first?.symbol ?? "power",
-                family: .lights, isActive: on, isUnavailable: state?.isUnavailable ?? true,
-                behavior: TileBehavior(TileActionCatalog.classification(ofLightOpensDetails: false), primary: PowerToggleActions.actionId),
-                actions: specs.items, identifier: identifier)
-            model.stateCandidates = provider.stateTextCandidates
-            return model
-        }
-        let tile = UKGlassTileView(model: model(), environment: environment)
-        UKRoomsBind.tile(tile, bag: bag, environment: environment, action: {}, perform: { _ in
-            let state = read()
-            send(LightControl.flip(entityId, shownOn: state?.state == "on"))
-        }, model: model)
-        return tile
-    }
-
-    private static func fill(_ rgb: (red: Double, green: Double, blue: Double)?) -> UIColor? {
-        rgb.map { UIColor(red: $0.red, green: $0.green, blue: $0.blue, alpha: 1) }
-    }
 }
 #endif

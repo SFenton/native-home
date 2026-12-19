@@ -397,6 +397,27 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         XCTAssertEqual(r.caller.calls, [])
     }
 
+    /// A `band: true` swipe on a tile with no `filledWhen` moves the band under the finger but leaves the resting face (`isActive`, `family`, `subtitle`) untouched.
+    func testABandSwipeWithoutFilledWhenLeavesRestingFaceAndSubtitleUntouchedDuringDrag() async throws {
+        let r = try await rig(width: 393, band: true, position: 0, state: "closed")
+        defer { r.window.isHidden = true }
+        r.window.layoutIfNeeded()
+        await HostedPage.pump(passes: 5)
+        let restingActive = r.tile.face.content.isActive
+        let restingFamily = r.tile.face.content.family
+        let restingSubtitle = r.tile.face.content.subtitle
+        XCTAssertFalse(restingActive, "closed blind starts inactive")
+        XCTAssertNotEqual(restingFamily, .lights, "non-filledWhen tile does not start with lights fill")
+        drag(r, [0.2, 0.7], end: .possible)
+        XCTAssertTrue(r.controller.isDragging, r.controller.lastCancelReason ?? "drag should be active")
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 0.7, accuracy: 0.001, "the band follows the finger")
+        XCTAssertEqual(r.tile.face.content.isActive, restingActive, "isActive stays untouched without filledWhen")
+        XCTAssertEqual(r.tile.face.content.family, restingFamily, "family fill stays untouched without filledWhen")
+        XCTAssertEqual(r.tile.face.content.subtitle, restingSubtitle, "subtitle stays untouched without filledWhen")
+        drag(r, [0.7], end: .cancelled)
+        await HostedPage.pump(passes: 3)
+    }
+
     // MARK: Accessibility
 
     func testTheSpokenValueIsTheNumberThenTheStateWord() async throws {

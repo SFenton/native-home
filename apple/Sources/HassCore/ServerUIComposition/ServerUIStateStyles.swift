@@ -92,6 +92,8 @@ public struct ServerUIStateTileBinding: Equatable, Sendable {
 extension ServerUICompositionDocument {
     /// The authored state tile.
     public struct StateTile: Equatable, Sendable {
+        public enum GlyphPlacement: String, Sendable { case disc, leading }
+        public enum Density: String, Sendable { case regular, compact }
         /// Mutually exclusive sources of the face. The projected face has no entity-style actions.
         public enum Binding: Equatable, Sendable {
             case stateStyle(ServerUIStateTileBinding)
@@ -115,6 +117,8 @@ extension ServerUICompositionDocument {
         public let binding: Binding
         /// The tile's own subtitle, progress and buttons (`sh.tile-parts@1`).
         public var parts = ServerUITileParts()
+        public var glyphPlacement: GlyphPlacement = .disc
+        public var density: Density = .regular
         /// Where a tap on the tile goes (`sh.tile-parts@1`).
         public var action: Action? = nil
         /// The conditions that decide the tile's faces (`sh.tile-look@1`).

@@ -5,10 +5,10 @@ import Foundation
 extension ServerUICompositionShape {
     /// The most a library entry and a use of it may hold (the Studio's `COMPONENT_LIMITS`).
     enum ComponentLimits {
-        static let parameters = 16, bindings = 128, arguments = 16, sources = 8, flows = 8
+        static let parameters = 16, bindings = 128, arguments = 16, sources = 8, flows = 8, values = 16, valueBytes = 8_192
     }
     /// The kinds a parameter may have, as the Studio's `ComponentParamKind`.
-    static let componentParameterKinds = ["source-id", "page-id", "modal-id", "entity-id", "state-id", "text", "symbol"]
+    static let componentParameterKinds = ["source-id", "page-id", "modal-id", "entity-id", "state-id", "text", "symbol", "value"]
 
     /// A use of a saved component: the entry it names, its width and one argument for each parameter. It has no title, rule, props or
     /// children; the entry's body is all of them.
@@ -16,7 +16,8 @@ extension ServerUICompositionShape {
         object([
             "id": id, "type": fixed("component-ref"), "componentId": id,
             "layout": layoutSpan,
-            "args": .optional(.dictionary(.text(80, blank: true), .text(240, blank: false), ComponentLimits.arguments))
+            "args": .optional(.dictionary(.text(80, blank: true), .text(240, blank: false), ComponentLimits.arguments)),
+            "values": .optional(.dictionary(.text(80, blank: true), .json, 1_000))
         ])
     }()
 

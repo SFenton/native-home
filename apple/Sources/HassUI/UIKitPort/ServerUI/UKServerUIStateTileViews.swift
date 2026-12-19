@@ -55,6 +55,9 @@ enum UKServerUIStateTileViews {
         if let drawn = spec.map({ ServerUISymbolFallback.resolve($0.symbol) }) { spec?.symbol = drawn }
         // A state that gives no glyph, or one this OS does not draw, keeps the tile's own icon.
         let glyph = resolution.hasGlyph && UKServerUIPreflight.facts.drawsSymbol(resolution.glyph) ? resolution.glyph : tile.icon.drawn
+        let leading = tile.glyphPlacement == .leading ? (resolution.leadingGlyph.flatMap {
+            UKServerUIPreflight.facts.drawsSymbol($0) ? $0 : nil
+        } ?? tile.icon.drawn) : glyph
         var words = resolution.words
         if hidden, let hiddenWords = style.hiddenWords { words = hiddenWords }
         else if request.isUnknown {}
@@ -65,23 +68,29 @@ enum UKServerUIStateTileViews {
         let hasDisc = spec != nil && (!request.isUnknown || style.keepsDiscWhenUnknown)
         var model: UKGlassTileModel
         if hasDisc {
-            model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: glyph, family: .neutral,
+            model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: leading, family: .neutral,
                                      isActive: resolution.isActive, isUnavailable: request.isUnknown,
                                      isError: look.stateClass == .error,
                                      behavior: tile.action == nil ? .perform(style.actionId) : .navigate,
                                      actions: spec.map { [$0].items } ?? [], identifier: tile.node.id)
         } else if tile.action != nil {
-            model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: glyph, family: .neutral,
+            model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: leading, family: .neutral,
                                      isActive: resolution.isActive, isUnavailable: request.isUnknown,
                                      isError: look.stateClass == .error, behavior: .navigate, identifier: tile.node.id)
         } else {
-            model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: glyph, family: .neutral,
+            model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: leading, family: .neutral,
                                      isActive: resolution.isActive, isUnavailable: request.isUnknown,
                                      isError: look.stateClass == .error, kind: .state, identifier: tile.node.id)
         }
         model.fillRGB = resolution.fill
         model.fillDarkRGB = resolution.fillDark
-        model.stateCandidates = style.rules.compactMap(\.words) + style.rules.flatMap(\.states).map { StateStyle.title($0) }
+        model.keepsLeadingGlyph = tile.glyphPlacement == .leading
+        model.isCompact = tile.density == .compact
+        if let swipe = tile.swipe {
+            model.stateCandidates.append(swipe.format(swipe.range.max))
+            if let zero = swipe.zeroWord { model.stateCandidates.append(zero) }
+        }
+        model.stateCandidates += style.rules.compactMap(\.words) + style.rules.flatMap(\.states).map { StateStyle.title($0) }
             + (style.request.map { Array($0.pendingWords.values) + [$0.errorWords] } ?? []) + ["Unavailable"]
         model.look = look
         model.isWarning = resolution.stateClass == .warning && !request.isUnknown && !request.failed && !request.isInFlight

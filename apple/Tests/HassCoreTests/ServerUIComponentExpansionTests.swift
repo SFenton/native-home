@@ -18,6 +18,24 @@ struct ServerUIComponentExpansionTests {
         expansion.expanded["document"]?["pages"]?.array?[page]["components"]?.array ?? []
     }
 
+    private static func changing(_ root: JSONValue, path: String, to value: JSONValue?) throws -> JSONValue {
+        func edit(_ item: JSONValue, _ steps: ArraySlice<String>) throws -> JSONValue {
+            guard let first = steps.first else { return value ?? .null }
+            switch item {
+            case .object(var object):
+                if steps.count == 1, value == nil { object.removeValue(forKey: first) }
+                else { object[first] = try edit(object[first] ?? .null, steps.dropFirst()) }
+                return .object(object)
+            case .array(var items):
+                let index = try #require(Int(first))
+                items[index] = try edit(items[index], steps.dropFirst())
+                return .array(items)
+            default: return item
+            }
+        }
+        return try edit(root, path.split(separator: "/").map(String.init)[...])
+    }
+
     // MARK: Expansion
 
     @Test func rootKeepsTheReferenceIdAndInnerNodesAreDerived() throws {
@@ -127,5 +145,48 @@ struct ServerUIComponentExpansionTests {
         #expect(Fields.write(.string("x"), to: node, field: "action/modalId")?["action"]?["modalId"]?.string == "x")
         #expect(Fields.find("cmp-open", in: node) == node)
         #expect(Fields.find("nothing", in: node) == nil)
+    }
+
+    @Test func arbitraryValuesReplaceOrRemoveFieldsAndExpandAsOrdinaryNodes() throws {
+        let root = try Self.publication("accept/component-args-text-symbol-modal.json")
+        let navigation = "/document/componentLibrary/0/node"
+        let base = try Self.changing(root, path: "/document/componentLibrary/0/params/0/kind", to: .string("value"))
+        let field = try Self.changing(base, path: "/document/componentLibrary/0/bindings/0/field", to: .string("props/subtitle"))
+        let page = "/document/pages/2/components/0"
+        let withoutArg = try Self.changing(field, path: page + "/args/words", to: nil)
+        let supplied = try Self.changing(withoutArg, path: page + "/values", to: .object([
+            "words": .object(["type": .string("literal"), "value": .string("Changed")])
+        ]))
+        let expansion = ServerUIComponentExpansion(supplied)
+        #expect(expansion.usesValues)
+        #expect(expansion.issues.isEmpty)
+        #expect(Self.components(of: expansion).first?["props"]?["subtitle"]?["value"]?.string == "Changed")
+
+        let node = try #require(root["document"]?["componentLibrary"]?.array?.first?["node"])
+        typealias Fields = ServerUIComponentExpansion.Builder
+        #expect(Fields.writeValue(.null, to: node, field: "props/subtitle")?["props"]?["subtitle"] == nil)
+        #expect(Fields.writeValue(.string("new"), to: node, field: "props/extra")?["props"]?["extra"]?.string == "new")
+        #expect(Fields.writeValue(.string("new"), to: node, field: "props/missing/field") == nil)
+        #expect(Fields.writeValue(.string("new"), to: node, field: "children/0") == nil)
+        #expect(Fields.fieldsOverlap("props/subtitle", "props/subtitle/value"))
+        #expect(!Fields.fieldsOverlap("props/subtitle", "props/subtitle2"))
+        #expect(Fields.fieldPointer("props/subtitle", under: navigation) == navigation + "/props/subtitle")
+    }
+
+    @Test func valueBindingsRefuseStructuralFieldsAndOverlapsAndReportTheirPointers() throws {
+        let root = try Self.publication("accept/component-args-text-symbol-modal.json")
+        let entry = "/document/componentLibrary/0"
+        let changed = try Self.changing(root, path: entry + "/params/0/kind", to: .string("value"))
+        for (field, code) in [("id", ServerUICompositionError.Code.bindingType), ("type", .bindingType),
+                              ("children", .bindingType), ("props/missing/field", .invalidReference),
+                              ("props/subtitle/value", .invalidValue)] {
+            let one = try Self.changing(changed, path: entry + "/bindings/0/field", to: .string(field))
+            let two = try Self.changing(one, path: entry + "/bindings/1/field", to: .string("props/subtitle"))
+            let candidate = try Self.changing(two, path: entry + "/bindings/1/param", to: .string("words"))
+            let expansion = ServerUIComponentExpansion(candidate)
+            let issue = field == "props/subtitle/value" ? expansion.issues.first { $0.code == code } : expansion.issues.first
+            #expect(issue?.code == code)
+            #expect(issue?.pointer.hasPrefix(entry + "/bindings/") == true)
+        }
     }
 }

@@ -2080,104 +2080,10 @@
       }
     },
     {
-      "file": "reject/pending-component-values-color.json",
-      "outcome": "reject",
-      "note": "A colour is one value setting: one place sets its own ink, the other follows the template's.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-component-values-rule.json",
-      "outcome": "reject",
-      "note": "A rule is a value: a place replaces the template's visibleWhen with its own condition.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-component-values-null.json",
-      "outcome": "reject",
-      "note": "null removes an optional field in one place: the rule goes, and the other place keeps it.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-component-values-absent-default.json",
-      "outcome": "reject",
-      "note": "A value may fill a field the template does not hold, when the object that would hold it does: a place that sets nothing leaves the field absent.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-component-values-private-source.json",
-      "outcome": "reject",
-      "note": "A source key inside a value that names one of the template's own sources means this place's copy: note-a~state, as in the body.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-component-values-two-fields.json",
-      "outcome": "reject",
-      "note": "One value fills two fields of two nodes, so one choice cannot drift between them.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-component-values-with-args.json",
-      "outcome": "reject",
-      "note": "A string setting and a value setting side by side: args hold the string, values the JSON.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-component-values-at-limit.json",
-      "outcome": "reject",
-      "note": "The limits themselves: 16 entries in values, and one value of exactly 8,192 bytes of canonical JSON.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true
-    },
-    {
       "file": "reject/component-values-overlap.json",
       "outcome": "reject",
       "note": "Two bindings of one node may not overlap when either is a value: props/ink and props/ink/red.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/componentLibrary/0/bindings/1/field"
       }
@@ -2187,12 +2093,6 @@
       "outcome": "reject",
       "note": "A string binding under a value binding overlaps it too: props/value as a value and the literal inside it (props/value/value) as a text setting.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/componentLibrary/0/bindings/1/field"
       }
@@ -2202,12 +2102,6 @@
       "outcome": "reject",
       "note": "A use gives a value to a parameter the entry does not declare.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/values/colour"
       }
@@ -2217,12 +2111,6 @@
       "outcome": "reject",
       "note": "values holds value parameters only: a text parameter takes its string in args.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/values/words"
       }
@@ -2232,12 +2120,6 @@
       "outcome": "reject",
       "note": "A value parameter has no argument: an args entry for it is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/args/ink"
       }
@@ -2247,12 +2129,6 @@
       "outcome": "reject",
       "note": "A use holds at most 16 values.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/values"
       }
@@ -2262,12 +2138,6 @@
       "outcome": "reject",
       "note": "One value is at most 8,192 bytes of canonical JSON.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/values/words_0"
       }
@@ -2277,12 +2147,6 @@
       "outcome": "reject",
       "note": "null removes a field, so it is valid only where the field is optional: props.style is required.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/values/style"
       }
@@ -2292,12 +2156,6 @@
       "outcome": "reject",
       "note": "A value is checked as the field it fills: a colour of no known kind is refused at values/ink.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/values/ink"
       }
@@ -2307,12 +2165,6 @@
       "outcome": "reject",
       "note": "A value may fill an absent field only when the object that would hold it exists.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/componentLibrary/0/bindings/0/field"
       }
@@ -2322,12 +2174,6 @@
       "outcome": "reject",
       "note": "A value never fills an item of a list: items are positional, so a place could not create or remove one.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/componentLibrary/0/bindings/0/field"
       }
@@ -2337,12 +2183,6 @@
       "outcome": "reject",
       "note": "A value never fills a node's id: the expansion owns it.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.component-values@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/componentLibrary/0/bindings/0/field"
       }
@@ -4285,51 +4125,6 @@
       }
     },
     {
-      "file": "reject/tile-swipe-light-with-value.json",
-      "outcome": "reject",
-      "note": "The light source owns the value: a `value` on a light group tile is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/value"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-light-with-action.json",
-      "outcome": "reject",
-      "note": "The light source owns the call (turn on with `brightness_pct`, off at 0, never toggle): an `action` is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/action"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-light-with-label.json",
-      "outcome": "reject",
-      "note": "A light group tile is fixed to \"brightness\": a `label` is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/label"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-light-with-format.json",
-      "outcome": "reject",
-      "note": "The words of a light group tile are its own (\"Off\", \"45%\"): a `format` is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/format"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-light-range-not-percent.json",
-      "outcome": "reject",
-      "note": "A light dims over 0 to 100 by 1: another range is refused.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/range"
-      }
-    },
-    {
       "file": "reject/tile-swipe-state-without-value.json",
       "outcome": "reject",
       "note": "A state tile must say the number it shows now.",
@@ -4393,31 +4188,6 @@
       }
     },
     {
-      "file": "accept/state-words-light-group-all-keys.json",
-      "outcome": "accept",
-      "note": "A light group tile with every word it can draw: on, off, unavailable and the level with its token."
-    },
-    {
-      "file": "accept/state-words-light-group-on-only.json",
-      "outcome": "accept",
-      "note": "One word is enough: the others draw the app's own."
-    },
-    {
-      "file": "accept/state-words-light-group-level-only.json",
-      "outcome": "accept",
-      "note": "A level text with its `{value}` token."
-    },
-    {
-      "file": "accept/state-words-light-group-empty-object.json",
-      "outcome": "accept",
-      "note": "An empty `words` object changes nothing, and still declares the id: the id is needed exactly when `words` is present."
-    },
-    {
-      "file": "accept/state-words-light-group-without-words-needs-no-id.json",
-      "outcome": "accept",
-      "note": "A tile with no `words` needs no new id and draws production's words."
-    },
-    {
       "file": "accept/state-words-custom-light-brightness.json",
       "outcome": "accept",
       "note": "The Custom Lights brightness tile takes off, unavailable and the level."
@@ -4436,20 +4206,6 @@
       "file": "accept/state-words-overview-contacts-unavailable.json",
       "outcome": "accept",
       "note": "A contacts overview takes only the unavailable word: its other phrases are computed (\"2 Doors Open\")."
-    },
-    {
-      "file": "accept/state-words-max-length-words.json",
-      "outcome": "accept",
-      "note": "The longest words: 240 characters for on, off and unavailable, 80 for count and level."
-    },
-    {
-      "file": "reject/state-words-light-group-count.json",
-      "outcome": "reject",
-      "note": "A light group tile has no count: a room overview does.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
     },
     {
       "file": "reject/state-words-custom-light-on.json",
@@ -12036,17 +11792,6 @@
       "pending": true
     },
     {
-      "file": "reject/pending-profile-badges-badge-light-group-tile.json",
-      "outcome": "reject",
-      "note": "A light group tile with a count.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
       "file": "reject/pending-profile-badges-badge-room-card.json",
       "outcome": "reject",
       "note": "A room card with a count.",
@@ -15036,11 +14781,6 @@
       "note": "A state tile with no family and no tint: its glyph and its state line draw the primary ink when idle."
     },
     {
-      "file": "accept/tile-ink-default-light-group-tile.json",
-      "outcome": "accept",
-      "note": "A light group tile: the idle bulb and its \"Off\" line draw the primary ink."
-    },
-    {
       "file": "accept/tile-ink-default-room-overview-tile.json",
       "outcome": "accept",
       "note": "A room overview tile: the idle glyph and its count line draw the primary ink."
@@ -16824,17 +16564,6 @@
       "pending": true
     },
     {
-      "file": "reject/pending-light-tile-face.json",
-      "outcome": "reject",
-      "note": "A generic State Tile uses the Light model for Power, brightness and state words.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.light-tile-face@1"
-      },
-      "pending": true
-    },
-    {
       "file": "reject/pending-app-launch-tile.json",
       "outcome": "reject",
       "note": "An Action Tile launches an app through the prepared Media Remote provider.",
@@ -18448,6 +18177,152 @@
       "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/status"
+      }
+    },
+    {
+      "file": "accept/component-values-absent-default.json",
+      "outcome": "accept",
+      "note": "A value may fill a field the template does not hold, when the object that would hold it does: a place that sets nothing leaves the field absent."
+    },
+    {
+      "file": "accept/component-values-at-limit.json",
+      "outcome": "accept",
+      "note": "The limits themselves: 16 entries in values, and one value of exactly 8,192 bytes of canonical JSON."
+    },
+    {
+      "file": "accept/component-values-color.json",
+      "outcome": "accept",
+      "note": "A colour is one value setting: one place sets its own ink, the other follows the template's."
+    },
+    {
+      "file": "accept/component-values-null.json",
+      "outcome": "accept",
+      "note": "null removes an optional field in one place: the rule goes, and the other place keeps it."
+    },
+    {
+      "file": "accept/component-values-private-source.json",
+      "outcome": "accept",
+      "note": "A source key inside a value that names one of the template's own sources means this place's copy: note-a~state, as in the body."
+    },
+    {
+      "file": "accept/component-values-rule.json",
+      "outcome": "accept",
+      "note": "A rule is a value: a place replaces the template's visibleWhen with its own condition."
+    },
+    {
+      "file": "accept/component-values-two-fields.json",
+      "outcome": "accept",
+      "note": "One value fills two fields of two nodes, so one choice cannot drift between them."
+    },
+    {
+      "file": "accept/component-values-with-args.json",
+      "outcome": "accept",
+      "note": "A string setting and a value setting side by side: args hold the string, values the JSON."
+    },
+    {
+      "file": "accept/overview-glyph-tint-accept.json",
+      "outcome": "accept",
+      "note": "Accepts overview-glyph-tint."
+    },
+    {
+      "file": "accept/state-words-max-length-brightness.json",
+      "outcome": "accept",
+      "note": "The longest brightness words: 240 characters for off and unavailable, 80 for level."
+    },
+    {
+      "file": "accept/state-words-max-length-overview.json",
+      "outcome": "accept",
+      "note": "The longest overview words: 240 characters for on, off and unavailable, 80 for count."
+    },
+    {
+      "file": "accept/tile-layout-options-accept.json",
+      "outcome": "accept",
+      "note": "Accepts tile-layout-options."
+    },
+    {
+      "file": "accept/tile-swipe-options-accept.json",
+      "outcome": "accept",
+      "note": "Accepts tile-swipe-options."
+    },
+    {
+      "file": "reject/overview-glyph-tint-capability-missing.json",
+      "outcome": "reject",
+      "note": "Rejects capability-missing for overview-glyph-tint.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/tile-layout-options-capability-missing.json",
+      "outcome": "reject",
+      "note": "Rejects capability-missing for tile-layout-options.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/tile-layout-options-density-tile-face.json",
+      "outcome": "reject",
+      "note": "Rejects density-tile-face for tile-layout-options.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/density"
+      }
+    },
+    {
+      "file": "reject/tile-layout-options-tile-face.json",
+      "outcome": "reject",
+      "note": "Rejects tile-face for tile-layout-options.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/glyphPlacement"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-capability-missing.json",
+      "outcome": "reject",
+      "note": "Rejects capability-missing for tile-swipe-options.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-tile-face.json",
+      "outcome": "reject",
+      "note": "Rejects tile-face for tile-swipe-options.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe/rest"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-track-band-false.json",
+      "outcome": "reject",
+      "note": "Rejects track-band-false for tile-swipe-options.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/rest"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-zero-confirmation.json",
+      "outcome": "reject",
+      "note": "Rejects zero-confirmation for tile-swipe-options.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/zeroAction/confirmation"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-zero-control.json",
+      "outcome": "reject",
+      "note": "Rejects zero-control for tile-swipe-options.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/zeroAction/data/fields/position"
       }
     }
   ]

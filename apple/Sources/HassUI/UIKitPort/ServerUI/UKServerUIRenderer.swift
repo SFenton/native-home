@@ -759,7 +759,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let component: D.Component
         var sourceID: String {
             switch component {
-            case .homeLightTile(let tile): tile.sourceId
             case .weatherPanel(let panel): panel.sourceId
             default: ""
             }
@@ -773,7 +772,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 for (index, component) in components.enumerated() {
                     let path = path + ["\(component.node.id):\(index)"]
                     switch component {
-                    case .homeLightTile, .weatherPanel:
+                    case .weatherPanel:
                         result[component.node.id] = .init(surfaceID: surfaceID, path: path, component: component)
                     default: break
                     }
@@ -790,8 +789,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             page.nodes.values.compactMap { entry -> String? in
                 // Visible weather policies are immutable until Shell can migrate paging/focus state.
                 if let panel = entry.view as? UKServerUIWeatherPanel, panel.window != nil { return panel.definition.sourceId }
-                guard let view = entry.view as? UKServerUIHomeLightView, view.hasActiveInteraction else { return nil }
-                return view.sourceID
+                return nil
             }
         })
         let nextSources = Dictionary(uniqueKeysWithValues: candidate.dataSources.map { ($0.id, $0) })
@@ -800,7 +798,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         let next = attachments(candidate)
         for (id, current) in attachments(publication.document) where current != next[id] {
-            if bindings.lights[current.sourceID]?.hasPendingIntent == true || interacting.contains(current.sourceID) {
+            if interacting.contains(current.sourceID) {
                 throw blocked("/document/dataSources")
             }
         }

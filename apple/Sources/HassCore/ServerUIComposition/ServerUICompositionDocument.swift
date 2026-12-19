@@ -739,7 +739,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case button(Button), rowCollection(RowCollection)
         case collection(Collection), form(Form), recipePart(RecipePart), pinnedActions(PinnedActions)
         case statusChip(StatusChip), statusRail(StatusRail), roomOverviewTile(RoomOverviewTile)
-        case homeLightTile(HomeLightTile), weatherPanel(WeatherPanel)
+        case weatherPanel(WeatherPanel)
         case alarmPanel(AlarmPanel)
         case climate(ServerUIClimateControl)
         case roomCard(RoomCard), roomChip(RoomCard), roomSection(RoomSection), roomNavigationGrid(RoomNavigationGrid)
@@ -783,7 +783,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .statusChip(let value): value.node
             case .statusRail(let value): value.node
             case .roomOverviewTile(let value): value.chip.node
-            case .homeLightTile(let value): value.node
             case .weatherPanel(let value): value.node
             case .alarmPanel(let value): value.node
             case .climate(let value): value.node

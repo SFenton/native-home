@@ -65,12 +65,12 @@ struct ServerUIHomeTests {
             ("/document/pages/0/components/1/props/modes", .array([.string("condition"), .string("condition")]), .invalidCombination),
             ("/document/modals/0/components/0/children/0/props/fallback/glyph", .object([
                 "type": .string("solid-rgb"), "red": .number(255), "green": .number(255), "blue": .number(255)
-            ]), .invalidCombination),
+            ]), .capabilityManifestMismatch),
             ("/document/modals/1/components/2/props/highlights", .array([.string("wind"), .string("wind")]), .invalidCombination),
             ("/document/pages/0/components/0/props/pageId", .string("home"), .unknownField)
         ] {
             let candidate = try replacing(fixture, path: path.split(separator: "/").map(String.init)[...], with: replacement)
-            #expect(throws: E(code, path)) {
+            #expect(throws: E(code, code == .capabilityManifestMismatch ? "/capabilities" : path)) {
                 try ServerUICompositionPublication.decode(JSONEncoder().encode(candidate))
             }
         }
