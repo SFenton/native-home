@@ -144,9 +144,9 @@ class HygieneTests(unittest.TestCase):
 class RunToolTestsPartsTests(unittest.TestCase):
     SCRIPT = TOOLS / "run_tool_tests.sh"
 
-    def test_lists_the_three_parts(self):
+    def test_lists_the_parts(self):
         out = subprocess.run(["bash", str(self.SCRIPT), "--list"], capture_output=True, text=True)
-        self.assertEqual(out.stdout.split(), ["core", "triage", "release"])
+        self.assertEqual(out.stdout.split(), ["core", "release"])
 
     def test_an_unknown_part_fails(self):
         out = subprocess.run(["bash", str(self.SCRIPT), "bogus"], capture_output=True, text=True)

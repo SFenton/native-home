@@ -1,4 +1,4 @@
-"""Denylist layers (owner, 2026-11-07): ship.sh before the push, pr_land on the exact PR head, and the go-public gate.
+"""Denylist layers: ``house_scan.py denylist`` and the go-public gate.
 
 Every list here is a temporary file of synthetic terms; no real house term appears in this repository.
 """
@@ -17,11 +17,16 @@ from unittest import mock
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 import go_public_gate  # noqa: E402
 import house_scan  # noqa: E402
-import pr_land  # noqa: E402
-from test_lane_ship import ENV, git, make_repo  # noqa: E402
+
+ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+ENV.update({"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
+
+
+def git(cwd, *args):
+    return subprocess.check_output(["git", *args], cwd=cwd, env=ENV, text=True).strip()
+
 
 TERM = "zorgblatquux"  # synthetic: stands in for a house term
 
@@ -69,136 +74,6 @@ class HouseScanDenylistCommandTests(unittest.TestCase):
                 config.write_text(body)
                 self.assertIs(house_scan.denylist_required(config), expected, body)
             self.assertIs(house_scan.denylist_required(Path(tmp) / "none.json"), False)
-
-
-class ShipDenylistTests(unittest.TestCase):
-    """``tools/ship.sh`` scans before it pushes."""
-
-    def clone(self, tmp, required):
-        clone, origin = make_repo(tmp)
-        shutil.copy(TOOLS / "house_scan.py", clone / "tools" / "house_scan.py")
-        (clone / "tools" / "triage").mkdir()
-        (clone / "tools" / "triage" / "config.json").write_text(json.dumps({"denylist_required": required}))
-        git(clone, "add", "-A")
-        git(clone, "commit", "-q", "-m", "scan tools")
-        git(clone, "push", "-q", "origin", "main")
-        git(clone, "switch", "-q", "-c", "claude/x")
-        return clone, origin
-
-    def ship(self, clone, denylist):
-        env = {**ENV, "HOUSE_SCAN_DENYLIST": str(denylist)}
-        return subprocess.run(["bash", "tools/ship.sh", "Add a"], cwd=clone, env=env, capture_output=True, text=True)
-
-    def pushed(self, origin):
-        return subprocess.run(["git", "-C", str(origin), "rev-parse", "--verify", "-q", "claude/x"], capture_output=True).returncode == 0
-
-    def test_a_hit_blocks_the_push_and_prints_location_not_term(self):
-        with TemporaryDirectory() as tmp:
-            clone, origin = self.clone(tmp, False)
-            (clone / "a.txt").write_text(f"line\n{TERM}\n")
-            done = self.ship(clone, write_list(tmp))
-            self.assertEqual(done.returncode, 1, done.stderr)
-            self.assertIn("a.txt:2 denylist", done.stdout)
-            self.assertIn("1 new hit(s)", done.stdout)
-            self.assertNotIn(TERM, done.stdout + done.stderr)
-            self.assertFalse(self.pushed(origin))
-
-    def test_clean_pushes(self):
-        with TemporaryDirectory() as tmp:
-            clone, origin = self.clone(tmp, True)
-            (clone / "a.txt").write_text("nothing here\n")
-            done = self.ship(clone, write_list(tmp))
-            self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertIn("denylist loaded, 0 new hit(s)", done.stdout)
-            self.assertTrue(self.pushed(origin))
-
-    def test_a_hit_already_on_the_base_does_not_block_but_a_second_one_does(self):
-        with TemporaryDirectory() as tmp:
-            clone, origin = self.clone(tmp, False)
-            (clone / "old.txt").write_text(f"{TERM}\n")
-            git(clone, "add", "-A")
-            git(clone, "commit", "-q", "-m", "debt")
-            git(clone, "push", "-q", "origin", "HEAD:main")  # the hit is now on origin/main
-            (clone / "a.txt").write_text("fine\n")
-            done = self.ship(clone, write_list(tmp))
-            self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertIn("0 new hit(s)", done.stdout)
-            self.assertTrue(self.pushed(origin))
-            (clone / "old.txt").write_text(f"{TERM}\nand {TERM} again\n")
-            blocked = subprocess.run(["bash", "tools/ship.sh", "More"], cwd=clone,
-                                     env={**ENV, "HOUSE_SCAN_DENYLIST": str(Path(tmp) / "denylist.txt")}, capture_output=True, text=True)
-            self.assertEqual(blocked.returncode, 1, blocked.stderr)
-            self.assertIn("old.txt:2 denylist", blocked.stdout)
-
-    def test_missing_list_when_optional_warns_and_pushes(self):
-        with TemporaryDirectory() as tmp:
-            clone, origin = self.clone(tmp, False)
-            (clone / "a.txt").write_text("x\n")
-            done = self.ship(clone, Path(tmp) / "missing.txt")
-            self.assertEqual(done.returncode, 0, done.stderr)
-            self.assertIn("denylist not loaded", done.stdout)
-            self.assertTrue(self.pushed(origin))
-
-    def test_missing_list_when_required_refuses_before_the_push(self):
-        with TemporaryDirectory() as tmp:
-            clone, origin = self.clone(tmp, True)
-            (clone / "a.txt").write_text("x\n")
-            done = self.ship(clone, Path(tmp) / "missing.txt")
-            self.assertEqual(done.returncode, 1, done.stderr)
-            self.assertIn("denylist is required but not loaded", done.stderr)
-            self.assertFalse(self.pushed(origin))
-
-
-class PrLandDenylistTests(unittest.TestCase):
-    """``pr_land.denylist_gate`` scans the exact PR head."""
-
-    def setUp(self):
-        self.tmp = TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.repo = Path(self.tmp.name) / "repo"
-        self.repo.mkdir()
-        git(self.repo, "init", "-q", "-b", "main")
-        (self.repo / "ok.txt").write_text("fine\n")
-        git(self.repo, "add", "-A")
-        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
-        self.head_clean = git(self.repo, "rev-parse", "HEAD")
-        (self.repo / "leak.txt").write_text(f"a\nb {TERM}\n")
-        git(self.repo, "add", "-A")
-        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "leak")
-        self.head_hit = git(self.repo, "rev-parse", "HEAD")
-        self.addCleanup(os.chdir, os.getcwd())
-        os.chdir(self.repo)
-
-    def gate(self, head, required, denylist, base=""):
-        with mock.patch.dict(os.environ, {"HOUSE_SCAN_DENYLIST": str(denylist)}):
-            return pr_land.denylist_gate("7", head, required, base)
-
-    def test_only_hits_the_pr_adds_against_its_base_refuse(self):
-        lst = write_list(self.tmp.name)
-        git(self.repo, "update-ref", "refs/remotes/origin/main", self.head_clean)
-        self.assertIn("leak.txt:2 denylist", self.gate(self.head_hit, False, lst, "main"))
-        git(self.repo, "update-ref", "refs/remotes/origin/main", self.head_hit)  # the same hit is already on the base
-        self.assertIsNone(self.gate(self.head_hit, False, lst, "main"))
-
-    def test_a_hit_in_the_head_refuses_with_a_location(self):
-        refused = self.gate(self.head_hit, False, write_list(self.tmp.name))
-        self.assertIn("1 hit(s)", refused)
-        self.assertIn("leak.txt:2 denylist", refused)
-        self.assertNotIn(TERM, refused)
-
-    def test_a_clean_head_passes(self):
-        self.assertIsNone(self.gate(self.head_clean, True, write_list(self.tmp.name)))
-
-    def test_missing_list_optional_warns_and_continues(self):
-        with mock.patch("sys.stderr") as err:
-            self.assertIsNone(self.gate(self.head_hit, False, Path(self.tmp.name) / "none.txt"))
-        self.assertIn("denylist not loaded", "".join(c.args[0] for c in err.write.call_args_list))
-
-    def test_missing_list_required_refuses(self):
-        self.assertIn("denylist not loaded", self.gate(self.head_clean, True, Path(self.tmp.name) / "none.txt"))
-
-    def test_an_unreadable_head_refuses_once_a_list_is_loaded(self):
-        self.assertIn("cannot read the head", self.gate("0" * 40, False, write_list(self.tmp.name)))
 
 
 MANY = [TERM] + [f"synthterm{i}" for i in range(25)]  # a list that is long enough for the go-public gate
@@ -475,41 +350,6 @@ class GoPublicGateTests(unittest.TestCase):
     def test_a_missing_snapshot_is_a_usage_error(self):
         with TemporaryDirectory() as tmp:
             self.assertEqual(go_public_gate.main([str(Path(tmp) / "nope")]), go_public_gate.EXIT_ERROR)
-
-
-class PrLandTrustedConfigTests(unittest.TestCase):
-    """Denylist layer 1 judges the PR head by the base's config (round-1 bypass: a PR adding ``skip_prefixes`` hid its own hit)."""
-
-    def test_a_skip_prefixes_edit_in_the_pr_does_not_hide_its_hit(self):
-        with TemporaryDirectory() as tmp:
-            repo = Path(tmp) / "repo"
-            repo.mkdir()
-            git(repo, "init", "-q", "-b", "main")
-            (repo / "ok.txt").write_text("fine\n")
-            git(repo, "add", "-A")
-            git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
-            git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
-            (repo / "docs").mkdir()
-            (repo / "docs" / "a.md").write_text(f"{TERM}\n")
-            (repo / "contracts").mkdir()
-            (repo / "contracts" / "house_scan.json").write_text(json.dumps({"allow": {"skip_prefixes": ["docs/"]}}))
-            git(repo, "add", "-A")
-            git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "hide")
-            head = git(repo, "rev-parse", "HEAD")
-            cwd = os.getcwd()
-            os.chdir(repo)
-            try:
-                with mock.patch.dict(os.environ, {"HOUSE_SCAN_DENYLIST": str(write_list(tmp))}):
-                    refused = pr_land.denylist_gate("7", head, False, "main")
-                # the PR's own config would have made this 0 hits; the base has none, so the hit counts
-                self.assertIn("docs/a.md:1 denylist", refused or "")
-                # and the head's own config on its own does hide it (the reproduction of the reviewer's bypass)
-                tree = Path(tmp) / "tree"
-                shutil.copytree(repo, tree)
-                own = house_scan.scan_repo(tree, house_scan.load_config(tree / "contracts" / "house_scan.json"), [house_scan.re.compile(TERM)])
-                self.assertEqual([h for h in own if h.rule == "denylist"], [])
-            finally:
-                os.chdir(cwd)
 
     def test_the_denylist_command_reads_plists_and_svgs_but_the_other_rules_do_not(self):
         with TemporaryDirectory() as tmp:

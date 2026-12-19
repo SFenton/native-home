@@ -1,6 +1,6 @@
 # S+H native: agent entry point
 
-> **What:** product and architecture invariants, the roles, the rules router. **Read when:** first; then [.agents/README.md](.agents/README.md) and [PROGRESS.md](PROGRESS.md).
+> **What:** product and architecture invariants and the workflow router. **Read when:** first; then [.agents/README.md](.agents/README.md) and [PROGRESS.md](PROGRESS.md).
 
 ## Invariants
 
@@ -19,32 +19,10 @@
 - **Mockup atlas.** Every surface has a current iPhone, Duo and iPad mockup ([mockups](.agents/design/mockups/README.md)). Consult, update and view it in local Storybook ([mockup-hub](.agents/skills/mockup-hub/SKILL.md)); never host it.
 - **Tests and docs.** New logic ships with unit tests; a UI change with a UX and an accessibility test per affected family, each written for all three families. Certification needs 95% logic line coverage ([testing](.agents/testing/apple/README.md)). Swift carries DocC `///` and `// MARK: -` regions.
 
-## Roles
-
-Each role's file in `.claude/agents/` holds its scope and model; contracts: [agent-roster](.agents/workflow/agent-roster.md).
-
-| Role | Job |
-|---|---|
-| Orchestrator | Plans and dispatches |
-| Researcher | Sourced notes |
-| Designer | Judges visible choices |
-| Coder | Code and tests |
-| Verifier | Device evidence |
-| Reviewer | Independent review |
-| Steward | Post-mortems |
-| Menial | Re-runs and chores |
-
-## Rules router
+## Workflow router
 
 | Read | When |
 |---|---|
-| [autonomy](.agents/workflow/autonomy.md) | Levels; owner-only decisions |
 | [change-loop](.agents/workflow/change-loop.md) | Any code change; rung 0 |
-| [propose-first](.agents/workflow/propose-first.md) | A visible change |
-| [pr-lifecycle](.agents/workflow/pr-lifecycle.md) | Worktrees, review, merging |
 | [ci](.agents/workflow/ci.md), [versioning](.agents/workflow/versioning.md) | Checks, releases |
-| [token-economy](.agents/workflow/token-economy.md) | Waiting, models, capacity |
 | [security](.agents/workflow/security.md) | House data, credentials |
-| [eval-gate](.agents/workflow/eval-gate.md), [jev](.agents/workflow/jev.md) | Changing agents, hooks, tools |
-| [triage-agent](.agents/workflow/triage-agent.md) | Headless sessions |
-| [docs-conventions](.agents/workflow/docs-conventions.md) | Editing rules |

@@ -16,11 +16,11 @@
 - The stamp reaches every target, so all of them ship matching versions.
 - `ios-release.yml` builds, signs and uploads every bumped version to TestFlight ([testflight](../platforms/apple/testflight.md)). The signed build stays a workflow artifact, never a public release asset.
 - A version is cut or built from a detached worktree, never the shared primary checkout.
-- Signing and the release pipeline are [owner-only](autonomy.md#owner-only).
+- Signing and the release pipeline are owner-only.
 
 ## Release notes
 
-Release notes are assembled from commit-message trailers on the first-parent history between two tags. Every commit that touches the app paths carries one; `tools/ship.sh --note` adds it.
+Release notes are assembled from commit-message trailers on the first-parent history between two tags. Every commit that touches the app paths carries one.
 
 | Trailer | Use |
 |---|---|
@@ -33,4 +33,4 @@ Release notes are assembled from commit-message trailers on the first-parent his
 - A note starts with a category from `CATEGORIES` in `versioning.py`, is specific, and uses the user's words.
 - Each merged pull request is one entry. Notes are the net difference: a replaced note and a reverted change drop out.
 - `versioning.py check-notes` exits 1 when a change touches the app paths without a trailer; `versioning.py pending-notes` lists what the next release adds.
-- A work-in-progress commit on a lane needs no trailer; the squash or the pull request carries it.
+- A work-in-progress commit on a branch needs no trailer; the squash or the pull request carries it.

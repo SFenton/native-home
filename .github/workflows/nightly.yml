@@ -1,8 +1,8 @@
 name: nightly
-# The certification tier (FENTON_TIER=nightly, the tier tools/hooks/tier_guard.py leaves to CI), all on GitHub-hosted runners, nothing
+# The certification tier (FENTON_TIER=nightly), all on GitHub-hosted runners, nothing
 # on the owner's Macs (owner, 2026-11-10): the Gate test plan (apple/TestPlans, tools/test_plans.py) on iPhone, iPhone Duo and iPad,
 # plus the Capture plan on Sundays, the whole app-hosted suite, and apple_coverage.sh with the >=95% logic gate. Each failing area becomes one `Nightly Fix` issue
-# (tools/nightly_report.py) that the triage runner fixes; the next passing run closes it.
+# (tools/nightly_report.py); the next passing run closes it.
 # Layout (the pr-checks "build once, test many" layout, #57): `build` compiles the test products once and uploads them; `journeys` is a
 # matrix of family x shard (tools/nightly_plan.py --families), each leg a fresh runner that unpacks the products and runs one shard of
 # one family; `coverage` is its own job; `plan` and `report` run on Linux (Python only).

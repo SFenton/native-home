@@ -1,5 +1,5 @@
-"""The pre-push denylist hook (``.githooks/pre-push`` -> ``tools/prepush_denylist.py``), ``tools/setup.sh`` and the push rules of
-``commit_guard``. Temp repos and a fake denylist through ``HOUSE_SCAN_DENYLIST``; ``HOME`` is a temp dir so no real list is found.
+"""The pre-push denylist hook (``.githooks/pre-push`` -> ``tools/prepush_denylist.py``) and ``tools/setup.sh``.
+Temp repos and a fake denylist through ``HOUSE_SCAN_DENYLIST``; ``HOME`` is a temp dir so no real list is found.
 The fake terms are made-up words."""
 
 import os
@@ -10,9 +10,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools" / "hooks"))
 sys.path.insert(0, str(ROOT / "tools"))
-import commit_guard  # noqa: E402
 
 HOOK = ROOT / ".githooks" / "pre-push"
 ZERO = "0" * 40
@@ -508,55 +506,6 @@ class SetupTests(unittest.TestCase):
         cfg = subprocess.run(["git", "config", "core.hooksPath"], cwd=co, capture_output=True, text=True).stdout.strip()
         self.assertEqual(cfg, ".githooks")
         self.assertNotIn("zorblax", done.stdout.lower())
-
-
-class GuardTests(unittest.TestCase):
-    def reason(self, command):
-        return commit_guard.command_reason(command, tempfile.gettempdir())
-
-    def check(self, args, override=False):
-        return commit_guard.check_git("push", args, tempfile.gettempdir(), override)
-
-    def test_push_bypasses_are_refused(self):
-        for args in (["--no-verify", "origin", "x"], ["--no-veri"], ["-q", "--no-verify"]):
-            with self.subTest(args=args):
-                self.assertTrue(commit_guard.push_skips_hook(args))
-
-    def test_dry_run_is_not_refused(self):
-        for args in (["-n", "origin"], ["--dry-run"], ["-un"]):
-            self.assertFalse(commit_guard.push_skips_hook(args))
-
-    def test_config_and_env_overrides_are_refused(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(["git", "init", "-q", "-b", "lane", tmp], check=True)
-            refused = ("git config core.hooksPath /dev/null", "git config --global core.hooksPath /dev/null", "git config --local core.hookspath x",
-                       "git config --worktree core.hooksPath x", "git config --unset core.hooksPath", "git config --global --unset-all core.hooksPath",
-                       "git config core.hooksPath /dev/null && git push", "git --config-env=core.hooksPath=HP push",
-                       "git --config-env core.hooksPath=HP push", "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=x GIT_CONFIG_VALUE_0=y git push",
-                       "GIT_CONFIG_PARAMETERS=\"'a'='b'\" git push", "env GIT_CONFIG_GLOBAL=/x git push")
-            for command in refused:
-                with self.subTest(command=command):
-                    self.assertIsNotNone(commit_guard.command_reason(command, tmp))
-            for command in ("git config core.hooksPath", "git config --get core.hooksPath", "git config user.name x", "git push -n origin lane",
-                            "git push --dry-run", "git config --list"):
-                with self.subTest(command=command):
-                    self.assertIsNone(commit_guard.command_reason(command, tmp))
-
-    def test_plain_push_is_not_a_bypass(self):
-        for args in (["-q", "-u", "origin", "agents/x"], ["origin", "HEAD:agents/x"], ["--set-upstream", "origin", "x"], ["--", "-n"]):
-            with self.subTest(args=args):
-                self.assertFalse(commit_guard.push_skips_hook(args))
-
-    def test_hooks_path_override_on_push_is_refused(self):
-        self.assertIn("core.hooksPath", self.check(["origin", "x"], override=True) or "")
-
-    def test_command_level_refusals(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(["git", "init", "-q", "-b", "lane", tmp], check=True)
-            for command in ("git push --no-verify origin lane", "git -c core.hooksPath=/dev/null push origin lane"):
-                with self.subTest(command=command):
-                    self.assertIsNotNone(commit_guard.command_reason(command, tmp))
-            self.assertIsNone(commit_guard.command_reason("git push -q -u origin lane", tmp))
 
 
 if __name__ == "__main__":

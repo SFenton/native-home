@@ -4,28 +4,31 @@
 Runs ``tools/run_tool_tests.sh`` on this checkout. When it fails, the same script runs in a temporary ``git worktree`` of
 ``--base`` and the failing test ids of the two runs are compared. Failures already present on the base are listed and
 ignored; any other failure exits 1. An infrastructure error (the base cannot be checked out, or its run fails without
-reporting a single failing id) also exits 1, so a broken comparison is never green. Failing ids are parsed by the lane
-lander's ``failing_ids``, the same parser it uses for its own base comparison.
+reporting a single failing id) also exits 1, so a broken comparison is never green.
 
-Usage: ``python3 tools/ci_new_failures.py --base <sha> [--part core|triage|release]``  (a part runs one slice of the suite on both sides; the
+Usage: ``python3 tools/ci_new_failures.py --base <sha> [--part core|release]``  (a part runs one slice of the suite on both sides; the
 hosted workflows run one job per part)
 """
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Tuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lane_land import failing_ids  # noqa: E402  (shared unittest-output parser)
-
 ROOT = Path(__file__).resolve().parent.parent
 TEST_SCRIPT = "tools/run_tool_tests.sh"
+FAILURE_RE = re.compile(r"^(?:FAIL|ERROR): (.+?)\s*$", re.M)
 
 Runner = Callable[[Path], Tuple[int, str]]
+
+
+def failing_ids(output: str) -> List[str]:
+    """Sorted unique ``FAIL: name (module.Class)`` / ``ERROR: ...`` ids from unittest output (import failures included)."""
+    return sorted(set(FAILURE_RE.findall(output)))
 
 
 def run_script(tree: Path, part: Optional[str] = None) -> Tuple[int, str]:
@@ -71,7 +74,7 @@ def main(argv: Optional[Sequence[str]] = None, runner: Optional[Runner] = None) 
     """Entry point; ``runner`` is the test runner (stubbed in tests). Returns the process exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", required=True, help="the PR base commit (sha or ref)")
-    parser.add_argument("--part", choices=("core", "triage", "release"), help="run one part of tools/run_tool_tests.sh on both sides")
+    parser.add_argument("--part", choices=("core", "release"), help="run one part of tools/run_tool_tests.sh on both sides")
     args = parser.parse_args(argv)
     if runner is None:  # looked up at call time so tests can replace run_script
         runner = lambda tree: run_script(tree, args.part)  # noqa: E731
