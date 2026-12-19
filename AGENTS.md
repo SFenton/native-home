@@ -16,7 +16,7 @@
 - **Sign-in.** Sign-in uses Home Assistant's login flow; only the refresh token persists, in Keychain ([auth](.agents/platforms/apple/auth.md)).
 - **Design authority.** Every UI decision cites its Apple HIG section; HIG wins over web parity, departures recorded. The React dashboard `SFenton/ha-sfenton-react-dash` is the behavior reference: read it, never edit it, cite `repo@sha:path:line`.
 - **Pattern first.** A behavior on several screens has one record in [patterns](.agents/patterns/README.md) and one canonical component. Extend it; sweep its consumers.
-- **Mockup atlas.** Every surface has a current iPhone, Duo and iPad mockup ([mockups](.agents/design/mockups/README.md)). Consult, update and view it in local Storybook ([mockup-hub](.agents/skills/mockup-hub/SKILL.md)); never host it.
+- **Mockup atlas.** Every surface has a current iPhone, Duo and iPad mockup ([mockups](.agents/design/mockups/README.md)). Consult, update and view it in local Storybook (`npm run storybook`); never host it.
 - **Tests and docs.** New logic ships with unit tests; a UI change with a UX and an accessibility test per affected family, each written for all three families. Certification needs 95% logic line coverage ([testing](.agents/testing/apple/README.md)). Swift carries DocC `///` and `// MARK: -` regions.
 
 ## Workflow router
@@ -24,5 +24,7 @@
 | Read | When |
 |---|---|
 | [change-loop](.agents/workflow/change-loop.md) | Any code change; rung 0 |
+| [pull-requests](.agents/workflow/pull-requests.md), [pr](.agents/skills/pr/SKILL.md) | Setting up, watching and merging a PR |
+| [tandem-delegation](.agents/skills/tandem-delegation/SKILL.md) | Multi-model design, implementation and validation |
 | [ci](.agents/workflow/ci.md), [versioning](.agents/workflow/versioning.md) | Checks, releases |
 | [security](.agents/workflow/security.md) | House data, credentials |

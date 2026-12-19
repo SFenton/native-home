@@ -4,18 +4,8 @@
 
 | Skill | Use for |
 |---|---|
-| [add-control](add-control/SKILL.md) | A new reusable control |
-| [design-decision](design-decision/SKILL.md) | A design choice the owner has not made |
-| [fix-reported-issue](fix-reported-issue/SKILL.md) | A bug or feature from the request repo |
-| [land-pr](land-pr/SKILL.md) | Shipping a branch: pull request, review, verdict, arming the merge, waiting on CI |
-| [mockup-hub](mockup-hub/SKILL.md) | Browsing and checking the local Storybook mockup catalog |
-| [port-page](port-page/SKILL.md) | Bringing a web page to the UIKit app |
-| [pose-matrix](pose-matrix/SKILL.md) | The Verifier's check of a visible change in every device pose, and the evidence pack |
-| [research-note](research-note/SKILL.md) | The Researcher's sourced note: rung-0 lookups, precedents, release watches |
-| [secret-scan-triage](secret-scan-triage/SKILL.md) | Judging a secret-scan finding and allowing a false positive |
-| [self-change-lane](self-change-lane/SKILL.md) | One change to agents, skills, hooks, tools or Jev questions |
-| [triage-session](triage-session/SKILL.md) | An unattended request or nightly failure, start to status file |
-| [swiftui-pro](../../.claude/skills/swiftui-pro/SKILL.md) | Writing or reviewing SwiftUI (vendored under `.claude/skills`) |
+| [pr](pr/SKILL.md) | Shepherding a pull request from branch setup and preflight through push, CI watch, blocker remediation and complete squash merge |
+| [tandem-delegation](tandem-delegation/SKILL.md) | Delegating a non-trivial task across four models: design, dual-reviewer sign-off, implementation and final validation |
 
 ## Adding a skill
 

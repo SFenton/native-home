@@ -1,0 +1,84 @@
+{
+  "repos": [
+    {
+      "key": "app",
+      "slug": "SFenton/native-home",
+      "base": "main",
+      "policy": "pr",
+      "mergeMethod": "squash",
+      "requiredCheck": "pr-checks",
+      "worktreeRoots": [
+        "~/.t3/worktrees/native-home"
+      ],
+      "primaries": [
+        "~/repos/HASS/native-home"
+      ],
+      "protected": [],
+      "autoMergeAuthor": "SFenton",
+      "preflight": [
+        {
+          "name": "release-notes",
+          "when": [
+            "apple/**"
+          ],
+          "run": "release-notes"
+        },
+        {
+          "name": "house-scan",
+          "when": [
+            "**"
+          ],
+          "run": [
+            "python3",
+            "tools/house_scan.py"
+          ]
+        },
+        {
+          "name": "pattern-guard",
+          "when": [
+            "apple/**",
+            "contracts/patterns.json",
+            "contracts/components.json",
+            ".agents/patterns/**",
+            "tools/pattern_guard.py",
+            "tools/components_index.py"
+          ],
+          "run": [
+            "python3",
+            "tools/pattern_guard.py"
+          ]
+        },
+        {
+          "name": "mockups-check",
+          "when": [
+            ".agents/design/mockups/**",
+            "tools/mockups_*.py",
+            "tools/storybook_catalog.py"
+          ],
+          "run": [
+            "python3",
+            "tools/mockups_check.py"
+          ]
+        },
+        {
+          "name": "pr-tools-tests",
+          "when": [
+            "tools/pr_code.py",
+            "tools/pr_repos.json",
+            "tools/tandem_signoff.py",
+            "tools/tests/test_pr_code.py",
+            "tools/tests/test_tandem_signoff.py"
+          ],
+          "run": [
+            "python3",
+            "-m",
+            "unittest",
+            "tools/tests/test_pr_code.py",
+            "tools/tests/test_tandem_signoff.py",
+            "tools/tests/test_ci_shard.py"
+          ]
+        }
+      ]
+    }
+  ]
+}

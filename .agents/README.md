@@ -6,14 +6,13 @@
 
 | Task | Read |
 |---|---|
-| Port or change a page | [pages](pages/README.md), then `pages/<id>/spec.md`; [port-page](skills/port-page/SKILL.md) |
-| Add or change a control | [add-control](skills/add-control/SKILL.md) |
-| Touch shared behavior | [patterns](patterns/README.md) |
+| Port or change a page | [pages](pages/README.md), then `pages/<id>/spec.md` |
+| Touch shared behavior or controls | [patterns](patterns/README.md) |
 | Restyle a surface; the app icon | [direction-g](design/direction-g.md) |
 | See how a surface looks and moves | [mockups](design/mockups/README.md) |
-| A visible choice | [design-decision](skills/design-decision/SKILL.md) |
-| Write or review SwiftUI | [swiftui](platforms/apple/swiftui.md) and the `swiftui-pro` skill |
-| Fix a reported issue | [fix-reported-issue](skills/fix-reported-issue/SKILL.md) |
+| Write or review SwiftUI | [swiftui](platforms/apple/swiftui.md) |
+| Delegate a multi-model design/implementation/validation task | [tandem-delegation](skills/tandem-delegation/SKILL.md) |
+| Shepherd a pull request from setup to merge | [pr](skills/pr/SKILL.md), [pull-requests](workflow/pull-requests.md) |
 | The issue form and feedback flow | [feedback](pages/settings/feedback.md) |
 | Sign-in, tokens, Keychain | [auth](platforms/apple/auth.md) |
 | Websocket, backgrounding, caching | [connection-lifecycle](platforms/apple/connection-lifecycle.md) |
