@@ -1850,7 +1850,7 @@
                         "id"
                       ]
                     },
-                    "as": "string",
+                    "as": "number",
                     "missing": "unavailable"
                   }
                 }

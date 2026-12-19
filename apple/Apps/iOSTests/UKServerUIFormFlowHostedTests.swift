@@ -439,4 +439,80 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         _ = await save.result
         screen.window.isHidden = true
     }
+
+    func testReviewStepShowsPriorEnsureFailureAndAllowsRetryToComplete() async throws {
+        GalleryHouse.install()
+        let publication = try ServerUICompositionPublication.decode(UKFormFlowGallery.publicationData())
+        let store = EntityStore()
+        let userID = try XCTUnwrap(DemoHouse.config.chores.people.first?.haUserId)
+        let fixtures = try UKServerUIPreviewFixtures(
+            configuration: .init(viewerUserID: userID, administrator: true), store: store
+        )
+        let backdrop = try ServerUIRendererFixture.backdrop()
+        try fixtures.prepare(publication, backdrop: backdrop)
+        final class RetryHost: ServerUIFormFlowHost {
+            var prepareAttempts = 0
+            func call(_ request: ServerUIFormFlowCallRequest) async throws -> JSONValue {
+                switch request.id {
+                case "resolve":
+                    return .object(["found": .bool(false)])
+                case "prepare":
+                    prepareAttempts += 1
+                    if prepareAttempts == 1 {
+                        return .object(["success": .bool(false), "message": .string("Temporary prepare hiccup.")])
+                    }
+                    return .object(["success": .bool(true), "id": .number(42),
+                                    "product_fingerprint": .string(String(repeating: "a", count: 64)),
+                                    "prepared_food": .bool(false)])
+                case "suggest":
+                    return .object(["success": .bool(true), "location": .string("dispensa")])
+                case "add":
+                    return .object(["success": .bool(true)])
+                default:
+                    return .object([:])
+                }
+            }
+            func now() -> Date { Date(timeIntervalSince1970: 1_769_904_000) }
+            var timeZone: TimeZone { TimeZone(secondsFromGMT: 0)! }
+            func uuid() -> String { "retry-uuid" }
+            func refresh(_ target: ServerUIFormFlow.Refresh) async throws {}
+            func sleep(_ duration: Duration) async throws { try await Task.sleep(for: duration) }
+            func serviceNames() async throws -> Set<String> {
+                ["evershelf.resolve_barcode", "evershelf.prepare_scanned_product",
+                 "evershelf.suggest_location", "evershelf.read_expiry_image", "evershelf.add_scanned_item"]
+            }
+        }
+        let host = RetryHost()
+        let renderer = try UKServerUIRenderer(
+            publication: publication, context: fixtures.context, backdrop: backdrop,
+            records: fixtures.records, formFlowHost: host, roomResidentId: { fixtures.viewerKey },
+            accountProvider: fixtures, shellHeader: fixtures.header
+        )
+        let window = HostedPage.show(renderer, size: CGSize(width: 393, height: 852))
+        let root = try ServerUIRendererFixture.root(renderer, "tab-inventory")
+        try renderer.perform(.present(modalId: "modal-form-flow", arguments: .init(), ifPresented: .reject), from: root)
+        XCTAssertTrue(HostedPage.until(8) { renderer.modal?.topViewController is UKServerUIPage })
+        let page = try XCTUnwrap(renderer.modal?.topViewController as? UKServerUIPage)
+        let opened = await FeatureHost.settleAsync(until: { page.formView?.session != nil })
+        XCTAssertTrue(opened)
+        let session = try XCTUnwrap(page.formView?.session as? UKServerUIFormFlowSession)
+
+        // Scan unrecognized barcode, enter name, advance to Expiry (prepare fails in background), advance to Review.
+        await session.scan("999999999999")
+        session.engine.set("name", .string("Mystery Soup"))
+        await session.press("primary")
+        let failed = await FeatureHost.settleAsync(until: { session.engine.states["prepare"] == .failed })
+        XCTAssertTrue(failed)
+        await session.press("primary")
+        let onReview = await FeatureHost.settleAsync(until: { session.engine.stepID == "review" })
+        XCTAssertTrue(onReview)
+
+        // Review step must clearly show the prior prepare failure AND keep Add Item enabled so ensure can retry.
+        XCTAssertEqual(session.status?.message, "Temporary prepare hiccup.")
+        XCTAssertTrue(session.canSave, "Add Item must remain enabled when failed prepare is in submit.ensure")
+        try await session.save()
+        XCTAssertTrue(session.engine.done, "Retrying Add Item re-runs prepare with numeric id and completes")
+        XCTAssertEqual(host.prepareAttempts, 2)
+        window.isHidden = true
+    }
 }

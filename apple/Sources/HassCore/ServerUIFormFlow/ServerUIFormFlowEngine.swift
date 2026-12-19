@@ -157,6 +157,18 @@ public final class ServerUIFormFlowEngine {
     public var isBusy: Bool { blockingBusy() }
     /// Whether no blocking operation or submit blocker prevents submission.
     public var canSubmit: Bool { submitReady() }
+    /// The failure message of the first failed `blocksSubmit` operation, so submit steps never hide why submission failed or is blocked.
+    public var blockingFailureMessage: String? {
+        guard let blocked = blockedOperation() else { return nil }
+        let message = failureMessages[blocked.id] ?? text(blocked.failureText)
+        return message.isEmpty ? nil : message
+    }
+    /// Whether a failed `blocksSubmit` operation cannot be retried by `submit.ensure` on submission.
+    public var hasUnrecoverableSubmitBlock: Bool {
+        flow.operations.contains {
+            $0.blocksSubmit && states[$0.id] == .failed && !flow.submit.ensure.contains($0.id)
+        }
+    }
     /// The visible field identities on the active step, in authored order.
     public var visibleFieldIDs: [String] { calculateVisibleFields() }
 
@@ -685,7 +697,8 @@ public final class ServerUIFormFlowEngine {
         }
 
         let reusesInput = sameInput || operation.reuse
-        if reusesInput, let existing = inFlight[id], inputsMatch(evaluated, existing.input) {
+        if reusesInput, states[id] == .running, let existing = inFlight[id],
+           existing.generation == generations[id], inputsMatch(evaluated, existing.input) {
             if waitForCompletion { await existing.task.value }
             return
         }
@@ -781,6 +794,7 @@ public final class ServerUIFormFlowEngine {
         }
         results[id] = response
         states[id] = .succeeded
+        if inFlight[id]?.generation == generation { inFlight[id] = nil }
         lastSuccess[id] = input
         for assignment in operation.assign {
             guard generation == generations[id] else { return }
@@ -848,6 +862,7 @@ public final class ServerUIFormFlowEngine {
                       response: JSONValue? = nil, cause: (any Error)? = nil) {
         guard generation == generations[operation.id] else { return }
         states[operation.id] = .failed
+        if inFlight[operation.id]?.generation == generation { inFlight[operation.id] = nil }
         let message = text(operation.failureText, current: response.map { (operation.id, $0) })
         failureMessages[operation.id] = message
         if !message.isEmpty {
