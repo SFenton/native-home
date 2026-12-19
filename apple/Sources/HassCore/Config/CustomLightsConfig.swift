@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Custom Lights page (web route `/at-a-glance/custom-lights`): the front yard's manual lighting mode and,
+/// The Custom Lights page (web route `/at-a-glance/custom-lights`): the outdoor manual lighting mode and,
 /// in Custom mode, each exterior light.
 ///
 /// Source: `ha-sfenton-react-dash@9ac2a46:src/pages/CustomLightsPage.tsx` and
@@ -53,11 +53,11 @@ public enum CustomLightsConfig {
 
     // Each value below is the server's document, else empty.
 
-    /// Turns manual control of the front yard lights on or off.
+    /// Turns manual control of the outdoor lights on or off.
     public static var manualControlEntityId: String { read { $0.manualControlEntityId } ?? "" }
     /// The lighting mode (`Default`, `Custom`, `Seahawks`, `Valentine's Day`).
     public static var modeEntityId: String { read { $0.modeEntityId } ?? "" }
-    /// Every front yard light (Reset All Lights, Apply to All Lights).
+    /// Every outdoor light (Reset All Lights, Apply to All Lights).
     public static var groupEntityId: String { read { $0.groupEntityId } ?? "" }
 
     /// Section and picker titles (customLights.json).
@@ -69,7 +69,7 @@ public enum CustomLightsConfig {
     /// Used when the select reports no options (CustomLightsPage.tsx:144).
     public static var fallbackModes: [String] { read { $0.fallbackModes } ?? [] }
 
-    /// The eight lights, in web order (CustomLightsPage.tsx:21-30).
+    /// The configured lights, in web order (CustomLightsPage.tsx:21-30).
     public static var lights: [Light] { read { $0.lights } ?? [] }
 
     // MARK: - Modes
@@ -126,7 +126,7 @@ public enum CustomLightsConfig {
         ServiceCall("input_select", "select_option", target: modeEntityId, data: ["option": .string(option)])
     }
 
-    /// Warm white (2000 K) at full brightness over one second: the default front yard scene.
+    /// Warm white (2000 K) at full brightness over one second: the default outdoor scene.
     public static func reset(_ entityId: String = groupEntityId) -> ServiceCall {
         ServiceCall("light", "turn_on", target: entityId, data: [
             "color_temp_kelvin": .number(2000), "brightness": .number(255), "transition": .number(1),

@@ -7,7 +7,7 @@ import SwiftUI
 /// **Source.** The web colours every room card from `AREA_ITEMS`
 /// (`ha-sfenton-react-dash@f5a7bf9:src/constants/atAGlance.ts:324-340`) as `rgb(color / 0.6)` under white text
 /// (`src/components/core/Card.module.css`, `.card`). Those raw values are not usable as tile fills: composited the
-/// way the web draws them, seven of the sixteen miss 4.5:1 with white (Downstairs Hallway 2.9:1, Entryway 3.3:1,
+/// way the web draws them, seven of the sixteen miss 4.5:1 with white (North Hallway 2.9:1, Entryway 3.3:1,
 /// Living Room 3.6:1) and Cinema Room is `rgb(0 0 1)`, which is invisible on a dark tile. Each room here keeps its web
 /// hue and is moved to a lightness where white holds at least 4.7:1, a chroma that reads as a colour, and a distance
 /// of at least 0.05 (OKLab) from every other room and from every colour family and security mode fill, so a room

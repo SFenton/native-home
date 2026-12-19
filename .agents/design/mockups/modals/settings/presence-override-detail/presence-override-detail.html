@@ -30,8 +30,8 @@
       'error': { title: 'Studio: Unavailable', note: 'all four rows are at 50% and disabled; below them "Home Assistant state is unavailable."; Back and Close still work', render: detail('Studio', 'unavailable') },
       'offline': { title: 'Over an offline Admin page', note: 'no offline UI inside the sheet: the last known mode stays selected; a tap sends and reverts after 2 s if nothing confirms', render: detail('Kitchen', 'enabled', { connection: 'offline' }) },
       'wide': { title: 'Two columns on an iPad page sheet', override: { device: 'ipad-landscape' }, note: 'a 704 pt sheet leaves 672 pt, enough for two 300 pt columns; the web\'s 2x2 grid crowded an iPhone, so the phone gets one', render: detail('Kitchen', 'enabled') },
-      'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, note: 'the rows grow, one column, labels and descriptions wrap; the title "Downstairs Hallway" is the longest room name', render: detail('Downstairs Hallway', 'quieted') },
-      'long-text': { title: 'Longest room name at xxxLarge', override: { ts: 'xxxl' }, note: 'the bar shows Back, the centred title and Close; the title is capped around xxxLarge by the bar', render: detail('Downstairs Hallway', 'enabled') },
+      'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, note: 'the rows grow, one column, labels and descriptions wrap; the title "North Hallway" is the longest room name', render: detail('North Hallway', 'quieted') },
+      'long-text': { title: 'Longest room name at xxxLarge', override: { ts: 'xxxl' }, note: 'the bar shows Back, the centred title and Close; the title is capped around xxxLarge by the bar', render: detail('North Hallway', 'enabled') },
     },
 
     motion: [

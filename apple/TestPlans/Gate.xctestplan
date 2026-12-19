@@ -53,7 +53,6 @@
         "RoomDevicesCaptureJourneyTests",
         "RoomTabLiveJourneyTests",
         "ScanItemJourneyTests/testScanFlowScreenshots()",
-        "ServerUIProdSmokeJourneyTests",
         "SettingsJourneyTests",
         "SpotlightJourneyTests",
         "ThermostatDialJourneyTests/testGalleryAuditsAndScreenshots()"

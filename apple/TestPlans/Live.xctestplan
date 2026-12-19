@@ -39,7 +39,6 @@
         "ResumeCyclesJourneyTests",
         "RoomChromeLiveJourneyTests",
         "RoomTabLiveJourneyTests",
-        "ServerUIProdSmokeJourneyTests",
         "SettingsJourneyTests/testHaSettingsDoneClosesModal()",
         "SettingsJourneyTests/testHaSettingsPassesAccessibilityAudit()",
         "SettingsJourneyTests/testHaSettingsShowsServerAndAccount()",

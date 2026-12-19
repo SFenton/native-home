@@ -309,7 +309,7 @@ Measured from the live house (one 5-minute window, 2026-10-27, an unfiltered `su
 
 | What | Number |
 |---|---|
-| Entities in the house | 4,723 |
+| Entities in the house | ~5k |
 | Initial full set on the wire | 1.57 MB |
 | Steady updates | 1,072 messages in 307 s (3.5 per second), 238 KB (0.78 KB/s) |
 | Entity ids the app can ever show (string literals in `HassCore`/`HassUI` that exist live: 505, plus templated ids such as vacuum rooms, climate keys and sleep pod entities matched by pattern: 278, plus `person.*` for the profile list: 2) | about 755 (16% of the house; an upper bound, the template match can over-count) |

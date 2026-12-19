@@ -60,7 +60,7 @@ public extension BathroomFanConfig {
 ///
 /// The document may carry the four derived ids (`aqiEntityId`, `autoModeEntityId`, `fanEntityId`, `modeEntityId`), each optional.
 /// A missing fan id is empty (not configured: the power disc and speed control stay off) rather than a guess from the sensor's
-/// name; the server document carries every field (`tools/house_config_patch.py` fills them).
+/// name; the server document carries every field.
 public struct AirPurifierConfig: Hashable, Sendable, Identifiable, Codable {
     /// The room, used in the sheet title and accessibility labels.
     public var roomTitle: String

@@ -22,7 +22,7 @@ struct ValetudoMapSceneTests {
                 .init(type: "floor", pixels: rectangle(18, 37, 18, 37)),
                 .init(type: "wall", pixels: rectangle(19, 36, 19, 19) + rectangle(19, 36, 36, 36)),
                 .init(type: "segment", pixels: rectangle(20, 30, 20, 30), name: "Studio", segmentId: "3"),
-                .init(type: "segment", pixels: rectangle(31, 35, 24, 30), name: "Downstairs Hallway", segmentId: "10"),
+                .init(type: "segment", pixels: rectangle(31, 35, 24, 30), name: "North Hallway", segmentId: "10"),
                 .init(type: "segment", pixels: rectangle(0, 3, 0, 3), segmentId: "4"),
                 .init(type: "segment", pixels: [], segmentId: "5"),
             ],
@@ -38,10 +38,10 @@ struct ValetudoMapSceneTests {
     }
 
     @Test func theSceneRasterisesTheCellsAndKeepsAMaskForEachSelectableRoom() throws {
-        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.musicRoom, provenance: .live)
+        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.studio, provenance: .live)
         let cells = try #require(scene.cells)
         #expect(cells.width == Int(scene.geometry.width.rounded(.up)) && cells.height == Int(scene.geometry.height.rounded(.up)))
-        #expect(scene.rotation == Vacuums.musicRoom.mapRotationDegrees)
+        #expect(scene.rotation == Vacuums.studio.mapRotationDegrees)
         #expect(scene.provenance == .live)
         #expect(!scene.rooms.isEmpty && scene.masks.count == scene.rooms.count)
         for room in scene.rooms {
@@ -53,7 +53,7 @@ struct ValetudoMapSceneTests {
     }
 
     @Test func aRoomIsFilledWithItsPaletteColourAndTheGroundIsLeftTransparent() throws {
-        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.musicRoom, provenance: .live)
+        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.studio, provenance: .live)
         let cells = try #require(scene.cells)
         let minX = Int(scene.geometry.minGridX), minY = Int(scene.geometry.minGridY)
         let inRoom = pixel(cells, 25 - minX, 25 - minY)
@@ -67,7 +67,7 @@ struct ValetudoMapSceneTests {
     }
 
     @Test func tappingARoomFindsItAndTappingOutsideFindsNone() throws {
-        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.musicRoom, provenance: .live)
+        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.studio, provenance: .live)
         let size = CGSize(width: 400, height: 400)
         let music = try #require(scene.rooms.first { $0.title.contains("Studio") })
         let matrix = scene.matrix(size: size, viewport: .initial)
@@ -78,13 +78,13 @@ struct ValetudoMapSceneTests {
     }
 
     @Test func aVacuumWithoutRoomSelectionHasNoRoomsOrMasks() {
-        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.theaterRoom, provenance: .reported)
+        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.mediaRoom, provenance: .reported)
         #expect(scene.rooms.isEmpty && scene.masks.isEmpty && scene.provenance == .reported)
     }
 
     @Test func aFocusedMapDropsTheSegmentsOutsideTheFocusAndTheWallsAwayFromIt() throws {
         let focused = ValetudoMapScene(map: map(entities: [.init(type: "robot_position", points: [125, 125])]),
-                                       vacuum: Vacuums.musicRoom, provenance: .live)
+                                       vacuum: Vacuums.studio, provenance: .live)
         if focused.focus.mode == .focused {
             #expect(focused.masks.keys.allSatisfy { id in
                 focused.rooms.first { $0.entityId == id }.flatMap(\.segmentId).map(focused.focus.acceptedSegmentIds.contains) ?? false
@@ -101,7 +101,7 @@ struct ValetudoMapSceneTests {
     }
 
     @Test func aRoomWithNoCellsHasNoMask() {
-        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.musicRoom, provenance: .live)
+        let scene = ValetudoMapScene(map: map(), vacuum: Vacuums.studio, provenance: .live)
         let empty = ValetudoMap.SelectableRoom(entityId: "x", title: "x", centroid: (0, 0), cells: [], segmentId: nil)
         #expect(ValetudoMapScene.mask(empty, geometry: scene.geometry) == nil)
     }

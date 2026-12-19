@@ -810,17 +810,17 @@ struct PushLinkTests {
         #expect(PushLink("http://[bad") == nil)
     }
 
-    /// Every path and anchor a sender uses today (research note 07, section 5.4): the integration's job styles, its documented
-    /// examples and the legacy aliases the owner's own automations may still send. Each reaches a `RouteRequest` unchanged: the
+    /// Every generic path and anchor a sender might use: integration job styles, documented examples and synthetic demo aliases.
+    /// Each reaches a `RouteRequest` unchanged: the
     /// app carries no table of them; the publication's routes and aliases give them meaning.
     @Test(arguments: [
-        ("guest-bathroom", nil), ("master-bathroom", nil), ("kitchen", nil), ("garage", nil), ("master-bedroom", nil),
-        ("living-room", "robot-vacuum"), ("music-room", "robot-vacuum"), ("theater-room", "robot-vacuum"),
-        ("master-bedroom", "left-bed"), ("master-bedroom", "right-bed"),
+        ("guest-bathroom", nil), ("bedroom-2", nil), ("kitchen", nil), ("garage", nil), ("bedroom-1", nil),
+        ("living-room", "robot-vacuum"), ("studio", "robot-vacuum"), ("media-room", "robot-vacuum"),
+        ("bedroom-1", "demo-left-bed"), ("bedroom-1", "demo-right-bed"),
         ("security", nil), ("vacuums", nil), ("kitchen", nil),
         ("overview", nil), ("home", nil), ("thermostat", nil), ("climate", nil), ("chores", nil), ("groceries", nil),
-        ("kids-chores", nil), ("settings", nil), ("admin", nil), ("vacation", nil), ("vacation-mode", nil), ("car", nil),
-        ("solo-trip", nil), ("to-do", nil), ("guests-staying-over", nil), ("special-device-modes", nil),
+        ("kids-chores", nil), ("settings", nil), ("admin", nil), ("demo-away", nil), ("demo-away-mode", nil), ("demo-vehicle", nil),
+        ("demo-trip", nil), ("to-do", nil), ("demo-guests", nil), ("demo-device-modes", nil),
     ] as [(String, String?)])
     func everyPathInUseReachesTheRouteRequestUnchanged(path: String, anchor: String?) {
         let fragment = anchor.map { "#\($0)" } ?? ""
@@ -836,7 +836,7 @@ struct PushLinkTests {
     }
 
     @Test func routePathsAreLowerCaseTokens() {
-        #expect(RoutePath.isValid("master-bedroom"))
+        #expect(RoutePath.isValid("bedroom-1"))
         #expect(!RoutePath.isValid("Master"))
         #expect(!RoutePath.isValid("1room"))
         #expect(!RoutePath.isValid(""))

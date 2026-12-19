@@ -23,9 +23,9 @@ func focusedFixture(entities: [ValetudoMap.Entity]? = nil) -> ValetudoMap {
     ValetudoMap(
         layers: [
             .init(type: "wall", pixels: outlineCells(19, 36, 19, 36) + outlineCells(0, 11, 14, 36)),
-            .init(type: "segment", pixels: rectangleCells(20, 30, 20, 30), name: "Music Room", segmentId: "3"),
-            .init(type: "segment", pixels: rectangleCells(31, 35, 24, 30), name: "Downstairs Hallway", segmentId: "10"),
-            .init(type: "segment", pixels: rectangleCells(24, 35, 31, 35), name: "Downstairs Bathroom", segmentId: "12"),
+            .init(type: "segment", pixels: rectangleCells(20, 30, 20, 30), name: "Study", segmentId: "3"),
+            .init(type: "segment", pixels: rectangleCells(31, 35, 24, 30), name: "North Hallway", segmentId: "10"),
+            .init(type: "segment", pixels: rectangleCells(24, 35, 31, 35), name: "Guest Bathroom", segmentId: "12"),
             .init(type: "segment", pixels: rectangleCells(0, 10, 15, 35), segmentId: "4"),
         ],
         entities: entities ?? [.init(type: "robot_position", points: [125, 125]), .init(type: "charger_location", points: [125, 125])],
@@ -33,8 +33,8 @@ func focusedFixture(entities: [ValetudoMap.Entity]? = nil) -> ValetudoMap {
 }
 
 let focusPolicy = VacuumConfig.MapFocus(maximumViewAreaRatio: 0.9, minimumExcludedAreaM2: 0, minimumExcludedFraction: 0, paddingCm: 15,
-                                        requiredSegments: [.init(id: "3", name: "Music Room"), .init(id: "10", name: "Downstairs Hallway"),
-                                                           .init(id: "12", name: "Downstairs Bathroom")],
+                                        requiredSegments: [.init(id: "3", name: "Study"), .init(id: "10", name: "North Hallway"),
+                                                           .init(id: "12", name: "Guest Bathroom")],
                                         wallAssociationCm: 20)
 
 /// Wraps raw deflate in a zlib stream (header + Adler-32) the way Valetudo writes it.
@@ -161,8 +161,8 @@ struct ValetudoMapQueryTests {
 
 @Suite(.demoHouse)
 struct ValetudoMapFocusTests {
-    @Test func productionMusicRoomPolicyFocusesThePhantomFixture() throws {
-        let result = ValetudoMapFocus.resolve(ValetudoMapFixtures.map(Vacuums.musicRoom.vacuumMapId), policy: Vacuums.musicRoom.mapFocus)
+    @Test func productionStudioPolicyFocusesThePhantomFixture() throws {
+        let result = ValetudoMapFocus.resolve(ValetudoMapFixtures.map(Vacuums.studio.vacuumMapId), policy: Vacuums.studio.mapFocus)
         #expect(result.mode == .focused)
         #expect(result.excludedSegmentIds == ["4"])
         #expect(result.interactionBounds == .init(minX: 638, minY: 556, maxX: 781, maxY: 721))

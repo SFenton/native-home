@@ -86,7 +86,7 @@
   /* ------------------------------------------------------------------ 3. rooms (RoomNavigation.items) and the visit counters (fixture) */
   var ROOM_DEFS = [['Living Room', 'living-room', 'sofa'], ['Guest Room', 'guest-room', 'bed.double'], ['Gym', 'gym', 'dumbbell'], ['Bedroom 1', 'master-bedroom', 'bed.double'],
     ['Office', 'office', 'desktopcomputer'], ['Hallway', 'hallway', 'door.left.hand.open'], ['Kitchen', 'kitchen', 'stove'], ['Studio', 'music-room', 'music.note'],
-    ['Garage', 'garage', 'door.garage.closed'], ['Media Room', 'theater-room', 'film'], ['Back Deck', 'back-deck', 'flame'], ['Downstairs Hallway', 'downstairs-hallway', 'stairs'],
+    ['Garage', 'garage', 'door.garage.closed'], ['Media Room', 'theater-room', 'film'], ['Back Deck', 'back-deck', 'flame'], ['North Hallway', 'north-hallway', 'stairs'],
     ['Guest Bathroom', 'guest-bathroom', 'shower'], ['Bathroom 1', 'master-bathroom', 'bathtub'], ['Dining Room', 'dining-room', 'fork.knife'], ['Entryway', 'entryway', 'door.left.hand.closed']];
   R.rooms = ROOM_DEFS.map(function (d, i) { return { title: d[0], path: d[1], sym: d[2], fill: 'var(--room-' + d[1] + ')', index: i }; });
   R.byPath = {}; R.rooms.forEach(function (r) { R.byPath[r.path] = r; });

@@ -102,7 +102,7 @@ public enum RoomTapResult: Equatable, Sendable {
 
 /// One room page's reads and actions: card display, chip summaries, sheet routing and service calls.
 ///
-/// Media cards and app launchers share a ``MediaRemoteController`` per remote, so the Music Room's source tiles and
+/// Media cards and app launchers share a ``MediaRemoteController`` per remote, so a room's source tiles and
 /// its remote sheet show the same optimistic state.
 @MainActor
 public final class RoomController {

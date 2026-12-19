@@ -81,7 +81,7 @@ public enum ClimateConfig {
         public var trackEntityId: String { "switch.thermostat_contact_sensors_track_\(key)" }
         public var forceCriticalEntityId: String { "switch.thermostat_contact_sensors_\(key)_force_track_when_critical" }
         /// The document's id, else empty: the switch is not configured and the room's toggle reads as unavailable. The app never
-        /// guesses an id from a room's name; the server document carries the field (`tools/house_config_patch.py` fills it).
+        /// guesses an id from a room's name; the server document carries the field.
         public var occupiedOnlyEntityId: String { occupiedOnlyOverride ?? "" }
 
         /// `Living Room Vents` or `Study Vent`.

@@ -84,7 +84,7 @@
 
     notes: [
       "loading: there is no loading state. The sheet reads EntityStore, so the \"loading\" state here is an empty store: every range falls to \"N sensors\" (a missing sensor has no reading). No spinner, skeleton or pending bar exists on these cards. Climate has no quiet state (it always reports) and no motion of its own: a card never fills, so no colour change plays; the range text simply changes.",
-      "Grammar bug as shipped: a one-sensor room whose helper and sensor are unavailable reads \"1 sensors\" (climateSubtitle uses \"\\(count) sensors\"). Shown in the error state (Entryway, Downstairs Hallway).",
+      "Grammar bug as shipped: a one-sensor room whose helper and sensor are unavailable reads \"1 sensors\" (climateSubtitle uses \"\\(count) sensors\"). Shown in the error state (Entryway, North Hallway).",
       "Unavailable rooms: the overview cards carry no unavailable face. A room whose range helper is unavailable (Hallway in the error state) falls back to its sensors' min and max.",
       "The pushed room (Office) lists \"Temperature Sensors\" then \"Vent\" (a lone vent not titled Vents is singular); see room-group-detail.",
       "medium and fitted: not offered. The sheet is hassSheet(.page, height: .full), so large is the only detent; on iPad and the unfolded Duo it is the 704 pt page sheet. Dismiss is Close or a swipe down (Transitions list); there is no confirmation.",

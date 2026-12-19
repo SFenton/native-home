@@ -18,7 +18,6 @@
  "test_history_secret_scan": 0.45,
  "test_hosted_build_first": 22.75,
  "test_hosted_workflows": 0.0,
- "test_house_config_patch": 0.1,
  "test_house_scan": 5.05,
  "test_ios_uitest": 51.49,
  "test_ipa_build": 14.12,

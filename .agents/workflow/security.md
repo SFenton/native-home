@@ -12,6 +12,7 @@ House data is anything that identifies the home: entity ids, addresses and hosts
 - **Never go around the hook.** Do not use `--no-verify`, alter `core.hooksPath`, or push directly to `main`.
 - **`build/` stays local.** It is the gitignored workspace (evidence, screenshots, runs); it is never committed or force-added. `tools/build_path_check.py` fails the `pr-checks` repo checks when a pull request adds a path under it.
 - **Fixing a hit.** Scrub the house value and use a demo value. When the hit is a product or brand name, prune the term from the list. Never hide text from the scan by splitting or building strings.
+- **Owner-only tools and live-house slots** live in the private companion repository. The public repository and its checks never require them.
 - **The request repository** is named only in local configuration, resolved by `tools/request_repo.py`; with none configured the tools fail closed. Docs say "the private request repo".
 - **Publishing a snapshot** happens only through `tools/go_public.sh`, which runs `tools/go_public_gate.py` first; a failing gate leaves the target private.
 

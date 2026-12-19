@@ -30,9 +30,9 @@ System ids stay in the journeys: accessibility identifiers, SF Symbols, Home Ass
 
 To run the signed-in journeys against your own house:
 
-1. Copy the template to a path outside the repository (never inside it; the copy holds your real values and is never committed). As a safety net `.gitignore` ignores `**/JourneyExpectations.json`, `**/JourneyExpectations.local.json`, `*.private.json` and `*.expectations.json`, so a copy saved inside the checkout under one of those names stays untracked; the `.template.json` stays tracked. Name your copy one of those even when it lives elsewhere.
+1. Copy the template to the private companion repository's `config/private/journey-expectations.private.json` slot (the copy holds your real values and is never committed). As a safety net `.gitignore` ignores `**/JourneyExpectations.json`, `**/JourneyExpectations.local.json`, `*.private.json` and `*.expectations.json`; the `.template.json` stays tracked.
 2. Replace each value in `values` with your house's. Keys you leave out make the journeys that need them skip. Unknown keys and the `comments` and `_comment` entries are ignored.
-3. Export the path for the run (`TEST_RUNNER_FENTON_JOURNEY_EXPECTATIONS=/path/to/file`; the runner strips the prefix).
+3. Run the private companion repository's `npm run native:live-journeys`, or export `TEST_RUNNER_FENTON_JOURNEY_EXPECTATIONS` to the private file (the runner strips the prefix). The generic DemoHouse nightly flow still runs `Live.xctestplan` without that private file.
 
 Agents never create or read the private file.
 

@@ -92,7 +92,7 @@
   /* Rooms (RoomPalette): solid fill, filled white glyph, white text. */
   --room-living-room: #8A6F44; --room-guest-room: #0D8457; --room-gym: #AF5F00; --room-master-bedroom: #3E3EB7;
   --room-office: #007E94; --room-hallway: #72492D; --room-kitchen: #547F12; --room-music-room: #901E79;
-  --room-garage: #A6222C; --room-theater-room: #453057; --room-back-deck: #195E20; --room-downstairs-hallway: #637145;
+  --room-garage: #A6222C; --room-theater-room: #453057; --room-back-deck: #195E20; --room-north-hallway: #637145;
   --room-guest-bathroom: #407B6E; --room-master-bathroom: #59596F; --room-dining-room: #975B46; --room-entryway: #7D7200;
   /* Quick Links (QuickLinkPalette). */
   --ql-rooms: #1F3A5F; --ql-security-unknown: #4C6270; --ql-custom-lights: #7A4A00;

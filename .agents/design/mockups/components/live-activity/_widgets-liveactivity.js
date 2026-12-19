@@ -288,7 +288,7 @@
   function dish() { return { attrs: A('job.dishwasher', 'Dishwasher', 'dishwasher', 'dishwasher', 'cleaning'), state: S({ value: down(2520, 8000), controls: [ct('stop', 'Stop')], url: '/sfenton-react-dash/home?path=kitchen' }) }; }
   function laundry(kind, title, elapsed) { return { attrs: A('job.' + kind, title, kind, kind, 'cleaning'), state: S({ value: up(elapsed), url: '/sfenton-react-dash/home?path=laundry' }) }; }
   function vac(headline, short, tint) { return { attrs: A('job.vacuum.demo_vacuum_1', 'Main Floor Vacuum', 'vacuum', 'vacuum', tint), state: S({ headline: headline, short: short, controls: [ct('pause', 'Pause'), ct('dock', 'Dock', 'secondary')], url: '/sfenton-react-dash/home?path=vacuums' }) }; }
-  function flash(line, remaining) { return { attrs: A('job.hot_flash', 'Hot Flash', 'hot_flash', 'hot_flash', 'cooling'), state: S({ detail: line, value: down(remaining || 760, 140), controls: [ct('stop', 'Stop')], url: '/sfenton-react-dash/home?path=master-bedroom' }) }; }
+  function flash(line, remaining) { return { attrs: A('job.hot_flash', 'Hot Flash', 'hot_flash', 'hot_flash', 'cooling'), state: S({ detail: line, value: down(remaining || 760, 140), controls: [ct('stop', 'Stop')], url: '/sfenton-react-dash/home?path=bedroom-1' }) }; }
   function done(b) { b = clone(b); b.state.phase = 'done'; b.state.value = { kind: 'text', text: 'Complete' }; b.state.progress = 1; b.state.controls = []; return b; }
   function awaiting(b, control) { b = clone(b); b.state.notice = null; b.state.pending = { control: control, label: PEND[control] || 'Working…' }; return b; }
 

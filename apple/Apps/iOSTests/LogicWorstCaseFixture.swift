@@ -36,7 +36,7 @@ enum LogicFamily: String, CaseIterable {
 
 /// A house of invented entities (`lw_` ids, no real data): thousands of bulk entities nobody reads, a small set the page watches, and a few people.
 enum LogicHouse {
-    /// The size of the owner's house when last counted (4,723 entities, rounded).
+    /// The size of the owner's house when last counted (~5k entities, rounded).
     static let size = 4_700
     /// How many people the house has.
     static let people = 6
