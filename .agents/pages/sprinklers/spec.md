@@ -4,7 +4,7 @@
 
 Source: `ha-sfenton-react-dash@9ac2a46:src/pages/SprinklersPage.tsx`, `src/components/hass/SprinklerController.tsx`, `sprinklerState.ts`, `src/constants/sprinklers.ts`; copy `src/i18n/locales/en/pages/sprinklers.json`. Entry: Home Quick Links "Sprinklers", shown only while `input_boolean.demo_input_boolean_3` is on.
 
-Two irrigation controllers under "Controllers", side by side when wide: **Front Yard** (one zone) and **Backyard Faucet** (Lawn, House, Backyard, Walkway). Entity IDs in `SprinklersConfig`.
+Two irrigation controllers under "Controllers", side by side when wide: **Front Yard** (one zone) and **Garden Faucet** (Lawn, House, Backyard, Walkway). Entity IDs in `SprinklersConfig`.
 
 **Reading** (`buildSprinklerSnapshot`): available = state entity available and any valve available; watering = a valve `open`/`opening`; status unavailable > fault > watering > ready; battery low at ≤ 20%; mode from the device-mode select, else the state entity; a zone's program is the one whose `run_times[].station` matches the valve's `station`, else its configured program; program attributes `frequency.days` (0 = Sunday), `start_times`, `budget` (default 100), `run_times[].run_time`; history attributes `start_time` (else state) and `run_time`. Times show as time of day only.
 

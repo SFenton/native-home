@@ -110,7 +110,7 @@ public struct SprinklerFormat: Sendable {
     /// A zone's program name (`Bushes schedule`).
     public func programName(zone: String) -> String { "\(zone) schedule" }
 
-    /// The low battery notice: the problem and the action ("Backyard Faucet battery is low (15%). Replace the batteries soon.").
+    /// The low battery notice: the problem and the action ("Garden Faucet battery is low (15%). Replace the batteries soon.").
     public static func lowBatteryWarning(title: String, percent: Double) -> String {
         "\(title) battery is low (\(number(percent))%). Replace the batteries soon."
     }

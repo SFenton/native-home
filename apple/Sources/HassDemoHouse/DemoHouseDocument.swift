@@ -9082,7 +9082,7 @@ extension DemoHouse {
     "rainDelayEntityId": "switch.demo_backyard_1",
     "smartWateringEntityId": "switch.demo_backyard_2",
     "stateEntityId": "sensor.demo_backyard_state_1",
-    "title": "Backyard Faucet",
+    "title": "Garden Faucet",
     "zones": [
      {
       "historyEntityId": "sensor.demo_zone_1",

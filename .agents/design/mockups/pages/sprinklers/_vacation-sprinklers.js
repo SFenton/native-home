@@ -84,7 +84,7 @@
   var BASE = {
     frontYard: { id: 'frontYard', title: 'Front Yard', available: true, fault: false, mode: 'auto', battery: 82, hub: true, nextUnknown: false, next: '7:00 AM', lastRun: { time: '6:00 AM', run: 15 }, rain: false, smart: true, active: null,
       zones: [zone('Front Yard', { program: { days: ALL_DAYS, times: ['7:00 AM'], run: 15, budget: 100 } })] },
-    backyard: { id: 'backyard', title: 'Backyard Faucet', available: true, fault: false, mode: 'auto', battery: 15, hub: true, nextUnknown: false, next: '6:30 AM', lastRun: { time: '6:30 AM', run: 10 }, rain: false, smart: true, active: 1,
+    backyard: { id: 'backyard', title: 'Garden Faucet', available: true, fault: false, mode: 'auto', battery: 15, hub: true, nextUnknown: false, next: '6:30 AM', lastRun: { time: '6:30 AM', run: 10 }, rain: false, smart: true, active: 1,
       zones: [zone('Bushes', { last: '6:30 AM', program: { days: [1, 3, 5], times: ['6:30 AM'], run: 10, budget: 80 } }), zone('House', { last: '6:40 AM', program: { days: [2, 4, 6], times: ['6:30 AM', '7:30 PM'], run: 5, budget: 100 } }),
         zone('Backyard', { last: 'No history', program: { enabled: false, days: ALL_DAYS, times: ['8:00 PM'], run: 20, budget: 120 } }), zone('Sidewalk', { last: '6:50 AM', program: { days: [1, 4], times: ['6:50 AM'], run: 8, budget: 100 } })] },
   };
@@ -144,7 +144,7 @@
   S.pageBody = function (ctx, snaps) {
     var ctx0 = Mock.current;
     /* Partly folded Duo (section-sides.md): a page the Studio sets to Two Sides, authored with each controller card as a top-level component;
-       each card is whole on one side, alternating in order (Front Yard leads, Backyard Faucet trails), at every text size (no 340 pt fall-back
+       each card is whole on one side, alternating in order (Front Yard leads, Garden Faucet trails), at every text size (no 340 pt fall-back
        across the band). The header leads with the first card; both sides start at the same top. */
     if (ctx0 && ctx0.splitAtHinge && ctx0.splitGeometry) {
       var lead = [K.PageSectionHeader({ title: 'Controllers' })], trail = [];

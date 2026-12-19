@@ -35,7 +35,7 @@
 
     states: {
       'default': { title: 'Front Yard, idle, one zone and one program', render: st(FRONT()) },
-      'watering': { title: 'Backyard Faucet watering House', note: 'status pill Watering (water icon), House row and its status in the water colour, Stop Watering enabled in red', render: st(BACK()) },
+      'watering': { title: 'Garden Faucet watering House', note: 'status pill Watering (water icon), House row and its status in the water colour, Stop Watering enabled in red', render: st(BACK()) },
       'battery-low': { title: 'Battery low', note: 'Battery pill icon orange; no separate alert in the sheet (the alert is on the page card)', render: st(BACK({ active: null, battery: 12 })) },
       'rain-delay': { title: 'Rain Delay and Smart Watering on', render: st(FRONT({ rain: true, smart: true })) },
       'mode-off': { title: 'Device mode Off', note: 'Controller pill reads Off with an orange icon; Water Now is blocked (canStartWatering needs a mode other than off)', render: st(FRONT({ mode: 'off' })) },

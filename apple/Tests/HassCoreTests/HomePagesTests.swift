@@ -432,7 +432,7 @@ struct SprinklerFormatTests {
     }
 
     @Test func pageConfig() {
-        #expect(SprinklersConfig.controllers.map(\.title) == ["Front Yard", "Backyard Faucet"])
+        #expect(SprinklersConfig.controllers.map(\.title) == ["Front Yard", "Garden Faucet"])
         #expect(SprinklersConfig.controllers[1].zones.count == 4)
         let stop = SprinklersConfig.stopWatering(valve: "valve.demo_x")
         #expect(stop.target == nil && stop.serviceData == ["entity_id": .string("valve.demo_x")])
