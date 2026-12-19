@@ -11,10 +11,10 @@
 | Touch shared behavior | [patterns](patterns/README.md) |
 | Restyle a surface; the app icon | [direction-g](design/direction-g.md) |
 | See how a surface looks and moves | [mockups](design/mockups/README.md) |
-| A visible choice | [propose-first](workflow/propose-first.md), [design-decision](skills/design-decision/SKILL.md) |
+| A visible choice | [design-decision](skills/design-decision/SKILL.md) |
 | Write or review SwiftUI | [swiftui](platforms/apple/swiftui.md) and the `swiftui-pro` skill |
 | Fix a reported issue | [fix-reported-issue](skills/fix-reported-issue/SKILL.md) |
-| The issue form, the request repo, headless sessions | [feedback](pages/settings/feedback.md), [triage-agent](workflow/triage-agent.md) |
+| The issue form and feedback flow | [feedback](pages/settings/feedback.md) |
 | Sign-in, tokens, Keychain | [auth](platforms/apple/auth.md) |
 | Websocket, backgrounding, caching | [connection-lifecycle](platforms/apple/connection-lifecycle.md) |
 | Location and device sensors | [location](platforms/apple/location.md), [its screen](pages/settings/location.md) |
@@ -26,8 +26,7 @@
 | Versions and release notes | [versioning](workflow/versioning.md) |
 | TestFlight, privacy manifests | [testflight](platforms/apple/testflight.md) |
 | A red or queued check, the nightly run | [ci](workflow/ci.md) |
-| Levels, the owner-only set, house data, credentials | [autonomy](workflow/autonomy.md), [security](workflow/security.md) |
-| Edit these docs | [docs-conventions](workflow/docs-conventions.md) |
+| House data, credentials, secret scans | [security](workflow/security.md) |
 
 ## By platform
 

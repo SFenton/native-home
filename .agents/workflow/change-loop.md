@@ -21,13 +21,13 @@ Custom scroll, blur, mask, material, list, header, sheet, paging or layout machi
 | 1. Source | Read the web dashboard source for the surface: entities, displayed states, services, navigation edges. |
 | 2. Spec | Update `.agents/pages/<id>/spec.md` (platform-neutral) and the platform file. |
 | 3. Pattern | Find the owning pattern with `tools/pattern_guard.py` and `contracts/components.json` before writing a view, modifier or helper. Extend the canonical component; write the rung-0 note before any machinery. |
-| 4. Visible? | Find the surface in the mockup atlas. A visible change goes through [propose-first](propose-first.md); the level comes from [autonomy](autonomy.md#levels). |
-| 5. Implement | Work in the lane's folders. Entity IDs live in `HassCore/Config`, never inline in views. |
+| 4. Visible? | Find the surface in the mockup atlas. Record visible design choices via [design-decision](../skills/design-decision/SKILL.md). |
+| 5. Implement | Keep entity IDs in `HassCore/Config`, never inline in views. |
 | 6. Test | Tests ship with the change and assert behavior, not only compilation. Run the per-change tier, not the full suite ([test tiers](../testing/apple/README.md#test-tiers)). |
 | 7. Self-review | Run the `swiftui-pro` skill on a SwiftUI diff; the repo's overrides are in [swiftui](../platforms/apple/swiftui.md) and win where the skill disagrees. UIKit screens follow [uikit-port](../platforms/apple/uikit-port.md). |
 | 8. Verify | Check the result on the simulator against the mockup and update the mockup in the same change. Motion ships with signposts and a performance test. |
-| 9. Record | Put what the change taught in its home ([docs-conventions](docs-conventions.md#homes)). A pattern's doc changes in the same change as its code. |
-| 10. Land | Ship, review and merge as in [pr-lifecycle](pr-lifecycle.md). |
+| 9. Record | Keep docs in sync with the change; a pattern's doc changes in the same change as its code. |
+| 10. Land | Open a pull request, wait for `pr-checks` to pass, and merge. |
 
 - `tools/pattern_guard.py` reports zero errors on every pull request; it runs in `pr-checks`.
 - A reported bug is worked with the [fix-reported-issue](../skills/fix-reported-issue/SKILL.md) skill, a new shared control with [add-control](../skills/add-control/SKILL.md), a page port with [port-page](../skills/port-page/SKILL.md).

@@ -1,4 +1,4 @@
-"""tools/redact.py and its use by bg_run, retro_digest (the archive side is in tools/triage/tests)."""
+"""tools/redact.py redaction tests."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from tempfile import TemporaryDirectory
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import redact  # noqa: E402
-import retro_digest  # noqa: E402
 
 JWT = "eyJ" + "hbGciOiJIUzI1NiJ9" + "." + "eyJpc3MiOiJmYWtlIn0" + "." + "c2lnbmF0dXJlZmFrZQ"
 #: (fake secret, text containing it). The secret must not survive redact().
@@ -225,29 +224,6 @@ class StructuralTests(unittest.TestCase):
             self.assertEqual(lines[2], "")
             self.assertEqual(json.loads(lines[3])["password"], "[redacted]")
             json.loads((base / "out" / "c.log").read_text().split("\n")[0])
-
-
-class DigestEvidenceTests(unittest.TestCase):
-    def test_clip_masks_every_shape(self):
-        for secret, text in SHAPES:
-            self.assertNotIn(secret, retro_digest.clip(text))
-
-    def test_no_secret_reaches_the_digest_file(self):
-        secrets_text = " ".join(t for _, t in SHAPES)
-        with TemporaryDirectory() as tmp:
-            base = Path(tmp)
-            (base / "tasks").mkdir()
-            (base / "tasks" / "R-1.json").write_text(json.dumps({"id": "R-1", "brief": secrets_text, "level": "L1",
-                                                                  "level_history": [{"from": "L0", "to": "L1", "reason": secrets_text}]}))
-            (base / "status.json").write_text(json.dumps({"state": "blocked", "blocked_reason": secrets_text,
-                                                          "summary": secrets_text, "owner_reply": secrets_text}))
-            (base / "worker.log.tail").write_text(secrets_text + "\nHTTP 401 " + secrets_text + "\n")
-            (base / "owner_replies.json").write_text(json.dumps([{"createdAt": "2030-01-01T00:00:00Z", "body": secrets_text}]))
-            self.assertEqual(retro_digest.main(["--task", "R-1", "--archive", str(base), "--outcome", "blocked:blocked"]), 0)
-            out = (base / "retro" / "R-1.json").read_text()
-            for secret, _ in SHAPES:
-                self.assertNotIn(secret, out)
-            self.assertIn("blocked", out)
 
 
 class BreakRedactTests(unittest.TestCase):

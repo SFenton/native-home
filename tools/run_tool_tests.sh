@@ -2,15 +2,15 @@
 # Runs the Python tool tests, one test directory per interpreter so module names cannot clash (CI runs this in
 # pr-checks; run it yourself after touching anything under tools/). Exit 1 when any directory fails.
 #
-#   tools/run_tool_tests.sh [PART ...]   PART is core (tools/tests), triage (tools/triage/tests) or release (tools/release/tests);
-#                                        no PART runs all three, in that order. The hosted workflows run one job per part.
+#   tools/run_tool_tests.sh [PART ...]   PART is core (tools/tests) or release (tools/release/tests);
+#                                        no PART runs both, in that order. The hosted workflows run one job per part.
 #   tools/run_tool_tests.sh --list       print the part names
 #   FENTON_TOOL_SHARD=I/N tools/run_tool_tests.sh core   run shard I (0-based) of N of the core modules (tools/ci_shard.py); the pr-checks matrix
 #                                        sets it. Ignored by the other parts. Unset, core runs every module.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-PARTS=(core triage release)
+PARTS=(core release)
 
 # core: every tools/tests module, or one shard of them when FENTON_TOOL_SHARD=I/N (modules named by tools/ci_shard.py, imported as discover does).
 run_core() {
@@ -29,9 +29,8 @@ run_core() {
 run_part() {
   case "$1" in
     core) run_core ;;
-    triage) python3 -m unittest discover -s tools/triage/tests ;;
     release) python3 -m unittest tools.release.tests.test_versioning tools.release.tests.test_testflight tools.release.tests.test_release_workflows ;;
-    *) echo "run_tool_tests: unknown part '$1' (core, triage or release)" >&2; return 2 ;;
+    *) echo "run_tool_tests: unknown part '$1' (core or release)" >&2; return 2 ;;
   esac
 }
 

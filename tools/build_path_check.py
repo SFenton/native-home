@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fail when a branch adds a path under ``build/`` (the gitignored local workspace) against its base.
 
-``build/`` is local and never committed (``.agents/workflow/security.md#house-data``). The hooks in ``tools/hooks/commit_guard.py`` refuse
-the commit; this is the authoritative backstop in the ``pr-checks`` repo-checks job, since a commit made outside Claude skips the hooks.
+``build/`` is local and never committed (``.agents/workflow/security.md#house-data``). This is the authoritative
+check in the ``pr-checks`` repo-checks job.
 
     python3 tools/build_path_check.py [--base origin/main]
 

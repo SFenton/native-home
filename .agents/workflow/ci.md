@@ -1,6 +1,6 @@
 # CI
 
-> **What:** what each workflow guards, the rules every workflow follows, and how an agent waits for a check. **Read when:** a check fails or hangs, you touch a workflow, or a pull request waits on CI.
+> **What:** what each workflow guards and the rules every workflow follows. **Read when:** a check fails or hangs, or you touch a workflow.
 
 ## Workflows
 
@@ -16,11 +16,9 @@ Job names, runner labels, repository variables and schedules live in the workflo
 
 ## Merge gate
 
-- GitHub merges a pull request into `main`. `tools/ruleset_gate.py` reads the live ruleset, and `tools/pr_land.sh` arms nothing unless it requires a pull request, allows a squash merge, requires `pr-checks` from GitHub Actions and gives the caller no bypass.
-- `tools/review/record.py` posts the `ai-review` check only for a head with a recorded pass ([review](pr-lifecycle.md#review)).
-- `tools/hooks/merge_guard.py`, which holds the [landing](pr-lifecycle.md#landing) rule for agent commands, is a tripwire, not a wall; its docstring names what passes it.
-- `pr-checks` fails a pull request from a fork or from an author outside the configured logins.
-- A skipped job passes the aggregate only when its scope allows the skip; `tools/ci_aggregate.py` decides.
+- `pr-checks` is the only required check on `main`, and PRs squash merge with zero required reviews or sign-offs.
+- `pr-checks` verifies that the pull request author is the repository owner's personal GitHub account (by immutable numeric account and repository IDs — no username or email) and that the head branch belongs to this repository.
+- On pull requests, checks are scoped to changed code and affected tests; a skipped job passes the aggregate only when its scope allows the skip (`tools/ci_aggregate.py`).
 
 ## Rules for workflows
 
@@ -32,18 +30,10 @@ Job names, runner labels, repository variables and schedules live in the workflo
 - A pull request that touches the Core or Design packages runs every Swift suite; any other app pull request runs the suites its diff reaches.
 - A run on `main` is never cancelled by a newer run; a pull request's newer run cancels its older one.
 - The nightly caps its journeys matrix so one of the account's five macOS slots stays free for pull requests.
-- Every self-hosted job starts with the disk preflight of `tools/ci_hygiene.py`, and every compile or simulator run there takes a capacity hold ([capacity](token-economy.md#capacity)).
-- A change under `.github/` waits for the owner's approval ([landing](pr-lifecycle.md#landing)).
+- Every self-hosted job starts with the disk preflight of `tools/ci_hygiene.py`, and every compile or simulator run there takes a `tools/devcap.py` capacity hold.
 
 ## Nightly failures
 
 - `tools/nightly_report.py` keeps one issue per failing area and comments on it while it keeps failing.
 - An infra result files and closes nothing: a machine problem is not a code fix.
-- Only a passing full run closes a nightly issue. An agent that merges a fix leaves the issue open for the next run to close ([triage-agent](triage-agent.md)).
-
-## Waiting on CI
-
-- Never poll `gh pr checks`. Start `tools/ci_wait.py N` through `tools/bg_run.py` in the background and end the turn ([waiting](token-economy.md#waiting)); add `--first-red` to stop at the first failed job.
-- A failing check means fix, push to the same branch, and review the new head.
-- A conflicting pull request runs no checks: merge the base into the branch, test the touched area, push.
-- A pull request blocked only on the owner's approval is reported, not retried.
+- Only a passing full run closes a nightly issue. Leave a nightly issue open after merging a fix so the next green run closes it.

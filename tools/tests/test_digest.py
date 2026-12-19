@@ -1,23 +1,17 @@
-"""Log digests (``tools/log_digest.py``) and the background runner (``tools/bg_run.py``).
+"""Log digests (``tools/log_digest.py``).
 
 The samples are trimmed copies of real xcodebuild, Swift Testing and devcap output.
 """
 
 import io
-import os
-import re
-import signal
 import subprocess
 import sys
-import time
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import bg_run  # noqa: E402
 import log_digest  # noqa: E402
 
 XCTEST_FAIL = """\
@@ -362,16 +356,6 @@ class EmptyRunTests(unittest.TestCase):
     def test_a_failing_empty_run_stays_fail(self):
         self.assertIn("RESULT: FAIL", log_digest.digest_text(EMPTY_ZERO, exit_code=1))
 
-    def test_bg_run_exits_nonzero_on_empty_unless_allowed(self):
-        command = [sys.executable, "-c", "print(%r)" % ALL_SKIPPED]
-        with TemporaryDirectory() as tmp:
-            buffer = io.StringIO()
-            with redirect_stdout(buffer):
-                self.assertEqual(bg_run.main(["empty", "--dir", tmp, "--", *command]), 1)
-                self.assertEqual(bg_run.main(["ok", "--dir", tmp, "--allow-empty", "--", *command]), 0)
-            self.assertIn("RESULT: EMPTY (exit 0)  empty", buffer.getvalue())
-            self.assertIn("RESULT: PASS (exit 0)  ok", buffer.getvalue())
-
     def test_cli_allow_empty_flag(self):
         with TemporaryDirectory() as tmp:
             log = Path(tmp) / "x.log"
@@ -398,157 +382,6 @@ class RunawayLineTests(unittest.TestCase):
         cleaned = log_digest.clean("a" * 10_000 + "TAIL")
         self.assertLess(len(cleaned), log_digest.MAX_LINE + 10)
         self.assertTrue(cleaned.startswith("aaa") and cleaned.endswith("TAIL"))
-
-
-class BackgroundRunTests(unittest.TestCase):
-    def test_prints_only_the_digest_and_keeps_the_log(self):
-        with TemporaryDirectory() as tmp:
-            buffer = io.StringIO()
-            with redirect_stdout(buffer):
-                status = bg_run.main(["unit", "--dir", tmp, "--", sys.executable, "-c",
-                                      "print('noise ' * 1000); print('Executed 2 tests, with 0 failures (0 unexpected)'); print('** TEST SUCCEEDED **')"])
-            self.assertEqual(status, 0)
-            self.assertIn("RESULT: PASS (exit 0)  unit", buffer.getvalue())
-            self.assertNotIn("noise noise", buffer.getvalue())
-            self.assertIn("noise noise", (Path(tmp) / "unit.log").read_text())
-            self.assertEqual((Path(tmp) / "unit.digest").read_text().strip(), buffer.getvalue().strip())
-
-    def test_failure_status_passes_through(self):
-        with TemporaryDirectory() as tmp:
-            buffer = io.StringIO()
-            with redirect_stdout(buffer):
-                status = bg_run.main(["bad", "--dir", tmp, "--", sys.executable, "-c",
-                                      "import sys; print('Test Case \\'-[A.B testX]\\' failed (1.0 seconds).'); sys.exit(3)"])
-            self.assertEqual(status, 3)
-            self.assertIn("B.testX: failed", buffer.getvalue())
-            self.assertIn("RESULT: FAIL (exit 3)", buffer.getvalue())
-
-    def test_timeout_kills_the_process_group(self):
-        with TemporaryDirectory() as tmp:
-            buffer = io.StringIO()
-            with redirect_stdout(buffer):
-                status = bg_run.main(["hang", "--dir", tmp, "--timeout", "1", "--", "sh", "-c", "sleep 30 & sleep 30"])
-            self.assertEqual(status, 124)
-            self.assertIn("hold timeout", buffer.getvalue())
-
-    def test_usage_errors(self):
-        self.assertEqual(bg_run.main(["only-a-label"]), 2)
-        self.assertEqual(bg_run.main(["label", "--"]), 2)
-
-    def test_cli_script_runs(self):
-        with TemporaryDirectory() as tmp:
-            done = subprocess.run([sys.executable, str(Path(bg_run.__file__)), "cli", "--dir", tmp, "--", "true"],
-                                  capture_output=True, text=True)
-            self.assertEqual(done.returncode, 0)
-            self.assertIn("RESULT: PASS", done.stdout)
-
-def running(pid):
-    """True while ``pid`` exists and is not a zombie (``ps`` state ``Z``)."""
-    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
-    return bool(state) and not state.startswith("Z")
-
-
-class WrapperSignalTests(unittest.TestCase):
-    """SIGTERM or SIGHUP to the wrapper takes the command's whole process group with it (a coverage run orphaned by a killed
-    wrapper held the build-database lock)."""
-
-    def launch(self, tmp, label):
-        """Start the wrapper on a shell that backgrounds a long sleep; return (wrapper, grandchild pid)."""
-        pidfile = Path(tmp) / "child.pid"
-        wrapper = subprocess.Popen([sys.executable, str(Path(bg_run.__file__)), label, "--dir", tmp, "--", "sh", "-c",
-                                    f"sleep 60 & echo $! > {pidfile}; wait"],
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-        deadline = time.monotonic() + 15
-        while time.monotonic() < deadline and not (pidfile.exists() and pidfile.read_text().strip()):
-            time.sleep(0.05)
-        return wrapper, int(pidfile.read_text().strip())
-
-    def alive(self, pid):
-        """True while ``pid`` runs. A zombie waiting for a reaper (a CI container with no init) is dead."""
-        return running(pid)
-
-    def check(self, sig):
-        with TemporaryDirectory() as tmp:
-            wrapper, child = self.launch(tmp, "sig")
-            try:
-                self.assertTrue(self.alive(child))
-                self.assertTrue((Path(tmp) / "sig.running").exists())
-                wrapper.send_signal(sig)
-                out, _ = wrapper.communicate(timeout=30)
-                self.assertEqual(wrapper.returncode, 128 + sig)
-                deadline = time.monotonic() + 5
-                while self.alive(child) and time.monotonic() < deadline:
-                    time.sleep(0.05)
-                self.assertFalse(self.alive(child), "the grandchild outlived the wrapper")
-                self.assertFalse((Path(tmp) / "sig.running").exists())
-                self.assertIn("received, killed the command's process group", (Path(tmp) / "sig.log").read_text())
-                self.assertTrue((Path(tmp) / "sig.digest").exists())
-                self.assertIn("RESULT:", out)
-            finally:
-                if wrapper.poll() is None:
-                    wrapper.kill()
-                try:
-                    os.kill(child, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-
-    def test_sigterm_leaves_no_child(self):
-        self.check(signal.SIGTERM)
-
-    def test_sighup_leaves_no_child(self):
-        self.check(signal.SIGHUP)
-
-    def test_a_child_that_ignores_sigterm_is_killed_after_the_grace(self):
-        with TemporaryDirectory() as tmp:
-            marker = Path(tmp) / "p"
-            process = subprocess.Popen(["sh", "-c", f"trap '' TERM; sleep 60 & echo $! > {marker}; wait"],
-                                       start_new_session=True)
-            try:
-                deadline = time.monotonic() + 15
-                while time.monotonic() < deadline and not marker.exists():
-                    time.sleep(0.05)
-                started = time.monotonic()
-                bg_run.kill_group(process, grace=0.5)
-                self.assertLess(time.monotonic() - started, 10)
-                grandchild = int(marker.read_text().strip())
-                deadline = time.monotonic() + 5
-                while running(grandchild) and time.monotonic() < deadline:
-                    time.sleep(0.05)
-                self.assertFalse(running(grandchild), "SIGKILL after the grace did not reach the grandchild")
-            finally:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-
-    def test_handlers_are_restored_after_a_run(self):
-        before = signal.getsignal(signal.SIGTERM)
-        with TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
-            bg_run.main(["rest", "--dir", tmp, "--", "true"])
-        self.assertEqual(signal.getsignal(signal.SIGTERM), before)
-
-
-class ExpectMinutesTests(unittest.TestCase):
-    def test_warns_past_25_minutes_with_the_timeout_to_pass(self):
-        self.assertEqual(bg_run.harness_note(70), "bg_run: harness limit is 30 min unless the Bash call passes timeout>=4200000")
-        self.assertIn("timeout>=1560000", bg_run.harness_note(26))
-
-    def test_silent_at_or_below_25_minutes_or_unset(self):
-        for value in (None, 0, 10, 25):
-            self.assertIsNone(bg_run.harness_note(value))
-
-    def test_main_prints_the_note_to_stderr_and_still_runs(self):
-        with TemporaryDirectory() as tmp:
-            err, out = io.StringIO(), io.StringIO()
-            with redirect_stdout(out), mock.patch.object(sys, "stderr", err):
-                status = bg_run.main(["exp", "--expect-minutes", "50", "--dir", tmp, "--", "true"])
-            self.assertEqual(status, 0)
-            self.assertIn("timeout>=3000000", err.getvalue())
-            self.assertNotIn("harness limit", out.getvalue())
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 #: The shape of hf-r3-class.log: block 1 ran its iterations, block 2 was skipped as a repeat, and the run said "nothing to run".
@@ -595,3 +428,7 @@ class StressSkipTests(unittest.TestCase):
         out = log_digest.digest_text(text, exit_code=0)
         self.assertTrue(out.startswith("RESULT: PASS"), out)
         self.assertIn("iterations, block 2 (iphone 15x part 2): iteration 15 of 15", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

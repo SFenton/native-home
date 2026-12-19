@@ -314,40 +314,5 @@ class ScriptStatusTests(unittest.TestCase):
             self.assertNotIn("subtract", text)
 
 
-class IntegrationTests(unittest.TestCase):
-    def test_lane_new_records_the_base_and_resolver_reads_it(self):
-        with TemporaryDirectory() as tmp:
-            clone = make_repo(tmp)
-            shutil.copy(TOOLS / "lane_new.sh", clone / "tools" / "lane_new.sh")
-            (clone / ".gitignore").write_text(".claude/worktrees/\n")
-            git(clone, "add", "-A")
-            git(clone, "commit", "-qm", "tools")
-            env = {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": tmp,
-                   "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-            run = subprocess.run(["bash", "tools/lane_new.sh", "w", "--base", "origin/claude/uikit-port"], cwd=clone,
-                                 env=env, capture_output=True, text=True)
-            self.assertEqual(run.returncode, 0, run.stderr)
-            self.assertEqual(git(clone, "config", "--get", "branch.claude/w.sh-base"), "origin/claude/uikit-port")
-            lane = clone / ".claude" / "worktrees" / "w"
-            ref, why = lane_base.resolve(lane, {}, NO_PR)
-            self.assertEqual(ref, "origin/claude/uikit-port")
-            self.assertIn("recorded parent", why)
-
-    def test_lane_new_leaves_an_existing_branchs_recorded_parent_alone(self):
-        with TemporaryDirectory() as tmp:
-            clone = make_repo(tmp)
-            shutil.copy(TOOLS / "lane_new.sh", clone / "tools" / "lane_new.sh")
-            (clone / ".gitignore").write_text(".claude/worktrees/\n")
-            git(clone, "add", "-A")
-            git(clone, "commit", "-qm", "tools")
-            git(clone, "branch", "claude/old", "origin/claude/uikit-port")
-            git(clone, "config", "branch.claude/old.sh-base", "origin/claude/uikit-port")
-            env = {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": tmp,
-                   "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-            run = subprocess.run(["bash", "tools/lane_new.sh", "old"], cwd=clone, env=env, capture_output=True, text=True)
-            self.assertEqual(run.returncode, 0, run.stderr)
-            self.assertEqual(git(clone, "config", "--get", "branch.claude/old.sh-base"), "origin/claude/uikit-port")
-
-
 if __name__ == "__main__":
     unittest.main()
