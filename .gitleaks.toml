@@ -1,7 +1,7 @@
 # gitleaks config for `gitleaks dir`, `gitleaks git` and tools/history_secret_scan.sh (auto-discovered at the repo root).
 # Extends the default rules; no rule is switched off or allowlisted globally. Each entry below names one file and the rule(s)
 # that fired on it, all triaged as fake test fixtures (placeholder, generated or fixed test literals).
-# Triage procedure: .agents/skills/secret-scan-triage/SKILL.md (rule: .agents/workflow/security.md#secret-scans)
+# Triage rules: .agents/workflow/security.md#secret-scans
 # Unlike .gitleaksignore, paths here survive a fresh orphan snapshot (fingerprints include the commit sha).
 
 title = "Fenton HASS Native"
@@ -9,31 +9,31 @@ title = "Fenton HASS Native"
 [extend]
 useDefault = true
 
-# Mockup note text: an item key slug, not a credential (skill secret-scan-triage).
+# Mockup note text: an item key slug, not a credential.
 [[allowlists]]
 description = "mockup item key slug"
 targetRules = ["generic-api-key"]
 paths = ['''^\.agents/design/mockups/proposals/tile-rollout-rooms-media/tile-rollout-rooms-media\.html$''']
 
-# Fixed idempotency-key literals asserted in a unit test (skill secret-scan-triage).
+# Fixed idempotency-key literals asserted in a unit test.
 [[allowlists]]
 description = "idempotency key test literals"
 targetRules = ["generic-api-key"]
 paths = ['''^apple/Tests/HassCoreTests/ScanItemModelTests\.swift$''']
 
-# Sequential placeholder key in a test (skill secret-scan-triage).
+# Sequential placeholder key in a test.
 [[allowlists]]
 description = "placeholder cache key"
 targetRules = ["generic-api-key"]
 paths = ['''^tools/tests/test_products_cache\.py$''']
 
-# Commit-message text in a test, not a credential (skill secret-scan-triage).
+# Commit-message text in a test, not a credential.
 [[allowlists]]
 description = "ha_change test commit text"
 targetRules = ["generic-api-key"]
 paths = ['''^tools/tests/test_ha_change\.py$''']
 
-# Fake PEM, JWT and Basic-auth fixtures for the redaction tests (skill secret-scan-triage).
+# Fake PEM, JWT and Basic-auth fixtures for the redaction tests.
 [[allowlists]]
 description = "redactor test fixtures"
 targetRules = ["private-key", "jwt", "curl-auth-header"]

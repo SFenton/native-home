@@ -1,12 +1,12 @@
 # SwiftUI
 
-> **What:** the repo's rules for the SwiftUI that remains (HassDesign's views, the widget extension, Live Activities, the Watch app), and where they override the `swiftui-pro` skill. **Read when:** writing or reviewing any SwiftUI.
+> **What:** the repo's rules for the SwiftUI that remains (HassDesign's views, the widget extension, Live Activities, the Watch app). **Read when:** writing or reviewing any SwiftUI.
 
-The skill lives in `.claude/skills/swiftui-pro`. Run it on every SwiftUI diff ([change-loop](../../workflow/change-loop.md)); a deprecated-API or accessibility finding is major. Where the skill and this file disagree, this file wins. The deployment targets and the Swift language mode are in `apple/Package.swift`.
+Review every SwiftUI diff against these rules ([change-loop](../../workflow/change-loop.md)); a deprecated-API or accessibility finding is major. The deployment targets and the Swift language mode are in `apple/Package.swift`.
 
-## Repo overrides
+## Platform conventions
 
-| Skill rule | Here |
+| Topic | Here |
 |---|---|
 | APIs newer than the deployment target | Only behind `if #available`, with the deployment-target path kept. Using the older API is not a finding on its own. |
 | Compiler-only features that back-deploy | Apply. |
@@ -16,7 +16,7 @@ The skill lives in `.claude/skills/swiftui-pro`. Run it on every SwiftUI diff ([
 | A shared constants enum for spacing, fonts and radii | That enum is `HassTokens` in HassDesign ([design-tokens](../../patterns/design-tokens.md)). Extend it; never add a second one. |
 | Size-class layout, never device checks | Layout follows the geometric `SplitPolicy` ([split-view](../../design/apple/split-view.md)). |
 | System sheets and `presentationDetents` | Present with `.sheet(item:)` and the detents in [modal-sheet](../../patterns/modal-sheet.md). |
-| Design guidance | The HIG is still cited through the `apple-hig` skill; this skill does not replace it. |
+| Design guidance | Cite the Apple HIG directly on every visible decision. |
 
 ## House rules
 
