@@ -89,9 +89,10 @@ class BuildPathCheckTests(unittest.TestCase):
 
     def test_the_workflow_runs_the_check_in_the_repo_checks_job(self):
         text = (TOOLS.parent / ".github" / "workflows" / "pr-checks.yml").read_text()
-        self.assertIn("tools/build_path_check.py --base", text)
-        self.assertLess(text.index("tools/house_scan.py"), text.index("tools/build_path_check.py"))
-        self.assertLess(text.index("tools/build_path_check.py"), text.index("tools/lint_motion.sh"))
+        linux = text.split("\n  linux-checks:\n", 1)[1].split("\n  tool-tests-core:\n", 1)[0]
+        self.assertIn("tools/build_path_check.py --base", linux)
+        self.assertLess(linux.index("tools/house_scan.py"), linux.index("tools/build_path_check.py"))
+        self.assertLess(linux.index("tools/build_path_check.py"), linux.index("tools/lint_motion.sh"))
 
 
 if __name__ == "__main__":
