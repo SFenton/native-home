@@ -2080,6 +2080,46 @@
       }
     },
     {
+      "file": "accept/component-values-color.json",
+      "outcome": "accept",
+      "note": "A colour is one value setting: one place sets its own ink, the other follows the template's."
+    },
+    {
+      "file": "accept/component-values-rule.json",
+      "outcome": "accept",
+      "note": "A rule is a value: a place replaces the template's visibleWhen with its own condition."
+    },
+    {
+      "file": "accept/component-values-null.json",
+      "outcome": "accept",
+      "note": "null removes an optional field in one place: the rule goes, and the other place keeps it."
+    },
+    {
+      "file": "accept/component-values-absent-default.json",
+      "outcome": "accept",
+      "note": "A value may fill a field the template does not hold, when the object that would hold it does: a place that sets nothing leaves the field absent."
+    },
+    {
+      "file": "accept/component-values-private-source.json",
+      "outcome": "accept",
+      "note": "A source key inside a value that names one of the template's own sources means this place's copy: note-a~state, as in the body."
+    },
+    {
+      "file": "accept/component-values-two-fields.json",
+      "outcome": "accept",
+      "note": "One value fills two fields of two nodes, so one choice cannot drift between them."
+    },
+    {
+      "file": "accept/component-values-with-args.json",
+      "outcome": "accept",
+      "note": "A string setting and a value setting side by side: args hold the string, values the JSON."
+    },
+    {
+      "file": "accept/component-values-at-limit.json",
+      "outcome": "accept",
+      "note": "The limits themselves: 16 entries in values, and one value of exactly 8,192 bytes of canonical JSON."
+    },
+    {
       "file": "reject/component-values-overlap.json",
       "outcome": "reject",
       "note": "Two bindings of one node may not overlap when either is a value: props/ink and props/ink/red.",
@@ -3862,700 +3902,15 @@
       }
     },
     {
-      "file": "accept/tile-swipe-light-minimal.json",
+      "file": "accept/tile-parts-bedside-face.json",
       "outcome": "accept",
-      "note": "A light group tile with the smallest swipe: the range is the light's own, 0 to 100 by 1, and the source owns the call."
-    },
-    {
-      "file": "accept/tile-swipe-light-detent-haptic-none-band-off.json",
-      "outcome": "accept",
-      "note": "A light group tile with its own detent, no haptic ticks and no band: the bubble still shows."
-    },
-    {
-      "file": "accept/tile-swipe-light-with-no-swipe-needs-no-id.json",
-      "outcome": "accept",
-      "note": "A light group tile with no swipe needs no new id and is the tile it always was."
-    },
-    {
-      "file": "accept/tile-swipe-cover-position.json",
-      "outcome": "accept",
-      "note": "A cover tile that sets its position from the drag: value is the entity's `current_position`, the call carries `control`."
-    },
-    {
-      "file": "accept/tile-swipe-fan-percentage.json",
-      "outcome": "accept",
-      "note": "A fan tile: the speed in percent, a step the fan reports (10) and a detent of 20."
-    },
-    {
-      "file": "accept/tile-swipe-climate-setpoint-half-degrees.json",
-      "outcome": "accept",
-      "note": "A setpoint from 60 to 85 by 0.5: 50 steps, a detent of 1 (a multiple of the step) and 25 ticks across the range."
-    },
-    {
-      "file": "accept/tile-swipe-volume-divide.json",
-      "outcome": "accept",
-      "note": "A speaker's volume is a level from 0 to 1: the call divides `control` by 100, the shape a progress percentage uses."
-    },
-    {
-      "file": "accept/tile-swipe-label-and-format.json",
-      "outcome": "accept",
-      "note": "The words VoiceOver and the bubble use: a label and a format with the value token."
-    },
-    {
-      "file": "accept/tile-swipe-together-with-progress-and-discs.json",
-      "outcome": "accept",
-      "note": "A swipe beside the tile's progress and two buttons: one band, and the swipe's value is the one drawn."
-    },
-    {
-      "file": "accept/tile-swipe-one-hundred-steps.json",
-      "outcome": "accept",
-      "note": "The most steps a range holds: 100 across 0 to 100 by 1 is allowed."
-    },
-    {
-      "file": "accept/tile-swipe-twenty-five-detents.json",
-      "outcome": "accept",
-      "note": "The most ticks across a range: a detent of 4 over 0 to 100 gives 25."
-    },
-    {
-      "file": "accept/tile-swipe-haptic-detent-explicit.json",
-      "outcome": "accept",
-      "note": "The default haptic written out."
-    },
-    {
-      "file": "accept/tile-swipe-band-off-state-tile.json",
-      "outcome": "accept",
-      "note": "A setpoint's share of its range means nothing to the eye: the band is off, the bubble stays."
-    },
-    {
-      "file": "reject/tile-swipe-axis-vertical.json",
-      "outcome": "reject",
-      "note": "A vertical swipe belongs to the scroll: `axis` is a list of one.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/swipe/axis"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-axis-missing.json",
-      "outcome": "reject",
-      "note": "`axis` is required.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/swipe/axis"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-commit-live.json",
-      "outcome": "reject",
-      "note": "A throttled live commit is `@2`: `commit` is a list of one.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/swipe/commit"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-commit-missing.json",
-      "outcome": "reject",
-      "note": "`commit` is required.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/swipe/commit"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-track-field.json",
-      "outcome": "reject",
-      "note": "Tracking is always absolute: there is no `track` field.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/swipe/track"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-feedback-field.json",
-      "outcome": "reject",
-      "note": "The band is `band` and the bubble is always drawn: there is no `feedback` field.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/swipe/feedback"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-extra-field.json",
-      "outcome": "reject",
-      "note": "An unknown field is refused.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/swipe/sound"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-on-another-tile.json",
-      "outcome": "reject",
-      "note": "Only a light group tile and a state tile take a swipe: an action tile refuses it.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/swipe"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-capability-not-declared.json",
-      "outcome": "reject",
-      "note": "A swipe whose manifest does not list `sh.tile-swipe@1` does not match the document.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-range-min-not-below-max.json",
-      "outcome": "reject",
-      "note": "`min` must be below `max`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/range/max"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-range-min-above-max.json",
-      "outcome": "reject",
-      "note": "`min` above `max` is the same fault.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/range/max"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-range-step-zero.json",
-      "outcome": "reject",
-      "note": "`step` must be above zero.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/range/step"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-range-step-negative.json",
-      "outcome": "reject",
-      "note": "A negative `step` is the same fault.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/range/step"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-range-over-100-steps.json",
-      "outcome": "reject",
-      "note": "More than 100 steps is under 1.5 points of travel a step on the narrowest tile: refused.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/swipe/range/step"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-range-missing.json",
-      "outcome": "reject",
-      "note": "`range` is required.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/swipe/range"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-detent-zero.json",
-      "outcome": "reject",
-      "note": "`detent` must be above zero.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/detent"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-detent-negative.json",
-      "outcome": "reject",
-      "note": "A negative `detent` is refused.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/detent"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-detent-beyond-span.json",
-      "outcome": "reject",
-      "note": "`detent` beyond the span is refused.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/detent"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-detent-not-a-multiple-of-step.json",
-      "outcome": "reject",
-      "note": "`detent` must be a multiple of `step`: 7 is not a multiple of 5.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/detent"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-detent-over-25-ticks.json",
-      "outcome": "reject",
-      "note": "More than 25 ticks across the range is under 6 points apart on the narrowest tile: 100 / 2 is 50.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/swipe/detent"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-format-without-value.json",
-      "outcome": "reject",
-      "note": "The bubble must show the number: a format with no `{value}` is refused.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/format"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-format-unknown-token.json",
-      "outcome": "reject",
-      "note": "The only token is `{value}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/swipe/format"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-state-without-value.json",
-      "outcome": "reject",
-      "note": "A state tile must say the number it shows now.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/swipe/value"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-state-without-action.json",
-      "outcome": "reject",
-      "note": "A state tile must say what a release sends.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/swipe/action"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-state-without-label.json",
-      "outcome": "reject",
-      "note": "A state tile must name what it adjusts: VoiceOver says \"Swipe up or down to adjust <label>.\"",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/swipe/label"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-state-call-never-uses-control.json",
-      "outcome": "reject",
-      "note": "A call that never uses `control` would change nothing: refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/action"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-state-call-asks-first.json",
-      "outcome": "reject",
-      "note": "A drag that ends in a question is not feedback that predicts the result: a call that asks first is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/action/confirmation"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-state-value-is-text.json",
-      "outcome": "reject",
-      "note": "The value is a number: a text read is refused.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/swipe/value"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-state-value-uses-control.json",
-      "outcome": "reject",
-      "note": "`control` is the committed number, not the number the tile shows now.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/value"
-      }
-    },
-    {
-      "file": "accept/state-words-custom-light-brightness.json",
-      "outcome": "accept",
-      "note": "The Custom Lights brightness tile takes off, unavailable and the level."
-    },
-    {
-      "file": "accept/state-words-overview-lights-all-keys.json",
-      "outcome": "accept",
-      "note": "A lights room overview: on for a room with one light, count for more, off and unavailable."
-    },
-    {
-      "file": "accept/state-words-overview-occupancy.json",
-      "outcome": "accept",
-      "note": "An occupancy overview has its two words and the unavailable one: \"Occupied\" and \"Not Occupied\" are the defaults."
-    },
-    {
-      "file": "accept/state-words-overview-contacts-unavailable.json",
-      "outcome": "accept",
-      "note": "A contacts overview takes only the unavailable word: its other phrases are computed (\"2 Doors Open\")."
-    },
-    {
-      "file": "reject/state-words-custom-light-on.json",
-      "outcome": "reject",
-      "note": "The brightness tile has no \"on\": it says the level, or \"Off\".",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-custom-light-count.json",
-      "outcome": "reject",
-      "note": "The brightness tile has no count.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-custom-light-other-kind.json",
-      "outcome": "reject",
-      "note": "Only the brightness kind takes `words`: a manual switch has nothing to say.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/words"
-      }
-    },
-    {
-      "file": "reject/state-words-overview-lights-level.json",
-      "outcome": "reject",
-      "note": "A lights overview has no level: it counts its lights.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-overview-occupancy-count.json",
-      "outcome": "reject",
-      "note": "An occupancy overview has no count.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-overview-contacts-on.json",
-      "outcome": "reject",
-      "note": "A contacts overview computes its phrases: \"on\" is a key it cannot draw.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-overview-contacts-off.json",
-      "outcome": "reject",
-      "note": "A contacts overview has no \"off\" either.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/off"
-      }
-    },
-    {
-      "file": "reject/state-words-count-without-token.json",
-      "outcome": "reject",
-      "note": "Count Text must hold `{count}`, or every room would read the same.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-level-without-token.json",
-      "outcome": "reject",
-      "note": "Level Text must hold `{value}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-level-with-count-token.json",
-      "outcome": "reject",
-      "note": "The level's token is `{value}`, not `{count}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-count-with-unknown-token.json",
-      "outcome": "reject",
-      "note": "No token but `{count}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-on-with-a-token.json",
-      "outcome": "reject",
-      "note": "On, off and unavailable hold no token.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-stray-brace.json",
-      "outcome": "reject",
-      "note": "A brace that is not a token is refused.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/off"
-      }
-    },
-    {
-      "file": "reject/state-words-on-too-long.json",
-      "outcome": "reject",
-      "note": "A word of 241 characters is over the 240 that `on` allows.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-level-too-long.json",
-      "outcome": "reject",
-      "note": "Level Text is at most 80 characters.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-blank-word.json",
-      "outcome": "reject",
-      "note": "A blank word is refused: an empty field stores nothing, so the key is absent.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/off"
-      }
-    },
-    {
-      "file": "reject/state-words-unknown-key.json",
-      "outcome": "reject",
-      "note": "A word the contract does not have is refused.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/words/loading"
-      }
-    },
-    {
-      "file": "reject/state-words-capability-not-declared.json",
-      "outcome": "reject",
-      "note": "A document with `words` whose manifest lacks `sh.state-words@1` does not match.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "accept/grid-groups-two-groups.json",
-      "outcome": "accept",
-      "note": "Production's split: \"On\" holds the active tiles, \"Off\" the idle and the unavailable ones."
-    },
-    {
-      "file": "accept/grid-groups-three-groups.json",
-      "outcome": "accept",
-      "note": "One group for each state, in the order they are drawn."
-    },
-    {
-      "file": "accept/grid-groups-single-group.json",
-      "outcome": "accept",
-      "note": "One group holding every state: a heading over the whole grid."
-    },
-    {
-      "file": "accept/grid-groups-order-follows-the-list.json",
-      "outcome": "accept",
-      "note": "The list's order is the drawn order: \"Off\" first, then \"On\"."
-    },
-    {
-      "file": "accept/grid-groups-with-equal-row-heights.json",
-      "outcome": "accept",
-      "note": "Groups in a grid that shares one row height: still one grid, one row height."
-    },
-    {
-      "file": "accept/grid-groups-without-groups-needs-no-id.json",
-      "outcome": "accept",
-      "note": "A grid with no `groups` is today's grid and needs no new id."
-    },
-    {
-      "file": "reject/grid-groups-state-twice.json",
-      "outcome": "reject",
-      "note": "A state may be in one group only: `idle` is in both.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/groups/items/1/states/0"
-      }
-    },
-    {
-      "file": "reject/grid-groups-state-twice-in-one-group.json",
-      "outcome": "reject",
-      "note": "A state twice in one group is the same refusal.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/groups/items/0/states"
-      }
-    },
-    {
-      "file": "reject/grid-groups-state-missing.json",
-      "outcome": "reject",
-      "note": "Every state is in a group: `unavailable` is in none.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/groups/items"
-      }
-    },
-    {
-      "file": "reject/grid-groups-title-blank.json",
-      "outcome": "reject",
-      "note": "A heading needs words.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/groups/items/0/title"
-      }
-    },
-    {
-      "file": "reject/grid-groups-title-too-long.json",
-      "outcome": "reject",
-      "note": "A heading is at most 80 characters.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/groups/items/0/title"
-      }
-    },
-    {
-      "file": "reject/grid-groups-four-groups.json",
-      "outcome": "reject",
-      "note": "At most three groups, one for each state.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/groups/items"
-      }
-    },
-    {
-      "file": "reject/grid-groups-no-groups.json",
-      "outcome": "reject",
-      "note": "An empty list of groups is not grouping: leave `groups` out.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/groups/items"
-      }
-    },
-    {
-      "file": "reject/grid-groups-group-without-states.json",
-      "outcome": "reject",
-      "note": "A group holds at least one state.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/groups/items/0/states"
-      }
-    },
-    {
-      "file": "reject/grid-groups-duplicate-group-id.json",
-      "outcome": "reject",
-      "note": "Group ids are unique within a grid.",
-      "issue": {
-        "code": "duplicate_id",
-        "pointer": "/document/pages/2/components/0/props/groups/items/1/id"
-      }
-    },
-    {
-      "file": "reject/grid-groups-by-something-else.json",
-      "outcome": "reject",
-      "note": "Only `by: \"state\"` is defined.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/groups/by"
-      }
-    },
-    {
-      "file": "reject/grid-groups-by-missing.json",
-      "outcome": "reject",
-      "note": "`by` is required.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/groups/by"
-      }
-    },
-    {
-      "file": "reject/grid-groups-unknown-state.json",
-      "outcome": "reject",
-      "note": "A state is one of the three the tile draws.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/groups/items/0/states"
-      }
-    },
-    {
-      "file": "reject/grid-groups-unknown-state-name.json",
-      "outcome": "reject",
-      "note": "A state the tile cannot draw is refused.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/groups/items/0/states/0"
-      }
-    },
-    {
-      "file": "reject/grid-groups-unknown-field.json",
-      "outcome": "reject",
-      "note": "A count or a collapse is not in `@1`: the heading is title only.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/groups/count"
-      }
-    },
-    {
-      "file": "reject/grid-groups-capability-not-declared.json",
-      "outcome": "reject",
-      "note": "A grid with `groups` whose manifest lacks `sh.grid-state-groups@1` does not match.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "reject/pending-tile-parts-bedside-face.json",
-      "outcome": "reject",
-      "note": "A state tile takes its face from exactly one bed-side provider projection.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bedside-tile-face@1"
-      },
-      "pending": true
+      "note": "A state tile takes its face from exactly one bed-side provider projection."
     },
     {
       "file": "reject/tile-parts-bedside-face-wake-source.json",
       "outcome": "reject",
       "note": "A tile face projection cannot take a wake-light provider.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bedside-tile-face@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -4565,12 +3920,6 @@
       "outcome": "reject",
       "note": "A tile face projection names a bedroom provider, not an entity source.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bedside-tile-face@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -4580,12 +3929,6 @@
       "outcome": "reject",
       "note": "A tile face projection cannot name a missing source.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bedside-tile-face@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -4595,12 +3938,6 @@
       "outcome": "reject",
       "note": "A tile face source id keeps the identifier grammar.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bedside-tile-face@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -4610,12 +3947,6 @@
       "outcome": "reject",
       "note": "A bedroom provider still needs the required provider id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bedside-tile-face@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/dataSources/2/inputs/providerId"
       }
@@ -4625,12 +3956,6 @@
       "outcome": "reject",
       "note": "A provider projection cannot carry entity or style fields.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bedside-tile-face@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/binding/builtIn"
       }
@@ -4640,60 +3965,30 @@
       "outcome": "reject",
       "note": "A state-tile provider projection names the pinned face version.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bedside-tile-face@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/binding/projection"
       }
     },
     {
-      "file": "reject/pending-humidifier-shared-notice.json",
-      "outcome": "reject",
-      "note": "A passive Humidifier fault notice binds to the existing humidifier source and needs the pending shared-fault capability.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.humidifier-fault-notice@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-shared-notice.json",
+      "outcome": "accept",
+      "note": "A passive Humidifier fault notice binds to the existing humidifier source and needs the pending shared-fault capability."
     },
     {
-      "file": "reject/pending-humidifier-shared-suppressor.json",
-      "outcome": "reject",
-      "note": "An existing Humidifier atom explicitly gives its shared fault feedback to one authored notice and may omit the two unused fault labels.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.humidifier-fault-notice@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-shared-suppressor.json",
+      "outcome": "accept",
+      "note": "An existing Humidifier atom explicitly gives its shared fault feedback to one authored notice and may omit the two unused fault labels."
     },
     {
-      "file": "reject/pending-dialctl-humidifier-number.json",
-      "outcome": "reject",
-      "note": "Both typed Humidifier dials need the pending projected number capability.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.dial-humidifier-number@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-humidifier-number.json",
+      "outcome": "accept",
+      "note": "Both typed Humidifier dials need the pending projected number capability."
     },
     {
       "file": "reject/humidifier-shared-notice-options.json",
       "outcome": "reject",
       "note": "The passive notice has no options; choices belong to interactive legacy atoms.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.humidifier-fault-notice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/0/components/0/props/options"
       }
@@ -4703,12 +3998,6 @@
       "outcome": "reject",
       "note": "A notice still requires the authored tank-fault copy.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.humidifier-fault-notice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/0/components/0/props/labels/tankFault"
       }
@@ -4897,12 +4186,6 @@
       "outcome": "reject",
       "note": "Provider feedback belongs only to the Wake projection.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bedside-tile-face@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/providerFeedback"
       }
@@ -12389,15 +11672,9 @@
       "note": "The compact size, flipped in a right-to-left layout."
     },
     {
-      "file": "reject/pending-dialctl-bed-side-target.json",
-      "outcome": "reject",
-      "note": "A Bed target uses a typed bed-side provider projection and authored scope copy, without the legacy bedroom control or raw service action.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.dial-bed-side-target@1"
-      },
-      "pending": true
+      "file": "accept/dialctl-bed-side-target.json",
+      "outcome": "accept",
+      "note": "A Bed target uses a typed bed-side provider projection and authored scope copy, without the legacy bedroom control or raw service action."
     },
     {
       "file": "accept/dialctl-center-text-bound.json",
@@ -12419,12 +11696,6 @@
       "outcome": "reject",
       "note": "A provider target does not author a range: the provider owns it.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-bed-side-target@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/range"
       }
@@ -12434,12 +11705,6 @@
       "outcome": "reject",
       "note": "A provider target never mixes the projection with a raw service action.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-bed-side-target@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/action"
       }
@@ -12449,12 +11714,6 @@
       "outcome": "reject",
       "note": "The projection binds only a bed-side bedroom provider, not Wake.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-bed-side-target@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -12464,12 +11723,6 @@
       "outcome": "reject",
       "note": "A missing provider is an unresolved reference at the binding source id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-bed-side-target@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -12479,12 +11732,6 @@
       "outcome": "reject",
       "note": "A provider target has one literal spoken label, never a second authored value.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.dial-bed-side-target@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/a11y/value"
       }
@@ -14225,226 +13472,136 @@
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-two-levels.json",
+      "file": "reject/global-chrome-levels-two-levels.json",
       "outcome": "reject",
       "note": "A sheet reaches two levels: one from the sheet, one from the first level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-shared.json",
+      "file": "reject/global-chrome-levels-shared.json",
       "outcome": "reject",
       "note": "Two sheets push the same level; a level belongs to the document, not to one sheet.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-and-pages.json",
+      "file": "reject/global-chrome-levels-and-pages.json",
       "outcome": "reject",
       "note": "A sheet pushes a level and a page; the page rule is unchanged.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-duplicate-page-id.json",
+      "file": "reject/global-chrome-levels-duplicate-page-id.json",
       "outcome": "reject",
       "note": "A level may not reuse a page id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/levels/1/id"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-duplicate-modal-id.json",
+      "file": "reject/global-chrome-levels-duplicate-modal-id.json",
       "outcome": "reject",
       "note": "A level may not reuse a modal id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/levels/1/id"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-duplicate-level-id.json",
+      "file": "reject/global-chrome-levels-duplicate-level-id.json",
       "outcome": "reject",
       "note": "Two levels may not share an id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/levels/0/id"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-push-from-page.json",
+      "file": "reject/global-chrome-levels-push-from-page.json",
       "outcome": "reject",
       "note": "A page may not push a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/0/components/0/children/1/action/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-push-from-chrome.json",
+      "file": "reject/global-chrome-levels-push-from-chrome.json",
       "outcome": "reject",
       "note": "The shell chrome belongs to pages, so it may not push a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/navigation/chrome/groups/0/items/1/action/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-dismiss-then-push.json",
+      "file": "reject/global-chrome-levels-dismiss-then-push.json",
       "outcome": "reject",
       "note": "Dismiss-then-push leaves the sheet, so it may not name a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/components/3/action/destination/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-tab.json",
+      "file": "reject/global-chrome-levels-tab.json",
       "outcome": "reject",
       "note": "A tab may not open a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/navigation/tabs/1/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-initial-page.json",
+      "file": "reject/global-chrome-levels-initial-page.json",
       "outcome": "reject",
       "note": "The first page may not be a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/navigation/initialPageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-route.json",
+      "file": "reject/global-chrome-levels-route.json",
       "outcome": "reject",
       "note": "An outside link may not open a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/extensions/routes/0/pageId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-present.json",
+      "file": "reject/global-chrome-levels-present.json",
       "outcome": "reject",
       "note": "A present may not name a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/navigation/chrome/groups/1/items/0/action/modalId"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-inherit-toolbar.json",
+      "file": "reject/global-chrome-levels-inherit-toolbar.json",
       "outcome": "reject",
       "note": "A level carries no shell chrome, as a modal does not.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/levels/0/toolbar"
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-page-field.json",
+      "file": "reject/global-chrome-levels-page-field.json",
       "outcome": "reject",
       "note": "A level has no route style.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/levels/0/navigation"
       }
@@ -14750,56 +13907,41 @@
       }
     },
     {
-      "file": "reject/pending-global-chrome-levels-component-in-sheet.json",
-      "outcome": "reject",
-      "note": "A saved component whose page-id argument names a level, used inside a sheet.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true
+      "file": "accept/global-chrome-levels-component-in-sheet.json",
+      "outcome": "accept",
+      "note": "A saved component whose page-id argument names a level, used inside a sheet."
     },
     {
-      "file": "reject/pending-global-chrome-levels-component-on-page.json",
+      "file": "reject/global-chrome-levels-component-on-page.json",
       "outcome": "reject",
       "note": "The same component on a page may not push a level.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.sheet-levels@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/args/target"
       }
     },
     {
-      "file": "accept/tile-ink-default-state-tile.json",
-      "outcome": "accept",
-      "note": "A state tile with no family and no tint: its glyph and its state line draw the primary ink when idle."
-    },
-    {
-      "file": "accept/tile-ink-default-room-overview-tile.json",
-      "outcome": "accept",
-      "note": "A room overview tile: the idle glyph and its count line draw the primary ink."
-    },
-    {
-      "file": "accept/tile-ink-default-action-tile.json",
-      "outcome": "accept",
-      "note": "A power action tile with the neutral family: its glyph and state line draw the primary ink when off."
-    },
-    {
-      "file": "accept/surface-ground-weather-atmosphere.json",
-      "outcome": "accept",
-      "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability."
+      "file": "reject/pending-surface-ground-weather-atmosphere.json",
+      "outcome": "reject",
+      "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true
     },
     {
       "file": "reject/surface-ground-weather-appearance.json",
       "outcome": "reject",
       "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/layout/ground"
       }
@@ -14809,6 +13951,12 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/layout/ground"
       }
@@ -14818,6 +13966,12 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/layout/ground"
       }
@@ -14827,6 +13981,12 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses a missing source binding.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/modals/0/layout/ground/sourceId"
       }
@@ -14836,6 +13996,12 @@
       "outcome": "reject",
       "note": "The sheet atmosphere refuses a wrong-model source binding.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/modals/0/layout/ground/sourceId"
       }
@@ -14845,6 +14011,12 @@
       "outcome": "reject",
       "note": "An ordinary page cannot author a Weather scene as its ground.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/0/layout/ground"
       }
@@ -14854,14 +14026,26 @@
       "outcome": "reject",
       "note": "A sheet level cannot author a Weather scene as its ground.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/14",
+        "capability": "sh.surface-ground@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/levels/0/layout/ground"
       }
     },
     {
-      "file": "accept/pinned-create-actions-only.json",
-      "outcome": "accept",
-      "note": "A pinned bar with only create actions needs no Search provider."
+      "file": "reject/pending-pinned-create-actions-only.json",
+      "outcome": "reject",
+      "note": "A pinned bar with only create actions needs no Search provider.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/9",
+        "capability": "sh.pinned-create-actions@1"
+      },
+      "pending": true
     },
     {
       "file": "accept/dialctl-caption-context.json",
@@ -14942,15 +14126,27 @@
       }
     },
     {
-      "file": "accept/form-presentation-all.json",
-      "outcome": "accept",
-      "note": "A generic form authors initial focus, section copy, subtitle and normal Return save together."
+      "file": "reject/pending-form-presentation-all.json",
+      "outcome": "reject",
+      "note": "A generic form authors initial focus, section copy, subtitle and normal Return save together.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true
     },
     {
       "file": "reject/form-presentation-empty.json",
       "outcome": "reject",
       "note": "A form presentation states at least one setting.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/presentation"
       }
@@ -14960,6 +14156,12 @@
       "outcome": "reject",
       "note": "Initial focus names an authored form field.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation/initialFocus"
       }
@@ -14969,6 +14171,12 @@
       "outcome": "reject",
       "note": "Initial focus names an authored text field, not another control.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation/initialFocus"
       }
@@ -14978,6 +14186,12 @@
       "outcome": "reject",
       "note": "Save on Return requires an initial focus field.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation/submitOnReturn"
       }
@@ -14987,6 +14201,12 @@
       "outcome": "reject",
       "note": "Save on Return requires normal saving, not a selection-only form.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation/submitOnReturn"
       }
@@ -14996,6 +14216,12 @@
       "outcome": "reject",
       "note": "A presentation footer is at most 500 UTF-8 bytes.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/presentation/sectionFooter"
       }
@@ -15005,6 +14231,12 @@
       "outcome": "reject",
       "note": "Presentation titles use the existing nonblank title schema.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/presentation/sectionHeader"
       }
@@ -15014,20 +14246,38 @@
       "outcome": "reject",
       "note": "Form presentation is a strict object.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/6",
+        "capability": "sh.form-presentation@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/presentation/headerStyle"
       }
     },
     {
-      "file": "accept/weather-mode-scope-presentation.json",
-      "outcome": "accept",
-      "note": "A modal opts into one Weather mode selection per source for each sheet presentation."
+      "file": "reject/pending-weather-mode-scope-presentation.json",
+      "outcome": "reject",
+      "note": "A modal opts into one Weather mode selection per source for each sheet presentation.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/16",
+        "capability": "sh.weather-mode-scope@1"
+      },
+      "pending": true
     },
     {
       "file": "reject/weather-mode-scope-other-value.json",
       "outcome": "reject",
       "note": "The presentation scope accepts only the literal presentation.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/16",
+        "capability": "sh.weather-mode-scope@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/modals/0/presentation/weatherModeScope"
       }
@@ -15037,20 +14287,38 @@
       "outcome": "reject",
       "note": "Weather mode scope belongs to a modal presentation, never a page.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/16",
+        "capability": "sh.weather-mode-scope@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/0/weatherModeScope"
       }
     },
     {
-      "file": "accept/collection-list-appearance-inset-grouped.json",
-      "outcome": "accept",
-      "note": "A todo collection opts into the system inset-grouped list appearance; the capability and exact field decode."
+      "file": "reject/pending-collection-list-appearance-inset-grouped.json",
+      "outcome": "reject",
+      "note": "A todo collection opts into the system inset-grouped list appearance; the capability and exact field decode.",
+      "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/5",
+        "capability": "sh.collection-list-appearance@1"
+      },
+      "pending": true
     },
     {
       "file": "reject/collection-list-appearance-unknown-value.json",
       "outcome": "reject",
       "note": "List appearance is a closed optional choice; plain is the omitted default, not an authored value.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/5",
+        "capability": "sh.collection-list-appearance@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/listAppearance"
       }
@@ -15060,6 +14328,12 @@
       "outcome": "reject",
       "note": "Inset-grouped list geometry belongs only to scrolling todo and inventory collections, not a recipe grid.",
       "issue": {
+        "code": "unsupported_capability",
+        "pointer": "/capabilities/5",
+        "capability": "sh.collection-list-appearance@1"
+      },
+      "pending": true,
+      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/listAppearance"
       }
@@ -15116,71 +14390,35 @@
       "note": "A Power capsule and a target section heading use one typed humidifier source and declare the shared presentation capability."
     },
     {
-      "file": "reject/pending-humidifier-boolean-power-switch.json",
-      "outcome": "reject",
-      "note": "A Humidifier Power switch takes state, gates and commands from its typed model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-boolean-power-switch.json",
+      "outcome": "accept",
+      "note": "A Humidifier Power switch takes state, gates and commands from its typed model."
     },
     {
-      "file": "reject/pending-humidifier-boolean-power-capsule.json",
-      "outcome": "reject",
-      "note": "A Humidifier Power capsule uses next-action copy and the canonical Power glyph.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-boolean-power-capsule.json",
+      "outcome": "accept",
+      "note": "A Humidifier Power capsule uses next-action copy and the canonical Power glyph."
     },
     {
-      "file": "reject/pending-humidifier-boolean-display.json",
-      "outcome": "reject",
-      "note": "A Humidifier Display switch takes state and visibility gates from its typed model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-boolean-display.json",
+      "outcome": "accept",
+      "note": "A Humidifier Display switch takes state and visibility gates from its typed model."
     },
     {
-      "file": "reject/pending-humidifier-boolean-scheduling.json",
-      "outcome": "reject",
-      "note": "A Humidifier Scheduling switch keeps the provider-owned master and activity readiness, and requires a newer reader.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-boolean-scheduling.json",
+      "outcome": "accept",
+      "note": "A Humidifier Scheduling switch keeps the provider-owned master and activity readiness, and requires a newer reader."
     },
     {
-      "file": "reject/pending-humidifier-boolean-shared-feedback.json",
-      "outcome": "reject",
-      "note": "A Humidifier boolean atom may delegate both fault copies to a same-source shared notice.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-boolean-shared-feedback.json",
+      "outcome": "accept",
+      "note": "A Humidifier boolean atom may delegate both fault copies to a same-source shared notice."
     },
     {
       "file": "reject/humidifier-boolean-missing-projection.json",
       "outcome": "reject",
       "note": "A projected tag never falls back to generic Toggle validation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding/projection"
       }
@@ -15190,12 +14428,6 @@
       "outcome": "reject",
       "note": "Capsule presentation belongs only to Power.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation/type"
       }
@@ -15205,12 +14437,6 @@
       "outcome": "reject",
       "note": "A typed toggle rejects raw service actions.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/onAction"
       }
@@ -15220,12 +14446,6 @@
       "outcome": "reject",
       "note": "A switch row requires its authored symbol.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/icon"
       }
@@ -15235,12 +14455,6 @@
       "outcome": "reject",
       "note": "Next-action copy is consumed only by the Power capsule.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/labels/on"
       }
@@ -15250,49 +14464,25 @@
       "outcome": "reject",
       "note": "The source is exactly a Humidifier model, not another model kind.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-boolean@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
     },
     {
-      "file": "reject/pending-humidifier-activities.json",
-      "outcome": "reject",
-      "note": "A generic List reads provider-owned activities from one exact Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.row-humidifier-activities@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-activities.json",
+      "outcome": "accept",
+      "note": "A generic List reads provider-owned activities from one exact Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-activities-empty-message.json",
-      "outcome": "reject",
-      "note": "The projected List keeps the authored empty detail and its existing list-parts demand.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.row-humidifier-activities@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-activities-empty-message.json",
+      "outcome": "accept",
+      "note": "The projected List keeps the authored empty detail and its existing list-parts demand."
     },
     {
       "file": "reject/humidifier-activities-row-action.json",
       "outcome": "reject",
       "note": "A provider-owned activities projection rejects an authored row action.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.row-humidifier-activities@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/rowAction"
       }
@@ -15302,12 +14492,6 @@
       "outcome": "reject",
       "note": "A projected activities List rejects the authored refreshable field even when false.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.row-humidifier-activities@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/refreshable"
       }
@@ -15317,12 +14501,6 @@
       "outcome": "reject",
       "note": "A projected activities List rejects the authored refreshable field even when true.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.row-humidifier-activities@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/refreshable"
       }
@@ -15332,12 +14510,6 @@
       "outcome": "reject",
       "note": "A projected activities List must name a declared provider.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.row-humidifier-activities@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/providerId"
       }
@@ -15347,12 +14519,6 @@
       "outcome": "reject",
       "note": "The activities projection accepts only the exact Humidifier model source.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.row-humidifier-activities@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/providerId"
       }
@@ -15362,148 +14528,70 @@
       "outcome": "reject",
       "note": "The activities projection is a closed wire literal.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.row-humidifier-activities@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/projection"
       }
     },
     {
-      "file": "reject/pending-humidifier-info-output.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact output field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-output.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact output field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-water.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact water field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-water.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact water field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-tank.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact tank field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-tank.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact tank field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-mode.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact mode field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-mode.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact mode field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-display.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact display field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-display.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact display field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-warm.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact warm field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-warm.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact warm field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-humidity.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact humidity field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-humidity.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact humidity field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-temperature.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact temperature field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-temperature.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact temperature field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-mist.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact mist field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-mist.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact mist field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-timer.json",
-      "outcome": "reject",
-      "note": "A generic Status Pill reads the exact timer field from one retained Humidifier model.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-timer.json",
+      "outcome": "accept",
+      "note": "A generic Status Pill reads the exact timer field from one retained Humidifier model."
     },
     {
-      "file": "reject/pending-humidifier-info-r14.json",
-      "outcome": "reject",
-      "note": "The r14-shaped twelve-row Humidifier Info set preserves both duplicate hero readouts, order, identity and shared-fault mode.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.humidifier-fault-notice@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-info-r14.json",
+      "outcome": "accept",
+      "note": "The r14-shaped twelve-row Humidifier Info set preserves both duplicate hero readouts, order, identity and shared-fault mode."
     },
     {
       "file": "reject/humidifier-info-missing-source-id.json",
       "outcome": "reject",
       "note": "A projected Status Pill requires its typed source id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -15513,12 +14601,6 @@
       "outcome": "reject",
       "note": "A projected Status Pill requires the closed projection tag.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding/projection"
       }
@@ -15528,12 +14610,6 @@
       "outcome": "reject",
       "note": "A projected Status Pill requires one exact Info field.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding/info"
       }
@@ -15543,12 +14619,6 @@
       "outcome": "reject",
       "note": "Projected labels never resume the unbound generic Status Pill grammar.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding"
       }
@@ -15558,12 +14628,6 @@
       "outcome": "reject",
       "note": "The device-cell projection keeps a required authored icon.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/icon"
       }
@@ -15573,12 +14637,6 @@
       "outcome": "reject",
       "note": "A projected Status Pill requires the named source to exist.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -15588,12 +14646,6 @@
       "outcome": "reject",
       "note": "A projected Status Pill accepts a model source, never a direct entity binding.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -15603,12 +14655,6 @@
       "outcome": "reject",
       "note": "A projected Status Pill accepts only model humidifier@1, not another room-device model.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -15618,12 +14664,6 @@
       "outcome": "reject",
       "note": "The projection literal is closed at humidifier-info@1.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/binding/projection"
       }
@@ -15633,12 +14673,6 @@
       "outcome": "reject",
       "note": "The projected Info field is one of the ten Humidifier Info fields.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/binding/info"
       }
@@ -15648,12 +14682,6 @@
       "outcome": "reject",
       "note": "The projected Info field must be a closed string literal.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/binding/info"
       }
@@ -15663,12 +14691,6 @@
       "outcome": "reject",
       "note": "The projected Status Pill requires authored loading copy.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/labels/loading"
       }
@@ -15678,12 +14700,6 @@
       "outcome": "reject",
       "note": "The projected Status Pill requires authored unavailable copy.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/labels/unavailable"
       }
@@ -15693,12 +14709,6 @@
       "outcome": "reject",
       "note": "Inline fault feedback requires the tankFault label.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/labels/tankFault"
       }
@@ -15708,12 +14718,6 @@
       "outcome": "reject",
       "note": "Inline fault feedback requires the waterFault label.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/labels/waterFault"
       }
@@ -15723,12 +14727,6 @@
       "outcome": "reject",
       "note": "Humidifier fault labels are nonblank authored strings.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/labels/tankFault"
       }
@@ -15738,12 +14736,6 @@
       "outcome": "reject",
       "note": "A projected Status Pill refuses the generic value field.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/value"
       }
@@ -15753,12 +14745,6 @@
       "outcome": "reject",
       "note": "A projected Status Pill refuses the generic detail field.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/detail"
       }
@@ -15768,12 +14754,6 @@
       "outcome": "reject",
       "note": "A projected Status Pill refuses the generic tone field.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/tone"
       }
@@ -15783,12 +14763,6 @@
       "outcome": "reject",
       "note": "A projection tag never resumes the ordinary Status Pill props grammar.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/detail"
       }
@@ -15798,12 +14772,6 @@
       "outcome": "reject",
       "note": "The projected wire keeps no legacy action.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/action"
       }
@@ -15813,12 +14781,6 @@
       "outcome": "reject",
       "note": "The projected wire keeps no legacy family.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/family"
       }
@@ -15828,12 +14790,6 @@
       "outcome": "reject",
       "note": "The projected wire keeps no legacy options.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/options"
       }
@@ -15843,12 +14799,6 @@
       "outcome": "reject",
       "note": "The projected wire keeps no legacy failed-copy.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/labels/failed"
       }
@@ -15858,60 +14808,30 @@
       "outcome": "reject",
       "note": "The projected wire keeps no legacy footnote-copy.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.status-pill-humidifier-info@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/labels/footnote"
       }
     },
     {
-      "file": "reject/pending-humidifier-choice-mode.json",
-      "outcome": "reject",
-      "note": "A generic Choice presents the retained Humidifier mode command without a raw action.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-choice-mode.json",
+      "outcome": "accept",
+      "note": "A generic Choice presents the retained Humidifier mode command without a raw action."
     },
     {
-      "file": "reject/pending-humidifier-choice-presets.json",
-      "outcome": "reject",
-      "note": "A generic Choice presents the retained Humidifier presets command without a raw action.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-choice-presets.json",
+      "outcome": "accept",
+      "note": "A generic Choice presents the retained Humidifier presets command without a raw action."
     },
     {
-      "file": "reject/pending-humidifier-choice-warm.json",
-      "outcome": "reject",
-      "note": "A generic Choice presents the retained Humidifier warm command without a raw action.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-choice-warm.json",
+      "outcome": "accept",
+      "note": "A generic Choice presents the retained Humidifier warm command without a raw action."
     },
     {
       "file": "reject/humidifier-choice-missing-binding.json",
       "outcome": "reject",
       "note": "Projected Choice copy requires a typed binding.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding"
       }
@@ -15921,12 +14841,6 @@
       "outcome": "reject",
       "note": "A Choice binding must be an object.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/binding"
       }
@@ -15936,12 +14850,6 @@
       "outcome": "reject",
       "note": "The typed binding requires its versioned discriminator.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding/projection"
       }
@@ -15951,12 +14859,6 @@
       "outcome": "reject",
       "note": "An unknown projection never falls back to generic Choice.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/binding/projection"
       }
@@ -15966,12 +14868,6 @@
       "outcome": "reject",
       "note": "The binding requires one exact provider command.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding/command"
       }
@@ -15981,12 +14877,6 @@
       "outcome": "reject",
       "note": "A provider command must be a string.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/binding/command"
       }
@@ -15996,12 +14886,6 @@
       "outcome": "reject",
       "note": "A projected Choice cannot dispatch other commands.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/binding/command"
       }
@@ -16011,12 +14895,6 @@
       "outcome": "reject",
       "note": "A Choice source must refer to a declared model.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -16026,12 +14904,6 @@
       "outcome": "reject",
       "note": "An entity cannot stand in for the retained model.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -16041,12 +14913,6 @@
       "outcome": "reject",
       "note": "At least one provider value must be available to choose.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/options"
       }
@@ -16056,12 +14922,6 @@
       "outcome": "reject",
       "note": "A provider value cannot mount twice in the same control.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/options/1/value"
       }
@@ -16071,12 +14931,6 @@
       "outcome": "reject",
       "note": "A Mist Preset must use its canonical level string.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/options/0/value"
       }
@@ -16086,12 +14940,6 @@
       "outcome": "reject",
       "note": "Warm Mist accepts only the four levels from Off through High.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/options/0/value"
       }
@@ -16101,12 +14949,6 @@
       "outcome": "reject",
       "note": "A Choice must supply the provider refusal message.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/labels/failed"
       }
@@ -16116,12 +14958,6 @@
       "outcome": "reject",
       "note": "Without shared feedback the Choice must supply both inline fault labels.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/labels/tankFault"
       }
@@ -16131,38 +14967,20 @@
       "outcome": "reject",
       "note": "The provider owns dispatch; an option cannot author a raw action.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-choice@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/options/0/action"
       }
     },
     {
-      "file": "reject/pending-humidifier-timer-stepper.json",
-      "outcome": "reject",
-      "note": "A generic Stepper uses the typed Timer with provider-owned range and shared fault feedback.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-timer@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-timer-stepper.json",
+      "outcome": "accept",
+      "note": "A generic Stepper uses the typed Timer with provider-owned range and shared fault feedback."
     },
     {
       "file": "reject/humidifier-timer-missing-binding.json",
       "outcome": "reject",
       "note": "Projected Timer copy requires a binding.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-timer@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding"
       }
@@ -16172,12 +14990,6 @@
       "outcome": "reject",
       "note": "An entity cannot replace the typed Humidifier source.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-timer@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -16187,12 +14999,6 @@
       "outcome": "reject",
       "note": "The Timer accepts one exact provider command.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-timer@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/binding/command"
       }
@@ -16202,12 +15008,6 @@
       "outcome": "reject",
       "note": "A bound Timer cannot bypass its provider with a raw action.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-timer@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/action"
       }
@@ -16217,12 +15017,6 @@
       "outcome": "reject",
       "note": "A bound Timer cannot override the controller range.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-timer@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/range"
       }
@@ -16232,38 +15026,20 @@
       "outcome": "reject",
       "note": "Inline feedback requires the tank and water messages.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/5",
-        "capability": "sh.bound-humidifier-timer@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/labels/tankFault"
       }
     },
     {
-      "file": "reject/pending-humidifier-fault-inline-alert.json",
-      "outcome": "reject",
-      "note": "An Inline Alert draws the typed Humidifier fault without a control or service.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true
+      "file": "accept/humidifier-fault-inline-alert.json",
+      "outcome": "accept",
+      "note": "An Inline Alert draws the typed Humidifier fault without a control or service."
     },
     {
       "file": "reject/humidifier-fault-inline-missing-binding.json",
       "outcome": "reject",
       "note": "The closed alert must bind to its provider.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding"
       }
@@ -16273,12 +15049,6 @@
       "outcome": "reject",
       "note": "The binding requires an explicit source ID.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -16288,12 +15058,6 @@
       "outcome": "reject",
       "note": "A raw entity cannot supply Humidifier faults.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -16303,12 +15067,6 @@
       "outcome": "reject",
       "note": "The bound Humidifier model must exist.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/binding/sourceId"
       }
@@ -16318,12 +15076,6 @@
       "outcome": "reject",
       "note": "The alert accepts one exact fault projection.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/binding/projection"
       }
@@ -16333,12 +15085,6 @@
       "outcome": "reject",
       "note": "The alert cannot dispatch a service or navigate.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/action"
       }
@@ -16348,12 +15094,6 @@
       "outcome": "reject",
       "note": "The provider owns whether the warning appears.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/visibleWhen"
       }
@@ -16363,12 +15103,6 @@
       "outcome": "reject",
       "note": "The projection does not accept generic tone overrides.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/tone"
       }
@@ -16378,12 +15112,6 @@
       "outcome": "reject",
       "note": "The author must supply both fault messages.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/labels/tankFault"
       }
@@ -16393,49 +15121,25 @@
       "outcome": "reject",
       "note": "A known fault cannot be replaced by an empty warning.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-humidifier-fault@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/labels/waterFault"
       }
     },
     {
-      "file": "reject/pending-climate-toggle-switch.json",
-      "outcome": "reject",
-      "note": "A generic Toggle binds a Climate source targeting a switch.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-toggle@1"
-      },
-      "pending": true
+      "file": "accept/climate-toggle-switch.json",
+      "outcome": "accept",
+      "note": "A generic Toggle binds a Climate source targeting a switch."
     },
     {
-      "file": "reject/pending-climate-toggle-input-boolean.json",
-      "outcome": "reject",
-      "note": "The same command can target an input boolean.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-toggle@1"
-      },
-      "pending": true
+      "file": "accept/climate-toggle-input-boolean.json",
+      "outcome": "accept",
+      "note": "The same command can target an input boolean."
     },
     {
       "file": "reject/climate-toggle-missing-binding.json",
       "outcome": "reject",
       "note": "Typed copy requires a source binding.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-toggle@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/1/binding"
       }
@@ -16445,12 +15149,6 @@
       "outcome": "reject",
       "note": "A typo cannot become an ordinary toggle.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-toggle@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/1/binding/projection"
       }
@@ -16460,12 +15158,6 @@
       "outcome": "reject",
       "note": "The source must exist.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-toggle@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/1/binding/sourceId"
       }
@@ -16475,12 +15167,6 @@
       "outcome": "reject",
       "note": "A raw entity source does not own a Climate command.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-toggle@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/1/binding/sourceId"
       }
@@ -16490,12 +15176,6 @@
       "outcome": "reject",
       "note": "A Climate source can read sensors but cannot toggle one.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-toggle@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/1/binding/sourceId"
       }
@@ -16505,12 +15185,6 @@
       "outcome": "reject",
       "note": "The provider owns the command, not a raw handler.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-toggle@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/1/onAction"
       }
@@ -16520,93 +15194,45 @@
       "outcome": "reject",
       "note": "The binding has a single command; a caller cannot override it.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-toggle@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/1/binding/command"
       }
     },
     {
-      "file": "reject/pending-climate-presentation-menus.json",
-      "outcome": "reject",
-      "note": "A generic Choice configures ordered thermostat menus with an optional Fan menu.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-menus@1"
-      },
-      "pending": true
+      "file": "accept/climate-presentation-menus.json",
+      "outcome": "accept",
+      "note": "A generic Choice configures ordered thermostat menus with an optional Fan menu."
     },
     {
-      "file": "reject/pending-climate-presentation-away.json",
-      "outcome": "reject",
-      "note": "A generic Inline Alert uses the climate model’s Away status.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-climate-away@1"
-      },
-      "pending": true
+      "file": "accept/climate-presentation-away.json",
+      "outcome": "accept",
+      "note": "A generic Inline Alert uses the climate model’s Away status."
     },
     {
-      "file": "reject/pending-room-tile-face.json",
-      "outcome": "reject",
-      "note": "A State Tile uses a room face with its own visibility, body navigation and independent typed Power action.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.room-tile-face@1"
-      },
-      "pending": true
+      "file": "accept/room-tile-face.json",
+      "outcome": "accept",
+      "note": "A State Tile uses a room face with its own visibility, body navigation and independent typed Power action."
     },
     {
-      "file": "reject/pending-app-launch-tile.json",
-      "outcome": "reject",
-      "note": "An Action Tile launches an app through the prepared Media Remote provider.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/0",
-        "capability": "sh.app-launch-tile@1"
-      },
-      "pending": true
+      "file": "accept/app-launch-tile.json",
+      "outcome": "accept",
+      "note": "An Action Tile launches an app through the prepared Media Remote provider."
     },
     {
-      "file": "reject/pending-camera-tile-face.json",
-      "outcome": "reject",
-      "note": "A State Tile shows a typed camera preview and opens the matching viewer.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.camera-tile-face@1"
-      },
-      "pending": true
+      "file": "accept/camera-tile-face.json",
+      "outcome": "accept",
+      "note": "A State Tile shows a typed camera preview and opens the matching viewer."
     },
     {
-      "file": "reject/pending-overview-tile-face.json",
-      "outcome": "reject",
-      "note": "A generic State Tile shows Home Status with independent navigation and typed aggregate Power.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.overview-tile-face@1"
-      },
-      "pending": true
+      "file": "accept/overview-tile-face.json",
+      "outcome": "accept",
+      "note": "A generic State Tile shows Home Status with independent navigation and typed aggregate Power."
     },
     {
       "file": "reject/climate-presentation-menus-raw-source.json",
       "outcome": "reject",
       "note": "An entity is not a typed menu provider.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-menus@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/1/binding/sourceId"
       }
@@ -16616,12 +15242,6 @@
       "outcome": "reject",
       "note": "A Climate sensor cannot offer thermostat commands.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-menus@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/1/binding/sourceId"
       }
@@ -16631,12 +15251,6 @@
       "outcome": "reject",
       "note": "The menu commands cannot switch between climate targets.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-menus@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/1/binding/sourceId"
       }
@@ -16646,12 +15260,6 @@
       "outcome": "reject",
       "note": "Ordinary Choice options cannot be mixed into typed menus.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-menus@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/1/props/options"
       }
@@ -16661,12 +15269,6 @@
       "outcome": "reject",
       "note": "Mode commands must have distinct values.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-menus@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/1/props/menus/modes"
       }
@@ -16676,12 +15278,6 @@
       "outcome": "reject",
       "note": "Fan commands must have distinct values.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/4",
-        "capability": "sh.bound-climate-menus@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/1/props/menus/fans"
       }
@@ -16691,12 +15287,6 @@
       "outcome": "reject",
       "note": "An Away Notice needs a Climate source with the homeAway inputs.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-climate-away@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/1/binding/sourceId"
       }
@@ -16706,12 +15296,6 @@
       "outcome": "reject",
       "note": "Humidifier fault labels do not belong on an Away Notice.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-climate-away@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/1/props/labels"
       }
@@ -16721,82 +15305,40 @@
       "outcome": "reject",
       "note": "The Away Notice is passive.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.inline-alert-climate-away@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/1/action"
       }
     },
     {
-      "file": "reject/pending-grid-navigation-items-room-collection.json",
-      "outcome": "reject",
-      "note": "Tile Grid populates navigation items from the same typed room collection as the legacy picker.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.grid-navigation-items@1"
-      },
-      "pending": true
+      "file": "accept/grid-navigation-items-room-collection.json",
+      "outcome": "accept",
+      "note": "Tile Grid populates navigation items from the same typed room collection as the legacy picker."
     },
     {
-      "file": "reject/pending-video-camera-with-controls.json",
-      "outcome": "reject",
-      "note": "A camera-backed Video can own its typed control strip without changing the viewer layout or the camera session.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/17",
-        "capability": "sh.video-camera-source@1"
-      },
-      "pending": true
+      "file": "accept/video-camera-with-controls.json",
+      "outcome": "accept",
+      "note": "A camera-backed Video can own its typed control strip without changing the viewer layout or the camera session."
     },
     {
-      "file": "reject/pending-weather-current-text.json",
-      "outcome": "reject",
-      "note": "Ordinary Text draws the current weather from a typed source without adding a weather panel.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/16",
-        "capability": "sh.weather-current-reads@1"
-      },
-      "pending": true
+      "file": "accept/weather-current-text.json",
+      "outcome": "accept",
+      "note": "Ordinary Text draws the current weather from a typed source without adding a weather panel."
     },
     {
-      "file": "reject/pending-weather-forecast-hero.json",
-      "outcome": "reject",
-      "note": "An authored Section and a centered Stack hold generic Text for the Weather Hero, today’s range and the forecast status notice.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/23",
-        "capability": "sh.weather-current-reads@1"
-      },
-      "pending": true
+      "file": "accept/weather-forecast-hero.json",
+      "outcome": "accept",
+      "note": "An authored Section and a centered Stack hold generic Text for the Weather Hero, today’s range and the forecast status notice."
     },
     {
-      "file": "reject/pending-weather-briefing-repeat.json",
-      "outcome": "reject",
-      "note": "A generic Repeat reads ordered frozen Weather Briefing sentences. Text and Symbol read the same source without a new pipeline.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/25",
-        "capability": "sh.weather-briefing-reads@1"
-      },
-      "pending": true
+      "file": "accept/weather-briefing-repeat.json",
+      "outcome": "accept",
+      "note": "A generic Repeat reads ordered frozen Weather Briefing sentences. Text and Symbol read the same source without a new pipeline."
     },
     {
       "file": "reject/weather-briefing-wrong-provider.json",
       "outcome": "reject",
       "note": "A Weather Briefing Repeat cannot read a non-weather provider.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.weather-briefing-reads@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/children/0/children/1/props/providerId"
       }
@@ -16806,38 +15348,20 @@
       "outcome": "reject",
       "note": "Briefing sentences expose only the text field, not the underlying weather data.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.weather-briefing-reads@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/children/0/children/1/children/0/children/1/props/value/value/path"
       }
     },
     {
-      "file": "reject/pending-weather-hourly-repeat.json",
-      "outcome": "reject",
-      "note": "A standalone horizontal Repeat renders the condition hours over the Weather source using an authored cell, paging, and placeholder.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/22",
-        "capability": "sh.weather-hourly-records@1"
-      },
-      "pending": true
+      "file": "accept/weather-hourly-repeat.json",
+      "outcome": "accept",
+      "note": "A standalone horizontal Repeat renders the condition hours over the Weather source using an authored cell, paging, and placeholder."
     },
     {
       "file": "reject/weather-hourly-wrong-provider.json",
       "outcome": "reject",
       "note": "Hourly Weather cannot read a raw entity or an arbitrary records provider.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.weather-hourly-records@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/providerId"
       }
@@ -16847,38 +15371,20 @@
       "outcome": "reject",
       "note": "The condition hour has no field for wind speed.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.weather-hourly-records@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/children/0/children/0/props/value/value/path"
       }
     },
     {
-      "file": "reject/pending-repeat-paging-options-window-edges.json",
-      "outcome": "reject",
-      "note": "A generic Repeat follows the window size class and has named 44-point buttons at the edges of the strip.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.repeat-paging-options@1"
-      },
-      "pending": true
+      "file": "accept/repeat-paging-options-window-edges.json",
+      "outcome": "accept",
+      "note": "A generic Repeat follows the window size class and has named 44-point buttons at the edges of the strip."
     },
     {
       "file": "reject/repeat-paging-options-buttons-off.json",
       "outcome": "reject",
       "note": "Button placement is only meaningful when the Repeat has regular-width buttons.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
-        "capability": "sh.repeat-paging-options@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/paging/buttonPlacement"
       }
@@ -16893,27 +15399,15 @@
       }
     },
     {
-      "file": "reject/pending-stack-background-action-independent-children.json",
-      "outcome": "reject",
-      "note": "Passive card space opens a sheet while a readout, a paged Repeat and a child button remain independent.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/18",
-        "capability": "sh.stack-background-action@1"
-      },
-      "pending": true
+      "file": "accept/stack-background-action-independent-children.json",
+      "outcome": "accept",
+      "note": "Passive card space opens a sheet while a readout, a paged Repeat and a child button remain independent."
     },
     {
       "file": "reject/stack-background-action-without-action.json",
       "outcome": "reject",
       "note": "A background scope without an action cannot be published.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.stack-background-action@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/actionScope"
       }
@@ -16928,38 +15422,20 @@
       }
     },
     {
-      "file": "reject/pending-weather-summary-current.json",
-      "outcome": "reject",
-      "note": "Night-aware current glyph and unit-bearing current reading do not request forecasts.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/19",
-        "capability": "sh.weather-summary-reads@1"
-      },
-      "pending": true
+      "file": "accept/weather-summary-current.json",
+      "outcome": "accept",
+      "note": "Night-aware current glyph and unit-bearing current reading do not request forecasts."
     },
     {
-      "file": "reject/pending-weather-summary-forecast.json",
-      "outcome": "reject",
-      "note": "Generic Text reads the compact range, the spoken range and the first frozen briefing sentence from one source.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
-        "capability": "sh.weather-summary-reads@1"
-      },
-      "pending": true
+      "file": "accept/weather-summary-forecast.json",
+      "outcome": "accept",
+      "note": "Generic Text reads the compact range, the spoken range and the first frozen briefing sentence from one source."
     },
     {
       "file": "reject/weather-summary-unknown-field.json",
       "outcome": "reject",
       "note": "The Weather source exposes only the named Summary fields.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
-        "capability": "sh.weather-summary-reads@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/value/from/path"
       }
@@ -16974,27 +15450,15 @@
       }
     },
     {
-      "file": "reject/pending-text-ticker-wrap-in-header.json",
-      "outcome": "reject",
-      "note": "A one-line ticker can wrap for accessibility without changing the layout choice.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
-        "capability": "sh.text-ticker-wrap@1"
-      },
-      "pending": true
+      "file": "accept/text-ticker-wrap-in-header.json",
+      "outcome": "accept",
+      "note": "A one-line ticker can wrap for accessibility without changing the layout choice."
     },
     {
       "file": "reject/text-ticker-wrap-needs-one-line.json",
       "outcome": "reject",
       "note": "The animated form must be one line.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.text-ticker-wrap@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/children/1/props/overflow"
       }
@@ -17009,27 +15473,15 @@
       }
     },
     {
-      "file": "reject/pending-repeat-presentation-states.json",
-      "outcome": "reject",
-      "note": "A generic Repeat draws decorative loading cells with a single spoken label, reserves room for an empty message, and keeps records without a stale footnote.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.repeat-paging-options@1"
-      },
-      "pending": true
+      "file": "accept/repeat-presentation-states.json",
+      "outcome": "accept",
+      "note": "A generic Repeat draws decorative loading cells with a single spoken label, reserves room for an empty message, and keeps records without a stale footnote."
     },
     {
       "file": "reject/repeat-presentation-undeclared.json",
       "outcome": "reject",
       "note": "A reader must advertise the Repeat presentation capability before receiving these options.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
-        "capability": "sh.repeat-paging-options@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
@@ -17039,49 +15491,25 @@
       "outcome": "reject",
       "note": "A Repeat refuses a minimum height over 320 points.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
-        "capability": "sh.repeat-paging-options@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/cellMinHeight"
       }
     },
     {
-      "file": "reject/pending-weather-summary-card-editable.json",
-      "outcome": "reject",
-      "note": "The Home Summary uses generic parts, retaining its modal action and the shared Weather source.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.repeat-paging-options@1"
-      },
-      "pending": true
+      "file": "accept/weather-summary-card-editable.json",
+      "outcome": "accept",
+      "note": "The Home Summary uses generic parts, retaining its modal action and the shared Weather source."
     },
     {
-      "file": "reject/pending-sheet-reveal-grouped.json",
-      "outcome": "reject",
-      "note": "A full-height sheet asks for one reveal of its root content.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.sheet-reveal@1"
-      },
-      "pending": true
+      "file": "accept/sheet-reveal-grouped.json",
+      "outcome": "accept",
+      "note": "A full-height sheet asks for one reveal of its root content."
     },
     {
       "file": "reject/sheet-reveal-fitted.json",
       "outcome": "reject",
       "note": "A fitted sheet does not reserve enough height for an arc.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.sheet-reveal@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/presentation/reveal"
       }
@@ -17091,12 +15519,6 @@
       "outcome": "reject",
       "note": "A sheet that can become a pane cannot request a grouped reveal.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.sheet-reveal@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/presentation/reveal"
       }
@@ -17106,181 +15528,85 @@
       "outcome": "reject",
       "note": "A full-screen modal cannot request a sheet reveal.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
-        "capability": "sh.sheet-reveal@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/modals/0/presentation/reveal"
       }
     },
     {
-      "file": "reject/pending-form-flow-minimal.json",
-      "outcome": "reject",
-      "note": "A one-step text form runs one fire operation as its submit.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-minimal.json",
+      "outcome": "accept",
+      "note": "A one-step text form runs one fire operation as its submit."
     },
     {
-      "file": "reject/pending-form-flow-add-item.json",
-      "outcome": "reject",
-      "note": "The §1.7 Add Item reference with five operations, three steps and both camera controls, without the Studio-only fallback.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.barcode-scanner@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-add-item.json",
+      "outcome": "accept",
+      "note": "The §1.7 Add Item reference with five operations, three steps and both camera controls, without the Studio-only fallback."
     },
     {
-      "file": "reject/pending-form-flow-step-navigation.json",
-      "outcome": "reject",
-      "note": "Step actions use next, goto, back, a secondary Skip and onEnter.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-step-navigation.json",
+      "outcome": "accept",
+      "note": "Step actions use next, goto, back, a secondary Skip and onEnter."
     },
     {
-      "file": "reject/pending-form-flow-draft-kinds.json",
-      "outcome": "reject",
-      "note": "All five scalar draft kinds carry their bounds, limits and choice options.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-draft-kinds.json",
+      "outcome": "accept",
+      "note": "All five scalar draft kinds carry their bounds, limits and choice options."
     },
     {
-      "file": "reject/pending-form-flow-operands.json",
-      "outcome": "reject",
-      "note": "Draft, result, step and source reads compose through format, choose, math and date.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-operands.json",
+      "outcome": "accept",
+      "note": "Draft, result, step and source reads compose through format, choose, math and date."
     },
     {
-      "file": "reject/pending-form-flow-predicates.json",
-      "outcome": "reject",
-      "note": "Touched and operation predicates compose in all, any and not.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-predicates.json",
+      "outcome": "accept",
+      "note": "Touched and operation predicates compose in all, any and not."
     },
     {
-      "file": "reject/pending-form-flow-assign-policies.json",
-      "outcome": "reject",
-      "note": "A response operation assigns always and only while untouched, with a conditional assignment.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-assign-policies.json",
+      "outcome": "accept",
+      "note": "A response operation assigns always and only while untouched, with a conditional assignment."
     },
     {
-      "file": "reject/pending-form-flow-then-chain.json",
-      "outcome": "reject",
-      "note": "A form permits an acyclic A to B to C to D operation chain at depth four.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-then-chain.json",
+      "outcome": "accept",
+      "note": "A form permits an acyclic A to B to C to D operation chain at depth four."
     },
     {
-      "file": "reject/pending-form-flow-pick-entry.json",
-      "outcome": "reject",
-      "note": "A result pick forwards present paths alongside a conditional plain entry.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/7",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-pick-entry.json",
+      "outcome": "accept",
+      "note": "A result pick forwards present paths alongside a conditional plain entry."
     },
     {
-      "file": "reject/pending-form-flow-submit-full.json",
-      "outcome": "reject",
-      "note": "Submit covers ensure, requires, completion copy, idempotency and both refresh target kinds.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/8",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-submit-full.json",
+      "outcome": "accept",
+      "note": "Submit covers ensure, requires, completion copy, idempotency and both refresh target kinds."
     },
     {
-      "file": "reject/pending-form-flow-exit-confirm.json",
-      "outcome": "reject",
-      "note": "Exit guards confirm while busy and when the draft has changes.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-exit-confirm.json",
+      "outcome": "accept",
+      "note": "Exit guards confirm while busy and when the draft has changes."
     },
     {
-      "file": "reject/pending-form-flow-date-presets.json",
-      "outcome": "reject",
-      "note": "Date presets cover days and months and run a follow-up action.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/form-flow-date-presets.json",
+      "outcome": "accept",
+      "note": "Date presets cover days and months and run a follow-up action."
     },
     {
-      "file": "reject/pending-barcode-scanner-basic.json",
-      "outcome": "reject",
-      "note": "A flow barcode scanner declares symbologies, cooldown, arming and onValue actions.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.barcode-scanner@1"
-      },
-      "pending": true
+      "file": "accept/barcode-scanner-basic.json",
+      "outcome": "accept",
+      "note": "A flow barcode scanner declares symbologies, cooldown, arming and onValue actions."
     },
     {
-      "file": "reject/pending-photo-capture-basic.json",
-      "outcome": "reject",
-      "note": "Photo capture runs an operation whose data reads the scoped input image.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true
+      "file": "accept/photo-capture-basic.json",
+      "outcome": "accept",
+      "note": "Photo capture runs an operation whose data reads the scoped input image."
     },
     {
       "file": "reject/form-flow-provider-and-flow.json",
       "outcome": "reject",
       "note": "Flow and provider props are mutually exclusive.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow"
       }
@@ -17290,12 +15616,6 @@
       "outcome": "reject",
       "note": "A flow has its own header and cannot carry provider presentation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/presentation"
       }
@@ -17305,12 +15625,6 @@
       "outcome": "reject",
       "note": "The Studio-only fallback is stripped before a flow is served.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/fallback"
       }
@@ -17320,12 +15634,6 @@
       "outcome": "reject",
       "note": "A flow is a strict object.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/flow/wizard"
       }
@@ -17335,12 +15643,6 @@
       "outcome": "reject",
       "note": "Draft keys are unique.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/pages/2/components/0/props/flow/draft/1/key"
       }
@@ -17350,12 +15652,6 @@
       "outcome": "reject",
       "note": "Step ids are unique.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/pages/2/components/0/props/flow/steps/1/id"
       }
@@ -17365,12 +15661,6 @@
       "outcome": "reject",
       "note": "Operation ids are unique.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/pages/2/components/0/props/flow/operations/1/id"
       }
@@ -17380,12 +15670,6 @@
       "outcome": "reject",
       "note": "Field ids default to their key and are unique within a step.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "duplicate_id",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/1/id"
       }
@@ -17395,12 +15679,6 @@
       "outcome": "reject",
       "note": "A field must bind a declared draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/key"
       }
@@ -17410,12 +15688,6 @@
       "outcome": "reject",
       "note": "A toggle cannot bind a text key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/control"
       }
@@ -17425,12 +15697,6 @@
       "outcome": "reject",
       "note": "A choice draft requires options.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/draft/0/options"
       }
@@ -17440,12 +15706,6 @@
       "outcome": "reject",
       "note": "Number bounds cannot be inverted.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/draft/0/bounds"
       }
@@ -17455,12 +15715,6 @@
       "outcome": "reject",
       "note": "Every operation names a timeout.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/timeoutSeconds"
       }
@@ -17470,12 +15724,6 @@
       "outcome": "reject",
       "note": "Operation timeout starts at one second.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/timeoutSeconds"
       }
@@ -17485,12 +15733,6 @@
       "outcome": "reject",
       "note": "Operation timeout stops at sixty seconds.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/timeoutSeconds"
       }
@@ -17500,12 +15742,6 @@
       "outcome": "reject",
       "note": "Operation services use domain.service.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/service"
       }
@@ -17515,12 +15751,6 @@
       "outcome": "reject",
       "note": "A fire operation cannot assign response data.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/assign"
       }
@@ -17530,12 +15760,6 @@
       "outcome": "reject",
       "note": "An assignment names a declared draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/assign/0/key"
       }
@@ -17545,12 +15769,6 @@
       "outcome": "reject",
       "note": "Assignment policy is always or untouched.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/assign/0/policy"
       }
@@ -17560,12 +15778,6 @@
       "outcome": "reject",
       "note": "A then edge names an operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/then/0"
       }
@@ -17575,12 +15787,6 @@
       "outcome": "reject",
       "note": "Operation then edges are acyclic.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/operations/1/then/0"
       }
@@ -17590,12 +15796,6 @@
       "outcome": "reject",
       "note": "Operation chains stop at depth four.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/operations/4/then/0"
       }
@@ -17605,12 +15805,6 @@
       "outcome": "reject",
       "note": "A result read names an operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/failureText/from/operation"
       }
@@ -17620,12 +15814,6 @@
       "outcome": "reject",
       "note": "Result paths reject reserved prototype segments.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/failureText/from/path/0"
       }
@@ -17635,12 +15823,6 @@
       "outcome": "reject",
       "note": "An input read stands only in data for an onCapture operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/data/0/value/from"
       }
@@ -17650,12 +15832,6 @@
       "outcome": "reject",
       "note": "A draft read stands only inside a flow.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/0/components/0/children/1/props/subtitle/value/from"
       }
@@ -17665,12 +15841,6 @@
       "outcome": "reject",
       "note": "A step operand stands only inside a flow.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/1/components/0/props/value/value"
       }
@@ -17680,12 +15850,6 @@
       "outcome": "reject",
       "note": "Touched predicates name a draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/visibleWhen/key"
       }
@@ -17695,12 +15859,6 @@
       "outcome": "reject",
       "note": "Operation states come from the closed state list.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/visibleWhen/is/0"
       }
@@ -17710,12 +15868,6 @@
       "outcome": "reject",
       "note": "A step action ends in next, goto or submit.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/primary/do"
       }
@@ -17725,12 +15877,6 @@
       "outcome": "reject",
       "note": "A step action has exactly one terminal action.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/primary/do/1"
       }
@@ -17740,12 +15886,6 @@
       "outcome": "reject",
       "note": "The last step cannot go next.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/1/primary/do/0"
       }
@@ -17755,12 +15895,6 @@
       "outcome": "reject",
       "note": "A goto names a step.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/primary/do/0/step"
       }
@@ -17770,12 +15904,6 @@
       "outcome": "reject",
       "note": "Every step is reachable from step one by next or goto.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/steps/2/id"
       }
@@ -17785,12 +15913,6 @@
       "outcome": "reject",
       "note": "A reachable step can submit the flow.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/submit"
       }
@@ -17800,12 +15922,6 @@
       "outcome": "reject",
       "note": "Submit names an operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/submit/operation"
       }
@@ -17815,12 +15931,6 @@
       "outcome": "reject",
       "note": "Submit is a blocking operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/submit/operation"
       }
@@ -17830,12 +15940,6 @@
       "outcome": "reject",
       "note": "A submit requirement includes refusal copy.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/submit/requiresText"
       }
@@ -17845,12 +15949,6 @@
       "outcome": "reject",
       "note": "Idempotency keys do not collide with service data keys.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/idempotencyKey"
       }
@@ -17860,12 +15958,6 @@
       "outcome": "reject",
       "note": "A refresh target names a known provider.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/flow/submit/refresh/0/providerId"
       }
@@ -17875,12 +15967,6 @@
       "outcome": "reject",
       "note": "A confirming busy exit supplies copy.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/exit/confirm"
       }
@@ -17890,12 +15976,6 @@
       "outcome": "reject",
       "note": "Form success remains back, dismiss or dismiss-then-push.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/success"
       }
@@ -17905,12 +15985,6 @@
       "outcome": "reject",
       "note": "A flow holds at most 32 draft keys.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/draft"
       }
@@ -17920,12 +15994,6 @@
       "outcome": "reject",
       "note": "A flow holds at most eight steps.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/steps"
       }
@@ -17935,12 +16003,6 @@
       "outcome": "reject",
       "note": "A flow holds at most sixteen operations.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/operations"
       }
@@ -17950,12 +16012,6 @@
       "outcome": "reject",
       "note": "An operation holds at most 32 data entries.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/data"
       }
@@ -17965,12 +16021,6 @@
       "outcome": "reject",
       "note": "Date presets stand only on date-presets controls.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/presets"
       }
@@ -17980,12 +16030,6 @@
       "outcome": "reject",
       "note": "A button carries an id, not a draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/key"
       }
@@ -17995,12 +16039,6 @@
       "outcome": "reject",
       "note": "A surface still holds only one form.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/1"
       }
@@ -18010,12 +16048,6 @@
       "outcome": "reject",
       "note": "A barcode scanner cannot stand on a provider form.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/fields/0/control"
       }
@@ -18025,12 +16057,6 @@
       "outcome": "reject",
       "note": "A barcode scanner requires scanner settings.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/scanner"
       }
@@ -18040,12 +16066,6 @@
       "outcome": "reject",
       "note": "Barcode symbologies come from the closed capability list.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/scanner/symbologies/0"
       }
@@ -18055,12 +16075,6 @@
       "outcome": "reject",
       "note": "Barcode cooldown starts at 250 milliseconds.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/scanner/cooldownMs"
       }
@@ -18070,12 +16084,6 @@
       "outcome": "reject",
       "note": "A barcode scanner binds a text draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/control"
       }
@@ -18085,12 +16093,6 @@
       "outcome": "reject",
       "note": "Photo capture never binds a draft key.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/key"
       }
@@ -18100,12 +16102,6 @@
       "outcome": "reject",
       "note": "Capture actions include a run operation.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/capture/onCapture"
       }
@@ -18115,12 +16111,6 @@
       "outcome": "reject",
       "note": "Photo maximum side stops at 2048.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/capture/maxSide"
       }
@@ -18139,12 +16129,6 @@
       "outcome": "reject",
       "note": "Preset follow-up actions stand only on date-presets.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/also"
       }
@@ -18154,12 +16138,6 @@
       "outcome": "reject",
       "note": "Exit while busy policy applies only to blocking operations.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/exitWhileBusy"
       }
@@ -18169,60 +16147,29 @@
       "outcome": "reject",
       "note": "An operation holds at most four status entries.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.form-flow@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/flow/operations/0/status"
       }
     },
     {
-      "file": "accept/component-values-absent-default.json",
+      "file": "accept/state-words-custom-light-brightness.json",
       "outcome": "accept",
-      "note": "A value may fill a field the template does not hold, when the object that would hold it does: a place that sets nothing leaves the field absent."
+      "note": "The Custom Lights brightness tile takes off, unavailable and the level."
     },
     {
-      "file": "accept/component-values-at-limit.json",
+      "file": "accept/state-words-overview-lights-all-keys.json",
       "outcome": "accept",
-      "note": "The limits themselves: 16 entries in values, and one value of exactly 8,192 bytes of canonical JSON."
+      "note": "A lights room overview: on for a room with one light, count for more, off and unavailable."
     },
     {
-      "file": "accept/component-values-color.json",
+      "file": "accept/state-words-overview-occupancy.json",
       "outcome": "accept",
-      "note": "A colour is one value setting: one place sets its own ink, the other follows the template's."
+      "note": "An occupancy overview has its two words and the unavailable one: \"Occupied\" and \"Not Occupied\" are the defaults."
     },
     {
-      "file": "accept/component-values-null.json",
+      "file": "accept/state-words-overview-contacts-unavailable.json",
       "outcome": "accept",
-      "note": "null removes an optional field in one place: the rule goes, and the other place keeps it."
-    },
-    {
-      "file": "accept/component-values-private-source.json",
-      "outcome": "accept",
-      "note": "A source key inside a value that names one of the template's own sources means this place's copy: note-a~state, as in the body."
-    },
-    {
-      "file": "accept/component-values-rule.json",
-      "outcome": "accept",
-      "note": "A rule is a value: a place replaces the template's visibleWhen with its own condition."
-    },
-    {
-      "file": "accept/component-values-two-fields.json",
-      "outcome": "accept",
-      "note": "One value fills two fields of two nodes, so one choice cannot drift between them."
-    },
-    {
-      "file": "accept/component-values-with-args.json",
-      "outcome": "accept",
-      "note": "A string setting and a value setting side by side: args hold the string, values the JSON."
-    },
-    {
-      "file": "accept/overview-glyph-tint-accept.json",
-      "outcome": "accept",
-      "note": "Accepts overview-glyph-tint."
+      "note": "A contacts overview takes only the unavailable word: its other phrases are computed (\"2 Doors Open\")."
     },
     {
       "file": "accept/state-words-max-length-brightness.json",
@@ -18235,14 +16182,768 @@
       "note": "The longest overview words: 240 characters for on, off and unavailable, 80 for count."
     },
     {
+      "file": "reject/state-words-custom-light-on.json",
+      "outcome": "reject",
+      "note": "The brightness tile has no \"on\": it says the level, or \"Off\".",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/words/on"
+      }
+    },
+    {
+      "file": "reject/state-words-custom-light-count.json",
+      "outcome": "reject",
+      "note": "The brightness tile has no count.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/words/count"
+      }
+    },
+    {
+      "file": "reject/state-words-custom-light-other-kind.json",
+      "outcome": "reject",
+      "note": "Only the brightness kind takes `words`: a manual switch has nothing to say.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/words"
+      }
+    },
+    {
+      "file": "reject/state-words-overview-lights-level.json",
+      "outcome": "reject",
+      "note": "A lights overview has no level: it counts its lights.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/words/level"
+      }
+    },
+    {
+      "file": "reject/state-words-overview-occupancy-count.json",
+      "outcome": "reject",
+      "note": "An occupancy overview has no count.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/words/count"
+      }
+    },
+    {
+      "file": "reject/state-words-overview-contacts-on.json",
+      "outcome": "reject",
+      "note": "A contacts overview computes its phrases: \"on\" is a key it cannot draw.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/words/on"
+      }
+    },
+    {
+      "file": "reject/state-words-overview-contacts-off.json",
+      "outcome": "reject",
+      "note": "A contacts overview has no \"off\" either.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/words/off"
+      }
+    },
+    {
+      "file": "reject/state-words-count-without-token.json",
+      "outcome": "reject",
+      "note": "Count Text must hold `{count}`, or every room would read the same.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/words/count"
+      }
+    },
+    {
+      "file": "reject/state-words-level-without-token.json",
+      "outcome": "reject",
+      "note": "Level Text must hold `{value}`.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/words/level"
+      }
+    },
+    {
+      "file": "reject/state-words-level-with-count-token.json",
+      "outcome": "reject",
+      "note": "The level's token is `{value}`, not `{count}`.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/words/level"
+      }
+    },
+    {
+      "file": "reject/state-words-count-with-unknown-token.json",
+      "outcome": "reject",
+      "note": "No token but `{count}`.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/words/count"
+      }
+    },
+    {
+      "file": "reject/state-words-on-with-a-token.json",
+      "outcome": "reject",
+      "note": "On, off and unavailable hold no token.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/words/on"
+      }
+    },
+    {
+      "file": "reject/state-words-stray-brace.json",
+      "outcome": "reject",
+      "note": "A brace that is not a token is refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/words/off"
+      }
+    },
+    {
+      "file": "reject/state-words-on-too-long.json",
+      "outcome": "reject",
+      "note": "A word of 241 characters is over the 240 that `on` allows.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/words/on"
+      }
+    },
+    {
+      "file": "reject/state-words-level-too-long.json",
+      "outcome": "reject",
+      "note": "Level Text is at most 80 characters.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/words/level"
+      }
+    },
+    {
+      "file": "reject/state-words-blank-word.json",
+      "outcome": "reject",
+      "note": "A blank word is refused: an empty field stores nothing, so the key is absent.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/words/off"
+      }
+    },
+    {
+      "file": "reject/state-words-unknown-key.json",
+      "outcome": "reject",
+      "note": "A word the contract does not have is refused.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/words/loading"
+      }
+    },
+    {
+      "file": "reject/state-words-capability-not-declared.json",
+      "outcome": "reject",
+      "note": "A document with `words` whose manifest lacks `sh.state-words@1` does not match.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/tile-swipe-light-minimal.json",
+      "outcome": "accept",
+      "note": "A light group tile with the smallest swipe: the range is the light's own, 0 to 100 by 1, and the source owns the call."
+    },
+    {
+      "file": "accept/tile-swipe-light-detent-haptic-none-band-off.json",
+      "outcome": "accept",
+      "note": "A light group tile with its own detent, no haptic ticks and no band: the bubble still shows."
+    },
+    {
+      "file": "accept/tile-swipe-light-with-no-swipe-needs-no-id.json",
+      "outcome": "accept",
+      "note": "A light group tile with no swipe needs no new id and is the tile it always was."
+    },
+    {
+      "file": "accept/tile-swipe-cover-position.json",
+      "outcome": "accept",
+      "note": "A cover tile that sets its position from the drag: value is the entity's `current_position`, the call carries `control`."
+    },
+    {
+      "file": "accept/tile-swipe-fan-percentage.json",
+      "outcome": "accept",
+      "note": "A fan tile: the speed in percent, a step the fan reports (10) and a detent of 20."
+    },
+    {
+      "file": "accept/tile-swipe-climate-setpoint-half-degrees.json",
+      "outcome": "accept",
+      "note": "A setpoint from 60 to 85 by 0.5: 50 steps, a detent of 1 (a multiple of the step) and 25 ticks across the range."
+    },
+    {
+      "file": "accept/tile-swipe-volume-divide.json",
+      "outcome": "accept",
+      "note": "A speaker's volume is a level from 0 to 1: the call divides `control` by 100, the shape a progress percentage uses."
+    },
+    {
+      "file": "accept/tile-swipe-label-and-format.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver and the bubble use: a label and a format with the value token."
+    },
+    {
+      "file": "accept/tile-swipe-together-with-progress-and-discs.json",
+      "outcome": "accept",
+      "note": "A swipe beside the tile's progress and two buttons: one band, and the swipe's value is the one drawn."
+    },
+    {
+      "file": "accept/tile-swipe-one-hundred-steps.json",
+      "outcome": "accept",
+      "note": "The most steps a range holds: 100 across 0 to 100 by 1 is allowed."
+    },
+    {
+      "file": "accept/tile-swipe-twenty-five-detents.json",
+      "outcome": "accept",
+      "note": "The most ticks across a range: a detent of 4 over 0 to 100 gives 25."
+    },
+    {
+      "file": "accept/tile-swipe-haptic-detent-explicit.json",
+      "outcome": "accept",
+      "note": "The default haptic written out."
+    },
+    {
+      "file": "accept/tile-swipe-band-off-state-tile.json",
+      "outcome": "accept",
+      "note": "A setpoint's share of its range means nothing to the eye: the band is off, the bubble stays."
+    },
+    {
+      "file": "reject/tile-swipe-axis-vertical.json",
+      "outcome": "reject",
+      "note": "A vertical swipe belongs to the scroll: `axis` is a list of one.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/axis"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-axis-missing.json",
+      "outcome": "reject",
+      "note": "`axis` is required.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/swipe/axis"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-commit-live.json",
+      "outcome": "reject",
+      "note": "A throttled live commit is `@2`: `commit` is a list of one.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-commit-missing.json",
+      "outcome": "reject",
+      "note": "`commit` is required.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-track-field.json",
+      "outcome": "reject",
+      "note": "Tracking is always absolute: there is no `track` field.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe/track"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-feedback-field.json",
+      "outcome": "reject",
+      "note": "The band is `band` and the bubble is always drawn: there is no `feedback` field.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe/feedback"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-extra-field.json",
+      "outcome": "reject",
+      "note": "An unknown field is refused.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe/sound"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-on-another-tile.json",
+      "outcome": "reject",
+      "note": "Only a light group tile and a state tile take a swipe: an action tile refuses it.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-capability-not-declared.json",
+      "outcome": "reject",
+      "note": "A swipe whose manifest does not list `sh.tile-swipe@1` does not match the document.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-range-min-not-below-max.json",
+      "outcome": "reject",
+      "note": "`min` must be below `max`.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/range/max"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-range-min-above-max.json",
+      "outcome": "reject",
+      "note": "`min` above `max` is the same fault.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/range/max"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-range-step-zero.json",
+      "outcome": "reject",
+      "note": "`step` must be above zero.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/range/step"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-range-step-negative.json",
+      "outcome": "reject",
+      "note": "A negative `step` is the same fault.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/range/step"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-range-over-100-steps.json",
+      "outcome": "reject",
+      "note": "More than 100 steps is under 1.5 points of travel a step on the narrowest tile: refused.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/swipe/range/step"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-range-missing.json",
+      "outcome": "reject",
+      "note": "`range` is required.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/swipe/range"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-detent-zero.json",
+      "outcome": "reject",
+      "note": "`detent` must be above zero.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/detent"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-detent-negative.json",
+      "outcome": "reject",
+      "note": "A negative `detent` is refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/detent"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-detent-beyond-span.json",
+      "outcome": "reject",
+      "note": "`detent` beyond the span is refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/detent"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-detent-not-a-multiple-of-step.json",
+      "outcome": "reject",
+      "note": "`detent` must be a multiple of `step`: 7 is not a multiple of 5.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/detent"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-detent-over-25-ticks.json",
+      "outcome": "reject",
+      "note": "More than 25 ticks across the range is under 6 points apart on the narrowest tile: 100 / 2 is 50.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/swipe/detent"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-format-without-value.json",
+      "outcome": "reject",
+      "note": "The bubble must show the number: a format with no `{value}` is refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/format"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-format-unknown-token.json",
+      "outcome": "reject",
+      "note": "The only token is `{value}`.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/format"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-state-without-value.json",
+      "outcome": "reject",
+      "note": "A state tile must say the number it shows now.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/swipe/value"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-state-without-action.json",
+      "outcome": "reject",
+      "note": "A state tile must say what a release sends.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/swipe/action"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-state-without-label.json",
+      "outcome": "reject",
+      "note": "A state tile must name what it adjusts: VoiceOver says \"Swipe up or down to adjust <label>.\"",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/swipe/label"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-state-call-never-uses-control.json",
+      "outcome": "reject",
+      "note": "A call that never uses `control` would change nothing: refused.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/action"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-state-call-asks-first.json",
+      "outcome": "reject",
+      "note": "A drag that ends in a question is not feedback that predicts the result: a call that asks first is refused.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/action/confirmation"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-state-value-is-text.json",
+      "outcome": "reject",
+      "note": "The value is a number: a text read is refused.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/props/swipe/value"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-state-value-uses-control.json",
+      "outcome": "reject",
+      "note": "`control` is the committed number, not the number the tile shows now.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/value"
+      }
+    },
+    {
+      "file": "accept/tile-ink-default-state-tile.json",
+      "outcome": "accept",
+      "note": "A state tile with no family and no tint: its glyph and its state line draw the primary ink when idle."
+    },
+    {
+      "file": "accept/tile-ink-default-room-overview-tile.json",
+      "outcome": "accept",
+      "note": "A room overview tile: the idle glyph and its count line draw the primary ink."
+    },
+    {
+      "file": "accept/tile-ink-default-action-tile.json",
+      "outcome": "accept",
+      "note": "A power action tile with the neutral family: its glyph and state line draw the primary ink when off."
+    },
+    {
+      "file": "accept/grid-groups-two-groups.json",
+      "outcome": "accept",
+      "note": "Production's split: \"On\" holds the active tiles, \"Off\" the idle and the unavailable ones."
+    },
+    {
+      "file": "accept/grid-groups-three-groups.json",
+      "outcome": "accept",
+      "note": "One group for each state, in the order they are drawn."
+    },
+    {
+      "file": "accept/grid-groups-single-group.json",
+      "outcome": "accept",
+      "note": "One group holding every state: a heading over the whole grid."
+    },
+    {
+      "file": "accept/grid-groups-order-follows-the-list.json",
+      "outcome": "accept",
+      "note": "The list's order is the drawn order: \"Off\" first, then \"On\"."
+    },
+    {
+      "file": "accept/grid-groups-with-equal-row-heights.json",
+      "outcome": "accept",
+      "note": "Groups in a grid that shares one row height: still one grid, one row height."
+    },
+    {
+      "file": "accept/grid-groups-without-groups-needs-no-id.json",
+      "outcome": "accept",
+      "note": "A grid with no `groups` is today's grid and needs no new id."
+    },
+    {
+      "file": "reject/grid-groups-state-twice.json",
+      "outcome": "reject",
+      "note": "A state may be in one group only: `idle` is in both.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/groups/items/1/states/0"
+      }
+    },
+    {
+      "file": "reject/grid-groups-state-twice-in-one-group.json",
+      "outcome": "reject",
+      "note": "A state twice in one group is the same refusal.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/groups/items/0/states"
+      }
+    },
+    {
+      "file": "reject/grid-groups-state-missing.json",
+      "outcome": "reject",
+      "note": "Every state is in a group: `unavailable` is in none.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/groups/items"
+      }
+    },
+    {
+      "file": "reject/grid-groups-title-blank.json",
+      "outcome": "reject",
+      "note": "A heading needs words.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/groups/items/0/title"
+      }
+    },
+    {
+      "file": "reject/grid-groups-title-too-long.json",
+      "outcome": "reject",
+      "note": "A heading is at most 80 characters.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/groups/items/0/title"
+      }
+    },
+    {
+      "file": "reject/grid-groups-four-groups.json",
+      "outcome": "reject",
+      "note": "At most three groups, one for each state.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/groups/items"
+      }
+    },
+    {
+      "file": "reject/grid-groups-no-groups.json",
+      "outcome": "reject",
+      "note": "An empty list of groups is not grouping: leave `groups` out.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/groups/items"
+      }
+    },
+    {
+      "file": "reject/grid-groups-group-without-states.json",
+      "outcome": "reject",
+      "note": "A group holds at least one state.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/groups/items/0/states"
+      }
+    },
+    {
+      "file": "reject/grid-groups-duplicate-group-id.json",
+      "outcome": "reject",
+      "note": "Group ids are unique within a grid.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/pages/2/components/0/props/groups/items/1/id"
+      }
+    },
+    {
+      "file": "reject/grid-groups-by-something-else.json",
+      "outcome": "reject",
+      "note": "Only `by: \"state\"` is defined.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/groups/by"
+      }
+    },
+    {
+      "file": "reject/grid-groups-by-missing.json",
+      "outcome": "reject",
+      "note": "`by` is required.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/groups/by"
+      }
+    },
+    {
+      "file": "reject/grid-groups-unknown-state.json",
+      "outcome": "reject",
+      "note": "A state is one of the three the tile draws.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/groups/items/0/states"
+      }
+    },
+    {
+      "file": "reject/grid-groups-unknown-state-name.json",
+      "outcome": "reject",
+      "note": "A state the tile cannot draw is refused.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/groups/items/0/states/0"
+      }
+    },
+    {
+      "file": "reject/grid-groups-unknown-field.json",
+      "outcome": "reject",
+      "note": "A count or a collapse is not in `@1`: the heading is title only.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/groups/count"
+      }
+    },
+    {
+      "file": "reject/grid-groups-capability-not-declared.json",
+      "outcome": "reject",
+      "note": "A grid with `groups` whose manifest lacks `sh.grid-state-groups@1` does not match.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
       "file": "accept/tile-layout-options-accept.json",
       "outcome": "accept",
-      "note": "Accepts tile-layout-options."
+      "note": "Accepts sh.tile-layout-options@2."
+    },
+    {
+      "file": "reject/tile-layout-options-capability-missing.json",
+      "outcome": "reject",
+      "note": "Rejects capability-missing for sh.tile-layout-options@2.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/tile-layout-options-tile-face.json",
+      "outcome": "reject",
+      "note": "Rejects tile-face for sh.tile-layout-options@2.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/glyphPlacement"
+      }
+    },
+    {
+      "file": "reject/tile-layout-options-density.json",
+      "outcome": "reject",
+      "note": "Rejects density for sh.tile-layout-options@2.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/density"
+      }
     },
     {
       "file": "accept/tile-swipe-options-accept.json",
       "outcome": "accept",
-      "note": "Accepts tile-swipe-options."
+      "note": "Accepts sh.tile-swipe-options@2."
+    },
+    {
+      "file": "reject/tile-swipe-options-capability-missing.json",
+      "outcome": "reject",
+      "note": "Rejects capability-missing for sh.tile-swipe-options@2.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-grabber-band-false.json",
+      "outcome": "reject",
+      "note": "Rejects grabber-band-false for sh.tile-swipe-options@2.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/rest"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-rest-track.json",
+      "outcome": "reject",
+      "note": "Rejects rest-track for sh.tile-swipe-options@2.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/rest"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-zero-control.json",
+      "outcome": "reject",
+      "note": "Rejects zero-control for sh.tile-swipe-options@2.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/zeroAction/data/fields/position"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-zero-confirmation.json",
+      "outcome": "reject",
+      "note": "Rejects zero-confirmation for sh.tile-swipe-options@2.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/zeroAction/confirmation"
+      }
+    },
+    {
+      "file": "reject/tile-swipe-options-tile-face.json",
+      "outcome": "reject",
+      "note": "Rejects tile-face for sh.tile-swipe-options@2.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe/rest"
+      }
+    },
+    {
+      "file": "accept/overview-glyph-tint-accept.json",
+      "outcome": "accept",
+      "note": "Accepts overview-glyph-tint."
     },
     {
       "file": "reject/overview-glyph-tint-capability-missing.json",
@@ -18254,75 +16955,72 @@
       }
     },
     {
-      "file": "reject/tile-layout-options-capability-missing.json",
+      "file": "accept/sheet-modal-push-from-modal.json",
+      "outcome": "accept",
+      "note": "A push from a modal opens another modal inside its host sheet."
+    },
+    {
+      "file": "accept/sheet-modal-push-from-level.json",
+      "outcome": "accept",
+      "note": "A push from a level opens a modal inside the host sheet."
+    },
+    {
+      "file": "accept/sheet-modal-push-component-page-id.json",
+      "outcome": "accept",
+      "note": "A page-id argument expanded in a modal can target another modal."
+    },
+    {
+      "file": "reject/sheet-modal-push-from-page.json",
       "outcome": "reject",
-      "note": "Rejects capability-missing for tile-layout-options.",
+      "note": "A root page cannot push a modal.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/action/pageId"
+      }
+    },
+    {
+      "file": "reject/sheet-modal-push-dismiss-then-push.json",
+      "outcome": "reject",
+      "note": "A leaving destination cannot push a modal.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/components/0/action/destination/pageId"
+      }
+    },
+    {
+      "file": "reject/sheet-modal-push-capability-missing.json",
+      "outcome": "reject",
+      "note": "A modal push must declare the shipped capability.",
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
     },
     {
-      "file": "reject/tile-layout-options-density-tile-face.json",
+      "file": "reject/sheet-modal-push-ground-mismatch.json",
       "outcome": "reject",
-      "note": "Rejects density-tile-face for tile-layout-options.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/density"
-      }
-    },
-    {
-      "file": "reject/tile-layout-options-tile-face.json",
-      "outcome": "reject",
-      "note": "Rejects tile-face for tile-layout-options.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/glyphPlacement"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-options-capability-missing.json",
-      "outcome": "reject",
-      "note": "Rejects capability-missing for tile-swipe-options.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-options-tile-face.json",
-      "outcome": "reject",
-      "note": "Rejects tile-face for tile-swipe-options.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/swipe/rest"
-      }
-    },
-    {
-      "file": "reject/tile-swipe-options-track-band-false.json",
-      "outcome": "reject",
-      "note": "Rejects track-band-false for tile-swipe-options.",
+      "note": "A non-host target ground requires a dark, non-adaptive, non-full-screen host.",
       "issue": {
         "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/rest"
+        "pointer": "/document/modals/0/components/0/action/pageId"
       }
     },
     {
-      "file": "reject/tile-swipe-options-zero-confirmation.json",
+      "file": "reject/sheet-modal-push-ground-mismatch-transitive.json",
       "outcome": "reject",
-      "note": "Rejects zero-confirmation for tile-swipe-options.",
+      "note": "A non-host target ground pushed transitively through a dark modal still fails if an ancestor host sheet is incompatible.",
       "issue": {
         "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/zeroAction/confirmation"
+        "pointer": "/document/modals/1/components/0/action/pageId"
       }
     },
     {
-      "file": "reject/tile-swipe-options-zero-control.json",
+      "file": "reject/sheet-modal-push-unknown-id.json",
       "outcome": "reject",
-      "note": "Rejects zero-control for tile-swipe-options.",
+      "note": "A push to an unknown target remains an invalid reference.",
       "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/swipe/zeroAction/data/fields/position"
+        "code": "invalid_reference",
+        "pointer": "/document/modals/0/components/0/action/pageId"
       }
     }
   ]

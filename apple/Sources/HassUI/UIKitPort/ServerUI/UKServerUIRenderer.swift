@@ -1073,6 +1073,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             let surface = presentation != nil && depth == 0 ? modalDefinition?.surface
                 : publication.document.pages.first(where: { $0.id == id })?.surface
                     ?? publication.document.levels.first(where: { $0.id == id })?.surface
+                    ?? publication.document.modals.first(where: { $0.id == id })?.surface
             guard let surface else {
                 // The catalog and the navigation diverged: keep the last good stacks rather than trap.
                 onError(UKServerUIRendererError(code: .differentDocument, pointer: "/document/pages"))
@@ -2040,7 +2041,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     /// UIKit calls this after a pop completes or cancels; only a genuinely shorter stack commits.
     /// The name a navigation measurement is recorded under: the destination page's title.
     private func measuredName(forPage id: String) -> String {
-        publication.document.pages.first { $0.id == id }.map(\.surface.title) ?? "Page"
+        publication.document.pages.first { $0.id == id }.map(\.surface.title)
+            ?? publication.document.levels.first { $0.id == id }.map(\.surface.title)
+            ?? publication.document.modals.first { $0.id == id }.map(\.surface.title) ?? "Page"
     }
 
     /// Records a back tap or swipe that the stack animates, from its start to the coordinator's completion.

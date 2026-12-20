@@ -1017,7 +1017,7 @@ enum ServerUICompositionShape {
                 else { ordinary }
             if projection != nil, case .object(let props)? = value["props"] {
                 let propsPointer = ServerUICompositionJSON.pointer(pointer, "props")
-                for key in ["glyphPlacement", "density"] where props[key] != nil {
+                for key in ["glyphPlacement"] where props[key] != nil {
                     issue(.unknownField, ServerUICompositionJSON.pointer(propsPointer, key))
                 }
                 if case .object(let swipe)? = props["swipe"] {

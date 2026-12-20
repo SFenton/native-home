@@ -37,8 +37,9 @@ struct ServerUICompositionCompiler {
     /// What kind of surface the walk is inside: a push to a level of a sheet is valid only from a modal or a level (`sh.sheet-levels@1`).
     private enum SurfaceKind { case page, modal, level, leavingSheet, library }
     private var surfaceKind = SurfaceKind.page
-    /// Every `push`: the page or level it names, where, and the kind of surface it sits in.
-    private var pushRefs: [(String, String, SurfaceKind)] = []
+    private var surfaceID: String?
+    /// Every `push`: its target, pointer, surface kind and originating surface ID.
+    private var pushRefs: [(String, String, SurfaceKind, String?)] = []
     private var reads: [(D.Read, String)] = []
     private var forecastSurfaceIDs: [String: String] = [:]
     private var forecastSourcesBySurface: [String: Set<String>] = [:]
@@ -205,9 +206,15 @@ struct ServerUICompositionCompiler {
             do { _ = try component(Cursor(body.value, body.pointer), depth: 1, gridChild: false) } catch let issue as Issue { issues.append(issue) } catch {}
             nodeCount = outside
         }
-        // A `page-id` argument may also name a level of a sheet; the push it fills carries the context check where the component is used.
-        for argument in components.argumentReferences where catalogs[argument.catalog]?[argument.id] == nil
-            && !(argument.catalog == "page" && catalogs["level"]?[argument.id] != nil) { add(.invalidReference, argument.pointer) }
+        // A `page-id` argument may name a sheet's level or another modal; the push it fills carries the context check where it is used.
+        for argument in components.argumentReferences where catalogs[argument.catalog]?[argument.id] == nil {
+            if argument.catalog == "page" && catalogs["level"]?[argument.id] != nil { continue }
+            if argument.catalog == "page" && catalogs["modal"]?[argument.id] != nil {
+                requirements.insert(ServerUIIngestedCapabilities.sheetModalPush)
+                continue
+            }
+            add(.invalidReference, argument.pointer)
+        }
     }
 
     /// Throws the first `unsupported_capability` issue, in declaration order, among the declared capabilities, ignoring malformed ones.
@@ -518,6 +525,7 @@ struct ServerUICompositionCompiler {
     }
     private mutating func surface(_ c: Cursor) throws -> D.Surface {
         require("page")
+        surfaceID = try c.s("id")
         let titleSource = try c.optionalString("titleSourceId")
         let children = try components(c.field("components"), depth: 1, gridChild: false)
         if surfaceKind == .page {
@@ -1534,10 +1542,10 @@ struct ServerUICompositionCompiler {
         }
     }
 
-    /// Reads a `push`. A page it names must exist; a level it names must exist and be reached from a modal or a level, never from a page or a `dismiss-then-push`.
+    /// Reads a `push`. Pages exist; levels and modals may be reached only inside a sheet.
     private mutating func push(_ c: Cursor, leavesSheet: Bool = false) throws -> D.Push {
         let id = try c.s("pageId")
-        pushRefs.append((id, c.path("pageId"), leavesSheet ? .leavingSheet : surfaceKind))
+        pushRefs.append((id, c.path("pageId"), leavesSheet ? .leavingSheet : surfaceKind, surfaceID))
         return try .init(pageId: id, arguments: .init(), origin: c.e("origin"), duplicate: c.e("duplicate"))
     }
     private func confirmation(_ c: Cursor) throws -> D.Confirmation {
@@ -2750,9 +2758,21 @@ struct ServerUICompositionCompiler {
             } else { add(.invalidReference, pointer + "/stateId") }
         }
         for (id, pointer) in pageRefs where catalogs["page"]?[id] == nil { add(.invalidReference, pointer) }
-        for (id, pointer, kind) in pushRefs where catalogs["page"]?[id] == nil {
+        for (id, pointer, kind, origin) in pushRefs where catalogs["page"]?[id] == nil {
             if catalogs["level"]?[id] != nil {
                 if kind == .page || kind == .leavingSheet { add(.invalidCombination, pointer) }
+            } else if catalogs["modal"]?[id] != nil {
+                requirements.insert(ServerUIIngestedCapabilities.sheetModalPush)
+                if kind == .page || kind == .leavingSheet { add(.invalidCombination, pointer) }
+                if let target = document.modals.first(where: { $0.id == id }), target.surface.layout.ground != .host, let origin {
+                    let hosts = kind == .modal || kind == .level ? document.modals.filter {
+                        modalReaches($0.id, target: origin)
+                    }.map(\.id) : []
+                    if hosts.contains(where: { id in
+                        guard let host = document.modals.first(where: { $0.id == id }) else { return false }
+                        return host.presentation.appearance != .dark || host.presentation.adaptive || host.presentation.fullScreen
+                    }) { add(.invalidCombination, pointer) }
+                }
             } else { add(.invalidReference, pointer) }
         }
         for (id, pointer) in modalRefs where catalogs["modal"]?[id] == nil { add(.invalidReference, pointer) }
@@ -3090,6 +3110,7 @@ struct ServerUICompositionCompiler {
     private mutating func validateChromeContexts(_ document: D) {
         let pageMap = Dictionary(document.pages.map { ($0.id, $0.surface) }, uniquingKeysWith: { first, _ in first })
         let pageIndices = Dictionary(document.pages.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        let modalIndices = Dictionary(document.modals.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
         func effective(_ toolbar: D.Toolbar, inherited: [D.ChromeGroup]) -> [D.ChromeGroup] {
             if case .replace(let groups) = toolbar { return groups }
             return inherited
@@ -3142,7 +3163,7 @@ struct ServerUICompositionCompiler {
             let groups = effective(modal.surface.toolbar, inherited: [])
             if count(groups, root: true, shell: false) + 1 > 12 { add(.limitExceeded, "/document/modals/\(index)/toolbar") }
             var pending = actions(modal.surface.components) + chromeActions(groups, root: true)
-            var seen: Set<String> = []
+            var seen: Set<String> = [modal.id]
             while let intent = pending.popLast() {
                 if case .dismissThenPush(let push) = intent {
                     modalExits[modal.id, default: []].insert(push.pageId)
@@ -3153,6 +3174,8 @@ struct ServerUICompositionCompiler {
                     reached = (surface, "/document/pages/\(pageIndex)/toolbar")
                 } else if let level = levelIndices[push.pageId] {
                     reached = (document.levels[level].surface, "/document/levels/\(level)/toolbar")
+                } else if let modal = modalIndices[push.pageId] {
+                    reached = (document.modals[modal].surface, "/document/modals/\(modal)/toolbar")
                 } else { continue }
                 let surface = reached.surface
                 let pageGroups = effective(surface.toolbar, inherited: groups)
@@ -3182,6 +3205,29 @@ struct ServerUICompositionCompiler {
                 }
             }
         }
+    }
+
+    /// The raw expanded surfaces include pushes in every action-bearing field, just as Studio's reachability walk does.
+    private func modalReaches(_ modalID: String, target: String) -> Bool {
+        let document = components.expanded["document"]
+        let surfaces = (document?["modals"]?.array ?? []) + (document?["levels"]?.array ?? [])
+        let byID = Dictionary(surfaces.compactMap { value -> (String, JSONValue)? in
+            guard let id = value["id"]?.string else { return nil }
+            return (id, value)
+        }, uniquingKeysWith: { first, _ in first })
+        func targets(_ value: JSONValue) -> [String] {
+            if case .array(let values) = value { return values.flatMap(targets) }
+            guard case .object(let fields) = value else { return [] }
+            let own = fields["type"] == .string("push") ? fields["pageId"]?.string.map { [$0] } ?? [] : []
+            return own + fields.values.flatMap(targets)
+        }
+        var pending = [modalID], seen = Set<String>()
+        while let id = pending.popLast() {
+            guard seen.insert(id).inserted else { continue }
+            if id == target { return true }
+            if let surface = byID[id] { pending += targets(surface) }
+        }
+        return false
     }
 
     // MARK: - Diagnostics and publication metadata

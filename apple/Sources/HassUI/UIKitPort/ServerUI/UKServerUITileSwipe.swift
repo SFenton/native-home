@@ -98,7 +98,7 @@ final class UKServerUITileSwipeBinding {
         enabled = allowed && swipeAllowed && !unknown && value != nil
         let config = controller.config
         model.progress = config.showsBand ? value.map { config.swipe.fraction(of: $0) } : nil
-        model.showsSwipeTrack = swipe.rest == .track && swipe.showsBand && enabled
+        model.showsSwipeGrabber = swipe.rest == .grabber && swipe.showsBand && enabled
         view?.onAdjust = enabled ? { [weak controller] up in controller?.step(up: up) } : nil
         guard enabled, let value else { return }
         let words = controller.text(value)

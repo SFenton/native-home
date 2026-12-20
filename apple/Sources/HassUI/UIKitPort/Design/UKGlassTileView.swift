@@ -24,8 +24,7 @@ struct UKGlassTileModel {
     /// In a grid with equal row heights the tile keeps its own height at the top of its cell (`sh.tile-ink@1`, `cellFit: natural`).
     var keepsNaturalHeight = false
     var keepsLeadingGlyph = false
-    var isCompact = false
-    var showsSwipeTrack = false
+    var showsSwipeGrabber = false
     var isActive: Bool
     var isUnavailable = false
     /// A navigation body's eligibility can differ from the availability of the state it shows.
@@ -142,7 +141,7 @@ struct UKGlassTileModel {
             isUnavailable: isUnavailable, isError: isError, isWarning: isWarning,
             showsArc: look?.showsArc == true && !usesItems, showsChevron: behavior == .navigate, level: progress,
             levelTint: progressTint, wash: wash, trailingInset: trailingInset, bottomInset: bottomInset, hidesGlyph: hidesGlyph, isFlat: isInert,
-            textFit: textFit, probeIdentifier: identifier, isCompact: isCompact, showsSwipeTrack: showsSwipeTrack)
+            textFit: textFit, probeIdentifier: identifier, showsSwipeGrabber: showsSwipeGrabber)
     }
 
     /// What VoiceOver reads for the value (`GlassTile.accessibilityValue`).
@@ -420,11 +419,14 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         let glyphColumn = layout == .row && !carries ? GlassTileFace.rowGlyphWidth + HassTokens.Spacing.m : 0
         let strip = slot == .trailing ? TileActionButtonStyle.stripWidth(count: shownActions.count, diameter: diameter) + HassTokens.Spacing.s : 0
         let chevron = model.behavior == .navigate ? GlassTileFace.chevronReserve : 0
-        if textFloorOnly { return TileMinimumWidth.width(text: TileMinimumWidth.textFloor, glyphColumn: glyphColumn, chevron: chevron, strip: strip) }
+        let hasTrailingDisc = slot == .trailing && !shownActions.isEmpty
+        let showsChevron = model.behavior == .navigate
+        let grabberReserve: CGFloat = !model.showsSwipeGrabber || (!hasTrailingDisc && !showsChevron) ? 0 : (hasTrailingDisc ? 6 : 14)
+        if textFloorOnly { return TileMinimumWidth.width(text: TileMinimumWidth.textFloor, glyphColumn: glyphColumn, chevron: chevron, strip: strip) + grabberReserve }
         let titleWidth = UKTileTextMeasure.width(model.title, state: false, traits: traitCollection)
         let states = model.stateCandidates.isEmpty ? [model.subtitle].compactMap { $0 } : model.stateCandidates
         let stateWidth = states.map { UKTileTextMeasure.width($0, state: true, traits: traitCollection) }.max() ?? 0
-        return TileMinimumWidth.width(text: max(titleWidth, stateWidth), glyphColumn: glyphColumn, chevron: chevron, strip: strip)
+        return TileMinimumWidth.width(text: max(titleWidth, stateWidth), glyphColumn: glyphColumn, chevron: chevron, strip: strip) + grabberReserve
     }
 
     /// How the tile is drawn for the room it was given, in the order `ViewThatFits` tries them.
@@ -512,10 +514,14 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     private(set) var bandTrace: [Double?] = []
 
     /// Keeps the swipe's frame after the finger lifted, until the next ``configure(_:environment:animated:action:perform:)``.
-    func holdSwipeFrameUntilConfigure() { swipeFrameEndsAtConfigure = true }
+    func holdSwipeFrameUntilConfigure() {
+        swipeFrameEndsAtConfigure = true
+        if swipeFrame != nil { face.apply(swipedContent(placement(width: layoutWidth)), environment: environment, animated: true) }
+    }
 
     private func swipedContent(_ placement: Placement) -> UKTileFaceContent {
         var content = faceContent(placement)
+        content.isSwiping = swipeFrame != nil && !swipeFrameEndsAtConfigure
         guard let swipeFrame else { return content }
         content.level = swipeFrame.level
         if let subtitle = swipeFrame.subtitle { content.subtitle = subtitle }

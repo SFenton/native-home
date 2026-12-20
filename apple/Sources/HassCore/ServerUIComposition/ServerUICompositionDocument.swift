@@ -847,12 +847,12 @@ extension ServerUICompositionDocument {
     /// Every surface the document draws: pages, modals and levels.
     public var surfaces: [Surface] { pages.map(\.surface) + modals.map(\.surface) + levels.map(\.surface) }
 
-    /// Whether a `push` to `pageId` activated from inside a sheet leaves the sheet: the document declares levels and `pageId` is not one of them.
+    /// Whether a `push` to `pageId` activated from inside a sheet leaves the sheet: the document declares levels and `pageId` is neither a level nor a modal.
     ///
-    /// A level stays in the sheet; any other destination is a page, which closes every level of the sheet and lands on the section stack, where the
+    /// A level or modal stays in the sheet; any other destination is a page, which closes every level of the sheet and lands on the section stack, where the
     /// app's global chrome (Quick Links, Profile) draws.
     /// - Parameter pageId: The destination of the `push`.
     public func pushLeavesSheet(to pageId: String) -> Bool {
-        declaresSheetLevels && !levels.contains { $0.id == pageId }
+        declaresSheetLevels && !levels.contains { $0.id == pageId } && !modals.contains { $0.id == pageId }
     }
 }

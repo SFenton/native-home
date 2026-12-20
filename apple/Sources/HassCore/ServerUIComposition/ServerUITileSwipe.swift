@@ -15,7 +15,7 @@ public struct ServerUITileSwipe: Equatable, Sendable {
 
     /// The tiles that take a swipe.
     public enum Tile: Sendable { case state }
-    public enum Rest: String, Sendable { case band, track }
+    public enum Rest: String, Sendable { case none, grabber }
 
     /// The haptic spacing: a tick at each detent line, or none.
     public enum Haptic: String, Sendable, CaseIterable { case detent, none }
@@ -49,7 +49,7 @@ public struct ServerUITileSwipe: Equatable, Sendable {
     public var haptic: Haptic = .detent
     /// Whether the tile draws its band, at rest and in a drag. The bubble is always drawn.
     public var showsBand = true
-    public var rest: Rest = .band
+    public var rest: Rest = .none
     public var zeroWord: String?
     public var zeroAction: ServerUICallService?
     public var enabledWhen: ServerUIEnabledRule?

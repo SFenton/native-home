@@ -120,7 +120,7 @@ import Testing
     }
 
     @Test func roomFaceCorpusClosesTheShapeAroundTheSharedProjection() throws {
-        let payload = try json("ContractCorpus/reject/pending-room-tile-face.json")
+        let payload = try json("ContractCorpus/accept/room-tile-face.json")
         let path = "/document/pages/0/components/0"
         let publication = try decode(payload)
         guard case .roomCard(let tile) = publication.document.pages[0].surface.components[0] else { throw FixtureError() }

@@ -43,8 +43,8 @@ struct UKTileFaceContent: Equatable {
     var hidesGlyph = false
     /// The read-only face: flat, with no sheen, no rim and no tinted stroke.
     var isFlat = false
-    var isCompact = false
-    var showsSwipeTrack = false
+    var showsSwipeGrabber = false
+    var isSwiping = false
     /// How the text sits in the room the grid gave the tile (`TileTextFit`).
     var textFit: TileTextFit = .natural
     /// Names the ticker probes for UI tests (the tile's identifier).
@@ -53,7 +53,7 @@ struct UKTileFaceContent: Equatable {
     init(title: String, subtitle: String? = nil, symbol: String, tint: UIColor? = nil, family: ColorFamily? = nil, fillRGB: UInt32? = nil,
          fillDarkRGB: UInt32? = nil, glyphTint: AppearanceFill? = nil, softFillInk: Bool = false, isActive: Bool, isUnavailable: Bool = false, isError: Bool = false, isWarning: Bool = false, showsArc: Bool = false,
          showsChevron: Bool = false, level: Double? = nil, levelTint: UIColor? = nil, wash: UIColor? = nil, trailingInset: CGFloat = 0, bottomInset: CGFloat = 0, hidesGlyph: Bool = false,
-         isFlat: Bool = false, textFit: TileTextFit = .natural, probeIdentifier: String? = nil, isCompact: Bool = false, showsSwipeTrack: Bool = false) {
+         isFlat: Bool = false, textFit: TileTextFit = .natural, probeIdentifier: String? = nil, showsSwipeGrabber: Bool = false, isSwiping: Bool = false) {
         self.title = title
         self.subtitle = subtitle
         self.symbol = symbol
@@ -77,8 +77,8 @@ struct UKTileFaceContent: Equatable {
         self.bottomInset = bottomInset
         self.hidesGlyph = hidesGlyph
         self.isFlat = isFlat
-        self.isCompact = isCompact
-        self.showsSwipeTrack = showsSwipeTrack
+        self.showsSwipeGrabber = showsSwipeGrabber
+        self.isSwiping = isSwiping
         self.textFit = textFit
         self.probeIdentifier = probeIdentifier
     }
@@ -99,11 +99,12 @@ struct UKTileFaceContent: Equatable {
         var tint: UIColor
         var levelTint: UIColor?
         var hasLevel: Bool
+        var isSwiping: Bool
     }
 
     var colorKey: ColorKey {
         ColorKey(isActive: isActive, isError: isError, isWarning: isWarning, isUnavailable: isUnavailable, family: family, fillRGB: fillRGB, fillDarkRGB: fillDarkRGB, glyphTint: glyphTint,
-                 softFillInk: softFillInk, wash: wash, tint: tint, levelTint: levelTint, hasLevel: (level ?? 0) > 0)
+                 softFillInk: softFillInk, wash: wash, tint: tint, levelTint: levelTint, hasLevel: (level ?? 0) > 0, isSwiping: isSwiping)
     }
 }
 
@@ -128,9 +129,8 @@ final class UKGlassTileFaceView: UIView {
     private let groundGradient = CAGradientLayer()
     private let ornamentClip = CALayer()
     private let bandLayer = CAGradientLayer()
-    private let swipeTrackLayer = CALayer()
-    private let swipeTrackFillLayer = CALayer()
     private let shadeLayer = CALayer()
+    private let swipeGrabberLayer = CALayer()
     private let finishLayer = CALayer()
     private let glyphView = UIImageView()
     /// The compact arc that stands in for the glyph of a tile with no disc, scaled with the glyph.
@@ -166,11 +166,10 @@ final class UKGlassTileFaceView: UIView {
         bandLayer.endPoint = CGPoint(x: 0.5, y: 1)
         ornamentClip.addSublayer(bandLayer)
         ornamentClip.addSublayer(shadeLayer)
-        ornamentClip.addSublayer(swipeTrackLayer)
-        ornamentClip.addSublayer(swipeTrackFillLayer)
-        for layer in [swipeTrackLayer, swipeTrackFillLayer] {
-            layer.isHidden = true
-        }
+        ornamentClip.addSublayer(swipeGrabberLayer)
+        swipeGrabberLayer.isHidden = true
+        swipeGrabberLayer.cornerRadius = 2
+        swipeGrabberLayer.cornerCurve = .continuous
         bandLayer.isHidden = true
         shadeLayer.isHidden = true
         finishLayer.contentsGravity = .resize
@@ -283,7 +282,10 @@ final class UKGlassTileFaceView: UIView {
     var drawnStateLineColor: UIColor { subtitleLabel.textColor }
     /// The band's frame in the face's coordinates (its right edge is the level), for tests of where the swipe's bubble sits.
     var drawnBandFrame: CGRect { bandLayer.frame }
-    private var layoutKind: TileLayout { content.isCompact ? .row : environment.layout.resolved(accessibilitySize: traits.ukIsAccessibilitySize) }
+    /// The swipe affordance's frame and ink alpha; hidden when unavailable or not authored.
+    var drawnSwipeGrabberFrame: CGRect? { swipeGrabberLayer.isHidden ? nil : swipeGrabberLayer.frame }
+    var drawnSwipeGrabberAlpha: CGFloat { swipeGrabberLayer.backgroundColor?.alpha ?? 0 }
+    private var layoutKind: TileLayout { environment.layout.resolved(accessibilitySize: traits.ukIsAccessibilitySize) }
 
     /// The caller's tint as a glyph on the face: unchanged on dark, darkened to 3:1 on a light cell.
     private func tintGlyph(_ tint: UIColor) -> UIColor {
@@ -348,18 +350,20 @@ final class UKGlassTileFaceView: UIView {
             // Ground, rim, ink and glyph cross-fade together (0.6 s, 0.2 s with Reduce Motion).
             UKMotion.stateFade("GlassTile", view: self, animated: true, work)
         } else if levelOnly && window != nil {
-            // Only the band's width moved: it glides on the quick ease-out and nothing else changes.
-            let before = (bandLayer.frame, shadeLayer.frame)
+            // The band, shade and affordance glide together; nothing else changes.
+            let before = (bandLayer.frame, shadeLayer.frame, swipeGrabberLayer.frame)
             work()
-            let after = (bandLayer.frame, shadeLayer.frame)
+            let after = (bandLayer.frame, shadeLayer.frame, swipeGrabberLayer.frame)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             bandLayer.frame = before.0
             shadeLayer.frame = before.1
+            swipeGrabberLayer.frame = before.2
             CATransaction.commit()
             UKMotion.quick {
                 bandLayer.frame = after.0
                 shadeLayer.frame = after.1
+                swipeGrabberLayer.frame = after.2
             }
         } else {
             work()
@@ -481,7 +485,7 @@ final class UKGlassTileFaceView: UIView {
             shadeLayer.isHidden = true
         }
         layoutBand()
-        layoutSwipeTrack()
+        layoutSwipeGrabber()
         updateFinishImage(force: true)
     }
 
@@ -492,35 +496,55 @@ final class UKGlassTileFaceView: UIView {
         ornamentClip.frame = CGRect(origin: .zero, size: size)
         let partial = (paint?.band.map { $0.fraction < 1 } ?? false) || paint?.shade != nil
         ornamentClip.masksToBounds = partial
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         if let band = paint?.band, !bandLayer.isHidden {
-            bandLayer.frame = CGRect(x: 0, y: 0, width: size.width * band.fraction, height: size.height)
+            let width = size.width * band.fraction
+            bandLayer.frame = CGRect(x: rtl ? size.width - width : 0, y: 0, width: width, height: size.height)
             bandLayer.cornerRadius = partial ? 0 : HassTokens.Radius.tile
             bandLayer.cornerCurve = .continuous
         }
 
         if let shade = paint?.shade, !shadeLayer.isHidden {
             let width = size.width * shade.fraction
-            shadeLayer.frame = CGRect(x: size.width - width, y: 0, width: width, height: size.height)
+            shadeLayer.frame = CGRect(x: rtl ? 0 : size.width - width, y: 0, width: width, height: size.height)
         }
     }
 
-    private func layoutSwipeTrack() {
-        let shown = content.showsSwipeTrack && !content.isUnavailable
-        swipeTrackLayer.isHidden = !shown
-        swipeTrackFillLayer.isHidden = !shown
+    private func layoutSwipeGrabber() {
+        let shown = content.showsSwipeGrabber && !content.isUnavailable
+        swipeGrabberLayer.isHidden = !shown
         guard shown else { return }
-        let width = max(0, bounds.width - 2 * HassTokens.Spacing.m)
-        let bottomInset: CGFloat = bounds.height <= 64 ? 4 : 6
-        let y = bounds.height - bottomInset - 3
-        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let pad = HassTokens.Spacing.m
+        let chevronReserve = content.showsChevron ? GlassTileFace.chevronReserve : 0
+        let edgeInset: CGFloat = 6, bandInset: CGFloat = 4, grabberWidth: CGFloat = 4
+        let usableHeight = max(0, bounds.height - content.bottomInset)
+        let grabberHeight = min(24, max(14, usableHeight - 2 * pad))
+        let minX = edgeInset
+        let maxX: CGFloat
+        if content.trailingInset > 0 || content.showsChevron {
+            let trailingControlStart = bounds.width - pad - chevronReserve - max(0, content.trailingInset - HassTokens.Spacing.s)
+            maxX = trailingControlStart - edgeInset - grabberWidth
+        } else {
+            maxX = bounds.width - edgeInset - grabberWidth
+        }
+        guard maxX >= minX, usableHeight >= 14 else { swipeGrabberLayer.isHidden = true; return }
         let level = min(1, max(0, content.level ?? 0))
+        let rawX = bounds.width * level - grabberWidth - bandInset
+        let logicalX = min(maxX, max(minX, rawX))
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let scale = window?.screen.scale ?? traits.displayScale
+        let alignedScale = scale > 0 ? scale : 1
+        let grabberX = (rtl ? bounds.width - logicalX - grabberWidth : logicalX) * alignedScale
+        let grabberY = (usableHeight - grabberHeight) / 2 * alignedScale
+        swipeGrabberLayer.frame = CGRect(x: grabberX.rounded() / alignedScale, y: grabberY.rounded() / alignedScale,
+                                          width: grabberWidth, height: grabberHeight)
         let ink = TileFaceInk.primaryToken(style: style, appearance: appearance)
-        let contrast = traitCollection.accessibilityContrast == .high
-        swipeTrackLayer.backgroundColor = UIColor(ink).withAlphaComponent(contrast ? 0.3 : (appearance == .dark ? 0.18 : 0.12)).cgColor
-        swipeTrackFillLayer.backgroundColor = UIColor(ink).withAlphaComponent(contrast ? 0.8 : 0.6).cgColor
-        for layer in [swipeTrackLayer, swipeTrackFillLayer] { layer.cornerRadius = 1.5 }
-        swipeTrackLayer.frame = CGRect(x: HassTokens.Spacing.m, y: y, width: width, height: 3)
-        swipeTrackFillLayer.frame = CGRect(x: rtl ? HassTokens.Spacing.m + width * (1 - level) : HassTokens.Spacing.m, y: y, width: width * level, height: 3)
+        let alpha: CGFloat
+        if traits.accessibilityContrast == .high { alpha = content.isSwiping ? 1 : 0.95 }
+        else if UIAccessibility.isReduceTransparencyEnabled { alpha = content.isSwiping ? 0.90 : 0.80 }
+        else if appearance == .light, style == .off { alpha = content.isSwiping ? 0.75 : 0.45 }
+        else { alpha = content.isSwiping ? 0.80 : 0.50 }
+        swipeGrabberLayer.backgroundColor = UIColor(ink).resolvedColor(with: traits).withAlphaComponent(alpha).cgColor
     }
 
     private func updateFinishImage(force: Bool = false) {
@@ -563,11 +587,13 @@ final class UKGlassTileFaceView: UIView {
     /// All the frames for a face `width` wide; its height is the natural one, or `height` (a cell stretching it) when larger.
     private func frames(width: CGFloat, height: CGFloat?) -> Frames {
         let pad = HassTokens.Spacing.m
-        let verticalPad = content.isCompact ? HassTokens.Spacing.s : pad
+        let verticalPad = pad
         let layout = layoutKind
         let content = content
         let chevronReserve = content.showsChevron ? GlassTileFace.chevronReserve : 0
-        let contentWidth = max(0, width - 2 * pad - chevronReserve - content.trailingInset)
+        let hasTrailingDisc = content.trailingInset > 0
+        let grabberReserve: CGFloat = !content.showsSwipeGrabber || (!hasTrailingDisc && !content.showsChevron) ? 0 : (hasTrailingDisc ? 6 : 14)
+        let contentWidth = max(0, width - 2 * pad - chevronReserve - content.trailingInset - grabberReserve)
         let hidesGlyph = content.hidesGlyph
         let glyphSize = glyphView.image?.size ?? .zero
         let glyphHeight = hidesGlyph ? 0 : glyphSize.height
@@ -592,7 +618,7 @@ final class UKGlassTileFaceView: UIView {
         case .centeredStack: natural = hidesGlyph ? textHeight : glyphHeight + HassTokens.Spacing.xs + textHeight
         case .stackedTop: natural = hidesGlyph ? textHeight : glyphHeight + HassTokens.Spacing.s + textHeight
         }
-        let minContent = content.isCompact ? UKFont.scaled(44, relativeTo: .title3, traits: traits) : TileMetrics.minContentHeight(
+        let minContent = TileMetrics.minContentHeight(
             layout: layout, titleLines: environment.titleLines,
             glyphHeight: UKFont.scaled(TileMetrics.glyphHeight, relativeTo: .title3, traits: traits),
             titleLineHeight: UKFont.scaled(TileMetrics.titleLineHeight, relativeTo: .subheadline, traits: traits))
@@ -663,7 +689,7 @@ final class UKGlassTileFaceView: UIView {
         CATransaction.setDisableActions(true)
         for layer in [groundLayer, groundGradient, finishLayer] { layer.frame = bounds }
         layoutBand()
-        layoutSwipeTrack()
+        layoutSwipeGrabber()
         updateFinishImage()
         CATransaction.commit()
     }

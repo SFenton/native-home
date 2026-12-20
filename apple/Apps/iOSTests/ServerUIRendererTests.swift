@@ -17,6 +17,22 @@ enum ServerUIRendererFixture {
         try ServerUICompositionPublication.decode(JSONEncoder().encode(json ?? self.json()))
     }
 
+    static func corpus(_ path: String) -> URL {
+        let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let directory = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus")
+        let url = directory.appendingPathComponent(path)
+        if FileManager.default.fileExists(atPath: url.path) { return url }
+        let name = url.lastPathComponent
+        let stem = name.hasPrefix("pending-") ? String(name.dropFirst("pending-".count)) : name
+        for folder in ["accept", "reject"] {
+            for candidate in [stem, "pending-\(stem)"] {
+                let found = directory.appendingPathComponent("\(folder)/\(candidate)")
+                if FileManager.default.fileExists(atPath: found.path) { return found }
+            }
+        }
+        return url
+    }
+
     static func changing(_ value: JSONValue, path: String, to replacement: JSONValue) throws -> JSONValue {
         let segments = path.split(separator: "/").map(String.init)
         func replace(_ value: JSONValue, _ depth: Int) throws -> JSONValue {
@@ -718,6 +734,40 @@ final class ServerUIRendererNavigationTests: XCTestCase {
         XCTAssertTrue(host.navigation.snapshot.presentations.isEmpty)
         XCTAssertEqual(host.navigation.snapshot.stacks[selection], ["page-orbit", "page-echo"])
         XCTAssertTrue(host.tabController.view.isUserInteractionEnabled)
+    }
+
+    func testPushedModalSurfaceKeepsHostCloseAndRendersItsOwnTitleAndWidth() throws {
+        var json = try ServerUIRendererFixture.json()
+        let target = try XCTUnwrap(json["document"]?["modals"]?.array?.first)
+        var copy = try ServerUIRendererFixture.changing(target, path: "/id", to: .string("modal-target"))
+        copy = try ServerUIRendererFixture.changing(copy, path: "/title", to: .string("Pushed target"))
+        copy = try ServerUIRendererFixture.changing(copy, path: "/layout/maxWidth", to: .object(["type": .string("points"), "value": .number(720)]))
+        copy = try ServerUIRendererFixture.changing(copy, path: "/components", to: .array([]))
+        json = try ServerUIRendererFixture.changing(json, path: "/document/modals", to: .array([target, copy]))
+        json = try ServerUIRendererFixture.changing(json, path: "/document/modals/0/presentation/close/visibility", to: .string("all-depths"))
+        json = try ServerUIRendererFixture.changing(json, path: "/document/modals/0/components/1/action/pageId", to: .string("modal-target"))
+        json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
+                                                    to: .array((ServerUICompositionPublication.firstSliceCapabilities + ["sh.sheet-modal-push@1"]).sorted().map(JSONValue.string)))
+        let (host, window, _) = try ServerUIRendererFixture.host(publication: ServerUIRendererFixture.publication(json))
+        defer { window.isHidden = true }
+        let root = try ServerUIRendererFixture.root(host)
+        guard case .button(let button) = host.publication.document.navigation.chrome.groups[1].items[0] else { return XCTFail("Fixture modal button") }
+        try host.perform(button.action, from: root)
+        HostedPage.until { host.modal?.presentingViewController != nil && host.modal?.transitionCoordinator == nil }
+        let modal = try XCTUnwrap(host.modal)
+        let page = try XCTUnwrap(modal.topViewController as? UKServerUIPage)
+        guard case .navigationTile(let local) = page.definition.components[1] else { return XCTFail("Fixture sheet tile") }
+        try host.perform(local.action, from: page)
+        HostedPage.until { modal.transitionCoordinator == nil }
+        let pushed = try XCTUnwrap(modal.topViewController as? UKServerUIPage)
+        XCTAssertEqual(pushed.surfaceID, "modal-target")
+        XCTAssertEqual(pushed.title, "Pushed target")
+        XCTAssertEqual(pushed.definition.layout.maxWidth, .points(720))
+        XCTAssertEqual(host.navigation.snapshot.presentations.last?.pages, ["modal-target"])
+        XCTAssertNotNil(ServerUIRendererFixture.barItems(pushed).first { $0.accessibilityIdentifier == "server-ui.sheet.close" })
+        XCTAssertTrue(pushed.accessibilityPerformEscape())
+        HostedPage.until { modal.transitionCoordinator == nil }
+        XCTAssertTrue(modal.topViewController === page)
     }
 
     func testConfiguredFittingUsesCanonicalScrollerAndCloseAtEveryDepth() throws {

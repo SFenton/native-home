@@ -85,7 +85,6 @@ enum UKServerUIStateTileViews {
         model.fillRGB = resolution.fill
         model.fillDarkRGB = resolution.fillDark
         model.keepsLeadingGlyph = tile.glyphPlacement == .leading
-        model.isCompact = tile.density == .compact
         if let swipe = tile.swipe {
             model.stateCandidates.append(swipe.format(swipe.range.max))
             if let zero = swipe.zeroWord { model.stateCandidates.append(zero) }

@@ -12,7 +12,7 @@ extension ServerUICompositionShape {
         "value": .optional(operand), "action": .optional(callService),
         "commit": fixed("release"), "detent": .optional(finite), "haptic": .optional(.choice(ServerUITileSwipe.Haptic.allCases.map(\.rawValue))),
         "band": .optional(.bool), "format": .optional(.text(80, blank: false)), "label": .optional(.text(40, blank: false)),
-        "rest": .optional(.choice(["band", "track"])), "zeroWord": .optional(.text(40, blank: false)),
+        "rest": .optional(.choice(["none", "grabber"])), "zeroWord": .optional(.text(40, blank: false)),
         "zeroAction": .optional(callService), "enabledWhen": .optional(enabledWhen)
     ])
 

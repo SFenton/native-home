@@ -16,8 +16,8 @@ struct ServerUIFormFlowCompilerTests {
             || name.hasPrefix("pending-photo-capture-") || name.hasPrefix("form-flow-")
             || name.hasPrefix("barcode-scanner-") || name.hasPrefix("photo-capture-")
     }
-    private nonisolated static let accepts = files.filter { $0.pending == true && $0.studioIssue == nil }
-    private nonisolated static let rejects = files.filter { !($0.pending == true && $0.studioIssue == nil) }
+    private nonisolated static let accepts = files.filter { $0.outcome == "accept" || ($0.pending == true && $0.studioIssue == nil) }
+    private nonisolated static let rejects = files.filter { $0.outcome != "accept" && !($0.pending == true && $0.studioIssue == nil) }
 
     @Test(arguments: accepts)
     func pendingFlowDocumentCompiles(_ item: ServerUIContractCorpusTests.Case) throws {
@@ -657,14 +657,14 @@ struct ServerUIFormFlowCompilerTests {
     }
 
     private func decode(_ fixture: JSONValue, from file: String) throws -> ServerUICompositionPublication {
-        let item = try #require(ServerUIContractCorpusTests.cases.first { $0.file == file })
+        let item = try #require(ServerUIContractCorpusTests.cases.first { $0.file == ServerUIContractCorpusTests.corpusFile(file) })
         return try HouseConfigSource.$scoped.withValue(ServerUIContractCorpusTests.house(for: item)) {
             try ServerUICompositionCompiler.decode(JSONEncoder().encode(fixture), accepting: Self.accepting)
         }
     }
 
     private func corpusBytes(_ file: String) throws -> Data {
-        try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(file))
+        try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(ServerUIContractCorpusTests.corpusFile(file)))
     }
 }
 

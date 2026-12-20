@@ -143,12 +143,8 @@ extension ServerUICompositionCompiler {
     mutating func tileParts(_ c: Cursor, props: Cursor, into tile: inout D.StateTile) throws {
         var parts = ServerUITileParts()
         if props.value["glyphPlacement"] != nil {
-            require("tile-layout-options")
+            requirements.insert(ServerUIIngestedCapabilities.tileLayoutOptions)
             tile.glyphPlacement = try props.e("glyphPlacement")
-        }
-        if props.value["density"] != nil {
-            require("tile-layout-options")
-            tile.density = try props.e("density")
         }
         if props.value["subtitle"] != nil { parts.subtitle = try stringValue(props.field("subtitle")) }
         if props.value["progress"] != nil {

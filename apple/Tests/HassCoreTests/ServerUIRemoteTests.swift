@@ -93,7 +93,7 @@ private extension JSONValue {
 
     @Test func appLaunchActionTileLowersToTheSameRemoteAtomAndRejectsAnExtraCommand() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("ContractCorpus/reject/pending-app-launch-tile.json")
+            .appendingPathComponent("ContractCorpus/accept/app-launch-tile.json")
         let bytes = try Data(contentsOf: url)
         let generic = try ServerUICompositionPublication.decode(bytes)
         let path = ["document", "pages", "0", "components", "0"]

@@ -14,7 +14,9 @@ Code: `UKTileSwipeController`, `HassDesign/TileSwipe`, `TileInkDefault`.
 - Bubble at accessibility sizes: 44 pt tall, 84 pt wide at least. At most the tile's width, 8 pt clear above, 4 pt inside the scroller's top.
 - A tick at each detent line crossed, ends included, one per sample, never on the first.
 - Absent means off: no pan, no adjustable trait, no hint. Existing light tiles keep the 0 to 100 by 10 brightness swipe.
-- A generic `state-tile` can author `rest: track`, `zeroWord`, `zeroAction` and `enabledWhen` (`sh.tile-swipe-options@1`). The track is only drawn while enabled; the minimum may say `zeroWord` and send `zeroAction` instead of the ordinary action.
+- A generic `state-tile` can author `rest: none | grabber`, `zeroWord`, `zeroAction` and `enabledWhen` (`sh.tile-swipe-options@2`). `none` is the default; `grabber` needs `band` and is only drawn while enabled and available. The minimum may say `zeroWord` and send `zeroAction` instead of the ordinary action.
+- The grabber is a 4 pt vertical capsule (up to 24 pt tall), inside the band edge, above the band and shade but below glyph and text. At off it sits 6 pt from the leading edge; at full it clears a trailing disc or chevron by 6 pt. It mirrors in RTL. Text clears a disc by 6 pt and a chevron alone by 14 pt. It fades to a stronger alpha while dragging and follows external level changes with the band; releasing immediately restores rest alpha. High contrast and Reduce Transparency increase opacity.
+- State tiles use the same regular height and layout; `glyphPlacement` is the only tile-layout option (`sh.tile-layout-options@2`). Section and stack density are separate.
 - VoiceOver: adjustable, the value, increment and decrement by one detent, named actions "Increase" and "Decrease" plus the label.
 - Not the swipe: a vertical start, a disc, a horizontal scroller above, the edge pans, another tile dragging.
 - HIG: Sliders, Gestures, Accessibility. Volume departure: [entity-tile](entity-tile.md).

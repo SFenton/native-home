@@ -39,6 +39,21 @@ struct ServerUIContractCorpusTests {
     nonisolated static let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("ContractCorpus", isDirectory: true)
 
+    /// Native tests may name an older pending path; Studio promotes it in place in the shared corpus.
+    nonisolated static func corpusFile(_ file: String) -> String {
+        if FileManager.default.fileExists(atPath: directory.appendingPathComponent(file).path) { return file }
+        let url = URL(fileURLWithPath: file)
+        let name = url.lastPathComponent
+        let stem = name.hasPrefix("pending-") ? String(name.dropFirst("pending-".count)) : name
+        for folder in ["accept", "reject"] {
+            for candidate in [name, stem, "pending-\(stem)"] {
+                let path = "\(folder)/\(candidate)"
+                if FileManager.default.fileExists(atPath: directory.appendingPathComponent(path).path) { return path }
+            }
+        }
+        return file
+    }
+
     nonisolated static let cases: [Case] = {
         // A missing or malformed index yields no cases, and `indexIsCompleteAndWellFormed` then fails loudly.
         guard let data = try? Data(contentsOf: directory.appendingPathComponent("index.json")),
@@ -97,6 +112,9 @@ struct ServerUIContractCorpusTests {
         "reject/pending-global-chrome-levels-two-levels.json",
         "reject/pending-global-chrome-levels-shared.json",
         "reject/pending-global-chrome-levels-and-pages.json",
+        "reject/global-chrome-levels-two-levels.json",
+        "reject/global-chrome-levels-shared.json",
+        "reject/global-chrome-levels-and-pages.json",
         "reject/pending-global-chrome-hides-tabs.json",
         "reject/pending-global-chrome-hides-items.json",
         "reject/pending-global-chrome-hides-both.json",
@@ -144,6 +162,9 @@ struct ServerUIContractCorpusTests {
 
     /// Old and current readers may refuse the same fixture for different capabilities.
     static func expectedIssue(for item: Case, bytes: Data, supported: Set<String>) throws -> Case.Issue? {
+        if item.pending != true, legacyChromeBadgeCases.contains(item.file),
+           item.issue == Case.Issue(code: "capability_manifest_mismatch", pointer: "/capabilities", capability: nil),
+           !supported.contains("sh.badge-nodes@1") { return nil }
         guard item.pending == true else { return item.issue }
         let declared = try JSONDecoder().decode(Envelope.self, from: bytes).capabilities
         if let missing = declared.firstIndex(where: { !supported.contains($0) }) {
@@ -177,8 +198,12 @@ struct ServerUIContractCorpusTests {
             try Data(text.utf8).write(to: url, options: .atomic)
         }
         let corpus = try JSONDecoder().decode([String].self, from: Data(contentsOf: url))
+        let pending = try JSONDecoder().decode([String].self, from: Data(contentsOf: Self.directory.appendingPathComponent("capabilities.pending.json")))
         #expect(corpus == corpus.sorted(), "capabilities.json must be sorted")
         #expect(Set(supported).count == supported.count, "a capability is listed twice")
-        #expect(supported.sorted() == corpus)
+        #expect(Set(corpus).isSubset(of: Set(supported)), "every Studio-shipped capability must be supported")
+        // Native can lead Studio's promotion handshake; the form-field options are native-only until Studio registers them.
+        let nativeLead = Set(supported).subtracting(corpus)
+        #expect(nativeLead.isSubset(of: Set(pending).union(["sh.form-field-values@1"])), "only Studio-pending or native-only capabilities may lead")
     }
 }

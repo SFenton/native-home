@@ -39,7 +39,7 @@ final class ServerUIStyleHostedTests: XCTestCase {
     private func publication(_ file: String, folder: String = "accept", edit: ([JSONValue]) -> [JSONValue] = { $0 },
                              adding: [String] = [], removing: [String] = []) throws -> ServerUICompositionPublication {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let url = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/\(folder)/\(file).json")
+        let url = ServerUIRendererFixture.corpus("\(folder)/\(file).json")
         var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         let pages = try XCTUnwrap(json["document"]?["pages"]?.array)
         json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: .array(edit(XCTUnwrap(pages[2]["components"]?.array))))

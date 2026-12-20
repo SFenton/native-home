@@ -96,11 +96,29 @@ struct ServerUITileContractTests {
         #expect(swipe.format(5) == "Minimum")
         #expect(swipe.format(4) == "Minimum")
         #expect(swipe.format(10) == "10 units")
-        #expect(swipe.rest == .band)
-        swipe.rest = .track
-        #expect(swipe.rest == .track)
+        #expect(swipe.rest == .none)
+        swipe.rest = .grabber
+        #expect(swipe.rest == .grabber)
         #expect(swipe.zeroAction == nil)
         #expect(swipe.enabledWhen == nil)
+    }
+
+    @Test func tileOptionsUseVersionTwoAndTheGrabberNeedsABand() throws {
+        #expect(ServerUIIngestedCapabilities.tileSwipeOptions == "sh.tile-swipe-options@2")
+        #expect(ServerUIIngestedCapabilities.tileLayoutOptions == "sh.tile-layout-options@2")
+        #expect(ServerUIIngestedCapabilities.all.contains(ServerUIIngestedCapabilities.tileSwipeOptions))
+        #expect(ServerUIIngestedCapabilities.all.contains(ServerUIIngestedCapabilities.tileLayoutOptions))
+        let accepted = try publication("tile-swipe-options-accept")
+        #expect(accepted.capabilities.contains(ServerUIIngestedCapabilities.tileSwipeOptions))
+        #expect(accepted.capabilities.contains(ServerUIIngestedCapabilities.tileLayoutOptions) == false)
+        for (file, code, pointer) in [
+            ("tile-swipe-options-grabber-band-false", ServerUICompositionError.Code.invalidCombination, "/document/pages/2/components/0/props/swipe/rest"),
+            ("tile-swipe-options-rest-track", ServerUICompositionError.Code.unknownVariant, "/document/pages/2/components/0/props/swipe/rest"),
+            ("tile-layout-options-density", ServerUICompositionError.Code.unknownField, "/document/pages/2/components/0/props/density"),
+        ] {
+            let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("reject/\(file).json"))
+            #expect(throws: ServerUICompositionError(code, pointer)) { try ServerUICompositionPublication.decode(bytes) }
+        }
     }
 
     // MARK: Words

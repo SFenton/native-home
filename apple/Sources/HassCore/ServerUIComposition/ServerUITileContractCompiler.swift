@@ -34,8 +34,10 @@ extension ServerUICompositionCompiler {
             swipe.zeroAction = call
         }
         if c.value["enabledWhen"] != nil { swipe.enabledWhen = try enabled(c) }
-        if ["rest", "zeroWord", "zeroAction", "enabledWhen"].contains(where: { c.value[$0] != nil }) { require("tile-swipe-options") }
-        if swipe.rest == .track && !swipe.showsBand { add(.invalidCombination, c.path("rest")) }
+        if ["rest", "zeroWord", "zeroAction", "enabledWhen"].contains(where: { c.value[$0] != nil }) {
+            requirements.insert(ServerUIIngestedCapabilities.tileSwipeOptions)
+        }
+        if swipe.rest == .grabber && !swipe.showsBand { add(.invalidCombination, c.path("rest")) }
         let present = Set(["value", "action", "format", "label"].filter { c.value[$0] != nil })
         for problem in ServerUITileSwipe.problems(range: swipe.range, detent: swipe.authoredDetent, format: swipe.format, present: present, tile: tile) {
             add(problem.code, c.pointer + problem.at)

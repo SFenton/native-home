@@ -73,9 +73,11 @@ struct ServerUIStackTapCheckTests {
     }
 
     @Test func sharedBackgroundActionContract() throws {
-        let directory = ServerUIContractCorpusTests.directory.appendingPathComponent("reject")
-        func read(_ name: String) throws -> Data { try Data(contentsOf: directory.appendingPathComponent("\(name).json")) }
-        _ = try ServerUICompositionPublication.decode(read("pending-stack-background-action-independent-children"))
+        let directory = ServerUIContractCorpusTests.directory
+        func read(_ name: String) throws -> Data {
+            try Data(contentsOf: directory.appendingPathComponent(ServerUIContractCorpusTests.corpusFile("reject/\(name).json")))
+        }
+        _ = try ServerUICompositionPublication.decode(read("stack-background-action-independent-children"))
         for (file, code, pointer): (String, ServerUICompositionError.Code, String) in [
             ("stack-background-action-without-action", .invalidCombination, "/document/pages/2/components/0/props/actionScope"),
             ("stack-background-action-undeclared", .capabilityManifestMismatch, "/capabilities"),

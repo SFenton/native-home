@@ -74,7 +74,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
 
     func testGenericWeatherTextUpdatesInPlaceWithoutAWeatherPanelOrForecastRequests() async throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-weather-current-text.json"))
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-weather-current-text.json"))
         let fixture = try JSONDecoder().decode(JSONValue.self, from: bytes)
         let selected = try ServerUIRendererFixture.changing(fixture, path: "/document/navigation/initialPageId", to: "page-echo")
         let publication = try ServerUIRendererFixture.publication(
@@ -118,7 +118,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
 
     func testGenericHeroSharesForecastDemandAndRetainsItsAccessibleRangeDuringStaleDataAndFailure() async throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-weather-forecast-hero.json"))
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-weather-forecast-hero.json"))
         let fixture = try JSONDecoder().decode(JSONValue.self, from: bytes)
         let selected = try ServerUIRendererFixture.changing(fixture, path: "/document/navigation/initialPageId", to: "page-echo")
         let publication = try ServerUIRendererFixture.publication(
@@ -223,7 +223,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
 
     func testGenericHourlyRepeatRetainsItsPageAndAccessibleCellsOnTheSharedForecastFeed() async throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-weather-hourly-repeat.json"))
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-weather-hourly-repeat.json"))
         let fixture = try JSONDecoder().decode(JSONValue.self, from: bytes)
         let selected = try ServerUIRendererFixture.changing(fixture, path: "/document/navigation/initialPageId", to: "page-echo")
         let publication = try ServerUIRendererFixture.publication(
@@ -313,7 +313,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
 
     func testGenericBriefingKeepsOrderedSpeechAndWrapsBesideTheHazardAtLargeText() async throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-weather-briefing-repeat.json"))
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-weather-briefing-repeat.json"))
         let fixture = try JSONDecoder().decode(JSONValue.self, from: bytes)
         let selected = try ServerUIRendererFixture.changing(fixture, path: "/document/navigation/initialPageId", to: "page-echo")
         let publication = try ServerUIRendererFixture.publication(
@@ -836,7 +836,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
         UKMotion.reduceMotionOverride = true
         defer { UKMotion.reduceMotionOverride = nil }
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-weather-summary-card-editable.json"))
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-weather-summary-card-editable.json"))
         let fixture = try JSONDecoder().decode(JSONValue.self, from: bytes)
         let selected = try ServerUIRendererFixture.changing(fixture, path: "/document/navigation/initialPageId", to: "page-echo")
         let publication = try ServerUIRendererFixture.publication(
@@ -1041,7 +1041,7 @@ final class ServerUIHomeHostedTests: XCTestCase {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let directory = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject")
         func publication(_ suffix: String) throws -> ServerUICompositionPublication {
-            let wire = try Data(contentsOf: directory.appendingPathComponent("pending-weather-summary-\(suffix).json"))
+            let wire = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-weather-summary-\(suffix).json"))
             let fixture = try JSONDecoder().decode(JSONValue.self, from: wire)
             let selected = try ServerUIRendererFixture.changing(fixture, path: "/document/navigation/initialPageId", to: "page-echo")
             return try ServerUIRendererFixture.publication(

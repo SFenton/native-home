@@ -77,11 +77,16 @@ public final class ServerUINavigationState {
 
     /// Pushes on the visible modal's stack, or on the selected root stack when no modal is open.
     public func push(pageID: String) throws {
-        guard catalog.pages.contains(pageID) else { throw Failure.unknownPage }
         if let index = snapshot.presentations.indices.last {
+            guard catalog.pages.contains(pageID) || catalog.modals.contains(pageID) else { throw Failure.unknownPage }
+            if pageID == snapshot.presentations[index].modalID {
+                if !snapshot.presentations[index].pages.isEmpty { snapshot.presentations[index].pages = [] }
+                return
+            }
             guard snapshot.presentations[index].pages.count < 32 else { throw Failure.limitExceeded }
             snapshot.presentations[index].pages.append(pageID)
         } else {
+            guard catalog.pages.contains(pageID) else { throw Failure.unknownPage }
             guard var path = snapshot.stacks[snapshot.selection] else { throw Failure.invalidDocument }
             guard path.count <= 32 else { throw Failure.limitExceeded }
             path.append(pageID)
@@ -121,12 +126,17 @@ public final class ServerUINavigationState {
     /// Depth counts pushed pages. The coordinator must validate sender identity and exit guards first.
     /// No intermediate trimmed-only snapshot is observable if the destination or depth is invalid.
     public func push(pageID: String, fromDepth depth: Int, onRoot: Bool = false) throws {
-        guard catalog.pages.contains(pageID) else { throw Failure.unknownPage }
         guard depth >= 0 else { throw Failure.invalidDepth }
         var next = snapshot
         if !onRoot, let index = next.presentations.indices.last {
+            guard catalog.pages.contains(pageID) || catalog.modals.contains(pageID) else { throw Failure.unknownPage }
             let path = next.presentations[index].pages
             guard depth <= path.count else { throw Failure.invalidDepth }
+            if pageID == next.presentations[index].modalID {
+                next.presentations[index].pages = []
+                if next != snapshot { snapshot = next }
+                return
+            }
             var destination = Array(path.prefix(depth))
             if let ancestor = destination.lastIndex(of: pageID) {
                 destination = Array(destination.prefix(ancestor + 1))
@@ -136,6 +146,7 @@ public final class ServerUINavigationState {
             }
             next.presentations[index].pages = destination
         } else {
+            guard catalog.pages.contains(pageID) else { throw Failure.unknownPage }
             guard let path = next.stacks[next.selection], depth < path.count else { throw Failure.invalidDepth }
             var destination = Array(path.prefix(depth + 1))
             if let ancestor = destination.lastIndex(of: pageID) {
@@ -219,7 +230,7 @@ public final class ServerUINavigationState {
             guard next.modals.contains(presentation.modalID),
                   let parentPath = presentations.last?.pages ?? stacks[presentation.root],
                   parentPath.starts(with: presentation.presenterPath) else { break }
-            presentation.pages = Array(presentation.pages.prefix(while: { next.pages.contains($0) }))
+            presentation.pages = Array(presentation.pages.prefix(while: { next.pages.contains($0) || next.modals.contains($0) }))
             presentations.append(presentation)
         }
         let selection = stacks[snapshot.selection] == nil ? next.initialSelection : snapshot.selection

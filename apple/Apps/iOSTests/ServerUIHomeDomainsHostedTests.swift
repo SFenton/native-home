@@ -310,7 +310,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
 
     func testAuthoredSectionAndTileGridMatchRoomSectionGeometry() throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-overview-tile-face.json"))
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-overview-tile-face.json"))
         let fixture = try JSONDecoder().decode(JSONValue.self, from: bytes)
         guard case let .object(original) = fixture["document"]?["pages"]?.array?.first?["components"]?.array?.first else {
             return XCTFail("Expected a tile fixture")
@@ -379,7 +379,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
 
     func testGenericOverviewKeepsPowerAndNavigationIndependentAtFamilyWidths() async throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-overview-tile-face.json"))
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-overview-tile-face.json"))
         let recipe = try ServerUICompositionPublication.decode(bytes)
         for width: CGFloat in [390, 466, 951, 1024] {
             let caller = HostedCaller()
