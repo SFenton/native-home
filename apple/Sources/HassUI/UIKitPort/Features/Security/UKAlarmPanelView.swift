@@ -422,7 +422,7 @@ final class UKAlarmModeButton: UIControl {
 
     private static func glassEdge(size: CGSize, scale: CGFloat) -> UIImage? {
         let tokens = TileFinish.Tokens.tintedGlass(on: .sheet)
-        let paint = UKTilePaint(ground: .flat(.clear), band: nil, shade: nil, sheen: .glass(top: tokens.sheenTop, bottom: tokens.sheenBottom),
+        let paint = UKTilePaint(ground: .flat(.clear), band: nil, sheen: .glass(top: tokens.sheenTop, bottom: tokens.sheenBottom),
                                 rim: .lit(top: tokens.rimTop, bottom: tokens.rimBottom), stroke: nil)
         return UKTileFinishImage.image(size: size, scale: scale, radius: HassTokens.Spacing.l, paint: paint)
     }

@@ -43,6 +43,7 @@ enum UKServerUIStateTileViews {
                                          isUnavailable: true, kind: .state, identifier: tile.node.id)
             model.look = look
             UKServerUITileInk.apply(tile.ink, fillInk: nil, to: &model)
+            UKServerUITileInk.apply(tile.ground, to: &model)
             return Face(model: model, spec: nil)
         }
         // A screen that hides its values, or a tile that has none yet, reads as the unknown state; a call on its way shows the state
@@ -65,21 +66,22 @@ enum UKServerUIStateTileViews {
         else if sending ?? request.isInFlight, let service = callSpec?.call?.service, let pending = style.request?.pendingWords[service] { words = pending }
         let look = UKStateTileLooks.look(resolution, request: request, icon: glyph, text: words, isActive: resolution.isActive,
                                          hasDisc: spec != nil)
-        let hasDisc = spec != nil && (!request.isUnknown || style.keepsDiscWhenUnknown)
+        let isUnknown = request.isUnknown || look.stateClass == .unknown
+        let hasDisc = spec != nil && (!isUnknown || style.keepsDiscWhenUnknown)
         var model: UKGlassTileModel
         if hasDisc {
             model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: leading, family: .neutral,
-                                     isActive: resolution.isActive, isUnavailable: request.isUnknown,
+                                     isActive: resolution.isActive, isUnavailable: isUnknown,
                                      isError: look.stateClass == .error,
                                      behavior: tile.action == nil ? .perform(style.actionId) : .navigate,
                                      actions: spec.map { [$0].items } ?? [], identifier: tile.node.id)
         } else if tile.action != nil {
             model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: leading, family: .neutral,
-                                     isActive: resolution.isActive, isUnavailable: request.isUnknown,
+                                     isActive: resolution.isActive, isUnavailable: isUnknown,
                                      isError: look.stateClass == .error, behavior: .navigate, identifier: tile.node.id)
         } else {
             model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: leading, family: .neutral,
-                                     isActive: resolution.isActive, isUnavailable: request.isUnknown,
+                                     isActive: resolution.isActive, isUnavailable: isUnknown,
                                      isError: look.stateClass == .error, kind: .state, identifier: tile.node.id)
         }
         model.fillRGB = resolution.fill
@@ -92,8 +94,9 @@ enum UKServerUIStateTileViews {
         model.stateCandidates += style.rules.compactMap(\.words) + style.rules.flatMap(\.states).map { StateStyle.title($0) }
             + (style.request.map { Array($0.pendingWords.values) + [$0.errorWords] } ?? []) + ["Unavailable"]
         model.look = look
-        model.isWarning = resolution.stateClass == .warning && !request.isUnknown && !request.failed && !request.isInFlight
+        model.isWarning = resolution.stateClass == .warning && !isUnknown && !request.failed && !request.isInFlight
         UKServerUITileInk.apply(tile.ink, fillInk: resolution.fillInk, to: &model)
+        UKServerUITileInk.apply(tile.ground, to: &model)
         // The state's own icon colour (`sh.state-style-glyph-tint@1`) beats the tile's static tint; it draws on the same faces (`AuthoredTileInk`).
         if let tint = resolution.glyphTint { model.glyphTint = AppearanceFill(light: tint, dark: resolution.glyphTintDark ?? tint) }
         // A state that is not active draws the unlit face and no fill; its authored colour inks the disc's glyph instead. A tile's own
@@ -149,12 +152,13 @@ enum UKServerUIStateTileViews {
             case .stateStyle(let style):
                 isProjected = false
                 let state = page.context.store.entity(style.entityId).state
-                unavailable = state?.isUnavailable != false
+                let entityUnavailable = state?.isUnavailable != false
                 face = Self.face(for: tile, binding: style, library: renderer.publication.document.stateStyles,
                                  capability: renderer.stateStylesEnabled, state: state,
-                                 request: .init(isInFlight: busy, failed: !hidden && failed, isUnknown: hidden || loading || unavailable),
+                                 request: .init(isInFlight: busy, failed: !hidden && failed, isUnknown: hidden || loading || entityUnavailable),
                                  shown: busy ? renderer.callRunner.pendingState(style.entityId) : nil,
                                  sending: renderer.callRunner.isSending(node: tile.node.id), hidden: hidden)
+                unavailable = entityUnavailable || face.model.isUnavailable
             case .bedSideFace(let sourceId):
                 isProjected = true
                 let bed: BedSideController?
@@ -167,6 +171,7 @@ enum UKServerUIStateTileViews {
                                              kind: .state, identifier: tile.node.id)
                 model.navigationEnabled = allowed && bed?.tileBodyAvailable == true
                 UKServerUITileInk.apply(tile.ink, fillInk: nil, to: &model)
+                UKServerUITileInk.apply(tile.ground, to: &model)
                 face = Face(model: model, spec: nil)
                 if case .read(let read, _, _)? = tile.parts.subtitle, read.sourceId == sourceId, read.path == ["stateText"],
                    tile.node.visibleWhen?.isShown(renderer.reader(), previous: node?.shown) != false {
@@ -177,6 +182,7 @@ enum UKServerUIStateTileViews {
                 return
             }
             face.model.reapplyGeneration = page.context.store.reapplyGeneration
+            face.model.isDisabled = !allowed
             // `enabledWhen`: while it says no, the action's disc dims in place and the taps do nothing.
             if !allowed, let spec = face.spec {
                 face.spec = spec.with(phase: .unavailable)
@@ -192,7 +198,7 @@ enum UKServerUIStateTileViews {
             }
             var discMemory = node?.layoutMemory ?? UKServerUILayoutMemory()
             face.discSpecs = UKServerUIStateTileParts.apply(tile, to: &face.model, reader: renderer.reader(), subtitle: subtitle,
-                unknown: hidden || loading || unavailable || (isProjected && !allowed), busy: busy,
+                unknown: hidden || loading || unavailable, allowed: allowed, busy: busy,
                 read: { renderer.bindings.textResult($0) }, memory: &discMemory, subtitleSizingText: countdownSizing,
                 domainSpec: { action in
                     if isProjected && (hidden || loading) { return nil }

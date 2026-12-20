@@ -17022,6 +17022,126 @@
         "code": "invalid_reference",
         "pointer": "/document/modals/0/components/0/action/pageId"
       }
+    },
+    {
+      "file": "accept/tile-ground-off-fill.json",
+      "outcome": "accept",
+      "note": "An exact off ground; it is also the disabled fallback."
+    },
+    {
+      "file": "accept/tile-ground-off-fill-pair.json",
+      "outcome": "accept",
+      "note": "An off ground can differ in light and dark appearance."
+    },
+    {
+      "file": "accept/tile-ground-disabled-fill.json",
+      "outcome": "accept",
+      "note": "A disabled ground is independent of the off ground."
+    },
+    {
+      "file": "accept/tile-ground-both.json",
+      "outcome": "accept",
+      "note": "An off ground and a separate disabled ground."
+    },
+    {
+      "file": "accept/tile-ground-on-component-template-node.json",
+      "outcome": "accept",
+      "note": "A library body declares the capability even when unused."
+    },
+    {
+      "file": "accept/tile-ground-absent-needs-no-capability.json",
+      "outcome": "accept",
+      "note": "No authored ground needs no new capability."
+    },
+    {
+      "file": "reject/tile-ground-capability-missing.json",
+      "outcome": "reject",
+      "note": "The manifest must declare the ground capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/tile-ground-standard.json",
+      "outcome": "reject",
+      "note": "A standard fill is not an exact solid ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/offFill/type"
+      }
+    },
+    {
+      "file": "reject/tile-ground-conditional.json",
+      "outcome": "reject",
+      "note": "A conditional fill is not an exact solid ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/offFill/type"
+      }
+    },
+    {
+      "file": "reject/tile-ground-bound-color.json",
+      "outcome": "reject",
+      "note": "A bound color is not an exact solid ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/disabledFill/type"
+      }
+    },
+    {
+      "file": "reject/tile-ground-rgba.json",
+      "outcome": "reject",
+      "note": "RGBA is not an exact solid ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/offFill/type"
+      }
+    },
+    {
+      "file": "reject/tile-ground-hex-string.json",
+      "outcome": "reject",
+      "note": "A hex string is not an exact solid ground.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/offFill"
+      }
+    },
+    {
+      "file": "reject/tile-ground-over-255.json",
+      "outcome": "reject",
+      "note": "Channels are bounded at 255.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/disabledFill/green"
+      }
+    },
+    {
+      "file": "reject/tile-ground-missing-blue.json",
+      "outcome": "reject",
+      "note": "The blue channel is required.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/offFill/blue"
+      }
+    },
+    {
+      "file": "reject/tile-ground-pair-extra-field.json",
+      "outcome": "reject",
+      "note": "A pair rejects extra fields.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/offFill/alpha"
+      }
+    },
+    {
+      "file": "reject/tile-ground-on-a-room-face.json",
+      "outcome": "reject",
+      "note": "A projected room face rejects a ground.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/offFill"
+      }
     }
   ]
 }

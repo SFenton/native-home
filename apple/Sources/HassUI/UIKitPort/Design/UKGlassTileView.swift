@@ -15,6 +15,8 @@ struct UKGlassTileModel {
     var fillRGB: UInt32?
     /// What ``fillRGB`` is while the interface is dark, when the authored fill differs by appearance (`sh.solid-appearance@1`); nil keeps it.
     var fillDarkRGB: UInt32?
+    var offFill: AppearanceFill?
+    var disabledFill: AppearanceFill?
     /// The icon's colour on a face that is neither filled nor an error (`sh.tile-ink@1`); nil keeps the grey. A pair follows the traits.
     var glyphTint: AppearanceFill?
     /// The button icons' colour on a dark face (`sh.tile-ink@1`); nil keeps white. A filled face keeps its black 18% disc and white glyph.
@@ -27,6 +29,7 @@ struct UKGlassTileModel {
     var showsSwipeGrabber = false
     var isActive: Bool
     var isUnavailable = false
+    var isDisabled = false
     /// A navigation body's eligibility can differ from the availability of the state it shows.
     var navigationEnabled: Bool?
     /// A timed subtitle should update without repeated VoiceOver announcements.
@@ -137,11 +140,11 @@ struct UKGlassTileModel {
         UKTileFaceContent(
             title: title, subtitle: subtitle, symbol: symbol, tint: tint, family: family, fillRGB: fillRGB, fillDarkRGB: fillDarkRGB,
             // An unavailable tile draws the muted grey at 50%, as the old atom did: the tint is not applied then (`sh.tile-ink@1`).
-            glyphTint: isUnavailable ? nil : glyphTint, softFillInk: softFillInk, isActive: isActive,
+            glyphTint: isUnavailable || isDisabled ? nil : glyphTint, softFillInk: softFillInk, isActive: isActive,
             isUnavailable: isUnavailable, isError: isError, isWarning: isWarning,
             showsArc: look?.showsArc == true && !usesItems, showsChevron: behavior == .navigate, level: progress,
-            levelTint: progressTint, wash: wash, trailingInset: trailingInset, bottomInset: bottomInset, hidesGlyph: hidesGlyph, isFlat: isInert,
-            textFit: textFit, probeIdentifier: identifier, showsSwipeGrabber: showsSwipeGrabber)
+            levelTint: progressTint, wash: wash, trailingInset: trailingInset, bottomInset: bottomInset, hidesGlyph: hidesGlyph, isFlat: isInert && !showsSwipeGrabber,
+            textFit: textFit, probeIdentifier: identifier, showsSwipeGrabber: showsSwipeGrabber, isDisabled: isDisabled, offFill: offFill, disabledFill: disabledFill)
     }
 
     /// What VoiceOver reads for the value (`GlassTile.accessibilityValue`).
@@ -259,9 +262,10 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         strip.isHidden = true
         strip.onPerform = { [weak self] id in self?.request(id) }
         addTarget(self, action: #selector(tapped), for: .touchUpInside)
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UKGlassTileView, _) in
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self]) { (view: UKGlassTileView, _) in
             view.setNeedsLayout()
             view.apply(animated: false)
+            view.configureStrip(animated: false)
             view.ukRemeasureContainers()
         }
         motion.seenGeneration = model.reapplyGeneration
@@ -487,13 +491,37 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
 
     /// The ground the discs sit on, from the same face the tile draws.
     private var actionFace: TileActionFace {
-        switch TileFaceStyle.resolve(family: model.family, isActive: model.isActive, isError: model.isError, isWarning: model.isWarning,
-                                     isUnavailable: model.isUnavailable,
-                                     solidFill: model.fillRGB.map { model.fillDarkRGB.flatMap { dark in traitCollection.userInterfaceStyle == .dark ? dark : nil } ?? $0 }) {
-        case .lit: .lit
-        case .filled, .colored: .filled
-        case .off, .tinted, .error, .warning: .dark
+        let style = resolvedStyle
+        let level = swipeFrame?.level ?? model.progress
+        let hasBand = level.map { $0 > 0 } ?? true
+        if hasBand {
+            switch style {
+            case .lit:
+                return .lit
+            case .filled, .colored:
+                if let level, level < 1 { return .lit }
+                return .filled
+            case .off, .tinted, .error, .warning:
+                break
+            }
         }
+        if style == .error || style == .warning { return .dark }
+        let appearance = UKDesign.tileAppearance(surface: environment.surface, traits: traitCollection)
+        let ground = model.isDisabled || model.isUnavailable ? model.disabledFill ?? model.offFill : model.offFill
+        if let ground {
+            let rgb = ground.rgb(isDark: appearance == .dark)
+            return TileFaceInk.onGround(rgb: rgb, surface: environment.surface, finish: UKDesign.effectiveFinish(environment.finish, traits: traitCollection)).prefersDarkInk ? .light : .dark
+        }
+        return appearance == .light ? .light : .dark
+    }
+
+    private var resolvedStyle: TileFaceStyle {
+        let dark = traitCollection.userInterfaceStyle == .dark
+        let active = swipeFrame?.isActive ?? model.isActive
+        let family = swipeFrame?.fillsWhenActive == true ? (active ? ColorFamily.lights : nil) : model.family
+        return .resolve(family: family, isActive: active, isError: model.isError, isWarning: model.isWarning,
+                        isUnavailable: model.isUnavailable, isDisabled: model.isDisabled,
+                        solidFill: model.fillRGB.map { dark ? model.fillDarkRGB ?? $0 : $0 })
     }
 
     /// Whether a body that performs an action is waiting on Home Assistant or cannot run: the body is disabled with its disc. A navigation
@@ -535,17 +563,20 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     /// Draws one sample of a swipe: the band at `level` (0 to 1), and when `usesBand` is true the live state line and lit face, without rebuilding the tile.
     /// `nil` hands the face back to the model.
     func showSwipeFrame(level: Double?, subtitle: String? = nil, isActive: Bool? = nil, usesBand: Bool = true, fillsWhenActive: Bool = false) {
+        let oldFace = actionFace
+        let oldArc = arcTint
         swipeFrame = level.map { (usesBand ? $0 : model.progress, usesBand ? subtitle : nil, usesBand ? isActive : nil, usesBand && fillsWhenActive) }
         swipeFrameEndsAtConfigure = false
         let content = swipedContent(placement(width: layoutWidth))
         if tracesBand { bandTrace.append(content.level) }
         face.apply(content, environment: environment, animated: false)
+        if oldFace != actionFace || oldArc != arcTint { configureStrip(animated: false) }
     }
 
     private func apply(animated: Bool) {
         // A state tile is not a button: the control is never disabled, but its face draws unavailable (grey) as any tile does.
         isEnabled = isInert ? true : !(model.bodyUnavailable || bodyBlocked)
-        face.isEnabled = !(model.isUnavailable || bodyBlocked)
+        face.isEnabled = !bodyBlocked
         let placement = placement(width: layoutWidth)
         let content = swipedContent(placement)
         if tracesBand { bandTrace.append(content.level) }
@@ -557,24 +588,37 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
 
     /// The face's primary ink, the title's colour: what the arc standing in for a disc is drawn in, never the warning or error ink.
     private var arcTint: UIColor {
-        let style = TileFaceStyle.resolve(family: model.family, isActive: model.isActive, isError: model.isError, isWarning: model.isWarning,
-                                          isUnavailable: model.isUnavailable,
-                                          solidFill: model.fillRGB.map { model.fillDarkRGB.flatMap { dark in traitCollection.userInterfaceStyle == .dark ? dark : nil } ?? $0 })
-        return UIColor(TileFaceInk.primaryToken(style: style, appearance: UKDesign.tileAppearance(surface: environment.surface, traits: traitCollection)))
+        let style = resolvedStyle
+        let appearance = UKDesign.tileAppearance(surface: environment.surface, traits: traitCollection)
+        let ground = model.isDisabled || model.isUnavailable ? model.disabledFill ?? model.offFill : model.offFill
+        if style.isFilledOrLit, let level = swipeFrame?.level ?? model.progress, level > 0, level < 1 {
+            if let ground {
+                return UIColor(TileFaceInk.onGround(rgb: ground.rgb(isDark: appearance == .dark), surface: environment.surface,
+                                                    finish: UKDesign.effectiveFinish(environment.finish, traits: traitCollection)).primary)
+            }
+            return UIColor(TileFaceInk.primaryToken(style: .off, appearance: appearance))
+        }
+        if style == .off || style == .tinted, let ground {
+            return UIColor(TileFaceInk.onGround(rgb: ground.rgb(isDark: appearance == .dark), surface: environment.surface,
+                                                finish: UKDesign.effectiveFinish(environment.finish, traits: traitCollection)).primary)
+        }
+        return UIColor(TileFaceInk.primaryToken(style: style, appearance: appearance))
     }
 
     private func configureStrip(animated: Bool) {
         let items = shownActions
         strip.isHidden = items.isEmpty
+        // ServerUI tiles (`inkDefault == .primary`) carry no color family for `.neutral`, matching Studio's white off-state disc glyph.
+        let discFamily = environment.inkDefault == .primary && model.family == .neutral ? nil : model.family
         guard !items.isEmpty else {
-            if stripConfiguredFor != nil { strip.configure(items: [], title: model.title, tileIdentifier: model.identifier, face: actionFace, family: model.family,
+            if stripConfiguredFor != nil { strip.configure(items: [], title: model.title, tileIdentifier: model.identifier, face: actionFace, family: discFamily,
                                                            surface: environment.surface, animated: false) }
             stripConfiguredFor = nil
             return
         }
         // An authored button icon colour applies on a dark face only (`sh.tile-ink@1`): a filled face keeps its black 18% disc and white glyph.
         let discTint = AuthoredTileInk.discGlyphTintApplies(to: actionFace) ? model.discGlyphTint?.token : nil
-        strip.configure(items: items, title: model.title, tileIdentifier: model.identifier, face: actionFace, family: model.family,
+        strip.configure(items: items, title: model.title, tileIdentifier: model.identifier, face: actionFace, family: discFamily,
                         surface: environment.surface, animated: animated, arcTint: arcTint, discGlyphTint: discTint)
         stripConfiguredFor = items
     }

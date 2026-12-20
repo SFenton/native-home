@@ -29,24 +29,20 @@ public enum TileFaceStyle: Equatable, Sendable {
     ///   - isError: Whether the tile reports a fault.
     ///   - isWarning: Whether the tile needs attention without a fault; a fault wins.
     ///   - isUnavailable: Whether the entity is unavailable (drawn off and dimmed).
+    ///   - isDisabled: Whether the tile-level condition prevents use.
     ///   - solidFill: A fill the caller owns (a room's colour); it wins over the family unless the tile is in error or
     ///     unavailable.
-    public static func resolve(family: ColorFamily?, isActive: Bool, isError: Bool, isWarning: Bool = false, isUnavailable: Bool,
+    public static func resolve(family: ColorFamily?, isActive: Bool, isError: Bool, isWarning: Bool = false, isUnavailable: Bool, isDisabled: Bool = false,
                                solidFill: UInt32? = nil) -> Self {
         if isError { return .error }
-        if isWarning, !isUnavailable { return .warning }
-        if let solidFill, !isUnavailable { return .colored(solidFill) }
-        if isUnavailable || !isActive { return .off }
+        if isDisabled || isUnavailable { return .off }
+        if isWarning { return .warning }
+        if let solidFill { return .colored(solidFill) }
+        if !isActive { return .off }
         guard let family else { return .tinted }
         if family == .lights { return .lit }
         return family.spec.fill == nil ? .tinted : .filled(family)
     }
-
-    /// Black over the part of a white-ink filled face that progress has not reached, so the done part reads as
-    /// the lighter band.
-    public static let progressShade = 0.18
-    /// White over the done part of a dark-ink filled face (power).
-    public static let progressLighten = 0.25
 
     /// Whether this is a caller-coloured navigation tile.
     public var isColored: Bool {

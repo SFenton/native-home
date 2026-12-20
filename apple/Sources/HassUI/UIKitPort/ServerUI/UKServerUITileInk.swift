@@ -29,5 +29,10 @@ enum UKServerUITileInk {
         model.keepsNaturalHeight = ink.keepsNaturalHeight
         model.softFillInk = fillInk == .soft
     }
+
+    static func apply(_ ground: ServerUITileGround, to model: inout UKGlassTileModel) {
+        model.offFill = ground.offFill.map(AppearanceFill.init)
+        model.disabledFill = ground.disabledFill.map(AppearanceFill.init)
+    }
 }
 #endif

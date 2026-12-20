@@ -329,6 +329,52 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         }
     }
 
+    /// An unresolved style degrades the tile to unavailable, disabling both authored discs and swipe controls (matching Studio).
+    func testAnUnresolvedStyleDisablesAuthoredDiscsAndSwipeControls() async throws {
+        var root = try ServerUIRendererFixture.json()
+        func json(_ text: String) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) }
+        let tile = """
+        {"id":"missing-style-tile","title":"Blinds","type":"state-tile","layout":{"span":1},
+         "icon":{"type":"sf-symbol","name":"blinds.horizontal.open","rendering":"canonical","unavailable":"fallback"},
+         "binding":{"entityId":"\(Self.blinds)","styleId":"missing-style"},
+         "props":{
+          "discs":[{"id":"stop","icon":{"type":"sf-symbol","name":"stop.fill","rendering":"canonical","unavailable":"fallback"},
+                    "label":"Stop","action":{"type":"call-service","domain":"cover","service":"stop_cover","target":{"entity_id":{"type":"literal","value":"\(Self.blinds)"}}}}],
+          "swipe":{"axis":"horizontal","range":{"min":0,"max":100,"step":1},"commit":"release","rest":"grabber",
+           "value":{"type":"read","from":{"type":"source","sourceId":"blinds","path":["attributes","current_position"]},"as":"number","missing":"unavailable"},
+           "action":{"type":"call-service","domain":"cover","service":"set_cover_position",
+            "target":{"entity_id":{"type":"literal","value":"\(Self.blinds)"}},
+            "data":{"type":"object","fields":{"position":{"type":"control"}}}},
+           "label":"position","format":"{value}%"}}}
+        """
+        let components = try XCTUnwrap(root["document"]?["pages"]?.array?.first?["components"]?.array)
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components", to: .array(components + [json(tile)]))
+        let sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
+        let added = ["{\"id\":\"blinds\",\"kind\":\"ha-entity\",\"entityId\":{\"type\":\"literal\",\"value\":\"\(Self.blinds)\"}}"]
+        root = try ServerUIRendererFixture.changing(root, path: "/document/dataSources", to: .array(sources + added.map(json)))
+        let capabilities = ServerUICompositionPublication.firstSliceCapabilities + Self.capabilities + ["sh.tile-parts@1", "sh.tile-swipe-options@2"]
+        root = try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(Array(Set(capabilities)).sorted().map(JSONValue.string)))
+        let store = EntityStore()
+        store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "off"),
+                          EntityState(entityId: Self.blinds, state: "open", attributes: ["current_position": .number(40)])])
+        let host = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(root),
+                                          context: UKContext(store: store, caller: HostedCaller()), backdrop: ServerUIRendererFixture.backdrop())
+        host.stateStylesEnabled = true
+        let window = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: 393, height: 900)))
+        defer { window.isHidden = true }
+        let page = try ServerUIRendererFixture.root(host)
+        let landed = await HostedPage.settle { page.nodes["missing-style-tile"]?.view is UKGlassTileView }
+        XCTAssertTrue(landed)
+        let view = try XCTUnwrap(page.nodes["missing-style-tile"]?.view as? UKGlassTileView)
+        XCTAssertTrue(view.model.isUnavailable)
+        XCTAssertEqual(view.model.subtitle, "Unavailable")
+        XCTAssertNil(view.model.progress)
+        XCTAssertFalse(view.model.showsSwipeGrabber)
+        XCTAssertNil(view.onAdjust)
+        let disc = try XCTUnwrap(view.model.actions.first)
+        XCTAssertEqual(disc.phase, .unavailable)
+    }
+
     /// A real change of the host's width during a drag (a fold, a split) cancels it, and releasing then sends nothing.
     func testARealWidthChangeOfTheHostDuringADragCancelsItAndSendsNothing() async throws {
         for width in Self.widths {
@@ -460,7 +506,11 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
             XCTAssertNil(element?.accessibilityCustomActions)
             XCTAssertFalse((element?.accessibilityHint ?? "").contains("Swipe"))
             XCTAssertNil(r.tile.onAdjust)
+            XCTAssertNil(r.tile.model.progress)
+            XCTAssertNil(r.tile.face.drawnBandColor)
         }
+        XCTAssertTrue(off.tile.model.isDisabled)
+        XCTAssertFalse(off.tile.model.isUnavailable)
     }
 
     /// After a committing release the spoken value is the committed one at the first read and until the deadline.

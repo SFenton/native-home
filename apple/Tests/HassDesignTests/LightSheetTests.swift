@@ -173,7 +173,7 @@ struct LightSheetTests {
             let ink: UInt32 = family.spec.darkInk ? 0x1C1C1E : 0xFFFFFF
             #expect(contrast(ink, fill) >= 4.5, "\(family)")
         }
-        #expect(contrast(0x1C1C1E, 0xEADBC4) >= 4.5, "lit tile ink on its base")
+        #expect(contrast(0x1C1C1E, 0xFFE2B2) >= 4.5, "lit tile ink on its band")
     }
 
     @Test func successIsOnlyReadableOnLightWithTheDeeperGreen() {

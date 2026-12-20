@@ -401,28 +401,43 @@ final class UKHostedDesignRowTests: XCTestCase {
         XCTAssertEqual(unavailable, disabled / 2, accuracy: 0.01)
     }
 
-    func testAFilledTilesProgressIsALightBandOnDarkInkFamiliesAndAShadeOnWhiteInkOnes() {
-        let light = UKTilePaint.make(input(.filled(.lights), level: 0.5))
+    func testAFilledTilesProgressIsAlwaysAnActiveBand() {
+        let light = UKTilePaint.make(input(.lit, level: 0.5))
         XCTAssertEqual(light.band?.fraction ?? 0, 0.5, accuracy: 0.001)
-        XCTAssertNil(light.shade)
         let heat = UKTilePaint.make(input(.filled(.heating), level: 0.25))
-        XCTAssertEqual(heat.shade?.fraction ?? 0, 0.75, accuracy: 0.001, "the part progress has not reached")
-        XCTAssertNil(heat.band)
+        XCTAssertEqual(heat.band?.fraction ?? 0, 0.25, accuracy: 0.001)
         let none = UKTilePaint.make(input(.filled(.heating), level: 0))
-        XCTAssertNil(none.shade)
+        XCTAssertNil(none.band)
         XCTAssertFalse(heat == none)
     }
 
-    func testAStateStyleFillWithProgressShadesThePartNotYetReached() {
-        let shaded = UKTilePaint.make(input(.colored(0x7A3FB0), level: 0.55))
-        XCTAssertEqual(shaded.shade?.fraction ?? 0, 0.45, accuracy: 0.001)
-        XCTAssertNil(shaded.band)
-        XCTAssertNil(UKTilePaint.make(input(.colored(0x7A3FB0))).shade, "a solid fill with no progress draws no shade")
-        XCTAssertNil(UKTilePaint.make(input(.colored(0x7A3FB0), level: 0)).shade)
-        XCTAssertTrue(UKTilePaint.make(input(.colored(0x7A3FB0))) == UKTilePaint.make(input(.colored(0x7A3FB0), level: 0)),
-                      "a room or quick-link fill, which never has a level, draws as it did")
-        XCTAssertNil(UKTilePaint.make(input(.off, level: 0.5)).shade, "the other faces draw their level as before: a band, never a shade")
+    func testAStateStyleFillWithProgressLeavesTheNeutralGround() {
+        let partial = UKTilePaint.make(input(.colored(0x7A3FB0), level: 0.55))
+        XCTAssertEqual(partial.band?.fraction ?? 0, 0.55, accuracy: 0.001)
+        XCTAssertEqual(partial.ground, UKTilePaint.make(input(.off)).ground)
+        XCTAssertEqual(UKTilePaint.make(input(.colored(0x7A3FB0))).band?.fraction ?? 0, 1)
+        XCTAssertNil(UKTilePaint.make(input(.colored(0x7A3FB0), level: 0)).band)
         XCTAssertNotNil(UKTilePaint.make(input(.off, level: 0.5)).band)
+    }
+
+    func testCustomGroundsAndDisabledSuppressionAreIndependent() {
+        var input = input(.lit, level: 0.2)
+        input.offFill = 0xD1D1D6
+        input.disabledFill = 0x3A3A3C
+        let off = UKTilePaint.make(input)
+        let expected = 209.0 / 255 * 0.78 + 28.0 / 255 * 0.5 * 0.22
+        XCTAssertEqual(off.ground.top.ukRGBA.r, expected / 0.89, accuracy: 0.001)
+        XCTAssertEqual(off.band?.fraction ?? 0, 0.2)
+        input.isDisabled = true
+        let disabled = UKTilePaint.make(input)
+        XCTAssertNotEqual(disabled.ground, off.ground)
+        XCTAssertNil(disabled.band)
+        input.isDisabled = false
+        input.isUnavailable = true
+        XCTAssertNil(UKTilePaint.make(input).band)
+        input.isUnavailable = false
+        input.style = .error
+        XCTAssertNil(UKTilePaint.make(input).band)
     }
 
     /// A grid of state tiles (a door's, say) with the authored equal row heights stretches a short last row to the tallest one. The vacuum
@@ -449,5 +464,23 @@ final class UKHostedDesignRowTests: XCTestCase {
         XCTAssertNotNil(image, "the hairline alone is an image")
         XCTAssertEqual(image?.size.width ?? 0, 60, accuracy: 0.5)
         XCTAssertTrue(UKTileFinishImage.image(size: CGSize(width: 60, height: 40), scale: 2, radius: 12, paint: paint) === image, "equal tiles share one image")
+    }
+
+    func testALitTileAtZeroProgressUsesTheOffDiscFace() {
+        let offDiscAction = TileActionItem(id: "power", verb: "Power", symbol: "power", isOn: false)
+        var zeroLit = UKGlassTileModel(title: "Lamp", subtitle: "Off", symbol: "lightbulb.fill",
+                                       family: .lights, isActive: true, behavior: .perform("power"), actions: [offDiscAction], progress: 0)
+        zeroLit.offFill = AppearanceFill(light: 0xD1D1D6, dark: 0xD1D1D6)
+        var environment = UKTileEnvironment()
+        environment.surface = .sheet
+        environment.finish = .tintedGlass
+        let tile = UKGlassTileView(model: zeroLit, environment: environment)
+        let window = show(tile, size: CGSize(width: 320, height: 76))
+        defer { window.isHidden = true }
+        let disc = HostedPage.descendants(of: tile).compactMap { $0 as? UKTileActionDisc }.first
+        XCTAssertNotNil(disc)
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
+        disc?.backgroundColor?.resolvedColor(with: tile.traitCollection).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+        XCTAssertLessThan(alpha, 0.5, "a zero-level lit tile sits on its off ground and must not draw the opaque .lit #1C1C1E disc")
     }
 }

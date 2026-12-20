@@ -579,10 +579,10 @@ final class UKHostedTileSwipeTests: XCTestCase {
         let before = tile.configureCount
         tile.showSwipeFrame(level: 0.5)
         XCTAssertTrue(tile.face.content.isSwiping)
-        XCTAssertEqual(tile.face.drawnSwipeGrabberAlpha, 0.8, accuracy: 0.01)
+        XCTAssertEqual(tile.face.drawnSwipeGrabberAlpha, 0.85, accuracy: 0.01)
         tile.holdSwipeFrameUntilConfigure()
         XCTAssertFalse(tile.face.content.isSwiping)
-        XCTAssertEqual(tile.face.drawnSwipeGrabberAlpha, 0.5, accuracy: 0.01)
+        XCTAssertEqual(tile.face.drawnSwipeGrabberAlpha, 0.62, accuracy: 0.01)
         XCTAssertEqual(tile.face.drawnSwipeGrabberFrame?.minX, 177)
         XCTAssertEqual(tile.configureCount, before)
         tile.configure(model, animated: false)
@@ -699,7 +699,7 @@ final class UKGlassTileFaceViewTests: XCTestCase {
         XCTAssertEqual(frame.maxY, 48)
     }
 
-    func testBandAndShadeMirrorAndTextWidthReservesTheSameClearance() {
+    func testBandMirrorsAndTextWidthReservesTheSameClearance() {
         let rtl = face(rtl: true)
         let ltr = face()
         level(0.5, on: rtl)
@@ -715,6 +715,136 @@ final class UKGlassTileFaceViewTests: XCTestCase {
             let grabber = UKGlassTileView(model: model)
             XCTAssertEqual(grabber.gridMinimumWidth - plain.gridMinimumWidth, chevron ? 14 : 6, accuracy: 0.01)
         }
+    }
+
+    func testTwentyPercentLitRemainderUsesDisjointInkAndGround() throws {
+        for rtl in [false, true] {
+            let face = face(rtl: rtl)
+            var content = face.content
+            content.family = .lights
+            content.isActive = true
+            content.level = 0.2
+            face.apply(content, environment: face.environment, animated: false)
+            face.layoutIfNeeded()
+            XCTAssertTrue(face.isSplitInkActive)
+            let host = try XCTUnwrap(face.bandInkHostFrame)
+            XCTAssertEqual(host.width, 74, accuracy: 0.01)
+            XCTAssertEqual(host.minX, rtl ? 296 : 0, accuracy: 0.01)
+            XCTAssertNotNil(face.drawnGroundColor)
+            XCTAssertNotNil(face.drawnBandColor)
+            XCTAssertEqual(face.drawnSwipeGrabberAlpha, 0.62, accuracy: 0.01)
+            content.isDisabled = true
+            face.apply(content, environment: face.environment, animated: false)
+            face.layoutIfNeeded()
+            XCTAssertFalse(face.isSplitInkActive)
+            XCTAssertNil(face.drawnBandColor)
+            XCTAssertNil(face.drawnSwipeGrabberFrame)
+            XCTAssertEqual(face.drawnGlyphAlpha, 0.5, accuracy: 0.01)
+        }
+    }
+
+    func testCustomGroundAndDisabledGroundNeverLeakIntoAnError() {
+        let face = face()
+        var content = face.content
+        content.offFill = AppearanceFill(0xD1D1D6)
+        content.disabledFill = AppearanceFill(0x3A3A3C)
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        let off = face.drawnGroundColor
+        content.isDisabled = true
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertNotEqual(face.drawnGroundColor, off)
+        content.isError = true
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertNotEqual(face.drawnGroundColor, off)
+        XCTAssertNil(face.drawnBandColor)
+    }
+
+    func testPartialLitArcUsesRestInkAndFullLitArcUsesTheBandInk() throws {
+        var model = UKGlassTileModel(title: "Lamp", symbol: "lightbulb", family: .lights, isActive: true, behavior: .perform("power"),
+                                     actions: [TileActionItem(id: "power", verb: "Toggle", symbol: "power", phase: .ready, feedback: .momentary)])
+        model.progress = 0.2
+        let tile = UKGlassTileView(model: model)
+        let disc = try XCTUnwrap(HostedPage.descendants(of: tile).compactMap { $0 as? UKTileActionDisc }.first)
+        XCTAssertEqual(disc.arcTint, UIColor(HassRGB.white))
+        tile.showSwipeFrame(level: 1)
+        XCTAssertEqual(disc.arcTint, UIColor(LitTile.inkToken))
+        tile.showSwipeFrame(level: 0.2)
+        XCTAssertEqual(disc.arcTint, UIColor(HassRGB.white))
+    }
+
+    func testPartialToFullLevelAnimationKeepsBandInkVisibleUntilCompletion() {
+        UKMotion.reduceMotionOverride = false
+        defer { UKMotion.reduceMotionOverride = nil }
+        let face = face()
+        let host = UIViewController()
+        host.view.addSubview(face)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        window.overrideUserInterfaceStyle = .dark
+        var content = face.content
+        content.family = .lights
+        content.isActive = true
+        content.level = 0.2
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertNotNil(face.bandInkHostFrame)
+        content.level = 1.0
+        face.apply(content, environment: face.environment, animated: true)
+        XCTAssertNotNil(face.bandInkHostFrame, "band ink stays visible while partial-to-full level animation runs")
+        XCTAssertTrue(HostedPage.until { face.bandInkHostFrame == nil }, "band ink hides once animation finishes")
+    }
+
+    func testNonFilledTintedBandOverLightCustomGroundUsesNeutralBandInk() throws {
+        let face = face()
+        let host = UIViewController()
+        host.view.addSubview(face)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        window.overrideUserInterfaceStyle = .dark
+        var content = face.content
+        content.isActive = true
+        content.family = nil
+        content.tint = .systemBlue
+        content.offFill = AppearanceFill(0xF4F4F6)
+        content.level = 0.5
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertTrue(face.isSplitInkActive)
+        XCTAssertEqual(face.drawnTitleColor, UIColor(LitTile.inkToken))
+        XCTAssertEqual(try XCTUnwrap(face.drawnBandTitleColor), UIColor(HassRGB.white))
+        content.level = 1.0
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertFalse(face.isSplitInkActive)
+        XCTAssertEqual(face.drawnTitleColor, UIColor(HassRGB.white))
+    }
+
+    func testSoftFillInkOnPartialColoredTileLeavesLightRemainderDark() throws {
+        let face = face()
+        let host = UIViewController()
+        host.view.addSubview(face)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        window.overrideUserInterfaceStyle = .light
+        XCTAssertTrue(HostedPage.until { face.traitCollection.userInterfaceStyle == .light })
+        var env = face.environment
+        env.surface = .sheet
+        var content = face.content
+        content.isActive = true
+        content.fillRGB = 0x3B82F6
+        content.softFillInk = true
+        content.level = 0.2
+        face.apply(content, environment: env, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertTrue(face.isSplitInkActive)
+        let remainder = face.drawnStateLineColor.resolvedColor(with: face.traitCollection).ukRGBA
+        XCTAssertLessThan(remainder.r, 0.5, "remainder subtitle stays dark on a light sheet")
+        let bandLine = try XCTUnwrap(face.drawnBandStateLineColor).resolvedColor(with: face.traitCollection).ukRGBA
+        XCTAssertGreaterThan(bandLine.r, 0.9, "band subtitle keeps soft white ink over the colored fill")
+        XCTAssertEqual(bandLine.a, AuthoredTileInk.softFillInkOpacity, accuracy: 0.02)
     }
 }
 

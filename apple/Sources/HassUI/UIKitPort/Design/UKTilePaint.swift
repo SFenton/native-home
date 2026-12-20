@@ -3,7 +3,7 @@ import HassDesign
 import UIKit
 
 /// What a tile's surface is made of: the ground, a level band, the sheen and the hairline, as plain colours. The UIKit counterpart
-/// of `TintedGlassGround`, `TintedGlassSheen`, `TintedGlassRim` and `GlassTileFace.solidGround`: the same decisions, drawn with
+/// of `TileSurfaceModel`, `TintedGlassRim` and `GlassTileFace.solidGround`: the same decisions, drawn with
 /// layers (``UKGlassTileFaceView``).
 ///
 /// All colours are resolved for one trait collection, so the paint is plain values that compare and cache.
@@ -43,8 +43,6 @@ struct UKTilePaint: Equatable {
     var ground: Fill
     /// A band over the ground from the leading edge.
     var band: Band?
-    /// A shade over the part of a white-ink filled face that progress has not reached, from the trailing edge.
-    var shade: (color: UIColor, fraction: Double)?
     var sheen: Sheen
     var rim: Rim
     /// The tinted face's 1 pt stroke in the caller's tint.
@@ -52,7 +50,6 @@ struct UKTilePaint: Equatable {
 
     static func == (lhs: UKTilePaint, rhs: UKTilePaint) -> Bool {
         lhs.ground == rhs.ground && lhs.band == rhs.band && lhs.sheen == rhs.sheen && lhs.rim == rhs.rim && lhs.stroke == rhs.stroke
-            && lhs.shade?.color == rhs.shade?.color && lhs.shade?.fraction == rhs.shade?.fraction
     }
 }
 
@@ -70,10 +67,15 @@ struct UKTilePaintInput {
     var levelTint: UIColor?
     var isEnabled: Bool
     var isUnavailable: Bool
+    var isDisabled = false
+    var offFill: UInt32?
+    var disabledFill: UInt32?
     var reduceTransparency: Bool
     var traits: UITraitCollection
     /// The read-only face draws no sheen, hairline or tint stroke.
     var isFlat = false
+    /// True when the tile has neither an explicit tint nor a non-neutral family, so an untinted progress band uses the action tint.
+    var usesDefaultBandTint = false
 }
 
 extension UKTilePaint {
@@ -84,82 +86,35 @@ extension UKTilePaint {
         let style = input.style
         let tokens = TileFinish.Tokens.tintedGlass(on: input.surface)
         let glass = input.finish != .solid
-        var paint = UKTilePaint(ground: .flat(.clear), band: nil, shade: nil, sheen: .none, rim: .none, stroke: nil)
-
-        /// A band as wide as the level (or `fallback` when there is none).
-        func band(default fallback: Double? = nil, _ fill: Fill) -> Band? {
-            guard let level = input.level ?? fallback, level > 0 else { return nil }
-            return Band(fill: fill, fraction: min(1, level))
+        var paint = UKTilePaint(ground: .flat(.clear), band: nil, sheen: .none, rim: .none, stroke: nil)
+        let ground = TileSurfaceModel.ground(style: style, surface: input.surface, appearance: input.appearance, finish: input.finish,
+                                              isDisabled: input.isDisabled, isUnavailable: input.isUnavailable,
+                                              offFill: input.offFill, disabledFill: input.disabledFill)
+        var groundColor = UIColor(ground.top)
+        if let wash = input.wash, style == .error || style == .warning { groundColor = resolve(wash).ukOpacity(input.appearance.washOpacity).ukOver(groundColor) }
+        if let wash = input.wash, style != .error, style != .warning { groundColor = resolve(wash).ukOpacity(input.appearance.washOpacity).ukOver(groundColor) }
+        paint.ground = .flat(groundColor)
+        let bandTintSource: UIColor? = input.levelTint ?? (style == .lit || style == .warning || input.usesDefaultBandTint ? nil : input.tint)
+        let tint = bandTintSource.map {
+            let c = $0.resolvedColor(with: traits).ukRGBA
+            return HassRGB(red: Double(c.r), green: Double(c.g), blue: Double(c.b), alpha: Double(c.a))
         }
-        /// The dark ground of an off, tinted or error face.
-        func neutral(dense: Bool) -> UIColor {
-            switch input.surface {
-            case .sheet: return resolve(UKInk.sheetCell)
-            case .page:
-                if glass {
-                    return dense ? UIColor.ukRGB(HassTokens.Palette.moduleDense, 0.78) : UIColor.ukRGB(HassTokens.Palette.moduleThin, tokens.underlay)
-                }
-                return UKInk.module(dense ? .dense : .thin, reduceTransparency: input.reduceTransparency)
-            }
+        if let band = TileSurfaceModel.band(style: style, surface: input.surface, appearance: input.appearance, finish: input.finish,
+                                              level: input.level, tint: tint, isDisabled: input.isDisabled, isUnavailable: input.isUnavailable) {
+            paint.band = Band(fill: Fill(top: UIColor(band.top), bottom: band.top == band.bottom ? nil : UIColor(band.bottom)), fraction: band.fraction)
         }
-        /// A lit tile's band over its base.
-        func litBand() -> Band? {
-            var top = UIColor(LitTile.bandTopToken), bottom = UIColor(LitTile.bandBottomToken)
-            if let levelTint = input.levelTint {
-                let overlay = resolve(levelTint).ukOpacity(LitTile.bulbTint)
-                top = resolve(overlay).ukOver(top)
-                bottom = resolve(overlay).ukOver(bottom)
-            }
-            return band(default: 1, Fill(top: top, bottom: bottom))
-        }
-        /// A white-ink family or room fill: the colour over the dark underlay at the finish's opacity (opaque in a sheet).
-        func tinted(_ fill: UInt32) -> UIColor {
-            if glass, input.surface == .page, tokens.fillOpacity < 1 {
-                return UIColor.ukRGB(fill, tokens.fillOpacity).ukOver(.ukRGB(HassTokens.Palette.moduleThin, tokens.fillUnderlay))
-            }
-            return .ukRGB(fill)
-        }
-
-        switch style {
-        case .off, .tinted, .error, .warning:
-            var ground = neutral(dense: style == .error || style == .warning)
-            if let wash = input.wash { ground = resolve(wash).ukOpacity(input.appearance.washOpacity).ukOver(ground) }
-            paint.ground = .flat(ground)
-            paint.band = band(.flat(resolve(input.levelTint ?? input.tint).ukOpacity(0.32)))
-        case .lit:
-            paint.ground = .flat(UIColor(LitTile.baseToken))
-            paint.band = litBand()
-        case let .colored(rgb):
-            paint.ground = .flat(glass ? tinted(rgb) : .ukRGB(rgb))
-            // A state style's fill with a progress part: black over the part not yet reached, as a family fill draws it.
-            if let level = input.level, level > 0 {
-                paint.shade = (UIColor.black.withAlphaComponent(TileFaceStyle.progressShade), 1 - min(1, level))
-            }
-        case let .filled(family):
-            let fill = family.spec.fill ?? 0xFFD60A
-            if family.spec.darkInk {
-                paint.ground = Fill(top: UIColor(LitTile.powerTopToken), bottom: .ukRGB(fill))
-                if let level = input.level, level > 0 {
-                    paint.band = Band(fill: .flat(UIColor.white.withAlphaComponent(TileFaceStyle.progressLighten)), fraction: min(1, level))
-                }
-            } else {
-                paint.ground = .flat(glass ? tinted(fill) : .ukRGB(fill))
-                if let level = input.level, level > 0 {
-                    paint.shade = (UIColor.black.withAlphaComponent(TileFaceStyle.progressShade), 1 - min(1, level))
-                }
-            }
-        }
+        let full = paint.band?.fraction == 1
+        let bareLightCell = input.surface == .sheet && input.appearance == .light && !ground.custom && !full
 
         // The sheen and hairline.
         if glass {
-            let bareLightCell = input.surface == .sheet && input.appearance == .light && !style.isFilledOrLit
             if !bareLightCell, !input.isFlat, !TileFinish.omitted.contains("sheen") {
                 // A room's or Quick Link's fill in a sheet gets only the bottom shade, never a highlight.
                 let highlight = !(input.surface == .sheet && style.isColored)
                 paint.sheen = .glass(top: highlight ? tokens.sheenTop : 0, bottom: tokens.sheenBottom)
             }
             if !input.isFlat, !TileFinish.omitted.contains("rim") {
-                let onLightCell = input.appearance == .light && !style.isFilledOrLit
+                let onLightCell = bareLightCell
                 paint.rim = onLightCell ? .solid(resolve(UKInk.separator)) : .lit(top: tokens.rimTop, bottom: tokens.rimBottom)
             }
         } else if case let .filled(family) = style, !family.spec.darkInk {

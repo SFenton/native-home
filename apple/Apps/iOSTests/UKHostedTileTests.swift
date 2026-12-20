@@ -199,4 +199,76 @@ final class UKHostedTileTests: XCTestCase {
         tile.layoutIfNeeded()
         XCTAssertGreaterThan(tile.gridHeight(forWidth: 340), 40)
     }
+
+    func testSpinnerOverPartialBandUsesBandInk() {
+        let host = UIViewController()
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        let half = UKTileFaceContent(title: "Lamp", subtitle: "50%", symbol: "lightbulb.fill", family: .lights,
+                                     isActive: true, showsArc: true, level: 0.5)
+        let face = UKGlassTileFaceView(content: half)
+        face.overrideUserInterfaceStyle = .dark
+        host.view.addSubview(face)
+        face.frame = CGRect(x: 10, y: 80, width: 175, height: 96)
+        face.apply(half, environment: UKTileEnvironment(), animated: false)
+        face.layoutIfNeeded()
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        face.drawnGlyphArcColor.resolvedColor(with: face.traitCollection).getRed(&r, green: &g, blue: &b, alpha: &a)
+        XCTAssertLessThan(r, 0.25, "spinner centered over a warm lit partial band should use dark band ink")
+
+        let sliver = UKTileFaceContent(title: "Lamp", subtitle: "2%", symbol: "lightbulb.fill", family: .lights,
+                                       isActive: true, showsArc: true, level: 0.02)
+        face.apply(sliver, environment: UKTileEnvironment(), animated: false)
+        face.layoutIfNeeded()
+        face.drawnGlyphArcColor.resolvedColor(with: face.traitCollection).getRed(&r, green: &g, blue: &b, alpha: &a)
+        XCTAssertGreaterThan(r, 0.9, "spinner centered past a narrow band should use light remainder ink")
+    }
+
+    func testAppearancePairedGroundFollowsTileAppearanceOnLightPageAndLightSheet() {
+        let host = UIViewController()
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        let pair = AppearanceFill(light: 0xFFFFFF, dark: 0x1C1C1E)
+        let content = UKTileFaceContent(title: "Lamp", subtitle: "Off", symbol: "lightbulb", family: .lights,
+                                        isActive: false, offFill: pair)
+        let face = UKGlassTileFaceView(content: content)
+        face.overrideUserInterfaceStyle = .light
+        host.view.addSubview(face)
+        face.frame = CGRect(x: 10, y: 80, width: 175, height: 72)
+
+        var pageEnv = UKTileEnvironment()
+        pageEnv.surface = .page
+        face.apply(content, environment: pageEnv, animated: false)
+        face.layoutIfNeeded()
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        face.drawnTitleColor.resolvedColor(with: face.traitCollection).getRed(&r, green: &g, blue: &b, alpha: &a)
+        XCTAssertGreaterThan(r, 0.9, "pages stay dark so appearance-paired offFill resolves to its dark member and light ink")
+
+        var sheetEnv = UKTileEnvironment()
+        sheetEnv.surface = .sheet
+        face.apply(content, environment: sheetEnv, animated: false)
+        face.layoutIfNeeded()
+        face.drawnTitleColor.resolvedColor(with: face.traitCollection).getRed(&r, green: &g, blue: &b, alpha: &a)
+        XCTAssertLessThan(r, 0.25, "light sheets resolve appearance-paired offFill to its light member and dark ink")
+    }
+
+    func testUntintedNeutralProgressBandDrawsActionBlueOnLightSheet() {
+        let host = UIViewController()
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        let content = UKTileFaceContent(title: "Blinds", subtitle: "40%", symbol: "blinds.horizontal.open", family: .neutral,
+                                        isActive: false, level: 0.4)
+        let face = UKGlassTileFaceView(content: content)
+        face.overrideUserInterfaceStyle = .light
+        host.view.addSubview(face)
+        face.frame = CGRect(x: 10, y: 80, width: 175, height: 72)
+        var sheetEnv = UKTileEnvironment()
+        sheetEnv.surface = .sheet
+        face.apply(content, environment: sheetEnv, animated: false)
+        face.layoutIfNeeded()
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        let band = try! XCTUnwrap(face.drawnBandColor)
+        band.resolvedColor(with: face.traitCollection).getRed(&r, green: &g, blue: &b, alpha: &a)
+        XCTAssertGreaterThan(b - r, 0.2, "untinted neutral progress band on a light sheet should draw action blue, not white or grey")
+    }
 }

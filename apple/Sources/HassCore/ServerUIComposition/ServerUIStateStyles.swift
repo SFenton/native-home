@@ -123,6 +123,8 @@ extension ServerUICompositionDocument {
         public var look = ServerUITileLook()
         /// The icon and button icon colours and the cell fit (`sh.tile-ink@1`).
         public var ink = ServerUITileInk()
+        /// The off remainder and disabled ground (`sh.tile-ground@1`).
+        public var ground = ServerUITileGround()
         /// Swipe to adjust (`sh.tile-swipe@1`); `nil` is off.
         public var swipe: ServerUITileSwipe? = nil
     }

@@ -46,6 +46,9 @@ public enum ServerUIIngestedCapabilities {
     /// A state tile's icon and button icon colours, its fit in a taller cell, and the ink of a state line on a fill (lane `ni-tc5`).
     public static let tileInk: [String] = ["sh.tile-ink@1"]
 
+    /// The off remainder and disabled ground of a state tile.
+    public static let tileGround = ["sh.tile-ground@1"]
+
     /// A state style rule's icon colour (`glyphTint`), drawn where a tile's own `glyphTint` draws.
     public static let styleGlyphTint: [String] = ["sh.state-style-glyph-tint@1"]
 
@@ -149,5 +152,5 @@ public enum ServerUIIngestedCapabilities {
     public static let formFlow: [String] = ["sh.form-flow@1", "sh.barcode-scanner@1", "sh.photo-capture@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + styleGlyphTint + surface + styleParts + tileContract + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + boundHumidifierBoolean + boundHumidifierChoice + boundHumidifierTimer + humidifierFaultAlert + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + styleGlyphTint + surface + styleParts + tileContract + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + boundHumidifierBoolean + boundHumidifierChoice + boundHumidifierTimer + humidifierFaultAlert + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow }
 }

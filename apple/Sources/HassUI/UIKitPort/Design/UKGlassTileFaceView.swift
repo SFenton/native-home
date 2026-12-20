@@ -16,12 +16,15 @@ struct UKTileFaceContent: Equatable {
     var fillRGB: UInt32?
     /// What ``fillRGB`` is while the interface is dark, when it differs (`sh.solid-appearance@1`); nil keeps ``fillRGB``.
     var fillDarkRGB: UInt32?
+    var offFill: AppearanceFill?
+    var disabledFill: AppearanceFill?
     /// The icon's colour on a face that is neither filled nor an error (`sh.tile-ink@1`); nil keeps the grey.
     var glyphTint: AppearanceFill?
     /// The state line is white at 92% on a style fill (`sh.tile-ink@1`, `fillInk: soft`).
     var softFillInk = false
     var isActive: Bool
     var isUnavailable: Bool
+    var isDisabled = false
     /// The red error face.
     var isError = false
     /// Needs attention and nothing has failed: the error face's recipe in the warning ink.
@@ -53,7 +56,8 @@ struct UKTileFaceContent: Equatable {
     init(title: String, subtitle: String? = nil, symbol: String, tint: UIColor? = nil, family: ColorFamily? = nil, fillRGB: UInt32? = nil,
          fillDarkRGB: UInt32? = nil, glyphTint: AppearanceFill? = nil, softFillInk: Bool = false, isActive: Bool, isUnavailable: Bool = false, isError: Bool = false, isWarning: Bool = false, showsArc: Bool = false,
          showsChevron: Bool = false, level: Double? = nil, levelTint: UIColor? = nil, wash: UIColor? = nil, trailingInset: CGFloat = 0, bottomInset: CGFloat = 0, hidesGlyph: Bool = false,
-         isFlat: Bool = false, textFit: TileTextFit = .natural, probeIdentifier: String? = nil, showsSwipeGrabber: Bool = false, isSwiping: Bool = false) {
+         isFlat: Bool = false, textFit: TileTextFit = .natural, probeIdentifier: String? = nil, showsSwipeGrabber: Bool = false, isSwiping: Bool = false,
+         isDisabled: Bool = false, offFill: AppearanceFill? = nil, disabledFill: AppearanceFill? = nil) {
         self.title = title
         self.subtitle = subtitle
         self.symbol = symbol
@@ -66,6 +70,9 @@ struct UKTileFaceContent: Equatable {
         self.softFillInk = softFillInk
         self.isActive = isActive
         self.isUnavailable = isUnavailable
+        self.isDisabled = isDisabled
+        self.offFill = offFill
+        self.disabledFill = disabledFill
         self.isError = isError
         self.isWarning = isWarning
         self.showsArc = showsArc
@@ -90,6 +97,11 @@ struct UKTileFaceContent: Equatable {
         var isError: Bool
         var isWarning: Bool
         var isUnavailable: Bool
+        var isDisabled: Bool
+        var offRGB: UInt32?
+        var offDarkRGB: UInt32?
+        var disabledRGB: UInt32?
+        var disabledDarkRGB: UInt32?
         var family: ColorFamily?
         var fillRGB: UInt32?
         var fillDarkRGB: UInt32?
@@ -103,8 +115,11 @@ struct UKTileFaceContent: Equatable {
     }
 
     var colorKey: ColorKey {
-        ColorKey(isActive: isActive, isError: isError, isWarning: isWarning, isUnavailable: isUnavailable, family: family, fillRGB: fillRGB, fillDarkRGB: fillDarkRGB, glyphTint: glyphTint,
-                 softFillInk: softFillInk, wash: wash, tint: tint, levelTint: levelTint, hasLevel: (level ?? 0) > 0, isSwiping: isSwiping)
+        ColorKey(isActive: isActive, isError: isError, isWarning: isWarning, isUnavailable: isUnavailable, isDisabled: isDisabled,
+                 offRGB: offFill?.light, offDarkRGB: offFill?.dark, disabledRGB: disabledFill?.light, disabledDarkRGB: disabledFill?.dark,
+                 family: family, fillRGB: fillRGB, fillDarkRGB: fillDarkRGB, glyphTint: glyphTint,
+                 softFillInk: softFillInk, wash: wash, tint: tint, levelTint: levelTint, hasLevel: !isError && !isDisabled && !isUnavailable && (level ?? 0) > 0,
+                 isSwiping: isSwiping)
     }
 }
 
@@ -129,7 +144,6 @@ final class UKGlassTileFaceView: UIView {
     private let groundGradient = CAGradientLayer()
     private let ornamentClip = CALayer()
     private let bandLayer = CAGradientLayer()
-    private let shadeLayer = CALayer()
     private let swipeGrabberLayer = CALayer()
     private let finishLayer = CALayer()
     private let glyphView = UIImageView()
@@ -142,6 +156,20 @@ final class UKGlassTileFaceView: UIView {
     /// The scrolling text of a tile the grid could not widen any more (`TileTextFit.ticker`); made on first use.
     private var titleTicker: UKTickerLabel?
     private var subtitleTicker: UKTickerLabel?
+    private let remainderClipView = UIView()
+    private let remainderContentView = UIView()
+    private var bandClipView: UIView?
+    private var bandContentView: UIView?
+    private var bandGlyph: UIImageView?
+    private var bandTitle: UILabel?
+    private var bandSubtitle: UILabel?
+    private var bandChevron: UIImageView?
+    private var bandTitleTicker: UKTickerLabel?
+    private var bandSubtitleTicker: UKTickerLabel?
+    private var splitInk = false
+    private var splitExitGeneration = 0
+    private var isAnimatingSplitExit = false
+    private var heldEffect: StateTileLook.Indicator?
 
     private var paint: UKTilePaint?
     private var observers: UKObserverTokens?
@@ -165,13 +193,11 @@ final class UKGlassTileFaceView: UIView {
         bandLayer.startPoint = CGPoint(x: 0.5, y: 0)
         bandLayer.endPoint = CGPoint(x: 0.5, y: 1)
         ornamentClip.addSublayer(bandLayer)
-        ornamentClip.addSublayer(shadeLayer)
         ornamentClip.addSublayer(swipeGrabberLayer)
         swipeGrabberLayer.isHidden = true
         swipeGrabberLayer.cornerRadius = 2
         swipeGrabberLayer.cornerCurve = .continuous
         bandLayer.isHidden = true
-        shadeLayer.isHidden = true
         finishLayer.contentsGravity = .resize
         finishLayer.contentsScale = UIScreen.main.scale
         for layer in [groundLayer, groundGradient, ornamentClip, finishLayer] { self.layer.addSublayer(layer) }
@@ -185,7 +211,12 @@ final class UKGlassTileFaceView: UIView {
         glyphArc.isAccessibilityElement = false
         glyphArc.alpha = 0
         glyphArc.isHidden = true
-        for view in [glyphView, glyphArc, titleLabel, subtitleLabel, pendingBar, chevronView] as [UIView] { addSubview(view) }
+        remainderClipView.clipsToBounds = true
+        remainderClipView.isUserInteractionEnabled = false
+        remainderContentView.isUserInteractionEnabled = false
+        addSubview(remainderClipView)
+        remainderClipView.addSubview(remainderContentView)
+        for view in [glyphView, glyphArc, titleLabel, subtitleLabel, pendingBar, chevronView] as [UIView] { remainderContentView.addSubview(view) }
         pendingBar.isHidden = true
 
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) {
@@ -222,7 +253,7 @@ final class UKGlassTileFaceView: UIView {
         let shows = content.showsArc
         if shows { glyphArc.isHidden = false }
         let work = { [self] in
-            glyphView.alpha = shows ? 0 : (content.isUnavailable ? 0.5 : 1)
+            glyphView.alpha = shows ? 0 : (content.isUnavailable || content.isDisabled ? 0.5 : 1)
             glyphArc.alpha = shows ? 1 : 0
         }
         if animated, window != nil {
@@ -234,7 +265,7 @@ final class UKGlassTileFaceView: UIView {
             work()
             glyphArc.isHidden = !shows
         }
-        glyphArc.color = UIColor(TileFaceInk.primaryToken(style: style, appearance: appearance))
+        glyphArc.color = UIColor(restInks.primary)
     }
 
     /// Plays a symbol effect on the face glyph: a held one until ``stopEffects()``, a once-only one (bounce, wiggle) or a warning's pulse a
@@ -242,20 +273,31 @@ final class UKGlassTileFaceView: UIView {
     /// bounce.
     func playEffect(_ indicator: StateTileLook.Indicator, once: Bool) {
         guard indicator.isSymbolEffect, !UKDesign.animationsPaused, !UKDesign.reduceMotion, !content.showsArc, window != nil else { return }
+        if !once { heldEffect = indicator }
+        for target in [glyphView, bandGlyph].compactMap({ $0 }) {
+            applySymbolEffect(indicator, once: once, to: target)
+        }
+    }
+
+    private func applySymbolEffect(_ indicator: StateTileLook.Indicator, once: Bool, to imageView: UIImageView) {
         let options: SymbolEffectOptions = once ? .repeat(1) : .default
         switch indicator {
-        case .pulse: glyphView.addSymbolEffect(.pulse, options: options)
-        case .bounce: glyphView.addSymbolEffect(.bounce, options: .repeat(1))
+        case .pulse: imageView.addSymbolEffect(.pulse, options: options)
+        case .bounce: imageView.addSymbolEffect(.bounce, options: .repeat(1))
         case .breathe:
-            if #available(iOS 18.0, *) { glyphView.addSymbolEffect(.breathe, options: options) } else { glyphView.addSymbolEffect(.pulse, options: options) }
+            if #available(iOS 18.0, *) { imageView.addSymbolEffect(.breathe, options: options) } else { imageView.addSymbolEffect(.pulse, options: options) }
         case .wiggle:
-            if #available(iOS 18.0, *) { glyphView.addSymbolEffect(.wiggle, options: .repeat(1)) } else { glyphView.addSymbolEffect(.bounce, options: .repeat(1)) }
+            if #available(iOS 18.0, *) { imageView.addSymbolEffect(.wiggle, options: .repeat(1)) } else { imageView.addSymbolEffect(.bounce, options: .repeat(1)) }
         case .none, .arc: break
         }
     }
 
     /// Stops every held effect on the face glyph.
-    func stopEffects() { glyphView.removeAllSymbolEffects() }
+    func stopEffects() {
+        heldEffect = nil
+        glyphView.removeAllSymbolEffects()
+        bandGlyph?.removeAllSymbolEffects()
+    }
 
     // MARK: Resolved style
 
@@ -273,15 +315,60 @@ final class UKGlassTileFaceView: UIView {
     }
     private var style: TileFaceStyle {
         .resolve(family: content.family, isActive: content.isActive, isError: content.isError, isWarning: content.isWarning,
-                 isUnavailable: content.isUnavailable,
+                 isUnavailable: content.isUnavailable, isDisabled: content.isDisabled,
                  solidFill: drawnFillRGB)
+    }
+    private var effectiveLevel: Double? {
+        style == .error || content.isDisabled || content.isUnavailable ? nil : content.level
+    }
+
+    private func resolved(_ fill: AppearanceFill?) -> UInt32? { fill?.rgb(isDark: appearance == .dark) }
+    private var groundRGB: UInt32? {
+        if style == .error || style == .warning { return nil }
+        return content.isDisabled || content.isUnavailable ? resolved(content.disabledFill) ?? resolved(content.offFill) : resolved(content.offFill)
+    }
+    private var neutralInks: (primary: HassRGB, secondary: HassRGB, glyph: HassRGB) {
+        let usable = isEnabled && !content.isDisabled && !content.isUnavailable
+        let primary = TileFaceInk.primaryToken(style: style.isFilledOrLit ? .off : style, appearance: appearance)
+        let secondary = style == .error || style == .warning
+            ? TileFaceInk.secondaryToken(style: style, appearance: appearance, finish: finish, surface: environment.surface,
+                                         hasWash: content.wash != nil, inkDefault: environment.inkDefault, isEnabled: usable)
+            : TileFaceInk.secondaryToken(style: .off, appearance: appearance, finish: finish, surface: environment.surface,
+                                         hasWash: content.wash != nil, inkDefault: environment.inkDefault, isEnabled: usable)
+        return (primary, secondary, TileFaceInk.glyphToken(style: style.isFilledOrLit ? .off : style, appearance: appearance, finish: finish,
+                                                           isEnabled: usable,
+                                                           family: content.family, tintGlyph: .white, inkDefault: environment.inkDefault,
+                                                           hasOwnTint: content.hasOwnTint))
+    }
+    private var restInks: (primary: HassRGB, secondary: HassRGB, glyph: HassRGB) {
+        if let rgb = groundRGB {
+            let ink = TileFaceInk.onGround(rgb: rgb, surface: environment.surface, finish: finish)
+            return (ink.primary, ink.secondary, ink.glyph)
+        }
+        return neutralInks
+    }
+    private var bandInks: (primary: HassRGB, secondary: HassRGB, glyph: HassRGB) {
+        switch style {
+        case .lit: return (LitTile.inkToken, LitTile.secondaryInkToken, LitTile.glyphToken)
+        case .filled(let family): return (family.inkToken, family.secondaryInkToken, family.inkToken)
+        case .colored: return (RoomPalette.inkToken, RoomPalette.inkToken, RoomPalette.inkToken)
+        default: return neutralInks
+        }
     }
     /// The colour and opacity the glyph is drawn in, and the state line's colour, for tests of the inks.
     var drawnGlyphColor: UIColor { glyphView.tintColor }
     var drawnGlyphAlpha: CGFloat { glyphView.alpha }
+    var drawnGlyphArcColor: UIColor { glyphArc.color }
+    var drawnTitleColor: UIColor { titleLabel.textColor }
     var drawnStateLineColor: UIColor { subtitleLabel.textColor }
+    var drawnBandTitleColor: UIColor? { bandTitle?.textColor }
+    var drawnBandStateLineColor: UIColor? { bandSubtitle?.textColor }
     /// The band's frame in the face's coordinates (its right edge is the level), for tests of where the swipe's bubble sits.
     var drawnBandFrame: CGRect { bandLayer.frame }
+    var drawnGroundColor: UIColor? { groundLayer.isHidden ? nil : groundLayer.backgroundColor.map { UIColor(cgColor: $0) } }
+    var drawnBandColor: UIColor? { bandLayer.isHidden ? nil : bandLayer.colors?.first.map { UIColor(cgColor: $0 as! CGColor) } }
+    var isSplitInkActive: Bool { splitInk }
+    var bandInkHostFrame: CGRect? { bandClipView?.isHidden == false ? bandClipView?.frame : nil }
     /// The swipe affordance's frame and ink alpha; hidden when unavailable or not authored.
     var drawnSwipeGrabberFrame: CGRect? { swipeGrabberLayer.isHidden ? nil : swipeGrabberLayer.frame }
     var drawnSwipeGrabberAlpha: CGFloat { swipeGrabberLayer.backgroundColor?.alpha ?? 0 }
@@ -303,44 +390,81 @@ final class UKGlassTileFaceView: UIView {
         let finish = finish
         let content = content
         let tintGlyph = tintGlyph(content.tint)
+        let rest = restInks, band = bandInks
+        let glyphEnabled = isEnabled && !content.isUnavailable && !content.isDisabled
 
         updateTextAndGlyph(symbolTransition: symbolTransition)
 
-        // Inks.
-        // A tinted face draws the caller's tint (a UIColor made legible above); every other face is a raw token.
-        let glyphColor: UIColor
-        // An authored icon colour (`sh.tile-ink@1`) replaces the grey on a face that is neither filled nor an error, enabled or not: it is a
-        // colour the document chose, and an unavailable tile draws it at 50% as it draws the grey one (`glyphAlpha` below).
-        if let authored = content.glyphTint, AuthoredTileInk.glyphTintApplies(to: style) { glyphColor = UIColor(authored.token) }
-        else if case .tinted = style, isEnabled,
-                !TileFaceInk.usesPrimaryGlyph(environment.inkDefault, family: content.family, hasOwnTint: content.hasOwnTint) { glyphColor = tintGlyph }
-        else {
-            glyphColor = UIColor(TileFaceInk.glyphToken(style: style, appearance: appearance, finish: finish, isEnabled: isEnabled,
-                                                        family: content.family, tintGlyph: .white, inkDefault: environment.inkDefault,
-                                                        hasOwnTint: content.hasOwnTint))
-        }
-        let primary = UIColor(TileFaceInk.primaryToken(style: style, appearance: appearance))
-        let secondary = UIColor(AuthoredTileInk.stateLineToken(
-            style: style, softFillInk: content.softFillInk,
-            plain: TileFaceInk.secondaryToken(style: style, appearance: appearance, finish: finish, surface: environment.surface,
-                                              hasWash: content.wash != nil, inkDefault: environment.inkDefault, isEnabled: isEnabled)))
-        let chevronColor = secondary.ukOpacity(0.8)
-        let glyphAlpha: CGFloat = content.showsArc ? 0 : (content.isUnavailable ? 0.5 : 1)
-
         let paint = UKTilePaint.make(UKTilePaintInput(
             style: style, surface: environment.surface, appearance: appearance, finish: finish, tint: content.tint, tintGlyph: tintGlyph,
-            wash: content.wash, level: content.level, levelTint: content.levelTint, isEnabled: isEnabled, isUnavailable: content.isUnavailable,
-            reduceTransparency: UIAccessibility.isReduceTransparencyEnabled, traits: traits, isFlat: content.isFlat))
+            wash: content.wash, level: effectiveLevel, levelTint: content.levelTint, isEnabled: isEnabled, isUnavailable: content.isUnavailable,
+            isDisabled: content.isDisabled, offFill: resolved(content.offFill), disabledFill: resolved(content.disabledFill),
+            reduceTransparency: UIAccessibility.isReduceTransparencyEnabled, traits: traits, isFlat: content.isFlat,
+            usesDefaultBandTint: !content.hasOwnTint && (content.family == nil || content.family == .neutral)))
+
+        // Inks.
+        // A tinted face draws the caller's tint (a UIColor made legible above); every other face is a raw token.
+        let usesTintedGlyph = { () -> Bool in
+            if case .tinted = style, glyphEnabled,
+               !TileFaceInk.usesPrimaryGlyph(environment.inkDefault, family: content.family, hasOwnTint: content.hasOwnTint) { return true }
+            return false
+        }()
+        let restGlyphColor: UIColor
+        // An authored icon colour (`sh.tile-ink@1`) replaces the grey on a face that is neither filled nor an error, enabled or not: it is a
+        // colour the document chose, and an unavailable tile draws it at 50% as it draws the grey one (`glyphAlpha` below).
+        if let authored = content.glyphTint, AuthoredTileInk.glyphTintApplies(to: style) { restGlyphColor = UIColor(authored.token) }
+        else if groundRGB != nil { restGlyphColor = UIColor(rest.glyph) }
+        else if usesTintedGlyph { restGlyphColor = tintGlyph }
+        else { restGlyphColor = UIColor(rest.glyph) }
+
+        let bandGlyphColor: UIColor
+        if style.isFilledOrLit { bandGlyphColor = UIColor(band.glyph) }
+        else if let authored = content.glyphTint, AuthoredTileInk.glyphTintApplies(to: style) { bandGlyphColor = UIColor(authored.token) }
+        else if usesTintedGlyph { bandGlyphColor = tintGlyph }
+        else { bandGlyphColor = UIColor(band.glyph) }
+
+        let bandCoversTile = paint.band?.fraction == 1
+        let bandSecondary = AuthoredTileInk.stateLineToken(style: style, softFillInk: content.softFillInk, plain: band.secondary)
+        let faceInk = bandCoversTile ? band : rest
+        let primary = UIColor(faceInk.primary)
+        let secondary = UIColor(bandCoversTile ? bandSecondary : rest.secondary)
+        let chevronColor = secondary.ukOpacity(0.8)
+        let glyphAlpha: CGFloat = content.showsArc ? 0 : (content.isUnavailable || content.isDisabled ? 0.5 : 1)
+
+        let wasSplit = splitInk
+        splitInk = (paint.band.map { $0.fraction > 0 && $0.fraction < 1 } ?? false) && (rest.primary != band.primary || rest.secondary != bandSecondary || rest.glyph != band.glyph)
+        let animatingSplitExit = levelOnly && window != nil && !UKDesign.reduceMotion && wasSplit && !splitInk
+        if splitInk, bandClipView == nil { ensureBandInk(); updateTextAndGlyph() }
+        if !wasSplit && splitInk {
+            splitExitGeneration += 1
+            isAnimatingSplitExit = false
+            UIView.performWithoutAnimation { bandClipView?.isHidden = false; layoutBand() }
+        } else if !splitInk && !animatingSplitExit {
+            splitExitGeneration += 1
+            isAnimatingSplitExit = false
+            bandClipView?.isHidden = true
+        }
+        bandTitle?.textColor = UIColor(band.primary)
+        bandSubtitle?.textColor = UIColor(bandSecondary)
+        bandTitleTicker?.textColor = UIColor(band.primary)
+        bandSubtitleTicker?.textColor = UIColor(bandSecondary)
+        bandGlyph?.tintColor = bandGlyphColor
+        bandGlyph?.alpha = glyphAlpha
+        bandChevron?.tintColor = UIColor(bandSecondary).ukOpacity(0.8)
 
         let animate = animated && window != nil
-        let work = { [self] in
+        let applyInks = { [self] in
             titleLabel.textColor = primary
             subtitleLabel.textColor = secondary
             titleTicker?.textColor = primary
             subtitleTicker?.textColor = secondary
-            glyphView.tintColor = glyphColor
+            glyphView.tintColor = bandCoversTile ? bandGlyphColor : restGlyphColor
             chevronView.tintColor = chevronColor
             glyphView.alpha = glyphAlpha
+            updateGlyphArcColor(for: paint)
+        }
+        let work = { [self] in
+            applyInks()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             applyPaint(paint)
@@ -349,27 +473,115 @@ final class UKGlassTileFaceView: UIView {
         if animate && !levelOnly {
             // Ground, rim, ink and glyph cross-fade together (0.6 s, 0.2 s with Reduce Motion).
             UKMotion.stateFade("GlassTile", view: self, animated: true, work)
-        } else if levelOnly && window != nil {
-            // The band, shade and affordance glide together; nothing else changes.
-            let before = (bandLayer.frame, shadeLayer.frame, swipeGrabberLayer.frame)
-            work()
-            let after = (bandLayer.frame, shadeLayer.frame, swipeGrabberLayer.frame)
+        } else if animatingSplitExit {
+            splitExitGeneration += 1
+            let generation = splitExitGeneration
+            isAnimatingSplitExit = true
+            let before = (bandLayer.frame, swipeGrabberLayer.frame, remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            applyPaint(paint)
+            CATransaction.commit()
+            let afterBand = bandLayer.frame
+            let afterGrabber = swipeGrabberLayer.frame
+            let size = bounds.size
+            let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+            let targetW: CGFloat = (paint.band?.fraction ?? 0) >= 1 ? size.width : 0
+            let targetBandClip = CGRect(x: rtl ? size.width - targetW : 0, y: 0, width: targetW, height: size.height)
+            let targetBandContent = CGRect(x: rtl ? -(size.width - targetW) : 0, y: 0, width: size.width, height: size.height)
+            let targetRemClip = CGRect(x: rtl ? 0 : targetW, y: 0, width: size.width - targetW, height: size.height)
+            let targetRemContent = CGRect(x: rtl ? 0 : -targetW, y: 0, width: size.width, height: size.height)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             bandLayer.frame = before.0
-            shadeLayer.frame = before.1
-            swipeGrabberLayer.frame = before.2
+            swipeGrabberLayer.frame = before.1
             CATransaction.commit()
+            UIView.performWithoutAnimation {
+                bandClipView?.isHidden = false
+                remainderClipView.frame = before.2
+                remainderContentView.frame = before.3
+                if let beforeClip = before.4 { bandClipView?.frame = beforeClip }
+                if let beforeContent = before.5 { bandContentView?.frame = beforeContent }
+            }
+            UKMotion.quick {
+                bandLayer.frame = afterBand
+                swipeGrabberLayer.frame = afterGrabber
+            }
+            UIView.animate(withDuration: UKMotion.quickDuration, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+                self.remainderClipView.frame = targetRemClip
+                self.remainderContentView.frame = targetRemContent
+                self.bandClipView?.frame = targetBandClip
+                self.bandContentView?.frame = targetBandContent
+            } completion: { _ in
+                guard self.splitExitGeneration == generation, !self.splitInk else { return }
+                self.isAnimatingSplitExit = false
+                self.bandClipView?.isHidden = true
+                self.remainderClipView.frame = self.bounds
+                self.remainderContentView.frame = self.bounds
+                applyInks()
+            }
+        } else if levelOnly && window != nil {
+            let before = (bandLayer.frame, swipeGrabberLayer.frame, remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+            work()
+            let after = (bandLayer.frame, swipeGrabberLayer.frame, remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            bandLayer.frame = before.0
+            swipeGrabberLayer.frame = before.1
+            CATransaction.commit()
+            UIView.performWithoutAnimation {
+                remainderClipView.frame = before.2
+                remainderContentView.frame = before.3
+                if let beforeClip = before.4 { bandClipView?.frame = beforeClip }
+                if let beforeContent = before.5 { bandContentView?.frame = beforeContent }
+            }
             UKMotion.quick {
                 bandLayer.frame = after.0
-                shadeLayer.frame = after.1
-                swipeGrabberLayer.frame = after.2
+                swipeGrabberLayer.frame = after.1
+            }
+            if UKDesign.reduceMotion {
+                remainderClipView.frame = after.2
+                remainderContentView.frame = after.3
+                if let afterClip = after.4 { bandClipView?.frame = afterClip }
+                if let afterContent = after.5 { bandContentView?.frame = afterContent }
+            } else {
+                UIView.animate(withDuration: UKMotion.quickDuration, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
+                    self.remainderClipView.frame = after.2
+                    self.remainderContentView.frame = after.3
+                    if let afterClip = after.4 { self.bandClipView?.frame = afterClip }
+                    if let afterContent = after.5 { self.bandContentView?.frame = afterContent }
+                }
             }
         } else {
             work()
         }
         setNeedsLayout()
         invalidateIntrinsicContentSize()
+    }
+
+    private func ensureBandInk() {
+        guard bandClipView == nil else { return }
+        let clip = UIView(), host = UIView()
+        clip.clipsToBounds = true
+        clip.isUserInteractionEnabled = false
+        clip.isAccessibilityElement = false
+        clip.accessibilityElementsHidden = true
+        host.isUserInteractionEnabled = false
+        host.isAccessibilityElement = false
+        host.accessibilityElementsHidden = true
+        clip.addSubview(host)
+        addSubview(clip)
+        bandClipView = clip
+        bandContentView = host
+        let glyph = UIImageView(), title = UILabel(), subtitle = UILabel(), chevron = UIImageView()
+        glyph.contentMode = .center
+        chevron.contentMode = .center
+        for label in [title, subtitle] { label.numberOfLines = 0; label.lineBreakMode = .byWordWrapping; label.isAccessibilityElement = false }
+        for view in [glyph, title, subtitle, chevron] as [UIView] { view.isAccessibilityElement = false; host.addSubview(view) }
+        bandGlyph = glyph; bandTitle = title; bandSubtitle = subtitle; bandChevron = chevron
+        if let heldEffect, !UKDesign.animationsPaused, !UKDesign.reduceMotion, !content.showsArc, window != nil {
+            applySymbolEffect(heldEffect, once: false, to: glyph)
+        }
     }
 
     /// Sets the labels' fonts and text, the glyph and the pending bar: everything that decides the face's size.
@@ -380,8 +592,12 @@ final class UKGlassTileFaceView: UIView {
         titleLabel.font = UKFont.tileTitle(traits)
         subtitleLabel.font = UKFont.preferred(.footnote, monospacedDigit: true, traits: traits)
         titleLabel.text = content.title
+        bandTitle?.font = titleLabel.font
+        bandSubtitle?.font = subtitleLabel.font
+        bandTitle?.text = content.title
         let showsPending = content.subtitle != nil && environment.valuesPending
         subtitleLabel.text = showsPending ? nil : content.subtitle
+        bandSubtitle?.text = subtitleLabel.text
         pendingBar.isHidden = !showsPending
         switch fit {
         case .natural:
@@ -404,18 +620,24 @@ final class UKGlassTileFaceView: UIView {
         subtitleLabel.baselineAdjustment = .alignCenters
         titleLabel.isHidden = fit == .ticker
         subtitleLabel.isHidden = content.subtitle == nil || showsPending || fit == .ticker
+        bandTitle?.isHidden = titleLabel.isHidden
+        bandSubtitle?.isHidden = subtitleLabel.isHidden
         updateTickers(showsPending: showsPending)
 
         let isRow = layoutKind == .row
         glyphView.isHidden = content.hidesGlyph
+        bandGlyph?.isHidden = content.hidesGlyph
         let image = UKFont.symbol(content.symbol, style: isRow ? .title2 : .title3, filled: content.isActive || style.isColored, traits: traits)
         if symbolTransition, window != nil, !UKDesign.reduceMotion, let image {
             glyphView.setSymbolImage(image, contentTransition: .replace)
         } else {
             glyphView.image = image
         }
+        bandGlyph?.image = image
         chevronView.image = UKFont.symbol("chevron.right", style: .footnote, weight: .semibold, traits: traits)
         chevronView.isHidden = !content.showsChevron
+        bandChevron?.image = chevronView.image
+        bandChevron?.isHidden = chevronView.isHidden
     }
 
     /// Makes, feeds and hides the scrolling text: the title and state line of a tile the grid could not widen (`TileTextFit.ticker`),
@@ -424,20 +646,22 @@ final class UKGlassTileFaceView: UIView {
         guard content.textFit == .ticker else {
             titleTicker?.isHidden = true
             subtitleTicker?.isHidden = true
+            bandTitleTicker?.isHidden = true
+            bandSubtitleTicker?.isHidden = true
             return
         }
         let wraps = traits.ukIsAccessibilitySize
         if titleTicker == nil {
             let ticker = UKTickerLabel(content.title, textStyle: .subheadline, weight: .bold, wraps: wraps)
             ticker.textColor = titleLabel.textColor
-            addSubview(ticker)
+            remainderContentView.addSubview(ticker)
             titleTicker = ticker
         }
         if subtitleTicker == nil {
             let ticker = UKTickerLabel(content.subtitle ?? "", textStyle: .footnote, wraps: wraps)
             ticker.monospacedDigit = true
             ticker.textColor = subtitleLabel.textColor
-            addSubview(ticker)
+            remainderContentView.addSubview(ticker)
             subtitleTicker = ticker
         }
         titleTicker?.text = content.title
@@ -448,6 +672,31 @@ final class UKGlassTileFaceView: UIView {
         subtitleTicker?.wraps = wraps
         subtitleTicker?.probe = content.probeIdentifier.map { "\($0).subtitle.ticker" }
         subtitleTicker?.isHidden = content.subtitle == nil || showsPending
+        if let host = bandContentView {
+            if bandTitleTicker == nil {
+                let ticker = UKTickerLabel(content.title, textStyle: .subheadline, weight: .bold, wraps: wraps)
+                ticker.isMirror = true
+                ticker.isAccessibilityElement = false
+                host.addSubview(ticker)
+                bandTitleTicker = ticker
+            }
+            if bandSubtitleTicker == nil {
+                let ticker = UKTickerLabel(content.subtitle ?? "", textStyle: .footnote, wraps: wraps)
+                ticker.monospacedDigit = true
+                ticker.isMirror = true
+                ticker.isAccessibilityElement = false
+                host.addSubview(ticker)
+                bandSubtitleTicker = ticker
+            }
+            bandTitleTicker?.text = content.title
+            bandTitleTicker?.wraps = wraps
+            bandTitleTicker?.isHidden = false
+            bandSubtitleTicker?.text = content.subtitle ?? ""
+            bandSubtitleTicker?.wraps = wraps
+            bandSubtitleTicker?.isHidden = subtitleTicker?.isHidden == true
+            titleTicker?.mirror = bandTitleTicker
+            subtitleTicker?.mirror = bandSubtitleTicker
+        }
     }
 
     /// The height a face with `content` takes `width` wide, for a grid that measures every tile with one prototype. Touches only
@@ -478,12 +727,6 @@ final class UKGlassTileFaceView: UIView {
         } else {
             bandLayer.isHidden = true
         }
-        if let shade = new.shade {
-            shadeLayer.backgroundColor = cg(shade.color)
-            shadeLayer.isHidden = false
-        } else {
-            shadeLayer.isHidden = true
-        }
         layoutBand()
         layoutSwipeGrabber()
         updateFinishImage(force: true)
@@ -494,24 +737,48 @@ final class UKGlassTileFaceView: UIView {
     private func layoutBand() {
         let size = bounds.size
         ornamentClip.frame = CGRect(origin: .zero, size: size)
-        let partial = (paint?.band.map { $0.fraction < 1 } ?? false) || paint?.shade != nil
+        let partial = paint?.band.map { $0.fraction < 1 } ?? false
         ornamentClip.masksToBounds = partial
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
-        if let band = paint?.band, !bandLayer.isHidden {
-            let width = size.width * band.fraction
+        let scale = window?.screen.scale ?? traits.displayScale
+        let pixels = scale > 0 ? scale : 1
+        let width = ((size.width * (paint?.band?.fraction ?? 0)) * pixels).rounded() / pixels
+        if paint?.band != nil, !bandLayer.isHidden {
             bandLayer.frame = CGRect(x: rtl ? size.width - width : 0, y: 0, width: width, height: size.height)
             bandLayer.cornerRadius = partial ? 0 : HassTokens.Radius.tile
             bandLayer.cornerCurve = .continuous
         }
-
-        if let shade = paint?.shade, !shadeLayer.isHidden {
-            let width = size.width * shade.fraction
-            shadeLayer.frame = CGRect(x: rtl ? 0 : size.width - width, y: 0, width: width, height: size.height)
+        if splitInk {
+            bandClipView?.frame = CGRect(x: rtl ? size.width - width : 0, y: 0, width: width, height: size.height)
+            bandContentView?.frame = CGRect(x: rtl ? -(size.width - width) : 0, y: 0, width: size.width, height: size.height)
+            remainderClipView.frame = CGRect(x: rtl ? 0 : width, y: 0, width: size.width - width, height: size.height)
+            remainderContentView.frame = CGRect(x: rtl ? 0 : -width, y: 0, width: size.width, height: size.height)
+        } else if !isAnimatingSplitExit {
+            remainderClipView.frame = bounds
+            remainderContentView.frame = bounds
         }
+        updateGlyphArcColor()
+    }
+
+    private func updateGlyphArcColor(for activePaint: UKTilePaint? = nil) {
+        let currentPaint = activePaint ?? paint
+        let fraction = currentPaint?.band?.fraction ?? 0
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let inBand: Bool
+        if fraction >= 1 {
+            inBand = true
+        } else if fraction > 0, bounds.width > 0 {
+            let x = glyphArc.frame.width > 0 ? glyphArc.frame.midX : glyphView.frame.midX
+            let logicalX = rtl ? bounds.width - x : x
+            inBand = logicalX < bounds.width * fraction
+        } else {
+            inBand = false
+        }
+        glyphArc.color = UIColor((inBand ? bandInks : restInks).primary)
     }
 
     private func layoutSwipeGrabber() {
-        let shown = content.showsSwipeGrabber && !content.isUnavailable
+        let shown = content.showsSwipeGrabber && !content.isUnavailable && !content.isDisabled && style != .error
         swipeGrabberLayer.isHidden = !shown
         guard shown else { return }
         let pad = HassTokens.Spacing.m
@@ -528,7 +795,7 @@ final class UKGlassTileFaceView: UIView {
             maxX = bounds.width - edgeInset - grabberWidth
         }
         guard maxX >= minX, usableHeight >= 14 else { swipeGrabberLayer.isHidden = true; return }
-        let level = min(1, max(0, content.level ?? 0))
+        let level = min(1, max(0, effectiveLevel ?? 0))
         let rawX = bounds.width * level - grabberWidth - bandInset
         let logicalX = min(maxX, max(minX, rawX))
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
@@ -538,12 +805,11 @@ final class UKGlassTileFaceView: UIView {
         let grabberY = (usableHeight - grabberHeight) / 2 * alignedScale
         swipeGrabberLayer.frame = CGRect(x: grabberX.rounded() / alignedScale, y: grabberY.rounded() / alignedScale,
                                           width: grabberWidth, height: grabberHeight)
-        let ink = TileFaceInk.primaryToken(style: style, appearance: appearance)
+        let inBand = paint?.band.map { $0.fraction > 0 && (rtl ? bounds.width - (swipeGrabberLayer.frame.midX) : swipeGrabberLayer.frame.midX) < bounds.width * $0.fraction } ?? false
+        let ink = inBand ? bandInks.primary : restInks.primary
         let alpha: CGFloat
         if traits.accessibilityContrast == .high { alpha = content.isSwiping ? 1 : 0.95 }
-        else if UIAccessibility.isReduceTransparencyEnabled { alpha = content.isSwiping ? 0.90 : 0.80 }
-        else if appearance == .light, style == .off { alpha = content.isSwiping ? 0.75 : 0.45 }
-        else { alpha = content.isSwiping ? 0.80 : 0.50 }
+        else { alpha = content.isSwiping ? 0.85 : 0.62 }
         swipeGrabberLayer.backgroundColor = UIColor(ink).resolvedColor(with: traits).withAlphaComponent(alpha).cgColor
     }
 
@@ -676,15 +942,38 @@ final class UKGlassTileFaceView: UIView {
         glyphArc.scaleOverride = UKFont.scaled(1, relativeTo: layoutKind == .row ? .title2 : .title3, traits: traits)
         let arc = glyphArc.sizeThatFits(.zero)
         glyphArc.frame = CGRect(x: glyphView.frame.midX - arc.width / 2, y: glyphView.frame.midY - arc.height / 2, width: arc.width, height: arc.height)
+        if content.showsArc, glyphArc.superview !== self { addSubview(glyphArc) }
+        else if !content.showsArc, glyphArc.superview !== remainderContentView { remainderContentView.addSubview(glyphArc) }
+        updateGlyphArcColor()
         place(titleLabel, frames.title)
         place(subtitleLabel, frames.subtitle)
         if let titleTicker { place(titleTicker, frames.title) }
         if let subtitleTicker { place(subtitleTicker, frames.subtitle) }
         place(pendingBar, frames.pending)
+        if !pendingBar.isHidden, pendingBar.superview !== self { addSubview(pendingBar) }
+        else if pendingBar.isHidden, pendingBar.superview !== remainderContentView { remainderContentView.addSubview(pendingBar) }
         place(chevronView, frames.chevron)
+        if let bandGlyph { place(bandGlyph, frames.glyph) }
+        if let bandTitle { place(bandTitle, frames.title) }
+        if let bandSubtitle { place(bandSubtitle, frames.subtitle) }
+        if let bandChevron { place(bandChevron, frames.chevron) }
+        if let bandTitleTicker { place(bandTitleTicker, frames.title) }
+        if let bandSubtitleTicker { place(bandSubtitleTicker, frames.subtitle) }
         let isRTL = mirror
         titleLabel.textAlignment = isRTL ? .right : .left
         subtitleLabel.textAlignment = isRTL ? .right : .left
+        bandTitle?.textAlignment = titleLabel.textAlignment
+        bandSubtitle?.textAlignment = subtitleLabel.textAlignment
+        bandTitle?.numberOfLines = titleLabel.numberOfLines
+        bandTitle?.lineBreakMode = titleLabel.lineBreakMode
+        bandSubtitle?.numberOfLines = subtitleLabel.numberOfLines
+        bandSubtitle?.lineBreakMode = subtitleLabel.lineBreakMode
+        bandSubtitle?.adjustsFontSizeToFitWidth = subtitleLabel.adjustsFontSizeToFitWidth
+        bandSubtitle?.minimumScaleFactor = subtitleLabel.minimumScaleFactor
+        titleTicker?.textAlignment = titleLabel.textAlignment
+        subtitleTicker?.textAlignment = subtitleLabel.textAlignment
+        bandTitleTicker?.textAlignment = titleLabel.textAlignment
+        bandSubtitleTicker?.textAlignment = subtitleLabel.textAlignment
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for layer in [groundLayer, groundGradient, finishLayer] { layer.frame = bounds }

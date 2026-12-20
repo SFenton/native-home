@@ -14,6 +14,8 @@ Both repositories carry the same envelope fixtures, index and pending list byte 
   list, drop the promoted IDs from the pending list, and update the affected `pending-*` cases to reflect the reader's actual outcome.
 - `capabilities.json`: the released app's supported capability strings, sorted. Native's current compiler inventory may lead
   this list; update it only after the compatible reader ships.
+- `tile-ground-*` (6 accept, 10 reject) covers `sh.tile-ground@1`: optional exact off/disabled grounds, appearance pairs,
+  library template emission, absent defaults and projected-face refusal. Regenerate with `scripts/generate-tile-ground-corpus.ts`.
 - The `sheet-subtitle-*` files cover `sh.sheet-subtitle@1`: the optional root presentation slot accepts a literal, typed
   read or expression, rejects a missing capability, invalid source or value type, and returns to an old envelope with
   no id when removed. The accepted read uses a direct Humidifier `stateText` projection with `Unavailable` fallback and

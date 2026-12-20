@@ -98,6 +98,10 @@ final class UKTickerLabel: UIView {
     static let probeEnabled = TickerLabel.probeEnabled
     /// Whether the label's section is on screen; a ticker holds still behind another tab (`tickerIsOnScreen`).
     var isSectionOnScreen = true { didSet { sync() } }
+    /// Mirror mode for a split-ink overlay label: follows the primary ticker's exact offset instead of running its own clock.
+    var isMirror = false { didSet { sync(); applyOffset() } }
+    /// Optional split-ink mirror ticker kept frame-locked to this ticker's horizontal scroll offset.
+    weak var mirror: UKTickerLabel? { didSet { mirror?.applyMirrorOffset(currentOffset) } }
 
     // MARK: State
 
@@ -108,6 +112,7 @@ final class UKTickerLabel: UIView {
     private let probeView = UIView()
     private var plan = TickerPlan(textWidth: 0, columnWidth: 0)
     private var clock = TickerClock()
+    private var mirroredOffset: CGFloat = 0
     private var link: CADisplayLink?
     private var interval: Telemetry.Interval?
     private var gate: UKTickerScrollGate?
@@ -238,11 +243,21 @@ final class UKTickerLabel: UIView {
             updateVisibility()
             sync()
         }
-        updateFade(offset: currentOffset)
+        let offset = currentOffset
+        updateFade(offset: offset)
+        if !isMirror { mirror?.applyMirrorOffset(offset) }
         positionProbe()
     }
 
-    private var currentOffset: CGFloat { isTicking ? plan.offset(at: clock.elapsed(at: .now)) : 0 }
+    private var currentOffset: CGFloat {
+        if isMirror { return isTicking ? mirroredOffset : 0 }
+        return isTicking ? plan.offset(at: clock.elapsed(at: .now)) : 0
+    }
+
+    func applyMirrorOffset(_ offset: CGFloat) {
+        mirroredOffset = offset
+        applyOffset()
+    }
 
     /// A mask that is clear in the middle and fades each edge over ``MotionTokens/Ticker/fadeWidth``, the leading edge only once the
     /// text has moved (at rest the first letter stays solid, aligned with the glyph above), the trailing edge only while there is more
@@ -267,7 +282,7 @@ final class UKTickerLabel: UIView {
 
     /// Whether the label may run now.
     private var shouldRun: Bool {
-        isTicking && plan.overflows && window != nil && !isHidden && isSectionOnScreen
+        !isMirror && isTicking && plan.overflows && window != nil && !isHidden && isSectionOnScreen
             && window?.windowScene?.activationState == .foregroundActive && !isScrolling && !plan.isFinished(at: clock.elapsed(at: .now))
     }
 
@@ -341,6 +356,7 @@ final class UKTickerLabel: UIView {
         movingLabel.frame.origin.x = -offset
         CATransaction.commit()
         updateFade(offset: offset)
+        if !isMirror { mirror?.applyMirrorOffset(offset) }
     }
 
     // MARK: Probe

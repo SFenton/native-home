@@ -13,9 +13,10 @@ public enum TileActionInk {
     ///   under 3:1 against that disc (``offGlyphPasses(_:)``).
     public static func resolve(face: TileActionFace, isOn: Bool, family: ColorFamily?) -> (disc: Color, glyph: Color) {
         if face == .lit { return (LitTile.ink, .white) }
+        if face == .light { return isOn ? (family?.fill ?? LitTile.ink, .white) : (.black.opacity(lightDiscOpacity), LitTile.ink) }
         if isOn { return (.white, family?.fill ?? LitTile.ink) }
         switch face {
-        case .filled, .lit: return (.black.opacity(filledDiscOpacity), .white)
+        case .filled, .lit, .light: return (.black.opacity(filledDiscOpacity), .white)
         case .dark:
             guard let family, offGlyphPasses(family) else { return (.white.opacity(darkDiscOpacity), .white) }
             return (.white.opacity(darkDiscOpacity), family.offGlyph)
@@ -28,9 +29,12 @@ public enum TileActionInk {
     public static func resolveTokens(face: TileActionFace, isOn: Bool, family: ColorFamily?,
                                      discGlyphTint: HassRGB? = nil) -> (disc: HassRGB, glyph: HassRGB) {
         if face == .lit { return (LitTile.inkToken, .white) }
+        if face == .light {
+            return isOn ? (family?.fillToken ?? LitTile.inkToken, .white) : (HassRGB.black.opacity(lightDiscOpacity), discGlyphTint ?? LitTile.inkToken)
+        }
         if isOn { return (.white, family?.fillToken ?? LitTile.inkToken) }
         switch face {
-        case .filled, .lit: return (HassRGB.black.opacity(filledDiscOpacity), .white)
+        case .filled, .lit, .light: return (HassRGB.black.opacity(filledDiscOpacity), .white)
         case .dark:
             if let discGlyphTint { return (HassRGB.white.opacity(darkDiscOpacity), discGlyphTint) }
             guard let family, offGlyphPasses(family) else { return (HassRGB.white.opacity(darkDiscOpacity), .white) }
@@ -40,6 +44,8 @@ public enum TileActionInk {
 
     /// The white disc's opacity on a dark tile.
     public static let darkDiscOpacity = 0.16
+    /// The black disc's opacity on a light tile.
+    public static let lightDiscOpacity = 0.10
     /// The black disc's opacity on a filled tile.
     public static let filledDiscOpacity = 0.18
     /// The least contrast a glyph keeps against its disc (WCAG 1.4.11).

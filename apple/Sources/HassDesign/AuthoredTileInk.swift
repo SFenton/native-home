@@ -28,9 +28,8 @@ public enum AuthoredTileInk {
         return tint
     }
 
-    /// Whether the button glyphs take the authored colour on this disc face: only a dark face does; a filled face keeps its black 18% disc with a
-    /// white glyph.
-    public static func discGlyphTintApplies(to face: TileActionFace) -> Bool { face == .dark }
+    /// Whether the button glyphs take the authored colour on this disc face: both neutral grounds do; fills keep their fixed ink.
+    public static func discGlyphTintApplies(to face: TileActionFace) -> Bool { face == .dark || face == .light }
 
     /// The state line's colour: the soft ink (white at 92%) on a style fill when asked, else `plain`.
     public static func stateLineToken(style: TileFaceStyle, softFillInk: Bool, plain: HassRGB) -> HassRGB {

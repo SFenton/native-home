@@ -2,6 +2,7 @@ import HassDesign
 import SwiftUI
 import UIKit
 import XCTest
+@testable import HassUI
 
 /// The SwiftUI colours of a tile face resolve to the same sRGB as their tokens, on the real UIKit colour system.
 /// (The host `swift test` run compares the tokens; SwiftUI `Color` has no usable equality or resolution there.)
@@ -42,6 +43,21 @@ final class UKHostedTileFaceInkColourTests: XCTestCase {
             components(TileFaceInk.secondary(style: .off, appearance: .dark, finish: .solid, surface: .page, hasWash: false)),
             components(TileFaceInk.secondaryToken(style: .off, appearance: .dark, finish: .solid, surface: .page, hasWash: false)),
             accuracy: 0.001)
+    }
+
+    func testCustomGroundInkAndLightDiscKeepContrastOnEverySurface() {
+        for surface in [TileSurface.page, .sheet] {
+            for (rgb, dark) in [(0xD1D1D6, true), (0x3A3A3C, false), (0x7A3FB0, false), (0xFFE45C, true)] as [(UInt32, Bool)] {
+                let ink = TileFaceInk.onGround(rgb: rgb, surface: surface)
+                XCTAssertEqual(ink.prefersDarkInk, dark)
+                XCTAssertEqual(components(Color(ink.primary)), components(Color(dark ? LitTile.inkToken : .white)), accuracy: 0.001)
+            }
+        }
+        let off = TileActionInk.resolveTokens(face: .light, isOn: false, family: nil, discGlyphTint: HassRGB(rgb: 0x7A3FB0))
+        XCTAssertEqual(off.glyph, HassRGB(rgb: 0x7A3FB0))
+        let on = TileActionInk.resolveTokens(face: .light, isOn: true, family: .lights)
+        XCTAssertEqual(on.glyph, .white)
+        XCTAssertEqual(on.disc, LitTile.inkToken)
     }
 }
 

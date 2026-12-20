@@ -1980,32 +1980,17 @@
    }
   },
   {
-   "name": "TintedGlassGround",
-   "kind": "struct",
-   "file": "apple/Sources/HassDesign/TintedGlassGround.swift",
+   "name": "TileSurfaceModel",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/TileGround.swift",
    "pattern": "entity-tile",
    "tests": {
     "swift": [
-     "ChipTint",
-     "ColorFamily"
+     "TileFinishTests"
     ],
     "journeys": []
    },
-   "systemApi": "Keep. System alternative: 17: `Material` (`.ultraThinMaterial`) per tile. 18: same. 26: `glassEffect(_:in:)`, `GlassEffectContainer`. See .agents/design/apple/system-api-audit.md."
-  },
-  {
-   "name": "TintedGlassSheen",
-   "kind": "struct",
-   "file": "apple/Sources/HassDesign/TintedGlassSheen.swift",
-   "pattern": "entity-tile",
-   "tests": {
-    "swift": [
-     "ChipTint",
-     "ColorFamily"
-    ],
-    "journeys": []
-   },
-   "systemApi": "Keep. System alternative: 17: `Material` (`.ultraThinMaterial`) per tile. 18: same. 26: `glassEffect(_:in:)`, `GlassEffectContainer`. See .agents/design/apple/system-api-audit.md."
+   "systemApi": "Analytic ground and band compositing. The UIKit renderer uses plain CALayers; no live blur or offscreen mask."
   },
   {
    "name": "TransientFailure",

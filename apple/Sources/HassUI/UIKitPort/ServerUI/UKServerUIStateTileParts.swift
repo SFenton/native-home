@@ -30,10 +30,11 @@ enum UKServerUIStateTileParts {
     ///   - reader: What the tile's expressions read.
     ///   - subtitle: The subtitle's text once resolved, or `nil` to keep the style's words.
     ///   - unknown: Whether the entity cannot be read now (hidden, loading or unavailable): the faces and discs then stand down.
+    ///   - allowed: The tile-level enabled condition, separate from unknown so a fault can still win.
     ///   - busy: Whether a call from this tile is in flight.
     ///   - read: Reads a typed value for a disc's label that is a text slot.
     ///   - memory: What the tile's discs last showed: for `whenUnknown: keep`, and the symbol and words of a rule that is still loading.
-    static func apply(_ tile: D.StateTile, to model: inout UKGlassTileModel, reader: some ServerUIReading, subtitle: String?, unknown: Bool,
+    static func apply(_ tile: D.StateTile, to model: inout UKGlassTileModel, reader: some ServerUIReading, subtitle: String?, unknown: Bool, allowed: Bool,
                       busy: Bool, read: (D.Read) -> ServerUIReadResult = { _ in .unavailable },
                       memory: inout UKServerUILayoutMemory,
                       subtitleSizingText: String? = nil,
@@ -42,7 +43,7 @@ enum UKServerUIStateTileParts {
             model.subtitle = subtitle.isEmpty ? nil : subtitle
             model.stateCandidates.append(subtitleSizingText ?? subtitle)
         }
-        if tile.parts.progress != nil { model.progress = ServerUILayoutRules.progress(tile.parts.progress, in: reader) }
+        if tile.parts.progress != nil { model.progress = allowed && !unknown ? ServerUILayoutRules.progress(tile.parts.progress, in: reader) : nil }
         var shown: [String: Bool] = [:]
         let discs = tile.parts.discs.filter { disc in
             let visible = disc.visibility?.isShown(reader, previous: memory.discs[disc.id]) ?? true
@@ -50,11 +51,11 @@ enum UKServerUIStateTileParts {
             return visible
         }
         // A disc's `enabledWhen` (`sh.enabled-when@1`) dims it and stops its tap; `keep` repeats the answer remembered here.
-        var allowed: [String: Bool] = [:]
+        var discAllowed: [String: Bool] = [:]
         for disc in discs {
             let key = "enabled:" + disc.id
             let answer = ServerUIEnabledRule.allows(disc.enabledWhen, previous: memory.discs[key], in: reader)
-            allowed[disc.id] = answer
+            discAllowed[disc.id] = answer
             shown[key] = answer
         }
         memory.discs = shown
@@ -69,7 +70,7 @@ enum UKServerUIStateTileParts {
             memory.discLabels[disc.id] = words
             let identifier = itemID(disc)
             if case .domain(let action) = disc.action, var spec = domainSpec(action) {
-                if unknown || allowed[disc.id] == false { spec = spec.with(phase: .unavailable) }
+                if unknown || !allowed || discAllowed[disc.id] == false { spec = spec.with(phase: .unavailable) }
                 else if busy, spec.phase == .ready { spec = spec.with(phase: .inFlight) }
                 specs[identifier] = spec
                 var item = TileActionItem(spec)
@@ -79,7 +80,7 @@ enum UKServerUIStateTileParts {
                 return item
             }
             return TileActionItem(id: identifier, verb: words, symbol: ServerUISymbolFallback.resolve(symbol.name),
-                                  phase: unknown || allowed[disc.id] == false ? .unavailable : busy ? .inFlight : .ready, feedback: .momentary,
+                                  phase: unknown || !allowed || discAllowed[disc.id] == false ? .unavailable : busy ? .inFlight : .ready, feedback: .momentary,
                                   // The tile's own title follows the words ("Start Main Floor"); otherwise the words are the whole label.
                                   label: disc.namesTile ? nil : words)
         }

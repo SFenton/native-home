@@ -5,8 +5,6 @@ public enum LitTile {
     /// The bright band, top to bottom.
     public static let bandTop = Color(bandTopToken)
     public static let bandBottom = Color(bandBottomToken)
-    /// The tile under the band, past the brightness level.
-    public static let base = Color(baseToken)
     /// The bulb glyph.
     public static let glyph = Color(glyphToken)
     /// Titles on the lit tile.
@@ -26,7 +24,6 @@ public enum LitTile {
 
     public static let bandTopToken = HassRGB(rgb: 0xFFF3DE)
     public static let bandBottomToken = HassRGB(rgb: 0xFFE2B2)
-    public static let baseToken = HassRGB(rgb: 0xEADBC4)
     public static let glyphToken = HassRGB(rgb: 0xD97A00)
     public static let inkToken = HassRGB(rgb: 0x1C1C1E)
     public static let secondaryInkToken = HassRGB(rgb: 0x1C1C1E).opacity(secondaryInkOpacity)

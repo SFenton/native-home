@@ -65,6 +65,7 @@ extension ServerUICompositionShape {
         "activeWhen": .optional(predicate), "filledWhen": .optional(predicate), "errorWhen": .optional(predicate),
         "badge": .optional(badge),
         "glyphTint": .optional(exactSolid), "discGlyphTint": .optional(exactSolid),
+        "offFill": .optional(exactSolid), "disabledFill": .optional(exactSolid),
         "cellFit": .optional(.collapsed(.choice(ServerUITileInk.CellFit.allCases.map(\.rawValue))))
     ]
 }
