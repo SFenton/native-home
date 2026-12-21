@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Set the pose of the "iPhone Duo (HASS)" simulator through FestivalNativeApps' ``ios_sim.py``.
+"""Set the pose of the generic iPhone Duo simulator through the optional Device Hub helper.
 
 Why a wrapper that delegates: ``ios_sim.py pose`` drives Device Hub by UI scripting and only
-knows FestivalNativeApps' own ``iPhone Duo (FST)`` (``HUB_DEVICE_NAMES``). Porting that logic
-would fork a large, moving script, so this imports it, registers the HASS Duo UDID under its
+knows its own device names (``HUB_DEVICE_NAMES``). Porting that logic
+would fork a large, moving script, so this imports it, registers the selected Duo UDID under its
 Device Hub name and calls ``ios_sim.main(["pose", ...])``. The FestivalNativeApps checkout is
 found through ``FENTON_FST_REPO`` (default ``~/repos/FestivalNativeApps``).
 
@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 POSES = ("folded", "unfolded", "half", "rotate-left", "rotate-right")
-HUB_NAME = "iPhone Duo (HASS)"
+HUB_NAME = "iPhone Duo"
 REPO_ENV = "FENTON_FST_REPO"
 DEFAULT_REPO = "~/repos/FestivalNativeApps"
 HELD_ENV = "DEVCAP_HELD"  # set by tools/devcap.py for children of a hold
@@ -44,8 +44,8 @@ def in_hold(env: dict[str, str] | None = None) -> bool:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     """Parse ``--sim UDID --set POSE``."""
-    p = argparse.ArgumentParser(description="Set the iPhone Duo (HASS) pose via Device Hub.")
-    p.add_argument("--sim", required=True, help="UDID of the iPhone Duo (HASS) simulator")
+    p = argparse.ArgumentParser(description="Set the iPhone Duo pose via Device Hub.")
+    p.add_argument("--sim", required=True, help="UDID of the iPhone Duo simulator")
     p.add_argument("--set", dest="pose", required=True, choices=POSES)
     return p.parse_args(argv)
 

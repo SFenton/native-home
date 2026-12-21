@@ -29,7 +29,7 @@ done
 device_name() {
   case "$1" in
     iphone) echo "${FENTON_SIM_IPHONE:-iPhone 17 Pro}" ;;
-    duo) echo "${FENTON_SIM_DUO:-iPhone Duo (HASS)}" ;;
+    duo) echo "${FENTON_SIM_DUO:-iPhone Duo}" ;;
     ipad) echo "${FENTON_SIM_IPAD:-iPad Pro 11-inch (M5)}" ;;
   esac
 }

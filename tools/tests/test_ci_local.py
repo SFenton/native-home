@@ -14,6 +14,7 @@ import ci_local  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "pr-checks.yml"
 CI_ONLY_JOBS = {"scope", "denylist-scan", "pr-checks", "report-red-main", "close-red-main"}
+HOSTED_ONLY_WRAPPERS = {"tools/ci_macos.sh"}
 CI_ONLY_STEPS = {
     "Summary", "Keep the logs", "Derived data and products paths", "Prepare the runner",
     "Selected Xcode (cache key)", "Restore DerivedData", "Pack the test products", "Upload the test products",
@@ -29,6 +30,7 @@ STEPS = {
     "House-data lint": {"house-scan"}, "No build/ paths added": {"build-path-check"},
     "Motion lint": {"motion-lint"}, "Test plans are current": {"test-plans"},
     "Test suites resolve": {"test-suites"}, "Tool tests - release": {"tool-tests-release"},
+    "Swift package manifest (Linux)": {"swift-package"},
     "Tool tests - core": {"tool-tests-core"}, "Build the test products": {"macos-build"},
     "Smoke on ${{ matrix.family }}": {"smoke-iphone", "smoke-duo", "smoke-ipad"},
     "Journeys the diff reaches on ${{ matrix.family }}": {"journeys-iphone", "journeys-duo", "journeys-ipad"},
@@ -66,6 +68,30 @@ class LocalCiTests(unittest.TestCase):
         self.assertEqual(run.call_count, 2)
         self.assertEqual(run.call_args.kwargs["env"]["FENTON_AFFECTED_BASE"], "origin/topic")
 
+    def test_linux_swift_package_check(self):
+        linux = {item["id"]: item for item in ci_local.commands("linux")}
+        self.assertEqual(linux["swift-package"]["cmd"], ["swift", "package", "--package-path", "apple", "dump-package"])
+        self.assertIn("tool-tests-core", linux)
+        self.assertIn("house-scan", linux)
+
+    def test_local_macos_never_invokes_hosted_ci_wrapper(self):
+        macos = {item["id"]: item for item in ci_local.commands("macos")}
+        self.assertTrue(all(not set(item["cmd"]).intersection(HOSTED_ONLY_WRAPPERS) for item in macos.values()))
+        self.assertEqual(macos["macos-build"]["cmd"], ["tools/ios_uitest.sh", "--only", "iphone", "--plan", "Smoke",
+                                                        "--force", "--build-only"])
+        for family in ("iphone", "duo", "ipad"):
+            self.assertEqual(macos["smoke-" + family]["cmd"],
+                             ["tools/ios_uitest.sh", "--only", family, "--plan", "Smoke", "--force"])
+            self.assertEqual(macos["journeys-" + family]["cmd"],
+                             ["tools/ios_uitest.sh", "--only", family, "--changed", "--force", "--no-hosted"])
+        for family in ("iphone", "duo"):
+            self.assertEqual(macos["hosted-" + family]["cmd"],
+                             ["tools/ios_uitest.sh", "--only", family, "--hosted", "--force"])
+        self.assertEqual(macos["swift-test"]["cmd"], ["swift", "test", "--package-path", "apple"])
+        runner = (ROOT / "tools" / "ios_uitest.sh").read_text()
+        self.assertIn('DEVCAP=(python3 "$ROOT/tools/devcap.py" run', runner)
+        self.assertIn('DEVCAP=(python3 "$ROOT/tools/ci_hosted.py" devcap run', runner)
+
     def test_workflow_drift(self):
         text = WORKFLOW.read_text()
         job = None
@@ -95,12 +121,22 @@ class LocalCiTests(unittest.TestCase):
                 self.assertIn("xcodegen generate --quiet", text)
             elif identifier.startswith("tool-tests-"):
                 self.assertIn("tools/run_tool_tests.sh", text)
+            elif identifier == "swift-package":
+                self.assertIn("swift package --package-path apple dump-package", text)
             elif identifier in {"mockups", "mockups-index", "storybook-catalog", "pattern-guard", "components-index",
                                 "house-scan", "build-path-check", "motion-lint", "test-plans", "test-suites",
                                 "coverage-changed"}:
                 self.assertIn(item["cmd"][1] if item["cmd"][0] == "python3" else item["cmd"][0], text)
+            elif identifier == "swift-test":
+                self.assertIn("tools/ci_macos.sh swift-test", text)
+            elif identifier == "macos-build":
+                self.assertIn("tools/ci_macos.sh build", text)
+            elif identifier.startswith(("smoke-", "journeys-", "hosted-")):
+                mode, family = identifier.split("-", 1)
+                self.assertIn("tools/ci_macos.sh " + mode + " " +
+                              ("${{ matrix.family }}" if mode in {"smoke", "journeys"} else family), text)
             else:
-                self.assertIn("tools/ci_macos.sh " + item["cmd"][1], text)
+                self.fail("unmapped workflow command: " + identifier)
 
 
 if __name__ == "__main__":

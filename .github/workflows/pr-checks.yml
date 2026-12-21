@@ -135,6 +135,10 @@ jobs:
       - name: Test suites resolve
         if: ${{ !cancelled() && needs.scope.outputs.test_plans == 'true' }}
         run: python3 tools/test_suites.py check
+      - name: Swift package manifest (Linux)
+        if: ${{ !cancelled() }}
+        # Validate the manifest without Apple SDKs; platform tests run in the macOS job.
+        run: swift package --package-path apple dump-package > /dev/null
       - name: Tool tests - release
         if: ${{ !cancelled() && needs.scope.outputs.release_tools == 'true' }}
         env:

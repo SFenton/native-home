@@ -96,6 +96,27 @@ class ValidationTests(unittest.TestCase):
             self.assertEqual([item["severity"] for item in document["findings"]], ["NIT", "OUT-OF-SCOPE", "BLOCKER"])
             self.assertEqual(document["findings"][-1]["line"], 3)
 
+    def test_passing_terminal_with_blocker_is_malformed(self):
+        for kind, terminal in (("validation", "VALIDATION: PASS"), ("signoff", "SIGN-OFF: APPROVED"),
+                               ("diagnosis", "ROOT-CAUSE: PROVEN")):
+            with self.subTest(kind=kind), TemporaryDirectory() as root:
+                bad = Path(root) / "bad"
+                bad.write_text("BLOCKER: N1 unresolved\n" + terminal)
+                good = Path(root) / "good"
+                good.write_text(terminal)
+                document, code = tandem_signoff.check(kind, [good, bad], repo_dir=Path(root))
+                self.assertEqual((code, document["status"]), (2, "malformed"))
+                self.assertFalse(document["unanimous"])
+                self.assertIn(str(bad), document["reason"])
+
+    def test_blocker_in_a_different_file_does_not_contradict_a_passing_file(self):
+        with TemporaryDirectory() as root:
+            one, two = Path(root) / "one", Path(root) / "two"
+            one.write_text("BLOCKER: N1 unresolved\nSIGN-OFF: CHANGES_REQUESTED")
+            two.write_text("SIGN-OFF: APPROVED")
+            document, code = tandem_signoff.check("signoff", [one, two], repo_dir=Path(root))
+        self.assertEqual((code, document["status"]), (1, "changes_requested"))
+
     def test_json_schema(self):
         with TemporaryDirectory() as root:
             path = Path(root) / "result"
@@ -207,6 +228,40 @@ class DiagnosisAndRoleTests(unittest.TestCase):
             outside.write_text("TANDEM-SHA: " + head + "\nVALIDATION: PASS\n")
             (path / "dirty").touch()
             self.assertEqual(tandem_signoff.check("validation", [outside], repo_dir=path, check_shas=True)[1], 4)
+
+    def test_sha_prefixes_of_four_to_six_characters_and_short_prefixes(self):
+        with TemporaryDirectory() as root:
+            path = Path(root) / "checkout"
+            path.mkdir()
+            self.repo(path)
+            head = self.git(path, "rev-parse", "HEAD")
+            verdict = Path(root) / "verdict"
+            for length in (1, 2, 3, 4, 6):
+                with self.subTest(length=length):
+                    verdict.write_text("TANDEM-SHA: native=" + head[:length] + "\nVALIDATION: PASS\n")
+                    document, code = tandem_signoff.check("validation", [verdict], repo_dir=path, check_shas=True)
+                    self.assertEqual((code, document["status"]), (4, "stale") if length < 4 else (0, "pass"))
+
+    def test_all_sha_declarations_are_checked_including_conflicts(self):
+        with TemporaryDirectory() as root:
+            path = Path(root) / "checkout"
+            path.mkdir()
+            self.repo(path)
+            head = self.git(path, "rev-parse", "HEAD")
+            wrong = "0" * 6 if head[0] != "0" else "1" * 6
+            verdict = Path(root) / "verdict"
+            for declarations in (
+                ["TANDEM-SHA: native=" + wrong, "TANDEM-SHA: native=" + head],
+                ["TANDEM-SHA: native=" + head, "TANDEM-SHAS: native=" + wrong],
+                ["TANDEM-SHAS: native=" + wrong + " native=" + head],
+            ):
+                with self.subTest(declarations=declarations):
+                    verdict.write_text("\n".join(declarations + ["VALIDATION: PASS"]))
+                    document, code = tandem_signoff.check("validation", [verdict], repo_dir=path, check_shas=True)
+                    self.assertEqual((code, document["status"]), (4, "stale"))
+            verdict.write_text("TANDEM-SHA: native=" + head[:6] + "\nTANDEM-SHAS: native=" + head[:8] +
+                               "\nVALIDATION: PASS")
+            self.assertEqual(tandem_signoff.check("validation", [verdict], repo_dir=path, check_shas=True)[1], 0)
 
 
 if __name__ == "__main__":

@@ -5,5 +5,5 @@
   "bundleSHA256": "c3bdf0abf119a931afaa98de499aa1b579f3f0dfa577b376436849871fef3b79",
   "binarySHA256": "d46baeb4c7a8bc315090c4f8e78ef5b6be0655cc6ec05c00a3c526f943b778e7",
   "simulatorName": "SH-ref-expo-pinned",
-  "simulatorSource": "xcrun simctl clone of the iPhone Duo (HASS) simulator"
+  "simulatorSource": "xcrun simctl clone of the iPhone Duo simulator"
 }

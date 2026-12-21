@@ -87,7 +87,7 @@ fi
 case "$FAMILY" in
   iphone) NAME="${FENTON_SIM_IPHONE:-iPhone 17 Pro}" ;;
   ipad) NAME="${FENTON_SIM_IPAD:-iPad Pro 11-inch (M5)}" ;;
-  duo) NAME="${FENTON_SIM_DUO:-iPhone Duo (HASS)}" ;;
+  duo) NAME="${FENTON_SIM_DUO:-iPhone Duo}" ;;
 esac
 SIM="$(python3 "$ROOT/tools/devcap.py" pick-sim --name "$NAME" --pool "${FENTON_SIM_POOL:-0}")"
 python3 "$ROOT/tools/devcap.py" run --sim "$SIM" --hold 7200 --shutdown-on-timeout --purpose "uikit-port perf $FAMILY" -- \

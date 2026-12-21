@@ -114,8 +114,8 @@ def role(repo_dir: Optional[Path] = None, shell: bool = False) -> Tuple[Dict[str
     return document, 0
 
 
-def _shas(path: Path) -> Dict[str, str]:
-    shas: Dict[str, str] = {}
+def _shas(path: Path) -> Dict[str, List[str]]:
+    shas: Dict[str, List[str]] = {}
     for line in _read(path).splitlines():
         match = re.match(r"^TANDEM-SHA(?:S)?:\s*(.+)$", _unwrap(line))
         if not match:
@@ -123,10 +123,10 @@ def _shas(path: Path) -> Dict[str, str]:
         for part in match.group(1).split():
             if "=" in part:
                 key, value = part.split("=", 1)
-                if key == "native":
-                    shas[key] = value
+                if key:
+                    shas.setdefault(key, []).append(value)
             elif re.fullmatch(r"[A-Za-z0-9_-]+", part):
-                shas["native"] = part
+                shas.setdefault("native", []).append(part)
     return shas
 
 
@@ -144,11 +144,16 @@ def verify_shas(files: Sequence[Path], repo_dir: Path) -> List[str]:
             failures.append("native: cannot inspect checkout")
         elif status.stdout.strip():
             failures.append("native: dirty working tree")
-        elif not re.fullmatch(r"[a-fA-F0-9]{7,40}", shas["native"]) or not (
-            head.stdout.strip().lower().startswith(shas["native"].lower())
-        ):
-            failures.append("native: SHA mismatch (expected %s, HEAD %s)" %
-                            (shas["native"], head.stdout.strip()))
+        else:
+            actual = head.stdout.strip().lower()
+            for declared in shas["native"]:
+                if not re.fullmatch(r"[0-9a-fA-F]{4,40}", declared) or not actual.startswith(declared.lower()):
+                    failures.append("native: SHA mismatch (expected %s, HEAD %s)" % (declared, head.stdout.strip()))
+            if len({value.lower() for value in shas["native"]}) > 1:
+                values = sorted({value.lower() for value in shas["native"]})
+                if any(not left.startswith(right) and not right.startswith(left)
+                       for index, left in enumerate(values) for right in values[index + 1:]):
+                    failures.append("native: conflicting SHA declarations")
     return failures
 
 
@@ -185,6 +190,10 @@ def check(kind: str, files: Sequence[Path], *, min_files: Optional[int] = None,
     verdicts = [parse_verdict(kind, path) for path in files]
     findings = [finding for path in files for finding in findings_from(path)]
     values = [item["verdict"] for item in verdicts]
+    passing = {"diagnosis": "PROVEN", "signoff": "APPROVED", "validation": "PASS"}[kind]
+    contradictions = [verdict["file"] for verdict in verdicts if verdict["verdict"] == passing
+                      and any(finding["file"] == verdict["file"] and finding["severity"] == "BLOCKER"
+                              for finding in findings)]
     if len(files) < minimum or "MISSING" in values:
         status, code = "missing", 2
     elif kind == "diagnosis":
@@ -210,12 +219,16 @@ def check(kind: str, files: Sequence[Path], *, min_files: Optional[int] = None,
     if kind == "validation" and status == "fail" and not any(item["severity"] == "BLOCKER" for item in findings):
         status, code = "missing", 2
         document["reason"] = "VALIDATION: FAIL requires at least one BLOCKER: line"
+    if contradictions:
+        status, code = "malformed", 2
+        document["reason"] = "passing terminal contradicts BLOCKER: finding in %s" % ", ".join(contradictions)
     if check_shas:
         failures = verify_shas(files, target)
         if failures:
-            status, code = "stale", 4
             document["reasons"] = failures
-    if round_number is not None and (round_number > max_rounds or
+            if not contradictions:
+                status, code = "stale", 4
+    if not contradictions and round_number is not None and (round_number > max_rounds or
             (round_number >= max_rounds and status in {"fail", "changes_requested", "reroute", "unproven"})):
         status, code = "cap_reached", 3
         document["reason"] = "round %s reached cap %s; escalate to operator" % (round_number, max_rounds)

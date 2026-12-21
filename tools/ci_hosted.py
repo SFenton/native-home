@@ -32,7 +32,7 @@ RUNNER_ENV = "RUNNER_ENVIRONMENT"
 RUNNER_HOSTED = "github-hosted"
 
 #: Simulators on the ``xcode-27`` image (actions/runner-images, Xcode 27.1): iPhone and iPad run iOS 27.0, the bare Duo runs 27.1.
-#: Locally the Duo is the devcap clone "iPhone Duo (HASS)" and the iPhone is "iPhone 17 Pro"; neither exists on the image.
+#: Locally the Duo is the devcap clone "iPhone Duo" and the iPhone is "iPhone 17 Pro"; neither exists on the image.
 DEFAULT_SIMS = {"iphone": "iPhone 17", "duo": "iPhone Duo", "ipad": "iPad Pro 11-inch (M5)"}
 
 #: The setting that overrides each family's simulator name.

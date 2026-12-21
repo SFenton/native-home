@@ -73,7 +73,7 @@ fi
 
 case "$FAMILY" in
   iphone) NAME="${FENTON_SIM_IPHONE:-iPhone 17 Pro}" ;;
-  duo) NAME="${FENTON_SIM_DUO:-iPhone Duo (HASS)}" ;;
+  duo) NAME="${FENTON_SIM_DUO:-iPhone Duo}" ;;
   ipad) NAME="${FENTON_SIM_IPAD:-iPad Pro 11-inch (M5)}" ;;
   *) echo "family must be iphone, duo or ipad" >&2; exit 2 ;;
 esac
