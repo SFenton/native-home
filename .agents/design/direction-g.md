@@ -6,7 +6,7 @@ Mockups of every screen live on the owner's private gallery (the owner's private
 
 ## The idea
 
-S+H (formerly Fenton Home) should look like Apple made it, with Apple Home and Apple Weather as the reference. Distinctiveness comes from three places:
+Native Home should look like Apple made it, with Apple Home and Apple Weather as the reference. Distinctiveness comes from three places:
 - the house wallpaper;
 - a few signature controls: the thermostat dial from main, the light dragger and the remote;
 - putting cameras and climate up front.
@@ -72,7 +72,7 @@ Pages are always dark-styled because they sit on the dimmed photo, the way Apple
 
 | Family | Members | Glyph on dark | On-tile fill |
 |---|---|---|---|
-| Lights | lights, lamps, wake lights | `#FF9630` (web chip icon) | lit tile `#FFF3DE` → `#FFE2B2` over `#EADBC4`, glyph `#D97A00`, dark ink |
+| Lights | lights, lamps, wake lights | `#FF9630` (web chip icon) | lit band `#FFF3DE` → `#FFE2B2` over neutral off ground, glyph `#D97A00`, dark ink |
 | Heating | thermostats and bed sides while heating | `#FF7A2F` | `#A8440A` (dial heat `#CD5401` darkened for white text) |
 | Cooling | thermostats and bed sides while cooling | `#3FC6D2` | `#1B6F78` (dial cool `#2C8E98` darkened) |
 | Vents | smart vents | `#8FA8FF` | `#3B58B8` |
@@ -150,7 +150,7 @@ White passes 4.5:1 on every fill and no two links on the sheet are within 0.05 O
 
 Owner, 2026-10-16: "Ideate on a more 'frosted' tile look like we have on the web; subtle but looks less childish? Consult the design agents and HIG." Three proposals were built beside the solid finish (#105). **Owner, 2026-10-17: option A, Tinted Glass, rolled out app-wide as the default finish for every tile.** B (Frosted Module) and C (Web Port) were deleted with their tokens; this section and the #105 PR keep them for reference. `HassDesign/TileFinish` has two cases: `tintedGlass` (shipped) and `solid` (the Reduce Transparency and Increase Contrast fallback, `TileFinish.effective`). The gallery (`FENTON_GALLERY=direction-g`, Tile Finish; `-directionGOrder finish`, `-directionGFinish tintedGlass|solid`, also a "Finish" section in the gallery sheet, which follows `FENTON_APPEARANCE`) shows both on the same tiles.
 
-**What ships.** One token set (`TileFinish.Tokens.tintedGlass(on:)`), one ground (`TintedGlassGround`), one hairline (`TintedGlassRim`), one gradient (`TintedGlassSheen`), all inside `GlassTileFace`, so every tile gets it: families, the lit tile, power, room fills, Quick Links (including the chore list links), the Food and Security tiles, selection tiles, progress bands, and `BrightnessTile`. Chosen controls that are not a `GlassTile` (the alarm mode buttons) take `.tintedGlassEdge(cornerRadius:)`.
+**What ships.** One token set (`TileFinish.Tokens.tintedGlass(on:)`), one analytic ground and band (`TileSurfaceModel`), one hairline (`TintedGlassRim`), one sheen gradient, all drawn by `GlassTileFace`, so every tile gets it: families, the lit tile, power, room fills, Quick Links (including the chore list links), the Food and Security tiles, selection tiles, progress bands, and `BrightnessTile`. Chosen controls that are not a `GlassTile` (the alarm mode buttons) take `.tintedGlassEdge(cornerRadius:)`.
 
 | Token | Tinted glass |
 |---|---|
@@ -165,7 +165,7 @@ Owner, 2026-10-16: "Ideate on a more 'frosted' tile look like we have on the web
 - *Off, tinted, error:* the thin module (the underlay alone) or the dense module for an error, then the sheen and the rim. The off glyph keeps 88% of its family colour (72% on solid) and is lifted toward white until it reads 3:1 on the lightest ground a glyph can sit on (`ColorFamily.offGlyphRGB(_:under:)`: the muted Food families needed it, 2.85 before). State text on a page takes `Surface.secondaryOnWallpaper` (85%).
 - *On (family fill) and room, Quick Link and chore-list fills:* the fill at 78% over the underlay on a page; opaque in a sheet. `FinishColor.flatten` composites the two into one colour.
 - *Lit (lights) and power:* opaque with dark ink in every place, because a translucent light fill over a dark wallpaper only gets darker. They take the sheen and the rim.
-- *Progress bands* (vacuum, dishwasher): unchanged, over the glass fill.
+- *Progress bands* (vacuum, dishwasher): active fill occupies only the leading share; the remainder reveals the neutral off ground, or Studio's optional `offFill`. Disabled/unavailable tiles use `disabledFill ?? offFill ?? neutral` and draw no band. The foreground clips disjointly at the edge; the grabber uses the region under its center at 62% rest / 85% swiping.
 - *Sheets:* no wallpaper to show through, so fills are opaque and keep the sheen and the rim. A white cell in a light sheet has nothing for a highlight to work on: no sheen, and the hairline is the sheet's separator colour. A room or Quick Link fill in a sheet gets only the bottom shade (no highlight): white ink on those fills is within 0.2 of 4.5:1 flat, so a highlight over the title would break it.
 - *Reduce Transparency or Increase Contrast:* the solid finish (opaque fills, the module tint, no rim), checked by pixels in `TilesRound2JourneyTests`.
 
@@ -192,7 +192,7 @@ The page rows move with whatever else the Mac was running (Climate fell 29% with
 
 Sheen and rim together are the whole cost (+14% instructions, +8% main-thread CPU on 300 tiles; a real page has 10 to 40, under 1% of one core). No turn passes 8 ms on any page; the 300-tile grid's worst turn (a first-layout turn) is 22 to 27 ms in every variant, solid included. Both layers stay. No finish adds a backdrop or offscreen pass; the simulator cannot show GPU cost, so run the phone A/B (`--disable`) before a Release build ships.
 
-**Contrast** (`TileFinishTests`: rendered pixels of `TintedGlassGround` for every family fill, the 16 rooms, the Quick Link fills (Rooms, Custom Lights, Security by alarm mode and unknown), the chore and Food families, the off, lit, power and error faces, at the heights text sits, on the wallpaper's lightest region (sRGB grey 0.46, the lightest under which white text still reads 4.5:1) and darkest (`#111723`), and in a dark and a light sheet). The tests enforce 4.5:1 for titles and state text, 3:1 for glyphs and the Chores count numeral; the worst cases are:
+**Contrast** (`TileFinishTests`: analytic `TileSurfaceModel` composites for every family fill, the 16 rooms, the Quick Link fills (Rooms, Custom Lights, Security by alarm mode and unknown), the chore and Food families, the off, lit, power and error faces, at the heights text sits, on the wallpaper's lightest region (sRGB grey 0.46, the lightest under which white text still reads 4.5:1) and darkest (`#111723`), and in a dark and a light sheet). The tests enforce 4.5:1 for titles and state text, 3:1 for glyphs and the Chores count numeral; the worst cases are:
 
 | Place | Title | State | Error text | Off glyph |
 |---|---|---|---|---|
@@ -313,7 +313,7 @@ Owner decision, 2026-10-17, from the "Paired tile and house colours" mockups (`P
 
 ## Launch and sign-in motion
 
-Owner design, 2026-10-17 (canvas **S+H Launch and sign-in motion**; the app-wide rules are in [motion.md](motion.md)). Timings live in `MotionTokens` (HassDesign); everything respects Reduce Motion (cross-fades of about 0.35 s only; the spinner still turns). The sign-in screen itself: [auth](../platforms/apple/auth.md).
+Owner design, 2026-10-17 (canvas **Launch and sign-in motion**; the app-wide rules are in [motion.md](motion.md)). Timings live in `MotionTokens` (HassDesign); everything respects Reduce Motion (cross-fades of about 0.35 s only; the spinner still turns). The sign-in screen itself: [auth](../platforms/apple/auth.md).
 
 | Moment | What happens |
 |---|---|

@@ -118,6 +118,9 @@ extension ServerUICompositionCompiler {
         }
 
         let lower = try range.n("min"), upper = try range.n("max"), step = try range.n("step")
+        let policy = try continuousPolicy(props)
+        if case .live(_, let every, _) = policy, every == .detent { add(.invalidCombination, props.path("commit") + "/every") }
+        checkContinuousPolicy(policy, at: props.path("commit"), range: (lower, upper, step), dial: false)
         if upper <= lower { add(.invalidValue, range.path("max")) }
         else if (upper - lower) / step > Double(DialControlMathConstants.maximumSteps) + 1e-9 {
             add(.limitExceeded, range.path("step"))
@@ -141,6 +144,9 @@ extension ServerUICompositionCompiler {
         let temperatureCommand: ServerUIDialControl.TemperatureCommand? = try props.value["temperatureCommand"].map { _ in
             try .init(sourceId: props.field("temperatureCommand").s("sourceId"))
         }
+        if temperatureCommand != nil && policy != .release { add(.invalidCombination, props.path("commit")) }
+        let drag = try continuousSlot(c, key: "onDragChange", policy: policy, range: (lower, upper, step), dial: true, stoppers: ids)
+        let release = try continuousSlot(c, key: "onRelease", policy: policy, range: (lower, upper, step), dial: true, stoppers: ids)
         var action: ServerUICallService?
         if let temperatureCommand {
             require("dial-temperature-command")
@@ -158,9 +164,17 @@ extension ServerUICompositionCompiler {
             }
         } else if ownAction {
             action = try dialCall(c.field("action"), stoppers: ids)
+            if policy != .release, let action, case .additional = action.confirmation { add(.invalidCombination, c.path("action") + "/confirmation") }
             if action?.usesControl != true { add(.invalidCombination, c.path("action")) }
             for (index, stopper) in stoppers.enumerated() where stopper.action != nil {
                 add(.invalidCombination, props.path("stoppers") + "/\(index)/action")
+            }
+            if policy != .release {
+                for (index, stopper) in stoppers.enumerated() {
+                    if let action = stopper.action, case .additional = action.confirmation {
+                        add(.invalidCombination, props.path("stoppers") + "/\(index)/action/confirmation")
+                    }
+                }
             }
         } else if given == 0 {
             add(.missingRequired, c.path("action"))
@@ -241,7 +255,7 @@ extension ServerUICompositionCompiler {
 
         let failure = try props.s("failureText")
         if tokenProblem(failure) != nil { add(tokenProblem(failure)!, props.path("failureText")) }
-        let value = try ServerUIDialControl(
+        var value = try ServerUIDialControl(
             node: node, range: .init(min: lower, max: upper, step: step), size: props.e("size"),
             stoppers: stoppers, between: between, reading: reading, bands: bands, ticksEvery: ticks, center: center,
             dimmedWhen: props.value["dimmedWhen"] == nil ? nil : predicate(props.field("dimmedWhen")),
@@ -250,6 +264,9 @@ extension ServerUICompositionCompiler {
             accessibility: .init(label: stringValue(a11y.field("label")),
                                   value: a11y.value["value"] == nil ? nil : stringValue(a11y.field("value")))
         )
+        value.commit = policy
+        value.onDragChange = drag
+        value.onRelease = release
         return value
     }
 

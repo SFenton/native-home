@@ -52,7 +52,7 @@
   --tg-rim-top: .32; --tg-rim-bottom: .06;
 
   /* Lit (lights) and power faces (LitTile). */
-  --lit-base: #EADBC4; --lit-band-top: #FFF3DE; --lit-band-bottom: #FFE2B2; --lit-glyph: #D97A00;
+  --lit-band-top: #FFF3DE; --lit-band-bottom: #FFE2B2; --lit-glyph: #D97A00;
   --lit-ink: #1C1C1E; --lit-ink-2: rgba(28, 28, 30, .85); --power-top: #FFE45C; --power-ink-2: rgba(40, 32, 0, .82);
 
   /* Colour families: glyph on dark, glyph on a light sheet, on-tile fill, ink on fill (ColorFamily.spec). */
@@ -362,7 +362,7 @@
   --tile-ink: #fff; --tile-ink-2: rgba(255, 255, 255, .92); --tile-glyph: #fff; }
 .ui-tile.colored { --ul: rgba(28, 28, 30, var(--tg-fill-underlay)); --fl: color-mix(in srgb, var(--fill) calc(var(--tg-fill-opacity) * 100%), transparent);
   --tile-ink: #fff; --tile-ink-2: #fff; --tile-glyph: #fff; }
-.ui-tile.lit { --ul: var(--lit-base); --fl: rgba(0, 0, 0, 0); --tile-ink: var(--lit-ink); --tile-ink-2: var(--lit-ink-2); --tile-glyph: var(--lit-glyph); }
+.ui-tile.lit { --ul: var(--g-module-thin); --fl: rgba(0, 0, 0, 0); --tile-ink: var(--lit-ink); --tile-ink-2: var(--lit-ink-2); --tile-glyph: var(--lit-glyph); }
 .ui-tile.lit::before { z-index: 0; }
 .ui-tile.lit .band { background: linear-gradient(180deg, var(--lit-band-top), var(--lit-band-bottom)); }
 .ui-tile.lit .band.tinted::after { content: ""; position: absolute; inset: 0; background: var(--bulb, transparent); opacity: .3; }
@@ -384,7 +384,7 @@
 /* In a sheet: opaque fills, sheet cell ground; a white cell takes no sheen and a separator hairline. */
 .in-sheet .ui-tile { --ul: var(--sheet-cell); --tile-ink: var(--ink); --tile-ink-2: var(--ink-sheet-2); }
 .in-sheet .ui-tile.on, .in-sheet .ui-tile.colored { --ul: var(--sheet-cell); --fl: var(--fill); --tile-ink: #fff; --tile-ink-2: rgba(255, 255, 255, .92); }
-.in-sheet .ui-tile.lit { --ul: var(--lit-base); --tile-ink: var(--lit-ink); --tile-ink-2: var(--lit-ink-2); }
+.in-sheet .ui-tile.lit { --ul: var(--sheet-cell); --tile-ink: var(--lit-ink); --tile-ink-2: var(--lit-ink-2); }
 .in-sheet .ui-tile.power { --tile-ink: var(--lit-ink); --tile-ink-2: var(--power-ink-2); --tile-glyph: var(--lit-ink); }   /* bright yellow, dark ink in a sheet too */
 .in-sheet .ui-tile.error { --tile-ink-2: var(--ink-error); --tile-glyph: var(--ink-error); }
 .in-sheet.g-light .ui-tile.error { --ul: color-mix(in srgb, var(--ink-error) 6%, #fff); }
@@ -398,12 +398,12 @@
 .k-reduce-transparency .ui-tile.on, .k-reduce-transparency .ui-tile.colored { --fl: var(--fill); }
 .k-reduce-transparency .ui-tile::before, .k-reduce-transparency .ui-tile::after { display: none; }
 .k-reduce-transparency .ui-tile:not(.on):not(.colored):not(.lit):not(.power) { --tile-glyph: color-mix(in srgb, var(--glyph) 72%, var(--off-grey-dark)); }
-.k-reduce-transparency .ui-tile.lit { --ul: var(--lit-base); --fl: rgba(0, 0, 0, 0); --tile-ink: var(--lit-ink); --tile-ink-2: var(--lit-ink-2); --tile-glyph: var(--lit-glyph); }   /* lights stay the warm lit tile (opaque already) */
+.k-reduce-transparency .ui-tile.lit { --ul: var(--g-module-thin); --fl: rgba(0, 0, 0, 0); --tile-ink: var(--lit-ink); --tile-ink-2: var(--lit-ink-2); --tile-glyph: var(--lit-glyph); }   /* lights keep the warm band (opaque already) */
 .k-reduce-transparency .ui-tile.power { --tile-ink: var(--lit-ink); --tile-ink-2: var(--power-ink-2); --tile-glyph: var(--lit-ink); }
 .k-reduce-transparency .ui-tile.error { --ul: var(--g-module-dense); }
 .k-reduce-transparency .in-sheet .ui-tile { --ul: var(--sheet-cell); }   /* a sheet is opaque already: tiles keep the cell, never the dark page solid */
 .k-reduce-transparency .in-sheet .ui-tile.on, .k-reduce-transparency .in-sheet .ui-tile.colored { --ul: var(--sheet-cell); --fl: var(--fill); }
-.k-reduce-transparency .in-sheet .ui-tile.lit { --ul: var(--lit-base); }
+.k-reduce-transparency .in-sheet .ui-tile.lit { --ul: var(--sheet-cell); }
 
 /* grid (DynamicGridLayout): auto-fill tracks share leftover width, columns clamp at maxColumns; TileGrid.js fills short rows (duo-widths rule 1) unless fill: 'none' */
 .ui-grid { display: grid; gap: var(--gap, 12px); align-items: stretch;

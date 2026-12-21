@@ -26,6 +26,9 @@ final class UKServerUIPreviewFixtureCaller: HassServiceResponding {
     func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
         guard isCurrent() else { throw CancellationError() }
         if failsCalls { throw UKServerUIPreviewFault.callFailed }
+        if let raw = ProcessInfo.processInfo.environment["FENTON_DEMO_CALL_DELAY_MS"], let milliseconds = Int(raw), milliseconds > 0 {
+            try await Task.sleep(for: .milliseconds(milliseconds))
+        }
         let target = data["entity_id"] as? String
         let bedTarget = MasterBedroom.beds.contains {
             [$0.alarmSnoozeButtonEntityId, $0.alarmStopButtonEntityId, $0.hotFlashButtonEntityId,

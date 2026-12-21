@@ -81,7 +81,6 @@ final class HassRGBTokenTests: XCTestCase {
         }
         check("lit bandTop", LitTile.bandTop, LitTile.bandTopToken)
         check("lit bandBottom", LitTile.bandBottom, LitTile.bandBottomToken)
-        check("lit base", LitTile.base, LitTile.baseToken)
         check("lit glyph", LitTile.glyph, LitTile.glyphToken)
         check("lit ink", LitTile.ink, LitTile.inkToken)
         check("lit secondaryInk", LitTile.secondaryInk, LitTile.secondaryInkToken)

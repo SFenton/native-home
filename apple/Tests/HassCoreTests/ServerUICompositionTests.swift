@@ -67,11 +67,37 @@ import Testing
 
     @Test func groupedSheetRevealRequiresAnExplicitCapability() throws {
         #expect(try decode(fixture()).document.modals.first?.presentation.groupedReveal == false)
-        let url = ServerUIContractCorpusTests.directory.appendingPathComponent("reject/pending-sheet-reveal-grouped.json")
+        let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/sheet-reveal-grouped.json")
         let root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         #expect(try decode(root).document.modals.first?.presentation.groupedReveal == true)
         let capabilities = try #require(root["capabilities"]?.array).filter { $0.string != "sh.sheet-reveal@1" }
         try expect(changing(root, "/capabilities", .array(capabilities)), .capabilityManifestMismatch, "/capabilities")
+    }
+
+    @Suite struct ServerUICompositionContractTests {
+        private func publication(_ path: String) throws -> ServerUICompositionPublication {
+            try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(path)))
+        }
+
+        @Test func modalPushIsShippedAndAcceptedFromModalLevelAndComponent() throws {
+            #expect(ServerUIIngestedCapabilities.all.contains(ServerUIIngestedCapabilities.sheetModalPush))
+            #expect(!ServerUIGlobalChrome.all.contains(ServerUIIngestedCapabilities.sheetModalPush))
+            for name in ["from-modal", "from-level", "component-page-id"] {
+                #expect(try publication("accept/sheet-modal-push-\(name).json").capabilities.contains(ServerUIIngestedCapabilities.sheetModalPush))
+            }
+        }
+
+        @Test func pushedModalGroundUsesTheHostNotTheTargetsPresentation() throws {
+            let path = "reject/sheet-modal-push-ground-mismatch.json"
+            let item = try #require(ServerUIContractCorpusTests.cases.first { $0.file == path })
+            do {
+                _ = try publication(path)
+                Issue.record("An incompatible host must refuse the target ground")
+            } catch let error as ServerUICompositionError {
+                #expect(error.code.rawValue == item.issue?.code)
+                #expect(error.pointer == item.issue?.pointer)
+            }
+        }
     }
 
     @Test(arguments: ["fitted", "adaptive", "fullscreen"])

@@ -34,12 +34,11 @@ struct ColorFamilyTests {
     func inkStillPassesOnTheProgressBand(_ family: ColorFamily) {
         guard let fill = family.spec.fill else { return }
         if family.spec.darkInk {
-            let band = ColorFamily.mix(0xFFFFFF, fill, TileFaceStyle.progressLighten)
+            let band = fill
             #expect(contrast(0x1C1C1E, band) >= 4.5, "\(family) title on the band")
         } else {
-            let shaded = ColorFamily.mix(0x000000, fill, TileFaceStyle.progressShade)
-            #expect(contrast(ColorFamily.mix(0xFFFFFF, shaded, 0.92), shaded) >= 4.5, "\(family) state past the band")
-            // The band itself is the plain fill, which inkOnFillPassesBodyContrast covers.
+            #expect(contrast(ColorFamily.mix(0xFFFFFF, fill, 0.92), fill) >= 4.5, "\(family) state on the band")
+            #expect(contrast(0xFFFFFF, HassTokens.Palette.moduleThin) >= 4.5, "\(family) title on the neutral remainder")
         }
     }
 

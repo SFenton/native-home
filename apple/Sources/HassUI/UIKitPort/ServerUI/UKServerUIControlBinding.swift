@@ -14,8 +14,7 @@ struct UKServerUIControlSpec: Equatable {
     enum Face: Equatable {
         case toggle
         case stepper(minimum: Int, maximum: Int, step: Int, format: String?)
-        /// The 0...100 percent row in steps of 5 (`UKPercentSliderRow`).
-        case slider
+        case slider(minimum: Double, maximum: Double, step: Double, format: String?)
         /// A menu button.
         case choice([D.LocalField.Option])
         /// 2 to 4 segments (a menu at accessibility sizes).
@@ -96,6 +95,9 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
     let dispatch: (ServerUICallService, JSONValue?, String) -> Void
     /// Runs the whole send (current value, polarity and dispatch) in the installing view's current cell.
     var withCurrentSender: (@escaping () -> Void) -> Void = { run in run() }
+    var continuous: ((ServerUICallService, Double, @escaping @MainActor (Bool) -> Void) -> Void)?
+    var event: ((ServerUIContinuousAction?, Double, Bool, @escaping @MainActor (Bool) -> Void) -> Void)?
+    var releaseEvent: ((ServerUIContinuousAction?, Double) -> Void)?
 
     var spec: UKServerUIControlSpec {
         let face: UKServerUIControlSpec.Face
@@ -104,7 +106,9 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
         case .stepper:
             let range = control.range ?? .init(minimum: 0, maximum: 100, step: 1)
             face = .stepper(minimum: range.minimum, maximum: range.maximum, step: range.step, format: control.valueFormat)
-        case .slider: face = .slider
+        case .slider:
+            let range = control.range ?? .init(minimum: 0, maximum: 100, step: 5)
+            face = .slider(minimum: Double(range.minimum), maximum: Double(range.maximum), step: Double(range.step), format: control.valueFormat)
         case .choice:
             let options = shownOptions
             face = options.count <= 4 ? .segmented(options) : .choice(options)
@@ -178,6 +182,19 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
 
     func send(_ value: D.LocalValue) {
         withCurrentSender { resolve(value) }
+    }
+
+    func sendContinuous(_ value: Double, completion: @escaping @MainActor (Bool) -> Void) {
+        guard let action = control.action else { completion(true); return }
+        withCurrentSender { continuous?(action, value, completion) ?? completion(true) }
+    }
+
+    func drag(_ value: Double, call: Bool, completion: @escaping @MainActor (Bool) -> Void) {
+        if let event { event(control.onDragChange, value, call, completion) } else { completion(true) }
+    }
+
+    func release(_ value: Double) {
+        releaseEvent?(control.onRelease, value)
     }
 
     private func resolve(_ value: D.LocalValue) {

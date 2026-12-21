@@ -80,6 +80,47 @@ struct TileFinishTests {
         #expect(TileFinish.omitted.isEmpty, "A normal launch leaves no layer out")
     }
 
+    @Test func sharedGroundInkVectorsMatchStudioAndMidGreyIsOptimal() {
+        for surface in [TileSurface.page, .sheet] {
+            for (rgb, dark) in [(0xD1D1D6, true), (0x3A3A3C, false), (0x7A3FB0, false), (0xFFE45C, true), (0xFFFFFF, true), (0x1C1C1E, false)] as [(UInt32, Bool)] {
+                let ink = TileFaceInk.onGround(rgb: rgb, surface: surface, finish: .tintedGlass)
+                #expect(ink.prefersDarkInk == dark)
+                let ground = TileSurfaceModel.tinted(rgb, surface: surface, finish: .tintedGlass)
+                for backdrop in [TileSurfaceModel.lightestBackdrop, TileSurfaceModel.darkestBackdrop] {
+                    let resolved = surface == .page ? TileSurfaceModel.over(ground, backdrop) : ground
+                    #expect(TileFaceInk.contrast(ink.primary, resolved) >= 4.5)
+                    #expect(TileFaceInk.contrast(TileSurfaceModel.over(ink.secondary, resolved), resolved) >= 4.5)
+                    #expect(TileFaceInk.contrast(TileSurfaceModel.over(ink.glyph, resolved), resolved) >= 3)
+                }
+            }
+            let mid = TileFaceInk.onGround(rgb: 0x7D7D7D, surface: surface)
+            let ground = TileSurfaceModel.tinted(0x7D7D7D, surface: surface, finish: .tintedGlass)
+            for backdrop in [TileSurfaceModel.lightestBackdrop, TileSurfaceModel.darkestBackdrop] {
+                let resolved = surface == .page ? TileSurfaceModel.over(ground, backdrop) : ground
+                #expect(TileFaceInk.contrast(mid.primary, resolved) >= 3.8)
+                #expect(TileFaceInk.contrast(mid.primary, resolved) >= TileFaceInk.contrast(mid.prefersDarkInk ? .white : LitTile.inkToken, resolved))
+            }
+        }
+    }
+
+    @Test func partialBandsLeaveTheGroundAndDisabledSuppressesThem() {
+        for share in [0.2, 0.5] {
+            let ground = TileSurfaceModel.ground(style: .lit, surface: .page, appearance: .dark, finish: .tintedGlass, offFill: 0xD1D1D6)
+            #expect(ground.custom)
+            let band = TileSurfaceModel.band(style: .lit, surface: .page, appearance: .dark, finish: .tintedGlass, level: share, tint: nil)
+            #expect(band?.fraction == share && band?.top == LitTile.bandTopToken)
+            #expect(TileSurfaceModel.band(style: .lit, surface: .page, appearance: .dark, finish: .tintedGlass, level: share, tint: nil, isDisabled: true) == nil)
+        }
+        #expect(TileSurfaceModel.ground(style: .off, surface: .sheet, appearance: .light, finish: .tintedGlass, isDisabled: true,
+                                        offFill: 0xD1D1D6, disabledFill: 0x3A3A3C).top == HassRGB(rgb: 0x3A3A3C))
+        let lightSheetBand = TileSurfaceModel.band(style: .off, surface: .sheet, appearance: .light, finish: .tintedGlass, level: 0.4, tint: nil)
+        let lightSheetGround = TileSurfaceModel.ground(style: .off, surface: .sheet, appearance: .light, finish: .tintedGlass)
+        #expect(lightSheetBand != nil && lightSheetBand?.top != lightSheetGround.top, "untinted light-sheet progress band must stay visible")
+        #expect(lightSheetBand?.top == TileSurfaceModel.over(HassRGB(rgb: HassTokens.Palette.tintTextLight).opacity(0.32), HassRGB(rgb: HassTokens.Palette.sheetCellLight)))
+        let darkPageBand = TileSurfaceModel.band(style: .off, surface: .page, appearance: .dark, finish: .tintedGlass, level: 0.4, tint: nil)
+        #expect(darkPageBand?.top == TileSurfaceModel.over(HassRGB(rgb: HassTokens.Palette.tintText).opacity(0.32), HassRGB(rgb: HassTokens.Palette.moduleThin)))
+    }
+
     // MARK: Rendering
 
     @Test func theOffGlyphIsLiftedOnlyWhereTintedGlassNeedsIt() {
@@ -207,33 +248,31 @@ struct TileFinishTests {
     /// The ground tinted glass draws behind text, read from rendered pixels at the right edge at the given heights (a
     /// fraction of the tile): where the title and state sit by default.
     private func samples(_ style: TileFaceStyle, in place: Place, fractions: [Double]) -> [RGB] {
-        let size = CGSize(width: 170, height: 90)
-        let ground = TintedGlassGround(style: style, surface: place.surface, appearance: place.appearance,
-                                       tint: .gray, wash: nil, level: nil, levelTint: nil)
-            .clipShape(RoundedRectangle(cornerRadius: HassTokens.Radius.tile, style: .continuous))
-        let view = ZStack {
-            Color(.sRGB, red: place.backdrop?.r ?? 0, green: place.backdrop?.g ?? 0, blue: place.backdrop?.b ?? 0)
-            ground
+        let surface = place.surface, appearance = place.appearance
+        let ground = TileSurfaceModel.ground(style: style, surface: surface, appearance: appearance, finish: .tintedGlass)
+        let band = TileSurfaceModel.band(style: style, surface: surface, appearance: appearance, finish: .tintedGlass, level: nil, tint: nil)
+        let backdrop = place.backdrop.map { HassRGB(red: $0.r, green: $0.g, blue: $0.b) } ?? .black
+        let tokens = TileFinish.Tokens.tintedGlass(on: surface)
+        return fractions.map { fraction in
+            let base = band?.top ?? ground.top
+            let bottom = band?.bottom ?? ground.bottom
+            let gradient = base.mixed(with: bottom, amount: fraction)
+            let composite = TileSurfaceModel.over(gradient, backdrop)
+            let bare = surface == .sheet && appearance == .light && !style.isFilledOrLit
+            let ink = bare ? composite : TileSurfaceModel.sheen(composite, at: fraction, tokens: tokens, highlight: !(surface == .sheet && style.isColored))
+            let c = ink.light
+            return (c.red, c.green, c.blue)
         }
-        .frame(width: size.width, height: size.height)
-        .environment(\.colorScheme, place.scheme)
-        let image = ImageRenderer(content: view)
-        image.scale = 1
-        guard let cg = image.cgImage else { return [] }
-        return fractions.compactMap { fraction in pixel(cg, x: Int(size.width * 0.85), y: Int(size.height * fraction)) }
     }
 
-    private func pixel(_ image: CGImage, x: Int, y: Int) -> RGB? {
-        var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
-        let drawn = data.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
-                                          bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-            return true
+    @Test("Non-filled bands stay opaque on glass pages so custom offFill never bleeds through")
+    func nonFilledPageBandsAreOpaque() {
+        for style in [TileFaceStyle.off, .tinted, .warning] {
+            let band = TileSurfaceModel.band(style: style, surface: .page, appearance: .dark, finish: .tintedGlass,
+                                             level: 0.4, tint: HassRGB(rgb: 0x0A84FF))
+            #expect(band != nil)
+            #expect(band?.top.light.alpha == 1.0)
+            #expect(band?.top.dark.alpha == 1.0)
         }
-        guard drawn, x < image.width, y < image.height else { return nil }
-        let i = (y * image.width + x) * 4
-        return (Double(data[i]) / 255, Double(data[i + 1]) / 255, Double(data[i + 2]) / 255)
     }
 }

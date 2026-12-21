@@ -187,6 +187,32 @@ enum UKServerUIDataParts {
                 submission(.rejected)
             }
         }
+        view.onContinuousCall = { [weak view, weak renderer, weak page] id, lane, value, done in
+            guard let view, let renderer, let page else { done(false); return }
+            if let action = control.action {
+                renderer.activate(.callService(action), from: page, source: view.dial, controlValues: view.continuousValues(id: id, value: value),
+                                  site: lane, confirmed: false, clearing: .confirmation, revertAfter: 4, completion: done)
+            } else if let stopper = control.stoppers.first(where: { lane == control.node.id + "#" + $0.id }), let action = stopper.action {
+                renderer.activate(.callService(action), from: page, source: view.dial, control: .number(value),
+                                  site: lane, confirmed: false, clearing: .confirmation, revertAfter: 4, completion: done)
+            } else { done(true) }
+        }
+        view.isContinuousFailure = { [weak renderer] lane in renderer?.callRunner.isFailed(node: lane) == true }
+        view.onContinuousEvent = { [weak view, weak renderer, weak page] slot, stopper, value, call, done in
+            guard let view, let renderer, let page else { done(false); return }
+            let values = view.continuousValues(id: stopper, value: value)
+            if call {
+                renderer.continuousCall(slot, value: value, controlValues: values, page: page, source: view.dial,
+                                        site: control.node.id + "#" + stopper + "#event", completion: done)
+            } else {
+                renderer.continuousLocal(slot, value: value, controlValues: values, source: view.dial); done(true)
+            }
+        }
+        view.onContinuousRelease = { [weak view, weak renderer, weak page] slot, stopper, value in
+            guard let view, let renderer, let page else { return }
+            renderer.continuousRelease(slot, value: value, controlValues: view.continuousValues(id: stopper, value: value), page: page, source: view.dial,
+                                       site: control.node.id + "#" + stopper + "#release")
+        }
         entry.bag.observe { [weak view, weak renderer, weak page] in
             guard let view, let renderer, let page else { return }
             let reader = renderer.reader()
@@ -241,8 +267,7 @@ enum UKServerUIDataParts {
                     caption: dialCaption(control.center.caption, memories: memories, in: renderer)),
                 dimmed: control.dimmedWhen?.evaluate(reader) == .yes,
                 mirrors: control.mirrors,
-                enabled: renderer.isEnabled(node: control.node) && (temperatureCommand == nil
-                    ? !renderer.callRunner.isBusy(node: control.node.id) : hasTypedAction),
+                enabled: renderer.isEnabled(node: control.node) && (temperatureCommand == nil ? true : hasTypedAction),
                 unavailableText: control.unavailableText,
                 accessibilityLabel: words(control.accessibility.label, name: "a11y.label", memories: memories,
                                           in: renderer, fallback: control.node.title) ?? control.node.title,

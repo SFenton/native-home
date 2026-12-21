@@ -85,6 +85,8 @@ final class UKDialControlView: UIView, UKGridMeasuring {
     var onCommit: (DialControlEditor.Commit) -> Void = { _ in }
     /// Reports whether a pointer drag is holding the control in an editing state.
     var onEditingChanged: ((Bool) -> Void)?
+    var usesContinuous = false
+    var onContinuous: ((String, String, Double) -> Void)?
     private(set) var editor = DialControlEditor()
     private(set) var source: DialControlMath.Input?
     private(set) var content: UKDialControlContent?
@@ -286,9 +288,11 @@ final class UKDialControlView: UIView, UKGridMeasuring {
             dragInterval = Telemetry.begin(Telemetry.Name.dialDrag, page: "Dial", id)
         }
         let before = editor.displayed(source).stoppers.first(where: { $0.id == id })?.value
+        if usesContinuous, editor.activeID != id { onContinuous?(id, "begin", before ?? 0) }
         _ = editor.drag(source, id: id, raw: raw)
         let after = editor.displayed(source).stoppers.first(where: { $0.id == id })?.value
         if before != after { UKTapFeedback.step() }
+        if usesContinuous, let after { onContinuous?(id, "move", after) }
         refresh()
     }
 
@@ -296,6 +300,14 @@ final class UKDialControlView: UIView, UKGridMeasuring {
         guard editor.activeID == id else { return }
         guard let source, let raw = rawValue(at: point) else {
             cancelDrag(id)
+            return
+        }
+        if usesContinuous {
+            let value = editor.drag(source, id: id, raw: raw)
+            editor.cancelDrag()
+            refresh()
+            finishDrag(detail: "commit")
+            if let value { onContinuous?(id, "end", value) }
             return
         }
         let commit = editor.endDrag(source, id: id, raw: raw)
@@ -306,6 +318,7 @@ final class UKDialControlView: UIView, UKGridMeasuring {
 
     private func cancelDrag(_ id: String) {
         guard editor.activeID == id else { return }
+        if usesContinuous { onContinuous?(id, "cancel", 0) }
         editor.cancelDrag()
         refresh()
         finishDrag(detail: "cancelled")
@@ -313,6 +326,13 @@ final class UKDialControlView: UIView, UKGridMeasuring {
 
     private func adjust(_ id: String, increment: Bool) {
         guard content?.enabled == true, let source else { return }
+        if usesContinuous {
+            guard let shown = editor.displayed(source).stoppers.first(where: { $0.id == id })?.value,
+                  let value = DialControlMath.adjust(editor.displayed(source), id: id, direction: increment ? 1 : -1) else { return }
+            if value != shown { onContinuous?(id, "step", value) }
+            refresh()
+            return
+        }
         let commit = editor.adjust(source, id: id, direction: increment ? 1 : -1)
         refresh()
         if let commit { onCommit(commit) }
@@ -320,6 +340,15 @@ final class UKDialControlView: UIView, UKGridMeasuring {
 
     private func tap(at point: CGPoint) {
         guard let source, let raw = rawValue(at: point) else { return }
+        let displayed = editor.displayed(source)
+        if usesContinuous, let id = DialControlMath.nearest(displayed, raw: raw),
+           let value = DialControlMath.move(displayed, id: id, raw: raw)?.value {
+            let start = displayed.stoppers.first(where: { $0.id == id })?.value ?? value
+            onContinuous?(id, "begin", start)
+            onContinuous?(id, "end", value)
+            refresh()
+            return
+        }
         let commit = editor.tap(source, raw: raw)
         refresh()
         if let commit { onCommit(commit) }

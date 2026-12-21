@@ -76,7 +76,7 @@ let package = Package(
                 "ServerUITodoP003Publication.json", "ServerUIVacuumDescriptorFixture.json",
             ]
         ),
-        .testTarget(name: "HassDesignTests", dependencies: ["HassDesign"]),
+        .testTarget(name: "HassDesignTests", dependencies: ["HassDesign"], exclude: ["Fixtures"]),
         .testTarget(name: "FentonActivityModelTests", dependencies: ["FentonActivityModel"]),
         .testTarget(name: "HassTelemetryTests", dependencies: ["HassTelemetry"]),
         .testTarget(

@@ -38,6 +38,7 @@ extension ServerUIComponentExpansion {
         var sourceCounter = 0
         private var entries: [String: Entry] = [:]
         private var sawReference = false
+        private(set) var usesValues = false
         /// Whether any entry owns a Data Flow, so the document needs `sh.repeat@1`.
         private(set) var ownsFlows = false
 
@@ -79,6 +80,7 @@ extension ServerUIComponentExpansion {
                 if let previous = firstId[id] { issues.append(Issue(.duplicateID, min(previous, at + "/id"))) } else { firstId[id] = at + "/id" }
                 if let name = item["name"]?.string, Self.hasInvisible(name) { issues.append(Issue(.invalidValue, at + "/name")) }
                 for (position, parameter) in (item["params"]?.array ?? []).enumerated() {
+                    if parameter["kind"]?.string == "value" { usesValues = true }
                     if let label = parameter["label"]?.string, Self.hasInvisible(label) {
                         issues.append(Issue(.invalidValue, "\(at)/params/\(position)/label"))
                     }
@@ -137,11 +139,31 @@ extension ServerUIComponentExpansion {
                     issues.append(Issue(.invalidReference, at + (binding.nodeId != nil ? "/nodeId" : "/sourceId")))
                     continue
                 }
+                if parameter?.kind == "value" {
+                    let path = Self.steps(binding.field)
+                    if binding.nodeId == nil || path.isEmpty || ["id", "type", "children", "tabs", "blocks"].contains(path[0]) {
+                        issues.append(Issue(.bindingType, at + "/field")); continue
+                    }
+                    let holder = Self.read(target, field: path.dropLast().joined(separator: "/"))
+                    guard case .object = holder else {
+                        if case .array = holder { issues.append(Issue(.bindingType, at + "/field")) }
+                        else { issues.append(Issue(.invalidReference, at + "/field")) }
+                        continue
+                    }
+                    if entry.bindings.prefix(index).contains(where: { $0.nodeId == binding.nodeId && $0.field != binding.field && Self.fieldsOverlap($0.field, binding.field) }) {
+                        issues.append(Issue(.invalidValue, at + "/field"))
+                    }
+                } else {
                 guard Self.read(target, field: binding.field) != nil else {
                     issues.append(Issue(.invalidReference, at + "/field"))
                     continue
                 }
                 if let parameter, Self.kind(of: binding.field, in: target) != parameter.kind { issues.append(Issue(.bindingType, at + "/field")) }
+                if entry.bindings.prefix(index).contains(where: { previous in
+                    binding.nodeId != nil && previous.nodeId == binding.nodeId && previous.field != binding.field
+                        && Self.fieldsOverlap(previous.field, binding.field) && entry.parameters.first(where: { $0.name == previous.parameter })?.kind == "value"
+                }) { issues.append(Issue(.invalidValue, at + "/field")) }
+                }
                 let key = "\(binding.nodeId != nil ? "node" : "source")\u{0}\(binding.nodeId ?? binding.sourceId ?? "")\u{0}\(binding.field)"
                 if !bound.insert(key).inserted { issues.append(Issue(.invalidCombination, at + "/field")) }
             }
@@ -159,6 +181,9 @@ extension ServerUIComponentExpansion {
             if case .object(let given)? = reference["args"] {
                 for (name, value) in given { arguments[name] = value.string ?? "" }
             }
+            let values: [String: JSONValue]
+            if case .object(let object)? = reference["values"] { values = object } else { values = [:] }
+            if reference["values"] != nil { usesValues = true }
             if !entry.sources.isEmpty {
                 // The copies each use adds count toward the document's limit.
                 if ownSourceCount + addedSources + entry.sources.count > ServerUIComponentExpansion.maximumSources {
@@ -166,25 +191,72 @@ extension ServerUIComponentExpansion {
                 }
                 addedSources += entry.sources.count
             }
-            checkArguments(arguments, of: entry, at: pointer + "/args")
-            var written: [String: String] = [:]
+            checkArguments(arguments, values: values, of: entry, at: pointer)
+            var written: [String: (name: String, values: Bool)] = [:]
             // A source key naming an owned source is rewritten first, so an argument that happens to equal one is not.
             let useNames = freshSourceIds(for: entry.sources)
             let body = rename(Self.renamingSources(entry.node, Self.privateNames(entry.sources, useNames)), entry: entry, arguments: arguments,
+                              values: values.mapValues { Self.renamingSources($0, Self.privateNames(entry.sources, useNames)) },
                               reference: reference, relative: "", written: &written)
+            let mapped = remapFollow(body, reference: reference, local: entry.node)
             appendUseCopies(of: entry, names: useNames, pointer: pointer, arguments: arguments)
             regions.append(Region(pointer: pointer, entry: entry.index, bound: written))
-            return body
+            if !values.isEmpty {
+                issues.append(contentsOf: ServerUICompositionShape.issues(of: body, against: .component, at: pointer))
+            }
+            return mapped
+        }
+
+        private func remapFollow(_ body: JSONValue, reference: JSONValue, local: JSONValue) -> JSONValue {
+            var ids: [String: String] = [:]
+            let referenceID = reference["id"]?.string ?? ""
+            func collect(_ node: JSONValue, root: Bool) {
+                if let id = node["id"]?.string { ids[id] = root ? referenceID : "\(referenceID)~\(id)" }
+                _ = ServerUIComponentExpansion.mapChildren(node, at: "") { child, _ in collect(child, root: false); return child }
+            }
+            collect(local, root: true)
+            func rewrite(_ node: JSONValue) -> JSONValue {
+                guard case .object(var object) = node else { return node }
+                if case .object(var props) = object["props"] {
+                    func map(_ value: JSONValue) -> JSONValue {
+                        guard case .object(var follow) = value, case .array(let targets) = follow["targets"] else { return value }
+                        follow["targets"] = .array(targets.map { if let id = $0.string, let mapped = ids[id] { return .string(mapped) }; return $0 })
+                        return .object(follow)
+                    }
+                    if let follow = props["follow"] { props["follow"] = map(follow) }
+                    if case .object(var swipe) = props["swipe"], let follow = swipe["follow"] {
+                        swipe["follow"] = map(follow); props["swipe"] = .object(swipe)
+                    }
+                    object["props"] = .object(props)
+                }
+                return ServerUIComponentExpansion.mapChildren(.object(object), at: "") { child, _ in rewrite(child) }
+            }
+            return rewrite(body)
         }
 
         /// One argument for each parameter, none for anything else, and a value that fits the parameter's kind.
-        private mutating func checkArguments(_ arguments: [String: String], of entry: Entry, at pointer: String) {
+        private mutating func checkArguments(_ arguments: [String: String], values: [String: JSONValue], of entry: Entry, at reference: String) {
+            let pointer = reference + "/args"
             let names = Set(entry.parameters.map(\.name))
+            if arguments.count > ServerUICompositionShape.ComponentLimits.arguments { issues.append(Issue(.limitExceeded, pointer)) }
             for name in arguments.keys.sorted() where !names.contains(name) {
                 issues.append(Issue(.unknownField, ServerUICompositionJSON.pointer(pointer, name)))
             }
+            if values.count > ServerUICompositionShape.ComponentLimits.values { issues.append(Issue(.limitExceeded, reference + "/values")) }
+            for name in values.keys.sorted() {
+                let at = ServerUICompositionJSON.pointer(reference + "/values", name)
+                guard let kind = entry.parameters.first(where: { $0.name == name })?.kind else { issues.append(Issue(.unknownField, at)); continue }
+                if kind != "value" { issues.append(Issue(.invalidCombination, at)) }
+                else if let value = values[name], ServerUICompositionJSON.canonical(value).utf8.count > ServerUICompositionShape.ComponentLimits.valueBytes {
+                    issues.append(Issue(.limitExceeded, at))
+                }
+            }
             for parameter in entry.parameters {
                 let at = ServerUICompositionJSON.pointer(pointer, parameter.name)
+                if parameter.kind == "value" {
+                    if arguments[parameter.name] != nil { issues.append(Issue(.invalidCombination, at)) }
+                    continue
+                }
                 guard let value = arguments[parameter.name] else { issues.append(Issue(.missingRequired, at)); continue }
                 switch parameter.kind {
                 case "text": continue
@@ -206,19 +278,25 @@ extension ServerUIComponentExpansion {
         }
 
         /// The body as one use: arguments written into the bound fields, the root given the reference's id and width, every other id derived.
-        private func rename(_ node: JSONValue, entry: Entry, arguments: [String: String], reference: JSONValue,
-                            relative: String, written: inout [String: String]) -> JSONValue {
+        private func rename(_ node: JSONValue, entry: Entry, arguments: [String: String], values: [String: JSONValue], reference: JSONValue,
+                            relative: String, written: inout [String: (name: String, values: Bool)]) -> JSONValue {
             let root = relative.isEmpty
             var next = node
             for binding in entry.bindings where binding.nodeId != nil && binding.nodeId == node["id"]?.string {
                 guard let value = arguments[binding.parameter], let changed = Self.write(.string(value), to: next, field: binding.field) else { continue }
                 next = changed
-                written[Self.fieldPointer(binding.field, under: relative)] = binding.parameter
+                written[Self.fieldPointer(binding.field, under: relative)] = (binding.parameter, false)
+            }
+            for binding in entry.bindings where binding.nodeId != nil && binding.nodeId == node["id"]?.string &&
+                entry.parameters.first(where: { $0.name == binding.parameter })?.kind == "value" {
+                guard let value = values[binding.parameter], let changed = Self.writeValue(value, to: next, field: binding.field) else { continue }
+                next = changed
+                written[Self.fieldPointer(binding.field, under: relative)] = (binding.parameter, true)
             }
             // `written` is threaded through the closure by a local copy, since the walk is not mutating.
             var inner = written
             next = ServerUIComponentExpansion.mapChildren(next, at: relative) { child, at in
-                rename(child, entry: entry, arguments: arguments, reference: reference, relative: at, written: &inner)
+                rename(child, entry: entry, arguments: arguments, values: values, reference: reference, relative: at, written: &inner)
             }
             written = inner
             guard case .object(var object) = next else { return next }

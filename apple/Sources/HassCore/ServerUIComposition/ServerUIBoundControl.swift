@@ -47,6 +47,10 @@ extension ServerUICompositionDocument {
         public let range: Range?
         /// Stepper: a pattern with a `{value}` hole for the label, or `nil` for the bare number.
         public let valueFormat: String?
+        public var commit = ServerUICommitPolicy.release
+        public var follow: ServerUIFollowPolicy?
+        public var onDragChange: ServerUIContinuousAction?
+        public var onRelease: ServerUIContinuousAction?
         public let options: [Option]
         /// Toggle: the call that turns it on.
         public let onAction: ServerUICallService?
@@ -70,6 +74,8 @@ extension ServerUICompositionDocument {
         public var sourceIds: Set<String> {
             var ids = isOn?.sourceIds ?? []
             ids.formUnion(value?.sourceIds ?? [])
+            ids.formUnion(onDragChange?.sourceIds ?? [])
+            ids.formUnion(onRelease?.sourceIds ?? [])
             for option in options { ids.formUnion(option.selectedWhen.sourceIds) }
             if let optionsFrom { ids.formUnion(optionsFrom.sourceIds) }
             ids.formUnion(row.sourceIds)

@@ -37,6 +37,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     /// How many pages sit below this one in its stack.
     let depth: Int
     weak var renderer: UKServerUIRenderer?
+    let continuousLinks = UKServerUIContinuousLinks()
     /// Whether this page is on screen, read by the nodes that tick every second (``UKServerUIScreenPresence``).
     let presence = UKServerUIScreenPresence()
     /// Whether the nodes' observations rest because the page is away (``restNodes()``).
@@ -702,7 +703,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                                      isActive: value.active || fill != nil || tint != nil,
                                                      isUnavailable: value.unavailable, kind: tile.chip.action == nil ? .state : .navigate,
                                                      identifier: tile.chip.node.id, spokenValue: value.spoken)
+                        model.glyphTint = value.unavailable ? nil : appearance.glyph.flatMap { UKServerUIHomeViews.pair($0) }
                         if case .push? = tile.chip.action { model.navigationEnabled = true }
+                        if case .present? = tile.chip.action { model.navigationEnabled = true }
                         model.fillDarkRGB = fillPair.flatMap { $0.isFixed ? nil : $0.dark }
                         let power = tile.powerSourceId.flatMap { renderer.bindings.lights[$0] }
                         let powerSpec = power?.roomPower(title: tile.chip.node.title)
@@ -725,10 +728,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         UKServerUIHomeViews.announce(view, policy: tile.chip.announcement, previousLabel: previousLabel, previousValue: previousValue)
                         view.ukRemeasureContainers()
                     }
-                }
-            case .homeLightTile(let tile):
-                if let view = entry.view as? UKServerUIHomeLightView {
-                    view.bind(tile, bindings: renderer.bindings, context: context) { [weak renderer] error in renderer?.onError(error) }
                 }
             case .weatherPanel(let panel):
                 if let view = entry.view as? UKServerUIWeatherPanel, let source = renderer.bindings.weather[panel.sourceId] {
@@ -1697,7 +1696,7 @@ final class UKServerUINode {
         case button, rowCollection
         case infoBox, statusPill, pagedRow
         case collection, form, recipePart, pinnedActions
-        case statusChip, statusRail, roomOverviewTile, homeLightTile, weatherPanel
+        case statusChip, statusRail, roomOverviewTile, weatherPanel
         case alarmPanel, stateTile, stateTileWithFeedback, climate, roomCard, roomChip, roomSection, roomNavigationGrid
         case roomDeviceControl, deviceControl, bedroom, dialBedSideTarget, vacuum, cameraTile, cameraVideo, cameraControls, cameraViewer
         case bootstrapMessage, notificationBanner, overlay, stack, shape, symbol, repeatNode, chart, linearGauge, dial, dialControl, arcTrack
@@ -1756,7 +1755,6 @@ final class UKServerUINode {
         case .statusRail: view = UKChipRailView()
         case .roomOverviewTile(let tile):
             view = UKGlassTileView(model: UKGlassTileModel(title: tile.chip.node.title, symbol: tile.chip.fallback.icon.drawn, isActive: false))
-        case .homeLightTile: view = UKServerUIHomeLightView()
         case .weatherPanel(let panel): view = UKServerUIWeatherPanel(panel)
         case .alarmPanel(let panel):
             view = UKAlarmPanelControl(surface: surface, modes: UKServerUISecurityViews.modes(panel),
@@ -1883,7 +1881,6 @@ final class UKServerUINode {
         case .statusChip: .statusChip
         case .statusRail: .statusRail
         case .roomOverviewTile: .roomOverviewTile
-        case .homeLightTile: .homeLightTile
         case .weatherPanel: .weatherPanel
         case .alarmPanel: .alarmPanel
         case .stateTile(let tile):

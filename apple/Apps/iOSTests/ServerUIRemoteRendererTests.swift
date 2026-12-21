@@ -185,7 +185,7 @@ final class ServerUIRemoteRendererTests: XCTestCase {
     }
 
     func testGenericAppActionTileRetainsItsFaceAndUsesTheTypedProviderAtFamilyWidths() async throws {
-        let value = try RemoteRendererFixture.json("ContractCorpus/reject/pending-app-launch-tile.json")
+        let value = try RemoteRendererFixture.json("ContractCorpus/accept/app-launch-tile.json")
         for width: CGFloat in [390, 466, 951, 1024] {
             let caller = HostedCaller()
             let (host, page, session, window) = try RemoteRendererFixture.host(

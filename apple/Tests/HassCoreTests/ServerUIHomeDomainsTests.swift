@@ -42,7 +42,7 @@ struct ServerUIHomeDomainsTests {
     @Test func genericStatusOverviewRetainsNavigationAndValidatesIndependentPower() throws {
         typealias Publication = ServerUICompositionPublication
         let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory
-            .appendingPathComponent("reject/pending-overview-tile-face.json"))
+            .appendingPathComponent("accept/overview-tile-face.json"))
         let generic = try Publication.decode(bytes)
         let original = try JSONDecoder().decode(JSONValue.self, from: bytes)
         guard case .object(var envelope) = original, case .object(var doc) = envelope["document"],

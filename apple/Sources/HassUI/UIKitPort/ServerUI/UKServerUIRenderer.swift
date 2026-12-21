@@ -759,7 +759,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let component: D.Component
         var sourceID: String {
             switch component {
-            case .homeLightTile(let tile): tile.sourceId
             case .weatherPanel(let panel): panel.sourceId
             default: ""
             }
@@ -773,7 +772,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 for (index, component) in components.enumerated() {
                     let path = path + ["\(component.node.id):\(index)"]
                     switch component {
-                    case .homeLightTile, .weatherPanel:
+                    case .weatherPanel:
                         result[component.node.id] = .init(surfaceID: surfaceID, path: path, component: component)
                     default: break
                     }
@@ -790,8 +789,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             page.nodes.values.compactMap { entry -> String? in
                 // Visible weather policies are immutable until Shell can migrate paging/focus state.
                 if let panel = entry.view as? UKServerUIWeatherPanel, panel.window != nil { return panel.definition.sourceId }
-                guard let view = entry.view as? UKServerUIHomeLightView, view.hasActiveInteraction else { return nil }
-                return view.sourceID
+                return nil
             }
         })
         let nextSources = Dictionary(uniqueKeysWithValues: candidate.dataSources.map { ($0.id, $0) })
@@ -800,7 +798,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         let next = attachments(candidate)
         for (id, current) in attachments(publication.document) where current != next[id] {
-            if bindings.lights[current.sourceID]?.hasPendingIntent == true || interacting.contains(current.sourceID) {
+            if interacting.contains(current.sourceID) {
                 throw blocked("/document/dataSources")
             }
         }
@@ -1075,6 +1073,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             let surface = presentation != nil && depth == 0 ? modalDefinition?.surface
                 : publication.document.pages.first(where: { $0.id == id })?.surface
                     ?? publication.document.levels.first(where: { $0.id == id })?.surface
+                    ?? publication.document.modals.first(where: { $0.id == id })?.surface
             guard let surface else {
                 // The catalog and the navigation diverged: keep the last good stacks rather than trap.
                 onError(UKServerUIRendererError(code: .differentDocument, pointer: "/document/pages"))
@@ -1291,7 +1290,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     func activate(_ action: D.Action, from page: UKServerUIPage, source: UIView? = nil, symbol: String = "",
                   control: JSONValue? = nil, controlValues: [String: JSONValue] = [:], site: String? = nil, confirmed: Bool = false,
                   deferredConfirmation: (() -> ServerUICallService.Resolved?)? = nil,
-                  submission: ((UKServerUICallSubmission) -> Void)? = nil) {
+                  submission: ((UKServerUICallSubmission) -> Void)? = nil,
+                  clearing: OptimisticOverlay.ClearRule = .liveChange, revertAfter: TimeInterval? = nil,
+                  completion: (@MainActor (Bool) -> Void)? = nil) {
         // A tap inside a repeat cell reads that cell's `item` and `index`: the scope of the cell the sending view sits in is current while it runs.
         let outerCell = bindings.cell
         let cell = Self.cellScope(of: source) ?? outerCell
@@ -1300,6 +1301,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         // An action chosen by rule is resolved here, once, from the house as it is now; no case holding runs nothing.
         guard let resolved = action.resolved(reader(control: control, controlValues: controlValues)) else {
             submission?(.rejected)
+            completion?(true)
             return
         }
         let action = leavingSheet(resolved, from: page)
@@ -1308,20 +1310,22 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 guard let self, let page else { return }
                 self.activate(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
                               site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
-                              submission: submission)
+                              submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion)
             }
             return
         }
         if action.leavesForm, let gate = nativeExitGate, gate.blocksExit(page) {
             if isBusy {
                 pending = Pending(page: page, source: source, action: action, symbol: symbol)
+                completion?(false)
                 return
             }
             gate.request(page) { [weak self, weak page, weak source] in
                 guard let self, let page else { return }
                 self.activate(action, from: page, source: source, symbol: symbol, control: control,
                               controlValues: controlValues, site: site, confirmed: confirmed,
-                              deferredConfirmation: deferredConfirmation, submission: submission)
+                              deferredConfirmation: deferredConfirmation, submission: submission,
+                              clearing: clearing, revertAfter: revertAfter, completion: completion)
             }
             return
         }
@@ -1339,6 +1343,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             guard !leaving.contains(where: \.blocksExit) else {
                 onError(blocked())
                 submission?(.rejected)
+                completion?(false)
                 return
             }
             UKDiscardGuard.confirm(from: exitPresenter(for: page), source: source.map(UKPopoverSource.view) ?? .none) { [weak self, weak page] in
@@ -1353,15 +1358,17 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         do {
             try perform(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
                         site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
-                        submission: submission)
+                        submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion)
         }
         catch let error as UKServerUIRendererError {
             onError(error)
             submission?(.rejected)
+            completion?(false)
         }
         catch {
             onError(blocked())
             submission?(.rejected)
+            completion?(false)
         }
     }
 
@@ -1426,13 +1433,16 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     func perform(_ action: D.Action, from page: UKServerUIPage, source: UIView? = nil, symbol: String = "",
                  control: JSONValue? = nil, controlValues: [String: JSONValue] = [:], site: String? = nil, confirmed: Bool = false,
                  deferredConfirmation: (() -> ServerUICallService.Resolved?)? = nil,
-                 submission: ((UKServerUICallSubmission) -> Void)? = nil) throws {
+                 submission: ((UKServerUICallSubmission) -> Void)? = nil,
+                 clearing: OptimisticOverlay.ClearRule = .liveChange, revertAfter: TimeInterval? = nil,
+                 completion: (@MainActor (Bool) -> Void)? = nil) throws {
         // A replay (a discard guard, a pending intent) comes back here with the sending view: its cell is current again.
         let outerCell = bindings.cell
         bindings.cell = Self.cellScope(of: source) ?? outerCell
         defer { bindings.cell = outerCell }
         guard let resolved = action.resolved(reader(control: control, controlValues: controlValues)) else {
             submission?(.rejected)
+            completion?(true)
             return
         }
         // Room navigation and the Profile and Away destinations reach here without `activate`; the sheet rule holds for them too.
@@ -1516,7 +1526,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             case .callService(let call):
                 try runCall(call, from: page, source: source, control: control, controlValues: controlValues,
                             site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
-                            submission: submission)
+                            submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion)
             case .conditional: break  // resolved to a plain action before this switch
             }
             if settingsExit(action) { attachedSettingsProviders(from: page).forEach { $0.didExit() } }
@@ -2042,7 +2052,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     /// UIKit calls this after a pop completes or cancels; only a genuinely shorter stack commits.
     /// The name a navigation measurement is recorded under: the destination page's title.
     private func measuredName(forPage id: String) -> String {
-        publication.document.pages.first { $0.id == id }.map(\.surface.title) ?? "Page"
+        publication.document.pages.first { $0.id == id }.map(\.surface.title)
+            ?? publication.document.levels.first { $0.id == id }.map(\.surface.title)
+            ?? publication.document.modals.first { $0.id == id }.map(\.surface.title) ?? "Page"
     }
 
     /// Records a back tap or swipe that the stack animates, from its start to the coordinator's completion.
@@ -2506,9 +2518,13 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                          controlValues: [String: JSONValue],
                          site: String?, confirmed: Bool,
                          deferredConfirmation: (() -> ServerUICallService.Resolved?)?,
-                         submission: ((UKServerUICallSubmission) -> Void)?) throws {
+                         submission: ((UKServerUICallSubmission) -> Void)?,
+                         clearing: OptimisticOverlay.ClearRule = .liveChange, revertAfter: TimeInterval? = nil,
+                         completion: (@MainActor (Bool) -> Void)? = nil) throws {
+        guard pageContext.caller != nil else { completion?(false); throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources") }
         guard pageContext.caller != nil,
               let resolved = call.resolve(reader(control: control, controlValues: controlValues)) else {
+            completion?(false)
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
         }
         let identifier = site ?? source?.accessibilityIdentifier ?? "call-service"
@@ -2519,10 +2535,12 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             let entities = call.optimistic.compactMap { entry in
                 (self.bindings.entityID(for: entry.sourceId).value ?? Self.entityId(entry.sourceId)).map { (entityID: $0, value: entry) }
             }
-            if let attempt = self.callRunner.run(site: identifier, call: call, resolved: resolved, entities: entities) {
+            if let attempt = self.callRunner.run(site: identifier, call: call, resolved: resolved, entities: entities,
+                                                 clearing: clearing, revertAfter: revertAfter, completion: completion) {
                 submission?(.sent(attempt))
             } else {
                 submission?(.rejected)
+                completion?(false)
             }
         }
         guard !confirmed, call.asksConfirmation(of: reader().viewer, in: reader()),
@@ -2561,14 +2579,17 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             } catch let error as UKServerUIRendererError {
                 self.onError(error)
                 submission?(.rejected)
+                completion?(false)
             }
             catch {
                 self.onError(self.blocked())
                 submission?(.rejected)
+                completion?(false)
             }
         }
         alert.addAction(UIAlertAction(title: cancelLabel, style: .cancel) { _ in
             submission?(.rejected)
+            completion?(false)
             alertEnded()
         })
         alert.addAction(confirm)

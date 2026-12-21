@@ -63,11 +63,12 @@ confirmed occupancy are Unavailable, not Clear. `format: detail` counts
 occupied sensors, not rooms. In screenshot-redacted Debug builds, one Rooms
 group replaces the live groups and the Home chip, navigation subtitle, room
 and detail readings are Hidden.
-`home-light@1` plus `light-group-tile` adapts `UKLightGroupTileView` and
-`LightControl`, retaining explicit on/off, dimming, optimism, rollback and native
-failure feedback. A rejected call after the optimistic timeout still shows the
-failed face. Actual network lifetime, active brightness feedback/drag and focused
-controls block incompatible publication replacement or reparenting.
+`home-light@1` remains the room-light source for explicit on/off, dimming,
+optimism, rollback and native failure feedback. A generic `state-tile` draws the
+authored state and swipe; it has no light-specific renderer. A rejected call
+after the optimistic timeout still shows the failed face. Actual network
+lifetime, active feedback/drag and focused controls block incompatible
+publication replacement or reparenting.
 An overview's optional `powerSourceId` negotiates `sh.room-light-power@1` and
 must match the room status source's target and exact membership. It uses
 `RoomLightsPowerActions`, never a widened switch-only power model. One shared

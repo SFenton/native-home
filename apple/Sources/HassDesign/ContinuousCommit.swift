@@ -1,0 +1,263 @@
+import Foundation
+
+/// A pure, paced coordinator for a value gesture. It owns no services, clocks or UI.
+public enum ContinuousCommit {
+    public enum Policy: Equatable, Sendable {
+        case release
+        case live(intervalMs: Int, every: Every = .step, minDelta: Double? = nil)
+        case settle(quietMs: Int)
+        public enum Every: Equatable, Sendable { case step, detent }
+    }
+
+    public struct Config: Equatable, Sendable {
+        public var policy: Policy
+        public var min: Double
+        public var max: Double
+        public var step: Double
+        public var detent: Double?
+        public var hasZeroAction: Bool
+        public var hasAction: Bool
+        public var hasDragCall: Bool
+        public var holdMs: Double
+        public init(policy: Policy, min: Double, max: Double, step: Double, detent: Double? = nil,
+                    hasZeroAction: Bool = false, hasAction: Bool = true, hasDragCall: Bool = false,
+                    holdMs: Double = Double(HOLD_MS)) {
+            self.policy = policy; self.min = min; self.max = max; self.step = step; self.detent = detent
+            self.hasZeroAction = hasZeroAction; self.hasAction = hasAction; self.hasDragCall = hasDragCall
+            self.holdMs = holdMs
+        }
+        fileprivate var hasAnyCall: Bool { hasAction || hasDragCall }
+    }
+
+    public struct State: Equatable, Sendable {
+        public enum Phase: Equatable, Sendable { case idle, drag, burst }
+        public struct Hold: Equatable, Sendable { public var value: Double; public var until: Double; public var failed: Bool }
+        public struct Unit: Equatable, Sendable {
+            public var attempt: Int
+            public var value: Double
+            public var use: Effect.Use
+            public var isFinal: Bool
+            public var includeDragCall: Bool
+            public var tag: String? = nil
+        }
+        public var phase = Phase.idle
+        public var start: Double = 0
+        public var shown: Double = 0
+        public var lastLive: Double = 0
+        public var activeTag: String?
+        public var anySent = false
+        public var lastSent: Double?
+        public var lastSubmitted: Double?
+        public var lastSentAt: Double?
+        public var due: Double?
+        public var quietAt: Double?
+        public var burstEndAt: Double?
+        public var hold: Hold?
+        public var inFlight: Unit?
+        public var queued: Unit?
+        public var nextAttempt = 0
+        public var step: Double = 1
+        public init(_ shown: Double = 0) { self.shown = shown; self.lastLive = shown }
+    }
+
+    public enum Input: Equatable, Sendable {
+        case begin(Double, Double), move(Double, Double), release(Double, Double), cancel(Double)
+        case step(Double, Double), wake(Double), finished(Int, Bool, Double), liveUpdated(Double, Double)
+    }
+
+    public enum Effect: Equatable, Sendable {
+        public enum Use: Equatable, Sendable { case action, zero }
+        case emitLocalDrag(Double, tag: String? = nil)
+        case startCall(Int, Double, Use, Bool, Bool, tag: String? = nil)
+        case emitRelease(Double, tag: String? = nil)
+    }
+
+    public struct StepResult: Equatable, Sendable {
+        public var state: State
+        public var effects: [Effect]
+        public var wakeAt: Double?
+    }
+
+    public static let STEP_QUIET_MS = 400
+    public static let HOLD_MS = 4_000
+
+    public static func displayedValue(state: State, live: Double, now: Double) -> Double {
+        if state.phase != .idle { return state.shown }
+        if state.inFlight != nil || state.queued != nil {
+            return state.hold?.value ?? state.queued?.value ?? state.inFlight?.value ?? live
+        }
+        if let hold = state.hold, !hold.failed, now < hold.until, abs(live - hold.value) > state.step / 2 { return hold.value }
+        return live
+    }
+
+    /// The epsilon comparison is supplied separately so callers can use the authored grid.
+    public static func displayedValue(state: State, live: Double, now: Double, step: Double) -> Double {
+        if state.phase != .idle { return state.shown }
+        if state.inFlight != nil || state.queued != nil {
+            return state.hold?.value ?? state.queued?.value ?? state.inFlight?.value ?? live
+        }
+        if let hold = state.hold, !hold.failed, now < hold.until, abs(live - hold.value) > step / 2 { return hold.value }
+        return live
+    }
+
+    private static func wakeAt(_ s: State, _ p: Policy) -> Double? {
+        var dates: [Double] = []
+        if (s.phase == .drag || s.phase == .burst), case .live(let interval, _, _) = p,
+           s.due != nil, let at = s.lastSentAt { dates.append(at + Double(interval)) }
+        if s.phase == .drag, case .settle = p, let at = s.quietAt { dates.append(at) }
+        if s.phase == .burst, let at = s.burstEndAt { dates.append(at) }
+        if s.phase == .idle, let hold = s.hold, !hold.failed { dates.append(hold.until) }
+        return dates.min()
+    }
+
+    public static func step(_ state: State, _ input: Input, config: Config, tag: String? = nil, from: Double? = nil) -> StepResult {
+        var s = state
+        s.step = config.step
+        var effects: [Effect] = []
+        func submit(_ value: Double, use: Effect.Use = .action, final: Bool = false, dragCall: Bool = config.hasDragCall) {
+            guard use == .zero ? config.hasZeroAction : config.hasAnyCall else { return }
+            s.nextAttempt += 1
+            let unit = State.Unit(attempt: s.nextAttempt, value: value, use: use, isFinal: final, includeDragCall: dragCall, tag: s.activeTag)
+            if let flight = s.inFlight {
+                if flight.value == value, flight.use == use, flight.tag == s.activeTag {
+                    if final, !flight.isFinal {
+                        s.inFlight?.isFinal = true
+                        s.inFlight?.includeDragCall = flight.includeDragCall || dragCall
+                    }
+                    if s.queued?.isFinal != true || final { s.queued = nil }
+                    return
+                }
+                if var queued = s.queued, queued.value == value, queued.use == use, queued.tag == s.activeTag {
+                    queued.isFinal = queued.isFinal || final
+                    queued.includeDragCall = queued.includeDragCall || dragCall
+                    s.queued = queued
+                    return
+                }
+                if final || s.queued?.isFinal != true { s.queued = unit }
+            } else {
+                s.inFlight = unit
+                effects.append(.startCall(unit.attempt, value, use, final, dragCall, tag: unit.tag))
+            }
+        }
+        func atBound(_ value: Double, _ bound: Double) -> Bool {
+            abs(value - bound) < min(1e-6, config.step / 2)
+        }
+        func clamp(_ value: Double) -> Double {
+            config.hasZeroAction && atBound(value, config.min) ? min(config.max, config.min + config.step) : value
+        }
+        func detent(_ value: Double) -> Bool {
+            guard let detent = config.detent else { return true }
+            let ratio = (value - config.min) / detent
+            return atBound(value, config.min) || atBound(value, config.max) || abs(ratio - ratio.rounded()) < 1e-6
+        }
+        func flush(_ value: Double, now: Double) {
+            guard value != s.lastSent else { return }
+            submit(value)
+            s.lastSent = value; s.lastSentAt = now; s.anySent = true
+        }
+        func move(_ value: Double, _ now: Double) {
+            if value == s.shown { return }
+            s.shown = value
+            effects.append(.emitLocalDrag(value, tag: s.activeTag))
+            guard config.hasAnyCall else { return }
+            if value == s.start && !s.anySent { s.due = nil; return }
+            switch config.policy {
+            case .release: break
+            case .live(let interval, let every, let minDelta):
+                let p = clamp(value)
+                if every == .detent && !detent(p) { s.due = nil; return }
+                let ref = s.lastSent ?? s.start
+                if let minDelta, abs(p - ref) < minDelta - min(1e-9, minDelta * 1e-6) { s.due = nil; return }
+                if p == s.lastSent { s.due = nil; return }
+                if s.lastSentAt == nil || now - (s.lastSentAt ?? now) >= Double(interval) {
+                    flush(p, now: now); s.due = nil
+                } else { s.due = p }
+            case .settle(let quiet): s.quietAt = now + Double(quiet)
+            }
+        }
+        func release(_ value: Double, _ now: Double) {
+            if value != s.shown { s.shown = value; effects.append(.emitLocalDrag(value, tag: s.activeTag)) }
+            if value == s.start && !s.anySent {
+                s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.phase = .idle; return
+            }
+            let zero = config.hasZeroAction && atBound(value, config.min)
+            let sends = zero || config.hasAnyCall
+            if sends {
+                if zero || value != s.lastSent {
+                    submit(value, use: zero ? .zero : .action, final: true, dragCall: !zero && !config.hasAction && config.hasDragCall)
+                    s.lastSent = value
+                } else if s.queued != nil {
+                    s.queued?.isFinal = true
+                    if !config.hasAction && config.hasDragCall { s.queued?.includeDragCall = true }
+                } else if s.inFlight != nil {
+                    s.inFlight?.isFinal = true
+                    if !config.hasAction && config.hasDragCall { s.inFlight?.includeDragCall = true }
+                }
+            }
+            if value != s.start { effects.append(.emitRelease(value, tag: s.activeTag)) }
+            s.hold = sends ? .init(value: value, until: now + config.holdMs, failed: false) : nil
+            s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.phase = .idle
+        }
+        switch input {
+        case .begin(let start, let now):
+            if s.phase == .burst { release(s.shown, now) }
+            s.phase = .drag; s.start = start; s.shown = start; if let tag { s.activeTag = tag }; s.anySent = false; s.lastSent = nil; s.lastSubmitted = nil
+            s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.hold = nil
+        case .move(let value, let now): move(value, now)
+        case .release(let value, let now): release(value, now)
+        case .cancel(let now):
+            s.due = nil; s.quietAt = nil; s.burstEndAt = nil
+            if s.queued?.isFinal != true { s.queued = nil }
+            let transmitted = s.inFlight?.value ?? s.lastSubmitted
+            if config.hasAnyCall, let transmitted {
+                s.hold = .init(value: transmitted, until: now + config.holdMs, failed: false); s.shown = transmitted
+            } else { s.shown = s.start }
+            s.phase = .idle
+        case .step(let value, let now):
+            if s.phase == .burst, let tag, s.activeTag != tag { release(s.shown, now) }
+            if s.phase == .idle {
+                let start = from ?? s.shown
+                s.phase = .burst; s.start = start; s.shown = start; if let tag { s.activeTag = tag }; s.anySent = false; s.lastSent = nil; s.lastSubmitted = nil; s.hold = nil
+            }
+            move(value, now)
+            if case .settle(let quiet) = config.policy { s.burstEndAt = now + Double(quiet) } else { s.burstEndAt = now + Double(Self.STEP_QUIET_MS) }
+        case .wake(let now):
+            if s.phase == .drag || s.phase == .burst {
+                if case .live(let interval, _, _) = config.policy, let due = s.due,
+                   s.lastSentAt == nil || now >= (s.lastSentAt ?? now) + Double(interval) {
+                    flush(due, now: now); s.due = nil
+                }
+                if s.phase == .drag, case .settle = config.policy, let quiet = s.quietAt, now >= quiet {
+                    let p = clamp(s.shown)
+                    if p != s.lastSent && (s.shown != s.start || s.anySent) { flush(p, now: now) }
+                    s.quietAt = nil
+                }
+                if s.phase == .burst, let end = s.burstEndAt, now >= end { release(s.shown, now) }
+            } else if s.phase == .idle, let hold = s.hold, now >= hold.until { s.hold = nil; s.shown = s.lastLive }
+        case .finished(let attempt, let ok, let now):
+            if let done = s.inFlight, done.attempt == attempt {
+                s.inFlight = nil
+                if ok { s.lastSubmitted = done.value }
+                if ok || s.queued?.isFinal == true {
+                    if let queued = s.queued {
+                        s.queued = nil; s.inFlight = queued
+                        effects.append(.startCall(queued.attempt, queued.value, queued.use, queued.isFinal, queued.includeDragCall, tag: queued.tag))
+                    }
+                } else {
+                    s.queued = nil
+                    if s.phase == .drag || s.phase == .burst { s.lastSent = nil }
+                    else if !done.isFinal, let confirmed = s.lastSubmitted, confirmed != done.value {
+                        if abs(s.lastLive - confirmed) <= config.step / 2 { s.hold = nil; s.shown = s.lastLive }
+                        else { s.hold = .init(value: confirmed, until: now + config.holdMs, failed: false); s.shown = confirmed }
+                    } else if s.hold != nil { s.hold?.failed = true; s.shown = s.lastLive }
+                }
+            }
+        case .liveUpdated(let live, let now):
+            s.lastLive = live
+            if s.phase == .idle, let hold = s.hold, !hold.failed, abs(live - hold.value) <= config.step / 2 { s.hold = nil }
+            if s.phase == .idle, s.inFlight == nil, s.queued == nil,
+               s.hold == nil || s.hold?.failed == true || now >= (s.hold?.until ?? 0) { s.shown = live }
+        }
+        return .init(state: s, effects: effects, wakeAt: wakeAt(s, config.policy))
+    }
+}

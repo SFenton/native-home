@@ -38,10 +38,7 @@ public struct TileSwipe: Equatable, Sendable {
 
     /// `value` pulled into the range and snapped to the step.
     public func snapped(_ value: Double) -> Double {
-        let clamped = Swift.min(max, Swift.max(min, value))
-        let steps = ((clamped - min) / step).rounded()
-        let snapped = Swift.min(max, min + steps * step)
-        return (snapped * 1e6).rounded() / 1e6
+        ContinuousFollowMath.quantize(value, .init(min: min, max: max, step: step))
     }
 
     /// The value for a touch at `x` across a tile `width` wide. Absolute: the finger is the band's edge. In a right-to-left layout the map

@@ -9,6 +9,43 @@ import SwiftUI
 /// Each ink is decided once on raw ``HassRGB`` (the `…Token` functions); the `Color` functions derive from them, and the UIKit port
 /// reads the tokens as `UIColor(_:)`.
 public enum TileFaceInk {
+    /// The two fixed ink choices and their supporting tokens for an authored ground.
+    public struct GroundInk: Equatable, Sendable {
+        public var primary: HassRGB
+        public var secondary: HassRGB { primary.opacity(0.85) }
+        public var glyph: HassRGB { primary.opacity(0.85) }
+        public var prefersDarkInk: Bool { primary == LitTile.inkToken }
+    }
+
+    /// The same maximin WCAG choice as Studio's `onGroundInk`: glass is tested on both page backdrops, a sheet or solid finish is opaque.
+    public static func onGround(rgb: UInt32, surface: TileSurface, finish: TileFinish = .tintedGlass) -> GroundInk {
+        let ground = HassRGB(rgb: rgb)
+        let grounds: [HassRGB]
+        if surface == .sheet || finish == .solid { grounds = [ground] }
+        else {
+            let tokens = TileFinish.Tokens.tintedGlass(on: surface)
+            grounds = [TileSurfaceModel.lightestBackdrop, TileSurfaceModel.darkestBackdrop].map {
+                TileSurfaceModel.over(ground.opacity(tokens.fillOpacity),
+                                      TileSurfaceModel.over(HassRGB(rgb: HassTokens.Palette.moduleThin, alpha: tokens.fillUnderlay), $0))
+            }
+        }
+        func minimum(_ ink: HassRGB) -> Double {
+            grounds.map { contrast(ink, $0) }.min() ?? 0
+        }
+        return GroundInk(primary: minimum(.white) >= minimum(LitTile.inkToken) ? .white : LitTile.inkToken)
+    }
+
+    /// WCAG contrast between two raw colours, compositing each against `backdrop` when translucent.
+    public static func contrast(_ a: HassRGB, _ b: HassRGB, backdrop: HassRGB = .black) -> Double {
+        func luminance(_ ink: HassRGB) -> Double {
+            let c = TileSurfaceModel.over(ink, backdrop).light
+            func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(c.red) + 0.7152 * linear(c.green) + 0.0722 * linear(c.blue)
+        }
+        let x = luminance(a), y = luminance(b)
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+    }
+
     /// A grey for glyphs and chevrons that carry no meaning of their own.
     public static func muted(appearance: TileAppearance) -> Color { Color(mutedToken(appearance: appearance)) }
 

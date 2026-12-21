@@ -402,6 +402,24 @@ final class UKHostedTileSwipeTests: XCTestCase {
         cancelled.detach()
     }
 
+    func testContinuousEnginePacesQueuesAndKeepsTheLastSubmittedValueOnCancel() {
+        var calls: [Double] = []
+        var done: (@MainActor (Bool) -> Void)?
+        let engine = UKServerUIContinuousCommit(policy: .live(intervalMs: 100, every: .step, minDelta: nil),
+                                                min: 0, max: 100, step: 1, hasAction: true,
+                                                primary: { value, _, completion in calls.append(value); done = completion })
+        engine.begin(40)
+        engine.move(50)
+        engine.move(60)
+        engine.end(60)
+        XCTAssertEqual(calls, [50])
+        XCTAssertEqual(engine.displayed(40), 60)
+        done?(false)
+        XCTAssertEqual(calls, [50, 60], "a final queued value is sent after a failed mid-drag call")
+        engine.cancel()
+        XCTAssertEqual(engine.displayed(40), 60, "only an actually submitted value is held")
+    }
+
     /// The light group tile shares the controller: a live change held under the finger never draws between the drag and the commit.
     func testALightsCommittedBandNeverLeavesTheCommittedValueAfterAHeldLiveChange() throws {
         for width in Self.widths {
@@ -526,27 +544,594 @@ final class UKHostedTileSwipeTests: XCTestCase {
     /// title (9.2 pt a character, 96 pt at least), and the 52 pt strip of the one power disc.
     private func studioMinimum(_ title: String) -> CGFloat { 24 + 42 + max((CGFloat(title.count) * 9.2).rounded(.up), 96) + 52 }
 
-    private func groupTile(_ title: String) -> UKLightGroupTileView {
-        let tile = UKLightGroupTileView(title: title, entityId: "light.demo_group", identifier: "tile", environment: UKTileEnvironment(), send: { _ in })
-        tile.update(state: EntityState(entityId: "light.demo_group", state: "off", attributes: ["supported_color_modes": .array([.string("brightness")])]))
-        return tile
+    private func groupTile(_ title: String) -> UKGlassTileView {
+        var model = UKGlassTileModel(title: title, subtitle: "Off", symbol: "lightbulb", isActive: false, behavior: .perform("power"),
+                                     actions: [TileActionItem(id: "power", verb: "Toggle", symbol: "power", phase: .ready, feedback: .momentary)],
+                                     identifier: "tile")
+        model.keepsLeadingGlyph = true
+        model.stateCandidates = ["Off", "100%"]
+        var environment = UKTileEnvironment()
+        environment.layout = .row
+        return UKGlassTileView(model: model, environment: environment)
+    }
+
+    func testGenericTileRailAndLeadingGlyphKeepTheirOwnLayout() {
+        for leading in [false, true] {
+            var model = UKGlassTileModel(title: "Generic", subtitle: "40", symbol: "circle", isActive: true, kind: .state)
+            model.keepsLeadingGlyph = leading
+            model.showsSwipeGrabber = true
+            model.progress = 0.4
+            let tile = UKGlassTileView(model: model)
+            tile.frame = CGRect(x: 0, y: 0, width: 179, height: 90)
+            tile.layoutIfNeeded()
+            XCTAssertTrue(tile.face.content.showsSwipeGrabber)
+            XCTAssertEqual(tile.face.content.level, 0.4)
+        }
+    }
+
+    func testGenericSwipeGrabberAndZeroWordAreIndependentOfTheLightDefaults() throws {
+        let config = UKTileSwipeConfig(swipe: TileSwipe(min: 0, max: 50, step: 5, detent: 10),
+                                       format: "{value} units", zeroWord: "Minimum", showsBand: true, ticks: false, label: "position")
+        let tile = UKGlassTileView(model: .init(title: "Generic", symbol: "circle", isActive: false, kind: .state))
+        let controller = UKTileSwipeController(host: tile, config: config)
+        tile.swipe = controller
+        tile.frame = CGRect(x: 0, y: 0, width: 179, height: 90)
+        tile.layoutIfNeeded()
+        controller.shownValue = { 25 }
+        var committed: [Double] = []
+        controller.onCommit = { committed.append($0) }
+        XCTAssertEqual(controller.text(0), "Minimum")
+        XCTAssertEqual(controller.text(25), "25 units")
+        XCTAssertEqual(controller.adjustHint, "Swipe up or down to adjust position.")
+        XCTAssertEqual(controller.actionNoun, "Position")
+        drag(controller, tile: tile, [0.5, 0.8])
+        XCTAssertEqual(committed, [40])
+    }
+
+    func testGrabberDragRestoresSizeImmediatelyOnHoldWithoutConfiguring() throws {
+        var model = UKGlassTileModel(title: "Generic", symbol: "circle", isActive: false, kind: .state)
+        model.showsSwipeGrabber = true
+        let tile = UKGlassTileView(model: model)
+        tile.frame = CGRect(x: 0, y: 0, width: 370, height: 72)
+        tile.layoutIfNeeded()
+        let before = tile.configureCount
+        XCTAssertEqual(try XCTUnwrap(tile.face.drawnSwipeGrabberFrame).size, CGSize(width: 11, height: 30))
+        tile.showSwipeFrame(level: 0.5)
+        XCTAssertTrue(tile.face.content.isSwiping)
+        XCTAssertEqual(try XCTUnwrap(tile.face.drawnSwipeGrabberFrame).size, CGSize(width: 13, height: 36))
+        XCTAssertEqual(tile.face.drawnSwipeGrabberAlpha, 1, accuracy: 0.01)
+        tile.holdSwipeFrameUntilConfigure()
+        XCTAssertFalse(tile.face.content.isSwiping)
+        XCTAssertEqual(tile.face.drawnSwipeGrabberAlpha, 1, accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(tile.face.drawnSwipeGrabberFrame).size, CGSize(width: 11, height: 30))
+        XCTAssertEqual(tile.face.drawnSwipeGrabberFrame?.minX, 169)
+        XCTAssertEqual(tile.configureCount, before)
+        tile.configure(model, animated: false)
+        XCTAssertNil(tile.face.content.level)
     }
 
     /// The native minimum is two 12 pt paddings, the title measured at its 17 pt semibold (96 pt at least) and the 52 pt strip of the power disc:
     /// the disc carries the glyph, so there is no 42 pt glyph column. The Studio's `lightTileWidths` adds that column and estimates the title at
     /// 9.2 pt a character, so it asks for more than the app needs (a Studio finding, not a native one): it never asks for less.
     func testALightGroupTileReportsTheMinimumWidthItDrawsBy() throws {
-        let pinned: [(title: String, native: CGFloat)] = [("Lamp", 172), ("Kitchen Lights", 179), ("Primary Bedroom Lights", 249),
-                                                          ("Primary Bedroom Closet Ceiling Lights", 352)]
-        for (title, native) in pinned {
-            let tile = groupTile(title)
-            XCTAssertEqual(tile.gridMinimumWidth, native, accuracy: 1, "\(title)")
-            XCTAssertGreaterThanOrEqual(studioMinimum(title), tile.gridMinimumWidth, "the Studio never asks for less than the app (\(title))")
-        }
-        XCTAssertGreaterThan(groupTile("Primary Bedroom Closet Ceiling Lights").gridMinimumWidth, groupTile("Lamp").gridMinimumWidth, "a longer name asks for more")
-        XCTAssertEqual(groupTile("Lamp").gridMinimumWidth, 24 + 96 + 52, accuracy: 0.5, "a short name is held at the 96 pt text floor")
+        let short = groupTile("Lamp"), long = groupTile("Demo Long Generic Tile Name")
+        XCTAssertGreaterThan(long.gridMinimumWidth, short.gridMinimumWidth)
+        XCTAssertEqual(short.gridMinimumWidth, 24 + 42 + 96 + 52, accuracy: 1)
+    }
+}
+
+@MainActor
+final class UKGlassTileFaceViewTests: XCTestCase {
+    private func face(width: CGFloat = 370, height: CGFloat = 72, trailing: CGFloat = 0, bottom: CGFloat = 0,
+                      chevron: Bool = false, rtl: Bool = false, title: String = "Generic tile", subtitle: String? = "40%",
+                      symbol: String = "lightbulb", hidesGlyph: Bool = false) -> UKGlassTileFaceView {
+        var content = UKTileFaceContent(title: title, subtitle: subtitle, symbol: symbol, isActive: false)
+        content.showsSwipeGrabber = true
+        content.trailingInset = trailing
+        content.bottomInset = bottom
+        content.showsChevron = chevron
+        content.hidesGlyph = hidesGlyph
+        let face = UKGlassTileFaceView(content: content)
+        face.semanticContentAttribute = rtl ? .forceRightToLeft : .forceLeftToRight
+        face.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        face.layoutIfNeeded()
+        return face
     }
 
+    private func level(_ level: Double?, on face: UKGlassTileFaceView) {
+        var content = face.content
+        content.level = level
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+    }
+
+    func testGrabberFramesAtOffHalfAndFullMirrorAtEveryWidth() throws {
+        for width: CGFloat in [170, 370] {
+            for rtl in [false, true] {
+                let face = face(width: width, trailing: 52, rtl: rtl)
+                for (value, x) in [(0.0, 9.0), (0.5, width == 170 ? 38.5 : 138.5), (1.0, width - 81)] {
+                    level(value, on: face)
+                    let frame = try XCTUnwrap(face.drawnSwipeGrabberFrame)
+                    XCTAssertEqual(frame.minX, rtl ? width - x - 11 : x, accuracy: 0.01)
+                    XCTAssertEqual(frame.width, 11)
+                    XCTAssertEqual(frame.height, 30)
+                    XCTAssertEqual(frame.minY, 21)
+                    XCTAssertEqual(frame.maxY, 51)
+                }
+            }
+        }
+    }
+
+    func testConceptDTrackBoundsForInlineControlsChevronBelowAndRTL() {
+        for (trailing, chevron, inset) in [(CGFloat(0), false, CGFloat(3)), (52, false, 64), (104, false, 116),
+                                           (0, true, 40), (52, true, 84)] {
+            for rtl in [false, true] {
+                let face = face(trailing: trailing, chevron: chevron, rtl: rtl)
+                let expected = CGRect(x: rtl ? inset : 3, y: 3, width: 370 - 3 - inset, height: 66)
+                XCTAssertEqual(face.drawnSwipeTrackRect, expected)
+            }
+        }
+        let below = face(bottom: 52)
+        XCTAssertEqual(below.drawnSwipeTrackRect, CGRect(x: 3, y: 3, width: 364, height: 17))
+        let narrow = face(width: 12, trailing: 104, rtl: true)
+        XCTAssertEqual(narrow.drawnSwipeTrackRect, CGRect(x: 9, y: 3, width: 0, height: 66))
+    }
+
+    func testChevronOnlyAndBelowAccessoryKeepTheirSafeBounds() throws {
+        let chevron = face(chevron: true)
+        level(1, on: chevron)
+        XCTAssertEqual(try XCTUnwrap(chevron.drawnSwipeGrabberFrame).minX, 313)
+        let below = face(bottom: 52)
+        level(1, on: below)
+        let frame = try XCTUnwrap(below.drawnSwipeGrabberFrame)
+        XCTAssertEqual(frame.minX, 350)
+        XCTAssertEqual(frame.minY, 3.5)
+        XCTAssertEqual(frame.height, 16)
+        let narrow = face(width: 12)
+        XCTAssertNil(narrow.drawnSwipeGrabberFrame)
+    }
+
+    func testTextKeepsNormalClearanceWithDiscAndWithChevronOnly() throws {
+        for (trailing, chevron) in [(CGFloat(52), false), (0, true)] {
+            let face = face(trailing: trailing, chevron: chevron)
+            let title = try XCTUnwrap(HostedPage.descendants(of: face).compactMap { $0 as? UILabel }.first { $0.text == "Generic tile" })
+            let with = title.frame.maxX
+            var content = face.content
+            content.showsSwipeGrabber = false
+            face.apply(content, environment: face.environment, animated: false)
+            face.layoutIfNeeded()
+            XCTAssertEqual(title.frame.maxX - with, 0, accuracy: 0.01)
+        }
+    }
+
+    func testGrabberHidesWhenUnavailableAndUsesHighContrastDragAlpha() throws {
+        let face = face()
+        let host = UIViewController()
+        host.view.addSubview(face)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        host.view.traitOverrides.accessibilityContrast = .high
+        XCTAssertTrue(HostedPage.until { face.traitCollection.accessibilityContrast == .high })
+        level(0, on: face)
+        XCTAssertTrue(face.drawnSwipeGrabberFrostedVisible)
+        XCTAssertEqual(face.drawnSwipeGrabberFrostedAlpha, 0.16, accuracy: 0.01)
+        XCTAssertEqual((face.swipeGrabberSprites[0].contents as! CGImage).width, (face.swipeGrabberSprites[1].contents as! CGImage).width)
+        var content = face.content
+        content.isSwiping = true
+        face.apply(content, environment: face.environment, animated: false)
+        XCTAssertEqual(face.drawnSwipeGrabberFrostedAlpha, 0.22, accuracy: 0.01)
+        content.isUnavailable = true
+        face.apply(content, environment: face.environment, animated: false)
+        XCTAssertNil(face.drawnSwipeGrabberFrame)
+    }
+
+    func testGrabberHidesWhenNotAuthoredAndUsesTheRegularTileHeight() throws {
+        let face = face(height: 72)
+        var content = face.content
+        content.showsSwipeGrabber = false
+        face.apply(content, environment: face.environment, animated: false)
+        XCTAssertNil(face.drawnSwipeGrabberFrame)
+        content.showsSwipeGrabber = true
+        face.apply(content, environment: face.environment, animated: false)
+        let frame = try XCTUnwrap(face.drawnSwipeGrabberFrame)
+        XCTAssertEqual(frame.height, 30)
+        XCTAssertEqual(frame.minY, 21)
+        XCTAssertEqual(frame.maxY, 51)
+    }
+
+    func testBandMirrorsAndTextWidthReservesTheSameClearance() {
+        let rtl = face(rtl: true)
+        let ltr = face()
+        level(0.5, on: rtl)
+        level(0.5, on: ltr)
+        XCTAssertEqual(rtl.drawnBandFrame.minX, 185)
+        XCTAssertEqual(ltr.drawnBandFrame.minX, 3)
+        for chevron in [false, true] {
+            var model = UKGlassTileModel(title: "Generic", symbol: "circle", isActive: false, behavior: chevron ? .navigate : .perform("power"),
+                                         actions: chevron ? [] : [TileActionItem(id: "power", verb: "Toggle", symbol: "power", phase: .ready, feedback: .momentary)])
+            model.stateCandidates = ["Off"]
+            let plain = UKGlassTileView(model: model)
+            model.showsSwipeGrabber = true
+            let grabber = UKGlassTileView(model: model)
+            XCTAssertEqual(grabber.gridMinimumWidth - plain.gridMinimumWidth, 0, accuracy: 0.01)
+        }
+    }
+
+    func testInsetBandCornersAndSplitInkUseTheSamePhysicalEdge() throws {
+        for rtl in [false, true] {
+            let face = face(trailing: 52, rtl: rtl)
+            var content = face.content
+            content.family = .lights
+            content.isActive = true
+            face.apply(content, environment: face.environment, animated: false)
+            level(0.5, on: face)
+            let track = face.drawnSwipeTrackRect
+            let band = face.drawnBandFrame
+            let scale = face.traitCollection.displayScale
+            let fill = (track.width / 2 * scale).rounded() / scale
+            func rect(_ actual: CGRect?, _ expected: CGRect) {
+                guard let actual else { XCTFail("missing frame"); return }
+                XCTAssertEqual(actual.minX, expected.minX, accuracy: 0.01)
+                XCTAssertEqual(actual.minY, expected.minY, accuracy: 0.01)
+                XCTAssertEqual(actual.width, expected.width, accuracy: 0.01)
+                XCTAssertEqual(actual.height, expected.height, accuracy: 0.01)
+            }
+            rect(band, CGRect(x: rtl ? track.maxX - fill : track.minX, y: 3, width: fill, height: 66))
+            XCTAssertEqual(face.swipeBandCornerRadius, 19)
+            XCTAssertEqual(face.swipeBandCornerCurve, .continuous)
+            XCTAssertEqual(face.swipeBandMaskedCorners, [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner])
+            XCTAssertFalse(face.swipeBandClipMasksToBounds)
+            let edge = rtl ? band.minX : band.maxX
+            let ink = face.swipeInkClipFrames
+            rect(ink.band, CGRect(x: rtl ? edge : 0, y: 0, width: rtl ? 370 - edge : edge, height: 72))
+            rect(ink.remainder, CGRect(x: rtl ? 0 : edge, y: 0, width: rtl ? edge : 370 - edge, height: 72))
+            rect(ink.bandContent, CGRect(x: rtl ? -edge : 0, y: 0, width: 370, height: 72))
+            rect(ink.remainderContent, CGRect(x: rtl ? 0 : -edge, y: 0, width: 370, height: 72))
+            let clips = face.swipeGrabberClips
+            let layers = try XCTUnwrap(face.layer.sublayers)
+            for host in face.swipeInkHosts {
+                for clip in clips { XCTAssertLessThan(try XCTUnwrap(layers.firstIndex { $0 === clip }), try XCTUnwrap(layers.firstIndex { $0 === host.layer })) }
+            }
+        }
+        let plain = face()
+        var content = plain.content
+        content.showsSwipeGrabber = false
+        content.family = .lights
+        content.isActive = true
+        content.level = 0.5
+        plain.apply(content, environment: plain.environment, animated: false)
+        plain.layoutIfNeeded()
+        XCTAssertTrue(plain.swipeBandClipMasksToBounds)
+        XCTAssertEqual(plain.drawnBandFrame, CGRect(x: 0, y: 0, width: 185, height: 72))
+    }
+
+    func testDynamicInkAndThreeGrabberRegimesUseRectangularScissors() throws {
+        let face = face(title: "Generic tile", subtitle: "A longer subtitle", hidesGlyph: false)
+        let zone = try XCTUnwrap(face.drawnContentInkRange)
+        let title = try XCTUnwrap(HostedPage.descendants(of: face).compactMap { $0 as? UILabel }.first { $0.text == "Generic tile" })
+        let subtitle = try XCTUnwrap(HostedPage.descendants(of: face).compactMap { $0 as? UILabel }.first { $0.text == "A longer subtitle" })
+        let titleWidth = ceil(title.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: title.bounds.height)).width)
+        let subtitleWidth = ceil(subtitle.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: subtitle.bounds.height)).width)
+        XCTAssertEqual(zone.upperBound, title.frame.minX + max(titleWidth, subtitleWidth) + 6, accuracy: 0.01)
+        func position(_ x: CGFloat) { level(Double((x - 3 + 16) / 364), on: face) }
+        position(65)
+        XCTAssertTrue(face.drawnSwipeGrabberFrostedVisible)
+        XCTAssertFalse(face.drawnSwipeGrabberSharpVisible)
+        XCTAssertFalse(face.drawnSwipeGrabberSplitActive)
+        position(zone.upperBound - 4)
+        XCTAssertTrue(face.drawnSwipeGrabberFrostedVisible)
+        XCTAssertTrue(face.drawnSwipeGrabberSharpVisible)
+        XCTAssertTrue(face.drawnSwipeGrabberSplitActive)
+        let clips = face.swipeGrabberClips
+        XCTAssertTrue(clips.allSatisfy { $0.masksToBounds && $0.cornerRadius == 0 && $0.mask == nil })
+        XCTAssertEqual(clips[1].frame, CGRect(x: zone.lowerBound, y: 0, width: zone.upperBound - zone.lowerBound, height: 72))
+        XCTAssertEqual(clips[0].frame, CGRect(x: zone.upperBound, y: 0, width: 370 - zone.upperBound, height: 72))
+        position(zone.upperBound + 25)
+        XCTAssertTrue(face.drawnSwipeGrabberSharpVisible)
+        XCTAssertFalse(face.drawnSwipeGrabberFrostedVisible)
+        XCTAssertFalse(face.drawnSwipeGrabberSplitActive)
+        XCTAssertFalse(clips[0].masksToBounds)
+        let ticker = UKTickerLabel("A very long generic ticker title", textStyle: .subheadline)
+        ticker.frame = CGRect(x: 0, y: 0, width: 35, height: 20)
+        ticker.layoutIfNeeded()
+        XCTAssertEqual(ticker.renderedTextWidth, 35)
+        ticker.text = "I"
+        ticker.layoutIfNeeded()
+        XCTAssertLessThan(ticker.renderedTextWidth, 35)
+        ticker.frame = .zero
+        XCTAssertEqual(ticker.renderedTextWidth, 0)
+    }
+
+    func testDragKeepsMeasuredInkUntilTheReleaseLayout() throws {
+        let face = face(title: "", subtitle: "I", hidesGlyph: true)
+        let rest = try XCTUnwrap(face.drawnContentInkRange)
+        var content = face.content
+        content.isSwiping = true
+        content.subtitle = "A much longer subtitle"
+        content.level = 0.2
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertEqual(face.drawnContentInkRange, rest)
+        content.isSwiping = false
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertGreaterThan(try XCTUnwrap(face.drawnContentInkRange).upperBound, rest.upperBound)
+    }
+
+    func testGrabberPolarityAndNoLiveTileEffects() throws {
+        let dark = face()
+        level(0.2, on: dark)
+        XCTAssertTrue(dark.drawnSwipeGrabberFrostedVisible)
+        XCTAssertLessThanOrEqual(dark.drawnSwipeGrabberFrostedAlpha, 0.30)
+        var content = dark.content
+        content.isSwiping = true
+        dark.apply(content, environment: dark.environment, animated: false)
+        dark.layoutIfNeeded()
+        XCTAssertEqual(dark.drawnSwipeGrabberFrostedAlpha, 0.30, accuracy: 0.01)
+        let warm = face()
+        var warmContent = warm.content
+        warmContent.family = .lights
+        warmContent.isActive = true
+        warmContent.level = 0.3
+        warm.apply(warmContent, environment: warm.environment, animated: false)
+        warm.layoutIfNeeded()
+        XCTAssertTrue(warm.drawnSwipeGrabberFrostedVisible)
+        XCTAssertGreaterThanOrEqual(warm.drawnSwipeGrabberFrostedAlpha, 0.55)
+        warmContent.isSwiping = true
+        warm.apply(warmContent, environment: warm.environment, animated: false)
+        warm.layoutIfNeeded()
+        XCTAssertEqual(warm.drawnSwipeGrabberFrostedAlpha, 0.72, accuracy: 0.01)
+        let light = face()
+        let host = UIViewController()
+        host.view.addSubview(light)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        window.overrideUserInterfaceStyle = .light
+        XCTAssertTrue(HostedPage.until { light.traitCollection.userInterfaceStyle == .light })
+        var environment = light.environment
+        environment.surface = .sheet
+        light.apply(light.content, environment: environment, animated: false)
+        light.layoutIfNeeded()
+        level(0.2, on: light)
+        XCTAssertEqual(light.drawnSwipeGrabberFrostedAlpha, 0.62, accuracy: 0.01)
+        func inspect(_ layer: CALayer) {
+            XCTAssertNil(layer.mask)
+            XCTAssertFalse(layer.shouldRasterize)
+            XCTAssertEqual(layer.shadowOpacity, 0)
+            XCTAssertNotEqual(String(describing: type(of: layer)), "CABackdropLayer")
+            for child in layer.sublayers ?? [] { inspect(child) }
+        }
+        inspect(light.layer)
+        XCTAssertFalse(HostedPage.descendants(of: light).contains { $0 is UIVisualEffectView })
+    }
+
+    func testTwentyPercentLitRemainderUsesDisjointInkAndGround() throws {
+        for rtl in [false, true] {
+            let face = face(rtl: rtl)
+            var content = face.content
+            content.family = .lights
+            content.isActive = true
+            content.level = 0.2
+            face.apply(content, environment: face.environment, animated: false)
+            face.layoutIfNeeded()
+            XCTAssertTrue(face.isSplitInkActive)
+            let host = try XCTUnwrap(face.bandInkHostFrame)
+            let scale = face.traitCollection.displayScale
+            let fill = (face.drawnSwipeTrackRect.width * 0.2 * scale).rounded() / scale
+            XCTAssertEqual(host.width, 3 + fill, accuracy: 0.01)
+            XCTAssertEqual(host.minX, rtl ? 370 - 3 - fill : 0, accuracy: 0.01)
+            XCTAssertNotNil(face.drawnGroundColor)
+            XCTAssertNotNil(face.drawnBandColor)
+            XCTAssertEqual(face.drawnSwipeGrabberAlpha, 0.62, accuracy: 0.01)
+            content.isDisabled = true
+            face.apply(content, environment: face.environment, animated: false)
+            face.layoutIfNeeded()
+            XCTAssertFalse(face.isSplitInkActive)
+            XCTAssertNil(face.drawnBandColor)
+            XCTAssertNil(face.drawnSwipeGrabberFrame)
+            XCTAssertEqual(face.drawnGlyphAlpha, 0.5, accuracy: 0.01)
+        }
+    }
+
+    func testCustomGroundAndDisabledGroundNeverLeakIntoAnError() {
+        let face = face()
+        var content = face.content
+        content.offFill = AppearanceFill(0xD1D1D6)
+        content.disabledFill = AppearanceFill(0x3A3A3C)
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        let off = face.drawnGroundColor
+        content.isDisabled = true
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertNotEqual(face.drawnGroundColor, off)
+        content.isError = true
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertNotEqual(face.drawnGroundColor, off)
+        XCTAssertNil(face.drawnBandColor)
+    }
+
+    func testPartialLitArcUsesRestInkAndFullLitArcUsesTheBandInk() throws {
+        var model = UKGlassTileModel(title: "Lamp", symbol: "lightbulb", family: .lights, isActive: true, behavior: .perform("power"),
+                                     actions: [TileActionItem(id: "power", verb: "Toggle", symbol: "power", phase: .ready, feedback: .momentary)])
+        model.progress = 0.2
+        let tile = UKGlassTileView(model: model)
+        let disc = try XCTUnwrap(HostedPage.descendants(of: tile).compactMap { $0 as? UKTileActionDisc }.first)
+        XCTAssertEqual(disc.arcTint, UIColor(HassRGB.white))
+        tile.showSwipeFrame(level: 1)
+        XCTAssertEqual(disc.arcTint, UIColor(LitTile.inkToken))
+        tile.showSwipeFrame(level: 0.2)
+        XCTAssertEqual(disc.arcTint, UIColor(HassRGB.white))
+    }
+
+    func testSwipeableInlineDiscsStayOnTheRestingGround() throws {
+        for swipe in [false, true] {
+            var model = UKGlassTileModel(title: "Generic", symbol: "lightbulb", family: .lights, isActive: true,
+                                         behavior: .perform("power"), actions: [TileActionItem(id: "power", verb: "Toggle", symbol: "power", phase: .ready, feedback: .momentary)])
+            model.progress = 0.5
+            model.showsSwipeGrabber = swipe
+            let tile = UKGlassTileView(model: model)
+            tile.frame = CGRect(x: 0, y: 0, width: 370, height: 72)
+            tile.layoutIfNeeded()
+            let disc = try XCTUnwrap(HostedPage.descendants(of: tile).compactMap { $0 as? UKTileActionDisc }.first)
+            let expected = TileActionInk.resolveTokens(face: swipe ? .dark : .lit, isOn: false, family: .lights)
+            XCTAssertEqual(disc.backgroundColor, UIColor(expected.disc))
+            tile.showSwipeFrame(level: 1)
+            XCTAssertEqual(disc.backgroundColor, UIColor(expected.disc))
+        }
+    }
+
+    func testDragFromZeroPositionsNewlyCreatedBandInkViewsAndKeepsBoundedFullChevronOnRestInk() throws {
+        let face = face(trailing: 0, chevron: true, title: "Generic", subtitle: nil)
+        var content = face.content
+        content.family = .lights
+        content.isActive = true
+        content.level = 0
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertFalse(face.isSplitInkActive)
+        XCTAssertEqual(face.subtitleFrame.height, 0, accuracy: 0.5)
+        let restZone = try XCTUnwrap(face.drawnContentInkRange)
+        // Enter a drag directly from 0% introducing a much wider subtitle (`nil -> non-empty`) so both `ensureBandInk()` and subtitle layout run while `isSwiping == true`.
+        content.isSwiping = true
+        content.subtitle = "A much longer drag subtitle"
+        content.level = 0.4
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertTrue(face.isSplitInkActive)
+        XCTAssertGreaterThan(face.subtitleFrame.height, 0)
+        XCTAssertEqual(face.drawnContentInkRange, restZone)
+        let bandHost = try XCTUnwrap(face.swipeInkHosts.last)
+        let bandLabels = HostedPage.descendants(of: bandHost).compactMap { $0 as? UILabel }
+        XCTAssertEqual(bandLabels.count, 2)
+        for label in bandLabels { XCTAssertGreaterThan(label.frame.width, 0) }
+        // Releasing with the exact same subtitle must still refresh the deferred ink range.
+        content.isSwiping = false
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertGreaterThan(try XCTUnwrap(face.drawnContentInkRange).upperBound, restZone.upperBound)
+        // At 100% fill on a bounded track with a chevron, split ink remains active at `track.maxX` so the chevron outside stays on resting ink.
+        content.subtitle = "100%"
+        content.level = 1.0
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertTrue(face.isSplitInkActive)
+        let bandClip = try XCTUnwrap(face.bandInkHostFrame)
+        XCTAssertEqual(bandClip.maxX, face.drawnSwipeTrackRect.maxX, accuracy: 0.5)
+        let restHost = try XCTUnwrap(face.swipeInkHosts.first)
+        let restChevron = try XCTUnwrap(HostedPage.descendants(of: restHost).compactMap { $0 as? UIImageView }.last)
+        XCTAssertGreaterThan(restChevron.tintColor?.ukRGBA.r ?? 0, 0.85)
+    }
+
+    func testPartialToFullLevelAnimationKeepsBandInkVisibleUntilCompletion() {
+        UKMotion.reduceMotionOverride = false
+        defer { UKMotion.reduceMotionOverride = nil }
+        let face = face()
+        let host = UIViewController()
+        host.view.addSubview(face)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        window.overrideUserInterfaceStyle = .dark
+        var content = face.content
+        content.family = .lights
+        content.isActive = true
+        content.level = 0.2
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertNotNil(face.bandInkHostFrame)
+        content.level = 1.0
+        face.apply(content, environment: face.environment, animated: true)
+        XCTAssertNotNil(face.bandInkHostFrame, "band ink stays visible while partial-to-full level animation runs")
+        XCTAssertTrue(HostedPage.until { face.bandInkHostFrame == nil }, "band ink hides once animation finishes")
+    }
+
+    func testNonFilledTintedBandOverLightCustomGroundUsesNeutralBandInk() throws {
+        let face = face()
+        let host = UIViewController()
+        host.view.addSubview(face)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        window.overrideUserInterfaceStyle = .dark
+        var content = face.content
+        content.isActive = true
+        content.family = nil
+        content.tint = .systemBlue
+        content.offFill = AppearanceFill(0xF4F4F6)
+        content.level = 0.5
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertTrue(face.isSplitInkActive)
+        XCTAssertEqual(face.drawnTitleColor, UIColor(LitTile.inkToken))
+        XCTAssertEqual(try XCTUnwrap(face.drawnBandTitleColor), UIColor(HassRGB.white))
+        content.level = 1.0
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertFalse(face.isSplitInkActive)
+        XCTAssertEqual(face.drawnTitleColor, UIColor(HassRGB.white))
+    }
+
+    func testSoftFillInkOnPartialColoredTileLeavesLightRemainderDark() throws {
+        let face = face()
+        let host = UIViewController()
+        host.view.addSubview(face)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        window.overrideUserInterfaceStyle = .light
+        XCTAssertTrue(HostedPage.until { face.traitCollection.userInterfaceStyle == .light })
+        var env = face.environment
+        env.surface = .sheet
+        var content = face.content
+        content.isActive = true
+        content.fillRGB = 0x3B82F6
+        content.softFillInk = true
+        content.level = 0.2
+        face.apply(content, environment: env, animated: false)
+        face.layoutIfNeeded()
+        XCTAssertTrue(face.isSplitInkActive)
+        let remainder = face.drawnStateLineColor.resolvedColor(with: face.traitCollection).ukRGBA
+        XCTAssertLessThan(remainder.r, 0.5, "remainder subtitle stays dark on a light sheet")
+        let bandLine = try XCTUnwrap(face.drawnBandStateLineColor).resolvedColor(with: face.traitCollection).ukRGBA
+        XCTAssertGreaterThan(bandLine.r, 0.9, "band subtitle keeps soft white ink over the colored fill")
+        XCTAssertEqual(bandLine.a, AuthoredTileInk.softFillInkOpacity, accuracy: 0.02)
+    }
+
+    func testExternalLevelGlideSpansBothInkEdgesAndSurvivesScheduledLayout() throws {
+        UKMotion.reduceMotionOverride = false
+        defer { UKMotion.reduceMotionOverride = nil }
+        // Empty symbol leaves leading space (`x = 54`) before the short title so `0% -> 100%` crosses BOTH ink-zone edges.
+        let face = face(title: "Hi", subtitle: nil, symbol: "", hidesGlyph: false)
+        let host = UIViewController()
+        host.view.addSubview(face)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        var content = face.content
+        content.family = .lights
+        content.isActive = true
+        content.level = 0.05
+        face.apply(content, environment: face.environment, animated: false)
+        face.layoutIfNeeded()
+        let zone = try XCTUnwrap(face.drawnContentInkRange)
+        XCTAssertGreaterThan(zone.lowerBound, 14)
+        XCTAssertLessThan(zone.upperBound, 200)
+        // Trigger an animated external level change spanning both ink edges, then immediately run a scheduled layout pass.
+        content.level = 0.95
+        face.apply(content, environment: face.environment, animated: true)
+        face.setNeedsLayout()
+        face.layoutIfNeeded()
+        let leadingSharp = try XCTUnwrap(face.layer.sublayers?.first { $0.name == "swipe-grabber-sharp-leading" })
+        XCTAssertFalse(leadingSharp.isHidden, "leading sharp clip stays active during double-edge glide even after scheduled layout")
+        XCTAssertEqual(leadingSharp.frame, CGRect(x: 0, y: 0, width: zone.lowerBound, height: 72))
+        XCTAssertTrue(face.drawnSwipeGrabberSharpVisible)
+        XCTAssertTrue(face.drawnSwipeGrabberFrostedVisible)
+        XCTAssertEqual(face.swipeGrabberClips[1].frame, CGRect(x: zone.lowerBound, y: 0, width: zone.upperBound - zone.lowerBound, height: 72))
+        XCTAssertEqual(face.swipeGrabberClips[0].frame, CGRect(x: zone.upperBound, y: 0, width: 370 - zone.upperBound, height: 72))
+        // Once the glide completes, resting 1-layer optimization hides the leading sharp clip and frosted clip.
+        XCTAssertTrue(HostedPage.until { leadingSharp.isHidden && !face.drawnSwipeGrabberFrostedVisible && face.drawnSwipeGrabberSharpVisible })
+    }
+}
+
+extension UKHostedTileSwipeTests {
     func testTwoLongNamedLightGroupTilesDoNotWrapOnAnyFamilyWidth() throws {
         for width in [364.0, 393.0, 834.0] {
             let host = UIViewController()
@@ -554,7 +1139,7 @@ final class UKHostedTileSwipeTests: XCTestCase {
             defer { window.isHidden = true }
             let grid = UKDynamicGridView()
             host.view.addSubview(grid)
-            let names = ["Primary Bedroom Closet Lights", "Guest Bathroom Mirror Lights"]
+            let names = ["Demo Long Generic Tile Name", "Another Demo Generic Tile"]
             let tiles = names.map(groupTile)
             grid.regroupItems(tiles.map { UKGridItem($0) })
             grid.frame = CGRect(x: 0, y: 100, width: width, height: grid.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)

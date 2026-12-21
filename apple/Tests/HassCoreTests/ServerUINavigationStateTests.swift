@@ -184,6 +184,45 @@ import Testing
         #expect(try state.present(modalID: "panel-a") != first)
     }
 
+    @Test func sheetPushesModalSurfacesAndReusesItsRootWithoutLeavingTheSheet() throws {
+        let state = try ServerUINavigationState(catalog: document())
+        #expect(throws: ServerUINavigationState.Failure.unknownPage) { try state.push(pageID: "panel-a") }
+        #expect(throws: ServerUINavigationState.Failure.unknownPage) { try state.push(pageID: "panel-a", fromDepth: 0) }
+        let instance = try state.present(modalID: "panel-a")
+        try state.push(pageID: "panel-a")
+        #expect(state.snapshot.presentations.first?.pages == [])
+        try state.push(pageID: "panel-b")
+        try state.push(pageID: "detail", fromDepth: 1)
+        try state.push(pageID: "panel-b", fromDepth: 2)
+        #expect(state.snapshot.presentations.first?.pages == ["panel-b"])
+        try state.push(pageID: "panel-a", fromDepth: 1)
+        #expect(state.snapshot.presentations.first?.pages == [])
+        let atRoot = state.snapshot
+        try state.push(pageID: "panel-a", fromDepth: 0)
+        #expect(state.snapshot == atRoot)
+        try state.push(pageID: "panel-b")
+        try state.push(pageID: "panel-a")
+        #expect(state.snapshot.presentations.first?.pages == [])
+        try state.push(pageID: "panel-b")
+        try state.apply(catalog: document())
+        #expect(state.snapshot.presentations.first?.id == instance)
+        #expect(state.snapshot.presentations.first?.pages == ["panel-b"])
+        try state.apply(catalog: document(modals: ["panel-a"]))
+        #expect(state.snapshot.presentations.first?.pages == [])
+    }
+
+    @Test func declaringLevelsDoesNotMakeModalPushesLeaveTheSheet() throws {
+        let state = try ServerUINavigationState(catalog: compositionCatalog())
+        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ContractCorpus/accept/sheet-modal-push-from-level.json")
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: source))
+        #expect(publication.document.declaresSheetLevels)
+        #expect(!publication.document.pushLeavesSheet(to: "modal-target"))
+        #expect(!publication.document.pushLeavesSheet(to: "level-one"))
+        #expect(publication.document.pushLeavesSheet(to: "page-echo"))
+        _ = try state.present(modalID: "modal-swatch")
+        #expect(throws: ServerUINavigationState.Failure.unknownPage) { try state.push(pageID: "modal-swatch", fromDepth: 0, onRoot: true) }
+    }
+
     // MARK: - Last-good navigation
 
     @Test func metadataAndTabReorderingPreserveNavigation() throws {

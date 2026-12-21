@@ -10,7 +10,7 @@ struct ServerUIClimateTests {
     @Test(arguments: ServerUIContractCorpusTests.cases.filter { $0.file.contains("climate-toggle-") })
     func genericToggleMatchesTheStudioContract(_ item: ServerUIContractCorpusTests.Case) throws {
         let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(item.file))
-        if let issue = item.studioIssue {
+        if let issue = item.studioIssue ?? item.issue {
             let code = try #require(ServerUICompositionError.Code(rawValue: issue.code))
             #expect(throws: ServerUICompositionError(code, issue.pointer, capability: issue.capability)) {
                 try ServerUICompositionPublication.decode(bytes)
@@ -35,7 +35,7 @@ struct ServerUIClimateTests {
     @Test(arguments: ServerUIContractCorpusTests.cases.filter { $0.file.contains("climate-presentation-") })
     func genericClimatePresentationMatchesTheStudioContract(_ item: ServerUIContractCorpusTests.Case) throws {
         let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(item.file))
-        if let issue = item.studioIssue {
+        if let issue = item.studioIssue ?? item.issue {
             let code = try #require(ServerUICompositionError.Code(rawValue: issue.code))
             #expect(throws: ServerUICompositionError(code, issue.pointer, capability: issue.capability)) {
                 try ServerUICompositionPublication.decode(bytes)

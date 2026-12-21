@@ -37,7 +37,7 @@ Owner, 2026-10-13: "No background image (blurred) of the house like web? Image s
   Renders are cached in memory (the last four) and on disk (`backdrop-<recipe>-<photo digest>-<w>x<h>-d<density>-b<percent>.jpg`), so returning to a setting is instant and a relaunch at the same window finds its render already on screen and draws nothing new.
   The dim is unchanged: direction G's scrim (R5), which is darker than the web's `brightness(.76)` plus 0.08 to 0.42 gradient, because white titles sit on it.
 - **R9.
-  Background Blur setting.** Settings → Appearance → Background Blur is a 0 to 100% slider in steps of 5 (`PercentSliderRow`, the app's one slider-with-value row: one adjustable element, label "Background Blur", value "50 percent"), with Reset to Default under it. 100% is twice the web's radius (33.6 pt) so the default, 50%, is the web's 16.8 pt and sits in the middle (`BackdropBlur`).
+  Background Blur setting.** Settings → Appearance → Background Blur is a 0 to 100% slider in steps of 5 (`UKValueSliderRow`, the app's one slider-with-value row: one adjustable element, label "Background Blur", value "50 percent"), with Reset to Default under it. 100% is twice the web's radius (33.6 pt) so the default, 50%, is the web's 16.8 pt and sits in the middle (`BackdropBlur`).
   It persists in `UserDefaults` (`backdropBlurPercent`; missing or invalid is 50, out of range is clamped) and changing it re-renders live. The section header and the slider show wherever Settings does; the App Icon row below them only where the system can switch icons.
 
 ## Tests

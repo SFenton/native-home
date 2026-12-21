@@ -53,7 +53,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         let corpus = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Tests/HassCoreTests/ContractCorpus", isDirectory: true).standardizedFileURL
         XCTAssertEqual(UKServerUIFormFlowFixtures.publication,
-                       try Data(contentsOf: corpus.appendingPathComponent("reject/pending-form-flow-add-item.json")))
+                       try Data(contentsOf: corpus.appendingPathComponent("accept/form-flow-add-item.json")))
         XCTAssertEqual(UKServerUIFormFlowFixtures.evaluation,
                        try Data(contentsOf: corpus.appendingPathComponent("evaluation/form-flow-add-item-happy.json")))
     }

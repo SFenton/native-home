@@ -12,6 +12,24 @@ struct ServerUITileContractTests {
         try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json")))
     }
 
+    private func genericGridPublication(_ file: String) throws -> ServerUICompositionPublication {
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json"))
+        guard case .object(var envelope) = try JSONDecoder().decode(JSONValue.self, from: bytes),
+              case .object(var document) = envelope["document"], case .array(var pages) = document["pages"],
+              case .object(var page) = pages[2], case .array(var nodes) = page["components"],
+              case .object(var grid) = nodes[0], case .array(var children) = grid["children"],
+              case .object(var child) = children.first else { throw CocoaError(.fileReadCorruptFile) }
+        child["type"] = .string("state-tile")
+        child["icon"] = .object(["type": .string("sf-symbol"), "name": .string("lightbulb"), "rendering": .string("canonical"), "unavailable": .string("fallback")])
+        child["binding"] = .object(["entityId": .string("switch.demo_lamp"), "builtIn": .string("switch")])
+        child["props"] = .object([:])
+        children[0] = .object(child); grid["children"] = .array(children); nodes[0] = .object(grid)
+        page["components"] = .array(nodes); pages[2] = .object(page); document["pages"] = .array(pages)
+        envelope["document"] = .object(document)
+        envelope["capabilities"] = .array((envelope["capabilities"]?.array ?? []).filter { $0 != .string("sh.light-group-tile@1") })
+        return try ServerUICompositionPublication.decode(JSONEncoder().encode(JSONValue.object(envelope)))
+    }
+
     private func components(_ publication: ServerUICompositionPublication) -> [ServerUICompositionDocument.Component] {
         func walk(_ items: [ServerUICompositionDocument.Component]) -> [ServerUICompositionDocument.Component] {
             items + items.flatMap { walk($0.childComponents) }
@@ -35,73 +53,13 @@ struct ServerUITileContractTests {
         #expect(swipe.showsBand)
     }
 
-    @Test func aLightGroupTileSwipeDecodesWithTheLightsOwnRange() throws {
-        let tile = try #require(components(publication("tile-swipe-light-minimal")).compactMap { c -> ServerUICompositionDocument.HomeLightTile? in
-            if case .homeLightTile(let tile) = c { tile } else { nil }
-        }.first)
-        #expect(tile.swipe?.range == .init(min: 0, max: 100, step: 1))
-        #expect(tile.swipe?.detent == 10)
-        #expect(tile.swipe?.value == nil)
-    }
-
-    @Test func genericLightTilesLowerToTheSameDimmerAndRelayAsTheLegacyWire() throws {
-        typealias Publication = ServerUICompositionPublication
-        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("reject/pending-light-tile-face.json"))
-        let generic = try Publication.decode(bytes)
-        guard case .object(var envelope) = try JSONDecoder().decode(JSONValue.self, from: bytes),
-              case .object(var document) = envelope["document"],
-              case .array(var pages) = document["pages"], case .object(var page) = pages[0],
-              case .array(let nodes) = page["components"] else {
-            Issue.record("Light Tile corpus fixture is not a publication")
-            return
-        }
-        let legacy = try nodes.map { node -> JSONValue in
-            guard case .object(var fields) = node, case .object(var props) = fields["props"] else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
-            props["sourceId"] = try #require(fields.removeValue(forKey: "binding")?["sourceId"])
-            fields["type"] = "light-group-tile"
-            fields["props"] = .object(props)
-            return .object(fields)
-        }
-        func read(_ components: [JSONValue], capabilities: [String]) throws -> Publication {
-            page["components"] = .array(components)
-            pages[0] = .object(page)
-            document["pages"] = .array(pages)
-            envelope["document"] = .object(document)
-            envelope["capabilities"] = .array(capabilities.map(JSONValue.string))
-            return try Publication.decode(JSONEncoder().encode(JSONValue.object(envelope)))
-        }
-        let oldManifest = (generic.capabilities.filter { !["sh.light-tile-face@1", "sh.tiles@1"].contains($0) } + ["sh.light-group-tile@1"]).sorted()
-        #expect(generic.document == (try read(legacy, capabilities: oldManifest)).document)
-        let lights = components(generic).compactMap { component -> ServerUICompositionDocument.HomeLightTile? in
-            if case .homeLightTile(let light) = component { light } else { nil }
-        }
-        #expect(lights.map(\.sourceId) == ["dimmer", "relay-source"])
-        #expect(lights.first?.swipe?.range == .init(min: 0, max: 100, step: 1))
-        #expect(lights.first?.swipe?.action == nil)
-        #expect(lights.first?.words?.level == "{value} percent")
-        #expect(lights.last?.swipe == nil)
-        #expect(lights.last?.words?.unavailable == "No answer")
-
-        guard case .object(var lamp) = nodes[0] else { throw CocoaError(.fileReadCorruptFile) }
-        lamp["binding"] = .object(["sourceId": "raw-lamp", "projection": "light-level@1"])
-        do {
-            _ = try read([.object(lamp), nodes[1]], capabilities: generic.capabilities)
-            Issue.record("A raw entity cannot provide typed light operations")
-        } catch let error as ServerUICompositionError {
-            #expect(error.code == .bindingType)
-            #expect(error.pointer == "/document/pages/0/components/0/binding/sourceId")
-        }
-    }
-
     @Test func swipeIsOffByDefault() throws {
-        let tiles = try components(publication("tile-swipe-light-with-no-swipe-needs-no-id")).compactMap { c -> ServerUICompositionDocument.HomeLightTile? in
-            if case .homeLightTile(let tile) = c { tile } else { nil }
+        let tiles = try components(publication("tile-ink-default-state-tile")).compactMap { c -> ServerUICompositionDocument.StateTile? in
+            if case .stateTile(let tile) = c { tile } else { nil }
         }
         #expect(!tiles.isEmpty)
-        #expect(tiles.allSatisfy { $0.swipe == nil && $0.words == nil })
-        let capabilities = try publication("tile-swipe-light-with-no-swipe-needs-no-id").capabilities
+        #expect(tiles.allSatisfy { $0.swipe == nil })
+        let capabilities = try publication("tile-ink-default-state-tile").capabilities
         #expect(!capabilities.contains("sh.tile-swipe@1"))
     }
 
@@ -127,18 +85,45 @@ struct ServerUITileContractTests {
         #expect(problems(.init(min: 0, max: 100, step: 1), format: "no number") == ["invalid_value/format"])
         #expect(problems(.init(min: 0, max: 100, step: 1), format: "{value} {other}") == ["invalid_value/format"])
         #expect(problems(.init(min: 0, max: 100, step: 1), present: ["value"]) == ["missing_required/action", "missing_required/label"])
-        #expect(problems(.init(min: 0, max: 10, step: 1), present: [], tile: .lightGroup) == ["invalid_value/range"])
-        #expect(problems(.init(min: 0, max: 100, step: 1), present: ["label", "format"], tile: .lightGroup)
-                == ["invalid_combination/format", "invalid_combination/label"])
+    }
+
+    @Test func swipeOptionsFormatZeroAndKeepTheOrdinaryRange() throws {
+        var swipe = ServerUITileSwipe(range: .init(min: 5, max: 50, step: 5))
+        swipe.format = "{value} units"
+        #expect(swipe.format(5) == "5 units")
+        #expect(swipe.format(25) == "25 units")
+        swipe.zeroWord = "Minimum"
+        #expect(swipe.format(5) == "Minimum")
+        #expect(swipe.format(4) == "Minimum")
+        #expect(swipe.format(10) == "10 units")
+        #expect(swipe.rest == .none)
+        swipe.rest = .grabber
+        #expect(swipe.rest == .grabber)
+        #expect(swipe.zeroAction == nil)
+        #expect(swipe.enabledWhen == nil)
+    }
+
+    @Test func tileOptionsUseVersionTwoAndTheGrabberNeedsABand() throws {
+        #expect(ServerUIIngestedCapabilities.tileSwipeOptions == "sh.tile-swipe-options@2")
+        #expect(ServerUIIngestedCapabilities.tileLayoutOptions == "sh.tile-layout-options@2")
+        #expect(ServerUIIngestedCapabilities.all.contains(ServerUIIngestedCapabilities.tileSwipeOptions))
+        #expect(ServerUIIngestedCapabilities.all.contains(ServerUIIngestedCapabilities.tileLayoutOptions))
+        let accepted = try publication("tile-swipe-options-accept")
+        #expect(accepted.capabilities.contains(ServerUIIngestedCapabilities.tileSwipeOptions))
+        #expect(accepted.capabilities.contains(ServerUIIngestedCapabilities.tileLayoutOptions) == false)
+        for (file, code, pointer) in [
+            ("tile-swipe-options-grabber-band-false", ServerUICompositionError.Code.invalidCombination, "/document/pages/2/components/0/props/swipe/rest"),
+            ("tile-swipe-options-rest-track", ServerUICompositionError.Code.unknownVariant, "/document/pages/2/components/0/props/swipe/rest"),
+            ("tile-layout-options-density", ServerUICompositionError.Code.unknownField, "/document/pages/2/components/0/props/density"),
+        ] {
+            let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("reject/\(file).json"))
+            #expect(throws: ServerUICompositionError(code, pointer)) { try ServerUICompositionPublication.decode(bytes) }
+        }
     }
 
     // MARK: Words
 
-    @Test func wordsDecodeOnTheThreeTiles() throws {
-        let light = try #require(components(publication("state-words-light-group-all-keys")).compactMap { c -> ServerUIStateWords? in
-            if case .homeLightTile(let tile) = c { tile.words } else { nil }
-        }.first)
-        #expect(light.level?.contains("{value}") == true)
+    @Test func wordsDecodeOnTheRemainingTiles() throws {
         let overview = try #require(components(publication("state-words-overview-lights-all-keys")).compactMap { c -> ServerUIStateWords? in
             if case .roomOverviewTile(let tile) = c { tile.words } else { nil }
         }.first)
@@ -152,7 +137,6 @@ struct ServerUITileContractTests {
     @Test func eachTileTakesOnlyTheWordsItDraws() {
         let all = ServerUIStateWords(on: "A", off: "B", unavailable: "C", count: "{count}", level: "{value}")
         func refused(_ keys: Set<ServerUIStateWords.Key>) -> [String] { all.problems(allowed: keys).map { "\($0.code.rawValue):\($0.key.rawValue)" } }
-        #expect(refused(ServerUIStateWords.lightGroupKeys) == ["invalid_combination:count"])
         #expect(refused(ServerUIStateWords.brightnessKeys) == ["invalid_combination:on", "invalid_combination:count"])
         #expect(refused(ServerUIStateWords.overviewKeys(projection: "lights")) == ["invalid_combination:level"])
         #expect(refused(ServerUIStateWords.overviewKeys(projection: "occupancy")) == ["invalid_combination:count", "invalid_combination:level"])
@@ -217,13 +201,12 @@ struct ServerUITileContractTests {
         #expect(ServerUITileInkDefault.declared(by: ["sh.page@1"]) == .muted)
         #expect(ServerUITileInkDefault.declared(by: ["sh.page@1", "sh.tile-ink-default@1"]) == .primary)
         #expect(try publication("tile-ink-default-state-tile").inkDefault == .primary)
-        #expect(try publication("tile-swipe-light-with-no-swipe-needs-no-id").inkDefault == .muted)
     }
 
     // MARK: Groups
 
     @Test func groupsDecodeInTheirDrawnOrder() throws {
-        let grid = try #require(components(publication("grid-groups-two-groups")).compactMap { c -> ServerUIGridGroups? in
+        let grid = try #require(components(genericGridPublication("grid-groups-two-groups")).compactMap { c -> ServerUIGridGroups? in
             if case .grid(let grid) = c { grid.groups } else { nil }
         }.first)
         #expect(grid.items.map(\.title) == ["On", "Off"])
@@ -232,7 +215,7 @@ struct ServerUITileContractTests {
     }
 
     @Test func aGridWithNoGroupsIsTodaysGrid() throws {
-        let grids = try components(publication("grid-groups-without-groups-needs-no-id")).compactMap { c -> ServerUICompositionDocument.Grid? in
+        let grids = try components(genericGridPublication("grid-groups-without-groups-needs-no-id")).compactMap { c -> ServerUICompositionDocument.Grid? in
             if case .grid(let grid) = c { grid } else { nil }
         }
         #expect(grids.allSatisfy { $0.groups == nil })

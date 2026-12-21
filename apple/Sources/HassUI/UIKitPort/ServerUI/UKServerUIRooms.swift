@@ -29,7 +29,6 @@ extension UKServerUIBindings {
         }) { return true }
         switch component {
         case .roomOverviewTile(let tile): return tile.powerSourceId.flatMap { lights[$0]?.hasPendingIntent } == true
-        case .homeLightTile(let tile): return lights[tile.sourceId]?.hasPendingIntent == true
         case .alarmPanel(let panel): return alarms[panel.sourceId]?.hasPendingIntent == true
         case .climate(let control): return climates[control.props.sourceId]?.hasPendingIntent == true
         case .roomCard(let card), .roomChip(let card): return card.power.map { powers[$0.sourceId]?.hasPendingIntent == true } ?? false

@@ -408,8 +408,18 @@ final class UKServerUILocalControl: UKServerUIFittingView {
     private var control: UIView?
     private var show: (D.LocalValue) -> Void = { _ in }
     private var enable: (Bool) -> Void = { _ in }
-    private var sliderWork: Task<Void, Never>?
-    private var lastSent: D.LocalValue?
+    private var sliderEngine: UKServerUIContinuousCommit?
+    private let sliderBag = UKObservationBag()
+    private weak var links: UKServerUIContinuousLinks?
+    private var sliderToken: UUID?
+    private var sliderID: String?
+    private var sliderRead: (() -> Double?)?
+    private var sliderAllowed = true
+    private var sliderPreview: Double?
+    private var sliderDriving = false
+    private var sliderDirect = false
+    private var sliderRange: ContinuousFollowRange?
+    private var sliderFollow: ServerUIFollowPolicy?
     private var ruleDisabled = false
     /// The authored bound definition that owns the installed callbacks. Equal-looking controls may still have another source or call.
     private var boundControl: D.BoundControl?
@@ -424,6 +434,11 @@ final class UKServerUILocalControl: UKServerUIFittingView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    deinit {
+        let links = links, token = sliderToken, id = sliderID
+        MainActor.assumeIsolated { if let token, let id { links?.unregister(id: id, token: token) } }
+    }
 
     func showAccepted(_ value: D.LocalValue) { show(value) }
 
@@ -450,41 +465,89 @@ final class UKServerUILocalControl: UKServerUIFittingView {
 
     /// Draws `binding`'s control (rebuilt only when what it draws changes) and shows its value; `nil` is unavailable.
     func apply(_ binding: some UKServerUIControlBinding, surface: TileSurface, enabled: Bool = true,
-               boundInstallation: UKServerUIBoundCallbackInstallation? = nil) {
+               boundInstallation: UKServerUIBoundCallbackInstallation? = nil, links: UKServerUIContinuousLinks? = nil) {
         let spec = binding.spec
         let nextBoundControl = (binding as? UKServerUIBoundBinding)?.control
         let nextBoundInstallation = nextBoundControl == nil ? nil : boundInstallation
         let send: (D.LocalValue) -> Void = { [weak self] value in
             guard let self, self.boundCallbackInstallation === nextBoundInstallation else { return }
-            if case .slider = spec.face { self.debouncedSend(binding, value) } else { binding.send(value) }
+            binding.send(value)
         }
         let bindingChanged = self.boundControl != nextBoundControl
             || self.boundCallbackInstallation !== nextBoundInstallation
+        if bindingChanged, let token = sliderToken, let id = sliderID { self.links?.unregister(id: id, token: token); sliderToken = nil; sliderID = nil }
         self.boundControl = nextBoundControl
         self.boundCallbackInstallation = nextBoundInstallation
+        self.links = links
+        sliderAllowed = enabled
+        if let bound = binding as? UKServerUIBoundBinding, bound.control.kind == .slider {
+            sliderRead = { if case .number(let value) = binding.value() { return value }; return nil }
+            sliderRange = .init(min: Double(bound.control.range?.minimum ?? 0), max: Double(bound.control.range?.maximum ?? 100),
+                                step: Double(bound.control.range?.step ?? 5))
+            sliderFollow = bound.control.follow
+        } else { sliderRead = nil; sliderRange = nil; sliderFollow = nil }
         if self.spec != spec || bindingChanged {
-            sliderWork?.cancel()
-            sliderWork = nil
-            lastSent = nil
+            sliderEngine = nil
+            sliderBag.removeAll()
             content?.removeFromSuperview()
             rowToggle = nil
             drawn = nil
             self.spec = spec
-            build(spec, surface: surface, send: send)
+            build(spec, surface: surface, send: send, binding: binding)
         }
         (content as? UKSurfaceStyled)?.surface = surface
-        let value = binding.value()
+        let value = sliderValue(binding.value())
         let details = binding.rowDetails()
         rowToggle?.update(details)
         setAvailable(value != nil, spec: spec)
         if let value { show(value) }
         setEnabledByRule(enabled, spec: spec)
+        if let id = sliderID { links?.noteChildChanged(id: id) }
         // A subtitle, an unavailable word or a failure caption can add a line. Clear this view's kept height too, not only the
         // containers above it: a view that keeps its fit has to forget it itself.
         let now = (available: value != nil, details: details, enabled: enabled)
         let changed = drawn.map { $0.available != now.available || $0.details != now.details || $0.enabled != now.enabled } ?? false
         drawn = now
         if changed { ukRemeasureContainers(includingSelf: true) }
+    }
+
+    private func sliderValue(_ own: D.LocalValue?) -> D.LocalValue? {
+        guard let range = sliderRange else { return own }
+        let number: Double?
+        if case .number(let value) = own { number = value } else { number = nil }
+        let effective = sliderFollow?.display == .mean || sliderFollow?.display == .max
+            ? (sliderID.flatMap { links?.aggregate(for: $0, own: number) } ?? number) : number
+        guard let effective else { return nil }
+        let shown = sliderPreview ?? sliderEngine?.displayed(effective) ?? effective
+        return .number(ContinuousFollowMath.quantize(shown, range))
+    }
+
+    private func sliderShown() -> Double? {
+        guard let own = sliderRead?() ?? nil else {
+            return sliderValue(nil).flatMap { if case .number(let value) = $0 { return value }; return nil }
+        }
+        return sliderValue(.number(own)).flatMap { if case .number(let value) = $0 { return value }; return nil }
+    }
+
+    private func sliderParticipates() -> Bool {
+        sliderAllowed && UKServerUIContinuousLinks.visible(self) && sliderRead?() != nil
+    }
+
+    private func sliderFeed(_ input: ContinuousFollowSession.Input) {
+        switch input {
+        case .begin(let value): sliderEngine?.begin(value)
+        case .move(let value): sliderEngine?.move(value)
+        case .release(let value): sliderEngine?.end(value)
+        case .step(let from, let value): sliderEngine?.step(value, from: from)
+        case .cancel: sliderEngine?.cancel()
+        }
+        if let id = sliderID { links?.noteChildChanged(id: id) }
+    }
+
+    private func sliderPreview(_ value: Double?) {
+        sliderPreview = value
+        if let value, let slider = control as? UKValueSliderRow { slider.value = value }
+        else if let shown = sliderShown(), let slider = control as? UKValueSliderRow { slider.value = shown }
     }
 
     /// `enabledWhen`: while it says no the control cannot be touched and reads as dimmed and not enabled; when it says yes again the
@@ -513,17 +576,6 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         }
     }
 
-    /// A slider reports every detent while it is dragged; the call goes out once the thumb has rested.
-    private func debouncedSend(_ binding: some UKServerUIControlBinding, _ value: D.LocalValue) {
-        lastSent = value
-        sliderWork?.cancel()
-        sliderWork = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled, self?.lastSent == value else { return }
-            binding.send(value)
-        }
-    }
-
     private func setAvailable(_ available: Bool, spec: UKServerUIControlSpec) {
         guard spec.unavailableText != nil else { return }
         if let rowToggle {
@@ -532,7 +584,7 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         }
         control?.isUserInteractionEnabled = available
         control?.alpha = available ? 1 : 0.5
-        if let row, !(row is UKPercentSliderRow) {
+        if let row, !(row is UKValueSliderRow) {
             // Keep the accessory (the switch or picker): `update` drops a row's accessory unless it is passed again.
             row.update(UKRowContent(spec.title, subtitle: available ? nil : spec.unavailableText), accessory: row.accessory)
         }
@@ -540,7 +592,8 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         control?.accessibilityValue = available ? control?.accessibilityValue : spec.unavailableText
     }
 
-    private func build(_ spec: UKServerUIControlSpec, surface: TileSurface, send: @escaping (D.LocalValue) -> Void) {
+    private func build(_ spec: UKServerUIControlSpec, surface: TileSurface, send: @escaping (D.LocalValue) -> Void,
+                       binding: some UKServerUIControlBinding) {
         let row = UKRowView(.init(spec.title), surface: surface)
         self.row = row
         enable = { _ in }
@@ -577,13 +630,86 @@ final class UKServerUILocalControl: UKServerUIFittingView {
             control = stepper
             enable = { stepper.isEnabled = $0 }
             show = { if case .number(let value) = $0 { stepper.show(Int(value.rounded())) } }
-        case .slider:
-            let slider = UKPercentSliderRow(spec.title, value: 0, identifier: spec.identifier + ".value") { send(.number($0)) }
+        case .slider(let minimum, let maximum, let step, let format):
+            let slider = UKValueSliderRow(spec.title, value: minimum, identifier: spec.identifier + ".value",
+                                           range: minimum...maximum, step: step, format: format) { send(.number($0)) }
+            if let bound = binding as? UKServerUIBoundBinding {
+                let follow = bound.control.follow
+                let following = follow != nil && follow?.mode != .none
+                let engine = UKServerUIContinuousCommit(policy: bound.control.commit, min: minimum, max: maximum, step: step,
+                                                        hasAction: !following && bound.control.action != nil,
+                                                        hasDragCall: !following && bound.control.onDragChange?.hasCall == true,
+                                                        primary: { value, _, done in if following { done(true) } else { bound.sendContinuous(value, completion: done) } },
+                                                        drag: following ? nil : { value, call, done in bound.drag(value, call: call, completion: done) },
+                                                        release: following ? nil : { value in bound.release(value) })
+                sliderEngine = engine
+                let id = bound.control.node.id
+                sliderID = id
+                if let links {
+                    sliderToken = links.register(id: id, participant: .init(
+                        range: .init(min: minimum, max: maximum, step: step), follow: follow,
+                        displayed: { [weak self] in self?.sliderShown() },
+                        isHolding: { [weak engine] in engine?.isHolding == true },
+                        participates: { [weak self] in self?.sliderParticipates() == true },
+                        isDragging: { [weak self] in self?.sliderDirect == true || self?.sliderEngine?.isDragging == true },
+                        feed: { [weak self] input, _ in self?.sliderFeed(input) },
+                        setFollowPreview: { [weak self] value in self?.sliderPreview(value) }))
+                }
+                slider.canBegin = { [weak self] in self?.links?.canBegin(id) != false }
+                slider.onBegin = { [weak self] value in
+                    guard let self, self.links?.canBegin(id) != false else { return }
+                    self.sliderDirect = true
+                    self.sliderDriving = self.links?.begin(parentId: id, startValue: value, now: ProcessInfo.processInfo.systemUptime * 1_000) == true
+                    if !self.sliderDriving { engine.begin(value) } else { engine.align(value) }
+                }
+                slider.onChange = { [weak self] value in
+                    guard let self, self.sliderDirect else { return }
+                    if self.sliderDriving { self.links?.move(parentId: id, value: value, now: ProcessInfo.processInfo.systemUptime * 1_000) }
+                    else { engine.move(value) }
+                }
+                slider.onEnd = { [weak self] value in
+                    guard let self, self.sliderDirect else { return }
+                    self.sliderDirect = false
+                    if !self.sliderDriving { engine.end(value) }
+                    self.links?.release(parentId: id, value: value, now: ProcessInfo.processInfo.systemUptime * 1_000)
+                    self.sliderDriving = false
+                    self.links?.noteChildChanged(id: id)
+                }
+                slider.onCancel = { [weak self] in
+                    guard let self, self.sliderDirect else { return }
+                    self.sliderDirect = false
+                    if !self.sliderDriving { engine.cancel() }
+                    self.links?.cancel(parentId: id, now: ProcessInfo.processInfo.systemUptime * 1_000)
+                    self.sliderDriving = false
+                    self.links?.noteChildChanged(id: id)
+                }
+                slider.onStep = { [weak self] value in
+                    guard let self, self.links?.canBegin(id) != false else { return }
+                    if let follow, follow.mode != .none {
+                        _ = self.links?.step(parentId: id, value: value, now: ProcessInfo.processInfo.systemUptime * 1_000)
+                        return
+                    }
+                    engine.step(value)
+                    self.links?.noteChildChanged(id: id)
+                }
+                sliderBag.observe(track: { [weak self, weak engine] in
+                    _ = engine?.revision
+                    if follow?.display == .mean || follow?.display == .max { _ = self?.links?.aggregate(for: id, own: nil) }
+                }, apply: { [weak self] in
+                    guard let self, let value = self.sliderValue(self.sliderRead?().map { .number($0) }) else { return }
+                    self.show(value)
+                    self.links?.noteChildChanged(id: id)
+                })
+            }
             host = slider
             self.row = slider
             control = slider
             enable = { slider.isEnabled = $0 }
-            show = { if case .number(let value) = $0 { slider.value = (min(max(value, 0), 100) / 5).rounded() * 5 } }
+            show = { [weak self] value in
+                guard case .number(let number) = value else { return }
+                let shown = self?.sliderPreview ?? self?.sliderEngine?.displayed(number) ?? number
+                slider.value = ContinuousFollowMath.quantize(shown, .init(min: minimum, max: maximum, step: step))
+            }
         case .choice(let options):
             let names = Dictionary(uniqueKeysWithValues: options.map { ($0.id, $0.label) })
             let picker = UKControllerPicker(spec.title, options: options.map(\.id), optionTitle: { names[$0] ?? "" },

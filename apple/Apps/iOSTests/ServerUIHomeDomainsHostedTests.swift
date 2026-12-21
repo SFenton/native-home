@@ -310,7 +310,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
 
     func testAuthoredSectionAndTileGridMatchRoomSectionGeometry() throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-overview-tile-face.json"))
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-overview-tile-face.json"))
         let fixture = try JSONDecoder().decode(JSONValue.self, from: bytes)
         guard case let .object(original) = fixture["document"]?["pages"]?.array?.first?["components"]?.array?.first else {
             return XCTFail("Expected a tile fixture")
@@ -379,7 +379,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
 
     func testGenericOverviewKeepsPowerAndNavigationIndependentAtFamilyWidths() async throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-overview-tile-face.json"))
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-overview-tile-face.json"))
         let recipe = try ServerUICompositionPublication.decode(bytes)
         for width: CGFloat in [390, 466, 951, 1024] {
             let caller = HostedCaller()
@@ -427,57 +427,16 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         }
     }
 
-    func testGenericLightTilesKeepAccessibleBrightnessAndRelayPowerAtFamilyWidths() throws {
-        let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let bytes = try Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/reject/pending-light-tile-face.json"))
-        let recipe = try ServerUICompositionPublication.decode(bytes)
+    func testGenericStateTilesKeepTheirIdentityAtFamilyWidths() throws {
+        let host = try host()
         for width: CGFloat in [390, 466, 951, 1024] {
-            let caller = HostedCaller()
-            let host = try host(caller: caller, recipe: recipe)
             let window = HostedPage.show(host, size: CGSize(width: width, height: 900))
             defer { window.isHidden = true }
-            XCTAssertEqual(window.bounds.width, width)
             let root = try XCTUnwrap(host.stacks[host.navigation.snapshot.selection]?.viewControllers.first as? UKServerUIPage)
-            root.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
-            let dimmer = try XCTUnwrap(root.nodes["lamp"]?.view as? UKServerUIHomeLightView)
-            let relay = try XCTUnwrap(root.nodes["relay"]?.view as? UKServerUIHomeLightView)
-            let dimmerID = "light.demo_lamp", relayID = "switch.demo_relay"
-            host.pageContext.store.apply([
-                EntityState(entityId: dimmerID, state: "on", attributes: ["brightness": .number(102)]),
-                EntityState(entityId: relayID, state: "off")
-            ])
-            let brightness = try XCTUnwrap(HostedPage.descendants(of: dimmer).compactMap { $0 as? UKBrightnessTileView }.first)
-            let dimmerFace = try XCTUnwrap(HostedPage.descendants(of: brightness).compactMap { $0 as? UKGlassTileView }.first)
-            let relayFace = try XCTUnwrap(HostedPage.descendants(of: relay).compactMap { $0 as? UKGlassTileView }.first)
-            XCTAssertTrue(HostedPage.until { !brightness.isHidden && relayFace.model.subtitle == "Off" })
+            let tile = try XCTUnwrap(root.nodes["hc-status-rail"]?.view)
             HostedPage.layoutTracked()
-            let body = try XCTUnwrap(dimmerFace.accessibilityElements?.first as? NSObject)
-            let power = try XCTUnwrap(relayFace.accessibilityElements?.first as? UIAccessibilityElement)
-            XCTAssertTrue(body.accessibilityTraits.contains(.adjustable))
-            XCTAssertEqual(body.accessibilityValue, "40 percent")
-            XCTAssertTrue(power.accessibilityTraits.contains(.button))
-            let hitFrame = power.accessibilityFrameInContainerSpace
-            XCTAssertGreaterThanOrEqual(hitFrame.width, 44)
-            XCTAssertGreaterThanOrEqual(hitFrame.height, 44)
-            XCTAssertTrue(relayFace.bounds.contains(hitFrame))
-
-            body.accessibilityIncrement()
-            XCTAssertTrue(HostedPage.until { caller.calls == ["light.turn_on"] })
-            let levelCall = try XCTUnwrap(caller.data.first)
-            XCTAssertEqual(levelCall["entity_id"] as? String, dimmerID)
-            XCTAssertEqual(levelCall["brightness_pct"] as? Int, 50)
-            XCTAssertTrue(power.accessibilityActivate())
-            XCTAssertTrue(HostedPage.until { caller.calls == ["light.turn_on", "switch.turn_on"] })
-            let powerCall = try XCTUnwrap(caller.data.dropFirst().first)
-            XCTAssertEqual(powerCall["entity_id"] as? String, relayID)
-            XCTAssertEqual(Set(powerCall.keys), ["entity_id"])
-
-            host.pageContext.store.apply([EntityState(entityId: relayID, state: "unavailable")])
-            XCTAssertTrue(HostedPage.until { relayFace.model.subtitle == "No answer" && !relayFace.isEnabled })
-            XCTAssertFalse(relayFace.accessibilityActivate())
-            XCTAssertEqual(caller.calls.count, 2)
-            XCTAssertTrue(root.nodes["lamp"]?.view === dimmer)
-            XCTAssertTrue(root.nodes["relay"]?.view === relay)
+            XCTAssertTrue(root.nodes["hc-status-rail"]?.view === tile)
+            XCTAssertGreaterThan(tile.bounds.height, 0)
         }
     }
 

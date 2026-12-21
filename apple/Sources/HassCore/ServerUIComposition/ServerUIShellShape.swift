@@ -158,12 +158,15 @@ extension ServerUICompositionShape {
                                            "max": .number(-1_000_000, 1_000_000, integer: true),
                                            "step": .number(1, 1_000_000, integer: true)])),
                 "format": .optional(.text(240, blank: false)),
+                "commit": .optional(commitPolicy),
+                "follow": .optional(followPolicy),
                 "options": .optional(array(object(["id": id, "label": label, "selectedWhen": predicate,
                                                     "action": callService]), 12)),
                 "optionsFrom": .optional(optionsFrom),
                 "unavailableText": title
             ].merging(boundRowParts) { lhs, _ in lhs }),
             "onAction": .optional(callService), "offAction": .optional(callService), "action": .optional(callService),
+            "onDragChange": .optional(continuousAction), "onRelease": .optional(continuousAction),
             "enabledWhen": .optional(enabledWhen)
         ])
         return [

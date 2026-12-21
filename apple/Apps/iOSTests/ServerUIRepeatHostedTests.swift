@@ -28,7 +28,7 @@ struct ServerUIRepeatFixture {
                      pending: Bool = false, groupedReveal: Bool = false, repeatOnInactiveTab: Bool = false) throws -> Self {
         UKMotion.reduceMotionOverride = reduceMotion
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let url = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/\(pending ? "reject" : "accept")/\(file).json")
+        let url = ServerUIRendererFixture.corpus("\(pending ? "reject" : "accept")/\(file).json")
         var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         let pages = try XCTUnwrap(json["document"]?["pages"]?.array)
         var components = try XCTUnwrap(pages[2]["components"]?.array)

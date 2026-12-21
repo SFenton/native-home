@@ -6,10 +6,10 @@
   "tools/parity_loop/surfaces.json",
   ".agents/patterns/*.md"
  ],
- "count": 230,
+ "count": 229,
  "byKind": {
   "alert": 7,
-  "control": 93,
+  "control": 92,
   "dialog": 7,
   "flow": 20,
   "full-screen-cover": 1,
@@ -7331,45 +7331,6 @@
     "seconds": [
      0.15
     ],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "light-group-tile",
-   "itemKind": "component",
-   "area": "home",
-   "title": "Light and light-group tile (brightness slab)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "entity-tile"
-   ],
-   "status": "shipped",
-   "id": "light-group-tile:control-1",
-   "kind": "control",
-   "trigger": {
-    "from": [],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": null,
-     "steps": []
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": null,
-     "steps": []
-    },
-    "status": "unmapped"
-   },
-   "expect": {
-    "text": "tap toggles; drag sets brightness; tile lifts; haptic every 10%",
-    "tokens": [],
-    "seconds": [],
     "cut": false
    },
    "scenario": null,

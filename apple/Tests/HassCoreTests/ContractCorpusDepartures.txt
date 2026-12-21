@@ -28,7 +28,6 @@ sh.grid-navigation-items@1
 sh.humidifier-fault-notice@1
 sh.inline-alert-climate-away@1
 sh.inline-alert-humidifier-fault@1
-sh.light-tile-face@1
 sh.overview-tile-face@1
 sh.page-chrome-hide@1
 sh.repeat-paging-options@1

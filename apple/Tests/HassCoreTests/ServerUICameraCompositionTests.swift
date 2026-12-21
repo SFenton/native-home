@@ -68,7 +68,7 @@ import Testing
     }
 
     @Test func authoredCameraPreviewLowersExactlyAndKeepsTheCameraAttachmentGuard() throws {
-        let url = ServerUIContractCorpusTests.directory.appendingPathComponent("reject/pending-camera-tile-face.json")
+        let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/camera-tile-face.json")
         let bytes = try Data(contentsOf: url)
         let generic = try P.decode(bytes)
         let root = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])

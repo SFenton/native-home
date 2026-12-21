@@ -264,6 +264,90 @@
    }
   },
   {
+   "name": "ContinuousCommit",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/ContinuousCommit.swift",
+   "pattern": "continuous-commit",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "ContinuousFollowChildSnapshot",
+   "kind": "struct",
+   "file": "apple/Sources/HassDesign/ContinuousFollow.swift",
+   "pattern": "continuous-commit",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "ContinuousFollowDisplay",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/ContinuousFollow.swift",
+   "pattern": "continuous-commit",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "ContinuousFollowMath",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/ContinuousFollow.swift",
+   "pattern": "continuous-commit",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "ContinuousFollowMode",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/ContinuousFollow.swift",
+   "pattern": "continuous-commit",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "ContinuousFollowRange",
+   "kind": "struct",
+   "file": "apple/Sources/HassDesign/ContinuousFollow.swift",
+   "pattern": "continuous-commit",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "ContinuousFollowSession",
+   "kind": "struct",
+   "file": "apple/Sources/HassDesign/ContinuousFollow.swift",
+   "pattern": "continuous-commit",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
    "name": "DiscardChangesCopy",
    "kind": "enum",
    "file": "apple/Sources/HassDesign/DiscardGuard.swift",
@@ -1806,6 +1890,19 @@
    "systemApi": "Keep. System alternative: 17: `Material` (`.ultraThinMaterial`) per tile. 18: same. 26: `glassEffect(_:in:)`, `GlassEffectContainer`. See .agents/design/apple/system-api-audit.md."
   },
   {
+   "name": "TileSurfaceModel",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/TileGround.swift",
+   "pattern": "entity-tile",
+   "tests": {
+    "swift": [
+     "ChipTint",
+     "ColorFamily"
+    ],
+    "journeys": []
+   }
+  },
+  {
    "name": "TileInkDefault",
    "kind": "enum",
    "file": "apple/Sources/HassDesign/TileInkDefault.swift",
@@ -1980,34 +2077,6 @@
    }
   },
   {
-   "name": "TintedGlassGround",
-   "kind": "struct",
-   "file": "apple/Sources/HassDesign/TintedGlassGround.swift",
-   "pattern": "entity-tile",
-   "tests": {
-    "swift": [
-     "ChipTint",
-     "ColorFamily"
-    ],
-    "journeys": []
-   },
-   "systemApi": "Keep. System alternative: 17: `Material` (`.ultraThinMaterial`) per tile. 18: same. 26: `glassEffect(_:in:)`, `GlassEffectContainer`. See .agents/design/apple/system-api-audit.md."
-  },
-  {
-   "name": "TintedGlassSheen",
-   "kind": "struct",
-   "file": "apple/Sources/HassDesign/TintedGlassSheen.swift",
-   "pattern": "entity-tile",
-   "tests": {
-    "swift": [
-     "ChipTint",
-     "ColorFamily"
-    ],
-    "journeys": []
-   },
-   "systemApi": "Keep. System alternative: 17: `Material` (`.ultraThinMaterial`) per tile. 18: same. 26: `glassEffect(_:in:)`, `GlassEffectContainer`. See .agents/design/apple/system-api-audit.md."
-  },
-  {
    "name": "TransientFailure",
    "kind": "class",
    "file": "apple/Sources/HassDesign/TransientFailure.swift",
@@ -2171,18 +2240,6 @@
    "tests": {
     "swift": [
      "ScreenshotPrivacy"
-    ],
-    "journeys": []
-   }
-  },
-  {
-   "name": "PercentSliderRow",
-   "kind": "struct",
-   "file": "apple/Sources/HassUI/Controls/PercentSliderRow.swift",
-   "pattern": "tap-feedback",
-   "tests": {
-    "swift": [
-     "HassUITests"
     ],
     "journeys": []
    }

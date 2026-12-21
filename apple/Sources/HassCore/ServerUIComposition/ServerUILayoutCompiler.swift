@@ -142,6 +142,10 @@ extension ServerUICompositionCompiler {
     /// Reads a state tile's subtitle, progress, buttons, destination and the three face conditions into `tile`.
     mutating func tileParts(_ c: Cursor, props: Cursor, into tile: inout D.StateTile) throws {
         var parts = ServerUITileParts()
+        if props.value["glyphPlacement"] != nil {
+            requirements.insert(ServerUIIngestedCapabilities.tileLayoutOptions)
+            tile.glyphPlacement = try props.e("glyphPlacement")
+        }
         if props.value["subtitle"] != nil { parts.subtitle = try stringValue(props.field("subtitle")) }
         if props.value["progress"] != nil {
             let value = try operand(props.field("progress"))
@@ -188,20 +192,30 @@ extension ServerUICompositionCompiler {
 
     /// Reads a state tile's `glyphTint`, `discGlyphTint` and `cellFit`; the shape check has already made each exact.
     func tileInk(_ c: Cursor) -> ServerUITileInk {
-        func tint(_ field: String) -> ServerUITileInk.Tint? {
-            guard let json = c.value[field] else { return nil }
-            if json["type"] == .string("solid-appearance") {
-                guard let light = json["light"].flatMap(ServerUIRuleDecoder.channels),
-                      let dark = json["dark"].flatMap(ServerUIRuleDecoder.channels) else { return nil }
-                return .init(light: light, dark: dark)
-            }
-            return ServerUIRuleDecoder.channels(json).map { .init(light: $0, dark: $0) }
-        }
         var ink = ServerUITileInk()
-        ink.glyphTint = tint("glyphTint")
-        ink.discGlyphTint = tint("discGlyphTint")
+        ink.glyphTint = tileTint("glyphTint", in: c)
+        ink.discGlyphTint = tileTint("discGlyphTint", in: c)
         ink.cellFit = c.value["cellFit"]?.string.flatMap(ServerUITileInk.CellFit.init(rawValue:)) ?? .fill
         ink.isDeclared = ["glyphTint", "discGlyphTint", "cellFit"].contains { c.value[$0] != nil }
         return ink
+    }
+
+    /// Reads the ground independently of ink; projected faces never enter this ordinary-tile path.
+    func tileGround(_ c: Cursor) -> ServerUITileGround {
+        var ground = ServerUITileGround()
+        ground.offFill = tileTint("offFill", in: c)
+        ground.disabledFill = tileTint("disabledFill", in: c)
+        ground.isDeclared = ground.offFill != nil || ground.disabledFill != nil
+        return ground
+    }
+
+    private func tileTint(_ field: String, in c: Cursor) -> ServerUITileInk.Tint? {
+        guard let json = c.value[field] else { return nil }
+        if json["type"] == .string("solid-appearance") {
+            guard let light = json["light"].flatMap(ServerUIRuleDecoder.channels),
+                  let dark = json["dark"].flatMap(ServerUIRuleDecoder.channels) else { return nil }
+            return .init(light: light, dark: dark)
+        }
+        return ServerUIRuleDecoder.channels(json).map { .init(light: $0, dark: $0) }
     }
 }

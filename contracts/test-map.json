@@ -258,7 +258,7 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassDesign/TintedGlass",
+   "prefix": "apple/Sources/HassDesign/TileGround",
    "swift": [
     "ChipTint",
     "ColorFamily"
@@ -2039,7 +2039,6 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
    "hosted": [
-    "UKHostedRoomsBindingTests",
     "UKHostedCustomLightSheetTests",
     "UKHostedCustomRowTests"
    ]
@@ -2276,7 +2275,7 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPercentSliderRow",
+   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow",
    "hosted": [
     "UKHostedDesignRowTests",
     "UKHostedDesignVolumeSliderTests"
@@ -2342,7 +2341,6 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/",
    "hosted": [
-    "UKHostedRoomsBindingTests",
     "ScrollCostDriverHostedTests",
     "FramePacingHostedTests",
     "LaunchCostProbeHostedTests"

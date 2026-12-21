@@ -14,7 +14,8 @@ extension ServerUICompositionCompiler {
     private func inkColor(_ c: Cursor) throws -> ServerUIInk.Color {
         switch try c.s("type") {
         case "rgba": return try .init(rgb: rgb(c), alpha: c.n("alpha"))
-        default: return try .init(rgb: rgb(c))
+        case "solid-rgb": return try .init(rgb: rgb(c))
+        default: throw Issue(.unknownVariant, c.path("type"))
         }
     }
 

@@ -43,6 +43,11 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
     var onFrame: (Double?) -> Void = { _ in }
     /// The release: the one call, with the snapped value.
     var onCommit: (Double) -> Void = { _ in }
+    var onEnd: ((Double) -> Void)?
+    var onBegin: (Double) -> Void = { _ in }
+    var onChange: (Double) -> Void = { _ in }
+    var onCancel: () -> Void = {}
+    var onStep: ((Double) -> Void)?
     /// Asked right after ``onCommit``: whether the commit left an optimistic value behind, so the band can stay at the committed value until the
     /// tile's next `configure`. A consumer that sets none (or refreshes at once) answers no and the frame is released in the same turn.
     var holdsCommittedFrame: () -> Bool = { false }
@@ -50,6 +55,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
     var onFrameHold: () -> Void = {}
     /// Whether the tile takes input now (not unavailable, not dimmed by `enabledWhen`).
     var isEnabled: () -> Bool = { true }
+    var canBegin: () -> Bool = { true }
 
     // MARK: Parts
 
@@ -66,6 +72,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
     private var width: CGFloat = 0
     /// The latest `configure` a republish asked for while the finger was down, run once it lifts.
     private var deferred: (() -> Void)?
+    private(set) var suppressesTap = false
 
     /// Why the last drag was dropped without sending ("resign", "width 170.0 to 171.0", "detach"); tests and diagnostics read it.
     private(set) var lastCancelReason: String?
@@ -84,6 +91,8 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         pan.addTarget(self, action: #selector(panned(_:)))
         pan.delegate = self
         pan.name = "UKTileSwipe.pan"
+        pan.cancelsTouchesInView = true
+        pan.delaysTouchesBegan = false
         host.addGestureRecognizer(pan)
         bubble.alpha = 0
         bubble.isUserInteractionEnabled = false
@@ -125,10 +134,10 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
 
     /// VoiceOver's increment and decrement, and the two named actions: one detent, clamped, one call.
     func step(up: Bool) {
-        guard isEnabled(), !isDragging else { return }
+        guard isEnabled(), !isDragging, canBegin() else { return }
         let shown = shownValue()
         let next = config.swipe.adjusted(shown, up: up)
-        if let value = config.swipe.commit(next, shown: shown) { onCommit(value) }
+        if let value = config.swipe.commit(next, shown: shown) { if let onStep { onStep(value) } else { onCommit(value) } }
     }
 
     // MARK: Pan
@@ -138,13 +147,19 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         switch pan.state {
         case .began, .changed:
             width = host.bounds.width
+            if pan.state == .began, !isDragging { onBegin(shownValue()) }
             let x = pan.location(in: host).x
             let value = config.swipe.value(atX: x, width: width, isRightToLeft: host.effectiveUserInterfaceLayoutDirection == .rightToLeft)
             sampleDidChange(value)
         case .ended:
             let value = dragValue
             let shown = shownValue()
-            if let value, let commit = config.swipe.commit(value, shown: shown) {
+            if let value, let onEnd {
+                endDrag()
+                onEnd(value)
+                if holdsCommittedFrame() { deferred = nil; onFrameHold() }
+                else { onFrame(nil); let work = deferred; deferred = nil; work?() }
+            } else if let value, let commit = config.swipe.commit(value, shown: shown) {
                 // A release that sends the value: the call and its pending value come before any redraw, the held `configure` is dropped unrun (the
                 // rebuilt model that follows carries the live state under the optimistic value), and the band stays at the committed value.
                 endDrag()
@@ -156,6 +171,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
                 finish()
             }
         case .cancelled, .failed:
+            if isDragging { onCancel() }
             finish()
         default: break
         }
@@ -164,6 +180,8 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
     private func sampleDidChange(_ value: Double) {
         let starting = dragValue == nil
         if starting {
+            (host as? UIControl)?.cancelTracking(with: nil)
+            suppressesTap = true
             Self.active = self
             setLifted(true)
         }
@@ -173,6 +191,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         dragValue = value
         sampleCount += 1
         onFrame(value)
+        onChange(value)
         placeBubble(value)
     }
 
@@ -180,6 +199,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
     func cancel(reason: String = "cancel") {
         guard isDragging else { return }
         lastCancelReason = reason
+        onCancel()
         pan.isEnabled = false
         pan.isEnabled = true
         finish()
@@ -191,6 +211,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         let wasDragging = isDragging
         dragValue = nil
         lastSample = nil
+        if wasDragging { DispatchQueue.main.async { [weak self] in self?.suppressesTap = false } }
         if Self.active === self { Self.active = nil }
         setLifted(false)
         return wasDragging
@@ -260,7 +281,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
 
     /// A start that is mostly horizontal by travel and by velocity (``TileSwipeStart``), with no horizontal scroller above and no other tile dragging. Disabled tiles take no drag.
     func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
-        guard let pan = recognizer as? UIPanGestureRecognizer, isEnabled() else { return false }
+        guard let pan = recognizer as? UIPanGestureRecognizer, isEnabled(), canBegin() else { return false }
         if let active = Self.active, active !== self { return false }
         if host?.ukHasHorizontalScrollerAbove == true { return false }
         // The stroke's own shape and its velocity must both say sideways: a first sample that leans sideways cannot start a swipe on a stroke that
@@ -270,12 +291,25 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
 
     /// A touch that starts on a disc is the disc's.
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        !(touch.view is UKTileActionDisc)
+        var current = touch.view
+        while let view = current {
+            if view is UKTileActionDisc { return false }
+            if view === host { break }
+            current = view.superview
+        }
+        return true
     }
 
     /// The shell's leading-edge pan, the iPad flyout's and the column edge pans take a touch that starts in their zone, even over a tile.
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
         other is UIScreenEdgePanGestureRecognizer
+    }
+
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        guard recognizer === pan, isEnabled(), host?.ukHasHorizontalScrollerAbove != true,
+              !(other is UIScreenEdgePanGestureRecognizer), other is UIPanGestureRecognizer,
+              let otherView = other.view, let host, host.isDescendant(of: otherView) else { return false }
+        return true
     }
 }
 

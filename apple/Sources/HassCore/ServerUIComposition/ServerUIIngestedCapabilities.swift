@@ -8,6 +8,8 @@ import Foundation
 /// must also leave `capabilities.pending.json`, move its `pending-*` corpus cases to `accept/`, and be regenerated
 /// into `capabilities.json` (`FENTON_REGEN_CAPABILITIES=1 swift test --filter ServerUIContractCorpusTests`).
 public enum ServerUIIngestedCapabilities {
+    public static let continuousCommit = ["sh.continuous-commit@1"]
+    public static let continuousFollow = [ServerUICapability.continuousFollow]
     /// Generic grammar: conditions, operands, overlays and tile look (lane L1a), then list reads and the raw state (lane `ni-grammar2`),
     /// then the five generic parts (lane `ni-parts`): options read from an entity, tile button rules, a grid's least columns, a toggle
     /// row's parts and the check face.
@@ -21,7 +23,7 @@ public enum ServerUIIngestedCapabilities {
     /// Components: component references, authored form and collection presentation, and a form field's authored
     /// initial value and choice options (`sh.form-field-values@1`).
     public static let components: [String] = [
-        "sh.collection-list-appearance@1", "sh.component-ref@1", "sh.form-presentation@1", "sh.form-field-values@1"
+        "sh.collection-list-appearance@1", "sh.component-ref@1", "sh.component-values@1", "sh.form-presentation@1", "sh.form-field-values@1"
     ]
     /// Layout: tab blocks, fallbacks and status counts (lane L3).
     public static let layout: [String] = [
@@ -45,6 +47,9 @@ public enum ServerUIIngestedCapabilities {
 
     /// A state tile's icon and button icon colours, its fit in a taller cell, and the ink of a state line on a fill (lane `ni-tc5`).
     public static let tileInk: [String] = ["sh.tile-ink@1"]
+
+    /// The off remainder and disabled ground of a state tile.
+    public static let tileGround = ["sh.tile-ground@1"]
 
     /// A state style rule's icon colour (`glyphTint`), drawn where a tile's own `glyphTint` draws.
     public static let styleGlyphTint: [String] = ["sh.state-style-glyph-tint@1"]
@@ -77,7 +82,10 @@ public enum ServerUIIngestedCapabilities {
     public static let dataParts: [String] = ["sh.chart@1", "sh.linear-gauge@1"]
 
     /// Swipe to adjust, the words a tile says for its states, the default tile ink and a grid grouped by state (lane `ni-tilecontract`).
-    public static let tileContract: [String] = ["sh.tile-swipe@1", "sh.state-words@1", ServerUITileInkDefault.capability, "sh.grid-state-groups@1"]
+    public static let tileSwipeOptions = "sh.tile-swipe-options@2"
+    public static let tileLayoutOptions = "sh.tile-layout-options@2"
+    public static let tileContract: [String] = ["sh.tile-swipe@1", tileLayoutOptions, tileSwipeOptions,
+                                                "sh.overview-glyph-tint@1", "sh.state-words@1", ServerUITileInkDefault.capability, "sh.grid-state-groups@1"]
 
     /// The circular gauge and the arc with a marker (lane `ne-dial-arc`): ticks, letters, a flag and a pointer on a sweep with text in the middle, and
     /// a curve with a horizon and a marker; the weather panel's compass, barometer and sun arc draw through them.
@@ -93,8 +101,6 @@ public enum ServerUIIngestedCapabilities {
     public static let climatePresentation = ["sh.bound-climate-toggle@1", "sh.bound-climate-menus@1", "sh.inline-alert-climate-away@1"]
     /// The canonical room face carried by an authored State Tile.
     public static let roomTileFace = ["sh.room-tile-face@1"]
-    /// The canonical light level and Power face carried by an authored State Tile.
-    public static let lightTileFace = ["sh.light-tile-face@1"]
     /// The canonical status overview face carried by an authored State Tile.
     public static let overviewTileFace = ["sh.overview-tile-face@1"]
     /// The existing camera preview face carried by an authored State Tile.
@@ -133,6 +139,8 @@ public enum ServerUIIngestedCapabilities {
     /// Sheet levels (lane `gc-runtime-sheet-origin`): `levels[]`, surfaces a sheet's `push` reaches without leaving the sheet. A `push` to a page from a
     /// sheet in a document that declares them closes every level and lands on the section stack.
     public static let sheetLevels: [String] = ["sh.sheet-levels@1"]
+    /// A sheet push may target another modal's surface without presenting another sheet.
+    public static let sheetModalPush = "sh.sheet-modal-push@1"
 
     /// Sections on the two sides of the hinge (lane `duo-fold-reflow`): a page's `foldSides: auto` switch and a top-level component's `foldSide`, drawn by `UKFoldColumns`
     /// while the Duo is partly folded.
@@ -146,5 +154,5 @@ public enum ServerUIIngestedCapabilities {
     public static let formFlow: [String] = ["sh.form-flow@1", "sh.barcode-scanner@1", "sh.photo-capture@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + styleGlyphTint + surface + styleParts + tileContract + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + lightTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + boundHumidifierBoolean + boundHumidifierChoice + boundHumidifierTimer + humidifierFaultAlert + edgeOperands + counting + sheetLevels + foldSides + pageChrome + formFlow }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + boundHumidifierBoolean + boundHumidifierChoice + boundHumidifierTimer + humidifierFaultAlert + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow }
 }

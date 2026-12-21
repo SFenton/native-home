@@ -143,7 +143,7 @@ enum UKServerUIPreflight {
             case .statusRail(let rail): try self.components(rail.children, at: path + "/children", collections: collections)
             case .statusChip(let chip): try status(chip, at: path + "/props")
             case .roomOverviewTile(let tile): try status(tile.chip, at: path + "/props")
-            case .homeLightTile, .weatherPanel, .deviceControl: break
+            case .weatherPanel, .deviceControl: break
             case .alarmPanel(let panel):
                 try symbol(panel.fallback.icon, at: path + "/props/fallback/icon")
                 for (index, mode) in panel.modes.enumerated() {

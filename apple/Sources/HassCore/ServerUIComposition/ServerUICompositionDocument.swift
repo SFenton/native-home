@@ -739,7 +739,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case button(Button), rowCollection(RowCollection)
         case collection(Collection), form(Form), recipePart(RecipePart), pinnedActions(PinnedActions)
         case statusChip(StatusChip), statusRail(StatusRail), roomOverviewTile(RoomOverviewTile)
-        case homeLightTile(HomeLightTile), weatherPanel(WeatherPanel)
+        case weatherPanel(WeatherPanel)
         case alarmPanel(AlarmPanel)
         case climate(ServerUIClimateControl)
         case roomCard(RoomCard), roomChip(RoomCard), roomSection(RoomSection), roomNavigationGrid(RoomNavigationGrid)
@@ -783,7 +783,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .statusChip(let value): value.node
             case .statusRail(let value): value.node
             case .roomOverviewTile(let value): value.chip.node
-            case .homeLightTile(let value): value.node
             case .weatherPanel(let value): value.node
             case .alarmPanel(let value): value.node
             case .climate(let value): value.node
@@ -848,12 +847,12 @@ extension ServerUICompositionDocument {
     /// Every surface the document draws: pages, modals and levels.
     public var surfaces: [Surface] { pages.map(\.surface) + modals.map(\.surface) + levels.map(\.surface) }
 
-    /// Whether a `push` to `pageId` activated from inside a sheet leaves the sheet: the document declares levels and `pageId` is not one of them.
+    /// Whether a `push` to `pageId` activated from inside a sheet leaves the sheet: the document declares levels and `pageId` is neither a level nor a modal.
     ///
-    /// A level stays in the sheet; any other destination is a page, which closes every level of the sheet and lands on the section stack, where the
+    /// A level or modal stays in the sheet; any other destination is a page, which closes every level of the sheet and lands on the section stack, where the
     /// app's global chrome (Quick Links, Profile) draws.
     /// - Parameter pageId: The destination of the `push`.
     public func pushLeavesSheet(to pageId: String) -> Bool {
-        declaresSheetLevels && !levels.contains { $0.id == pageId }
+        declaresSheetLevels && !levels.contains { $0.id == pageId } && !modals.contains { $0.id == pageId }
     }
 }

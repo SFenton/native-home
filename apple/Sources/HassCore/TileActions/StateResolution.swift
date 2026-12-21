@@ -23,6 +23,8 @@ public struct StateResolution: Equatable, Sendable {
     public var isActive: Bool
     /// The icon layer: the disc's glyph (the action's, or the rule's when the state has none).
     public var glyph: String
+    /// The rule's own leading glyph, separate from the disc action glyph.
+    public var leadingGlyph: String? = nil
     /// The text layer.
     public var words: String
     /// The indicator layer. A state whose tap does something resolves to ``StateIndicator/none``: its disc stays, so no arc.

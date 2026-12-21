@@ -13,6 +13,8 @@ enum ServerUICompositionShape {
         case pattern(String, Int)
         case dictionary(Shape, Shape, Int)
         case identifier, hash, bool, trueOnly, nullableID
+        case followTargets
+        case json
         /// A number between the bounds, or `null` (`sh.chart@1` literal points: a value not known).
         case nullableNumber(Double, Double)
         case number(Double, Double, integer: Bool)
@@ -34,7 +36,7 @@ enum ServerUICompositionShape {
         case collapsed(Shape)
         case component
         case actionTile(power: Shape, appLaunch: Shape)
-        case stateTile(ordinary: Shape, wake: Shape, room: Shape, light: Shape, overview: Shape, camera: Shape)
+        case stateTile(ordinary: Shape, wake: Shape, room: Shape, overview: Shape, camera: Shape)
         case statusPill(ordinary: Shape, humidifierInfo: Shape)
         case inlineAlert(humidifier: Shape, climateAway: Shape)
         case dialControl(ordinary: Shape, bedSideTarget: Shape, humidifierMist: Shape, humidifierTarget: Shape)
@@ -659,7 +661,6 @@ enum ServerUICompositionShape {
                 "props": object(statusProps.merging(["hidesContactSubtitle": .bool, "powerSourceId": .optional(id), "words": .optional(stateWords)])),
                 "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)
             ]),
-            "light-group-tile": node("light-group-tile", ["props": object(["sourceId": id, "swipe": .optional(tileSwipe), "words": .optional(stateWords)])]),
             "weather-panel": node("weather-panel", ["props": weatherProps, "action": .optional(homeNavigationAction)]),
             "alarm-panel": node("alarm-panel", ["props": alarmPanelProps]),
             "door-tile": node("door-tile", ["props": doorTileProps]),
@@ -782,11 +783,6 @@ enum ServerUICompositionShape {
                     "binding": object(["sourceId": id, "projection": fixed("room-state@1")]),
                     "props": object(["roomFace": roomCardProps])
                 ]),
-                light: node("state-tile", [
-                    "badge": .optional(badge),
-                    "binding": object(["sourceId": id, "projection": fixed("light-level@1")]),
-                    "props": object(["swipe": .optional(tileSwipe), "words": .optional(stateWords)])
-                ]),
                 overview: node("state-tile", [
                     "badge": .optional(badge),
                     "binding": object(["sourceId": id, "projection": fixed("status-overview@1")]),
@@ -869,10 +865,10 @@ enum ServerUICompositionShape {
         return unsupported
     }
     /// Every structural issue `value` has against one `shape`; empty when it conforms.
-    static func issues(of value: JSONValue, against shape: Shape) -> [Issue] {
+    static func issues(of value: JSONValue, against shape: Shape, at pointer: String = "") -> [Issue] {
         var issues: [Issue] = []
         var unsupported: [Issue] = []
-        walk(value, shape: shape, pointer: "", issues: &issues, unsupported: &unsupported)
+        walk(value, shape: shape, pointer: pointer, issues: &issues, unsupported: &unsupported)
         return issues
     }
     static func first(_ issues: [Issue]) -> Issue? {
@@ -919,12 +915,19 @@ enum ServerUICompositionShape {
             }
         case .optional(let field):
             visit(value, field)
+        case .json:
+            break
         case .array(let item, let minimum, let maximum):
             guard case .array(let array) = value else { issue(.invalidValue); return }
             if array.count < minimum || array.count > maximum { issue(.limitExceeded) }
             for index in array.indices.reversed() {
                 visit(array[index], item, at: "\(pointer)/\(index)")
             }
+        case .followTargets:
+            guard case .array(let items) = value else { issue(.invalidValue); return }
+            if items.isEmpty { issue(.invalidValue) }
+            if items.count > 32 { issue(.limitExceeded) }
+            for index in items.indices.reversed() { visit(items[index], .identifier, at: "\(pointer)/\(index)") }
         case .text(let maximum, let blank):
             guard case .string(let text) = value else { issue(.invalidValue); return }
             if text.utf16.count > maximum { issue(.limitExceeded) }
@@ -1011,14 +1014,31 @@ enum ServerUICompositionShape {
             let projection = value["binding"]?["projection"]?.string
             let isApp = projection == "app-launch@1" || (projection == nil && value["props"]?["appFace"] != nil)
             visit(value, isApp ? appLaunch : power)
-        case .stateTile(let ordinary, let wake, let room, let light, let overview, let camera):
+        case .stateTile(let ordinary, let wake, let room, let overview, let camera):
             let projection = value["binding"]?["projection"]?.string
             let tile = if projection == "wake-tile-face@1" { wake }
                 else if projection == "room-state@1" { room }
-                else if projection == "light-level@1" { light }
                 else if projection == "status-overview@1" { overview }
                 else if projection == "camera-preview@1" { camera }
                 else { ordinary }
+            if projection != nil, case .object(let props)? = value["props"] {
+                let propsPointer = ServerUICompositionJSON.pointer(pointer, "props")
+                for key in ["glyphPlacement"] where props[key] != nil {
+                    issue(.unknownField, ServerUICompositionJSON.pointer(propsPointer, key))
+                }
+                if case .object(let swipe)? = props["swipe"] {
+                    for key in ["rest", "zeroWord", "zeroAction", "enabledWhen", "onDragChange", "onRelease", "follow"] where swipe[key] != nil {
+                        issue(.unknownField, ServerUICompositionJSON.pointer(ServerUICompositionJSON.pointer(propsPointer, "swipe"), key))
+                    }
+                    if case .object = swipe["commit"] {
+                        let at = ServerUICompositionJSON.pointer(ServerUICompositionJSON.pointer(propsPointer, "swipe"), "commit")
+                        var malformed: [Issue] = []
+                        var ignored: [Issue] = []
+                        walk(swipe["commit"]!, shape: commitPolicy, pointer: at, issues: &malformed, unsupported: &ignored)
+                        if malformed.isEmpty { issue(.unknownVariant, at) }
+                    }
+                }
+            }
             visit(value, tile)
         case .statusPill(let ordinary, let humidifierInfo):
             let props = value["props"]

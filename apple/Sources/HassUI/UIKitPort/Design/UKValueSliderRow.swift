@@ -1,0 +1,104 @@
+#if os(iOS)
+import HassDesign
+import UIKit
+
+/// One adjustable authored value row; direct consumers and gesture owners share the same control.
+@MainActor
+final class UKValueSliderRow: UKRowView {
+    let title: String
+    let identifier: String
+    var range: ClosedRange<Double>
+    var step: Double
+    var format: String?
+    var onChange: (Double) -> Void
+    var onBegin: ((Double) -> Void)?
+    var onEnd: ((Double) -> Void)?
+    var onCancel: (() -> Void)?
+    var onStep: ((Double) -> Void)?
+    var canBegin: () -> Bool = { true }
+    var value: Double {
+        didSet {
+            guard value != oldValue else { return }
+            slider.value = Float(value)
+            show()
+        }
+    }
+    var isEnabled = true {
+        didSet { slider.isEnabled = isEnabled; alpha = isEnabled ? 1 : 0.5 }
+    }
+    private let slider = UISlider()
+    private var began = false
+
+    init(_ title: String, value: Double, identifier: String, range: ClosedRange<Double> = 0...100,
+         step: Double = 5, format: String? = nil, horizontalPadding: CGFloat? = nil,
+         insets: NSDirectionalEdgeInsets = .zero, onChange: @escaping (Double) -> Void) {
+        self.title = title; self.identifier = identifier; self.range = range; self.step = step; self.format = format
+        self.value = value; self.onChange = onChange
+        var content = UKRowContent(title, style: .form)
+        content.horizontalPadding = horizontalPadding; content.outerInsets = insets
+        super.init(content)
+        slider.minimumValue = Float(range.lowerBound); slider.maximumValue = Float(range.upperBound); slider.value = Float(value)
+        slider.addAction(UIAction { [weak self] _ in self?.slid() }, for: .valueChanged)
+        slider.addAction(UIAction { [weak self] _ in self?.start() }, for: .touchDown)
+        slider.addAction(UIAction { [weak self] _ in self?.end() }, for: [.touchUpInside, .touchUpOutside])
+        slider.addAction(UIAction { [weak self] _ in self?.cancel() }, for: .touchCancel)
+        setBody(slider)
+        isAccessibilityElement = true; accessibilityTraits = .adjustable
+        accessibilityLabel = title; accessibilityIdentifier = identifier
+        show()
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+    override var accessibilityElements: [Any]? { get { nil } set {} }
+
+    private func text(_ value: Double) -> String {
+        if let format { return format.replacingOccurrences(of: "{value}", with: value.formatted(.number.precision(.fractionLength(0...6)))) }
+        return "\(Int(value))%"
+    }
+
+    private func show() {
+        var content = rowContent
+        content.value = text(value); update(content)
+        accessibilityValue = format == nil ? "\(Int(value)) percent" : text(value)
+    }
+
+    private func snapped(_ raw: Double) -> Double {
+        let offset = ((raw - range.lowerBound) / step).rounded() * step
+        return min(range.upperBound, max(range.lowerBound, range.lowerBound + offset))
+    }
+
+    private func start() {
+        guard isEnabled, !began, canBegin() else { return }
+        began = true; onBegin?(value)
+    }
+
+    private func slid() {
+        start()
+        let snapped = snapped(Double(slider.value))
+        slider.value = Float(snapped)
+        guard snapped != value else { return }
+        value = snapped; UKTapFeedback.step(); onChange(snapped)
+    }
+
+    private func end() {
+        guard began else { return }
+        began = false; onEnd?(value)
+    }
+
+    private func cancel() {
+        guard began else { return }
+        began = false; onCancel?()
+    }
+
+    private func adjust(increment: Bool) {
+        guard isEnabled else { return }
+        let adjusted = snapped(value + (increment ? step : -step))
+        guard adjusted != value else { return }
+        value = adjusted
+        if let onStep { onStep(adjusted) } else { onChange(adjusted) }
+    }
+
+    override func accessibilityIncrement() { adjust(increment: true) }
+    override func accessibilityDecrement() { adjust(increment: false) }
+}
+#endif

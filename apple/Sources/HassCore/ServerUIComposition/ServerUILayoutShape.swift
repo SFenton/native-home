@@ -48,6 +48,7 @@ extension ServerUICompositionShape {
     static let tileParts: Shape = {
         object(["subtitle": .optional(textValue(.text(2_000, blank: true))),
                 "progress": .optional(operand), "swipe": .optional(tileSwipe),
+                "glyphPlacement": .optional(.choice(["disc", "leading"])),
                 "discs": .optional(array(object(["id": id, "icon": symbolSlot, "label": discLabel, "namesTile": .optional(.bool),
                                                  "action": action,
                                                  "visibleWhen": .optional(predicate), "whenUnknown": .optional(whenUnknown),
@@ -64,6 +65,7 @@ extension ServerUICompositionShape {
         "activeWhen": .optional(predicate), "filledWhen": .optional(predicate), "errorWhen": .optional(predicate),
         "badge": .optional(badge),
         "glyphTint": .optional(exactSolid), "discGlyphTint": .optional(exactSolid),
+        "offFill": .optional(exactSolid), "disabledFill": .optional(exactSolid),
         "cellFit": .optional(.collapsed(.choice(ServerUITileInk.CellFit.allCases.map(\.rawValue))))
     ]
 }

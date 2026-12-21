@@ -29,6 +29,7 @@ struct ServerUICompositionCompiler {
     typealias D = ServerUICompositionDocument
     typealias Issue = ServerUICompositionError
     var issues: [Issue] = []
+    var warnings: [ServerUICompositionWarning] = []
     var requirements: Set<String> = ["sh.composition@1"]
     private var catalogs: [String: [String: String]] = [:]
     private var pageRefs: [(String, String)] = []
@@ -37,8 +38,9 @@ struct ServerUICompositionCompiler {
     /// What kind of surface the walk is inside: a push to a level of a sheet is valid only from a modal or a level (`sh.sheet-levels@1`).
     private enum SurfaceKind { case page, modal, level, leavingSheet, library }
     private var surfaceKind = SurfaceKind.page
-    /// Every `push`: the page or level it names, where, and the kind of surface it sits in.
-    private var pushRefs: [(String, String, SurfaceKind)] = []
+    private var surfaceID: String?
+    /// Every `push`: its target, pointer, surface kind and originating surface ID.
+    private var pushRefs: [(String, String, SurfaceKind, String?)] = []
     private var reads: [(D.Read, String)] = []
     private var forecastSurfaceIDs: [String: String] = [:]
     private var forecastSourcesBySurface: [String: Set<String>] = [:]
@@ -80,6 +82,8 @@ struct ServerUICompositionCompiler {
     /// The saved styles `door-tile` nodes lowered to; they join the document's library.
     private var loweredStyles: [ServerUIStateStyleLibrary.Entry] = []
     private var localActions: [(String, D.LocalValue, String)] = []
+    var continuousLocalRefs: [(String, String, (Double, Double, Double)?)] = []
+    var continuousLiterals: [(String, D.LocalValue, String)] = []
     /// Expressions' source references, checked once every source is known.
     var expressionRefs: [ServerUIExpressionParser.Reference] = []
     private var optimisticRefs: [(sourceId: String, pointer: String)] = []
@@ -90,7 +94,7 @@ struct ServerUICompositionCompiler {
     /// Swipe, words and group checks that wait for the sources (`sh.state-words@1`).
     var tileContract = ServerUITileContractRefs()
     /// The document's saved components, expanded before decoding (`sh.component-ref@1`).
-    private var components = ServerUIComponentExpansion(.null)
+    private(set) var components = ServerUIComponentExpansion(.null)
     /// The record shape the walk is inside while it decodes the template of a `repeat` (`sh.repeat@1`); `item` and `index` mean something only there.
     var repeatScope: ServerUIExpressionParser.Scope?
     /// The document's data sources as written (after the components expanded), by id: a `repeat` reads the shape of its flow's records from here, since
@@ -150,6 +154,7 @@ struct ServerUICompositionCompiler {
         }
         if components.ownsFlows { require("repeat") }
         var document = try document(root.field("document"))
+        checkContinuousFollow(in: try root.field("document").value)
         if let held = root.value["document"], ServerUIAppearanceScan.holdsPair(held) { require(ServerUIAppearanceScan.capability) }
         if let held = root.value["document"], ServerUIInkScan.holdsRGBA(held) { require("text-style") }
         if let held = root.value["document"], ServerUIInkScan.holdsDialSystemInk(held) { require("dial-system-ink") }
@@ -186,7 +191,7 @@ struct ServerUICompositionCompiler {
             envelopeVersion: root.s("envelopeVersion"), publisherId: root.s("publisherId"),
             revision: root.i("revision"), updatedAt: updatedAt, publishedAt: publishedAt,
             capabilities: capabilities, assetManifestSha256: digest, document: document,
-            documentSha256: documentDigest
+            documentSha256: documentDigest, warnings: components.remappedWarnings(warnings)
         )
     }
 
@@ -194,6 +199,7 @@ struct ServerUICompositionCompiler {
     /// argument that names a page, a sheet or a source must find it.
     private mutating func compileComponents() {
         if components.usesComponents { require("component-ref") }
+        if components.usesValues { require("component-values") }
         issues += components.issues
         // A library body has no surface of its own: the push check runs where it is used.
         surfaceKind = .library
@@ -204,9 +210,15 @@ struct ServerUICompositionCompiler {
             do { _ = try component(Cursor(body.value, body.pointer), depth: 1, gridChild: false) } catch let issue as Issue { issues.append(issue) } catch {}
             nodeCount = outside
         }
-        // A `page-id` argument may also name a level of a sheet; the push it fills carries the context check where the component is used.
-        for argument in components.argumentReferences where catalogs[argument.catalog]?[argument.id] == nil
-            && !(argument.catalog == "page" && catalogs["level"]?[argument.id] != nil) { add(.invalidReference, argument.pointer) }
+        // A `page-id` argument may name a sheet's level or another modal; the push it fills carries the context check where it is used.
+        for argument in components.argumentReferences where catalogs[argument.catalog]?[argument.id] == nil {
+            if argument.catalog == "page" && catalogs["level"]?[argument.id] != nil { continue }
+            if argument.catalog == "page" && catalogs["modal"]?[argument.id] != nil {
+                requirements.insert(ServerUIIngestedCapabilities.sheetModalPush)
+                continue
+            }
+            add(.invalidReference, argument.pointer)
+        }
     }
 
     /// Throws the first `unsupported_capability` issue, in declaration order, among the declared capabilities, ignoring malformed ones.
@@ -517,6 +529,7 @@ struct ServerUICompositionCompiler {
     }
     private mutating func surface(_ c: Cursor) throws -> D.Surface {
         require("page")
+        surfaceID = try c.s("id")
         let titleSource = try c.optionalString("titleSourceId")
         let children = try components(c.field("components"), depth: 1, gridChild: false)
         if surfaceKind == .page {
@@ -1277,11 +1290,11 @@ struct ServerUICompositionCompiler {
             let key = try state.s("state")
             if !states.insert(key).inserted { add(.invalidCombination, state.path("state")) }
             let appearance = try statusAppearance(state.field("appearance"))
-            if overview, appearance.glyph != nil { add(.invalidCombination, state.path("appearance") + "/glyph") }
+            if overview, appearance.glyph != nil { require("overview-glyph-tint") }
             return try .init(state: key, appearance: appearance, text: state.optionalString("text"))
         }
         let fallback = try statusAppearance(props.field("fallback"))
-        if overview, fallback.glyph != nil { add(.invalidCombination, props.path("fallback") + "/glyph") }
+        if overview, fallback.glyph != nil { require("overview-glyph-tint") }
         return try .init(node: node, sourceId: source, states: appearances, fallback: fallback,
                          announcement: props.e("announcement"), action: optionalHomeAction(actionOwner))
     }
@@ -1320,8 +1333,6 @@ struct ServerUICompositionCompiler {
             }
             forbidRules(in: children, at: c.path("children"))
             return .statusRail(.init(node: node, children: children))
-        case "light-group-tile":
-            return try .homeLightTile(homeLightTile(node, binding: props, props: props, projected: false))
         case "weather-panel":
             require("weather-panel"); require("home-weather"); require("bindings")
             let source = try props.s("sourceId")
@@ -1460,20 +1471,22 @@ struct ServerUICompositionCompiler {
         if props.value["surface"] != nil, kind != .toggle { add(.invalidCombination, props.path("surface")) }
         // The fields each kind uses, and only those.
         let allowed: [D.BoundControl.Kind: Set<String>] = [
-            .toggle: ["isOn"], .stepper: ["value", "range", "format"], .slider: ["value"],
+            .toggle: ["isOn"], .stepper: ["value", "range", "format"], .slider: ["value", "range", "format", "commit"],
             .choice: ["options"], .button: []
         ]
         for key in ["isOn", "value", "range", "format", "options"] where props.value[key] != nil && allowed[kind]?.contains(key) != true {
             add(.invalidCombination, props.path(key))
         }
+        if props.value["commit"] != nil && kind != .slider { add(.invalidCombination, props.path("commit")) }
         let actionKeys: [D.BoundControl.Kind: Set<String>] = [
             .toggle: ["onAction", "offAction"], .stepper: ["action"], .slider: ["action"], .choice: [], .button: ["action"]
         ]
-        for key in ["onAction", "offAction", "action"] where c.value[key] != nil && actionKeys[kind]?.contains(key) != true {
+        for key in ["onAction", "offAction", "action", "onDragChange", "onRelease"] where c.value[key] != nil &&
+            !(actionKeys[kind]?.contains(key) == true || (kind == .slider && ["onDragChange", "onRelease"].contains(key))) {
             add(.invalidCombination, c.path(key))
         }
         for key in actionKeys[kind] ?? [] where c.value[key] == nil { add(.missingRequired, c.path(key)) }
-        for key in allowed[kind] ?? [] where key != "format" && props.value[key] == nil { add(.missingRequired, props.path(key)) }
+        for key in (kind == .stepper ? ["value", "range"] : kind == .slider ? ["value"] : allowed[kind] ?? []) where props.value[key] == nil { add(.missingRequired, props.path(key)) }
         // A slider is the canonical percent row, and a stepper's two ends and its step are whole numbers it can land on.
         controlContext = kind != .button
         defer { controlContext = false }
@@ -1483,16 +1496,29 @@ struct ServerUICompositionCompiler {
         }
         let onAction = try call("onAction", in: &self), offAction = try call("offAction", in: &self)
         let action = try call("action", in: &self)
+        let policy = try continuousPolicy(props)
+        if kind == .slider, props.value["range"] != nil || props.value["format"] != nil { require("continuous-commit") }
+        let rawRange = props.value["range"]
+        let sliderRange: (Double, Double, Double)? = kind == .slider ? (rawRange?["min"]?.finiteNumber ?? 0, rawRange?["max"]?.finiteNumber ?? 100, rawRange?["step"]?.finiteNumber ?? 5) : nil
+        let drag = try continuousSlot(c, key: "onDragChange", policy: policy, range: sliderRange)
+        let release = try continuousSlot(c, key: "onRelease", policy: policy, range: sliderRange)
+        if kind == .slider, policy != .release, let action, case .additional = action.confirmation {
+            add(.invalidCombination, c.path("action") + "/confirmation")
+        }
         let isOn = try props.value["isOn"] == nil ? nil : predicate(props.field("isOn"))
         let value = try props.value["value"] == nil ? nil : operand(props.field("value"))
         var range: D.BoundControl.Range?
         if props.value["range"] != nil {
             let r = try props.field("range")
             let parsed = try D.BoundControl.Range(minimum: r.i("min"), maximum: r.i("max"), step: r.i("step"))
-            if parsed.minimum >= parsed.maximum || (parsed.maximum - parsed.minimum) % parsed.step != 0 {
+            if parsed.minimum >= parsed.maximum || parsed.step < 1 || (parsed.maximum - parsed.minimum) % parsed.step != 0 {
                 add(.invalidValue, props.path("range"))
             }
             range = parsed
+        }
+        if kind == .slider {
+            let span = range ?? .init(minimum: 0, maximum: 100, step: 5)
+            checkContinuousPolicy(policy, at: props.path("commit"), range: (Double(span.minimum), Double(span.maximum), Double(span.step)), dial: false)
         }
         let format = try props.optionalString("format")
         if let format, !format.contains("{value}") { add(.invalidValue, props.path("format")) }
@@ -1516,6 +1542,10 @@ struct ServerUICompositionCompiler {
             onAction: onAction, offAction: offAction, action: action, unavailableText: props.s("unavailableText"))
         control.optionsFrom = optionsFrom
         control.row = rowParts
+        control.commit = policy
+        control.follow = try followPolicy(props)
+        control.onDragChange = drag
+        control.onRelease = release
         return control
     }
 
@@ -1535,10 +1565,10 @@ struct ServerUICompositionCompiler {
         }
     }
 
-    /// Reads a `push`. A page it names must exist; a level it names must exist and be reached from a modal or a level, never from a page or a `dismiss-then-push`.
+    /// Reads a `push`. Pages exist; levels and modals may be reached only inside a sheet.
     private mutating func push(_ c: Cursor, leavesSheet: Bool = false) throws -> D.Push {
         let id = try c.s("pageId")
-        pushRefs.append((id, c.path("pageId"), leavesSheet ? .leavingSheet : surfaceKind))
+        pushRefs.append((id, c.path("pageId"), leavesSheet ? .leavingSheet : surfaceKind, surfaceID))
         return try .init(pageId: id, arguments: .init(), origin: c.e("origin"), duplicate: c.e("duplicate"))
     }
     private func confirmation(_ c: Cursor) throws -> D.Confirmation {
@@ -1567,14 +1597,6 @@ struct ServerUICompositionCompiler {
         let gate = try c.field(key), sourceId = try gate.s("sourceId")
         visibilityRefs.append((sourceId, gate.path("sourceId")))
         return try .init(sourceId: sourceId, states: gate.field("states").array().map { try $0.string() })
-    }
-
-    private mutating func homeLightTile(_ node: D.Node, binding: Cursor, props: Cursor, projected: Bool) throws -> D.HomeLightTile {
-        require(projected ? "light-tile-face" : "light-group-tile"); require("home-light"); require("bindings")
-        let source = try binding.s("sourceId")
-        homeRefs.append((source, "home-light@1", binding.path("sourceId")))
-        return try .init(node: node, sourceId: source, swipe: tileSwipe(props, tile: .lightGroup),
-                         words: stateWords(props, allowed: ServerUIStateWords.lightGroupKeys))
     }
 
     private mutating func roomCard(_ c: Cursor, node: D.Node, chip: Bool, projected: Bool = false) throws -> D.RoomCard {
@@ -2459,8 +2481,6 @@ struct ServerUICompositionCompiler {
                 return try .cameraTile(cameraTile(c, node: node, binding: binding, props: props))
             case "room-state@1":
                 return try .roomCard(roomCard(c, node: node, chip: false, projected: true))
-            case "light-level@1":
-                return try .homeLightTile(homeLightTile(node, binding: binding, props: props, projected: true))
             case "status-overview@1":
                 require("overview-tile-face")
                 let overview = try props.field("overviewFace")
@@ -2488,6 +2508,8 @@ struct ServerUICompositionCompiler {
             try tileParts(c, props: props, into: &tile)
             tile.ink = tileInk(c)
             if tile.ink.isDeclared { require("tile-ink") }
+            tile.ground = tileGround(c)
+            if tile.ground.isDeclared { require("tile-ground") }
             tile.swipe = try tileSwipe(props, tile: .state)
             return .stateTile(tile)
         case "action-tile":
@@ -2755,15 +2777,37 @@ struct ServerUICompositionCompiler {
     // MARK: - Whole-document semantics
 
     private mutating func validateReferences(_ document: D) {
-        for (id, value, pointer) in localActions {
+        for (id, value, pointer) in localActions + continuousLiterals {
             if let field = localFields.first(where: { $0.id == id }) {
                 if !field.accepts(value) { add(.bindingType, pointer + "/value") }
             } else { add(.invalidReference, pointer + "/stateId") }
         }
+        for (id, pointer, range) in continuousLocalRefs {
+            guard let field = localFields.first(where: { $0.id == id }) else { add(.invalidReference, pointer + "/stateId"); continue }
+            guard case .number(let min, let max, let step) = field.rule else { add(.bindingType, pointer + "/value"); continue }
+            if let (low, high, stride) = range {
+                let offset = (low - min) / step, ratio = stride / step
+                if low < min || high > max || abs(offset - offset.rounded()) > 1e-6 || abs(ratio - ratio.rounded()) > 1e-6 {
+                    add(.invalidCombination, pointer + "/value")
+                }
+            }
+        }
         for (id, pointer) in pageRefs where catalogs["page"]?[id] == nil { add(.invalidReference, pointer) }
-        for (id, pointer, kind) in pushRefs where catalogs["page"]?[id] == nil {
+        for (id, pointer, kind, origin) in pushRefs where catalogs["page"]?[id] == nil {
             if catalogs["level"]?[id] != nil {
                 if kind == .page || kind == .leavingSheet { add(.invalidCombination, pointer) }
+            } else if catalogs["modal"]?[id] != nil {
+                requirements.insert(ServerUIIngestedCapabilities.sheetModalPush)
+                if kind == .page || kind == .leavingSheet { add(.invalidCombination, pointer) }
+                if let target = document.modals.first(where: { $0.id == id }), target.surface.layout.ground != .host, let origin {
+                    let hosts = kind == .modal || kind == .level ? document.modals.filter {
+                        modalReaches($0.id, target: origin)
+                    }.map(\.id) : []
+                    if hosts.contains(where: { id in
+                        guard let host = document.modals.first(where: { $0.id == id }) else { return false }
+                        return host.presentation.appearance != .dark || host.presentation.adaptive || host.presentation.fullScreen
+                    }) { add(.invalidCombination, pointer) }
+                }
             } else { add(.invalidReference, pointer) }
         }
         for (id, pointer) in modalRefs where catalogs["modal"]?[id] == nil { add(.invalidReference, pointer) }
@@ -3101,6 +3145,7 @@ struct ServerUICompositionCompiler {
     private mutating func validateChromeContexts(_ document: D) {
         let pageMap = Dictionary(document.pages.map { ($0.id, $0.surface) }, uniquingKeysWith: { first, _ in first })
         let pageIndices = Dictionary(document.pages.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
+        let modalIndices = Dictionary(document.modals.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
         func effective(_ toolbar: D.Toolbar, inherited: [D.ChromeGroup]) -> [D.ChromeGroup] {
             if case .replace(let groups) = toolbar { return groups }
             return inherited
@@ -3153,7 +3198,7 @@ struct ServerUICompositionCompiler {
             let groups = effective(modal.surface.toolbar, inherited: [])
             if count(groups, root: true, shell: false) + 1 > 12 { add(.limitExceeded, "/document/modals/\(index)/toolbar") }
             var pending = actions(modal.surface.components) + chromeActions(groups, root: true)
-            var seen: Set<String> = []
+            var seen: Set<String> = [modal.id]
             while let intent = pending.popLast() {
                 if case .dismissThenPush(let push) = intent {
                     modalExits[modal.id, default: []].insert(push.pageId)
@@ -3164,6 +3209,8 @@ struct ServerUICompositionCompiler {
                     reached = (surface, "/document/pages/\(pageIndex)/toolbar")
                 } else if let level = levelIndices[push.pageId] {
                     reached = (document.levels[level].surface, "/document/levels/\(level)/toolbar")
+                } else if let modal = modalIndices[push.pageId] {
+                    reached = (document.modals[modal].surface, "/document/modals/\(modal)/toolbar")
                 } else { continue }
                 let surface = reached.surface
                 let pageGroups = effective(surface.toolbar, inherited: groups)
@@ -3193,6 +3240,29 @@ struct ServerUICompositionCompiler {
                 }
             }
         }
+    }
+
+    /// The raw expanded surfaces include pushes in every action-bearing field, just as Studio's reachability walk does.
+    private func modalReaches(_ modalID: String, target: String) -> Bool {
+        let document = components.expanded["document"]
+        let surfaces = (document?["modals"]?.array ?? []) + (document?["levels"]?.array ?? [])
+        let byID = Dictionary(surfaces.compactMap { value -> (String, JSONValue)? in
+            guard let id = value["id"]?.string else { return nil }
+            return (id, value)
+        }, uniquingKeysWith: { first, _ in first })
+        func targets(_ value: JSONValue) -> [String] {
+            if case .array(let values) = value { return values.flatMap(targets) }
+            guard case .object(let fields) = value else { return [] }
+            let own = fields["type"] == .string("push") ? fields["pageId"]?.string.map { [$0] } ?? [] : []
+            return own + fields.values.flatMap(targets)
+        }
+        var pending = [modalID], seen = Set<String>()
+        while let id = pending.popLast() {
+            guard seen.insert(id).inserted else { continue }
+            if id == target { return true }
+            if let surface = byID[id] { pending += targets(surface) }
+        }
+        return false
     }
 
     // MARK: - Diagnostics and publication metadata

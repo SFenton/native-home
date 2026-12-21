@@ -18,12 +18,32 @@ extension ServerUICompositionCompiler {
         require("tile-swipe")
         let range = try c.field("range")
         var swipe = try ServerUITileSwipe(range: .init(min: range.n("min"), max: range.n("max"), step: range.n("step")))
+        swipe.commit = try continuousPolicy(c)
+        swipe.follow = try followPolicy(c)
+        checkContinuousPolicy(swipe.commit, at: c.path("commit"), range: (swipe.range.min, swipe.range.max, swipe.range.step), dial: true)
+        swipe.onDragChange = try continuousSlot(c, key: "onDragChange", policy: swipe.commit, range: (swipe.range.min, swipe.range.max, swipe.range.step))
+        swipe.onRelease = try continuousSlot(c, key: "onRelease", policy: swipe.commit, range: (swipe.range.min, swipe.range.max, swipe.range.step))
         swipe.authoredDetent = try c.value["detent"].map { _ in try c.n("detent") }
         swipe.format = try c.optionalString("format")
         swipe.label = try c.optionalString("label")
         if c.value["haptic"] != nil { swipe.haptic = try c.e("haptic") }
         if c.value["band"] != nil { swipe.showsBand = try c.b("band") }
-        let present = Set(["value", "action", "format", "label"].filter { c.value[$0] != nil })
+        if c.value["rest"] != nil { swipe.rest = try c.e("rest") }
+        if c.value["zeroWord"] != nil { swipe.zeroWord = try c.optionalString("zeroWord") }
+        if c.value["zeroAction"] != nil {
+            let outer = controlContext
+            controlContext = false
+            defer { controlContext = outer }
+            let call = try callService(c.field("zeroAction"))
+            if case .additional = call.confirmation { add(.invalidCombination, c.path("zeroAction") + "/confirmation") }
+            swipe.zeroAction = call
+        }
+        if c.value["enabledWhen"] != nil { swipe.enabledWhen = try enabled(c) }
+        if ["rest", "zeroWord", "zeroAction", "enabledWhen"].contains(where: { c.value[$0] != nil }) {
+            requirements.insert(ServerUIIngestedCapabilities.tileSwipeOptions)
+        }
+        if swipe.rest == .grabber && !swipe.showsBand { add(.invalidCombination, c.path("rest")) }
+        let present = Set(["value", "action", "format", "label", "onDragChange", "onRelease"].filter { c.value[$0] != nil })
         for problem in ServerUITileSwipe.problems(range: swipe.range, detent: swipe.authoredDetent, format: swipe.format, present: present, tile: tile) {
             add(problem.code, c.pointer + problem.at)
         }

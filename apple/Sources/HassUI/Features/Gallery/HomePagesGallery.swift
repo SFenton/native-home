@@ -52,6 +52,9 @@ final class PageGalleryRecorder: HassServiceCalling {
 
     func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
         lastCall = GalleryServiceRecorder.describe(domain, service, data)
+        if let raw = ProcessInfo.processInfo.environment["FENTON_DEMO_CALL_DELAY_MS"], let milliseconds = Int(raw), milliseconds > 0 {
+            try await Task.sleep(for: .milliseconds(milliseconds))
+        }
         // Read before the forwarded recorder echoes: it flips the SHIELD on a toggle script, which would hide the state Power ran from.
         let shieldWasOn = store.value(Self.mediaStreamer)?.state == "on"
         try await remote.callService(domain, service, data: data)

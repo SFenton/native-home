@@ -778,7 +778,7 @@ final class UKServerUIFormControl {
                 control.isUserInteractionEnabled = enabled
             }
         case .percent:
-            let control = UKPercentSliderRow(field.label, value: 0, identifier: identifier) { change(.number($0)) }
+            let control = UKValueSliderRow(field.label, value: 0, identifier: identifier) { change(.number($0)) }
             view = control
             applyUpdate = { field, enabled in
                 if case .number(let value) = field.value { control.value = value }
