@@ -13,6 +13,7 @@ enum ServerUICompositionShape {
         case pattern(String, Int)
         case dictionary(Shape, Shape, Int)
         case identifier, hash, bool, trueOnly, nullableID
+        case followTargets
         case json
         /// A number between the bounds, or `null` (`sh.chart@1` literal points: a value not known).
         case nullableNumber(Double, Double)
@@ -922,6 +923,11 @@ enum ServerUICompositionShape {
             for index in array.indices.reversed() {
                 visit(array[index], item, at: "\(pointer)/\(index)")
             }
+        case .followTargets:
+            guard case .array(let items) = value else { issue(.invalidValue); return }
+            if items.isEmpty { issue(.invalidValue) }
+            if items.count > 32 { issue(.limitExceeded) }
+            for index in items.indices.reversed() { visit(items[index], .identifier, at: "\(pointer)/\(index)") }
         case .text(let maximum, let blank):
             guard case .string(let text) = value else { issue(.invalidValue); return }
             if text.utf16.count > maximum { issue(.limitExceeded) }
@@ -1021,8 +1027,15 @@ enum ServerUICompositionShape {
                     issue(.unknownField, ServerUICompositionJSON.pointer(propsPointer, key))
                 }
                 if case .object(let swipe)? = props["swipe"] {
-                    for key in ["rest", "zeroWord", "zeroAction", "enabledWhen"] where swipe[key] != nil {
+                    for key in ["rest", "zeroWord", "zeroAction", "enabledWhen", "onDragChange", "onRelease", "follow"] where swipe[key] != nil {
                         issue(.unknownField, ServerUICompositionJSON.pointer(ServerUICompositionJSON.pointer(propsPointer, "swipe"), key))
+                    }
+                    if case .object = swipe["commit"] {
+                        let at = ServerUICompositionJSON.pointer(ServerUICompositionJSON.pointer(propsPointer, "swipe"), "commit")
+                        var malformed: [Issue] = []
+                        var ignored: [Issue] = []
+                        walk(swipe["commit"]!, shape: commitPolicy, pointer: at, issues: &malformed, unsupported: &ignored)
+                        if malformed.isEmpty { issue(.unknownVariant, at) }
                     }
                 }
             }

@@ -37,6 +37,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     /// How many pages sit below this one in its stack.
     let depth: Int
     weak var renderer: UKServerUIRenderer?
+    let continuousLinks = UKServerUIContinuousLinks()
     /// Whether this page is on screen, read by the nodes that tick every second (``UKServerUIScreenPresence``).
     let presence = UKServerUIScreenPresence()
     /// Whether the nodes' observations rest because the page is away (``restNodes()``).

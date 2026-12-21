@@ -15,6 +15,11 @@ final class HostedDialDrag: UILongPressGestureRecognizer {
     override func location(in view: UIView?) -> CGPoint { point }
 }
 
+final class HostedDialTap: UITapGestureRecognizer {
+    var point = CGPoint.zero
+    override func location(in view: UIView?) -> CGPoint { point }
+}
+
 /// Synthetic hosted checks for the authored one- or two-stopper dial on iPhone, Duo and iPad widths.
 @MainActor
 final class ServerUIDialControlHostedTests: XCTestCase {
@@ -140,6 +145,7 @@ final class ServerUIDialControlHostedTests: XCTestCase {
         XCTAssertThrowsError(try fixture.host.validateUpdate(replacement)) {
             XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .interactionBlocked)
         }
+
         XCTAssertEqual(fixture.host.publication.revision, 2)
         XCTAssertTrue(fixture.caller.calls.isEmpty)
 
@@ -153,6 +159,15 @@ final class ServerUIDialControlHostedTests: XCTestCase {
         XCTAssertEqual(fixture.host.publication.revision, 3)
         XCTAssertNil(fixture.page.nodes["c"], "the idle move detaches the old surface's keyed view")
         XCTAssertTrue(fixture.caller.calls.isEmpty)
+    }
+
+    func testAContinuousDialPreservesItsDragPreviewAcrossLiveChanges() {
+        var editor = DialControlEditor()
+        var source = DialControlMath.Input(range: .init(min: 0, max: 100, step: 1), stoppers: [.init(id: "value", value: 40)])
+        _ = editor.drag(source, id: "value", raw: 70)
+        source.stoppers[0].value = 50
+        editor.reconcile(source)
+        XCTAssertEqual(editor.displayed(source).stoppers.first?.value, 70)
     }
 
     func testPendingTypedSendKeepsItsCommandUntilAReplacementIsAcceptable() async throws {
@@ -439,6 +454,7 @@ final class ServerUIDialControlHostedTests: XCTestCase {
         fixture.host.onError = { errors.append($0) }
 
         handle.accessibilityIncrement()
+        XCTAssertTrue(HostedPage.until { errors.count == 1 })
         XCTAssertEqual(errors, [.init(code: .unavailableSource, pointer: "/document/dataSources")])
         XCTAssertTrue(caller.calls.isEmpty)
         XCTAssertFalse(fixture.host.callRunner.isBusy(node: "c"))
@@ -558,5 +574,18 @@ final class ServerUIDialControlHostedTests: XCTestCase {
         fixedFixture.page.view.layoutIfNeeded()
         XCTAssertEqual(fixed.dial.effectiveUserInterfaceLayoutDirection, .rightToLeft)
         XCTAssertEqual(fixedHandle.center.x, fixedLTR, "mirrors false keeps the instrument in place")
+    }
+
+    func testRingTapCommitsImmediatelyWithoutBurstDebounce() throws {
+        let fixture = try show("dialctl-one-stopper", width: 390)
+        defer { fixture.window.isHidden = true }
+        let view = try dial(fixture)
+        fixture.page.view.layoutIfNeeded()
+        let face = view.dial.faceView
+        let tap = HostedDialTap()
+        tap.point = CGPoint(x: face.bounds.maxX - 16, y: face.bounds.midY)
+        face.perform(NSSelectorFromString("tapped:"), with: tap)
+        XCTAssertTrue(HostedPage.until(0.15) { fixture.caller.calls.count == 1 },
+                      "tapping the ring commits immediately rather than waiting for the 450ms burst debounce")
     }
 }

@@ -1497,8 +1497,7 @@
         ]
       },
       "owns": [
-        "apple/Sources/HassDesign/Announcer.swift",
-        "apple/Sources/HassUI/Controls/PercentSliderRow.swift"
+        "apple/Sources/HassDesign/Announcer.swift"
       ],
       "guards": [
         {
@@ -1511,7 +1510,6 @@
           "debt": {
             "apple/Sources/HassUI/UIKitPort/App/Login/UKLoginViewController.swift": 1,
             "apple/Sources/HassUI/UIKitPort/Design/UKClimateThermostatDial.swift": 1,
-            "apple/Sources/HassUI/UIKitPort/Design/UKPercentSliderRow.swift": 1,
             "apple/Sources/HassUI/UIKitPort/Design/UKStateMessage.swift": 1,
             "apple/Sources/HassUI/UIKitPort/Design/UKThermostatDial.swift": 1
           },
@@ -2504,13 +2502,65 @@
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIInkDefault.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIGridGrouping.swift"
       ],
-      "guards": [],
+      "guards": [
+        {
+          "id": "no-live-tile-blur-or-masks",
+          "glob": "apple/Sources/HassUI/UIKitPort/Design/UKGlassTileFaceView.swift",
+          "regex": "UIVisualEffectView|UIBlurEffect|UIGlassEffect|CABackdropLayer|shouldRasterize|\\.mask\\s*=|\\.shadow(?:Opacity|Color|Offset|Radius|Path)\\s*=",
+          "allow": [],
+          "debt": {},
+          "message": "Swipe tiles use cached sprites and rectangular scissors, never live blur, masks or layer shadows (tile-swipe)."
+        }
+      ],
       "related": {
         "patterns": [
           "entity-tile",
           "dynamic-grid"
         ]
       },
+      "supersedes": [],
+      "supersededBy": null
+    },
+    {
+      "id": "continuous-commit",
+      "title": "Continuous commit",
+      "status": "current",
+      "doc": ".agents/patterns/continuous-commit.md",
+      "summary": "one generic paced reducer for swipe, dial and authored slider values.",
+      "keywords": ["commit", "drag", "release", "slider", "dial", "swipe", "pacing"],
+      "web": [],
+      "canonical": {"apple": [{"path": "apple/Sources/HassDesign/ContinuousCommit.swift", "symbol": "ContinuousCommit"}]},
+      "owns": [
+        "apple/Sources/HassDesign/ContinuousCommit.swift",
+        "apple/Sources/HassDesign/ContinuousFollow.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIContinuousFollow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIContinuousLinks.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIContinuousCommit.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIContinuousCommitShape.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIContinuousCommitCompiler.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIContinuousCommit.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIShellPrimitives.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIControlBinding.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICallRunner.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRenderer.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage+Rules.swift",
+        "apple/Tests/HassDesignTests/ContinuousCommitTests.swift",
+        "apple/Tests/HassDesignTests/ContinuousFollowTests.swift",
+        "apple/Tests/HassCoreTests/ServerUIContinuousCommitShapeTests.swift",
+        "apple/Tests/HassCoreTests/ServerUIContinuousFollowCompilerTests.swift",
+        "apple/Apps/iOSTests/UKHostedContinuousFollowTests.swift",
+        "apple/Tests/HassTestSupport/DelayedMockServiceCaller.swift"
+      ],
+      "guards": [
+        {"id": "no-domain-drag-engine", "glob": "apple/Sources/HassDesign/ContinuousCommit.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
+        {"id": "no-domain-drag-runtime", "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIContinuousCommit.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
+        {"id": "no-domain-drag-swipe", "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUITileSwipe.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
+        {"id": "no-domain-drag-dial", "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIDialControl.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
+        {"id": "no-domain-drag-slider", "glob": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
+        {"id": "no-domain-drag-dial-view", "glob": "apple/Sources/HassUI/UIKitPort/Design/UKDialControlView.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."}
+      ],
+      "related": {"patterns": ["tile-swipe", "dial", "tap-feedback", "optimistic-actions"]},
       "supersedes": [],
       "supersededBy": null
     },

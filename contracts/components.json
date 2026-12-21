@@ -2161,10 +2161,10 @@
    }
   },
   {
-   "name": "PercentSliderRow",
-   "kind": "struct",
-   "file": "apple/Sources/HassUI/Controls/PercentSliderRow.swift",
-   "pattern": "tap-feedback",
+   "name": "UKValueSliderRow",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
+   "pattern": "continuous-commit",
    "tests": {
     "swift": [
      "HassUITests"

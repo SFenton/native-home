@@ -145,7 +145,7 @@ final class UKHostedDesignControlsTests: DemoHouseTestCase {
 
     func testPercentSliderIncrementsAndDecrementsInFiveStepsAndSendsThem() {
         var sent: [Double] = []
-        let row = UKPercentSliderRow("Brightness", value: 40, identifier: "test.slider") { sent.append($0) }
+        let row = UKValueSliderRow("Brightness", value: 40, identifier: "test.slider") { sent.append($0) }
         let window = host(row)
         defer { window.isHidden = true }
         XCTAssertEqual(row.accessibilityValue, "40 percent")
@@ -164,6 +164,21 @@ final class UKHostedDesignControlsTests: DemoHouseTestCase {
         row.value = 100
         row.accessibilityIncrement()
         XCTAssertEqual(sent.count, 3, "at the end of the range an increment sends nothing")
+    }
+
+    func testAuthoredSliderRangeFormatAndDiscreteGestureCallbacks() {
+        var sent: [Double] = [], stepped: [Double] = []
+        let row = UKValueSliderRow("Position", value: 10, identifier: "test.position", range: 10...30, step: 2, format: "{value} units") {
+            sent.append($0)
+        }
+        row.onStep = { stepped.append($0) }
+        XCTAssertEqual(row.accessibilityValue, "10 units")
+        row.accessibilityIncrement()
+        row.accessibilityDecrement()
+        XCTAssertEqual(stepped, [12, 10])
+        XCTAssertTrue(sent.isEmpty)
+        row.accessibilityDecrement()
+        XCTAssertEqual(stepped, [12, 10], "the authored minimum is a hard bound")
     }
 
     // MARK: Page dots and paged row

@@ -105,6 +105,13 @@ struct ServerUIComponentExpansion {
         return issues.compactMap(remap).filter { !($0.code != .invalidValue && refusedArguments.contains($0.pointer)) }
     }
 
+    func remappedWarnings(_ warnings: [ServerUICompositionWarning]) -> [ServerUICompositionWarning] {
+        warnings.compactMap { warning in
+            let issue = Issue(.invalidCombination, warning.pointer)
+            return remap(issue).map { .init(code: warning.code, pointer: $0.pointer) }
+        }
+    }
+
     /// Where an author can act on `issue`, or nil when it is the body's own and its library check reports it.
     private func remap(_ issue: Issue) -> Issue? {
         // A copy of an owned source: a bound field is the argument's fault; the stand-in for an entry's own is checked by the library.
@@ -122,8 +129,6 @@ struct ServerUIComponentExpansion {
         if relative == "/args" || relative.hasPrefix("/args/") || relative == "/values" || relative.hasPrefix("/values/") { return issue }
         // The reference's own `componentId` is where the builder reports what is wrong with the use itself.
         if relative == "/componentId" { return issue }
-        // A limit counts the whole body in the place that uses it.
-        if issue.code == .limitExceeded { return moved(to: region.pointer) }
         // The body's root decides where it may stand, so a refusal of its place belongs to the reference's `componentId`.
         let placement = relative.isEmpty || relative == "/type"
             || (issue.code == .invalidCombination && (relative == "/props/scopeProviderId" || relative == "/props/pinned"))
@@ -133,6 +138,7 @@ struct ServerUIComponentExpansion {
         if let parameter = region.bound.first(where: { relative == $0.key || relative.hasPrefix($0.key + "/") })?.value {
             return moved(to: ServerUICompositionJSON.pointer(region.pointer + (parameter.values ? "/values" : "/args"), parameter.name))
         }
+        if issue.code == .limitExceeded { return moved(to: region.pointer) }
         return nil
     }
 

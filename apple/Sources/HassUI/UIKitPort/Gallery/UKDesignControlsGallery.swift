@@ -273,7 +273,7 @@ private final class UKFloatingActionsGalleryController: UITableViewController {
 
     private func presentFilter() {
         filterDraft = minimum
-        let slider = UKPercentSliderRow("Minimum Ingredients Available", value: minimum, identifier: "gallery.filter.minimum") { [weak self] value in
+        let slider = UKValueSliderRow("Minimum Ingredients Available", value: minimum, identifier: "gallery.filter.minimum") { [weak self] value in
             self?.filterDraft = (value / 5).rounded() * 5
             self?.refreshFilter()
         }
@@ -295,9 +295,9 @@ private final class UKFloatingActionsGalleryController: UITableViewController {
         sheet.present(from: self)
     }
 
-    private var filterSlider: UKPercentSliderRow?
+    private var filterSlider: UKValueSliderRow?
 
-    private func filterSections(_ slider: UKPercentSliderRow) -> [UKFormSection] {
+    private func filterSections(_ slider: UKValueSliderRow) -> [UKFormSection] {
         [UKFormSection(id: "coverage", header: "Minimum Ingredients Available", rows: [UKFormRow(id: "minimum", .custom { slider })])]
     }
 
@@ -364,9 +364,9 @@ enum UKMotionGallery {
             UKMotionCase(id: "pageIndicator", title: "PageIndicator", make: {
                 UKPageIndicator(page: 0, pageCount: 4, label: "Suggestion page", identifier: "motion.pages", ink: .white) { _ in }
             }, apply: { view, on in (view as? UKPageIndicator)?.page = on ? 2 : 0 }),
-            UKMotionCase(id: "percentSlider", title: "PercentSliderRow", make: {
-                UKPercentSliderRow("Brightness", value: 40, identifier: "motion.slider") { _ in }
-            }, apply: { view, on in (view as? UKPercentSliderRow)?.value = on ? 80 : 40 }),
+            UKMotionCase(id: "percentSlider", title: "ValueSliderRow", make: {
+                UKValueSliderRow("Brightness", value: 40, identifier: "motion.slider") { _ in }
+            }, apply: { view, on in (view as? UKValueSliderRow)?.value = on ? 80 : 40 }),
             UKMotionCase(id: "controllerToggle", title: "ControllerToggle", make: {
                 let host = UIView()
                 let toggle = UKControllerToggle(isOn: false) { _ in }

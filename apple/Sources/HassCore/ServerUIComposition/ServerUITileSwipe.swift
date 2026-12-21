@@ -43,6 +43,10 @@ public struct ServerUITileSwipe: Equatable, Sendable {
     public var value: ServerUIOperand?
     /// The call a release sends, whose `control` carries the committed number.
     public var action: ServerUICallService?
+    public var commit = ServerUICommitPolicy.release
+    public var follow: ServerUIFollowPolicy?
+    public var onDragChange: ServerUIContinuousAction?
+    public var onRelease: ServerUIContinuousAction?
     /// The authored detent; `nil` takes ``detent``'s default.
     public var authoredDetent: Double?
     /// The haptic spacing.
@@ -96,7 +100,11 @@ public struct ServerUITileSwipe: Equatable, Sendable {
         if let format, formatProblem(format) { found.append(.init(code: .invalidValue, at: "/format")) }
         switch tile {
         case .state:
-            for key in ["value", "action", "label"] where !present.contains(key) { found.append(.init(code: .missingRequired, at: "/\(key)")) }
+            if !present.contains("value") { found.append(.init(code: .missingRequired, at: "/value")) }
+            if !present.contains("action") && !present.contains("onDragChange") && !present.contains("onRelease") {
+                found.append(.init(code: .missingRequired, at: "/action"))
+            }
+            if !present.contains("label") { found.append(.init(code: .missingRequired, at: "/label")) }
         }
 
         return found

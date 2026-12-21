@@ -413,7 +413,7 @@ final class ServerUISettingsGroupHostedTests: DemoHouseTestCase {
             let reset = try XCTUnwrap(page.atoms["settings-reset"]?.content as? UKServerUIPreferenceRow)
             XCTAssertEqual(reset.accessibilityLabel, "Reset to Default")
             XCTAssertTrue(reset.accessibilityTraits.contains(.button))
-            let blur = try XCTUnwrap(page.atoms["settings-blur"]?.content as? UKPercentSliderRow)
+            let blur = try XCTUnwrap(page.atoms["settings-blur"]?.content as? UKValueSliderRow)
             XCTAssertTrue(blur.isAccessibilityElement)
             XCTAssertTrue(blur.accessibilityTraits.contains(.adjustable))
             let badge = try XCTUnwrap(page.atoms["settings-badge"]?.content as? UKRowView)

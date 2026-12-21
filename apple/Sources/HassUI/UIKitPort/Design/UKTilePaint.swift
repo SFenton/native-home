@@ -1,4 +1,5 @@
 #if os(iOS)
+import Accelerate
 import HassDesign
 import UIKit
 
@@ -242,6 +243,127 @@ enum UKTileFinishImage {
         return UIGraphicsImageRenderer(size: size, format: format(scale)).image { _ in
             for layer in layers { layer.draw(in: rect) }
         }
+    }
+}
+
+// MARK: - Swipe grabber sprites
+
+/// A swipe pill's sharp and frosted appearances are baked once, never blurred or masked on a tile.
+@MainActor
+enum UKSwipeGrabberImage {
+    static let sharpPad: CGFloat = 4
+    static let sigma: CGFloat = 2.6
+    static let frostedPad: CGFloat = ceil(3 * sigma) + 4
+
+    struct Entry {
+        var sharp: CGImage
+        var frosted: CGImage
+    }
+
+    private struct Key: Hashable {
+        var width: Int
+        var height: Int
+        var scale: Int
+        var overLightGround: Bool
+        var highContrast: Bool
+    }
+
+    static func size(trackHeight: CGFloat, swiping: Bool) -> CGSize {
+        CGSize(width: swiping ? 13 : 11,
+               height: swiping ? min(36, max(18, floor(trackHeight - 12))) : min(30, max(16, floor(trackHeight - 16))))
+    }
+
+    static func image(size: CGSize, scale: CGFloat, overLightGround: Bool, highContrast: Bool) -> Entry {
+        let scale = scale > 0 ? scale : 1
+        let key = Key(width: Int((size.width * scale).rounded()), height: Int((size.height * scale).rounded()),
+                      scale: Int((scale * 100).rounded()), overLightGround: overLightGround, highContrast: highContrast)
+        if let entry = cache[key] { return entry }
+        let size = CGSize(width: CGFloat(key.width) / scale, height: CGFloat(key.height) / scale)
+        let sharp = render(size: size, scale: scale, pad: sharpPad, overLightGround: overLightGround, highContrast: highContrast, frosted: false)
+        let frosted = blur(render(size: size, scale: scale, pad: frostedPad, overLightGround: overLightGround, highContrast: highContrast, frosted: true),
+                           scale: scale)
+        let entry = Entry(sharp: sharp, frosted: frosted)
+        if cache.count > 64 { cache.removeAll() }
+        cache[key] = entry
+        return entry
+    }
+
+    private static var cache: [Key: Entry] = [:]
+
+    private static func capsule(_ rect: CGRect) -> UIBezierPath {
+        UIBezierPath(roundedRect: rect, cornerRadius: min(rect.width, rect.height) / 2)
+    }
+
+    private static func render(size: CGSize, scale: CGFloat, pad: CGFloat, overLightGround: Bool, highContrast: Bool, frosted: Bool) -> CGImage {
+        let canvas = CGSize(width: size.width + 2 * pad, height: size.height + 2 * pad)
+        let width = Int((canvas.width * scale).rounded()), height = Int((canvas.height * scale).rounded())
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: space,
+                                bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)!
+        context.translateBy(x: 0, y: CGFloat(height))
+        context.scaleBy(x: scale, y: -scale)
+        let pill = CGRect(x: pad, y: pad, width: size.width, height: size.height)
+        let path = capsule(pill)
+        if frosted {
+            if overLightGround {
+                context.setFillColor(UIColor(red: 110 / 255, green: 80 / 255, blue: 30 / 255, alpha: 0.22).cgColor)
+                context.addPath(capsule(pill.insetBy(dx: -1, dy: -1)).cgPath)
+                context.fillPath()
+            }
+        } else {
+            context.saveGState()
+            context.translateBy(x: 0, y: 1)
+            context.setShadow(offset: .zero, blur: 2.5, color: UIColor.black.withAlphaComponent(0.22).cgColor)
+            context.setFillColor(UIColor.black.withAlphaComponent(0.22).cgColor)
+            context.addPath(path.cgPath)
+            context.fillPath()
+            context.restoreGState()
+        }
+        context.setFillColor(UIColor.white.withAlphaComponent(0.96).cgColor)
+        context.addPath(path.cgPath)
+        context.fillPath()
+        if !frosted {
+            let line: CGFloat = highContrast ? 1 : 0.5
+            context.setStrokeColor(UIColor.black.withAlphaComponent(highContrast ? 0.32 : 0.12).cgColor)
+            context.setLineWidth(line)
+            context.addPath(capsule(pill.insetBy(dx: line / 2, dy: line / 2)).cgPath)
+            context.strokePath()
+        }
+        let dragging = size.width == 13
+        let barHeight = dragging ? min(18, max(8, size.height - 12)) : min(14, max(6, size.height - 12))
+        let bar = CGRect(x: pill.midX - 1.5, y: pill.midY - barHeight / 2, width: 3, height: barHeight)
+        let barColor = frosted && overLightGround ? 0x54545A : 0x8E8E93
+        context.setFillColor(UIColor(HassRGB(rgb: UInt32(barColor))).cgColor)
+        context.addPath(capsule(bar).cgPath)
+        context.fillPath()
+        return context.makeImage()!
+    }
+
+    private static func blur(_ image: CGImage, scale: CGFloat) -> CGImage {
+        let width = image.width, height = image.height, rowBytes = width * 4
+        let count = rowBytes * height
+        let source = UnsafeMutablePointer<UInt8>.allocate(capacity: count)
+        let destination = UnsafeMutablePointer<UInt8>.allocate(capacity: count)
+        source.initialize(repeating: 0, count: count)
+        destination.initialize(repeating: 0, count: count)
+        defer { source.deinitialize(count: count); source.deallocate(); destination.deinitialize(count: count); destination.deallocate() }
+        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let context = CGContext(data: source, width: width, height: height, bitsPerComponent: 8, bytesPerRow: rowBytes, space: space,
+                                bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)!
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        var input = vImage_Buffer(data: source, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: rowBytes)
+        var output = vImage_Buffer(data: destination, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: rowBytes)
+        let sigmaPixels = sigma * scale
+        let ideal = sqrt(4 * sigmaPixels * sigmaPixels + 1)
+        let kernel = UInt32(max(3, (Int(((ideal - 1) / 2).rounded()) * 2 + 1)))
+        for _ in 0..<3 {
+            let error = vImageBoxConvolve_ARGB8888(&input, &output, nil, 0, 0, kernel, kernel, nil, vImage_Flags(kvImageEdgeExtend))
+            precondition(error == kvImageNoError)
+            swap(&input, &output)
+        }
+        let result = CGContext(data: input.data, width: width, height: height, bitsPerComponent: 8, bytesPerRow: rowBytes, space: space,
+                               bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)!
+        return result.makeImage()!
     }
 }
 #endif

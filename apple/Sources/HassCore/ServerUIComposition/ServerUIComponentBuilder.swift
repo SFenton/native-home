@@ -198,12 +198,40 @@ extension ServerUIComponentExpansion {
             let body = rename(Self.renamingSources(entry.node, Self.privateNames(entry.sources, useNames)), entry: entry, arguments: arguments,
                               values: values.mapValues { Self.renamingSources($0, Self.privateNames(entry.sources, useNames)) },
                               reference: reference, relative: "", written: &written)
+            let mapped = remapFollow(body, reference: reference, local: entry.node)
             appendUseCopies(of: entry, names: useNames, pointer: pointer, arguments: arguments)
             regions.append(Region(pointer: pointer, entry: entry.index, bound: written))
             if !values.isEmpty {
                 issues.append(contentsOf: ServerUICompositionShape.issues(of: body, against: .component, at: pointer))
             }
-            return body
+            return mapped
+        }
+
+        private func remapFollow(_ body: JSONValue, reference: JSONValue, local: JSONValue) -> JSONValue {
+            var ids: [String: String] = [:]
+            let referenceID = reference["id"]?.string ?? ""
+            func collect(_ node: JSONValue, root: Bool) {
+                if let id = node["id"]?.string { ids[id] = root ? referenceID : "\(referenceID)~\(id)" }
+                _ = ServerUIComponentExpansion.mapChildren(node, at: "") { child, _ in collect(child, root: false); return child }
+            }
+            collect(local, root: true)
+            func rewrite(_ node: JSONValue) -> JSONValue {
+                guard case .object(var object) = node else { return node }
+                if case .object(var props) = object["props"] {
+                    func map(_ value: JSONValue) -> JSONValue {
+                        guard case .object(var follow) = value, case .array(let targets) = follow["targets"] else { return value }
+                        follow["targets"] = .array(targets.map { if let id = $0.string, let mapped = ids[id] { return .string(mapped) }; return $0 })
+                        return .object(follow)
+                    }
+                    if let follow = props["follow"] { props["follow"] = map(follow) }
+                    if case .object(var swipe) = props["swipe"], let follow = swipe["follow"] {
+                        swipe["follow"] = map(follow); props["swipe"] = .object(swipe)
+                    }
+                    object["props"] = .object(props)
+                }
+                return ServerUIComponentExpansion.mapChildren(.object(object), at: "") { child, _ in rewrite(child) }
+            }
+            return rewrite(body)
         }
 
         /// One argument for each parameter, none for anything else, and a value that fits the parameter's kind.

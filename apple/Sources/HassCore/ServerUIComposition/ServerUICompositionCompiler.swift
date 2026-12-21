@@ -29,6 +29,7 @@ struct ServerUICompositionCompiler {
     typealias D = ServerUICompositionDocument
     typealias Issue = ServerUICompositionError
     var issues: [Issue] = []
+    var warnings: [ServerUICompositionWarning] = []
     var requirements: Set<String> = ["sh.composition@1"]
     private var catalogs: [String: [String: String]] = [:]
     private var pageRefs: [(String, String)] = []
@@ -81,6 +82,8 @@ struct ServerUICompositionCompiler {
     /// The saved styles `door-tile` nodes lowered to; they join the document's library.
     private var loweredStyles: [ServerUIStateStyleLibrary.Entry] = []
     private var localActions: [(String, D.LocalValue, String)] = []
+    var continuousLocalRefs: [(String, String, (Double, Double, Double)?)] = []
+    var continuousLiterals: [(String, D.LocalValue, String)] = []
     /// Expressions' source references, checked once every source is known.
     var expressionRefs: [ServerUIExpressionParser.Reference] = []
     private var optimisticRefs: [(sourceId: String, pointer: String)] = []
@@ -91,7 +94,7 @@ struct ServerUICompositionCompiler {
     /// Swipe, words and group checks that wait for the sources (`sh.state-words@1`).
     var tileContract = ServerUITileContractRefs()
     /// The document's saved components, expanded before decoding (`sh.component-ref@1`).
-    private var components = ServerUIComponentExpansion(.null)
+    private(set) var components = ServerUIComponentExpansion(.null)
     /// The record shape the walk is inside while it decodes the template of a `repeat` (`sh.repeat@1`); `item` and `index` mean something only there.
     var repeatScope: ServerUIExpressionParser.Scope?
     /// The document's data sources as written (after the components expanded), by id: a `repeat` reads the shape of its flow's records from here, since
@@ -151,6 +154,7 @@ struct ServerUICompositionCompiler {
         }
         if components.ownsFlows { require("repeat") }
         var document = try document(root.field("document"))
+        checkContinuousFollow(in: try root.field("document").value)
         if let held = root.value["document"], ServerUIAppearanceScan.holdsPair(held) { require(ServerUIAppearanceScan.capability) }
         if let held = root.value["document"], ServerUIInkScan.holdsRGBA(held) { require("text-style") }
         if let held = root.value["document"], ServerUIInkScan.holdsDialSystemInk(held) { require("dial-system-ink") }
@@ -187,7 +191,7 @@ struct ServerUICompositionCompiler {
             envelopeVersion: root.s("envelopeVersion"), publisherId: root.s("publisherId"),
             revision: root.i("revision"), updatedAt: updatedAt, publishedAt: publishedAt,
             capabilities: capabilities, assetManifestSha256: digest, document: document,
-            documentSha256: documentDigest
+            documentSha256: documentDigest, warnings: components.remappedWarnings(warnings)
         )
     }
 
@@ -1467,20 +1471,22 @@ struct ServerUICompositionCompiler {
         if props.value["surface"] != nil, kind != .toggle { add(.invalidCombination, props.path("surface")) }
         // The fields each kind uses, and only those.
         let allowed: [D.BoundControl.Kind: Set<String>] = [
-            .toggle: ["isOn"], .stepper: ["value", "range", "format"], .slider: ["value"],
+            .toggle: ["isOn"], .stepper: ["value", "range", "format"], .slider: ["value", "range", "format", "commit"],
             .choice: ["options"], .button: []
         ]
         for key in ["isOn", "value", "range", "format", "options"] where props.value[key] != nil && allowed[kind]?.contains(key) != true {
             add(.invalidCombination, props.path(key))
         }
+        if props.value["commit"] != nil && kind != .slider { add(.invalidCombination, props.path("commit")) }
         let actionKeys: [D.BoundControl.Kind: Set<String>] = [
             .toggle: ["onAction", "offAction"], .stepper: ["action"], .slider: ["action"], .choice: [], .button: ["action"]
         ]
-        for key in ["onAction", "offAction", "action"] where c.value[key] != nil && actionKeys[kind]?.contains(key) != true {
+        for key in ["onAction", "offAction", "action", "onDragChange", "onRelease"] where c.value[key] != nil &&
+            !(actionKeys[kind]?.contains(key) == true || (kind == .slider && ["onDragChange", "onRelease"].contains(key))) {
             add(.invalidCombination, c.path(key))
         }
         for key in actionKeys[kind] ?? [] where c.value[key] == nil { add(.missingRequired, c.path(key)) }
-        for key in allowed[kind] ?? [] where key != "format" && props.value[key] == nil { add(.missingRequired, props.path(key)) }
+        for key in (kind == .stepper ? ["value", "range"] : kind == .slider ? ["value"] : allowed[kind] ?? []) where props.value[key] == nil { add(.missingRequired, props.path(key)) }
         // A slider is the canonical percent row, and a stepper's two ends and its step are whole numbers it can land on.
         controlContext = kind != .button
         defer { controlContext = false }
@@ -1490,16 +1496,29 @@ struct ServerUICompositionCompiler {
         }
         let onAction = try call("onAction", in: &self), offAction = try call("offAction", in: &self)
         let action = try call("action", in: &self)
+        let policy = try continuousPolicy(props)
+        if kind == .slider, props.value["range"] != nil || props.value["format"] != nil { require("continuous-commit") }
+        let rawRange = props.value["range"]
+        let sliderRange: (Double, Double, Double)? = kind == .slider ? (rawRange?["min"]?.finiteNumber ?? 0, rawRange?["max"]?.finiteNumber ?? 100, rawRange?["step"]?.finiteNumber ?? 5) : nil
+        let drag = try continuousSlot(c, key: "onDragChange", policy: policy, range: sliderRange)
+        let release = try continuousSlot(c, key: "onRelease", policy: policy, range: sliderRange)
+        if kind == .slider, policy != .release, let action, case .additional = action.confirmation {
+            add(.invalidCombination, c.path("action") + "/confirmation")
+        }
         let isOn = try props.value["isOn"] == nil ? nil : predicate(props.field("isOn"))
         let value = try props.value["value"] == nil ? nil : operand(props.field("value"))
         var range: D.BoundControl.Range?
         if props.value["range"] != nil {
             let r = try props.field("range")
             let parsed = try D.BoundControl.Range(minimum: r.i("min"), maximum: r.i("max"), step: r.i("step"))
-            if parsed.minimum >= parsed.maximum || (parsed.maximum - parsed.minimum) % parsed.step != 0 {
+            if parsed.minimum >= parsed.maximum || parsed.step < 1 || (parsed.maximum - parsed.minimum) % parsed.step != 0 {
                 add(.invalidValue, props.path("range"))
             }
             range = parsed
+        }
+        if kind == .slider {
+            let span = range ?? .init(minimum: 0, maximum: 100, step: 5)
+            checkContinuousPolicy(policy, at: props.path("commit"), range: (Double(span.minimum), Double(span.maximum), Double(span.step)), dial: false)
         }
         let format = try props.optionalString("format")
         if let format, !format.contains("{value}") { add(.invalidValue, props.path("format")) }
@@ -1523,6 +1542,10 @@ struct ServerUICompositionCompiler {
             onAction: onAction, offAction: offAction, action: action, unavailableText: props.s("unavailableText"))
         control.optionsFrom = optionsFrom
         control.row = rowParts
+        control.commit = policy
+        control.follow = try followPolicy(props)
+        control.onDragChange = drag
+        control.onRelease = release
         return control
     }
 
@@ -2754,10 +2777,20 @@ struct ServerUICompositionCompiler {
     // MARK: - Whole-document semantics
 
     private mutating func validateReferences(_ document: D) {
-        for (id, value, pointer) in localActions {
+        for (id, value, pointer) in localActions + continuousLiterals {
             if let field = localFields.first(where: { $0.id == id }) {
                 if !field.accepts(value) { add(.bindingType, pointer + "/value") }
             } else { add(.invalidReference, pointer + "/stateId") }
+        }
+        for (id, pointer, range) in continuousLocalRefs {
+            guard let field = localFields.first(where: { $0.id == id }) else { add(.invalidReference, pointer + "/stateId"); continue }
+            guard case .number(let min, let max, let step) = field.rule else { add(.bindingType, pointer + "/value"); continue }
+            if let (low, high, stride) = range {
+                let offset = (low - min) / step, ratio = stride / step
+                if low < min || high > max || abs(offset - offset.rounded()) > 1e-6 || abs(ratio - ratio.rounded()) > 1e-6 {
+                    add(.invalidCombination, pointer + "/value")
+                }
+            }
         }
         for (id, pointer) in pageRefs where catalogs["page"]?[id] == nil { add(.invalidReference, pointer) }
         for (id, pointer, kind, origin) in pushRefs where catalogs["page"]?[id] == nil {

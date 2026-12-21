@@ -13,7 +13,7 @@ Mockup: [weather-chevron-contrast.html](mockups/proposals/weather-chevron-contra
 - The control fades once, to 55% of its drawing, through `WeatherCarouselControlStyle` (`WeatherCarouselControlStyle.swift`, used by `WeatherPagedCarousel`), which never fades the label again. A press dims it to `HassTokens.ControlState.pressedOpacity`.
 - About 6.3:1 on the dark card and 4.8:1 on a bright wallpaper's card (enabled: 18:1). VoiceOver still reads "dimmed".
 - Same circle, position and motion as before; only the ends are brighter.
-- Scope: the weather card only (owner). Other controls that set their own disabled opacity (`BedSideSheet`, `VacuumAreaEditor`, `BedroomComponents`, `SettingsSection`, `PercentSliderRow` and the styles in MediaRemote, Vacuums and RoomDevices) were not changed; any of them on `.plain` may be faded twice the same way.
+- Scope: the weather card only (owner). Other controls that set their own disabled opacity (`BedSideSheet`, `VacuumAreaEditor`, `BedroomComponents`, `SettingsSection`, `UKValueSliderRow` and the styles in MediaRemote, Vacuums and RoomDevices) were not changed; any of them on `.plain` may be faded twice the same way.
 
 ## Rules this adds
 

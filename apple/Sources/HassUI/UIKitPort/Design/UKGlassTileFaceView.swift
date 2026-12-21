@@ -144,8 +144,13 @@ final class UKGlassTileFaceView: UIView {
     private let groundGradient = CAGradientLayer()
     private let ornamentClip = CALayer()
     private let bandLayer = CAGradientLayer()
-    private let swipeGrabberLayer = CALayer()
     private let finishLayer = CALayer()
+    private let grabberSharpClip = CALayer()
+    private let grabberSharpLeadingClip = CALayer()
+    private let grabberFrostedClip = CALayer()
+    private let grabberSharpLayer = CALayer()
+    private let grabberSharpLeadingLayer = CALayer()
+    private let grabberFrostedLayer = CALayer()
     private let glyphView = UIImageView()
     /// The compact arc that stands in for the glyph of a tile with no disc, scaled with the glyph.
     private let glyphArc = UKArcSpinnerView(.compact, label: "")
@@ -168,6 +173,8 @@ final class UKGlassTileFaceView: UIView {
     private var bandSubtitleTicker: UKTickerLabel?
     private var splitInk = false
     private var splitExitGeneration = 0
+    private var grabberGlideGeneration: UInt64 = 0
+    private var isAnimatingGrabberGlide = false
     private var isAnimatingSplitExit = false
     private var heldEffect: StateTileLook.Indicator?
 
@@ -175,6 +182,11 @@ final class UKGlassTileFaceView: UIView {
     private var observers: UKObserverTokens?
     private var hasConfigured = false
     private var lastFinishSize: CGSize = .zero
+    private var grabberRect: CGRect?
+    private var contentInkHorizontalRange: ClosedRange<CGFloat>?
+    private var inkNeedsRefresh = false
+    private var grabberSplit = false
+    private var lastLayoutKey: LayoutKey?
 
     // MARK: Init
 
@@ -193,14 +205,22 @@ final class UKGlassTileFaceView: UIView {
         bandLayer.startPoint = CGPoint(x: 0.5, y: 0)
         bandLayer.endPoint = CGPoint(x: 0.5, y: 1)
         ornamentClip.addSublayer(bandLayer)
-        ornamentClip.addSublayer(swipeGrabberLayer)
-        swipeGrabberLayer.isHidden = true
-        swipeGrabberLayer.cornerRadius = 2
-        swipeGrabberLayer.cornerCurve = .continuous
         bandLayer.isHidden = true
         finishLayer.contentsGravity = .resize
         finishLayer.contentsScale = UIScreen.main.scale
         for layer in [groundLayer, groundGradient, ornamentClip, finishLayer] { self.layer.addSublayer(layer) }
+        for (clip, sprite, name) in [
+            (grabberSharpClip, grabberSharpLayer, "swipe-grabber-sharp"),
+            (grabberSharpLeadingClip, grabberSharpLeadingLayer, "swipe-grabber-sharp-leading"),
+            (grabberFrostedClip, grabberFrostedLayer, "swipe-grabber-frosted"),
+        ] {
+            clip.name = name
+            clip.isHidden = true
+            sprite.contentsGravity = .resize
+            sprite.actions = ["contents": NSNull()]
+            clip.addSublayer(sprite)
+            self.layer.addSublayer(clip)
+        }
 
         glyphView.contentMode = .center
         titleLabel.numberOfLines = 0
@@ -238,11 +258,18 @@ final class UKGlassTileFaceView: UIView {
         let levelChanged = content.level != self.content.level
         let symbolChanged = content.symbol != self.content.symbol
         let old = self.content
+        let textChanged = old.title != content.title || old.subtitle != content.subtitle || old.symbol != content.symbol
+            || old.isActive != content.isActive || old.hidesGlyph != content.hidesGlyph || old.showsArc != content.showsArc
+            || old.showsChevron != content.showsChevron || old.textFit != content.textFit || old.family != content.family
+            || old.fillRGB != content.fillRGB || old.fillDarkRGB != content.fillDarkRGB || old.isUnavailable != content.isUnavailable
+            || old.isDisabled != content.isDisabled || old.isError != content.isError || old.isWarning != content.isWarning
+            || environment != self.environment
         self.content = content
         self.environment = environment
         if old.showsArc != content.showsArc { crossFadeGlyphArc(animated: animated && hasConfigured) }
         refresh(animated: animated && hasConfigured && colorChanged, levelOnly: levelChanged && !colorChanged && hasConfigured && animated,
-                symbolTransition: symbolChanged && hasConfigured && animated && old.symbol != content.symbol)
+                symbolTransition: symbolChanged && hasConfigured && animated && old.symbol != content.symbol,
+                updateContent: !hasConfigured || textChanged)
         hasConfigured = true
     }
 
@@ -369,9 +396,28 @@ final class UKGlassTileFaceView: UIView {
     var drawnBandColor: UIColor? { bandLayer.isHidden ? nil : bandLayer.colors?.first.map { UIColor(cgColor: $0 as! CGColor) } }
     var isSplitInkActive: Bool { splitInk }
     var bandInkHostFrame: CGRect? { bandClipView?.isHidden == false ? bandClipView?.frame : nil }
-    /// The swipe affordance's frame and ink alpha; hidden when unavailable or not authored.
-    var drawnSwipeGrabberFrame: CGRect? { swipeGrabberLayer.isHidden ? nil : swipeGrabberLayer.frame }
-    var drawnSwipeGrabberAlpha: CGFloat { swipeGrabberLayer.backgroundColor?.alpha ?? 0 }
+    /// The pill, not its baked padding, and the currently visible sprite alpha.
+    var drawnSwipeGrabberFrame: CGRect? { grabberRect }
+    var drawnSwipeGrabberSharpVisible: Bool { !grabberSharpClip.isHidden }
+    var drawnSwipeGrabberFrostedVisible: Bool { !grabberFrostedClip.isHidden }
+    var drawnSwipeGrabberFrostedAlpha: CGFloat { grabberFrostedLayer.opacity == 0 ? 0 : CGFloat(grabberFrostedLayer.opacity) }
+    var drawnSwipeGrabberSplitActive: Bool { grabberSplit }
+    var drawnSwipeTrackRect: CGRect { swipeTrackRect(in: bounds) }
+    var drawnContentInkRange: ClosedRange<CGFloat>? { contentInkHorizontalRange }
+    var drawnSwipeGrabberAlpha: CGFloat {
+        if drawnSwipeGrabberSharpVisible { return CGFloat(grabberSharpLayer.opacity) }
+        return drawnSwipeGrabberFrostedVisible ? drawnSwipeGrabberFrostedAlpha : 0
+    }
+    var swipeGrabberClips: [CALayer] { [grabberSharpClip, grabberFrostedClip] }
+    var swipeGrabberSprites: [CALayer] { [grabberSharpLayer, grabberFrostedLayer] }
+    var swipeBandClipMasksToBounds: Bool { ornamentClip.masksToBounds }
+    var swipeBandCornerRadius: CGFloat { bandLayer.cornerRadius }
+    var swipeBandCornerCurve: CALayerCornerCurve { bandLayer.cornerCurve }
+    var swipeBandMaskedCorners: CACornerMask { bandLayer.maskedCorners }
+    var swipeInkClipFrames: (remainder: CGRect, remainderContent: CGRect, band: CGRect?, bandContent: CGRect?) {
+        (remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+    }
+    var swipeInkHosts: [UIView] { [remainderClipView, bandClipView].compactMap { $0 } }
     private var layoutKind: TileLayout { environment.layout.resolved(accessibilitySize: traits.ukIsAccessibilitySize) }
 
     /// The caller's tint as a glyph on the face: unchanged on dark, darkened to 3:1 on a light cell.
@@ -384,7 +430,7 @@ final class UKGlassTileFaceView: UIView {
 
     // MARK: Refresh
 
-    private func refresh(animated: Bool, levelOnly: Bool = false, symbolTransition: Bool = false) {
+    private func refresh(animated: Bool, levelOnly: Bool = false, symbolTransition: Bool = false, updateContent: Bool = true) {
         let style = style
         let appearance = appearance
         let finish = finish
@@ -393,7 +439,7 @@ final class UKGlassTileFaceView: UIView {
         let rest = restInks, band = bandInks
         let glyphEnabled = isEnabled && !content.isUnavailable && !content.isDisabled
 
-        updateTextAndGlyph(symbolTransition: symbolTransition)
+        if updateContent { updateTextAndGlyph(symbolTransition: symbolTransition) }
 
         let paint = UKTilePaint.make(UKTilePaintInput(
             style: style, surface: environment.surface, appearance: appearance, finish: finish, tint: content.tint, tintGlyph: tintGlyph,
@@ -423,7 +469,8 @@ final class UKGlassTileFaceView: UIView {
         else if usesTintedGlyph { bandGlyphColor = tintGlyph }
         else { bandGlyphColor = UIColor(band.glyph) }
 
-        let bandCoversTile = paint.band?.fraction == 1
+        let bandBounded = content.showsSwipeGrabber && (content.trailingInset > 0 || content.showsChevron)
+        let bandCoversTile = !bandBounded && paint.band?.fraction == 1
         let bandSecondary = AuthoredTileInk.stateLineToken(style: style, softFillInk: content.softFillInk, plain: band.secondary)
         let faceInk = bandCoversTile ? band : rest
         let primary = UIColor(faceInk.primary)
@@ -432,7 +479,8 @@ final class UKGlassTileFaceView: UIView {
         let glyphAlpha: CGFloat = content.showsArc ? 0 : (content.isUnavailable || content.isDisabled ? 0.5 : 1)
 
         let wasSplit = splitInk
-        splitInk = (paint.band.map { $0.fraction > 0 && $0.fraction < 1 } ?? false) && (rest.primary != band.primary || rest.secondary != bandSecondary || rest.glyph != band.glyph)
+        let bandHasSplit = paint.band.map { $0.fraction > 0 && ($0.fraction < 1 || bandBounded) } ?? false
+        splitInk = bandHasSplit && (rest.primary != band.primary || rest.secondary != bandSecondary || rest.glyph != band.glyph)
         let animatingSplitExit = levelOnly && window != nil && !UKDesign.reduceMotion && wasSplit && !splitInk
         if splitInk, bandClipView == nil { ensureBandInk(); updateTextAndGlyph() }
         if !wasSplit && splitInk {
@@ -477,36 +525,38 @@ final class UKGlassTileFaceView: UIView {
             splitExitGeneration += 1
             let generation = splitExitGeneration
             isAnimatingSplitExit = true
-            let before = (bandLayer.frame, swipeGrabberLayer.frame, remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+            let before = (bandLayer.frame, remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+            let beforeGrabber = grabberRect
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             applyPaint(paint)
             CATransaction.commit()
             let afterBand = bandLayer.frame
-            let afterGrabber = swipeGrabberLayer.frame
+            let afterGrabber = grabberRect
             let size = bounds.size
             let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
-            let targetW: CGFloat = (paint.band?.fraction ?? 0) >= 1 ? size.width : 0
-            let targetBandClip = CGRect(x: rtl ? size.width - targetW : 0, y: 0, width: targetW, height: size.height)
-            let targetBandContent = CGRect(x: rtl ? -(size.width - targetW) : 0, y: 0, width: size.width, height: size.height)
-            let targetRemClip = CGRect(x: rtl ? 0 : targetW, y: 0, width: size.width - targetW, height: size.height)
-            let targetRemContent = CGRect(x: rtl ? 0 : -targetW, y: 0, width: size.width, height: size.height)
+            let track = swipeTrackRect(in: bounds)
+            let targetW: CGFloat = (paint.band?.fraction ?? 0) >= 1 ? track.width : 0
+            let edge: CGFloat = content.showsSwipeGrabber
+                ? (targetW > 0 ? (rtl ? track.maxX - targetW : track.minX + targetW) : (rtl ? size.width : 0))
+                : (rtl ? size.width - targetW : targetW)
+            let targetBandClip = CGRect(x: rtl ? edge : 0, y: 0, width: rtl ? size.width - edge : edge, height: size.height)
+            let targetBandContent = CGRect(x: rtl ? -edge : 0, y: 0, width: size.width, height: size.height)
+            let targetRemClip = CGRect(x: rtl ? 0 : edge, y: 0, width: rtl ? edge : size.width - edge, height: size.height)
+            let targetRemContent = CGRect(x: rtl ? 0 : -edge, y: 0, width: size.width, height: size.height)
+            let glide = prepareGrabberGlide(from: beforeGrabber, to: afterGrabber)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             bandLayer.frame = before.0
-            swipeGrabberLayer.frame = before.1
             CATransaction.commit()
             UIView.performWithoutAnimation {
                 bandClipView?.isHidden = false
-                remainderClipView.frame = before.2
-                remainderContentView.frame = before.3
-                if let beforeClip = before.4 { bandClipView?.frame = beforeClip }
-                if let beforeContent = before.5 { bandContentView?.frame = beforeContent }
+                remainderClipView.frame = before.1
+                remainderContentView.frame = before.2
+                if let beforeClip = before.3 { bandClipView?.frame = beforeClip }
+                if let beforeContent = before.4 { bandContentView?.frame = beforeContent }
             }
-            UKMotion.quick {
-                bandLayer.frame = afterBand
-                swipeGrabberLayer.frame = afterGrabber
-            }
+            animateBandAndGrabber(bandFrame: afterBand, glide: glide)
             UIView.animate(withDuration: UKMotion.quickDuration, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
                 self.remainderClipView.frame = targetRemClip
                 self.remainderContentView.frame = targetRemContent
@@ -521,35 +571,33 @@ final class UKGlassTileFaceView: UIView {
                 applyInks()
             }
         } else if levelOnly && window != nil {
-            let before = (bandLayer.frame, swipeGrabberLayer.frame, remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+            let before = (bandLayer.frame, remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+            let beforeGrabber = grabberRect
             work()
-            let after = (bandLayer.frame, swipeGrabberLayer.frame, remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+            let after = (bandLayer.frame, remainderClipView.frame, remainderContentView.frame, bandClipView?.frame, bandContentView?.frame)
+            let glide = prepareGrabberGlide(from: beforeGrabber, to: grabberRect)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             bandLayer.frame = before.0
-            swipeGrabberLayer.frame = before.1
             CATransaction.commit()
             UIView.performWithoutAnimation {
-                remainderClipView.frame = before.2
-                remainderContentView.frame = before.3
-                if let beforeClip = before.4 { bandClipView?.frame = beforeClip }
-                if let beforeContent = before.5 { bandContentView?.frame = beforeContent }
+                remainderClipView.frame = before.1
+                remainderContentView.frame = before.2
+                if let beforeClip = before.3 { bandClipView?.frame = beforeClip }
+                if let beforeContent = before.4 { bandContentView?.frame = beforeContent }
             }
-            UKMotion.quick {
-                bandLayer.frame = after.0
-                swipeGrabberLayer.frame = after.1
-            }
+            animateBandAndGrabber(bandFrame: after.0, glide: glide)
             if UKDesign.reduceMotion {
-                remainderClipView.frame = after.2
-                remainderContentView.frame = after.3
-                if let afterClip = after.4 { bandClipView?.frame = afterClip }
-                if let afterContent = after.5 { bandContentView?.frame = afterContent }
+                remainderClipView.frame = after.1
+                remainderContentView.frame = after.2
+                if let afterClip = after.3 { bandClipView?.frame = afterClip }
+                if let afterContent = after.4 { bandContentView?.frame = afterContent }
             } else {
                 UIView.animate(withDuration: UKMotion.quickDuration, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) {
-                    self.remainderClipView.frame = after.2
-                    self.remainderContentView.frame = after.3
-                    if let afterClip = after.4 { self.bandClipView?.frame = afterClip }
-                    if let afterContent = after.5 { self.bandContentView?.frame = afterContent }
+                    self.remainderClipView.frame = after.1
+                    self.remainderContentView.frame = after.2
+                    if let afterClip = after.3 { self.bandClipView?.frame = afterClip }
+                    if let afterContent = after.4 { self.bandContentView?.frame = afterContent }
                 }
             }
         } else {
@@ -579,6 +627,20 @@ final class UKGlassTileFaceView: UIView {
         for label in [title, subtitle] { label.numberOfLines = 0; label.lineBreakMode = .byWordWrapping; label.isAccessibilityElement = false }
         for view in [glyph, title, subtitle, chevron] as [UIView] { view.isAccessibilityElement = false; host.addSubview(view) }
         bandGlyph = glyph; bandTitle = title; bandSubtitle = subtitle; bandChevron = chevron
+        glyph.frame = glyphView.frame
+        title.frame = titleLabel.frame
+        subtitle.frame = subtitleLabel.frame
+        chevron.frame = chevronView.frame
+        title.textAlignment = titleLabel.textAlignment
+        subtitle.textAlignment = subtitleLabel.textAlignment
+        title.numberOfLines = titleLabel.numberOfLines
+        title.lineBreakMode = titleLabel.lineBreakMode
+        subtitle.numberOfLines = subtitleLabel.numberOfLines
+        subtitle.lineBreakMode = subtitleLabel.lineBreakMode
+        subtitle.adjustsFontSizeToFitWidth = subtitleLabel.adjustsFontSizeToFitWidth
+        subtitle.minimumScaleFactor = subtitleLabel.minimumScaleFactor
+        lastLayoutKey = nil
+        setNeedsLayout()
         if let heldEffect, !UKDesign.animationsPaused, !UKDesign.reduceMotion, !content.showsArc, window != nil {
             applySymbolEffect(heldEffect, once: false, to: glyph)
         }
@@ -732,27 +794,57 @@ final class UKGlassTileFaceView: UIView {
         updateFinishImage(force: true)
     }
 
-    /// Places the band and shade for the current level. The ornaments clip to the tile's rounded shape only when partial: a full
-    /// band takes the tile's corners itself, which costs no offscreen pass.
+    /// The inset track is logical LTR geometry until it is mirrored for the face.
+    func swipeTrackRect(in bounds: CGRect) -> CGRect {
+        guard content.showsSwipeGrabber else { return bounds }
+        let pad = HassTokens.Spacing.m
+        let trailing: CGFloat
+        if content.trailingInset > 0 || content.showsChevron {
+            let chevron = content.showsChevron ? GlassTileFace.chevronReserve : 0
+            let strip = max(0, content.trailingInset - HassTokens.Spacing.s)
+            trailing = pad + chevron + strip + HassTokens.Spacing.s
+        } else { trailing = 3 }
+        let bottom = content.bottomInset > 0 ? content.bottomInset : 3
+        let width = max(0, bounds.width - 3 - trailing)
+        let height = max(0, bounds.height - 3 - bottom)
+        let x = effectiveUserInterfaceLayoutDirection == .rightToLeft ? bounds.width - 3 - width : 3
+        return CGRect(x: bounds.minX + x, y: bounds.minY + 3, width: width, height: height)
+    }
+
+    private var swipeFraction: CGFloat { CGFloat(min(max(content.level ?? 0, 0), 1)) }
+
+    /// Places the band and split ink at the same edge; a swipe band owns its inset rounded corners without an offscreen clip.
     private func layoutBand() {
         let size = bounds.size
         ornamentClip.frame = CGRect(origin: .zero, size: size)
         let partial = paint?.band.map { $0.fraction < 1 } ?? false
-        ornamentClip.masksToBounds = partial
+        ornamentClip.masksToBounds = !content.showsSwipeGrabber && partial
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         let scale = window?.screen.scale ?? traits.displayScale
         let pixels = scale > 0 ? scale : 1
-        let width = ((size.width * (paint?.band?.fraction ?? 0)) * pixels).rounded() / pixels
-        if paint?.band != nil, !bandLayer.isHidden {
-            bandLayer.frame = CGRect(x: rtl ? size.width - width : 0, y: 0, width: width, height: size.height)
-            bandLayer.cornerRadius = partial ? 0 : HassTokens.Radius.tile
+        let track = swipeTrackRect(in: bounds)
+        let width = ((track.width * (paint?.band?.fraction ?? 0)) * pixels).rounded() / pixels
+        if content.showsSwipeGrabber { bandLayer.isHidden = width <= 0 || paint?.band == nil }
+        if paint?.band != nil {
+            if content.showsSwipeGrabber {
+                let frame = CGRect(x: rtl ? track.maxX - width : track.minX, y: track.minY, width: width, height: track.height)
+                bandLayer.frame = frame
+                bandLayer.cornerRadius = min(19, frame.width / 2, frame.height / 2)
+                bandLayer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+            } else {
+                bandLayer.frame = CGRect(x: rtl ? size.width - width : 0, y: 0, width: width, height: size.height)
+                bandLayer.cornerRadius = partial ? 0 : HassTokens.Radius.tile
+            }
             bandLayer.cornerCurve = .continuous
         }
+        let edge = content.showsSwipeGrabber
+            ? (width > 0 ? (rtl ? track.maxX - width : track.minX + width) : (rtl ? size.width : 0))
+            : (rtl ? size.width - width : width)
         if splitInk {
-            bandClipView?.frame = CGRect(x: rtl ? size.width - width : 0, y: 0, width: width, height: size.height)
-            bandContentView?.frame = CGRect(x: rtl ? -(size.width - width) : 0, y: 0, width: size.width, height: size.height)
-            remainderClipView.frame = CGRect(x: rtl ? 0 : width, y: 0, width: size.width - width, height: size.height)
-            remainderContentView.frame = CGRect(x: rtl ? 0 : -width, y: 0, width: size.width, height: size.height)
+            bandClipView?.frame = CGRect(x: rtl ? edge : 0, y: 0, width: rtl ? size.width - edge : edge, height: size.height)
+            bandContentView?.frame = CGRect(x: rtl ? -edge : 0, y: 0, width: size.width, height: size.height)
+            remainderClipView.frame = CGRect(x: rtl ? 0 : edge, y: 0, width: rtl ? edge : size.width - edge, height: size.height)
+            remainderContentView.frame = CGRect(x: rtl ? 0 : -edge, y: 0, width: size.width, height: size.height)
         } else if !isAnimatingSplitExit {
             remainderClipView.frame = bounds
             remainderContentView.frame = bounds
@@ -760,57 +852,247 @@ final class UKGlassTileFaceView: UIView {
         updateGlyphArcColor()
     }
 
+    private func measureContentInkHorizontalRange() -> ClosedRange<CGFloat>? {
+        let track = swipeTrackRect(in: bounds)
+        guard bounds.width > 0, track.height > 0 else { return nil }
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        var range: ClosedRange<CGFloat>?
+        func include(_ rect: CGRect) {
+            guard rect.width > 0, rect.height > 0, rect.minY < track.maxY, rect.maxY > track.minY else { return }
+            let start = max(0, min(bounds.width, rect.minX)), end = max(start, min(bounds.width, rect.maxX))
+            if end > start { range = range.map { min($0.lowerBound, start)...max($0.upperBound, end) } ?? (start...end) }
+        }
+        func text(_ width: CGFloat, frame: CGRect) {
+            guard width > 0 else { return }
+            let x = rtl ? frame.maxX - width : frame.minX
+            include(CGRect(x: x, y: frame.minY, width: width, height: frame.height))
+        }
+        func label(_ label: UILabel) {
+            guard !label.isHidden, label.text?.isEmpty == false else { return }
+            let width = min(label.bounds.width, ceil(label.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: label.bounds.height)).width))
+            text(width, frame: label.frame)
+        }
+        if !glyphView.isHidden {
+            if let size = glyphView.image?.size, size.width > 0, size.height > 0 {
+                include(CGRect(x: glyphView.frame.midX - size.width / 2, y: glyphView.frame.midY - size.height / 2, width: size.width, height: size.height))
+            } else { include(glyphView.frame.insetBy(dx: 2, dy: 2)) }
+        }
+        if content.showsArc, !glyphArc.isHidden { include(glyphArc.frame) }
+        if let ticker = titleTicker, !ticker.isHidden { text(ticker.renderedTextWidth, frame: ticker.frame) } else { label(titleLabel) }
+        if let ticker = subtitleTicker, !ticker.isHidden { text(ticker.renderedTextWidth, frame: ticker.frame) } else { label(subtitleLabel) }
+        if !pendingBar.isHidden { include(pendingBar.frame) }
+        guard let found = range else { return nil }
+        var lower = max(0, found.lowerBound - 5)
+        var upper = min(bounds.width, found.upperBound + 6)
+        if !rtl, lower - track.minX < 14 { lower = track.minX }
+        if rtl, track.maxX - upper < 14 { upper = track.maxX }
+        return lower...upper
+    }
+
     private func updateGlyphArcColor(for activePaint: UKTilePaint? = nil) {
         let currentPaint = activePaint ?? paint
         let fraction = currentPaint?.band?.fraction ?? 0
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let x = glyphArc.frame.width > 0 ? glyphArc.frame.midX : glyphView.frame.midX
+        let track = swipeTrackRect(in: bounds)
         let inBand: Bool
         if fraction >= 1 {
-            inBand = true
+            inBand = !content.showsSwipeGrabber || (glyphArc.frame.width == 0 && glyphView.frame.width == 0) || (x >= track.minX && x <= track.maxX)
         } else if fraction > 0, bounds.width > 0 {
-            let x = glyphArc.frame.width > 0 ? glyphArc.frame.midX : glyphView.frame.midX
-            let logicalX = rtl ? bounds.width - x : x
-            inBand = logicalX < bounds.width * fraction
+            let logicalX = rtl ? track.maxX - x : x - track.minX
+            inBand = logicalX >= 0 && logicalX < track.width * fraction
         } else {
             inBand = false
         }
         glyphArc.color = UIColor((inBand ? bandInks : restInks).primary)
     }
 
-    private func layoutSwipeGrabber() {
-        let shown = content.showsSwipeGrabber && !content.isUnavailable && !content.isDisabled && style != .error
-        swipeGrabberLayer.isHidden = !shown
-        guard shown else { return }
-        let pad = HassTokens.Spacing.m
-        let chevronReserve = content.showsChevron ? GlassTileFace.chevronReserve : 0
-        let edgeInset: CGFloat = 6, bandInset: CGFloat = 4, grabberWidth: CGFloat = 4
-        let usableHeight = max(0, bounds.height - content.bottomInset)
-        let grabberHeight = min(24, max(14, usableHeight - 2 * pad))
-        let minX = edgeInset
-        let maxX: CGFloat
-        if content.trailingInset > 0 || content.showsChevron {
-            let trailingControlStart = bounds.width - pad - chevronReserve - max(0, content.trailingInset - HassTokens.Spacing.s)
-            maxX = trailingControlStart - edgeInset - grabberWidth
-        } else {
-            maxX = bounds.width - edgeInset - grabberWidth
-        }
-        guard maxX >= minX, usableHeight >= 14 else { swipeGrabberLayer.isHidden = true; return }
-        let level = min(1, max(0, effectiveLevel ?? 0))
-        let rawX = bounds.width * level - grabberWidth - bandInset
-        let logicalX = min(maxX, max(minX, rawX))
+    private func groundIsLight(_ color: UIColor) -> Bool {
+        let c = color.resolvedColor(with: traits).ukRGBA
+        let base = paint?.ground.top.resolvedColor(with: traits).ukRGBA
+        let ground = base.map { HassRGB(red: Double($0.r), green: Double($0.g), blue: Double($0.b), alpha: Double($0.a)) }
+            ?? HassRGB(rgb: HassTokens.Palette.moduleThin)
+        let raw = HassRGB(red: Double(c.r), green: Double(c.g), blue: Double(c.b), alpha: Double(c.a))
+        let composite = TileSurfaceModel.over(raw, ground)
+        let value = composite.components(isDark: traits.userInterfaceStyle == .dark, increasedContrast: traits.accessibilityContrast == .high)
+        func byte(_ channel: Double) -> UInt32 { UInt32((channel * 255).rounded()) }
+        let rgb = (byte(value.red) << 16) | (byte(value.green) << 8) | byte(value.blue)
+        return TileFaceInk.onGround(rgb: rgb, surface: .sheet, finish: .solid).prefersDarkInk
+    }
+
+    private func pillIsOverLightGround(_ pill: CGRect) -> Bool {
+        let track = swipeTrackRect(in: bounds)
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let fill = (track.width * (paint?.band?.fraction ?? 0))
+        let distance = rtl ? track.maxX - pill.midX : pill.midX - track.minX
+        if let band = paint?.band, distance >= 0, distance < fill {
+            if style == .lit { return true }
+            if case let .filled(family) = style { return family.spec.darkInk }
+            if case let .colored(rgb) = style { return TileFaceInk.onGround(rgb: rgb, surface: environment.surface, finish: finish).prefersDarkInk }
+            return groundIsLight(band.fill.top)
+        }
+        if let rgb = groundRGB { return TileFaceInk.onGround(rgb: rgb, surface: environment.surface, finish: finish).prefersDarkInk }
+        return appearance == .light
+    }
+
+    private struct GrabberGlide {
+        var generation: UInt64
+        var sharpTarget: CGRect
+        var sharpLeadingTarget: CGRect?
+        var frostedTarget: CGRect
+        var restoreScissorOnComplete: Bool
+    }
+
+    /// Configures scissor clips across the full glide span when an external level change crosses one or both ink-zone edges so the pill
+    /// transitions cleanly between frosted and sharp mid-flight, then restores the resting 1-layer optimization on completion.
+    private func prepareGrabberGlide(from: CGRect?, to: CGRect?) -> GrabberGlide? {
+        guard !UKDesign.reduceMotion, !content.isSwiping, let from, let to, from != to else { return nil }
+        grabberGlideGeneration &+= 1
+        let generation = grabberGlideGeneration
+        let dx = from.minX - to.minX, dy = from.minY - to.minY
+        let span = from.union(to)
+        var sharpTarget = grabberSharpLayer.frame
+        var sharpLeadingTarget: CGRect?
+        var frostedTarget = grabberFrostedLayer.frame
+        var restoreScissor = false
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        grabberSharpLeadingClip.isHidden = true
+        if let zone = contentInkHorizontalRange,
+           span.minX < zone.upperBound, span.maxX > zone.lowerBound,
+           !(span.minX >= zone.lowerBound && span.maxX <= zone.upperBound) {
+            restoreScissor = true
+            let reduced = UIAccessibility.isReduceTransparencyEnabled || UIAccessibility.isDarkerSystemColorsEnabled
+            let sharpPad = UKSwipeGrabberImage.sharpPad
+            let frostPad = reduced ? sharpPad : UKSwipeGrabberImage.frostedPad
+            let sharpFrame = to.insetBy(dx: -sharpPad, dy: -sharpPad)
+            let frostedFrame = to.insetBy(dx: -frostPad, dy: -frostPad)
+            grabberSharpClip.isHidden = false
+            grabberFrostedClip.isHidden = false
+            grabberSharpClip.masksToBounds = true
+            grabberFrostedClip.masksToBounds = true
+            grabberFrostedClip.frame = CGRect(x: zone.lowerBound, y: 0, width: zone.upperBound - zone.lowerBound, height: bounds.height)
+            frostedTarget = frostedFrame.offsetBy(dx: -zone.lowerBound, dy: 0)
+            let crossesLeading = span.minX < zone.lowerBound
+            let crossesTrailing = span.maxX > zone.upperBound
+            if crossesLeading && crossesTrailing {
+                grabberSharpLeadingClip.isHidden = false
+                grabberSharpLeadingClip.masksToBounds = true
+                grabberSharpLeadingClip.frame = CGRect(x: 0, y: 0, width: zone.lowerBound, height: bounds.height)
+                sharpLeadingTarget = sharpFrame
+                grabberSharpLeadingLayer.frame = sharpFrame.offsetBy(dx: dx, dy: dy)
+                grabberSharpClip.frame = CGRect(x: zone.upperBound, y: 0, width: max(0, bounds.width - zone.upperBound), height: bounds.height)
+                sharpTarget = sharpFrame.offsetBy(dx: -zone.upperBound, dy: 0)
+            } else if crossesTrailing {
+                grabberSharpClip.frame = CGRect(x: zone.upperBound, y: 0, width: max(0, bounds.width - zone.upperBound), height: bounds.height)
+                sharpTarget = sharpFrame.offsetBy(dx: -zone.upperBound, dy: 0)
+            } else {
+                grabberSharpClip.frame = CGRect(x: 0, y: 0, width: zone.lowerBound, height: bounds.height)
+                sharpTarget = sharpFrame
+            }
+        }
+        grabberSharpLayer.frame = sharpTarget.offsetBy(dx: dx, dy: dy)
+        grabberFrostedLayer.frame = frostedTarget.offsetBy(dx: dx, dy: dy)
+        CATransaction.commit()
+        return GrabberGlide(generation: generation, sharpTarget: sharpTarget, sharpLeadingTarget: sharpLeadingTarget, frostedTarget: frostedTarget, restoreScissorOnComplete: restoreScissor)
+    }
+
+    private func animateBandAndGrabber(bandFrame: CGRect, glide: GrabberGlide?) {
+        guard let glide else {
+            UKMotion.quick { bandLayer.frame = bandFrame }
+            return
+        }
+        isAnimatingGrabberGlide = true
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in
+            guard let self, self.grabberGlideGeneration == glide.generation else { return }
+            self.isAnimatingGrabberGlide = false
+            if glide.restoreScissorOnComplete && !self.content.isSwiping { self.layoutSwipeGrabber() }
+        }
+        UKMotion.quick {
+            bandLayer.frame = bandFrame
+            grabberSharpLayer.frame = glide.sharpTarget
+            if let leadingTarget = glide.sharpLeadingTarget { grabberSharpLeadingLayer.frame = leadingTarget }
+            grabberFrostedLayer.frame = glide.frostedTarget
+        }
+        CATransaction.commit()
+    }
+
+    private func layoutSwipeGrabber() {
+        grabberGlideGeneration &+= 1
+        isAnimatingGrabberGlide = false
+        let shown = content.showsSwipeGrabber && !content.isUnavailable && !content.isDisabled && style != .error
+        let track = swipeTrackRect(in: bounds)
+        let size = UKSwipeGrabberImage.size(trackHeight: track.height, swiping: content.isSwiping)
+        guard shown, track.width >= size.width + 12, track.height >= 16 else {
+            grabberRect = nil
+            grabberSplit = false
+            grabberSharpClip.isHidden = true
+            grabberSharpLeadingClip.isHidden = true
+            grabberFrostedClip.isHidden = true
+            return
+        }
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let fill = track.width * swipeFraction
+        let rawX = rtl ? track.maxX - fill + 5 : track.minX + fill - size.width - 5
+        let x = min(track.maxX - size.width - 6, max(track.minX + 6, rawX))
+        let y = track.midY - size.height / 2
         let scale = window?.screen.scale ?? traits.displayScale
-        let alignedScale = scale > 0 ? scale : 1
-        let grabberX = (rtl ? bounds.width - logicalX - grabberWidth : logicalX) * alignedScale
-        let grabberY = (usableHeight - grabberHeight) / 2 * alignedScale
-        swipeGrabberLayer.frame = CGRect(x: grabberX.rounded() / alignedScale, y: grabberY.rounded() / alignedScale,
-                                          width: grabberWidth, height: grabberHeight)
-        let inBand = paint?.band.map { $0.fraction > 0 && (rtl ? bounds.width - (swipeGrabberLayer.frame.midX) : swipeGrabberLayer.frame.midX) < bounds.width * $0.fraction } ?? false
-        let ink = inBand ? bandInks.primary : restInks.primary
-        let alpha: CGFloat
-        if traits.accessibilityContrast == .high { alpha = content.isSwiping ? 1 : 0.95 }
-        else { alpha = content.isSwiping ? 0.85 : 0.62 }
-        swipeGrabberLayer.backgroundColor = UIColor(ink).resolvedColor(with: traits).withAlphaComponent(alpha).cgColor
+        let pixels = scale > 0 ? scale : 1
+        let pill = CGRect(x: x, y: y, width: size.width, height: size.height)
+        grabberRect = pill
+        let overLight = pillIsOverLightGround(pill)
+        let highContrast = traits.accessibilityContrast == .high
+        let reduced = UIAccessibility.isReduceTransparencyEnabled || highContrast
+        let frostAlpha: CGFloat = reduced ? (overLight ? 0.30 : 0.16) + (content.isSwiping ? 0.06 : 0)
+            : overLight ? (content.isSwiping ? 0.72 : 0.62) : (content.isSwiping ? 0.30 : 0.24)
+        let sprites = UKSwipeGrabberImage.image(size: size, scale: pixels, overLightGround: overLight, highContrast: highContrast)
+        let sharpFrame = pill.insetBy(dx: -UKSwipeGrabberImage.sharpPad, dy: -UKSwipeGrabberImage.sharpPad)
+        let frostPad = reduced ? UKSwipeGrabberImage.sharpPad : UKSwipeGrabberImage.frostedPad
+        let frostedFrame = pill.insetBy(dx: -frostPad, dy: -frostPad)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for layer in [grabberSharpLayer, grabberSharpLeadingLayer, grabberFrostedLayer] { layer.contentsScale = pixels }
+        grabberSharpLayer.contents = sprites.sharp
+        grabberSharpLeadingLayer.contents = sprites.sharp
+        grabberFrostedLayer.contents = reduced ? sprites.sharp : sprites.frosted
+        grabberSharpLayer.opacity = 1
+        grabberSharpLeadingLayer.opacity = 1
+        grabberFrostedLayer.opacity = Float(frostAlpha)
+        grabberSharpLeadingClip.isHidden = true
+        grabberSharpLeadingClip.masksToBounds = false
+        grabberSharpClip.masksToBounds = false
+        grabberFrostedClip.masksToBounds = false
+        grabberSharpClip.cornerRadius = 0
+        grabberFrostedClip.cornerRadius = 0
+        grabberSharpClip.frame = bounds
+        grabberFrostedClip.frame = bounds
+        grabberSharpLayer.frame = sharpFrame
+        grabberFrostedLayer.frame = frostedFrame
+        grabberSplit = false
+        if let zone = contentInkHorizontalRange, pill.minX < zone.upperBound, pill.maxX > zone.lowerBound {
+            grabberFrostedClip.isHidden = false
+            if pill.minX >= zone.lowerBound, pill.maxX <= zone.upperBound {
+                grabberSharpClip.isHidden = true
+            } else {
+                grabberSplit = true
+                grabberSharpClip.isHidden = false
+                grabberSharpClip.masksToBounds = true
+                grabberFrostedClip.masksToBounds = true
+                grabberFrostedClip.frame = CGRect(x: zone.lowerBound, y: 0, width: zone.upperBound - zone.lowerBound, height: bounds.height)
+                grabberFrostedLayer.frame = frostedFrame.offsetBy(dx: -zone.lowerBound, dy: 0)
+                if pill.maxX > zone.upperBound {
+                    grabberSharpClip.frame = CGRect(x: zone.upperBound, y: 0, width: max(0, bounds.width - zone.upperBound), height: bounds.height)
+                    grabberSharpLayer.frame = sharpFrame.offsetBy(dx: -zone.upperBound, dy: 0)
+                } else {
+                    grabberSharpClip.frame = CGRect(x: 0, y: 0, width: zone.lowerBound, height: bounds.height)
+                }
+            }
+        } else {
+            grabberSharpClip.isHidden = false
+            grabberFrostedClip.isHidden = true
+        }
+        CATransaction.commit()
     }
 
     private func updateFinishImage(force: Bool = false) {
@@ -839,6 +1121,50 @@ final class UKGlassTileFaceView: UIView {
         var chevron: CGRect
     }
 
+    private struct LayoutKey: Equatable {
+        var bounds: CGRect
+        var rtl: Bool
+        var title: String
+        var subtitle: String?
+        var symbol: String
+        var hidesGlyph: Bool
+        var showsArc: Bool
+        var showsChevron: Bool
+        var showsSwipeGrabber: Bool
+        var hasBandInk: Bool
+        var hasBandTickers: Bool
+        var trailing: CGFloat
+        var bottom: CGFloat
+        var fit: TileTextFit
+        var layout: TileLayout
+        var titleLines: Int
+        var singleLine: Bool
+        var pending: Bool
+        var active: Bool
+        var style: TileFaceStyle
+        var traits: UITraitCollection
+    }
+
+    private var layoutKey: LayoutKey {
+        LayoutKey(bounds: bounds, rtl: effectiveUserInterfaceLayoutDirection == .rightToLeft, title: content.title, subtitle: content.subtitle,
+                  symbol: content.symbol, hidesGlyph: content.hidesGlyph, showsArc: content.showsArc, showsChevron: content.showsChevron,
+                  showsSwipeGrabber: content.showsSwipeGrabber, hasBandInk: bandClipView != nil,
+                  hasBandTickers: bandTitleTicker != nil || bandSubtitleTicker != nil,
+                  trailing: content.trailingInset, bottom: content.bottomInset, fit: content.textFit, layout: layoutKind,
+                  titleLines: environment.titleLines, singleLine: environment.singleLineSubtitle, pending: environment.valuesPending,
+                  active: content.isActive, style: style, traits: traits)
+    }
+
+    private func sameLayout(_ lhs: LayoutKey, _ rhs: LayoutKey) -> Bool {
+        if content.isSwiping {
+            var lhs = lhs, rhs = rhs
+            lhs.subtitle = (lhs.subtitle?.isEmpty == false) ? "" : nil
+            rhs.subtitle = (rhs.subtitle?.isEmpty == false) ? "" : nil
+            return lhs == rhs
+        }
+        return lhs == rhs
+    }
+
     private func measure(_ label: UILabel, width: CGFloat) -> CGFloat {
         guard label.text?.isEmpty == false else { return 0 }
         if label.numberOfLines == 1 { return ceil(label.font.lineHeight) }
@@ -857,9 +1183,7 @@ final class UKGlassTileFaceView: UIView {
         let layout = layoutKind
         let content = content
         let chevronReserve = content.showsChevron ? GlassTileFace.chevronReserve : 0
-        let hasTrailingDisc = content.trailingInset > 0
-        let grabberReserve: CGFloat = !content.showsSwipeGrabber || (!hasTrailingDisc && !content.showsChevron) ? 0 : (hasTrailingDisc ? 6 : 14)
-        let contentWidth = max(0, width - 2 * pad - chevronReserve - content.trailingInset - grabberReserve)
+        let contentWidth = max(0, width - 2 * pad - chevronReserve - content.trailingInset)
         let hidesGlyph = content.hidesGlyph
         let glyphSize = glyphView.image?.size ?? .zero
         let glyphHeight = hidesGlyph ? 0 : glyphSize.height
@@ -933,6 +1257,23 @@ final class UKGlassTileFaceView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        let key = layoutKey
+        let preserveGlide = isAnimatingGrabberGlide && !content.isSwiping && lastLayoutKey?.bounds.size == bounds.size
+        if let lastLayoutKey, sameLayout(lastLayoutKey, key) {
+            if inkNeedsRefresh && !content.isSwiping {
+                contentInkHorizontalRange = measureContentInkHorizontalRange()
+                inkNeedsRefresh = false
+            }
+            if !preserveGlide {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                layoutBand()
+                layoutSwipeGrabber()
+                CATransaction.commit()
+            }
+            return
+        }
+        lastLayoutKey = key
         let frames = frames(width: bounds.width, height: bounds.height)
         let mirror = effectiveUserInterfaceLayoutDirection == .rightToLeft
         func place(_ view: UIView, _ rect: CGRect) {
@@ -974,11 +1315,19 @@ final class UKGlassTileFaceView: UIView {
         subtitleTicker?.textAlignment = subtitleLabel.textAlignment
         bandTitleTicker?.textAlignment = titleLabel.textAlignment
         bandSubtitleTicker?.textAlignment = subtitleLabel.textAlignment
+        if !content.isSwiping || contentInkHorizontalRange == nil {
+            contentInkHorizontalRange = measureContentInkHorizontalRange()
+            inkNeedsRefresh = false
+        } else {
+            inkNeedsRefresh = true
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for layer in [groundLayer, groundGradient, finishLayer] { layer.frame = bounds }
-        layoutBand()
-        layoutSwipeGrabber()
+        if !preserveGlide {
+            layoutBand()
+            layoutSwipeGrabber()
+        }
         updateFinishImage()
         CATransaction.commit()
     }

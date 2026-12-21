@@ -283,6 +283,7 @@ targets:
     platform: iOS
     sources:
       - path: Apps/iOSTests
+      - path: Tests/HassTestSupport/DelayedMockServiceCaller.swift
     dependencies:
       - target: FentonHome
       # HassUI only. It is the one dynamic framework the host app and this bundle share, and it carries HassCore, HassDesign and

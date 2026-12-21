@@ -38,12 +38,16 @@ final class UKServerUITileSwipeBinding {
     @ObservationIgnored private weak var view: UKGlassTileView?
     @ObservationIgnored private weak var page: UKServerUIPage?
     @ObservationIgnored private weak var renderer: UKServerUIRenderer?
-    @ObservationIgnored private var pending: (value: Double, liveAtCommit: Double?, deadline: ContinuousClock.Instant)?
-    @ObservationIgnored private var expiry: Task<Void, Never>?
+    @ObservationIgnored private var commitEngine: UKServerUIContinuousCommit!
     @ObservationIgnored private var enabled = false
+    @ObservationIgnored private var isUnknown = false
     @ObservationIgnored private var enabledWhenMemory: Bool?
-    /// Read by the tile's observation, so an expired optimistic value draws the live one again.
-    private var generation = 0
+    @ObservationIgnored private weak var links: UKServerUIContinuousLinks?
+    @ObservationIgnored private let registrationToken = UUID()
+    @ObservationIgnored private var followPreview: Double?
+    @ObservationIgnored private var pendingConfigure: (() -> Void)?
+    @ObservationIgnored private var driving = false
+    @ObservationIgnored private var direct = false
 
     init?(tile: ServerUICompositionDocument.StateTile, view: UKGlassTileView, page: UKServerUIPage, renderer: UKServerUIRenderer) {
         guard let swipe = tile.swipe, let config = UKTileSwipeConfig(swipe) else { return nil }
@@ -52,42 +56,163 @@ final class UKServerUITileSwipeBinding {
         self.view = view
         self.page = page
         self.renderer = renderer
+        self.links = page.continuousLinks
         controller = UKTileSwipeController(host: view, config: config)
+        let following = swipe.follow?.mode != nil && swipe.follow?.mode != .none
+        commitEngine = UKServerUIContinuousCommit(policy: swipe.commit, min: swipe.range.min, max: swipe.range.max, step: swipe.range.step,
+                                                   detent: swipe.detent, hasZero: !following && swipe.zeroAction != nil,
+                                                   hasAction: !following && swipe.action != nil,
+                                                   hasDragCall: !following && swipe.onDragChange?.hasCall == true,
+                                                   primary: { [weak self] value, use, done in
+            if following { done(true) } else { self?.commit(value, use: use, completion: done) ?? done(true) }
+        }, drag: following ? nil : { [weak self, weak page, weak view] value, call, done in
+            guard let self, let page, let view else { done(true); return }
+            if call { self.renderer?.continuousCall(swipe.onDragChange, value: value, page: page, source: view, site: tile.node.id + "#drag", completion: done) }
+            else { self.renderer?.continuousLocal(swipe.onDragChange, value: value, source: view); done(true) }
+        }, release: following ? nil : { [weak self, weak page, weak view] value in
+            guard let self, let page, let view else { return }
+            self.renderer?.continuousRelease(swipe.onRelease, value: value, page: page, source: view, site: tile.node.id + "#release")
+        })
         controller.isEnabled = { [weak self] in self?.enabled == true }
+        controller.canBegin = { [weak self] in self?.links?.canBegin(tile.node.id) != false }
         controller.shownValue = { [weak self] in self?.shown() ?? config.swipe.min }
-        controller.onFrame = { [weak view] value in
-            guard let view else { return }
-            let liveFill = config.showsBand && tile.look.filledWhen != nil
-            view.showSwipeFrame(level: value.map { config.swipe.fraction(of: $0) },
-                                subtitle: liveFill ? value.map { swipe.format($0) } : nil,
-                                isActive: liveFill ? value.map { $0 > swipe.range.min } : nil,
-                                usesBand: config.showsBand, fillsWhenActive: liveFill)
+        controller.onBegin = { [weak self] value in self?.begin(value) }
+        controller.onChange = { [weak self] value in self?.move(value) }
+        controller.onCancel = { [weak self] in self?.cancel() }
+        controller.onStep = { [weak self] value in self?.step(value) }
+        controller.onFrame = { [weak self] value in self?.frame(value) }
+        controller.onEnd = { [weak self] value in self?.end(value) }
+        controller.holdsCommittedFrame = { [weak self] in
+            guard let self else { return false }
+            return self.commitEngine.isHolding || self.page?.continuousLinks.hasActiveHold(for: tile.node.id) == true
         }
-        controller.onCommit = { [weak self] value in self?.commit(value) }
-        controller.holdsCommittedFrame = { [weak self] in self?.pending != nil }
         controller.onFrameHold = { [weak view] in view?.holdSwipeFrameUntilConfigure() }
         view.swipe = controller
+        if case .stateStyle = tile.binding {
+            page.continuousLinks.register(id: tile.node.id, token: registrationToken, participant: .init(
+                range: .init(min: swipe.range.min, max: swipe.range.max, step: swipe.range.step), follow: swipe.follow,
+                displayed: { [weak self] in self?.shown() },
+                isHolding: { [weak self] in self?.commitEngine.isHolding == true },
+                participates: { [weak self] in self?.participates() == true },
+                isDragging: { [weak self] in self?.controller.isDragging == true || self?.commitEngine.isDragging == true },
+                feed: { [weak self] input, _ in self?.feed(input) },
+                setFollowPreview: { [weak self] value in self?.setFollowPreview(value) }))
+        }
     }
 
-    deinit { MainActor.assumeIsolated { expiry?.cancel() } }
+    deinit {
+        let links = links, token = registrationToken, id = tile.node.id
+        MainActor.assumeIsolated { links?.unregister(id: id, token: token) }
+    }
 
     // MARK: Reading
 
     private func live() -> Double? {
         guard let operand = swipe.value, let renderer, case .value(.number(let number)) = operand.evaluate(renderer.reader()), number.isFinite else { return nil }
-        return controller.config.swipe.snapped(number)
+        return number
     }
 
-    private func shown() -> Double? { pending?.value ?? live() }
+    private func effective(_ own: Double?) -> Double? {
+        guard swipe.follow?.display != nil, swipe.follow?.display != .own else { return own }
+        return links?.aggregate(for: tile.node.id, own: own) ?? own
+    }
+
+    private func shown() -> Double? { followPreview ?? commitEngine.displayed(effective(live())) }
+
+    private func participates() -> Bool {
+        guard let view, let renderer, !isUnknown, UKServerUIContinuousLinks.visible(view), renderer.isEnabled(node: tile.node) else { return false }
+        if let rule = swipe.enabledWhen, !rule.isEnabled(previous: enabledWhenMemory, in: renderer.reader()) { return false }
+        return live() != nil
+    }
+
+    private func frame(_ value: Double?) {
+        guard let view else { return }
+        let config = controller.config
+        let liveFill = config.showsBand && tile.look.filledWhen != nil
+        view.showSwipeFrame(level: value.map { config.swipe.fraction(of: $0) },
+                            subtitle: config.showsBand && !view.model.isError ? value.map { swipe.format($0) } : nil,
+                            isActive: liveFill ? value.map { $0 > swipe.range.min } : nil,
+                            usesBand: config.showsBand, fillsWhenActive: liveFill)
+    }
+
+    func holdIfActive(_ work: @escaping () -> Void) -> Bool {
+        if controller.hold(work) { return true }
+        guard followPreview != nil else { return false }
+        pendingConfigure = work
+        return true
+    }
+
+    private func setFollowPreview(_ value: Double?) {
+        followPreview = value
+        if let value { frame(value); return }
+        if commitEngine.isHolding {
+            pendingConfigure = nil
+            view?.holdSwipeFrameUntilConfigure()
+        } else {
+            view?.showSwipeFrame(level: nil, subtitle: nil, isActive: nil, usesBand: controller.config.showsBand,
+                                 fillsWhenActive: controller.config.showsBand && tile.look.filledWhen != nil)
+            let work = pendingConfigure; pendingConfigure = nil; work?()
+        }
+    }
+
+    private func feed(_ input: ContinuousFollowSession.Input) {
+        switch input {
+        case .begin(let value): commitEngine.begin(value)
+        case .move(let value): commitEngine.move(value)
+        case .release(let value): commitEngine.end(value)
+        case .step(let from, let value): commitEngine.step(value, from: from)
+        case .cancel: commitEngine.cancel()
+        }
+        links?.noteChildChanged(id: tile.node.id)
+    }
+
+    private var now: Double { ProcessInfo.processInfo.systemUptime * 1_000 }
+
+    private func begin(_ value: Double) {
+        guard links?.canBegin(tile.node.id) != false else { return }
+        direct = true
+        driving = links?.begin(parentId: tile.node.id, startValue: value, now: now) == true
+        if !driving { commitEngine.begin(value) }
+        else { commitEngine.align(value) }
+    }
+    private func move(_ value: Double) {
+        guard direct else { return }
+        if driving { links?.move(parentId: tile.node.id, value: value, now: now) }
+        else { commitEngine.move(value) }
+    }
+    private func end(_ value: Double) {
+        guard direct else { return }
+        direct = false
+        if driving { links?.release(parentId: tile.node.id, value: value, now: now) }
+        else { commitEngine.end(value); links?.release(parentId: tile.node.id, value: value, now: now) }
+        driving = false
+        links?.noteChildChanged(id: tile.node.id)
+    }
+    private func cancel() {
+        guard direct else { return }
+        direct = false
+        if driving { links?.cancel(parentId: tile.node.id, now: now) }
+        else { commitEngine.cancel(); links?.cancel(parentId: tile.node.id, now: now) }
+        driving = false
+        links?.noteChildChanged(id: tile.node.id)
+    }
+    private func step(_ value: Double) {
+        guard links?.canBegin(tile.node.id) != false else { return }
+        if let follow = swipe.follow, follow.mode != .none {
+            _ = links?.step(parentId: tile.node.id, value: value, now: now)
+            return
+        }
+        commitEngine.step(value)
+        links?.noteChildChanged(id: tile.node.id)
+    }
 
     // MARK: Applying
 
     /// Puts the swipe's value, spoken value and adjust handler on `model` and the tile, before the tile is configured.
     func apply(to model: inout UKGlassTileModel, allowed: Bool, unknown: Bool, failed: Bool) {
-        _ = generation
-        let current = live()
-        if let held = pending, failed || current != held.liveAtCommit || ContinuousClock.now >= held.deadline { pending = nil }
-        let value = pending?.value ?? current
+        isUnknown = unknown
+        let current = effective(live())
+        let value = followPreview ?? commitEngine.displayed(current)
         var swipeAllowed = true
         if let rule = swipe.enabledWhen, let renderer {
             let reader = renderer.reader()
@@ -100,6 +225,17 @@ final class UKServerUITileSwipeBinding {
         model.progress = config.showsBand && allowed && !unknown ? value.map { config.swipe.fraction(of: $0) } : nil
         model.showsSwipeGrabber = swipe.rest == .grabber && swipe.showsBand && enabled
         view?.onAdjust = enabled ? { [weak controller] up in controller?.step(up: up) } : nil
+        let aggregated = swipe.follow.map { $0.display != .own } ?? false
+        let overriding = followPreview != nil || commitEngine.isDragging || commitEngine.isHolding ||
+            (value != nil && current != nil && abs(value! - current!) > swipe.range.step / 2) || aggregated
+        if let value, overriding, config.showsBand, enabled, !model.isError {
+            model.subtitle = controller.text(value)
+            let active = value > swipe.range.min
+            model.isActive = active
+            model.look?.colour.isActive = active
+            if tile.look.filledWhen != nil { model.family = active ? .lights : .neutral }
+        }
+        links?.noteChildChanged(id: tile.node.id)
         guard enabled, let value else { return }
         let words = controller.text(value)
         model.spokenValue = model.subtitle.map { $0.isEmpty || $0 == words ? words : "\(words), \($0)" } ?? words
@@ -107,19 +243,11 @@ final class UKServerUITileSwipeBinding {
 
     // MARK: Releasing
 
-    private func commit(_ value: Double) {
-        guard let action = value <= swipe.range.min ? swipe.zeroAction ?? swipe.action : swipe.action, let page, let renderer, let view else { return }
+    private func commit(_ value: Double, use: ContinuousCommit.Effect.Use, completion: @escaping @MainActor (Bool) -> Void) {
+        guard let action = use == .zero ? swipe.zeroAction : swipe.action, let page, let renderer, let view else { completion(true); return }
         let seconds = action.optimistic.first?.revertAfterSeconds ?? 4
-        let deadline = ContinuousClock.now + .seconds(seconds)
-        pending = (value, live(), deadline)
-        expiry?.cancel()
-        expiry = Task { @MainActor [weak self] in
-            try? await Task.sleep(until: deadline, clock: .continuous)
-            guard !Task.isCancelled else { return }
-            self?.generation += 1
-        }
-        generation += 1
-        renderer.activate(.callService(action), from: page, source: view, control: .number(value), site: tile.node.id, confirmed: true)
+        renderer.activate(.callService(action), from: page, source: view, control: .number(value), site: tile.node.id,
+                          confirmed: false, clearing: .confirmation, revertAfter: seconds, completion: completion)
     }
 }
 #endif

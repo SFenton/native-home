@@ -101,17 +101,17 @@ struct DialControlEditorTests {
         #expect(editor.endDrag(source, id: "high", raw: 69, now: start)?.values == ["low": 68, "high": 73])
     }
 
-    @Test func aDuplicateReleaseDoesNotOrphanTheSubmittedPreview() throws {
+    @Test func aDuplicateReleaseStillOwnsTheSubmittedPreview() throws {
         var editor = DialControlEditor()
         let release = editor.endDrag(source, id: "low", raw: 69, now: start)
         let commit = try #require(release)
         let transaction = editor.transaction(for: commit, grouped: true, source: source)
 
         _ = editor.drag(source, id: "low", raw: 70)
-        #expect(editor.endDrag(source, id: "low", raw: 69, now: start.addingTimeInterval(0.2)) == nil)
+        #expect(editor.endDrag(source, id: "low", raw: 69, now: start.addingTimeInterval(0.2)) == commit)
         let rolledBack = editor.rollBack(transaction)
-        #expect(rolledBack)
-        #expect(editor.displayed(source).stoppers.map(\.value) == [68, 75])
+        #expect(!rolledBack)
+        #expect(editor.displayed(source).stoppers.map(\.value) == [69, 75])
         #expect(editor.endDrag(source, id: "low", raw: 69, now: start.addingTimeInterval(0.3)) == commit)
     }
 
@@ -163,10 +163,10 @@ struct DialControlEditorTests {
         #expect(editor.displayed(authoritative).stoppers.map(\.value) == [68, 76])
     }
 
-    @Test func identicalReleaseInsideWindowIsDropped() {
+    @Test func identicalReleaseInsideWindowIsNotDeduplicated() {
         var editor = DialControlEditor()
         #expect(editor.endDrag(source, id: "low", raw: 69, now: start) != nil)
-        #expect(editor.endDrag(source, id: "low", raw: 69, now: start.addingTimeInterval(0.2)) == nil)
+        #expect(editor.endDrag(source, id: "low", raw: 69, now: start.addingTimeInterval(0.2)) != nil)
         #expect(editor.endDrag(source, id: "low", raw: 69, now: start.addingTimeInterval(0.5)) != nil)
     }
 

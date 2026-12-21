@@ -55,6 +55,7 @@ extension ServerUICompositionShape {
                 "step": .number(0.01, 9_007_199_254_740_991, integer: false)
             ]),
             "size": .choice(["page", "modal", "compact"]),
+            "commit": .optional(commitPolicy),
             "stoppers": array(stopper, 2, minimum: 1),
             "temperatureCommand": .optional(object(["sourceId": id])),
             "between": .optional(object([
@@ -85,6 +86,7 @@ extension ServerUICompositionShape {
         let extra: [String: Shape] = [
             "type": fixed(title), "props": dialControlProps,
             "action": .optional(Shape.dialCallService), "enabledWhen": .optional(enabledWhen),
+            "onDragChange": .optional(dialContinuousAction), "onRelease": .optional(dialContinuousAction),
             "a11y": object([
                 "label": textValue(.text(240, blank: false)),
                 "value": .optional(textValue(.text(240, blank: true)))

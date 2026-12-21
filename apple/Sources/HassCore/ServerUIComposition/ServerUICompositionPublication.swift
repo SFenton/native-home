@@ -58,6 +58,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
     public let document: ServerUICompositionDocument
     /// SHA-256 of the compiler's canonical document bytes, independent of publication metadata.
     public let documentSha256: String
+    public var warnings: [ServerUICompositionWarning] = []
 
     /// The ink a dark tile face draws by default, from the manifest (`sh.tile-ink-default@1`).
     public var inkDefault: ServerUITileInkDefault { .declared(by: capabilities) }

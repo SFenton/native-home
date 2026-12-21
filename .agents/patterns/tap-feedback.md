@@ -10,7 +10,7 @@ Owner decision 2026-10-24 (proposal `feedback-haptics`, option A). HIG: [Playing
 | Pattern | Plays | Where |
 |---|---|---|
 | `TapFeedback.tap` (`.impact(weight: .light)`) | on the tap itself | toggle, command and choice tiles (`GlassTile`), alarm modes, remote keys (`RemoteIconButton`, `PowerButton`), fan rail buttons, vacuum actions and Locate, camera Snapshot, Sound and Record, chore check-off |
-| `TapFeedback.step` (`.selection`) | each detent | the dial, `BrightnessTile`, the 5% `PercentSliderRow` |
+| `TapFeedback.step` (`.selection`) | each detent | the dial, `BrightnessTile`, the authored `UKValueSliderRow` |
 | `TapFeedback.failure` (`.error`) | when a call fails or an answer is refused | failed tile face, `FailureCaption`, `failureAnnouncement`, a refused password, a chore rollback, a snapshot that did not save |
 | `TapFeedback.confirmation` (`.success`) | when input is read | a barcode or date read in `ScanItemSheet`; the build text copied by Settings → About → Version |
 
@@ -35,6 +35,5 @@ Each file below still breaks its guard and is allowed until it is fixed; remove 
 |---|---|---|
 | `apple/Sources/HassUI/UIKitPort/App/Login/UKLoginViewController.swift` | `tap-feedback/no-uikit-haptics` | creates its own feedback generator; call `UKTapFeedback` instead |
 | `apple/Sources/HassUI/UIKitPort/Design/UKClimateThermostatDial.swift` | `tap-feedback/no-uikit-haptics` | creates its own feedback generator; call `UKTapFeedback` instead |
-| `apple/Sources/HassUI/UIKitPort/Design/UKPercentSliderRow.swift` | `tap-feedback/no-uikit-haptics` | creates its own feedback generator; call `UKTapFeedback` instead |
 | `apple/Sources/HassUI/UIKitPort/Design/UKStateMessage.swift` | `tap-feedback/no-uikit-haptics` | creates its own feedback generator; call `UKTapFeedback` instead |
 | `apple/Sources/HassUI/UIKitPort/Design/UKThermostatDial.swift` | `tap-feedback/no-uikit-haptics` | creates its own feedback generator; call `UKTapFeedback` instead |

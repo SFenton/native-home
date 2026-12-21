@@ -243,7 +243,7 @@ enum UKServerUIStateTileViews {
                                                    target: ["entity_id": .literal(.string(style.entityId))], optimistic: optimistic)
                 renderer.activate(.callService(authored), from: page, source: view, site: tile.node.id, confirmed: true)
             }) }
-            if swipe?.controller.hold(configure) != true { configure() }
+            if swipe?.holdIfActive(configure) != true { configure() }
             first = false
             if ticks {
                 let width = view.bounds.width

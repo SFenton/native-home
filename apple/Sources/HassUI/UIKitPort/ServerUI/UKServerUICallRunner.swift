@@ -1,4 +1,5 @@
 #if os(iOS)
+import Foundation
 import HassCore
 import Observation
 
@@ -24,6 +25,7 @@ final class UKServerUICallRunner {
 
     @ObservationIgnored private let context: UKContext
     private var models: [String: OptimisticActions] = [:]
+    private var modelRules: [String: OptimisticOverlay.ClearRule] = [:]
     private var calls: [String: Int] = [:]
     private var failureSlots: [String: FailureSlot] = [:]
     @ObservationIgnored private var nextFailureID = 0
@@ -81,18 +83,21 @@ final class UKServerUICallRunner {
     ///   - entities: The entity each declared optimistic value belongs to.
     @discardableResult
     func run(site: String, call: ServerUICallService, resolved: ServerUICallService.Resolved,
-             entities: [(entityID: String, value: ServerUICallService.Optimistic)]) -> Int? {
-        guard let caller = context.caller else { return nil }
+             entities: [(entityID: String, value: ServerUICallService.Optimistic)],
+             clearing: OptimisticOverlay.ClearRule = .liveChange, revertAfter: TimeInterval? = nil,
+             completion: (@MainActor (Bool) -> Void)? = nil) -> Int? {
+        guard let caller = context.caller else { completion?(false); return nil }
         var seen = Set<String>()
         let unique = entities.filter { seen.insert($0.entityID).inserted }
         let keys = Set(unique.map(\.entityID))
         let model: OptimisticActions
-        if let existing = models[site], Set(existing.overlay.trackedKeys) == keys {
+        if let existing = models[site], Set(existing.overlay.trackedKeys) == keys, modelRules[site] == clearing {
             model = existing
         } else {
-            model = OptimisticActions(store: context.store, rules: Dictionary(uniqueKeysWithValues: keys.map { ($0, .liveChange) }),
+            model = OptimisticActions(store: context.store, rules: Dictionary(uniqueKeysWithValues: keys.map { ($0, clearing) }),
                                       caller: caller)
             models[site] = model
+            modelRules[site] = clearing
         }
         if let previous = failureSlots[site] { model.overlay.clearFailure(previous.key) }
         nextFailureID += 1
@@ -103,16 +108,18 @@ final class UKServerUICallRunner {
             optimisticKeys: keys)
         failureSlots[site] = slot
         let intents = unique.map {
-            OptimisticIntent($0.entityID, $0.value.value, revertAfter: .seconds($0.value.revertAfterSeconds),
+            OptimisticIntent($0.entityID, $0.value.value, revertAfter: .seconds(revertAfter ?? $0.value.revertAfterSeconds),
                              failsOnTimeout: $0.value.failsOnTimeout)
         }
         calls[site, default: 0] += 1
         sentCount += 1
+        var didFail = false
         let task = model.perform(resolved.domain, resolved.service, data: resolved.data.mapValues(\.foundationValue),
-                                 showing: intents, failing: slot.key)
+                                 showing: intents, failing: slot.key, onFailure: { didFail = true })
         finishers.append(Task { [weak self] in
             await task.value
             self?.calls[site, default: 1] -= 1
+            completion?(!didFail)
         })
         if finishers.count > 64 { finishers.removeFirst(finishers.count - 63) }
         return slot.id

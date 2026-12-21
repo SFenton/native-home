@@ -15,7 +15,7 @@ Code: `UKTileSwipeController`, `HassDesign/TileSwipe`, `TileInkDefault`.
 - A tick at each detent line crossed, ends included, one per sample, never on the first.
 - Absent means off: no pan, no adjustable trait, no hint. Existing light tiles keep the 0 to 100 by 10 brightness swipe.
 - A generic `state-tile` can author `rest: none | grabber`, `zeroWord`, `zeroAction` and `enabledWhen` (`sh.tile-swipe-options@2`). `none` is the default; `grabber` needs `band` and is only drawn while enabled and available. The minimum may say `zeroWord` and send `zeroAction` instead of the ordinary action.
-- The grabber is a 4 pt vertical capsule (up to 24 pt tall), inside the band edge, above the band and shade but below glyph and text. At off it sits 6 pt from the leading edge; at full it clears a trailing disc or chevron by 6 pt. It mirrors in RTL. Text clears a disc by 6 pt and a chevron alone by 14 pt. It fades to a stronger alpha while dragging and follows external level changes with the band; releasing immediately restores rest alpha. High contrast and Reduce Transparency increase opacity.
+- The swipe band is inset 3 pt, with a continuous radius up to 19 pt, and stops 8 pt before inline controls or above a below rail. The grabber is a sharp 11 by 30 pt capsule (13 by 36 pt while dragging), 5 pt inside the band edge and at least 6 pt inside the track; it mirrors in RTL. The grabber sits above the band and finish but below glyph and text, which keep their normal clearance from controls. It uses cached sharp and frosted sprites; rectangular clips split it at the tight ink range, with no live blur or masks. The frosted sprite is 24%/30% (rest/drag) under white ink and 62%/72% under dark ink; High Contrast and Reduce Transparency use a sharp sprite at 16%/30% (plus 6% while dragging) instead. Releasing immediately restores rest size and opacity. Inline discs sit on the resting ground.
 - State tiles use the same regular height and layout; `glyphPlacement` is the only tile-layout option (`sh.tile-layout-options@2`). Section and stack density are separate.
 - VoiceOver: adjustable, the value, increment and decrement by one detent, named actions "Increase" and "Decrease" plus the label.
 - Not the swipe: a vertical start, a disc, a horizontal scroller above, the edge pans, another tile dragging.
@@ -33,3 +33,11 @@ Code: `UKTileSwipeController`, `HassDesign/TileSwipe`, `TileInkDefault`.
 - A warning's state line is primary on every dark face; its icon keeps the amber, so shape or icon carries the state beside colour.
 - Unavailable stays grey at 50%, a read-only state tile included.
 - A document without the id keeps today's grey.
+
+## Guards
+
+- `tile-swipe/no-live-tile-blur-or-masks`: The tile face uses cached sprites and rectangular scissors, never live blur, layer masks or layer shadows.
+
+## Rung 0
+
+Apple's [CALayer](https://developer.apple.com/documentation/quartzcore/calayer) provides `masksToBounds` and `cornerRadius`; UIKit provides `UIVisualEffectView` for live materials; [Accelerate](https://developer.apple.com/documentation/accelerate) provides `vImageBoxConvolve_ARGB8888`. The rectangular scissor uses `masksToBounds` only on axis-aligned, square clips; the pill's blur is pre-baked with three Accelerate box passes, not a live material or a tile-layer mask. A live material would add a backdrop dependency and render cost to each 120 Hz drag, and a mask would add an offscreen pass to the tile; the split instead shares two cached sprites and keeps ink above them.

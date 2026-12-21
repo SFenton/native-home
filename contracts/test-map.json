@@ -2275,7 +2275,7 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPercentSliderRow",
+   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow",
    "hosted": [
     "UKHostedDesignRowTests",
     "UKHostedDesignVolumeSliderTests"

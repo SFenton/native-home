@@ -246,7 +246,7 @@ public enum DialControlMath {
 /// Keeps one authored dial's previews until its source reads a new value, and de-duplicates a repeated release.
 public struct DialControlEditor: Sendable {
     /// One still-pending local stopper preview.
-    public struct Pending: Equatable, Sendable {
+    public struct Edit: Equatable, Sendable {
         public var base: Double?
         public var value: Double
         fileprivate var transactionID: Int?
@@ -283,23 +283,24 @@ public struct DialControlEditor: Sendable {
     }
 
     /// The pending preview of an edit.
-    public private(set) var pending: [String: Pending] = [:]
+    private var edits: [String: Edit] = [:]
     /// The stopper currently following a pointer drag.
     public private(set) var activeID: String?
     private var dragPreview: (base: Double, raw: Double)?
-    private var last: (id: String, value: Double, at: Date)?
     private var nextTransactionID = 0
     private var transactionSources: [Int: [SourceRead]] = [:]
 
     /// Creates an editor with no active or submitted values.
     public init() {}
 
+    /// Whether there is any submitted local preview.
+    public var hasEdits: Bool { !edits.isEmpty }
+
     /// A drag previews over submitted edits; both are valid only while their source remains at the starting value.
     public func displayed(_ source: DialControlMath.Input) -> DialControlMath.Input {
         var input = submitted(source)
         if let activeID, let dragPreview,
            let index = source.stoppers.firstIndex(where: { $0.id == activeID }),
-           source.stoppers[index].value == dragPreview.base,
            let moved = DialControlMath.move(input, id: activeID, raw: dragPreview.raw) {
             input.stoppers[index].value = moved.value
         }
@@ -310,7 +311,7 @@ public struct DialControlEditor: Sendable {
         var input = source
         input.stoppers = source.stoppers.map { stopper in
             var shown = stopper
-            if let edit = pending[stopper.id], edit.base == stopper.value { shown.value = edit.value }
+            if let edit = edits[stopper.id], edit.base == stopper.value { shown.value = edit.value }
             return shown
         }
         return input
@@ -318,29 +319,24 @@ public struct DialControlEditor: Sendable {
 
     /// Drops previews whose authoritative source moved. A node-level transaction settles as one tuple, while a stopper action settles alone.
     public mutating func reconcile(_ source: DialControlMath.Input) {
-        if let activeID, let dragPreview,
-           dragPreview.base != source.stoppers.first(where: { $0.id == activeID })?.value {
-            self.dragPreview = nil
-        }
         var settled = Set(transactionSources.compactMap { id, reads in
             reads.contains { read in
                 read.value != source.stoppers.first(where: { $0.id == read.id })?.value
             } ? id : nil
         })
         var unsubmitted = Set<String>()
-        for (id, edit) in pending {
+        for (id, edit) in edits {
             let live = source.stoppers.first(where: { $0.id == id })?.value
             guard edit.base != live else { continue }
             if let transactionID = edit.transactionID { settled.insert(transactionID) }
             else { unsubmitted.insert(id) }
         }
-        let removed = pending.filter { edit in
+        let removed = edits.filter { edit in
             unsubmitted.contains(edit.key) || edit.value.transactionID.map(settled.contains) == true
         }
         guard !removed.isEmpty || !settled.isEmpty else { return }
-        for id in removed.keys { pending[id] = nil }
+        for id in removed.keys { edits[id] = nil }
         for id in settled { transactionSources[id] = nil }
-        last = nil
     }
 
     /// Starts or continues a drag and returns the value now on screen.
@@ -389,11 +385,11 @@ public struct DialControlEditor: Sendable {
             reads.contains(where: { ids.contains($0.id) }) ? id : nil
         })
         for id in ids {
-            guard let edit = pending[id], commit.values[id] == edit.value else { continue }
+            guard let edit = edits[id], commit.values[id] == edit.value else { continue }
             var adopted = edit
             if let previous = edit.transactionID { replaced.insert(previous) }
             adopted.transactionID = nextTransactionID
-            pending[id] = adopted
+            edits[id] = adopted
         }
         for id in replaced { transactionSources[id] = nil }
         transactionSources[nextTransactionID] = ids.compactMap { id in
@@ -406,41 +402,34 @@ public struct DialControlEditor: Sendable {
     /// Rolls back exactly the pending previews owned by this submission generation.
     @discardableResult
     public mutating func rollBack(_ transaction: Transaction) -> Bool {
-        let ids = pending.compactMap { $0.value.transactionID == transaction.id ? $0.key : nil }
+        let ids = edits.compactMap { $0.value.transactionID == transaction.id ? $0.key : nil }
         transactionSources[transaction.id] = nil
         guard !ids.isEmpty else { return false }
-        for id in ids { pending[id] = nil }
-        if let last, ids.contains(last.id) { self.last = nil }
+        for id in ids { edits[id] = nil }
         return true
     }
 
     /// A failed call drops only that matching edit, and the same value can be sent again.
     public mutating func rollBack(id: String, value: Double) {
-        last = nil
-        guard activeID == nil, pending[id]?.value == value else { return }
-        pending[id] = nil
+        guard activeID == nil, edits[id]?.value == value else { return }
+        edits[id] = nil
     }
 
     /// Discards all previews when the host replaces the control's authored source or call shape.
     public mutating func reset() {
-        pending.removeAll()
+        edits.removeAll()
         transactionSources.removeAll()
         activeID = nil
         dragPreview = nil
-        last = nil
     }
 
     private mutating func commit(_ source: DialControlMath.Input, id: String, value: Double, now: Date) -> Commit? {
         guard let base = source.stoppers.first(where: { $0.id == id })?.value else { return nil }
         guard value != base else {
-            pending[id] = nil
-            if last?.id == id { last = nil }
+            edits[id] = nil
             return nil
         }
-        if let last, last.id == id, last.value == value, pending[id]?.base == base,
-           now.timeIntervalSince(last.at) < 0.4 { return nil }
-        pending[id] = .init(base: base, value: value)
-        last = (id, value, now)
+        edits[id] = .init(base: base, value: value)
         return Commit(id: id, values: Dictionary(uniqueKeysWithValues: submitted(source).stoppers.compactMap {
             guard let value = $0.value else { return nil }
             return ($0.id, value)

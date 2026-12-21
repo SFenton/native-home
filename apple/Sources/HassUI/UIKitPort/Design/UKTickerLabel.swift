@@ -121,6 +121,14 @@ final class UKTickerLabel: UIView {
     private var laidOutWrapped = false
     private var isScrolling: Bool { gate?.isScrolling ?? false }
 
+    /// The tight horizontal ink in a resting label; a running marquee can cover its whole column.
+    var renderedTextWidth: CGFloat {
+        guard bounds.width > 0 else { return 0 }
+        if isTicking && plan.overflows { return bounds.width }
+        let width = plan.textWidth > 0 ? plan.textWidth : staticLabel.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: bounds.height)).width
+        return min(bounds.width, ceil(width))
+    }
+
     init(_ text: String, textStyle: UIFont.TextStyle = .headline, weight: UIFont.Weight? = nil, wraps: Bool = false,
          truncatesWhenStill: Bool = false, probe: String? = nil) {
         self.text = text
@@ -210,6 +218,7 @@ final class UKTickerLabel: UIView {
     private func textChanged() {
         staticLabel.text = text
         movingLabel.text = text
+        plan.textWidth = 0
         pause(cause: "restart")
         clock.restart()
         setNeedsLayout()

@@ -45,7 +45,7 @@ final class UKServerUIRoomDeviceAtom: UIView, UKGridWrapping {
     var hasLocalEdits: Bool {
         (selection?.minutes != definition?.initialMinutes && selection != nil)
             || dial?.isEditing == true
-            || dial?.editor.pending.isEmpty == false
+            || dial?.editor.hasEdits == true
     }
     var hasFocusedControl: Bool {
         if containsFirstResponder(self) { return true }

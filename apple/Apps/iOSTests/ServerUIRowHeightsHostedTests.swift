@@ -216,8 +216,8 @@ final class ServerUIRowHeightsHostedTests: DemoHouseTestCase {
 
     // MARK: Blur row
 
-    private func blurRow(_ size: CGSize, category: UIContentSizeCategory? = nil) -> (UKPercentSliderRow, UIWindow, UKServerUIFittingView) {
-        let row = UKPercentSliderRow("Background Blur", value: 40, identifier: "settings-blur",
+    private func blurRow(_ size: CGSize, category: UIContentSizeCategory? = nil) -> (UKValueSliderRow, UIWindow, UKServerUIFittingView) {
+        let row = UKValueSliderRow("Background Blur", value: 40, identifier: "settings-blur",
                                      horizontalPadding: HassTokens.Spacing.l) { _ in }
         let atom = UKServerUISettingsAtom()
         atom.install(row, identifier: "settings-blur")

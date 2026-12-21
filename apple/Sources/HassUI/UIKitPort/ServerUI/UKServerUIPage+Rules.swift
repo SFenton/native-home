@@ -17,6 +17,7 @@ extension UKServerUIPage {
     /// flight cannot disappear under the finger.
     func observeVisibility(of entry: UKServerUINode, rule: ServerUIVisibility, component: Rules.Component) {
         let guarded = Self.boundControlIDs(in: component)
+        let affectedIDs = Self.allNodeIDs(in: component)
         entry.bag.observe { [weak self, weak entry] in
             guard let self, let entry, let renderer = self.renderer else { return }
             entry.runIsVisibility = true
@@ -28,10 +29,22 @@ extension UKServerUIPage {
             entry.shown = shown
             guard entry.view.isHidden == shown else { return LogicCost.skippedEqual() }
             entry.view.isHidden = !shown
+            for id in affectedIDs { self.continuousLinks.noteChildChanged(id: id) }
             entry.view.ukRemeasureContainers()
             self.body?.contentChanged(animated: false)
             UIAccessibility.post(notification: .layoutChanged, argument: nil)
         }
+    }
+
+    /// Every node id in `component`'s subtree, so visibility changes refresh linked continuous-follow participants.
+    static func allNodeIDs(in component: Rules.Component) -> [String] {
+        var ids: [String] = []
+        func visit(_ component: Rules.Component) {
+            ids.append(component.node.id)
+            component.childComponents.forEach(visit)
+        }
+        visit(component)
+        return ids
     }
 
     /// The ids of every authored service control in `component`'s subtree.
@@ -217,12 +230,26 @@ extension UKServerUIPage {
                           entry.ownsBoundCallbacks(installation) else { return }
                     renderer.withCellScope(of: view) { run() }
                 }
+                binding.continuous = { [weak self, weak view, weak renderer] call, value, done in
+                    guard let self, let view, let renderer else { done(false); return }
+                    renderer.activate(.callService(call), from: self, source: view, control: .number(value),
+                                      site: control.node.id + "#set", confirmed: false, clearing: .confirmation, revertAfter: 4, completion: done)
+                }
+                binding.event = { [weak self, weak view, weak renderer] slot, value, call, done in
+                    guard let self, let view, let renderer else { done(false); return }
+                    if call { renderer.continuousCall(slot, value: value, page: self, source: view, site: control.node.id + "#event", completion: done) }
+                    else { renderer.continuousLocal(slot, value: value, source: view); done(true) }
+                }
+                binding.releaseEvent = { [weak self, weak view, weak renderer] slot, value in
+                    guard let self, let view, let renderer else { return }
+                    renderer.continuousRelease(slot, value: value, page: self, source: view, site: control.node.id + "#release")
+                }
                 // A row's own parts: its subtitle follows the house, and its failure words show while the failed face does.
                 binding.strings = { memories.string($0, slot: "subtitle", bindings: renderer.bindings) }
                 binding.failed = renderer.callRunner.isFailed(node: control.node.id)
                 view.apply(binding, surface: self.context.surface,
                           enabled: installation.isEnabled(control.node, in: renderer.reader()),
-                          boundInstallation: installation)
+                          boundInstallation: installation, links: self.continuousLinks)
             }
         }
     }

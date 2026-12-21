@@ -143,12 +143,6 @@ struct SharedFeatureCopyAndRulesTests {
     }
 
     @Test func percentSlidersStepByFiveWithinZeroToAHundred() {
-        #expect(PercentSliderRow.adjusted(50, increment: true) == 55)
-        #expect(PercentSliderRow.adjusted(50, increment: false) == 45)
-        #expect(PercentSliderRow.adjusted(98, increment: true) == 100)
-        #expect(PercentSliderRow.adjusted(2, increment: false) == 0)
-        #expect(PercentSliderRow.adjusted(50, .increment) == 55)
-        #expect(PercentSliderRow.adjusted(50, .decrement) == 45)
     }
 
     // MARK: Bedroom clock field

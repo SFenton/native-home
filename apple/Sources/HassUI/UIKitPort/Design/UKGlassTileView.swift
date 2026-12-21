@@ -423,14 +423,11 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         let glyphColumn = layout == .row && !carries ? GlassTileFace.rowGlyphWidth + HassTokens.Spacing.m : 0
         let strip = slot == .trailing ? TileActionButtonStyle.stripWidth(count: shownActions.count, diameter: diameter) + HassTokens.Spacing.s : 0
         let chevron = model.behavior == .navigate ? GlassTileFace.chevronReserve : 0
-        let hasTrailingDisc = slot == .trailing && !shownActions.isEmpty
-        let showsChevron = model.behavior == .navigate
-        let grabberReserve: CGFloat = !model.showsSwipeGrabber || (!hasTrailingDisc && !showsChevron) ? 0 : (hasTrailingDisc ? 6 : 14)
-        if textFloorOnly { return TileMinimumWidth.width(text: TileMinimumWidth.textFloor, glyphColumn: glyphColumn, chevron: chevron, strip: strip) + grabberReserve }
+        if textFloorOnly { return TileMinimumWidth.width(text: TileMinimumWidth.textFloor, glyphColumn: glyphColumn, chevron: chevron, strip: strip) }
         let titleWidth = UKTileTextMeasure.width(model.title, state: false, traits: traitCollection)
         let states = model.stateCandidates.isEmpty ? [model.subtitle].compactMap { $0 } : model.stateCandidates
         let stateWidth = states.map { UKTileTextMeasure.width($0, state: true, traits: traitCollection) }.max() ?? 0
-        return TileMinimumWidth.width(text: max(titleWidth, stateWidth), glyphColumn: glyphColumn, chevron: chevron, strip: strip) + grabberReserve
+        return TileMinimumWidth.width(text: max(titleWidth, stateWidth), glyphColumn: glyphColumn, chevron: chevron, strip: strip)
     }
 
     /// How the tile is drawn for the room it was given, in the order `ViewThatFits` tries them.
@@ -494,7 +491,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         let style = resolvedStyle
         let level = swipeFrame?.level ?? model.progress
         let hasBand = level.map { $0 > 0 } ?? true
-        if hasBand {
+        if hasBand && !model.showsSwipeGrabber {
             switch style {
             case .lit:
                 return .lit

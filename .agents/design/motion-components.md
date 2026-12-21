@@ -85,7 +85,7 @@ Owner, 2026-10-18: "make sure background color changes are animated, and that ev
 | **CustomLights** `LightingModeButton`, `OtherLightSwatch` | selected, rgb | Jumps | Fix | `state` | `CustomLightsTests` |
 | **Food** `SuggestedRecipesCarousel` dots | page | `.default` | OK, move to token | `quick` | existing |
 | **Food** `GroceryAction` | added | Check jumps | Fix | `.symbolEffect(.replace)` and `state` | `RecipeDetailTests` |
-| **Food** `PercentSliderRow`, `RecipeGrid`, `RecipeSectionHeader` | none | — | Static | — | — |
+| **Food** `UKValueSliderRow`, `RecipeGrid`, `RecipeSectionHeader` | none | — | Static | — | — |
 | **Home** `CameraTile`, `GuestPresenceSection` tiles | active | `GlassTile` | Inherits | `GlassTileFace` | — |
 | **Home** `CameraTile` indicator | live, connecting, offline | Cross-fade in place; the label makes room | Done | `quick` (fade kept under Reduce Motion) | `CameraControlsTests` |
 | **Home** `WeatherBarChart` | value present | Bar fill jumps | Fix | `state` | `WeatherTests` |

@@ -174,6 +174,9 @@ public struct ServerUIDialControl: Equatable, Sendable {
     public let failureText: String
     public var mirrors = false
     public var action: ServerUICallService?
+    public var commit = ServerUICommitPolicy.release
+    public var onDragChange: ServerUIContinuousAction?
+    public var onRelease: ServerUIContinuousAction?
     public var temperatureCommand: TemperatureCommand? = nil
     public let accessibility: Accessibility
 
@@ -196,6 +199,8 @@ public struct ServerUIDialControl: Equatable, Sendable {
         if case let .text(caption)? = center.caption { ids.formUnion(ServerUIStringResolver.sourceIds(caption)) }
         ids.formUnion(dimmedWhen?.sourceIds ?? [])
         ids.formUnion(action?.sourceIds ?? [])
+        ids.formUnion(onDragChange?.sourceIds ?? [])
+        ids.formUnion(onRelease?.sourceIds ?? [])
         if let temperatureCommand { ids.insert(temperatureCommand.sourceId) }
         ids.formUnion(ServerUIStringResolver.sourceIds(accessibility.label))
         if let value = accessibility.value { ids.formUnion(ServerUIStringResolver.sourceIds(value)) }

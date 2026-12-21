@@ -3165,15 +3165,6 @@
       }
     },
     {
-      "file": "reject/grammar-bound-slider-with-range.json",
-      "outcome": "reject",
-      "note": "A slider is the canonical 0 to 100 row and takes no range.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/range"
-      }
-    },
-    {
       "file": "reject/grammar-bound-button-control-value.json",
       "outcome": "reject",
       "note": "A button has no control value.",
@@ -17021,6 +17012,530 @@
       "issue": {
         "code": "invalid_reference",
         "pointer": "/document/modals/0/components/0/action/pageId"
+      }
+    },
+    {
+      "file": "accept/grammar-bound-slider-with-range.json",
+      "outcome": "accept",
+      "note": "A slider accepts an authored integer range."
+    },
+    {
+      "file": "reject/grammar-bound-slider-invalid-range.json",
+      "outcome": "reject",
+      "note": "A slider step must divide the range.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/range"
+      }
+    },
+    {
+      "file": "accept/continuous-commit-swipe-live.json",
+      "outcome": "accept",
+      "note": "A swipe sends live with a commit policy."
+    },
+    {
+      "file": "accept/continuous-commit-swipe-settle.json",
+      "outcome": "accept",
+      "note": "A swipe waits for a pause before sending."
+    },
+    {
+      "file": "accept/continuous-commit-swipe-events-local.json",
+      "outcome": "accept",
+      "note": "A swipe without a primary call writes local state and emits release."
+    },
+    {
+      "file": "accept/continuous-commit-dial-stoppers-live.json",
+      "outcome": "accept",
+      "note": "A dial with independent stopper calls supports live sends."
+    },
+    {
+      "file": "accept/continuous-commit-bound-slider-range-live.json",
+      "outcome": "accept",
+      "note": "A bound slider accepts an authored range and live sends."
+    },
+    {
+      "file": "accept/continuous-commit-events-conditional.json",
+      "outcome": "accept",
+      "note": "Continuous actions accept a conditional leaf and an explicit none."
+    },
+    {
+      "file": "reject/continuous-commit-policy-string.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed string.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-number.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed number.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-null.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed null.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-array.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed array.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-missing-mode.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed missing-mode.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/mode"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-mode-type.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed mode-type.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/mode"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-mode-variant.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed mode-variant.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/mode"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-missing-interval.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed missing-interval.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/intervalMs"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-low-interval.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed low-interval.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/intervalMs"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-decimal-interval.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed decimal-interval.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/intervalMs"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-low-decimal-interval.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed low-decimal-interval.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/intervalMs"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-zero-delta.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed zero-delta.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/minDelta"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-low-quiet.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed low-quiet.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/quietMs"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-policy-extra.json",
+      "outcome": "reject",
+      "note": "A commit policy rejects malformed extra.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/extra"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-action-type.json",
+      "outcome": "reject",
+      "note": "A bad top-level leaf type is an unknown variant.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/onDragChange"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-action-then.json",
+      "outcome": "reject",
+      "note": "A bad leaf inside a conditional is refused at the action slot.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/onDragChange"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-action-value-type.json",
+      "outcome": "reject",
+      "note": "A bad set-local value type is an unknown variant.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/onDragChange/value/type"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-action-empty-cases.json",
+      "outcome": "reject",
+      "note": "A conditional needs at least one case.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/swipe/onDragChange/cases"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-release-drag-call.json",
+      "outcome": "reject",
+      "note": "A service call while dragging requires live or settle sends.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/onDragChange"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-event-confirmation.json",
+      "outcome": "reject",
+      "note": "A continuous event never asks first.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/onRelease/confirmation"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-dial-detent.json",
+      "outcome": "reject",
+      "note": "A dial does not accept detent pacing.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/commit/every"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-slider-detent.json",
+      "outcome": "reject",
+      "note": "A slider does not accept detent pacing.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/commit/every"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-min-delta.json",
+      "outcome": "reject",
+      "note": "Minimum change must be at least the range step.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit/minDelta"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-local-reference.json",
+      "outcome": "reject",
+      "note": "Set local must name a declared state.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/swipe/onDragChange/stateId"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-local-type.json",
+      "outcome": "reject",
+      "note": "A control value can only write a number field.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/props/swipe/onDragChange/value"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-local-bounds.json",
+      "outcome": "reject",
+      "note": "A control cannot write beyond a local number field.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/onDragChange/value"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-dial-stopper-required.json",
+      "outcome": "reject",
+      "note": "A dial set-local control must name a stopper.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/onDragChange/value"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-dial-stopper-unknown.json",
+      "outcome": "reject",
+      "note": "A dial stopper must exist.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/onDragChange/value"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-swipe-stopper.json",
+      "outcome": "reject",
+      "note": "A swipe set-local control cannot name a stopper.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/onDragChange/value/stopper"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-missing-action.json",
+      "outcome": "reject",
+      "note": "A swipe needs an action or an event.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/swipe/action"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-projected-tile.json",
+      "outcome": "reject",
+      "note": "A projected tile cannot use live commit.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/swipe/commit"
+      }
+    },
+    {
+      "file": "reject/continuous-commit-primary-confirmation.json",
+      "outcome": "reject",
+      "note": "A primary live call cannot ask first.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/action/confirmation"
+      }
+    },
+    {
+      "file": "accept/continuous-follow-valid-scale-mean.json",
+      "outcome": "accept",
+      "note": "Continuous follow: valid scale mean."
+    },
+    {
+      "file": "accept/continuous-follow-valid-snap-max.json",
+      "outcome": "accept",
+      "note": "Continuous follow: valid snap max."
+    },
+    {
+      "file": "accept/continuous-follow-valid-none-own.json",
+      "outcome": "accept",
+      "note": "Continuous follow: valid none own."
+    },
+    {
+      "file": "accept/continuous-follow-valid-slider-parent.json",
+      "outcome": "accept",
+      "note": "Continuous follow: valid slider parent."
+    },
+    {
+      "file": "accept/continuous-follow-valid-template-expanded.json",
+      "outcome": "accept",
+      "note": "Continuous follow: valid template expanded."
+    },
+    {
+      "file": "accept/continuous-follow-valid-template-local.json",
+      "outcome": "accept",
+      "note": "Continuous follow: valid template local."
+    },
+    {
+      "file": "reject/continuous-follow-target-not-found.json",
+      "outcome": "reject",
+      "note": "Continuous follow: target not found.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/targets/0"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-target-self.json",
+      "outcome": "reject",
+      "note": "Continuous follow: target self.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/targets/0"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-target-wrong-kind.json",
+      "outcome": "reject",
+      "note": "Continuous follow: target wrong kind.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/targets/0"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-target-duplicate.json",
+      "outcome": "reject",
+      "note": "Continuous follow: target duplicate.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/targets/1"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-target-has-follow.json",
+      "outcome": "reject",
+      "note": "Continuous follow: target has follow.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/targets/0"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-target-ambiguous.json",
+      "outcome": "reject",
+      "note": "Continuous follow: target ambiguous.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/1/props/swipe/follow/targets/0"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-parent-repeat.json",
+      "outcome": "reject",
+      "note": "Continuous follow: parent repeat.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/children/0/props/swipe/follow"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-target-repeat.json",
+      "outcome": "reject",
+      "note": "Continuous follow: target repeat.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/targets/0"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-display-own-active.json",
+      "outcome": "reject",
+      "note": "Continuous follow: display own active.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/display"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-library-literal.json",
+      "outcome": "reject",
+      "note": "Continuous follow: library literal.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/componentLibrary/0/node/props/swipe/follow"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-non-slider.json",
+      "outcome": "reject",
+      "note": "Continuous follow: non slider.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/follow"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-unknown-key.json",
+      "outcome": "reject",
+      "note": "Continuous follow: unknown key.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/extra"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-empty-targets.json",
+      "outcome": "reject",
+      "note": "Continuous follow: empty targets.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/targets"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-targets-limit.json",
+      "outcome": "reject",
+      "note": "Continuous follow: targets limit.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/targets"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-ref-not-found.json",
+      "outcome": "reject",
+      "note": "Continuous follow: ref not found.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/values/swipeFollow"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-ref-limit.json",
+      "outcome": "reject",
+      "note": "Continuous follow: ref limit.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/values/swipeFollow"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-target-projected.json",
+      "outcome": "reject",
+      "note": "Continuous follow: target projected.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow/targets/0"
+      }
+    },
+    {
+      "file": "reject/continuous-follow-projected-parent.json",
+      "outcome": "reject",
+      "note": "Continuous follow: projected parent.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/swipe/follow"
       }
     },
     {
