@@ -8,10 +8,12 @@
       "mergeMethod": "squash",
       "requiredCheck": "pr-checks",
       "worktreeRoots": [
-        "~/.t3/worktrees/native-home"
+        "${T3_WORKTREES_DIR}/native-home",
+        "${NATIVE_HOME_WORKTREES_DIR}"
       ],
       "primaries": [
-        "~/repos/HASS/native-home"
+        "${NATIVE_HOME_DIR}",
+        "${GITHUB_WORKSPACE}"
       ],
       "protected": [],
       "autoMergeAuthor": "SFenton",
@@ -65,9 +67,15 @@
           "when": [
             "tools/pr_code.py",
             "tools/pr_repos.json",
+            "tools/ci_local.py",
             "tools/tandem_signoff.py",
             "tools/tests/test_pr_code.py",
-            "tools/tests/test_tandem_signoff.py"
+            "tools/tests/test_tandem_signoff.py",
+            "tools/tests/test_ci_local.py",
+            "tools/tests/test_agent_skills.py",
+            ".agents/skills/**",
+            ".claude/skills/**",
+            "AGENTS.md"
           ],
           "run": [
             "python3",
@@ -75,6 +83,8 @@
             "unittest",
             "tools/tests/test_pr_code.py",
             "tools/tests/test_tandem_signoff.py",
+            "tools/tests/test_ci_local.py",
+            "tools/tests/test_agent_skills.py",
             "tools/tests/test_ci_shard.py"
           ]
         }

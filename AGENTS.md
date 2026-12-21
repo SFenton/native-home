@@ -2,6 +2,10 @@
 
 > **What:** product and architecture invariants and the workflow router. **Read when:** first; then [.agents/README.md](.agents/README.md) and [PROGRESS.md](PROGRESS.md).
 
+## Delegated / Child-Mode Override
+
+This block preempts all workflow routers. When the prompt begins with `TANDEM-ROLE:`, another delegated-child header, or `<gitdir>/tandem-managed.json` is present, do only the briefed role: no repository skill invocation, no subagents, no worktree/port allocation, and no commits, pushes or PRs. Write evidence only to `$TANDEM_EVIDENCE_DIR`. The parent owns coordination and delivery. `python3 tools/tandem_signoff.py role --json` reports the role; `role --shell` can recover managed environment exports.
+
 ## Invariants
 
 - **Name.** People see **S+H**; bundle ids, groups and the `mobile_app` registration keep their technical names ([app-name](.agents/platforms/apple/app-name.md)).
@@ -16,7 +20,7 @@
 - **Layering.** `HassCore` (no UI) sits below `HassDesign` (UI over values and closures, never `EntityStore`), below `HassUI`. All form factors share Core and Design; phone and tablet share `HassUI`. Differences live in layout policies, never forked screens.
 - **Layout.** iPhone is portrait-locked; Duo and iPad rotate. Folded and portrait windows are single-page; wide landscape may split. `SplitPolicy` decides by geometry, never device ([split-view](.agents/design/apple/split-view.md)).
 - **Sign-in.** Sign-in uses Home Assistant's login flow; only the refresh token persists, in Keychain ([auth](.agents/platforms/apple/auth.md)).
-- **Design authority.** Every UI decision cites its Apple HIG section; HIG wins over web parity, departures recorded. The React dashboard `SFenton/ha-sfenton-react-dash` is the behavior reference: read it, never edit it, cite `repo@sha:path:line`.
+- **Design authority.** Every UI decision cites its Apple HIG section; HIG wins over web parity, departures recorded. An optional operator-provided reference dashboard is read-only; cite `repo@sha:path:line` when supplied.
 - **Pattern first.** A behavior on several screens has one record in [patterns](.agents/patterns/README.md) and one canonical component. Extend it; sweep its consumers.
 - **Mockup atlas.** Every surface has a current iPhone, Duo and iPad mockup ([mockups](.agents/design/mockups/README.md)). Consult, update and view it in local Storybook (`npm run storybook`); never host it.
 - **Tests and docs.** New logic ships with unit tests; a UI change with a UX and an accessibility test per affected family, each written for all three families. Certification needs 95% logic line coverage ([testing](.agents/testing/apple/README.md)). Swift carries DocC `///` and `// MARK: -` regions.
@@ -27,6 +31,7 @@
 |---|---|
 | [change-loop](.agents/workflow/change-loop.md) | Any code change; rung 0 |
 | [pull-requests](.agents/workflow/pull-requests.md), [pr](.agents/skills/pr/SKILL.md) | Setting up, watching and merging a PR |
-| [tandem-delegation](.agents/skills/tandem-delegation/SKILL.md) | Multi-model design, implementation and validation |
+| [tandem-delegate](.agents/skills/tandem-delegate/SKILL.md) | Multi-model design, implementation and validation (top-level operator only) |
+| [validate-and-fix](.agents/skills/validate-and-fix/SKILL.md) | Scoped issue validation and generic repair (top-level operator only) |
 | [ci](.agents/workflow/ci.md), [versioning](.agents/workflow/versioning.md) | Checks, releases |
 | [security](.agents/workflow/security.md) | House data, credentials |

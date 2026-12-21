@@ -77,7 +77,7 @@ jobs:
             # swift_full: the packages every Swift suite builds on (HassCore, HassDesign and what they import, the shared test support,
             # the manifest) and the files that run swift test: a PR that touches them runs the full swift test, as main does.
             swift_full: '{apple/Sources/HassCore/**,apple/Sources/HassDesign/**,apple/Sources/HassTelemetry/**,apple/Sources/FentonActivityModel/**,apple/Sources/HassDemoHouse/**,apple/Tests/HassCoreTests/**,apple/Tests/HassDesignTests/**,apple/Tests/HassTelemetryTests/**,apple/Tests/FentonActivityModelTests/**,apple/Tests/HassTestSupport/**,apple/Package.swift,apple/Package.resolved,.github/workflows/pr-checks.yml,tools/ci_macos.sh}'
-            tools: '{tools/**,.github/**,contracts/**,apple/**,.agents/design/mockups/**,.agents/patterns/**,.githooks/**,.gitleaks.toml}'
+            tools: '{tools/**,.github/**,contracts/**,apple/**,.agents/design/mockups/**,.agents/patterns/**,.agents/skills/**,.claude/skills/**,AGENTS.md,.githooks/**,.gitleaks.toml}'
             release_tools: '{tools/release/**,tools/run_tool_tests.sh,tools/ci_new_failures.py,.github/workflows/pr-checks.yml,.github/workflows/ios-release.yml}'
             mockups: '{.agents/design/mockups/**,tools/mockups_*.py,tools/storybook_catalog.py}'
             patterns: '{apple/**,contracts/patterns.json,contracts/components.json,.agents/patterns/**,tools/pattern_guard.py,tools/components_index.py}'
@@ -135,6 +135,10 @@ jobs:
       - name: Test suites resolve
         if: ${{ !cancelled() && needs.scope.outputs.test_plans == 'true' }}
         run: python3 tools/test_suites.py check
+      - name: Swift package manifest (Linux)
+        if: ${{ !cancelled() }}
+        # Validate the manifest without Apple SDKs; platform tests run in the macOS job.
+        run: swift package --package-path apple dump-package > /dev/null
       - name: Tool tests - release
         if: ${{ !cancelled() && needs.scope.outputs.release_tools == 'true' }}
         env:

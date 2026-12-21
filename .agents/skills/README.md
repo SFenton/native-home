@@ -5,7 +5,8 @@
 | Skill | Use for |
 |---|---|
 | [pr](pr/SKILL.md) | Shepherding a pull request from branch setup and preflight through push, CI watch, blocker remediation and complete squash merge |
-| [tandem-delegation](tandem-delegation/SKILL.md) | Delegating a non-trivial task across four models: design, dual-reviewer sign-off, implementation and final validation |
+| [tandem-delegate](tandem-delegate/SKILL.md) | Operator-only multi-model design, cross-review, implementation and validation |
+| [validate-and-fix](validate-and-fix/SKILL.md) | Operator-only scoped issue validation and generic root-cause repair |
 
 ## Adding a skill
 

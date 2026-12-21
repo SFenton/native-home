@@ -1,6 +1,6 @@
 # S+H
 
-**S+H**: native iOS, iPadOS and watchOS apps for a Home Assistant house, modeled on the React dashboard in [`SFenton/ha-sfenton-react-dash`](https://github.com/SFenton/ha-sfenton-react-dash). Built with UIKit on top of [HAKit](https://github.com/home-assistant/HAKit); SwiftUI only where Apple requires it (widgets, Live Activities and watchOS).
+**S+H**: native iOS, iPadOS and watchOS apps for Home Assistant. Built with UIKit on top of [HAKit](https://github.com/home-assistant/HAKit); SwiftUI only where Apple requires it (widgets, Live Activities and watchOS).
 
 **Status:** scaffold. Sign-in, the websocket connection, the cached entity store and the Home screen exist; other tabs are placeholders.
 

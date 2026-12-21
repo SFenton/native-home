@@ -46,6 +46,9 @@ class DuoPoseTests(unittest.TestCase):
         self.assertEqual(duo_pose.fst_script({duo_pose.REPO_ENV: "/x"}), Path("/x/tools/ios_sim.py"))
         self.assertTrue(str(duo_pose.fst_script({})).endswith("FestivalNativeApps/tools/ios_sim.py"))
 
+    def test_generic_device_hub_name(self):
+        self.assertEqual(duo_pose.HUB_NAME, "iPhone Duo")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,37 @@ class RegistryTests(unittest.TestCase):
         preflight_names = [item["name"] for item in app["preflight"]]
         for expected in ("release-notes", "house-scan", "pattern-guard", "mockups-check", "pr-tools-tests"):
             self.assertIn(expected, preflight_names)
+        triggers = next(item["when"] for item in app["preflight"] if item["name"] == "pr-tools-tests")
+        for expected in ("tools/ci_local.py", "tools/tandem_signoff.py", "tools/tests/test_ci_local.py"):
+            self.assertIn(expected, triggers)
+
+    def test_registry_paths_expand_env_without_personal_defaults(self):
+        with mock.patch.dict(os.environ, {"NATIVE_HOME_DIR": "/generic/checkout", "T3_WORKTREES_DIR": "/generic/trees"}):
+            paths = pr_code._expanded_paths(["${NATIVE_HOME_DIR}", "${T3_WORKTREES_DIR}/native-home", "${UNSET_NATIVE_TEST_PATH}"])
+        self.assertEqual(paths, [Path("/generic/checkout"), Path("/generic/trees/native-home")])
+
+    def test_managed_mutations_refuse_but_app_dry_run_is_read_only(self):
+        path = Path("/repo")
+        args = argparse.Namespace(dry_run=False, allow_managed=False)
+        with mock.patch.object(pr_code, "managed_marker", return_value=(True, {})):
+            with self.assertRaises(pr_code.PrError) as caught:
+                pr_code._managed_guard(path, args)
+            self.assertEqual((caught.exception.code, caught.exception.reason), (5, "child_refused"))
+            pr_code._managed_guard(path, argparse.Namespace(dry_run=True, allow_managed=False))
+            pr_code._managed_guard(path, argparse.Namespace(dry_run=False, allow_managed=True))
+            with self.assertRaises(pr_code.PrError):
+                pr_code._managed_guard(path, argparse.Namespace(dry_run=True, allow_managed=False), force=True)
+
+    def test_merge_refuses_managed_before_github(self):
+        config = {"key": "app", "slug": "SFenton/native-home"}
+        args = argparse.Namespace(path=None, branch=None, pr=42, dry_run=False, allow_managed=False)
+        with mock.patch.object(pr_code, "_resolve_single_repo", return_value=(config, Path("/repo"))), \
+                mock.patch.object(pr_code, "managed_marker", return_value=(True, {})), \
+                mock.patch.object(pr_code, "_resolve_pr_number") as github:
+            with self.assertRaises(pr_code.PrError) as caught:
+                pr_code.pr_merge([config], args, Path("/repo"))
+        self.assertEqual(caught.exception.code, 5)
+        github.assert_not_called()
 
     def test_host_registry_merges_by_key(self):
         with TemporaryDirectory() as root:
