@@ -47,9 +47,13 @@ def commands(tier: str, base: str = "origin/main") -> List[Dict[str, object]]:
         ("journeys-ipad", ["tools/ios_uitest.sh", "--only", "ipad", "--changed", "--force", "--no-hosted"]),
         ("hosted-iphone", ["tools/ios_uitest.sh", "--only", "iphone", "--hosted", "--force"]),
         ("hosted-duo", ["tools/ios_uitest.sh", "--only", "duo", "--hosted", "--force"]),
-        ("swift-test", ["swift", "test", "--package-path", "apple"]),
+        ("swift-test", ["python3", "tools/devcap.py", "run", "--pool", "build", "--pool", "swift-test",
+                        "--hold", "3600", "--purpose", "local CI swift test", "--",
+                        "swift", "test", "--package-path", "apple"]),
         ("coverage-changed", ["tools/apple_coverage.sh", "--changed"]),
-        ("release-build", ["bash", "-c", "set -euo pipefail; cd apple; xcodegen generate --quiet; "
+        ("release-build", ["python3", "tools/devcap.py", "run", "--pool", "build", "--hold", "3600",
+                           "--purpose", "local CI release build", "--", "bash", "-c",
+                           "set -euo pipefail; cd apple; xcodegen generate --quiet; "
                            'xcodebuild build -project FentonHome.xcodeproj -scheme FentonHome -configuration Release '
                            '-destination generic/platform=iOS -derivedDataPath "${DERIVED:?}" CODE_SIGNING_ALLOWED=NO']),
     ]

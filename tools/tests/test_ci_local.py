@@ -87,7 +87,15 @@ class LocalCiTests(unittest.TestCase):
         for family in ("iphone", "duo"):
             self.assertEqual(macos["hosted-" + family]["cmd"],
                              ["tools/ios_uitest.sh", "--only", family, "--hosted", "--force"])
-        self.assertEqual(macos["swift-test"]["cmd"], ["swift", "test", "--package-path", "apple"])
+        self.assertEqual(macos["swift-test"]["cmd"],
+                         ["python3", "tools/devcap.py", "run", "--pool", "build", "--pool", "swift-test",
+                          "--hold", "3600", "--purpose", "local CI swift test", "--",
+                          "swift", "test", "--package-path", "apple"])
+        release = macos["release-build"]["cmd"]
+        self.assertEqual(release[:11], ["python3", "tools/devcap.py", "run", "--pool", "build",
+                                        "--hold", "3600", "--purpose", "local CI release build", "--", "bash"])
+        self.assertEqual(release[11], "-c")
+        self.assertIn("xcodebuild build -project FentonHome.xcodeproj", release[12])
         runner = (ROOT / "tools" / "ios_uitest.sh").read_text()
         self.assertIn('DEVCAP=(python3 "$ROOT/tools/devcap.py" run', runner)
         self.assertIn('DEVCAP=(python3 "$ROOT/tools/ci_hosted.py" devcap run', runner)

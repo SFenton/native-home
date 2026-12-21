@@ -25,7 +25,7 @@ class SignoffTests(unittest.TestCase):
         with TemporaryDirectory() as root:
             one = self.file(root, "one.txt", "noise\n**SIGN-OFF: APPROVED**\n\n")
             two = self.file(root, "two.txt", "__SIGN-OFF: APPROVED__\n")
-            document, code = tandem_signoff.check("signoff", [one, two])
+            document, code = tandem_signoff.check("signoff", [one, two], repo_dir=Path(root))
         self.assertEqual(code, 0)
         self.assertTrue(document["unanimous"])
         self.assertEqual(document["status"], "approved")
@@ -34,7 +34,7 @@ class SignoffTests(unittest.TestCase):
         with TemporaryDirectory() as root:
             one = self.file(root, "one.txt", "SIGN-OFF: CHANGES-REQUESTED\n")
             two = self.file(root, "two.txt", "SIGN-OFF: approved\n")
-            document, code = tandem_signoff.check("signoff", [one, two])
+            document, code = tandem_signoff.check("signoff", [one, two], repo_dir=Path(root))
         self.assertEqual(code, 2)
         self.assertEqual(document["status"], "missing")
 
@@ -42,11 +42,11 @@ class SignoffTests(unittest.TestCase):
         with TemporaryDirectory() as root:
             one = self.file(root, "one.txt", "SIGN-OFF: APPROVED\n")
             two = self.file(root, "two.txt", "SIGN-OFF: CHANGES_REQUESTED\n")
-            document, code = tandem_signoff.check("signoff", [one, two])
+            document, code = tandem_signoff.check("signoff", [one, two], repo_dir=Path(root))
             self.assertEqual(code, 1)
             self.assertFalse(document["unanimous"])
             missing, missing_code = tandem_signoff.check(
-                "signoff", [one, Path(root) / "missing"]
+                "signoff", [one, Path(root) / "missing"], repo_dir=Path(root)
             )
         self.assertEqual(missing_code, 2)
         self.assertEqual(missing["status"], "missing")
@@ -73,11 +73,11 @@ class ValidationTests(unittest.TestCase):
         with TemporaryDirectory() as root:
             path = Path(root) / "validation.txt"
             path.write_text("`VALIDATION: GREEN`\n", encoding="utf-8")
-            document, code = tandem_signoff.check("validation", [path])
+            document, code = tandem_signoff.check("validation", [path], repo_dir=Path(root))
             self.assertEqual(code, 0)
             self.assertEqual(document["status"], "pass")
             path.write_text("VALIDATION: RED\n", encoding="utf-8")
-            document, code = tandem_signoff.check("validation", [path])
+            document, code = tandem_signoff.check("validation", [path], repo_dir=Path(root))
             self.assertEqual(code, 2)
             self.assertEqual(document["status"], "missing")
 
@@ -87,10 +87,10 @@ class ValidationTests(unittest.TestCase):
             two = Path(root) / "two"
             one.write_text("VALIDATION: PASS\n", encoding="utf-8")
             two.write_text("VALIDATION: PASS\n", encoding="utf-8")
-            document, code = tandem_signoff.check("validation", [one, two])
+            document, code = tandem_signoff.check("validation", [one, two], repo_dir=Path(root))
             self.assertEqual(code, 0)
             two.write_text("NIT: optional\nOUT-OF-SCOPE: later\nBLOCKER: V1 broken\nVALIDATION: FAIL\n")
-            document, code = tandem_signoff.check("validation", [one, two])
+            document, code = tandem_signoff.check("validation", [one, two], repo_dir=Path(root))
             self.assertEqual(code, 1)
             self.assertEqual(document["status"], "fail")
             self.assertEqual([item["severity"] for item in document["findings"]], ["NIT", "OUT-OF-SCOPE", "BLOCKER"])
@@ -121,9 +121,19 @@ class ValidationTests(unittest.TestCase):
         with TemporaryDirectory() as root:
             path = Path(root) / "result"
             path.write_text("VALIDATION: PASS\n", encoding="utf-8")
-            document, _ = tandem_signoff.check("validation", [path])
+            document, _ = tandem_signoff.check("validation", [path], repo_dir=Path(root))
         encoded = json.loads(json.dumps(document))
         self.assertEqual(encoded["schema"], "tandem-signoff/v1")
+
+    def test_cli_explicit_unmanaged_repo_dir_overrides_current_checkout(self):
+        with TemporaryDirectory() as root:
+            path = Path(root) / "verdict"
+            path.write_text("VALIDATION: PASS\n")
+            command = [sys.executable, str(Path(tandem_signoff.__file__)), "check", "--kind", "validation",
+                       "--repo-dir", root, "--json", str(path)]
+            result = subprocess.run(command, cwd=Path.cwd(), capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["status"], "pass")
 
 
 class DiagnosisAndRoleTests(unittest.TestCase):
