@@ -18,7 +18,7 @@ final class UKServerUIContinuousCommit {
     private var generation = 0
 
     init(policy: ServerUICommitPolicy, min: Double, max: Double, step: Double, detent: Double? = nil,
-         hasZero: Bool = false, hasAction: Bool, hasDragCall: Bool = false,
+         hasZero: Bool = false, hasAction: Bool, hasDragCall: Bool = false, holdMs: Double = Double(E.HOLD_MS),
          primary: @escaping (Double, E.Effect.Use, @escaping @MainActor (Bool) -> Void) -> Void = { _, _, done in done(true) },
          drag: ((Double, Bool, @escaping @MainActor (Bool) -> Void) -> Void)? = nil,
          release: ((Double) -> Void)? = nil) {
@@ -29,7 +29,7 @@ final class UKServerUIContinuousCommit {
         case .settle(let quiet): mapped = .settle(quietMs: quiet)
         }
         config = .init(policy: mapped, min: min, max: max, step: step, detent: detent,
-                       hasZeroAction: hasZero, hasAction: hasAction, hasDragCall: hasDragCall)
+                       hasZeroAction: hasZero, hasAction: hasAction, hasDragCall: hasDragCall, holdMs: holdMs)
         self.primary = primary; self.drag = drag; self.release = release
     }
 
@@ -46,13 +46,29 @@ final class UKServerUIContinuousCommit {
 
     func align(_ value: Double) { if state.phase == .idle { state.shown = value; state.lastLive = value } }
 
+    func syncLive(_ live: Double?) {
+        guard let live, lastLive != live else { return }
+        lastLive = live
+        let result = E.step(state, .liveUpdated(live, now), config: config)
+        state = result.state
+        schedule(result.wakeAt)
+    }
+
     func displayed(_ live: Double?) -> Double? {
         _ = generation
         if let live, lastLive != live {
+            let hadPrevious = lastLive != nil
             lastLive = live
             let result = E.step(state, .liveUpdated(live, now), config: config)
             state = result.state
-            schedule(result.wakeAt)
+            if hadPrevious, state.phase == .idle, state.inFlight == nil, state.queued == nil,
+               let hold = state.hold, !hold.failed {
+                state.hold = nil
+                state.shown = live
+                schedule(nil)
+            } else {
+                schedule(result.wakeAt)
+            }
         }
         guard let live else { return state.phase == .idle ? nil : state.shown }
         if state.phase == .idle, state.inFlight == nil, state.queued == nil, state.hold == nil { state.shown = live; state.lastLive = live }

@@ -147,7 +147,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         switch pan.state {
         case .began, .changed:
             width = host.bounds.width
-            if pan.state == .began { onBegin(shownValue()) }
+            if pan.state == .began, !isDragging { onBegin(shownValue()) }
             let x = pan.location(in: host).x
             let value = config.swipe.value(atX: x, width: width, isRightToLeft: host.effectiveUserInterfaceLayoutDirection == .rightToLeft)
             sampleDidChange(value)

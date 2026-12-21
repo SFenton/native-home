@@ -17,8 +17,7 @@ struct HostedWeatherCollectionPage {
 
     static func show(size: CGSize = CGSize(width: 393, height: 852)) throws -> HostedWeatherCollectionPage {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let corpus = apple.appendingPathComponent("Tests/HassCoreTests/ContractCorpus/accept/surface-ground-weather-atmosphere.json")
-        var root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: corpus))
+        var root = try ServerUIRendererFixture.json()
         let records = try JSONDecoder().decode(
             JSONValue.self,
             from: Data(contentsOf: apple.appendingPathComponent("Tests/HassCoreTests/ServerUIRecordsFixture.json"))
@@ -29,10 +28,28 @@ struct HostedWeatherCollectionPage {
         }
         props["template"] = .string("recipes")
         collectionJSON["props"] = .object(props)
+        var sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
+        sources.append(.object([
+            "id": .string("source-weather-ground"), "kind": .string("model"), "model": .string("home-weather@1"),
+            "inputs": .object([
+                "weatherEntityId": .object(["type": .string("literal"), "value": .string("weather.demo_home")]),
+                "sunEntityId": .object(["type": .string("literal"), "value": .string("sun.demo_sun")]),
+                "units": .string("source@1"),
+            ]),
+        ]))
+        root = try ServerUIRendererFixture.changing(root, path: "/document/dataSources", to: .array(sources))
+        root = try ServerUIRendererFixture.changing(
+            root, path: "/document/modals/0/layout/ground",
+            to: .object(["type": .string("scene"), "preset": .string("weather-atmosphere@1"), "sourceId": .string("source-weather-ground")])
+        )
+        root = try ServerUIRendererFixture.changing(root, path: "/document/modals/0/presentation/appearance", to: .string("dark"))
         root = try ServerUIRendererFixture.changing(
             root, path: "/document/modals/0/components", to: .array([.object(collectionJSON)])
         )
-        let capabilities = Set(try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string) + ["sh.collection@1"])
+        let capabilities = Set(
+            try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string)
+                + ["sh.collection@1", "sh.home-weather@1", "sh.surface-ground@1"]
+        )
         root = try ServerUIRendererFixture.changing(
             root, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string))
         )

@@ -18,10 +18,13 @@ public enum ContinuousCommit {
         public var hasZeroAction: Bool
         public var hasAction: Bool
         public var hasDragCall: Bool
+        public var holdMs: Double
         public init(policy: Policy, min: Double, max: Double, step: Double, detent: Double? = nil,
-                    hasZeroAction: Bool = false, hasAction: Bool = true, hasDragCall: Bool = false) {
+                    hasZeroAction: Bool = false, hasAction: Bool = true, hasDragCall: Bool = false,
+                    holdMs: Double = Double(HOLD_MS)) {
             self.policy = policy; self.min = min; self.max = max; self.step = step; self.detent = detent
             self.hasZeroAction = hasZeroAction; self.hasAction = hasAction; self.hasDragCall = hasDragCall
+            self.holdMs = holdMs
         }
         fileprivate var hasAnyCall: Bool { hasAction || hasDragCall }
     }
@@ -192,7 +195,7 @@ public enum ContinuousCommit {
                 }
             }
             if value != s.start { effects.append(.emitRelease(value, tag: s.activeTag)) }
-            s.hold = sends ? .init(value: value, until: now + Double(Self.HOLD_MS), failed: false) : nil
+            s.hold = sends ? .init(value: value, until: now + config.holdMs, failed: false) : nil
             s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.phase = .idle
         }
         switch input {
@@ -207,7 +210,7 @@ public enum ContinuousCommit {
             if s.queued?.isFinal != true { s.queued = nil }
             let transmitted = s.inFlight?.value ?? s.lastSubmitted
             if config.hasAnyCall, let transmitted {
-                s.hold = .init(value: transmitted, until: now + Double(Self.HOLD_MS), failed: false); s.shown = transmitted
+                s.hold = .init(value: transmitted, until: now + config.holdMs, failed: false); s.shown = transmitted
             } else { s.shown = s.start }
             s.phase = .idle
         case .step(let value, let now):
@@ -245,7 +248,7 @@ public enum ContinuousCommit {
                     if s.phase == .drag || s.phase == .burst { s.lastSent = nil }
                     else if !done.isFinal, let confirmed = s.lastSubmitted, confirmed != done.value {
                         if abs(s.lastLive - confirmed) <= config.step / 2 { s.hold = nil; s.shown = s.lastLive }
-                        else { s.hold = .init(value: confirmed, until: now + Double(Self.HOLD_MS), failed: false); s.shown = confirmed }
+                        else { s.hold = .init(value: confirmed, until: now + config.holdMs, failed: false); s.shown = confirmed }
                     } else if s.hold != nil { s.hold?.failed = true; s.shown = s.lastLive }
                 }
             }

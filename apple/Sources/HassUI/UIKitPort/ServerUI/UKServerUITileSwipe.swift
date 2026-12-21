@@ -59,10 +59,12 @@ final class UKServerUITileSwipeBinding {
         self.links = page.continuousLinks
         controller = UKTileSwipeController(host: view, config: config)
         let following = swipe.follow?.mode != nil && swipe.follow?.mode != .none
+        let holdMs = (swipe.action?.optimistic.first?.revertAfterSeconds ?? 4) * 1_000
         commitEngine = UKServerUIContinuousCommit(policy: swipe.commit, min: swipe.range.min, max: swipe.range.max, step: swipe.range.step,
                                                    detent: swipe.detent, hasZero: !following && swipe.zeroAction != nil,
                                                    hasAction: !following && swipe.action != nil,
                                                    hasDragCall: !following && swipe.onDragChange?.hasCall == true,
+                                                   holdMs: holdMs,
                                                    primary: { [weak self] value, use, done in
             if following { done(true) } else { self?.commit(value, use: use, completion: done) ?? done(true) }
         }, drag: following ? nil : { [weak self, weak page, weak view] value, call, done in
@@ -129,8 +131,9 @@ final class UKServerUITileSwipeBinding {
         guard let view else { return }
         let config = controller.config
         let liveFill = config.showsBand && tile.look.filledWhen != nil
+        let liveSubtitle = liveFill || (config.showsBand && (swipe.follow != nil || followPreview != nil))
         view.showSwipeFrame(level: value.map { config.swipe.fraction(of: $0) },
-                            subtitle: config.showsBand && !view.model.isError ? value.map { swipe.format($0) } : nil,
+                            subtitle: liveSubtitle && !view.model.isError ? value.map { swipe.format($0) } : nil,
                             isActive: liveFill ? value.map { $0 > swipe.range.min } : nil,
                             usesBand: config.showsBand, fillsWhenActive: liveFill)
     }
@@ -184,7 +187,11 @@ final class UKServerUITileSwipeBinding {
         guard direct else { return }
         direct = false
         if driving { links?.release(parentId: tile.node.id, value: value, now: now) }
-        else { commitEngine.end(value); links?.release(parentId: tile.node.id, value: value, now: now) }
+        else {
+            commitEngine.syncLive(effective(live()))
+            commitEngine.end(value)
+            links?.release(parentId: tile.node.id, value: value, now: now)
+        }
         driving = false
         links?.noteChildChanged(id: tile.node.id)
     }

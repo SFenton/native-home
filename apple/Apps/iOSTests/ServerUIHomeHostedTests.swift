@@ -481,18 +481,27 @@ final class ServerUIHomeHostedTests: XCTestCase {
 
     func testNetworkLifetimeBlocksControlRetargetAndTitleReplacementAfterOverlayExpiry() async throws {
         let caller = HomeHostedHeldCaller()
-        let (host, window, _) = try makeHost(caller: caller)
+        var base = try json()
+        let capabilities = Set(try XCTUnwrap(base["capabilities"]?.array).compactMap(\.string) + ["sh.room-light-power@1"])
+        base = try ServerUIRendererFixture.changing(base, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
+        base = try ServerUIRendererFixture.changing(base, path: "/document/dataSources/0/inputs/format", to: .string("room"))
+        base = try ServerUIRendererFixture.changing(base, path: "/document/modals/0/components/0/children/0/props/powerSourceId", to: .string("fixture-light-source"))
+        let (host, window, _) = try makeHost(caller: caller, value: base)
         defer { window.isHidden = true; caller.finish() }
         let light = try XCTUnwrap(host.bindings.lights["fixture-light-source"])
         let task = try light.perform(LightControl.power("light.demo_study", on: true))
         await caller.waitForStart()
         light.actions.overlay.reset("light.demo_study")
         XCTAssertTrue(light.hasPendingIntent)
-        for (path, replacement) in [
-            ("/document/dataSources/2/inputs/entityId/value", "light.demo_other"),
-            ("/document/pages/1/components/0/title", "Changed while in flight"),
-        ] {
-            let candidate = try publication(ServerUIRendererFixture.changing(json(), path: path, to: .string(replacement)))
+        let retargeted = try ServerUIRendererFixture.changing(
+            ServerUIRendererFixture.changing(base, path: "/document/dataSources/0/inputs/entityIds/0/value", to: .string("light.demo_other")),
+            path: "/document/dataSources/2/inputs/entityId/value", to: .string("light.demo_other")
+        )
+        let renamed = try ServerUIRendererFixture.changing(
+            base, path: "/document/modals/0/components/0/children/0/title", to: .string("Changed while in flight")
+        )
+        for candidateJSON in [retargeted, renamed] {
+            let candidate = try publication(candidateJSON)
             XCTAssertThrowsError(try host.validateUpdate(candidate)) {
                 XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .interactionBlocked)
             }
