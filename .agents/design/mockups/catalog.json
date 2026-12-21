@@ -5156,7 +5156,7 @@
       "title": "Appearance section (Background Blur, count badge, App Icon)",
       "path": "components/settings/appearance-settings-section",
       "sources": [
-        "apple/Sources/HassUI/UIKitPort/Design/UKPercentSliderRow.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPreferencesProvider.swift",
         "apple/Sources/HassUI/UIKitPort/Features/Settings/UKAppIcon.swift"
       ],
@@ -7846,9 +7846,8 @@
       "sources": [
         "apple/Sources/HassDesign/TileFinish.swift",
         "apple/Sources/HassDesign/TileLayout.swift",
-        "apple/Sources/HassDesign/TintedGlassGround.swift",
-        "apple/Sources/HassUI/UIKitPort/Design/UKTilePaint.swift",
-        "apple/Sources/HassDesign/TintedGlassSheen.swift"
+        "apple/Sources/HassDesign/TileGround.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKTilePaint.swift"
       ],
       "docs": [
         ".agents/design/direction-g.md"

@@ -258,7 +258,7 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassDesign/TintedGlass",
+   "prefix": "apple/Sources/HassDesign/TileGround",
    "swift": [
     "ChipTint",
     "ColorFamily"
