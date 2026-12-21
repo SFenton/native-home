@@ -11,7 +11,8 @@
 | Restyle a surface; the app icon | [direction-g](design/direction-g.md) |
 | See how a surface looks and moves | [mockups](design/mockups/README.md) |
 | Write or review SwiftUI | [swiftui](platforms/apple/swiftui.md) |
-| Delegate a multi-model design/implementation/validation task | [tandem-delegation](skills/tandem-delegation/SKILL.md) |
+| Delegate a multi-model design/implementation/validation task | [tandem-delegate](skills/tandem-delegate/SKILL.md) |
+| Validate and fix a scoped issue | [validate-and-fix](skills/validate-and-fix/SKILL.md) |
 | Shepherd a pull request from setup to merge | [pr](skills/pr/SKILL.md), [pull-requests](workflow/pull-requests.md) |
 | The issue form and feedback flow | [feedback](pages/settings/feedback.md) |
 | Sign-in, tokens, Keychain | [auth](platforms/apple/auth.md) |

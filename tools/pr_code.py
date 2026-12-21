@@ -15,6 +15,11 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+if __package__:
+    from .tandem_signoff import managed_marker
+else:
+    from tandem_signoff import managed_marker
+
 # region Configuration
 
 SCHEMA = "sh.pr-code/v1"
@@ -184,8 +189,16 @@ def load_registry(config: Optional[str] = None) -> List[Dict[str, Any]]:
 
 
 def _expanded_paths(values: Sequence[str]) -> List[Path]:
-    """Expand host-local registry paths."""
-    return [Path(value).expanduser().resolve() for value in values]
+    """Expand configured environment paths; unset placeholders are not checkouts."""
+    paths = []
+    for value in values:
+        if value.startswith("${T3_WORKTREES_DIR}"):
+            expanded = value.replace("${T3_WORKTREES_DIR}", os.environ.get("T3_WORKTREES_DIR", "~/.t3/worktrees"))
+        else:
+            expanded = os.path.expandvars(value)
+        if "$" not in expanded:
+            paths.append(Path(expanded).expanduser().resolve())
+    return paths
 
 
 def _inside(path: Path, roots: Sequence[Path]) -> bool:
@@ -218,20 +231,20 @@ def _candidate_paths(registry: Sequence[Dict[str, Any]]) -> List[Path]:
     found: List[Path] = []
     for repo in registry:
         for primary in repo.get("primaries", []):
-            path = Path(primary).expanduser().resolve()
-            if path.is_dir():
-                found.append(path)
+            for path in _expanded_paths([primary]):
+                if path.is_dir():
+                    found.append(path)
         for raw_root in repo.get("worktreeRoots", []):
-            root = Path(raw_root).expanduser().resolve()
-            if not root.is_dir():
-                continue
-            try:
-                children = sorted(root.iterdir())
-            except OSError:
-                continue
-            for child in children:
-                if child.is_dir() and (child / ".git").exists():
-                    found.append(child.resolve())
+            for root in _expanded_paths([raw_root]):
+                if not root.is_dir():
+                    continue
+                try:
+                    children = sorted(root.iterdir())
+                except OSError:
+                    continue
+                for child in children:
+                    if child.is_dir() and (child / ".git").exists():
+                        found.append(child.resolve())
     unique: List[Path] = []
     for path in found:
         if path not in unique:
@@ -302,12 +315,13 @@ def _registry_for_path(path: Path, registry: Sequence[Dict[str, Any]]) -> Option
                 if nested.split("/", 1)[1].casefold() == str(repo.get("slug", "")).casefold():
                     return repo
     for repo in registry:
+        if repo.get("key") == "app" and repo.get("slug") == "SFenton/native-home" and root == REPO_ROOT:
+            return repo
         paths = list(repo.get("primaries", [])) + list(repo.get("protected", []))
         if _inside(root, _expanded_paths(paths)):
             return repo
         for raw in repo.get("worktreeRoots", []):
-            candidate = Path(raw).expanduser().resolve()
-            if _inside(root, [candidate]):
+            if _inside(root, _expanded_paths([raw])):
                 return repo
     return None
 
@@ -1184,6 +1198,18 @@ def _refused(config: Dict[str, Any], path: Path, reason: str, code: int = 3) -> 
     return record
 
 
+def _managed_guard(path: Path, args: argparse.Namespace, force: bool = False) -> None:
+    """Refuse child-owned mutations unless explicitly permitted by the operator."""
+    if (getattr(args, "dry_run", False) and not force) or getattr(args, "allow_managed", False):
+        return
+    try:
+        managed, _ = managed_marker(path)
+    except ValueError as error:
+        raise PrError(5, "child_refused", str(error)) from error
+    if managed:
+        raise PrError(5, "child_refused", "managed worktree: mutating PR actions require --allow-managed")
+
+
 def _process_repo(
     config: Dict[str, Any],
     path: Path,
@@ -1199,6 +1225,7 @@ def _process_repo(
         refused = _refused(config, path, "unconfigured")
         return refused
     try:
+        _managed_guard(path, args)
         state = _git_state(path, config, args)
         record.update({key: state[key] for key in (
             "branch", "head", "dirty", "protected", "protectedCommonDir"
@@ -1595,6 +1622,7 @@ def pr_merge(
 ) -> Tuple[Dict[str, Any], int]:
     """Safely complete a head-pinned squash merge or arm auto-merge for one PR."""
     config, root = _resolve_single_repo(registry, args.path, cwd)
+    _managed_guard(root, args, force=True)
     number = _resolve_pr_number(config, root, args.pr, args.branch)
     pr = _view_pr(config, number)
     checks = summarize_checks(pr.get("statusCheckRollup"), config.get("requiredCheck"))
@@ -1735,6 +1763,7 @@ def build_parser() -> argparse.ArgumentParser:
         command.add_argument("--auto-merge", action="store_true")
         command.add_argument("--allow-dirty", action="store_true")
         command.add_argument("--allow-protected", action="store_true")
+        command.add_argument("--allow-managed", action="store_true")
         command.add_argument("--skip-preflight", action="store_true")
         command.add_argument("--dry-run", action="store_true")
         command.add_argument("--json", action="store_true")
@@ -1752,6 +1781,7 @@ def build_parser() -> argparse.ArgumentParser:
     merge_cmd.add_argument("--pr", type=int)
     merge_cmd.add_argument("--ready", action="store_true")
     merge_cmd.add_argument("--auto", action="store_true")
+    merge_cmd.add_argument("--allow-managed", action="store_true")
     merge_cmd.add_argument("--dry-run", action="store_true")
     merge_cmd.add_argument("--json", action="store_true")
     merge_cmd.add_argument("--config")
@@ -1787,6 +1817,21 @@ def main(argv: Optional[List[str]] = None) -> int:
             document, code = discover(registry, Path.cwd())
             _emit(document, args.json)
             return code
+        if args.mode == "merge" and args.allow_managed is False:
+            try:
+                target = Path(args.path).expanduser().resolve() if args.path else Path.cwd()
+                _managed_guard(target, args, force=True)
+            except PrError as error:
+                _emit(_fatal_document(args.mode, error, args.dry_run), args.json)
+                return error.code
+        if args.mode == "app" and not args.dry_run and not args.allow_managed:
+            targets = [Path(raw).expanduser().resolve() for raw in args.path] or [Path.cwd()]
+            try:
+                for target in targets:
+                    _managed_guard(target, args)
+            except PrError as error:
+                _emit(_fatal_document(args.mode, error), args.json)
+                return error.code
         if shutil.which("gh") is None:
             error = PrError(2, "missing-gh", "gh is required")
             document = _fatal_document(args.mode, error, getattr(args, "dry_run", False))

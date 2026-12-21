@@ -509,7 +509,7 @@ class MissingFamilySimulatorTests(unittest.TestCase):
     def test_a_pool_without_the_duo_reports_a_gap_and_exits_78(self):
         out = self.run_with_pool(self.POOL, "--only", "duo")
         self.assertEqual(out.returncode, 78, out.stdout + out.stderr)
-        self.assertIn("GAP: duo simulator not in pool (iPhone Duo (HASS))", out.stdout)
+        self.assertIn("GAP: duo simulator not in pool (iPhone Duo)", out.stdout)
 
     def test_the_duo_name_follows_the_override(self):
         out = self.run_with_pool(self.POOL, "--only", "duo", FENTON_SIM_DUO="Some Duo")
@@ -522,14 +522,14 @@ class MissingFamilySimulatorTests(unittest.TestCase):
         self.assertEqual(out.stdout.count("GAP:"), 1)
         self.assertIn("GAP: ipad simulator not in pool (iPad Pro 11-inch (M5))", out.stdout)
 
-    HASS_POOL = (
+    CUSTOM_POOL = (
         "-- iOS 27.0 --\n"
-        "    iPhone Duo (HASS) (33333333-3333-3333-3333-333333333333) (Shutdown) \n"
-        "    iPhone Duo (HASS) (pool 2) (44444444-4444-4444-4444-444444444444) (Shutdown) \n"
+        "    iPhone Duo (custom) (33333333-3333-3333-3333-333333333333) (Shutdown) \n"
+        "    iPhone Duo (custom) (pool 2) (44444444-4444-4444-4444-444444444444) (Shutdown) \n"
     )
 
     def test_a_bare_name_is_not_satisfied_by_a_longer_sibling_or_pool_clone(self):
-        out = self.run_with_pool(self.HASS_POOL, "--only", "duo", FENTON_SIM_DUO="iPhone Duo")
+        out = self.run_with_pool(self.CUSTOM_POOL, "--only", "duo", FENTON_SIM_DUO="iPhone Duo")
         self.assertEqual(out.returncode, 78, out.stdout + out.stderr)
         self.assertIn("GAP: duo simulator not in pool (iPhone Duo)", out.stdout)
 
@@ -616,7 +616,7 @@ class HostedModeSimulatorTests(unittest.TestCase):
 
     def test_unset_keeps_the_local_names(self):
         self.assertIn("(iPhone 17 Pro)", self.gaps("iphone").stdout)
-        self.assertIn("(iPhone Duo (HASS))", self.gaps("duo").stdout)
+        self.assertIn("(iPhone Duo)", self.gaps("duo").stdout)
         self.assertIn("(iPhone 17 Pro)", self.gaps("iphone", FENTON_CI_HOSTED="0").stdout)
 
     def test_the_variable_alone_never_leaves_the_local_names_or_holds(self):

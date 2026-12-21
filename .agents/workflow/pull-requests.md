@@ -7,6 +7,7 @@
 - [pr](../skills/pr/SKILL.md) shepherds a pull request from branch setup to complete squash merge.
 - `tools/pr_code.py` provides `discover`, `app`, `all`, `status` and `merge`.
 - The CLI registry is `tools/pr_repos.json`; optional host-local additions (`$SH_PR_REPOS_FILE` or `~/.sh-pr-repos.json`) merge by `key`.
+- A `TANDEM-ROLE:` child or managed worktree owns only its brief: no repository skills, subagents, worktree/port allocation, commits, pushes, PRs or PR watch. Evidence goes only to `$TANDEM_EVIDENCE_DIR`; the parent owns delivery. Mutating `app`/`merge` actions in a managed checkout require explicit `--allow-managed`; a dry-run `app` remains read-only.
 
 ## Repository settings
 
@@ -46,5 +47,5 @@ Link every created or updated PR. Start `watch_pull_request` while checks or aut
 - `0`: succeeded (or already merged for `merge`).
 - `1`: partial success plus a refusal/failure in multi-repo `all` mode.
 - `2`: usage, invalid config, or missing `git`/`gh`.
-- `3`–`6`: first refusal or failure (`3` guard/policy refusal, `4` git failure, `5` GitHub API failure, `6` preflight failure).
+- `3`–`6`: first refusal or failure (`3` guard/policy refusal, `4` git failure, `5` GitHub API failure or managed child refusal, `6` preflight failure).
 - `7`: every target has no changes or is already merged (`app`/`all`).

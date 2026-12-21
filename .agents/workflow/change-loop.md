@@ -27,7 +27,7 @@ Custom scroll, blur, mask, material, list, header, sheet, paging or layout machi
 | 7. Self-review | Review SwiftUI diffs against [swiftui](../platforms/apple/swiftui.md). UIKit screens follow [uikit-port](../platforms/apple/uikit-port.md). |
 | 8. Verify | Check the result on the simulator against the mockup and update the mockup in the same change. Motion ships with signposts and a performance test. |
 | 9. Record | Keep docs in sync with the change; a pattern's doc changes in the same change as its code. |
-| 10. Land | Shepherd the branch through setup, preflight, CI (`pr-checks`) and squash merge with [pr](../skills/pr/SKILL.md) ([pull-requests](pull-requests.md)). |
+| 10. Land | The parent shepherds the branch through setup, preflight, CI (`pr-checks`) and squash merge with [pr](../skills/pr/SKILL.md) ([pull-requests](pull-requests.md)). A `TANDEM-ROLE:` child or managed worktree does only its brief: no repository skills, subagents, worktree/port allocation, commits, pushes or PRs; evidence only to `$TANDEM_EVIDENCE_DIR`. |
 
 - `tools/pattern_guard.py` reports zero errors on every pull request; it runs in `pr-checks`.
-- Non-trivial multi-model changes can use [tandem-delegation](../skills/tandem-delegation/SKILL.md) for design, cross-review, implementation and final validation.
+- Operator-initiated, top-level multi-model changes can use [tandem-delegate](../skills/tandem-delegate/SKILL.md) for design, cross-review, implementation and final validation.

@@ -4,7 +4,7 @@
 # TEST_RUNNER_ variables; they are never printed or committed.
 #
 # Capacity: the app compiles once under a machine-wide `build` slot, then each family runs under its
-# device gate plus a `simulator` slot (tools/devcap.py, shared with FestivalNativeApps). When the Mac is
+# device gate plus a `simulator` slot (tools/devcap.py, shared with other local work). When the Mac is
 # full the script waits its turn; `python3 tools/devcap.py status` shows who holds what.
 #
 # Bad simulators: one that fails sim_healthy twice is recorded in apple/.build/sim-bad/<udid> for 6 h (tools/sim_bad.py) and never
@@ -50,7 +50,7 @@
 #   --quick skips `xcodegen` when project.yml is unchanged (the compile is skipped by the products cache whenever the code is
 #   unchanged). Use it when iterating on one test. The device hold is sized from the selected test count (tools/uitest_support.py): 120 s per test method + 5 minutes,
 #   at least 10 minutes, at most 7200 s (FENTON_DEVCAP_HOLD overrides).
-#   Run it through `tools/bg_run.py LABEL -- tools/ios_uitest.sh …` for a digest, not a log: foreground in a sub-agent, run_in_background in the main session.
+#   Run it in the foreground in a sub-agent or in the background in the main session.
 #   FENTON_DERIVED_DATA=DIR builds and tests with -derivedDataPath DIR (CI gives each run its own and deletes it; unset = Xcode's default).
 #   --hosted runs only the app-hosted unit tests, FentonHomeTests. FENTON_HOSTED_FILTER='Class1 Class2' limits it to those classes.
 #   --tests does not select hosted tests (they are not UI tests); use FENTON_HOSTED_FILTER.
@@ -106,7 +106,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# Simulator names (the Duo is the product device "iPhone Duo (HASS)", .agents/testing/apple/devices.md; bare "iPhone Duo" is shared); override with FENTON_SIM_IPHONE / FENTON_SIM_DUO / FENTON_SIM_IPAD to pin one device.
+# Simulator names (see .agents/testing/apple/devices.md); override with FENTON_SIM_IPHONE / FENTON_SIM_DUO / FENTON_SIM_IPAD to pin one device.
 # Without an override each family draws from a pool of identical simulators ("<name>", "<name> (pool 2)", …,
 # FENTON_SIM_POOL members, default the simulator slot count), so lanes on the same device type run in
 # parallel; a lane keeps its last (warm) pool member while it is free.
@@ -128,7 +128,7 @@ device_name() {
   fi
   case "$1" in
     iphone) echo "${FENTON_SIM_IPHONE:-iPhone 17 Pro}" ;;
-    duo) echo "${FENTON_SIM_DUO:-iPhone Duo (HASS)}" ;;
+    duo) echo "${FENTON_SIM_DUO:-iPhone Duo}" ;;
     ipad) echo "${FENTON_SIM_IPAD:-iPad Pro 11-inch (M5)}" ;;
   esac
 }
@@ -140,7 +140,7 @@ pick_udid() {
   if [[ $CI_HOSTED == 1 ]]; then
     udid="$(sim_pool_family_udid "$family")"  # the lookup sim_settle.sh warms: the settled simulator is the tested one
   elif [[ -n "$(pinned_name "$family")" ]]; then
-    # Resolve the UDID: xcodebuild's name= matcher misses names with parentheses ("iPhone 17 Pro (Rooms)").
+    # Resolve the UDID: xcodebuild's name= matcher misses names with parentheses.
     udid="$(sim_pool_list | sim_pool_udid "$name")"
   else
     # tools/sim_bad.py wraps devcap pick-sim: it skips members recorded bad (two failed health checks, 6 h TTL) and reports
