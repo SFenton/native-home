@@ -214,7 +214,7 @@ final class UKHostedSliderPowerSpinTests: XCTestCase {
                                        target: ["entity_id": .literal(.string(Self.light))])
         let resolved = try XCTUnwrap(call.resolve(r.host.reader()))
         // A pending on another entity at the tile's own site: the tile's disc stays quiet.
-        _ = runner.run(site: Self.tileID, call: call, resolved: resolved, entities: [(entityID: "light.other", value: value("on"))])
+        _ = runner.run(site: Self.tileID, call: call, resolved: resolved, entities: [(entityID: "light.demo_other", value: value("on"))])
         let first = await HostedPage.settle { r.caller.completed == ["light.turn_on"] }
         XCTAssertTrue(first, "the other-entity call answered")
         XCTAssertEqual(runner.isPending(entityID: Self.light, node: Self.tileID), false,
