@@ -8,6 +8,7 @@
 | [auth.md](auth.md) | Sign-in flow, token storage and refresh |
 | [connection-lifecycle.md](connection-lifecycle.md) | Websocket, backgrounding, snapshot cache, in-place updates |
 | [build-and-run.md](build-and-run.md) | XcodeGen, SwiftPM tests, simulators |
+| [api-docs.md](api-docs.md) | Confirming an Apple API and its availability; compiling iOS code |
 | [swiftui.md](swiftui.md) | Rules for the SwiftUI that remains |
 | [studio-publication.md](studio-publication.md) | Changing the Studio draft and publishing it (the Studio CLI) |
 | [capacity.md](capacity.md) | Machine-wide simulator, device and build slots (`tools/devcap.py`) |
