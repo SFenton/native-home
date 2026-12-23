@@ -56,6 +56,19 @@ final class UKServerUICallRunner {
         calls.contains { ($0.key == node || $0.key.hasPrefix(node + "#")) && $0.value > 0 }
     }
 
+    /// Whether a power-state transition `node` declared on `entityID` is still pending — the optimistic value shows and the
+    /// house has not confirmed it yet.
+    ///
+    /// Unlike ``isBusy(node:)`` (any call or any optimistic value at the node), this is keyed on the one entity the tile's
+    /// power disc shows: a brightness commit whose declared value equals the live state keeps no pending value, so a
+    /// stay-on drag never spins the disc.
+    func isPending(entityID: String, node: String) -> Bool {
+        for (site, model) in models where site == node || site.hasPrefix(node + "#") {
+            if model.isPending(entityID) { return true }
+        }
+        return false
+    }
+
     /// Identifies every failed attempt from `node` that is still reporting a failure, including timed-out optimistic intents.
     ///
     /// Older attempts keep their own failure slots, but can neither replace nor clear the current slot.

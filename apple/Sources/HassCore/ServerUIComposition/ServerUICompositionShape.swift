@@ -1334,6 +1334,7 @@ extension ServerUICompositionShape {
             "settleTimeoutSeconds": .number(0, 600, integer: true), "errorHoldSeconds": .number(0, 60, integer: true),
             "onTimeout": .choice(StateRequest.OnTimeout.allCases.map(\.rawValue)),
             "pendingWords": .optional(array(object(["service": serviceName, "text": word]), 8)),
+            "pendingStates": .optional(.dictionary(serviceName, word, 16)),
             "errorWords": .optional(word), "script": .optional(entityId), "errorTimer": .optional(entityId)
         ])
     }()

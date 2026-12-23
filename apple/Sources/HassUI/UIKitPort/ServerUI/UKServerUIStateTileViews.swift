@@ -155,7 +155,7 @@ enum UKServerUIStateTileViews {
                 let entityUnavailable = state?.isUnavailable != false
                 face = Self.face(for: tile, binding: style, library: renderer.publication.document.stateStyles,
                                  capability: renderer.stateStylesEnabled, state: state,
-                                 request: .init(isInFlight: busy, failed: !hidden && failed, isUnknown: hidden || loading || entityUnavailable),
+                                 request: .init(isInFlight: busy && renderer.callRunner.isPending(entityID: style.entityId, node: tile.node.id), failed: !hidden && failed, isUnknown: hidden || loading || entityUnavailable),
                                  shown: busy ? renderer.callRunner.pendingState(style.entityId) : nil,
                                  sending: renderer.callRunner.isSending(node: tile.node.id), hidden: hidden)
                 unavailable = entityUnavailable || face.model.isUnavailable
