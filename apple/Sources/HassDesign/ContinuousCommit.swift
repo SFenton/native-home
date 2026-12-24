@@ -100,6 +100,16 @@ public enum ContinuousCommit {
         return live
     }
 
+    /**
+     * The bottom of a drag is a target zone, not a point. The value under a finger is the tile's full width mapped across
+     * the range and snapped to the step, so the mapped minimum is a sub-pixel target, the band's visual edge sits a few
+     * points in from it, and a finger "at the bottom" lands one to a few steps short of it. A release within this window
+     * of the minimum reads as the minimum — the zero action — so the drag's bottom is where the zero action fires,
+     * whatever point of the bottom the finger landed on. The window never falls below one step: the smallest nonzero
+     * value is the least a release near the minimum can give up to the zone.
+     */
+    public static func zeroWindow(_ config: Config) -> Double { max(config.step, 0.05 * (config.max - config.min)) }
+
     private static func wakeAt(_ s: State, _ p: Policy) -> Double? {
         var dates: [Double] = []
         if (s.phase == .drag || s.phase == .burst), case .live(let interval, _, _) = p,
@@ -142,6 +152,9 @@ public enum ContinuousCommit {
         func atBound(_ value: Double, _ bound: Double) -> Bool {
             abs(value - bound) < min(1e-6, config.step / 2)
         }
+        func atZero(_ value: Double) -> Bool {
+            value <= config.min + Self.zeroWindow(config) + 1e-9
+        }
         func clamp(_ value: Double) -> Double {
             config.hasZeroAction && atBound(value, config.min) ? min(config.max, config.min + config.step) : value
         }
@@ -176,16 +189,19 @@ public enum ContinuousCommit {
             }
         }
         func release(_ value: Double, _ now: Double) {
-            if value != s.shown { s.shown = value; effects.append(.emitLocalDrag(value, tag: s.activeTag)) }
             if value == s.start && !s.anySent {
                 s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.phase = .idle; return
             }
-            let zero = config.hasZeroAction && atBound(value, config.min)
+            let zero = config.hasZeroAction && atZero(value)
+            // A release within the zero window reads as the minimum: the call, the emitted release and the hold all carry the
+            // true zero, so the optimistic face says the zero word at once and the house's confirmation of the minimum clears it.
+            let settled = zero ? config.min : value
+            if settled != s.shown { s.shown = settled; effects.append(.emitLocalDrag(settled, tag: s.activeTag)) }
             let sends = zero || config.hasAnyCall
             if sends {
-                if zero || value != s.lastSent {
-                    submit(value, use: zero ? .zero : .action, final: true, dragCall: !zero && !config.hasAction && config.hasDragCall)
-                    s.lastSent = value
+                if zero || settled != s.lastSent {
+                    submit(settled, use: zero ? .zero : .action, final: true, dragCall: !zero && !config.hasAction && config.hasDragCall)
+                    s.lastSent = settled
                 } else if s.queued != nil {
                     s.queued?.isFinal = true
                     if !config.hasAction && config.hasDragCall { s.queued?.includeDragCall = true }
@@ -194,8 +210,8 @@ public enum ContinuousCommit {
                     if !config.hasAction && config.hasDragCall { s.inFlight?.includeDragCall = true }
                 }
             }
-            if value != s.start { effects.append(.emitRelease(value, tag: s.activeTag)) }
-            s.hold = sends ? .init(value: value, until: now + config.holdMs, failed: false) : nil
+            if settled != s.start { effects.append(.emitRelease(settled, tag: s.activeTag)) }
+            s.hold = sends ? .init(value: settled, until: now + config.holdMs, failed: false) : nil
             s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.phase = .idle
         }
         switch input {

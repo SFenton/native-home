@@ -277,4 +277,107 @@ final class UKHostedSliderPowerSpinTests: XCTestCase {
         XCTAssertTrue(cleared, "the confirmation clears the pending")
         HostedPage.hideTracked()
     }
+
+    // MARK: Z — the zero path: the bottom of a drag is where the light turns off
+
+    /// The value a release carries is the finger's last sample snapped to the range: the mapped zero (x = 0 across the
+    /// tile's width) is a sub-pixel target, and the band's visual edge sits a few points in from it. The release's zero
+    /// window reads a release near the minimum as the minimum — the zero action — so the drag's bottom is where the
+    /// light turns off, whatever point of the bottom the finger landed on.
+    /// The `brightness_pct` a recorded call carried, as a number.
+    private static func brightness(of data: [String: any Sendable]?) -> Double? {
+        guard let pct = data?["brightness_pct"] else { return nil }
+        if let number = pct as? NSNumber { return number.doubleValue }
+        return pct as? Double
+    }
+
+    private static func confirmOff(_ r: Rig) async {
+        r.store.apply([EntityState(entityId: Self.light, state: "off", attributes: ["brightness": .number(0), "supported_color_modes": .array([.string("brightness")])])])
+        let settled = await HostedPage.settle { r.disc?.phase == .ready }
+        XCTAssertTrue(settled, "the house's off confirms the zero release")
+        XCTAssertEqual(r.disc?.verb, "Turn On", "the face ends power-ON after the light went off")
+    }
+
+    /// The operator's timing scenario in real time: a drag from on down to the bottom with the finger pausing between
+    /// samples (the live commit's 500 ms interval wakes while the finger is still down), a hold at the bottom, and the
+    /// release there. The wake flushes may send dim `turn_on` commits while the finger is down (the mid-drag clamp maps
+    /// the exact bottom to one step), but the release at the bottom must still send the `zeroAction`: the zero path ends
+    /// in turn-off, never in a brightness call the house clamps to the light's minimum.
+    func testAHeldDragToTheBottomInRealTimeEndsInTurnOff() async throws {
+        let r = try await rig(state: "on", brightness: 50)
+        defer { r.window.isHidden = true }
+        guard r.controller.gestureRecognizerShouldBegin(ScriptedSwipePan()) else { return XCTFail("the swipe never began") }
+        let pan = ScriptedSwipePan()
+        let selector = NSSelectorFromString("panned:")
+        func sample(_ fraction: Double) {
+            pan.scriptedState = pan.scriptedState == .possible ? .began : .changed
+            pan.point = CGPoint(x: r.tile.bounds.width * fraction, y: 40)
+            r.controller.perform(selector, with: pan)
+        }
+        sample(0.50)
+        try await Task.sleep(for: .milliseconds(600)) // past the live interval: the wake flushes while the finger is down
+        sample(0.20)
+        try await Task.sleep(for: .milliseconds(600))
+        sample(0.00) // the exact bottom: the face reads Off, the wake flush sent a dim turn_on behind it
+        try await Task.sleep(for: .milliseconds(900)) // the hold: the dim commits settle, the finger waits
+        pan.scriptedState = .ended
+        r.controller.perform(selector, with: pan)
+        let off = await HostedPage.settle { r.caller.calls.last == "light.turn_off" }
+        XCTAssertTrue(off, "the release at the bottom sends the zero action: \(r.caller.calls)")
+        let arced = await HostedPage.settle { r.disc?.phase == .inFlight }
+        XCTAssertTrue(arced, "the zeroAction's pending off spins the disc")
+        await Self.confirmOff(r)
+        HostedPage.hideTracked()
+    }
+
+    /// The operator's complaint, pinned: the finger stops at the band's visual edge — a couple of quantization steps
+    /// short of the mapped zero — and releases there. The zero window reads that release as the minimum: the
+    /// `zeroAction` fires, the light turns off, and the disc arcs on the pending `off` until the house confirms.
+    /// (Before the fix this released `turn_on@2`, which the house clamps to the light's minimum brightness: the light
+    /// stayed on, dim, and the drag's zero path ended in a brightness call.)
+    func testAReleaseAStepShortOfTheMappedZeroStillTurnsTheLightOff() async throws {
+        let r = try await rig(state: "on", brightness: 50)
+        defer { r.window.isHidden = true }
+        // 50% -> 20% -> 2%: the last sample sits two steps from the mapped zero, where a finger at the band's edge lands.
+        drag(r, [0.50, 0.20, 0.02])
+        let off = await HostedPage.settle { r.caller.calls.last == "light.turn_off" }
+        XCTAssertTrue(off, "a release two steps short of the mapped zero still sends the zero action: \(r.caller.calls)")
+        let arced = await HostedPage.settle { r.disc?.phase == .inFlight }
+        XCTAssertTrue(arced, "the zeroAction's pending off spins the disc")
+        await Self.confirmOff(r)
+        HostedPage.hideTracked()
+    }
+
+    /// The full power cycle: on -> off -> on. The drag to the bottom (two steps short of the mapped zero) turns the
+    /// light off — the zero action fires, the disc arcs on the pending `off`, and the house's `off` confirmation
+    /// settles the face power-ON. Then the drag back up from the bottom across turns turns the light on at the dragged
+    /// value — the last `turn_on` carries the release's brightness, not a stale or clamped one — the disc arcs on the
+    /// pending `on` (the arc runs in both directions of the cycle), and the house's confirmation settles the face
+    /// power-OFF. The tap-after-off leg is the tap contract's own test above.
+    func testAFullCycleDownToOffAndBackUpToOnLandsTheDraggedBrightness() async throws {
+        let r = try await rig(state: "on", brightness: 50)
+        defer { r.window.isHidden = true }
+        // On -> off: the drag to the bottom releases the zero action.
+        drag(r, [0.50, 0.02])
+        let off = await HostedPage.settle { r.caller.calls.last == "light.turn_off" }
+        XCTAssertTrue(off, "the drag to the bottom turns the light off: \(r.caller.calls)")
+        let offArced = await HostedPage.settle { r.disc?.phase == .inFlight }
+        XCTAssertTrue(offArced, "the pending off spins the disc")
+        await Self.confirmOff(r)
+        // Off -> on: the drag up from the bottom across turns (real touch timing) commits `turn_on` mid-drag.
+        await dragAcrossTurns(r, [0.02, 0.30, 0.60])
+        // The landing value is the dragged one: the last turn_on carries brightness_pct 60 — the release's value,
+        // snapped to the range — never a stale or clamped one. The settle waits for that final call, not just any.
+        let landed = await HostedPage.settle { Self.brightness(of: r.caller.data.last) == 60 }
+        XCTAssertTrue(landed, "the up-drag lands the dragged brightness: \(r.caller.calls)")
+        let landedBrightness = Self.brightness(of: r.caller.data.last)
+        XCTAssertEqual(landedBrightness ?? -1, 60, accuracy: 0.5, "the last turn_on carries the release's brightness")
+        let onArced = await HostedPage.settle { r.disc?.phase == .inFlight }
+        XCTAssertTrue(onArced, "the pending on spins the disc in the cycle's second direction")
+        r.store.apply([EntityState(entityId: Self.light, state: "on", attributes: ["brightness": .number(153), "supported_color_modes": .array([.string("brightness")])])])
+        let settled = await HostedPage.settle { r.disc?.phase == .ready }
+        XCTAssertTrue(settled, "the house's on confirms the cycle's second leg")
+        XCTAssertEqual(r.disc?.verb, "Turn Off", "the face ends power-OFF after the light came on")
+        HostedPage.hideTracked()
+    }
 }
