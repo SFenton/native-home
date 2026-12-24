@@ -273,7 +273,7 @@ extension UKMotion {
         CATransaction.commit()
     }
 
-    /// Runs `changes` to layer properties with the quick ease-out (a band gliding, a bubble fading). Jumps with Reduce Motion
+    /// Runs `changes` to layer properties with the quick ease-out (a band gliding). Jumps with Reduce Motion
     /// when `jumpsWithReduceMotion` (`motionSafeAnimation(quick)` with no reduced animation).
     static func quick(animated: Bool = true, _ changes: () -> Void) {
         CATransaction.begin()

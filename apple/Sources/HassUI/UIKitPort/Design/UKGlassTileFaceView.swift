@@ -390,7 +390,7 @@ final class UKGlassTileFaceView: UIView {
     var drawnStateLineColor: UIColor { subtitleLabel.textColor }
     var drawnBandTitleColor: UIColor? { bandTitle?.textColor }
     var drawnBandStateLineColor: UIColor? { bandSubtitle?.textColor }
-    /// The band's frame in the face's coordinates (its right edge is the level), for tests of where the swipe's bubble sits.
+    /// The band's frame in the face's coordinates (its right edge is the level), for tests of the swipe's band.
     var drawnBandFrame: CGRect { bandLayer.frame }
     var drawnGroundColor: UIColor? { groundLayer.isHidden ? nil : groundLayer.backgroundColor.map { UIColor(cgColor: $0) } }
     var drawnBandColor: UIColor? { bandLayer.isHidden ? nil : bandLayer.colors?.first.map { UIColor(cgColor: $0 as! CGColor) } }
