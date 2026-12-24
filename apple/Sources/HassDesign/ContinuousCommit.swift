@@ -52,6 +52,9 @@ public enum ContinuousCommit {
         public var due: Double?
         public var quietAt: Double?
         public var burstEndAt: Double?
+        /// The zero window's dwell: when the finger entered the window (nil = outside it) and whether the dwell's zero already fired.
+        public var zeroSince: Double?
+        public var zeroFired = false
         public var hold: Hold?
         public var inFlight: Unit?
         public var queued: Unit?
@@ -110,6 +113,19 @@ public enum ContinuousCommit {
      */
     public static func zeroWindow(_ config: Config) -> Double { max(config.step, 0.05 * (config.max - config.min)) }
 
+    /**
+     * The zero window's dwell: a hold inside it must last one mid-drag cadence — the live interval, or the settle's quiet —
+     * before the zero action fires while the finger is still down. A release-only policy has no mid-drag cadence: there the
+     * zero fires on release alone, and no dwell exists.
+     */
+    private static func dwellMs(_ p: Policy) -> Double? {
+        switch p {
+        case .release: return nil
+        case .live(let interval, _, _): return Double(interval)
+        case .settle(let quiet): return Double(quiet)
+        }
+    }
+
     private static func wakeAt(_ s: State, _ p: Policy) -> Double? {
         var dates: [Double] = []
         if (s.phase == .drag || s.phase == .burst), case .live(let interval, _, _) = p,
@@ -117,6 +133,7 @@ public enum ContinuousCommit {
         if s.phase == .drag, case .settle = p, let at = s.quietAt { dates.append(at) }
         if s.phase == .burst, let at = s.burstEndAt { dates.append(at) }
         if s.phase == .idle, let hold = s.hold, !hold.failed { dates.append(hold.until) }
+        if (s.phase == .drag || s.phase == .burst), let dwell = dwellMs(p), let since = s.zeroSince, !s.zeroFired { dates.append(since + dwell) }
         return dates.min()
     }
 
@@ -172,6 +189,12 @@ public enum ContinuousCommit {
             if value == s.shown { return }
             s.shown = value
             effects.append(.emitLocalDrag(value, tag: s.activeTag))
+            // The zero window's dwell clock: entering the window starts it, leaving it resets it (and re-arms the zero for the
+            // next hold). A transient dip in and out of the window never dwells — the light never blinks off for it.
+            if config.hasZeroAction {
+                if atZero(value) { if s.zeroSince == nil { s.zeroSince = now } }
+                else { s.zeroSince = nil; s.zeroFired = false }
+            }
             guard config.hasAnyCall else { return }
             if value == s.start && !s.anySent { s.due = nil; return }
             switch config.policy {
@@ -199,7 +222,11 @@ public enum ContinuousCommit {
             if settled != s.shown { s.shown = settled; effects.append(.emitLocalDrag(settled, tag: s.activeTag)) }
             let sends = zero || config.hasAnyCall
             if sends {
-                if zero || settled != s.lastSent {
+                // A dwell-fired zero is already the light's commanded state: with nothing pending, the release confirms the zero
+                // locally (the emitted release and the hold carry it) instead of firing a redundant second zero call. A zero
+                // still in flight or queued takes the final through submit's dedup below.
+                let zeroDone = zero && s.zeroFired && s.lastSent == config.min && s.inFlight == nil && s.queued == nil
+                if !zeroDone && (zero || settled != s.lastSent) {
                     submit(settled, use: zero ? .zero : .action, final: true, dragCall: !zero && !config.hasAction && config.hasDragCall)
                     s.lastSent = settled
                 } else if s.queued != nil {
@@ -219,6 +246,7 @@ public enum ContinuousCommit {
             if s.phase == .burst { release(s.shown, now) }
             s.phase = .drag; s.start = start; s.shown = start; if let tag { s.activeTag = tag }; s.anySent = false; s.lastSent = nil; s.lastSubmitted = nil
             s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.hold = nil
+            s.zeroSince = config.hasZeroAction && atZero(start) ? now : nil; s.zeroFired = false
         case .move(let value, let now): move(value, now)
         case .release(let value, let now): release(value, now)
         case .cancel(let now):
@@ -234,11 +262,24 @@ public enum ContinuousCommit {
             if s.phase == .idle {
                 let start = from ?? s.shown
                 s.phase = .burst; s.start = start; s.shown = start; if let tag { s.activeTag = tag }; s.anySent = false; s.lastSent = nil; s.lastSubmitted = nil; s.hold = nil
+                s.zeroSince = config.hasZeroAction && atZero(start) ? now : nil; s.zeroFired = false
             }
             move(value, now)
             if case .settle(let quiet) = config.policy { s.burstEndAt = now + Double(quiet) } else { s.burstEndAt = now + Double(Self.STEP_QUIET_MS) }
         case .wake(let now):
             if s.phase == .drag || s.phase == .burst {
+                if config.hasZeroAction, !s.zeroFired, let since = s.zeroSince, let dwell = dwellMs(config.policy), now >= since + dwell {
+                    // A sustained hold at the bottom is the drag's zero target: after one mid-drag cadence inside the window the
+                    // zero action fires while the finger is still down — the house no longer waits for the release to turn off.
+                    // The stale due/quiet goes with it: the zero is the last thing the drag commanded, so the next wake must not
+                    // flush a brighter value behind it. The face snaps to the true zero — the zero word — and the release still
+                    // decides the final: a pending zero takes it, one already fired and delivered is not sent again.
+                    s.zeroFired = true
+                    s.due = nil; s.quietAt = nil
+                    submit(config.min, use: .zero, final: false, dragCall: false)
+                    s.lastSent = config.min; s.lastSentAt = now; s.anySent = true
+                    if s.shown != config.min { s.shown = config.min; effects.append(.emitLocalDrag(config.min, tag: s.activeTag)) }
+                }
                 if case .live(let interval, _, _) = config.policy, let due = s.due,
                    s.lastSentAt == nil || now >= (s.lastSentAt ?? now) + Double(interval) {
                     flush(due, now: now); s.due = nil

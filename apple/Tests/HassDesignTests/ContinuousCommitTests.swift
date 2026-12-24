@@ -61,7 +61,10 @@ struct ContinuousCommitTests {
         let c = config(.settle(quietMs: 400), zero: true)
         var s = run(.init(), .begin(0, 0), c).state
         s = run(s, .move(0, 1), c).state
-        #expect(run(s, .wake(500), c).effects.isEmpty)
+        // The wake sits inside the zero window's dwell (the settle's quiet, 400 ms from the hold's start): a hold that
+        // has not dwelled yet echoes nothing. Past the dwell the hold fires the zero — the shared `live-zero-hold`
+        // vector and the hosted hold test pin that; the echo path below is what this test is about.
+        #expect(run(s, .wake(399), c).effects.isEmpty)
         s = run(s, .move(10, 2), c).state
         s = run(s, .wake(402), c).state
         #expect(s.lastSent == 10)

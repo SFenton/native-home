@@ -348,6 +348,40 @@ final class UKHostedSliderPowerSpinTests: XCTestCase {
         HostedPage.hideTracked()
     }
 
+    /// The operator's hold-at-the-bottom complaint: the finger stays DOWN at the bottom. The release window turns the
+    /// light off on release, but while the finger holds there the live flushes kept sending the clamped dim turn-on —
+    /// the house sat at the light's minimum for the whole hold. The zero window's dwell — one live interval held inside
+    /// the window — fires the zero action while the finger never lifts: the pending `off` arcs the disc, and the
+    /// release at the bottom adds nothing new (the zero already fired; a second turn-off would be a redundant call).
+    func testAHoldAtTheBottomFiresTheZeroActionWhileTheFingerIsStillDown() async throws {
+        let r = try await rig(state: "on", brightness: 50)
+        defer { r.window.isHidden = true }
+        guard r.controller.gestureRecognizerShouldBegin(ScriptedSwipePan()) else { return XCTFail("the swipe never began") }
+        let pan = ScriptedSwipePan()
+        let selector = NSSelectorFromString("panned:")
+        func sample(_ fraction: Double) {
+            pan.scriptedState = pan.scriptedState == .possible ? .began : .changed
+            pan.point = CGPoint(x: r.tile.bounds.width * fraction, y: 40)
+            r.controller.perform(selector, with: pan)
+        }
+        sample(0.50)
+        try await Task.sleep(for: .milliseconds(200))
+        sample(0.02) // inside the zero window (5): the immediate flush sends turn_on@2 and the dwell clock starts
+        try await Task.sleep(for: .milliseconds(700)) // past the live interval (500 ms): the hold's dwell must fire the zero
+        // The finger never lifts: the hold at the bottom turned the light off on its own.
+        let off = await HostedPage.settle { r.caller.calls.last == "light.turn_off" }
+        XCTAssertTrue(off, "the hold at the bottom fires the zero action while the finger is still down: \(r.caller.calls)")
+        let arced = await HostedPage.settle { r.disc?.phase == .inFlight }
+        XCTAssertTrue(arced, "the held zero's pending off spins the disc")
+        // The release at the bottom adds nothing new: the zero already fired — no redundant second turn-off.
+        pan.scriptedState = .ended
+        r.controller.perform(selector, with: pan)
+        await HostedPage.pump(passes: 3)
+        XCTAssertEqual(r.caller.calls, ["light.turn_on", "light.turn_off"], "the release adds no redundant zero call: \(r.caller.calls)")
+        await Self.confirmOff(r)
+        HostedPage.hideTracked()
+    }
+
     /// The full power cycle: on -> off -> on. The drag to the bottom (two steps short of the mapped zero) turns the
     /// light off — the zero action fires, the disc arcs on the pending `off`, and the house's `off` confirmation
     /// settles the face power-ON. Then the drag back up from the bottom across turns turns the light on at the dragged
