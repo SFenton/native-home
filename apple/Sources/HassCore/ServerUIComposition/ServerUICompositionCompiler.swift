@@ -2409,7 +2409,8 @@ struct ServerUICompositionCompiler {
             // A push row always wears its chevron; a presented modal may; tab selection never does.
             switch intent {
             case .push where !chevron: add(.invalidCombination, props.path("showsChevron"))
-            case .selectTab, .dismissThenPush where chevron: add(.invalidCombination, props.path("showsChevron"))
+            case .selectTab where chevron: add(.invalidCombination, props.path("showsChevron"))
+            case .dismissThenPush where chevron: add(.invalidCombination, props.path("showsChevron"))
             case .push, .present, .selectTab, .dismissThenPush: break
             default: add(.invalidCombination, c.path("action") + "/type")
             }
