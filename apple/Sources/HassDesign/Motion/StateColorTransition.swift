@@ -28,6 +28,14 @@ public enum MotionAudit {
         #endif
     }
 
+    /// Clears the recorded components, so a test that turns recording on (``enable()``) starts from an empty registry no matter what
+    /// earlier tests in the same process drew. The recording switch is left as it was; the next ``enable()`` still governs it.
+    public static func reset() {
+        #if DEBUG
+        state.withLock { $0.names = []; $0.captured = nil }
+        #endif
+    }
+
     /// Notes that `component` drew a state colour animation.
     public static func noteStateColor(_ component: String) {
         #if DEBUG

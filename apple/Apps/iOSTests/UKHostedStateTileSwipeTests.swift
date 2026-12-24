@@ -15,6 +15,7 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
     private static let widths: [CGFloat] = [364, 393, 834]
     private static let blinds = "cover.demo_blinds"
     private static let gate = "fan.demo_bath_fan"
+    private static let lamp = "light.demo_lamp"
     private static let capabilities = ["sh.tile-swipe@1", "sh.state-style@1", "sh.call-service@1", "sh.operands@1"]
 
     override func tearDown() async throws {
@@ -67,6 +68,45 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         """
     }
 
+    /// A light tile: brightness 0 to 100 by 1, a *live* commit (the first move flushes `turn_on`, later values queue latest-wins), a zero
+    /// action at the bottom (`turn_off`), and a `turn_on` action carrying the value — the operator's `tpl-light-tile` shape over an authored
+    /// `light-power` style (a light has no built-in state style). Crossing the off/on boundary mid-drag is what sets the power transition in
+    /// motion: the call goes on the wire while the finger is still down, and the house confirms the new state mid-drag.
+    private static func lightTile() -> String {
+        """
+        {"id":"light-tile","title":"Lamp","type":"state-tile","layout":{"span":1},
+         "icon":{"type":"sf-symbol","name":"lightbulb","rendering":"canonical","unavailable":"fallback"},
+         "binding":{"entityId":"\(Self.lamp)","styleId":"light-power"},
+         "props":{"glyphPlacement":"leading",
+          "swipe":{"axis":"horizontal","range":{"min":0,"max":100,"step":1},
+           "commit":{"mode":"live","intervalMs":500,"minDelta":5},
+           "value":{"type":"read","from":{"type":"source","sourceId":"lamp","path":["attributes","brightness"]},"as":"number","missing":"unavailable"},
+           "action":{"type":"call-service","domain":"light","service":"turn_on",
+            "target":{"entity_id":{"type":"literal","value":"\(Self.lamp)"}},
+            "data":{"type":"object","fields":{"brightness_pct":{"type":"control"}}},
+            "optimistic":[{"sourceId":"lamp","value":"on","revertAfterSeconds":30,"failsOnTimeout":false}]},
+           "zeroAction":{"type":"call-service","domain":"light","service":"turn_off",
+            "target":{"entity_id":{"type":"literal","value":"\(Self.lamp)"}},
+            "optimistic":[{"sourceId":"lamp","value":"off","revertAfterSeconds":30,"failsOnTimeout":false}]},
+           "label":"brightness","format":"{value}%"}}}
+        """
+    }
+
+    /// The operator's `light-power` style: a power disc in both states, `off` unlit and `on` lit. A light has no built-in state style, so the
+    /// tile binds this authored one (`sh.state-style@1`).
+    private static func lightStyle() -> String {
+        """
+        {"id":"light-power","name":"Light Power","domain":"light","actionId":"power",
+         "rules":[
+          {"states":["on"],"class":"resting","active":true,"text":"On",
+           "action":{"verb":"Turn Off","icon":"power","service":"turn_off"}},
+          {"states":["off"],"class":"resting","active":false,"text":"Off",
+           "action":{"verb":"Turn On","icon":"power","service":"turn_on"}},
+          {"states":["unavailable","unknown"],"class":"unknown","active":false,"text":"Unavailable","icon":"lightbulb.slash"}],
+         "fallback":{"class":"unknown","active":false,"text":"Unavailable","icon":"lightbulb.slash"}}
+        """
+    }
+
     private struct Rig {
         let host: UKServerUIRenderer
         let store: EntityStore
@@ -105,6 +145,39 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         let landed = await HostedPage.settle { page.nodes["blinds-tile"]?.view is UKGlassTileView }
         XCTAssertTrue(landed, "the tile is drawn (width \(width))")
         let tile = try XCTUnwrap(page.nodes["blinds-tile"]?.view as? UKGlassTileView)
+        tile.tracesBand = true
+        await HostedPage.pump(passes: 3)
+        return Rig(host: host, store: store, window: window, caller: caller, tile: tile, controller: try XCTUnwrap(tile.swipe))
+    }
+
+    /// A light rig: `light.demo_lamp` at `position` brightness and `state`, the live-commit light tile above, and the caller's calls delayed
+    /// so a boundary call stays on the wire while the test observes what the in-flight drag draws.
+    private func lightRig(width: CGFloat, position: Int = 0, state: String = "off", delay: Duration? = nil) async throws -> Rig {
+        var root = try ServerUIRendererFixture.json()
+        func json(_ text: String) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) }
+        let components = try XCTUnwrap(root["document"]?["pages"]?.array?.first?["components"]?.array)
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components", to: .array(components + [json(Self.lightTile())]))
+        let sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
+        let added = ["{\"id\":\"lamp\",\"kind\":\"ha-entity\",\"entityId\":{\"type\":\"literal\",\"value\":\"\(Self.lamp)\"}}"]
+        root = try ServerUIRendererFixture.changing(root, path: "/document/dataSources", to: .array(sources + added.map(json)))
+        root = try ServerUIRendererFixture.changing(root, path: "/document/stateStyles",
+                                                    to: .object(["type": .string("state-styles@1"), "styles": .array([json(Self.lightStyle())])]))
+        let capabilities = ServerUICompositionPublication.firstSliceCapabilities + Self.capabilities
+            + ["sh.continuous-commit@1", "sh.tile-swipe-options@2", "sh.tile-layout-options@2"]
+        root = try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(Array(Set(capabilities)).sorted().map(JSONValue.string)))
+        let store = EntityStore()
+        store.replaceAll([EntityState(entityId: Self.lamp, state: state,
+                                      attributes: ["brightness": .number(Double(position)), "supported_color_modes": .array([.string("brightness")])])])
+        let caller = HostedCaller()
+        caller.delay = delay
+        let host = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(root),
+                                          context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop())
+        host.stateStylesEnabled = true
+        let window = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: width, height: 900)))
+        let page = try ServerUIRendererFixture.root(host)
+        let landed = await HostedPage.settle { page.nodes["light-tile"]?.view is UKGlassTileView }
+        XCTAssertTrue(landed, "the light tile is drawn (width \(width))")
+        let tile = try XCTUnwrap(page.nodes["light-tile"]?.view as? UKGlassTileView)
         tile.tracesBand = true
         await HostedPage.pump(passes: 3)
         return Rig(host: host, store: store, window: window, caller: caller, tile: tile, controller: try XCTUnwrap(tile.swipe))
@@ -625,5 +698,115 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
             }
             HostedPage.hideTracked()
         }
+    }
+
+    // MARK: The power transition across the boundary (`sh.continuous-commit@1` live + `zeroAction`)
+
+    /// The operator's case: a finger down on a light's band, crossing the off/on boundary. The first move flushes `turn_on`, the call is on
+    /// the wire while the finger is still down, and the house confirms mid-drag. The band must keep following the finger's samples through the
+    /// whole transition — the forced configure the phase change draws (the in-progress look) must never pause the band at the finger.
+    func testTheBandFollowsTheFingerAcrossTheOffToOnBoundaryWhileTheCallIsInFlight() async throws {
+        let r = try await lightRig(width: 393, position: 0, state: "off", delay: .milliseconds(400))
+        defer { r.window.isHidden = true }
+        let track = r.tile.face.drawnSwipeTrackRect
+        func x(_ fraction: CGFloat) -> CGFloat { track.minX + track.width * fraction }
+        // The finger lands on the bottom (off) and starts up across the boundary.
+        dragX(r, [x(0)], end: .possible)
+        await HostedPage.pump(passes: 3)
+        dragX(r, [x(0.5)], end: .possible)
+        let started = await HostedPage.settle { !r.caller.calls.isEmpty }
+        XCTAssertTrue(started, "the first move past the bottom flushes turn_on")
+        XCTAssertEqual(r.caller.calls, ["light.turn_on"])
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 0.5, accuracy: 0.001, "the band is at the finger as the call goes on the wire")
+        // The finger keeps moving while the call is in flight: the band keeps following.
+        dragX(r, [x(0.7)], end: .possible)
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 0.7, accuracy: 0.001, "the band follows the finger while the call is in flight")
+        // The call answers and the house confirms, both mid-drag.
+        let answered = await HostedPage.settle { !r.caller.completed.isEmpty }
+        XCTAssertTrue(answered, "the call answered")
+        r.store.apply([EntityState(entityId: Self.lamp, state: "on", attributes: ["brightness": .number(70)])])
+        await HostedPage.pump(passes: 5)
+        XCTAssertTrue(r.controller.isDragging, "the finger is still down: \(r.controller.lastCancelReason ?? "")")
+        // The finger moves on through the transition: the band keeps following, never pausing at the finger.
+        dragX(r, [x(0.9)], end: .possible)
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 0.9, accuracy: 0.001,
+                       "the band follows the finger across the completed transition, not paused until it ends")
+        let traced = levels(r.tile, from: 0)
+        XCTAssertEqual(traced, [0, 0.5, 0.7, 0.9], "every finger sample drew the band, in order, with no pause and no flash")
+        dragX(r, [x(0.9)], end: .ended)
+        await HostedPage.pump(passes: 3)
+    }
+
+    /// The fail-first for the operator's symptom: the band's *level* already follows the finger across the boundary (the test above), so what
+    /// freezes is the band's *look*. At the boundary the optimistic `on` lights the face, so the forced configure the phase change draws takes
+    /// the 0.6 s `stateFade` cross-dissolve, which snapshots the whole tile and masks the band's per-sample frame updates until it completes —
+    /// the "the track stops following the finger, then resumes" the operator sees. With the finger still down, that forced configure must apply
+    /// immediately instead: no cross-fade is drawn mid-swipe, so the band's look never freezes. `MotionAudit` records each state-colour
+    /// cross-fade, so "GlassTile" in the audit is the cross-dissolve that would mask the band.
+    func testTheForcedConfigureAtTheOffToOnBoundaryDrawsNoCrossFadeThatFreezesTheBandWhileTheFingerIsDown() async throws {
+        MotionAudit.reset()
+        MotionAudit.enable()
+        let r = try await lightRig(width: 393, position: 0, state: "off", delay: .milliseconds(400))
+        defer { r.window.isHidden = true }
+        XCTAssertFalse(MotionAudit.components.contains("GlassTile"), "baseline: the resting tile draws no state-colour cross-fade")
+        let track = r.tile.face.drawnSwipeTrackRect
+        func x(_ fraction: CGFloat) -> CGFloat { track.minX + track.width * fraction }
+        // The finger lands on the bottom (off) and crosses the boundary up, flushing `turn_on` with the finger still down.
+        dragX(r, [x(0)], end: .possible)
+        await HostedPage.pump(passes: 3)
+        dragX(r, [x(0.5)], end: .possible)
+        let started = await HostedPage.settle { !r.caller.calls.isEmpty }
+        XCTAssertTrue(started, "the first move past the bottom flushes turn_on")
+        XCTAssertEqual(r.caller.calls, ["light.turn_on"])
+        await HostedPage.pump(passes: 8)
+        // The band is still at the finger as the boundary draws the in-progress look.
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 0.5, accuracy: 0.001, "the band is at the finger as the boundary is crossed")
+        // The forced configure the boundary draws must not cross-fade the face while the finger is down: the cross-dissolve snapshots the tile
+        // and freezes the band's look until it completes, which is the operator's "the track stops following" symptom.
+        XCTAssertFalse(MotionAudit.components.contains("GlassTile"),
+                       "crossing the boundary mid-swipe must not cross-fade the face: the 0.6 s cross-dissolve masks the band's per-sample updates")
+        dragX(r, [x(0.5)], end: .ended)
+        await HostedPage.pump(passes: 3)
+    }
+
+    /// The on -> off mirror of the fail-first above, and the second half of the operator's symptom. The zero action is the bottom of a
+    /// drag, and it fires while the finger is still down when the hold dwells there past the live interval — the same mid-drag power
+    /// transition, in the other direction. The optimistic `off` dims the face, so the forced configure the zero action draws takes the
+    /// same cross-dissolve path; with the finger down it must apply at once, or the band's look freezes exactly as it does on the way up.
+    /// The fix is one direction-agnostic check (`content.isSwiping`), so this proves the symmetry.
+    func testTheForcedConfigureAtTheOnToOffBoundaryDrawsNoCrossFadeThatFreezesTheBandWhileTheFingerIsDown() async throws {
+        MotionAudit.reset()
+        MotionAudit.enable()
+        let r = try await lightRig(width: 393, position: 50, state: "on", delay: .milliseconds(400))
+        defer { r.window.isHidden = true }
+        XCTAssertFalse(MotionAudit.components.contains("GlassTile"), "baseline: the resting tile draws no state-colour cross-fade")
+        guard r.controller.gestureRecognizerShouldBegin(ScriptedSwipePan()) else { return XCTFail("the swipe never began") }
+        let track = r.tile.face.drawnSwipeTrackRect
+        func x(_ fraction: CGFloat) -> CGFloat { track.minX + track.width * fraction }
+        let pan = ScriptedSwipePan()
+        let selector = NSSelectorFromString("panned:")
+        func sample(_ fraction: CGFloat) {
+            pan.scriptedState = pan.scriptedState == .possible ? .began : .changed
+            pan.point = CGPoint(x: x(fraction), y: 40)
+            r.controller.perform(selector, with: pan)
+        }
+        // The finger lands mid-band (on) and drags down into the zero window, where the hold's dwell fires the zero action.
+        sample(0.50)
+        await HostedPage.pump(passes: 3)
+        try await Task.sleep(for: .milliseconds(200))
+        sample(0.02) // inside the zero window: the immediate flush sends turn_on@2 and the dwell clock starts
+        await HostedPage.pump(passes: 3)
+        try await Task.sleep(for: .milliseconds(700)) // past the live interval (500 ms): the dwell fires the zero action, finger never lifts
+        let off = await HostedPage.settle { r.caller.calls.last == "light.turn_off" }
+        XCTAssertTrue(off, "the hold at the bottom fires the zero action while the finger is still down: \(r.caller.calls)")
+        XCTAssertTrue(r.controller.isDragging, "the finger is still down through the power transition: \(r.controller.lastCancelReason ?? "")")
+        // The band is still at the finger, and the forced configure the zero action draws must not cross-fade the face mid-swipe.
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level ?? -1), 0.02, accuracy: 0.05,
+                       "the band is at the finger as the zero action draws the in-progress look")
+        XCTAssertFalse(MotionAudit.components.contains("GlassTile"),
+                       "crossing the boundary mid-swipe must not cross-fade the face: the 0.6 s cross-dissolve masks the band's per-sample updates")
+        pan.scriptedState = .ended
+        r.controller.perform(selector, with: pan)
+        await HostedPage.pump(passes: 3)
     }
 }
