@@ -7,7 +7,7 @@ import UIKit
 /// The two button rows of the Appearance and About sections that do not push: Reset to Default (a text button in the action ink, no
 /// glyph) and Version (the canonical Version row: the `info.circle` glyph, the build text on the trailing edge, a tap copies it;
 /// [settings-version-row](../../../../../../.agents/design/settings-version-row.md)). Both are one ``UKRowButton`` around the module
-/// row and draw no chevron: a chevron means a row pushes ([settings-section](../../../../../../.agents/patterns/settings-section.md)).
+/// row and draw no chevron: a chevron means the row navigates onward ([settings-section](../../../../../../.agents/patterns/settings-section.md)).
 @MainActor
 final class UKServerUIPreferenceRow: UKRowButton, UKSettingsKinded {
     /// What the row is.

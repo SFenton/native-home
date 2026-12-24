@@ -433,6 +433,21 @@ import Testing
                    .invalidCombination, "/document/pages/2/components/0/props/showsChevron")
         try expect(changing(root, "/document/pages/2/components/0/action/pageId", .string("missing")),
                    .invalidReference, "/document/pages/2/components/0/action/pageId")
+        // A presented modal keeps its chevron; a chevronless present row and a tab-selection chevron are rejected.
+        let presenting = try changing(root, "/document/pages/2/components/0/action", try value(
+            #"{"type":"present","modalId":"modal-swatch","arguments":{},"ifPresented":"reject"}"#))
+        guard case .settingsLink(let modalRow) = try decode(presenting).document.pages[2].surface.components[0] else {
+            Issue.record("Expected a settings link"); return
+        }
+        #expect(modalRow.showsChevron)
+        let chevronlessPresent = try changing(presenting, "/document/pages/2/components/0/props/showsChevron", .bool(false))
+        guard case .settingsLink(let quietModalRow) = try decode(chevronlessPresent).document.pages[2].surface.components[0] else {
+            Issue.record("Expected a settings link"); return
+        }
+        #expect(!quietModalRow.showsChevron)
+        let tabRow = try changing(root, "/document/pages/2/components/0/action", try value(
+            #"{"type":"select-tab","tabId":"tab-alpha"}"#))
+        try expect(tabRow, .invalidCombination, "/document/pages/2/components/0/props/showsChevron")
         try expect(changing(root, "/capabilities", .array(caps.filter { $0 != "sh.settings-link@1" }.sorted().map(JSONValue.string))),
                    .capabilityManifestMismatch, "/capabilities")
         let gridLink = try changing(link, "/id", .string("settings-grid"))
