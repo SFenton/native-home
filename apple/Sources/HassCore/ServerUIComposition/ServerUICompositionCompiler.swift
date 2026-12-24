@@ -2405,16 +2405,14 @@ struct ServerUICompositionCompiler {
             require("settings-link")
             if gridChild { add(.invalidCombination, c.pointer) }
             let intent = try action(c.field("action"))
-            let isPush: Bool
-            switch intent {
-            case .push: isPush = true
-            case .present, .selectTab, .dismissThenPush: isPush = false
-            default:
-                isPush = false
-                add(.invalidCombination, c.path("action") + "/type")
-            }
             let chevron = try props.b("showsChevron")
-            if chevron != isPush { add(.invalidCombination, props.path("showsChevron")) }
+            // A push row always wears its chevron; a presented modal may; tab selection never does.
+            switch intent {
+            case .push where !chevron: add(.invalidCombination, props.path("showsChevron"))
+            case .selectTab, .dismissThenPush where chevron: add(.invalidCombination, props.path("showsChevron"))
+            case .push, .present, .selectTab, .dismissThenPush: break
+            default: add(.invalidCombination, c.path("action") + "/type")
+            }
             return try .settingsLink(.init(node: node, icon: symbol(c.field("icon")), subtitle: props.s("subtitle"),
                                            hint: props.optionalString("hint"), showsChevron: chevron, action: intent))
         case "navigation-tile":

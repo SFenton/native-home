@@ -7,7 +7,8 @@ import UIKit
 /// refused. Once notifications are allowed it shows two rows, Notifications and Time Sensitive Notifications, each with its real
 /// status; both open this app's notification page in iOS Settings, because the app can change neither value.
 ///
-/// The rows carry a chevron although they leave the app (owner exception, 2026-10-27, to the "chevron means push" rule), and say
+/// The rows carry a chevron although they leave the app (owner exception, 2026-10-27, to the "chevron means the row navigates
+/// onward" rule), and say
 /// "Opens Settings" in their hint. The Time Sensitive row is hidden where the system has none (`TimeSensitiveSetting.notSupported`).
 @MainActor
 enum UKNotificationsSettings {
