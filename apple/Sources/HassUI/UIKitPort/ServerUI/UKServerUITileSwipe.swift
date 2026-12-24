@@ -31,7 +31,7 @@ extension UKLightWords {
 @MainActor
 @Observable
 final class UKServerUITileSwipeBinding {
-    /// The pan, the bubble and VoiceOver's step.
+    /// The pan and VoiceOver's step.
     @ObservationIgnored let controller: UKTileSwipeController
     @ObservationIgnored private let swipe: ServerUITileSwipe
     @ObservationIgnored private let tile: ServerUICompositionDocument.StateTile
@@ -58,6 +58,9 @@ final class UKServerUITileSwipeBinding {
         self.renderer = renderer
         self.links = page.continuousLinks
         controller = UKTileSwipeController(host: view, config: config)
+        // The map runs across the track the face draws its band and grabber in, inset by whatever the tile reserves (a chevron, discs);
+        // a tile that draws no inset track gets its full bounds, where the two coincide.
+        controller.trackRect = { [weak view] in view?.face.drawnSwipeTrackRect }
         let following = swipe.follow?.mode != nil && swipe.follow?.mode != .none
         let holdMs = (swipe.action?.optimistic.first?.revertAfterSeconds ?? 4) * 1_000
         commitEngine = UKServerUIContinuousCommit(policy: swipe.commit, min: swipe.range.min, max: swipe.range.max, step: swipe.range.step,

@@ -10,22 +10,33 @@ struct TileSwipeTests {
     // MARK: Mapping
 
     @Test(arguments: [150.0, 170, 179, 192])
-    func theValueFollowsTheFingerAcrossTheTileAtEveryWidth(width: Double) {
-        let w = CGFloat(width)
-        #expect(light.value(atX: 0, width: w) == 0)
-        #expect(light.value(atX: w / 2, width: w) == 50)
-        #expect(light.value(atX: w, width: w) == 100)
-        #expect(light.value(atX: w * 0.255, width: w) == 26, "it snaps to the step")
+    func theValueFollowsTheFingerAcrossTheTrackAtEveryWidth(width: Double) {
+        let track = CGRect(x: 0, y: 0, width: CGFloat(width), height: 90)
+        #expect(light.value(atX: 0, in: track) == 0)
+        #expect(light.value(atX: track.midX, in: track) == 50)
+        #expect(light.value(atX: track.maxX, in: track) == 100)
+        #expect(light.value(atX: CGFloat(width) * 0.255, in: track) == 26, "it snaps to the step")
     }
 
-    @Test func aFingerPastEitherEdgeClamps() {
-        #expect(light.value(atX: -40, width: 150) == 0)
-        #expect(light.value(atX: 400, width: 150) == 100)
-        #expect(light.value(atX: 10, width: 0) == 0)
+    @Test func aFingerPastEitherEdgeOfTheTrackClamps() {
+        let track = CGRect(x: 0, y: 0, width: 150, height: 90)
+        #expect(light.value(atX: -40, in: track) == 0)
+        #expect(light.value(atX: 400, in: track) == 100)
+        #expect(light.value(atX: 10, in: .zero) == 0, "a zero-width track has no map: the minimum")
+    }
+
+    /// The map runs across the drawn track — inset from the tile's edges by whatever the tile reserves — not the tile's full width.
+    @Test func theMapRunsAcrossTheDrawnTrackNotTheTilesFullWidth() {
+        let track = CGRect(x: 70, y: 3, width: 200, height: 66)
+        #expect(light.value(atX: 70, in: track) == 0, "the track's leading edge is the minimum")
+        #expect(light.value(atX: 270, in: track) == 100, "the track's trailing edge is the maximum")
+        #expect(light.value(atX: 170, in: track) == 50)
+        #expect(light.value(atX: 340, in: track) == 100, "a finger past the track clamps to the maximum, not the tile's width")
+        #expect(light.value(atX: 20, in: track) == 0, "a finger before the track clamps to the minimum")
     }
 
     @Test func halfStepsSnapToHalves() {
-        #expect(setpoint.value(atX: 75, width: 150) == 72.5)
+        #expect(setpoint.value(atX: 75, in: CGRect(x: 0, y: 0, width: 150, height: 90)) == 72.5)
         #expect(setpoint.snapped(72.74) == 72.5)
         #expect(setpoint.snapped(72.76) == 73)
         #expect(setpoint.snapped(59) == 60)
@@ -33,11 +44,23 @@ struct TileSwipeTests {
     }
 
     @Test func rightToLeftMirrorsTheMapSoTheMinimumStaysLeading() {
-        #expect(light.value(atX: 0, width: 150, isRightToLeft: true) == 100)
-        #expect(light.value(atX: 150, width: 150, isRightToLeft: true) == 0)
-        #expect(light.value(atX: 37.5, width: 150, isRightToLeft: true) == 75)
+        let track = CGRect(x: 0, y: 0, width: 150, height: 90)
+        #expect(light.value(atX: 0, in: track, isRightToLeft: true) == 100)
+        #expect(light.value(atX: 150, in: track, isRightToLeft: true) == 0)
+        #expect(light.value(atX: 37.5, in: track, isRightToLeft: true) == 75)
         #expect(light.edge(of: 25, width: 200) == 50)
         #expect(light.edge(of: 25, width: 200, isRightToLeft: true) == 150)
+    }
+
+    /// Right to left the mirrored track's rect keeps its span; the band grows from the track's right edge, so the fraction measures
+    /// from `track.maxX` and the minimum stays on the leading edge.
+    @Test func rightToLeftMapsAcrossTheDrawnTrackFromItsTrailingEdge() {
+        let track = CGRect(x: 70, y: 3, width: 200, height: 66)
+        #expect(light.value(atX: 270, in: track, isRightToLeft: true) == 0, "the minimum stays on the leading edge, the track's right in RTL")
+        #expect(light.value(atX: 70, in: track, isRightToLeft: true) == 100)
+        #expect(light.value(atX: 170, in: track, isRightToLeft: true) == 50)
+        #expect(light.value(atX: 340, in: track, isRightToLeft: true) == 0, "a finger past the trailing edge clamps to the minimum")
+        #expect(light.value(atX: 20, in: track, isRightToLeft: true) == 100, "a finger past the leading edge clamps to the maximum")
     }
 
     @Test func fractionIsWhereTheValueSitsInTheRange() {
@@ -91,49 +114,13 @@ struct TileSwipeTests {
 
     // MARK: Words
 
-    @Test func theBubbleSaysOffAtZeroOnALightAndTheFormatElsewhere() {
+    @Test func theWordsSayOffAtZeroOnALightAndTheFormatElsewhere() {
         #expect(light.bubbleText(0, format: "{value}%", zeroWord: "Off") == "Off")
         #expect(light.bubbleText(45, format: "{value}%", zeroWord: "Off") == "45%")
         #expect(light.bubbleText(0, format: "{value}%") == "0%")
         #expect(setpoint.bubbleText(72.5, format: "{value}°") == "72.5°")
         #expect(setpoint.bubbleText(72, format: "{value}°") == "72.0°")
         #expect(light.bubbleText(7, format: nil) == "7")
-    }
-
-    // MARK: The bubble
-
-    @Test func theBubbleCentreFollowsTheBandAndStaysWholeInTheTile() {
-        let m = TileSwipeBubble.regular
-        let width = TileSwipeBubble.width(textWidth: 20, tileWidth: 150, metrics: m)
-        #expect(width == 60)
-        #expect(TileSwipeBubble.centerX(edge: 0, tileWidth: 150, bubbleWidth: width) == 30, "flush with the leading edge at the minimum")
-        #expect(TileSwipeBubble.centerX(edge: 75, tileWidth: 150, bubbleWidth: width) == 75)
-        #expect(TileSwipeBubble.centerX(edge: 150, tileWidth: 150, bubbleWidth: width) == 120, "flush with the trailing edge at the maximum")
-        #expect(TileSwipeBubble.centerX(edge: 20, tileWidth: 50, bubbleWidth: 60) == 25, "a tile narrower than the bubble centres it")
-    }
-
-    @Test func theBubbleGrowsWithItsTextUpToTheTilesWidth() {
-        let m = TileSwipeBubble.regular
-        #expect(TileSwipeBubble.width(textWidth: 20, tileWidth: 150, metrics: m) == 60)
-        #expect(TileSwipeBubble.width(textWidth: 70, tileWidth: 150, metrics: m) == 94)
-        #expect(TileSwipeBubble.width(textWidth: 300, tileWidth: 150, metrics: m) == 150)
-    }
-
-    @Test func accessibilitySizesGetALargerBubbleThatKeepsItsGap() {
-        let regular = TileSwipeBubble.metrics(isAccessibilitySize: false)
-        let large = TileSwipeBubble.metrics(isAccessibilitySize: true)
-        #expect((regular.height, regular.minimumWidth, regular.lift) == (32, 60, 24))
-        #expect((large.height, large.minimumWidth, large.lift) == (44, 84, 30))
-        #expect(regular.lift - regular.height / 2 == 8)
-        #expect(large.lift - large.height / 2 == 8, "the capsule stays 8 pt clear of the tile")
-    }
-
-    @Test func nearTheTopOfTheScrollerTheBubbleComesDownOnlyAsFarAsItMust() {
-        let m = TileSwipeBubble.regular
-        #expect(TileSwipeBubble.topShift(tileTop: 200, metrics: m) == 0)
-        #expect(TileSwipeBubble.topShift(tileTop: 44, metrics: m) == 0, "44 pt above the tile is the least that fits")
-        #expect(TileSwipeBubble.topShift(tileTop: 30, metrics: m) == 14)
-        #expect(TileSwipeBubble.topShift(tileTop: 0, metrics: m) == 44)
     }
 }
 

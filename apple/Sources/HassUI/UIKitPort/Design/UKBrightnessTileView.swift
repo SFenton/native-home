@@ -8,7 +8,7 @@ import UIKit
 /// widths and states are the pattern's (`.agents/patterns/action-tiles.md`): an **action tile** (*text, disc*) whose body flips power
 /// and whose horizontal drag sets brightness, or, when ``onOpen`` is set, a **navigation tile** with the same `power` disc left of its
 /// chevron. The warm lit tile's bright band is the brightness. A tile that swipes (``swipe``) lets a horizontal drag set brightness from where
-/// the finger is across the body, through ``UKTileSwipeController`` (the lift, the "30%" bubble, a selection tick at each detent, one call on
+/// the finger is across the body, through ``UKTileSwipeController`` (the lift, a selection tick at each detent, one call on
 /// release); a tile without a swipe has no pan, no adjustable trait and no adjust hint (`sh.tile-swipe@1`, off by default on a light group
 /// tile). VoiceOver activates the tap and, when the tile swipes, swipes up or down to step brightness by one detent; the disc is its own
 /// button when the body opens details. The tile reads as a button speaking its percentage, never a switch.
@@ -146,6 +146,9 @@ final class UKBrightnessTileView: UIView, UKGridMeasuring {
         tile.swipe = nil
         guard let swipe else { refresh(); return }
         let controller = UKTileSwipeController(host: tile, config: swipe)
+        // The map runs across the track the face draws its band in; this tile draws no inset track today, so it is the tile's full
+        // bounds — wired so a face that grows a grabber maps across the drawn track without another change here.
+        controller.trackRect = { [weak self] in self?.tile.face.drawnSwipeTrackRect }
         controller.shownValue = { [weak self] in self.map { Double($0.interaction.shown(live: $0.percent)) } ?? 0 }
         controller.isEnabled = { [weak self] in self.map { !$0.isUnavailable } ?? false }
         controller.onCommit = { [weak self] in self?.commit($0) }

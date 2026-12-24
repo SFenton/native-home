@@ -9,9 +9,7 @@ Code: `UKTileSwipeController`, `HassDesign/TileSwipe`, `TileInkDefault`.
 - A horizontal drag sets the number under the finger: absolute, snapped to `step`, clamped, mirrored in right to left.
 - One call on release, only if the value changed. A cancel, scroll, edge swipe, fold or leaving the app sends nothing.
 - Band and state line follow the finger with no `configure`. A live state change that arrives mid-drag is drawn after release: at once when the release sends nothing, and under the optimistic value when it commits, where it shows when the hold ends.
-- The tile lifts 1.03, none with Reduce Motion. A bubble names the value above the tile.
-- Bubble: dark capsule, 32 pt tall, 60 pt wide at least, 12 pt padding, semibold 15 pt monospaced digits.
-- Bubble at accessibility sizes: 44 pt tall, 84 pt wide at least. At most the tile's width, 8 pt clear above, 4 pt inside the scroller's top.
+- The tile lifts 1.03, none with Reduce Motion. The tile's state line names the value while dragging.
 - A tick at each detent line crossed, ends included, one per sample, never on the first.
 - Absent means off: no pan, no adjustable trait, no hint. Existing light tiles keep the 0 to 100 by 10 brightness swipe.
 - A generic `state-tile` can author `rest: none | grabber`, `zeroWord`, `zeroAction` and `enabledWhen` (`sh.tile-swipe-options@2`). `none` is the default; `grabber` needs `band` and is only drawn while enabled and available. The minimum may say `zeroWord` and send `zeroAction` instead of the ordinary action.
@@ -24,7 +22,7 @@ Code: `UKTileSwipeController`, `HassDesign/TileSwipe`, `TileInkDefault`.
 ## State words (`sh.state-words@1`)
 
 - A brightness tile and room overview tile say the document's `on`, `off`, `unavailable`, `count`, `level` as applicable.
-- `count` holds `{count}`, `level` holds `{value}`. The state line, the spoken value and the bubble use them; production's text fills the rest.
+- `count` holds `{count}`, `level` holds `{value}`. The state line and the spoken value use them; production's text fills the rest.
 
 ## Tile ink (`sh.tile-ink-default@1`)
 

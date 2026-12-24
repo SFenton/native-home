@@ -135,6 +135,9 @@ enum UKServerUIStateTileViews {
                                         renderer: UKServerUIRenderer, node: UKServerUINode? = nil) {
         var first = true
         var lastCountdownSize = CGSize.zero
+        /// The in-flight phase the last `configure` that ran drew — the drag's hold (C8) defers models, but a phase change
+        /// since this is drawn now (see the hold below).
+        var drawnInFlight = false
         let memories = node?.textMemories ?? UKServerUITextMemories()  // the subtitle's last answer (`sh.text-keep@1`)
         let swipe = UKServerUITileSwipeBinding(tile: tile, view: view, page: page, renderer: renderer)
         bag.observe { [weak view, weak page, weak renderer] in
@@ -147,15 +150,17 @@ enum UKServerUIStateTileViews {
             let unavailable: Bool
             let isProjected: Bool
             var face: Face
+            var inFlightNow = false
             var countdownSizing: String?
             switch tile.binding {
             case .stateStyle(let style):
                 isProjected = false
                 let state = page.context.store.entity(style.entityId).state
                 let entityUnavailable = state?.isUnavailable != false
+                inFlightNow = busy && renderer.callRunner.isPending(entityID: style.entityId, node: tile.node.id)
                 face = Self.face(for: tile, binding: style, library: renderer.publication.document.stateStyles,
                                  capability: renderer.stateStylesEnabled, state: state,
-                                 request: .init(isInFlight: busy, failed: !hidden && failed, isUnknown: hidden || loading || entityUnavailable),
+                                 request: .init(isInFlight: inFlightNow, failed: !hidden && failed, isUnknown: hidden || loading || entityUnavailable),
                                  shown: busy ? renderer.callRunner.pendingState(style.entityId) : nil,
                                  sending: renderer.callRunner.isSending(node: tile.node.id), hidden: hidden)
                 unavailable = entityUnavailable || face.model.isUnavailable
@@ -243,7 +248,15 @@ enum UKServerUIStateTileViews {
                                                    target: ["entity_id": .literal(.string(style.entityId))], optimistic: optimistic)
                 renderer.activate(.callService(authored), from: page, source: view, site: tile.node.id, confirmed: true)
             }) }
-            if swipe?.holdIfActive(configure) != true { configure() }
+            // C8 holds the model while the finger is down, but the disc's arc is the pending's, not the frame's: the release
+            // drops the held `configure`, and the house usually confirms before the next rebuild — a power transition declared
+            // mid-drag (off→on) would never draw its arc. A phase change since the last `configure` that ran draws now; the
+            // band and the words keep following the finger (``UKServerUITileSwipeBinding.apply``).
+            let held = swipe?.holdIfActive(configure) == true
+            if !held || inFlightNow != drawnInFlight {
+                configure()
+                drawnInFlight = inFlightNow
+            }
             first = false
             if ticks {
                 let width = view.bounds.width

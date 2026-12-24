@@ -5,7 +5,7 @@ import Foundation
 /// What a tile says about adjusting a number by a horizontal drag (`sh.tile-swipe@1`). Absent means the tile has no recogniser, no adjustable
 /// trait and no hint: it is the tile it always was.
 ///
-/// The tile tracks the finger absolutely (the band's edge is where the finger is), sends one call when the finger lifts, and the bubble always
+/// The tile tracks the finger absolutely (the band's edge is where the finger is), sends one call when the finger lifts, and the tile's line always
 /// names the value the release will send (`.agents/patterns/tile-swipe.md`). The pure drag maths is `TileSwipe` in `HassDesign`.
 public struct ServerUITileSwipe: Equatable, Sendable {
     /// The most steps a range may hold: 100 steps is 1.5 points of travel a step on the narrowest tile (150 points).
@@ -51,13 +51,13 @@ public struct ServerUITileSwipe: Equatable, Sendable {
     public var authoredDetent: Double?
     /// The haptic spacing.
     public var haptic: Haptic = .detent
-    /// Whether the tile draws its band, at rest and in a drag. The bubble is always drawn.
+    /// Whether the tile draws its band, at rest and in a drag.
     public var showsBand = true
     public var rest: Rest = .none
     public var zeroWord: String?
     public var zeroAction: ServerUICallService?
     public var enabledWhen: ServerUIEnabledRule?
-    /// The bubble and spoken value, with `{value}` for the number.
+    /// The tile's line and spoken value, with `{value}` for the number.
     public var format: String?
     /// What is adjusted, for VoiceOver ("Swipe up or down to adjust position.").
     public var label: String?
@@ -120,7 +120,7 @@ public struct ServerUITileSwipe: Equatable, Sendable {
         abs(value / step - (value / step).rounded()) < 1e-6
     }
 
-    /// Whether a bubble format is refused: it must hold `{value}` and no other token.
+    /// Whether a format is refused: it must hold `{value}` and no other token.
     static func formatProblem(_ format: String) -> Bool {
         let tokens = ServerUIStateWords.tokens(in: format)
         if tokens.isEmpty || tokens.contains(where: { $0 != "{value}" }) { return true }

@@ -390,7 +390,7 @@ final class UKGlassTileFaceView: UIView {
     var drawnStateLineColor: UIColor { subtitleLabel.textColor }
     var drawnBandTitleColor: UIColor? { bandTitle?.textColor }
     var drawnBandStateLineColor: UIColor? { bandSubtitle?.textColor }
-    /// The band's frame in the face's coordinates (its right edge is the level), for tests of where the swipe's bubble sits.
+    /// The band's frame in the face's coordinates (its right edge is the level), for tests of the swipe's band.
     var drawnBandFrame: CGRect { bandLayer.frame }
     var drawnGroundColor: UIColor? { groundLayer.isHidden ? nil : groundLayer.backgroundColor.map { UIColor(cgColor: $0) } }
     var drawnBandColor: UIColor? { bandLayer.isHidden ? nil : bandLayer.colors?.first.map { UIColor(cgColor: $0 as! CGColor) } }
@@ -518,8 +518,11 @@ final class UKGlassTileFaceView: UIView {
             applyPaint(paint)
             CATransaction.commit()
         }
-        if animate && !levelOnly {
-            // Ground, rim, ink and glyph cross-fade together (0.6 s, 0.2 s with Reduce Motion).
+        if animate && !levelOnly && !content.isSwiping {
+            // Ground, rim, ink and glyph cross-fade together (0.6 s, 0.2 s with Reduce Motion). A finger-down swipe is the exception: the
+            // forced configure a power transition draws mid-drag must apply at once, because the cross-dissolve snapshots the whole tile and
+            // masks the band's per-sample frame updates until it completes — the band's look would freeze at the finger, then jump (the
+            // operator's "the track stops following"). The inks still apply; only the cross-fade is skipped while the finger is down.
             UKMotion.stateFade("GlassTile", view: self, animated: true, work)
         } else if animatingSplitExit {
             splitExitGeneration += 1

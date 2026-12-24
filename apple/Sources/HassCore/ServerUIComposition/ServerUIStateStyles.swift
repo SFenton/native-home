@@ -292,10 +292,16 @@ enum ServerUIStateStyles {
         for item in request["pendingWords"]?.array ?? [] {
             if let service = item["service"]?.string, let text = item["text"]?.string { words[service] = text }
         }
+        var states: [String: String] = [:]
+        if case let .object(declared)? = request["pendingStates"] {
+            for (service, state) in declared {
+                if let state = state.string { states[service] = state }
+            }
+        }
         return StateRequest(
             lockout: seconds("lockoutSeconds"), ackTimeout: seconds("ackTimeoutSeconds"), settleTimeout: seconds("settleTimeoutSeconds"),
             errorHold: seconds("errorHoldSeconds"), onTimeout: request["onTimeout"]?.string.flatMap(StateRequest.OnTimeout.init(rawValue:)) ?? .error,
-            pendingWords: words, errorWords: request["errorWords"]?.string ?? "Error",
+            pendingWords: words, pendingStates: states, errorWords: request["errorWords"]?.string ?? "Error",
             script: request["script"]?.string, errorTimer: request["errorTimer"]?.string)
     }
 

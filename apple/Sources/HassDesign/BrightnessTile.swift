@@ -6,8 +6,8 @@ import UIKit
 /// A dimmable light tile (web `LightBrightnessCard.tsx`, pattern: `.agents/patterns/entity-tile.md`), the light
 /// dragger of direction G (`.agents/design/direction-g.md`, Controls).
 ///
-/// Drawn as the warm lit tile whose bright band is the brightness. While dragging, the tile lifts, a "30%" bubble
-/// floats over the band's edge and a selection haptic ticks every 10%. It is an action tile with a `power` disc (tap flips power),
+/// Drawn as the warm lit tile whose bright band is the brightness. While dragging, the tile lifts and a selection haptic ticks
+/// every 10%. It is an action tile with a `power` disc (tap flips power),
 /// or, when ``onOpen`` is set, a navigation tile that opens the light's details (web `tapAction: 'more-info'`) with the same disc
 /// left of its chevron. A horizontal drag sets brightness from where the finger is across the body and commits on release, as on
 /// the web; a vertical drag is left to the scroll view. VoiceOver activates the tap and swipes up or down to step brightness by
@@ -73,28 +73,11 @@ public enum BrightnessTile {
         dragPercent.map { Int(($0 / 10).rounded(.down)) }
     }
 
-    /// Where the % bubble's centre sits across a tile `width` wide: over the band's edge, kept inside the tile.
-    public nonisolated static func bubbleCenter(percent: Int, width: CGFloat) -> CGFloat {
-        let half = BrightnessBubble.width / 2
-        guard width > BrightnessBubble.width else { return width / 2 }
-        return min(width - half, max(half, width * CGFloat(percent) / 100))
-    }
-
     /// The tile's status line and accessibility value: `Off`, `45%` or `Unavailable`.
     public nonisolated static func status(percent: Int, isUnavailable: Bool) -> String {
         if isUnavailable { return "Unavailable" }
         return percent > 0 ? "\(percent)%" : "Off"
     }
-}
-
-/// The "30%" bubble that floats over the band's edge while dragging. VoiceOver hears the tile's value instead.
-public enum BrightnessBubble {
-    /// The bubble's width, wide enough for "100%".
-    public nonisolated static let width: CGFloat = 60
-    /// The bubble's height.
-    public nonisolated static let height: CGFloat = 32
-    /// How far above the tile's top edge the bubble's centre sits.
-    public nonisolated static let lift: CGFloat = 24
 }
 
 /// The tile's interaction state, kept apart from the view so tap, drag and adjust are unit-testable.

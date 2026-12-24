@@ -4,7 +4,7 @@ import Foundation
 // MARK: - Swipe to adjust: the pure maths
 
 /// The maths of swiping a tile to adjust a number (`sh.tile-swipe@1`, `.agents/patterns/tile-swipe.md`): where the finger is as a value, the snap,
-/// the clamp, the right-to-left mirror, the detent lines that tick, the step of VoiceOver's increment, and the bubble's text, size and place.
+/// the clamp, the right-to-left mirror, the detent lines that tick, the step of VoiceOver's increment, and the value's words.
 ///
 /// It generalises ``BrightnessTile``'s percent maths (0 to 100 by 1, a tick every 10) to any range. It takes plain numbers, so `HassDesign`
 /// needs no `HassCore`; the document's own type is `ServerUITileSwipe`.
@@ -41,12 +41,14 @@ public struct TileSwipe: Equatable, Sendable {
         ContinuousFollowMath.quantize(value, .init(min: min, max: max, step: step))
     }
 
-    /// The value for a touch at `x` across a tile `width` wide. Absolute: the finger is the band's edge. In a right-to-left layout the map
-    /// mirrors, so the minimum stays on the leading edge (HIG Right to left: flip progress controls).
-    public func value(atX x: CGFloat, width: CGFloat, isRightToLeft: Bool = false) -> Double {
-        guard width > 0 else { return min }
-        var fraction = Double(x / width)
-        if isRightToLeft { fraction = 1 - fraction }
+    /// The value for a touch at `x` across the drawn track `track`, in the tile's own coordinates. Absolute: the finger is the band's
+    /// edge, and the map runs across the track the tile draws the band and the grabber in — inset from the tile's edges by whatever
+    /// the tile reserves (a chevron, a disc strip) — so the track's visual ends are the range's ends and touches past either edge clamp.
+    /// In a right-to-left layout the track's rect is mirrored and the band grows from the track's trailing (right) edge, so the
+    /// fraction measures from `track.maxX`: the minimum stays on the leading edge (HIG Right to left: flip progress controls).
+    public func value(atX x: CGFloat, in track: CGRect, isRightToLeft: Bool = false) -> Double {
+        guard track.width > 0 else { return min }
+        var fraction = Double((isRightToLeft ? track.maxX - x : x - track.minX) / track.width)
         fraction = Swift.min(1, Swift.max(0, fraction))
         return snapped(min + fraction * span)
     }
@@ -104,13 +106,14 @@ public struct TileSwipe: Equatable, Sendable {
 
     // MARK: Words
 
-    /// The number as the bubble writes it: whole numbers plain, a step with decimals to its own digits.
+    /// The number as the value's words write it: whole numbers plain, a step with decimals to its own digits.
     public func formatted(_ value: Double) -> String {
         let digits = Swift.max(Self.decimals(step), Self.decimals(min))
         return String(format: "%.\(digits)f", value)
     }
 
-    /// The bubble's text: `format` with `{value}` replaced, else the plain number. A light's bubble reads `zeroWord` ("Off") at the minimum.
+    /// The value's words: `format` with `{value}` replaced, else the plain number. A light reads `zeroWord` ("Off") at the minimum.
+    /// The tile's state line and VoiceOver's value say them.
     public func bubbleText(_ value: Double, format: String?, zeroWord: String? = nil) -> String {
         if let zeroWord, value <= min + Self.epsilon { return zeroWord }
         let number = formatted(value)
@@ -121,54 +124,6 @@ public struct TileSwipe: Equatable, Sendable {
     private static func decimals(_ value: Double) -> Int {
         for digits in 0...3 where abs(value * pow(10, Double(digits)) - (value * pow(10, Double(digits))).rounded()) < 1e-6 { return digits }
         return 3
-    }
-}
-
-// MARK: - The bubble
-
-/// The bubble that names the value a release will send (`.agents/patterns/tile-swipe.md`, "Swipe to adjust", the bubble bullets): a capsule over the band's edge, never under
-/// the finger. These are the numbers the Studio uses for its "word does not fit" warning.
-public enum TileSwipeBubble {
-    /// The metrics of one text size.
-    public struct Metrics: Equatable, Sendable {
-        /// The capsule's height.
-        public let height: CGFloat
-        /// The capsule's least width, wide enough for "100%".
-        public let minimumWidth: CGFloat
-        /// The space before and after the text.
-        public let horizontalPadding: CGFloat
-        /// How far above the tile's top edge the capsule's centre sits; the capsule stays 8 pt clear of the tile.
-        public let lift: CGFloat
-    }
-
-    /// Regular text sizes: today's 60 by 32 capsule, its centre 24 pt above the tile.
-    public static let regular = Metrics(height: 32, minimumWidth: 60, horizontalPadding: 12, lift: 24)
-    /// Accessibility text sizes: 44 pt tall, 84 pt wide at least, the centre 30 pt up so the gap stays 8 pt.
-    public static let accessibility = Metrics(height: 44, minimumWidth: 84, horizontalPadding: 12, lift: 30)
-
-    /// The least space kept between the capsule and the top of the visible scroll area.
-    public static let topInset: CGFloat = 4
-
-    /// The metrics for a text size.
-    public static func metrics(isAccessibilitySize: Bool) -> Metrics { isAccessibilitySize ? accessibility : regular }
-
-    /// The capsule's width for text `textWidth` wide: the least width up to the tile's width.
-    public static func width(textWidth: CGFloat, tileWidth: CGFloat, metrics: Metrics) -> CGFloat {
-        Swift.min(Swift.max(tileWidth, 0), Swift.max(metrics.minimumWidth, textWidth + 2 * metrics.horizontalPadding))
-    }
-
-    /// The capsule's centre across the tile: over the band's edge, kept whole inside the tile. At the ends it sits flush with the tile's edge.
-    public static func centerX(edge: CGFloat, tileWidth: CGFloat, bubbleWidth: CGFloat) -> CGFloat {
-        guard tileWidth > bubbleWidth else { return tileWidth / 2 }
-        return Swift.min(tileWidth - bubbleWidth / 2, Swift.max(bubbleWidth / 2, edge))
-    }
-
-    /// How far to move the capsule down so it stays ``topInset`` inside the top of the scroll area, 0 when it already does.
-    ///
-    /// `tileTop` is the tile's top edge measured from the top of the visible area. The capsule never flips below the tile, where the hand is.
-    public static func topShift(tileTop: CGFloat, metrics: Metrics) -> CGFloat {
-        let top = tileTop - metrics.lift - metrics.height / 2
-        return Swift.max(0, topInset - top)
     }
 }
 
