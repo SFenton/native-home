@@ -10,22 +10,33 @@ struct TileSwipeTests {
     // MARK: Mapping
 
     @Test(arguments: [150.0, 170, 179, 192])
-    func theValueFollowsTheFingerAcrossTheTileAtEveryWidth(width: Double) {
-        let w = CGFloat(width)
-        #expect(light.value(atX: 0, width: w) == 0)
-        #expect(light.value(atX: w / 2, width: w) == 50)
-        #expect(light.value(atX: w, width: w) == 100)
-        #expect(light.value(atX: w * 0.255, width: w) == 26, "it snaps to the step")
+    func theValueFollowsTheFingerAcrossTheTrackAtEveryWidth(width: Double) {
+        let track = CGRect(x: 0, y: 0, width: CGFloat(width), height: 90)
+        #expect(light.value(atX: 0, in: track) == 0)
+        #expect(light.value(atX: track.midX, in: track) == 50)
+        #expect(light.value(atX: track.maxX, in: track) == 100)
+        #expect(light.value(atX: CGFloat(width) * 0.255, in: track) == 26, "it snaps to the step")
     }
 
-    @Test func aFingerPastEitherEdgeClamps() {
-        #expect(light.value(atX: -40, width: 150) == 0)
-        #expect(light.value(atX: 400, width: 150) == 100)
-        #expect(light.value(atX: 10, width: 0) == 0)
+    @Test func aFingerPastEitherEdgeOfTheTrackClamps() {
+        let track = CGRect(x: 0, y: 0, width: 150, height: 90)
+        #expect(light.value(atX: -40, in: track) == 0)
+        #expect(light.value(atX: 400, in: track) == 100)
+        #expect(light.value(atX: 10, in: .zero) == 0, "a zero-width track has no map: the minimum")
+    }
+
+    /// The map runs across the drawn track — inset from the tile's edges by whatever the tile reserves — not the tile's full width.
+    @Test func theMapRunsAcrossTheDrawnTrackNotTheTilesFullWidth() {
+        let track = CGRect(x: 70, y: 3, width: 200, height: 66)
+        #expect(light.value(atX: 70, in: track) == 0, "the track's leading edge is the minimum")
+        #expect(light.value(atX: 270, in: track) == 100, "the track's trailing edge is the maximum")
+        #expect(light.value(atX: 170, in: track) == 50)
+        #expect(light.value(atX: 340, in: track) == 100, "a finger past the track clamps to the maximum, not the tile's width")
+        #expect(light.value(atX: 20, in: track) == 0, "a finger before the track clamps to the minimum")
     }
 
     @Test func halfStepsSnapToHalves() {
-        #expect(setpoint.value(atX: 75, width: 150) == 72.5)
+        #expect(setpoint.value(atX: 75, in: CGRect(x: 0, y: 0, width: 150, height: 90)) == 72.5)
         #expect(setpoint.snapped(72.74) == 72.5)
         #expect(setpoint.snapped(72.76) == 73)
         #expect(setpoint.snapped(59) == 60)
@@ -33,11 +44,23 @@ struct TileSwipeTests {
     }
 
     @Test func rightToLeftMirrorsTheMapSoTheMinimumStaysLeading() {
-        #expect(light.value(atX: 0, width: 150, isRightToLeft: true) == 100)
-        #expect(light.value(atX: 150, width: 150, isRightToLeft: true) == 0)
-        #expect(light.value(atX: 37.5, width: 150, isRightToLeft: true) == 75)
+        let track = CGRect(x: 0, y: 0, width: 150, height: 90)
+        #expect(light.value(atX: 0, in: track, isRightToLeft: true) == 100)
+        #expect(light.value(atX: 150, in: track, isRightToLeft: true) == 0)
+        #expect(light.value(atX: 37.5, in: track, isRightToLeft: true) == 75)
         #expect(light.edge(of: 25, width: 200) == 50)
         #expect(light.edge(of: 25, width: 200, isRightToLeft: true) == 150)
+    }
+
+    /// Right to left the mirrored track's rect keeps its span; the band grows from the track's right edge, so the fraction measures
+    /// from `track.maxX` and the minimum stays on the leading edge.
+    @Test func rightToLeftMapsAcrossTheDrawnTrackFromItsTrailingEdge() {
+        let track = CGRect(x: 70, y: 3, width: 200, height: 66)
+        #expect(light.value(atX: 270, in: track, isRightToLeft: true) == 0, "the minimum stays on the leading edge, the track's right in RTL")
+        #expect(light.value(atX: 70, in: track, isRightToLeft: true) == 100)
+        #expect(light.value(atX: 170, in: track, isRightToLeft: true) == 50)
+        #expect(light.value(atX: 340, in: track, isRightToLeft: true) == 0, "a finger past the trailing edge clamps to the minimum")
+        #expect(light.value(atX: 20, in: track, isRightToLeft: true) == 100, "a finger past the leading edge clamps to the maximum")
     }
 
     @Test func fractionIsWhereTheValueSitsInTheRange() {

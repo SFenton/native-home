@@ -189,6 +189,53 @@ final class UKHostedTileSwipeTests: XCTestCase {
         XCTAssertEqual(levels, [75], "the minimum stays on the leading edge, so the right is low in a right to left layout")
     }
 
+    /// The controller maps through the drawn track (``UKTileSwipeController/trackRect``): on a tile whose track is inset, the finger
+    /// position is the track's own span, not the tile's full width — past the track's ends it clamps, and right to left the minimum
+    /// stays on the leading edge (the track's right end).
+    func testTheTrackRectSeamMapsAcrossTheInsetTrackIncludingRTLAndClamping() throws {
+        let (view, tile, window) = lightTile(width: 179)
+        defer { window.isHidden = true }
+        let controller = try XCTUnwrap(tile.swipe)
+        // An inset track like a grabber tile's drawn track: the tile reserves 64 pt trailing, the track spans [3, 115].
+        let track = CGRect(x: 3, y: 3, width: 112, height: 66)
+        controller.trackRect = { track }
+        var levels: [Int] = []
+        view.onBrightness = { levels.append($0) }
+        func dragX(_ xs: [CGFloat], _ end: UIGestureRecognizer.State = .possible) {
+            let pan = ScriptedSwipePan()
+            for (index, x) in xs.enumerated() {
+                pan.scriptedState = index == 0 ? .began : .changed
+                pan.point = CGPoint(x: x, y: 40)
+                controller.perform(NSSelectorFromString("panned:"), with: pan)
+            }
+            pan.scriptedState = end
+            controller.perform(NSSelectorFromString("panned:"), with: pan)
+        }
+        dragX([track.maxX])
+        XCTAssertEqual(controller.dragValue, 100, "the track's right end is the maximum, not the tile's width")
+        controller.cancel()
+        dragX([track.minX])
+        XCTAssertEqual(controller.dragValue, 0, "the track's left end is the minimum")
+        controller.cancel()
+        dragX([track.midX])
+        XCTAssertEqual(controller.dragValue, 50, "mid-track is the range's middle")
+        controller.cancel()
+        dragX([200])
+        XCTAssertEqual(controller.dragValue, 100, "a finger past the track clamps to the maximum")
+        controller.cancel()
+        dragX([-20])
+        XCTAssertEqual(controller.dragValue, 0, "a finger before the track clamps to the minimum")
+        controller.cancel()
+        tile.semanticContentAttribute = .forceRightToLeft
+        dragX([track.maxX])
+        XCTAssertEqual(controller.dragValue, 0, "right to left the track's right end is the minimum")
+        controller.cancel()
+        dragX([track.minX])
+        XCTAssertEqual(controller.dragValue, 100, "right to left the track's left end is the maximum")
+        controller.cancel()
+        XCTAssertEqual(levels, [], "nothing is sent while the finger is down")
+    }
+
     func testTheLiftScalesTheTileUnlessReduceMotionIsOn() throws {
         let (_, tile, window) = lightTile(width: 179)
         defer { window.isHidden = true }

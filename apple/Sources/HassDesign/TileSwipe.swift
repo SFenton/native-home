@@ -41,12 +41,14 @@ public struct TileSwipe: Equatable, Sendable {
         ContinuousFollowMath.quantize(value, .init(min: min, max: max, step: step))
     }
 
-    /// The value for a touch at `x` across a tile `width` wide. Absolute: the finger is the band's edge. In a right-to-left layout the map
-    /// mirrors, so the minimum stays on the leading edge (HIG Right to left: flip progress controls).
-    public func value(atX x: CGFloat, width: CGFloat, isRightToLeft: Bool = false) -> Double {
-        guard width > 0 else { return min }
-        var fraction = Double(x / width)
-        if isRightToLeft { fraction = 1 - fraction }
+    /// The value for a touch at `x` across the drawn track `track`, in the tile's own coordinates. Absolute: the finger is the band's
+    /// edge, and the map runs across the track the tile draws the band and the grabber in — inset from the tile's edges by whatever
+    /// the tile reserves (a chevron, a disc strip) — so the track's visual ends are the range's ends and touches past either edge clamp.
+    /// In a right-to-left layout the track's rect is mirrored and the band grows from the track's trailing (right) edge, so the
+    /// fraction measures from `track.maxX`: the minimum stays on the leading edge (HIG Right to left: flip progress controls).
+    public func value(atX x: CGFloat, in track: CGRect, isRightToLeft: Bool = false) -> Double {
+        guard track.width > 0 else { return min }
+        var fraction = Double((isRightToLeft ? track.maxX - x : x - track.minX) / track.width)
         fraction = Swift.min(1, Swift.max(0, fraction))
         return snapped(min + fraction * span)
     }

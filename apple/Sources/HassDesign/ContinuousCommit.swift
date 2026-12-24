@@ -104,12 +104,11 @@ public enum ContinuousCommit {
     }
 
     /**
-     * The bottom of a drag is a target zone, not a point. The value under a finger is the tile's full width mapped across
-     * the range and snapped to the step, so the mapped minimum is a sub-pixel target, the band's visual edge sits a few
-     * points in from it, and a finger "at the bottom" lands one to a few steps short of it. A release within this window
-     * of the minimum reads as the minimum — the zero action — so the drag's bottom is where the zero action fires,
-     * whatever point of the bottom the finger landed on. The window never falls below one step: the smallest nonzero
-     * value is the least a release near the minimum can give up to the zone.
+     * The bottom of a drag is a target zone, not a point. The value under a finger is the drawn swipe track mapped across
+     * the range and snapped to the step: the track's leading edge reads the exact minimum, a finger a few points inside the
+     * track lands a few steps in, and a release within this window of the minimum reads as the minimum — the zero action —
+     * so the drag's bottom is where the zero action fires, whatever point of the bottom the finger landed on. The window
+     * never falls below one step: the smallest nonzero value is the least a release near the minimum can give up to the zone.
      */
     public static func zeroWindow(_ config: Config) -> Double { max(config.step, 0.05 * (config.max - config.min)) }
 

@@ -26,11 +26,12 @@ struct UKTileSwipeConfig: Equatable {
 /// One swipe controller for any glass tile: the pan, the lift, the tick, and VoiceOver's increment and decrement
 /// (`.agents/patterns/tile-swipe.md`, "Swipe to adjust").
 ///
-/// Tracking is absolute: the band's edge is the finger. While the finger is down the controller moves the host's band per sample
-/// through ``onFrame`` and does not rebuild the tile (`configure`), writes no state and sends no call; the one call goes out on release through
-/// ``onCommit``, and only when the value changed. A touch the system takes sends nothing and the band goes back. The "Not the swipe" rules
-/// are the delegate's: a vertical start is the scroll's, an edge start is the edge pan's, a horizontal scroller above wins, a disc's touch is
-/// the disc's, and one tile drags at a time.
+/// Tracking is absolute across the drawn track (``trackRect``): the band's edge is the finger, and the map runs across the track the
+/// tile draws its band and grabber in — the host's full bounds when the tile draws no inset track. While the finger is down the controller
+/// moves the host's band per sample through ``onFrame`` and does not rebuild the tile (`configure`), writes no state and sends no call; the
+/// one call goes out on release through ``onCommit``, and only when the value changed. A touch the system takes sends nothing and the band
+/// goes back. The "Not the swipe" rules are the delegate's: a vertical start is the scroll's, an edge start is the edge pan's, a horizontal
+/// scroller above wins, a disc's touch is the disc's, and one tile drags at a time.
 @MainActor
 final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
     // MARK: Inputs
@@ -56,6 +57,10 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
     /// Whether the tile takes input now (not unavailable, not dimmed by `enabledWhen`).
     var isEnabled: () -> Bool = { true }
     var canBegin: () -> Bool = { true }
+    /// The drawn swipe track in the host's coordinates: the track the tile draws its band and grabber in, inset from the tile's edges by
+    /// however much the tile reserves (a chevron, a disc strip). The map runs across it, so the track's visual ends are the range's ends;
+    /// nil (or a tile that draws no inset track) falls back to the host's full bounds, where the two coincide.
+    var trackRect: () -> CGRect? = { nil }
 
     // MARK: Parts
 
@@ -144,8 +149,8 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         case .began, .changed:
             width = host.bounds.width
             if pan.state == .began, !isDragging { onBegin(shownValue()) }
-            let x = pan.location(in: host).x
-            let value = config.swipe.value(atX: x, width: width, isRightToLeft: host.effectiveUserInterfaceLayoutDirection == .rightToLeft)
+            let track = trackRect() ?? host.bounds
+            let value = config.swipe.value(atX: pan.location(in: host).x, in: track, isRightToLeft: host.effectiveUserInterfaceLayoutDirection == .rightToLeft)
             sampleDidChange(value)
         case .ended:
             let value = dragValue

@@ -146,6 +146,9 @@ final class UKBrightnessTileView: UIView, UKGridMeasuring {
         tile.swipe = nil
         guard let swipe else { refresh(); return }
         let controller = UKTileSwipeController(host: tile, config: swipe)
+        // The map runs across the track the face draws its band in; this tile draws no inset track today, so it is the tile's full
+        // bounds — wired so a face that grows a grabber maps across the drawn track without another change here.
+        controller.trackRect = { [weak self] in self?.tile.face.drawnSwipeTrackRect }
         controller.shownValue = { [weak self] in self.map { Double($0.interaction.shown(live: $0.percent)) } ?? 0 }
         controller.isEnabled = { [weak self] in self.map { !$0.isUnavailable } ?? false }
         controller.onCommit = { [weak self] in self?.commit($0) }

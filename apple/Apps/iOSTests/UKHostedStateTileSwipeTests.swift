@@ -45,6 +45,28 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         """
     }
 
+    /// A blinds tile with a large trailing reserve: a top-level `present` action (the tile navigates, so it draws a chevron) and one
+    /// authored disc, over the `rest: "grabber"` swipe. The face draws its band and grabber in an inset track — the chevron and the disc
+    /// strip reserve room the track does not span — so the swipe map must run across the drawn track, not the tile's full width.
+    private static func reservedTile() -> String {
+        """
+        {"id":"blinds-tile","title":"Blinds","type":"state-tile","layout":{"span":1},
+         "icon":{"type":"sf-symbol","name":"blinds.horizontal.open","rendering":"canonical","unavailable":"fallback"},
+         "binding":{"entityId":"\(blinds)","builtIn":"blind"},
+         "action":{"type":"present","modalId":"modal-swatch","arguments":{},"ifPresented":"reject"},
+         "props":{
+          "discs":[{"id":"stop","icon":{"type":"sf-symbol","name":"stop.fill","rendering":"canonical","unavailable":"fallback"},
+                    "label":"Stop","action":{"type":"call-service","domain":"cover","service":"stop_cover","target":{"entity_id":{"type":"literal","value":"\(blinds)"}}}}],
+          "swipe":{"axis":"horizontal","range":{"min":0,"max":100,"step":1},"commit":"release","rest":"grabber",
+           "value":{"type":"read","from":{"type":"source","sourceId":"blinds","path":["attributes","current_position"]},"as":"number","missing":"unavailable"},
+           "action":{"type":"call-service","domain":"cover","service":"set_cover_position",
+            "target":{"entity_id":{"type":"literal","value":"\(blinds)"}},
+            "data":{"type":"object","fields":{"position":{"type":"control"}}},
+            "optimistic":[{"sourceId":"blinds","value":"open","revertAfterSeconds":0.5,"failsOnTimeout":false}]},
+           "label":"position","format":"{value}%"}}}
+        """
+    }
+
     private struct Rig {
         let host: UKServerUIRenderer
         let store: EntityStore
@@ -55,12 +77,12 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
     }
 
     private func rig(width: CGFloat, band: Bool = true, enabledWhen: Bool = false, gateOn: Bool = true, position: Int = 40, state: String = "open",
-                     revert: Double = 0.5) async throws -> Rig {
+                     revert: Double = 0.5, reserved: Bool = false) async throws -> Rig {
         var root = try ServerUIRendererFixture.json()
         func json(_ text: String) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) }
         let components = try XCTUnwrap(root["document"]?["pages"]?.array?.first?["components"]?.array)
-        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components",
-                                                    to: .array(components + [json(Self.tile(band: band, enabledWhen: enabledWhen, revert: revert))]))
+        let authored = reserved ? Self.reservedTile() : Self.tile(band: band, enabledWhen: enabledWhen, revert: revert)
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components", to: .array(components + [json(authored)]))
         let sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
         let added = [
             "{\"id\":\"blinds\",\"kind\":\"ha-entity\",\"entityId\":{\"type\":\"literal\",\"value\":\"\(Self.blinds)\"}}",
@@ -68,6 +90,7 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         ]
         root = try ServerUIRendererFixture.changing(root, path: "/document/dataSources", to: .array(sources + added.map(json)))
         let capabilities = ServerUICompositionPublication.firstSliceCapabilities + Self.capabilities + (enabledWhen ? ["sh.enabled-when@1"] : [])
+            + (reserved ? ["sh.tile-parts@1", "sh.tile-swipe-options@2"] : [])
         root = try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(Array(Set(capabilities)).sorted().map(JSONValue.string)))
         let store = EntityStore()
         store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "off"),
@@ -95,6 +118,20 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         for (index, fraction) in fractions.enumerated() {
             pan.scriptedState = index == 0 ? .began : .changed
             pan.point = CGPoint(x: rig.tile.bounds.width * fraction, y: 40)
+            rig.controller.perform(selector, with: pan)
+        }
+        pan.scriptedState = end
+        rig.controller.perform(selector, with: pan)
+    }
+
+    /// Plays a touch at absolute tile x positions — the drawn track's own coordinates, not fractions of the tile's width.
+    private func dragX(_ rig: Rig, _ xs: [CGFloat], end: UIGestureRecognizer.State = .ended) {
+        guard rig.controller.gestureRecognizerShouldBegin(ScriptedSwipePan()) else { return }
+        let pan = ScriptedSwipePan()
+        let selector = NSSelectorFromString("panned:")
+        for (index, x) in xs.enumerated() {
+            pan.scriptedState = index == 0 ? .began : .changed
+            pan.point = CGPoint(x: x, y: 40)
             rig.controller.perform(selector, with: pan)
         }
         pan.scriptedState = end
@@ -462,6 +499,61 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         XCTAssertEqual(r.tile.face.content.subtitle, restingSubtitle, "subtitle stays untouched without filledWhen")
         drag(r, [0.7], end: .cancelled)
         await HostedPage.pump(passes: 3)
+    }
+
+    // MARK: The drawn track
+
+    /// The swipe maps across the drawn track, not the tile's full width: on a tile with a large trailing reserve (the chevron of its
+    /// navigation action and the authored disc strip), the visual ends of the track are the range's ends — a finger at the track's
+    /// right edge is the maximum, at its left edge the minimum, mid-track the middle — and the band's edge is the finger throughout.
+    func testTheSwipeMapsAcrossTheDrawnTrackNotTheTilesFullWidth() async throws {
+        let r = try await rig(width: 393, reserved: true)
+        defer { r.window.isHidden = true }
+        let bounds = r.tile.bounds
+        let track = r.tile.face.drawnSwipeTrackRect
+        let reserve = bounds.width - track.maxX
+        XCTAssertGreaterThanOrEqual(reserve, 40, "the tile reserves a large trailing inset (chevron and the disc strip): \(reserve) pt of \(bounds.width)")
+        // A finger at the visual right end of the track — where the band's full edge rests — is the range's maximum.
+        dragX(r, [track.maxX], end: .possible)
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 1, accuracy: 0.001,
+                       "the track's right end is 100 (width \(bounds.width), track \(track))")
+        r.controller.cancel()
+        // The track's left end is the minimum, and mid-track the middle: the map runs across the track's own span.
+        dragX(r, [track.minX], end: .possible)
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 0, accuracy: 0.001, "the track's left end is the minimum")
+        r.controller.cancel()
+        dragX(r, [track.midX], end: .possible)
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 0.5, accuracy: 0.001, "mid-track is the range's middle")
+        r.controller.cancel()
+        // The release sends the snapped value under the finger: the track's right end releases the maximum.
+        dragX(r, [track.maxX])
+        let called = await HostedPage.settle { !r.caller.calls.isEmpty }
+        XCTAssertTrue(called, "the release sends")
+        XCTAssertEqual(sent(r.caller), [100], "the track's right end releases the maximum")
+    }
+
+    /// Right to left the same map mirrors across the same drawn track: the track's rect is mirrored (the reserve sits on the leading
+    /// edge), the band grows from the track's right edge, and the minimum stays on the leading edge — the track's right end.
+    func testRightToLeftMapsAcrossTheDrawnTrackWithTheMinimumOnTheLeadingEdge() async throws {
+        let r = try await rig(width: 393, reserved: true)
+        defer { r.window.isHidden = true }
+        // Production RTL is the app's own direction, which every view resolves to directly; a forced direction on the tile alone does
+        // not cascade to the face, so both carry it here (the face-view tests force the face the same way).
+        r.tile.semanticContentAttribute = .forceRightToLeft
+        r.tile.face.semanticContentAttribute = .forceRightToLeft
+        let track = r.tile.face.drawnSwipeTrackRect
+        let bounds = r.tile.bounds
+        XCTAssertGreaterThanOrEqual(track.minX, 40, "the mirrored track keeps the reserve on the leading edge: \(track) of \(bounds.width)")
+        // The minimum stays on the leading edge: the track's right end is the minimum, its left end (beside the chevron) the maximum.
+        dragX(r, [track.maxX], end: .possible)
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 0, accuracy: 0.001, "the track's right end is the minimum in RTL")
+        r.controller.cancel()
+        dragX(r, [track.minX], end: .possible)
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 1, accuracy: 0.001, "the track's left end is the maximum in RTL")
+        r.controller.cancel()
+        dragX(r, [track.midX], end: .possible)
+        XCTAssertEqual(try XCTUnwrap(r.tile.face.content.level), 0.5, accuracy: 0.001, "mid-track is the range's middle in RTL")
+        r.controller.cancel()
     }
 
     // MARK: Accessibility
