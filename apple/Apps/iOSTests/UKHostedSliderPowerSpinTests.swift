@@ -130,6 +130,23 @@ final class UKHostedSliderPowerSpinTests: XCTestCase {
         rig.controller.perform(selector, with: pan)
     }
 
+    /// Plays a touch the way UIKit delivers a real one: a sample per run-loop turn, the finger down between them. An observation
+    /// scheduled mid-drag runs while the finger is still down (the tile's drag holds its model), which a single-turn ``drag``
+    /// never reproduces — the difference between a commit that declares a power state mid-drag and one that lands on release.
+    private func dragAcrossTurns(_ rig: Rig, _ fractions: [Double]) async {
+        guard rig.controller.gestureRecognizerShouldBegin(ScriptedSwipePan()) else { return }
+        let pan = ScriptedSwipePan()
+        let selector = NSSelectorFromString("panned:")
+        for (index, fraction) in fractions.enumerated() {
+            pan.scriptedState = index == 0 ? .began : .changed
+            pan.point = CGPoint(x: rig.tile.bounds.width * fraction, y: 40)
+            rig.controller.perform(selector, with: pan)
+            await HostedPage.pump(passes: 3)
+        }
+        pan.scriptedState = .ended
+        rig.controller.perform(selector, with: pan)
+    }
+
     // MARK: C — a stay-on drag never spins the disc
 
     /// The spec's discriminator (scenario C): the light is on and the finger moves the brightness without ever reaching zero, so
@@ -175,6 +192,34 @@ final class UKHostedSliderPowerSpinTests: XCTestCase {
         let settled = await HostedPage.settle { r.disc?.phase == .ready }
         XCTAssertTrue(settled, "the confirmation ends the spin")
         XCTAssertEqual(r.disc?.verb, "Turn On", "the face ends power-ON")
+        HostedPage.hideTracked()
+    }
+
+    // MARK: A′ — a drag up from zero (off→on) spins the disc while the house confirms
+
+    /// Scenario A's mirror, and the operator's real complaint: the light is off; the finger drags up from zero across turns (as
+    /// UIKit delivers a real touch). The first live commit sends `turn_on` **mid-drag**, declaring `on` — a pending power
+    /// transition. The disc must carry the arc from that first commit, through the release, until the house confirms: the drag
+    /// holds its model (C8) and the release drops the held `configure`, but the arc is the pending's, not the frame's — and the
+    /// house's own `on` confirmation (which clears the pending) lands before the service call answers, so a rebuild that waited
+    /// for the next change would never draw the arc. The face ends power-OFF ("Turn Off").
+    func testADragUpFromZeroSpinsTheDiscWhileTheHouseConfirms() async throws {
+        let r = try await rig(state: "off", brightness: 0, callDelay: .seconds(2))
+        defer { r.window.isHidden = true }
+        XCTAssertEqual(try XCTUnwrap(r.disc?.verb), "Turn On", "resting, off")
+        // 0% -> 50%: the drag commits `light.turn_on` on the way up (the release queues the final brightness commit behind it).
+        await dragAcrossTurns(r, [0.00, 0.30, 0.50])
+        let sent = await HostedPage.settle { r.caller.calls == ["light.turn_on"] }
+        XCTAssertTrue(sent, "the drag from zero sent the turn_on action: \(r.caller.calls)")
+        // The call is on the wire and the house has not confirmed: the disc must already carry the arc — the pending drew it
+        // when it was declared, mid-drag, not at the next rebuild the release would drop.
+        XCTAssertEqual(r.disc?.phase, .inFlight, "the pending power transition spins the disc from the first commit, before the house confirms")
+        // The house confirms the `on` while the calls are still on the wire (the real house's race): the pending clears on the
+        // confirmation, the spin ends, and the face ends power-OFF ("Turn Off").
+        r.store.apply([EntityState(entityId: Self.light, state: "on", attributes: ["brightness": .number(128), "supported_color_modes": .array([.string("brightness")])])])
+        let settled = await HostedPage.settle { r.disc?.phase == .ready }
+        XCTAssertTrue(settled, "the confirmation ends the spin")
+        XCTAssertEqual(r.disc?.verb, "Turn Off", "the face ends power-OFF")
         HostedPage.hideTracked()
     }
 
