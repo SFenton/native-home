@@ -90,7 +90,7 @@ final class UKHostedTileSwipeTests: XCTestCase {
         }
     }
 
-    func testTheBandAndTheBubbleFollowTheFingerWithNoConfigureAndNoCall() throws {
+    func testTheBandFollowsTheFingerWithNoConfigureAndNoCall() throws {
         for width in Self.widths {
             let (view, tile, window) = lightTile(width: width)
             defer { window.isHidden = true }
@@ -101,8 +101,6 @@ final class UKHostedTileSwipeTests: XCTestCase {
             drag(controller, tile: tile, [0.3, 0.5, 0.7], end: .possible)
             XCTAssertEqual(try XCTUnwrap(tile.face.content.level), 0.7, accuracy: 0.001, "the band is where the finger is (width \(width))")
             XCTAssertEqual(tile.face.content.subtitle, "70%", "the state line follows the drag")
-            XCTAssertEqual(HostedPage.labels(in: controller.bubble), ["70%"])
-            XCTAssertEqual(controller.bubble.alpha, 1)
             XCTAssertEqual(tile.configureCount, configures, "a drag does not rebuild the tile (C8)")
             XCTAssertEqual(calls, 0)
             XCTAssertGreaterThanOrEqual(controller.sampleCount, 3)
@@ -181,7 +179,7 @@ final class UKHostedTileSwipeTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(second.swipe).gestureRecognizerShouldBegin(ScriptedSwipePan()))
     }
 
-    func testRightToLeftMirrorsTheMapAndTheBubbleKeepsItsDigits() throws {
+    func testRightToLeftMirrorsTheMap() throws {
         let (view, tile, window) = lightTile(width: 179)
         defer { window.isHidden = true }
         tile.semanticContentAttribute = .forceRightToLeft
@@ -202,42 +200,6 @@ final class UKHostedTileSwipeTests: XCTestCase {
         drag(controller, tile: tile, [0.3, 0.5], end: .possible)
         XCTAssertEqual(tile.transform, .identity, "Reduce Motion: no scale")
         XCTAssertEqual(try XCTUnwrap(tile.face.content.level), 0.5, accuracy: 0.001, "the band still tracks")
-        XCTAssertEqual(controller.bubble.alpha, 1)
-        controller.cancel()
-    }
-
-    func testTheBubbleStaysInsideTheTileAtTheMinimumAndTheMaximum() throws {
-        for width in Self.widths {
-            let (_, tile, window) = lightTile(width: width)
-            defer { window.isHidden = true }
-            let controller = try XCTUnwrap(tile.swipe)
-            drag(controller, tile: tile, [0.5, 0], end: .possible)
-            XCTAssertEqual(controller.bubble.frame.minX, 0, accuracy: 0.5, "flush with the leading edge at the minimum (width \(width))")
-            XCTAssertEqual(controller.bubble.frame.width, 60, accuracy: 0.5)
-            XCTAssertEqual(controller.bubble.frame.height, 32, accuracy: 0.5)
-            XCTAssertEqual(HostedPage.labels(in: controller.bubble), ["Off"])
-            drag(controller, tile: tile, [0.5, 1.2], end: .possible)
-            XCTAssertEqual(controller.bubble.frame.maxX, tile.bounds.width, accuracy: 0.5, "flush with the trailing edge at the maximum")
-            XCTAssertEqual(controller.bubble.frame.maxY, -8, accuracy: 0.5, "8 pt clear above the tile")
-            controller.cancel()
-        }
-    }
-
-    func testTheBubbleComesDownNearTheTopOfTheScroller() throws {
-        let host = UIViewController()
-        let window = HostedPage.show(host)
-        defer { window.isHidden = true }
-        let scroller = UIScrollView(frame: CGRect(x: 0, y: 100, width: 393, height: 400))
-        scroller.contentSize = CGSize(width: 393, height: 1200)
-        host.view.addSubview(scroller)
-        let view = UKBrightnessTileView(title: "Lamp", tint: .systemYellow, percent: 40)
-        view.frame = CGRect(x: 10, y: 10, width: 179, height: 90)
-        scroller.addSubview(view)
-        view.layoutIfNeeded()
-        let tile = try XCTUnwrap(HostedPage.descendants(of: view).compactMap { $0 as? UKGlassTileView }.first)
-        let controller = try XCTUnwrap(tile.swipe)
-        drag(controller, tile: tile, [0.3, 0.5], end: .possible)
-        XCTAssertEqual(controller.bubble.frame.minY + view.frame.minY, 4, accuracy: 2, "4 pt inside the top of the scroller, never below the tile")
         controller.cancel()
     }
 
@@ -302,27 +264,6 @@ final class UKHostedTileSwipeTests: XCTestCase {
         XCTAssertNil(element(of: tile)?.accessibilityCustomActions)
         XCTAssertFalse((element(of: tile)?.accessibilityHint ?? "").contains("Swipe"))
         XCTAssertFalse(try XCTUnwrap(tile.swipe).gestureRecognizerShouldBegin(ScriptedSwipePan()), "an unavailable tile takes no drag")
-    }
-
-    func testTheBubbleIsNotAnAccessibilityElement() throws {
-        let (_, tile, window) = lightTile(width: 179)
-        defer { window.isHidden = true }
-        let controller = try XCTUnwrap(tile.swipe)
-        drag(controller, tile: tile, [0.3, 0.5], end: .possible)
-        XCTAssertFalse(controller.bubble.isAccessibilityElement)
-        XCTAssertTrue(controller.bubble.accessibilityElementsHidden)
-        controller.cancel()
-    }
-
-    func testTheBubbleIsLargerAtAccessibilityTextSizes() throws {
-        let (_, tile, window) = lightTile(width: 192)
-        defer { window.isHidden = true }
-        let controller = try XCTUnwrap(tile.swipe)
-        tile.overrideUserInterfaceStyle = .dark
-        let large = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
-        controller.bubble.show("100%", metrics: TileSwipeBubble.metrics(isAccessibilitySize: large.preferredContentSizeCategory.isAccessibilityCategory), traits: large)
-        XCTAssertEqual(controller.bubble.size(maxWidth: 192).height, 44)
-        XCTAssertGreaterThanOrEqual(controller.bubble.size(maxWidth: 192).width, 84)
     }
 
     // MARK: Words

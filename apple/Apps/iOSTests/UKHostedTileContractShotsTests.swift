@@ -4,21 +4,10 @@ import UIKit
 import XCTest
 @testable import HassUI
 
-/// A pan recognizer that reports what the test says.
-private final class ShotPan: UIPanGestureRecognizer {
-    var scriptedState: UIGestureRecognizer.State = .possible
-    var point = CGPoint.zero
-    override var state: UIGestureRecognizer.State {
-        get { scriptedState }
-        set {}
-    }
-    override func location(in view: UIView?) -> CGPoint { point }
-}
-
 // MARK: - Tile contract stills
 
-/// Writes the stills of the tile contract (swipe bubble, state words, tile ink, grid groups) to `$TC_DIR`, and the bubble's measured metrics to
-/// `$TC_DIR/bubble-metrics.txt`. It does nothing without the directory, so it never runs in a gate.
+/// Writes the stills of the tile contract (state words, tile ink, grid groups) to `$TC_DIR`.
+/// It does nothing without the directory, so it never runs in a gate.
 @MainActor
 final class UKHostedTileContractShotsTests: XCTestCase {
     private var directory: URL? {
@@ -53,39 +42,6 @@ final class UKHostedTileContractShotsTests: XCTestCase {
         backdrop.backgroundColor = style == .dark ? UIColor(white: 0.1, alpha: 1) : UIColor(white: 0.93, alpha: 1)
         host.view.addSubview(backdrop)
         return (backdrop, host, window)
-    }
-
-    // MARK: Swipe
-
-    func testSwipeBubbleStillsAtEachTileWidth() throws {
-        guard let directory else { throw XCTSkip("TC_DIR is not set") }
-        var lines = ["width,value,bubble.x,bubble.y,bubble.width,bubble.height,font,fontSize"]
-        for width: CGFloat in [170, 179, 192] {
-            for (name, fractions) in [("min", [0.5, 0.0]), ("mid", [0.3, 0.55]), ("max", [0.5, 1.0])] {
-                let (backdrop, _, window) = stage(.dark, width: width)
-                defer { window.isHidden = true }
-                let view = UKBrightnessTileView(title: "Lamp", tint: .systemYellow, percent: 40)
-                view.frame = CGRect(x: 20, y: 56, width: width, height: 90)
-                backdrop.addSubview(view)
-                backdrop.clipsToBounds = false
-                view.layoutIfNeeded()
-                let tile = try XCTUnwrap(HostedPage.descendants(of: view).compactMap { $0 as? UKGlassTileView }.first)
-                let controller = try XCTUnwrap(tile.swipe)
-                let pan = ShotPan()
-                for (index, fraction) in fractions.enumerated() {
-                    pan.scriptedState = index == 0 ? .began : .changed
-                    pan.point = CGPoint(x: tile.bounds.width * fraction, y: 40)
-                    controller.perform(NSSelectorFromString("panned:"), with: pan)
-                }
-                HostedPage.wait(0.35)
-                try still(backdrop, as: "swipe-\(name)-w\(Int(width))")
-                let label = HostedPage.descendants(of: controller.bubble).compactMap { $0 as? UILabel }.first
-                let frame = controller.bubble.frame
-                lines.append("\(Int(width)),\(name),\(frame.minX),\(frame.minY),\(frame.width),\(frame.height),\(label?.font.fontName ?? "?"),\(label?.font.pointSize ?? 0)")
-                controller.cancel()
-            }
-        }
-        try lines.joined(separator: "\n").write(to: directory.appendingPathComponent("bubble-metrics.txt"), atomically: true, encoding: .utf8)
     }
 
     // MARK: Words

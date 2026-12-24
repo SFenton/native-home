@@ -136,20 +136,6 @@
    }
   },
   {
-   "name": "BrightnessBubble",
-   "kind": "enum",
-   "file": "apple/Sources/HassDesign/BrightnessTile.swift",
-   "pattern": "entity-tile",
-   "tests": {
-    "swift": [
-     "BrightnessTile"
-    ],
-    "journeys": [
-     "LightAppearanceLightsJourneyTests"
-    ]
-   }
-  },
-  {
    "name": "BrightnessInteraction",
    "kind": "struct",
    "file": "apple/Sources/HassDesign/BrightnessTile.swift",
@@ -2004,18 +1990,6 @@
   {
    "name": "TileSwipe",
    "kind": "struct",
-   "file": "apple/Sources/HassDesign/TileSwipe.swift",
-   "pattern": "tile-swipe",
-   "tests": {
-    "swift": [
-     "HassDesignTests"
-    ],
-    "journeys": []
-   }
-  },
-  {
-   "name": "TileSwipeBubble",
-   "kind": "enum",
    "file": "apple/Sources/HassDesign/TileSwipe.swift",
    "pattern": "tile-swipe",
    "tests": {

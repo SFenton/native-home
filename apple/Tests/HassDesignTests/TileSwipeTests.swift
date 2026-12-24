@@ -91,49 +91,13 @@ struct TileSwipeTests {
 
     // MARK: Words
 
-    @Test func theBubbleSaysOffAtZeroOnALightAndTheFormatElsewhere() {
+    @Test func theWordsSayOffAtZeroOnALightAndTheFormatElsewhere() {
         #expect(light.bubbleText(0, format: "{value}%", zeroWord: "Off") == "Off")
         #expect(light.bubbleText(45, format: "{value}%", zeroWord: "Off") == "45%")
         #expect(light.bubbleText(0, format: "{value}%") == "0%")
         #expect(setpoint.bubbleText(72.5, format: "{value}°") == "72.5°")
         #expect(setpoint.bubbleText(72, format: "{value}°") == "72.0°")
         #expect(light.bubbleText(7, format: nil) == "7")
-    }
-
-    // MARK: The bubble
-
-    @Test func theBubbleCentreFollowsTheBandAndStaysWholeInTheTile() {
-        let m = TileSwipeBubble.regular
-        let width = TileSwipeBubble.width(textWidth: 20, tileWidth: 150, metrics: m)
-        #expect(width == 60)
-        #expect(TileSwipeBubble.centerX(edge: 0, tileWidth: 150, bubbleWidth: width) == 30, "flush with the leading edge at the minimum")
-        #expect(TileSwipeBubble.centerX(edge: 75, tileWidth: 150, bubbleWidth: width) == 75)
-        #expect(TileSwipeBubble.centerX(edge: 150, tileWidth: 150, bubbleWidth: width) == 120, "flush with the trailing edge at the maximum")
-        #expect(TileSwipeBubble.centerX(edge: 20, tileWidth: 50, bubbleWidth: 60) == 25, "a tile narrower than the bubble centres it")
-    }
-
-    @Test func theBubbleGrowsWithItsTextUpToTheTilesWidth() {
-        let m = TileSwipeBubble.regular
-        #expect(TileSwipeBubble.width(textWidth: 20, tileWidth: 150, metrics: m) == 60)
-        #expect(TileSwipeBubble.width(textWidth: 70, tileWidth: 150, metrics: m) == 94)
-        #expect(TileSwipeBubble.width(textWidth: 300, tileWidth: 150, metrics: m) == 150)
-    }
-
-    @Test func accessibilitySizesGetALargerBubbleThatKeepsItsGap() {
-        let regular = TileSwipeBubble.metrics(isAccessibilitySize: false)
-        let large = TileSwipeBubble.metrics(isAccessibilitySize: true)
-        #expect((regular.height, regular.minimumWidth, regular.lift) == (32, 60, 24))
-        #expect((large.height, large.minimumWidth, large.lift) == (44, 84, 30))
-        #expect(regular.lift - regular.height / 2 == 8)
-        #expect(large.lift - large.height / 2 == 8, "the capsule stays 8 pt clear of the tile")
-    }
-
-    @Test func nearTheTopOfTheScrollerTheBubbleComesDownOnlyAsFarAsItMust() {
-        let m = TileSwipeBubble.regular
-        #expect(TileSwipeBubble.topShift(tileTop: 200, metrics: m) == 0)
-        #expect(TileSwipeBubble.topShift(tileTop: 44, metrics: m) == 0, "44 pt above the tile is the least that fits")
-        #expect(TileSwipeBubble.topShift(tileTop: 30, metrics: m) == 14)
-        #expect(TileSwipeBubble.topShift(tileTop: 0, metrics: m) == 44)
     }
 }
 

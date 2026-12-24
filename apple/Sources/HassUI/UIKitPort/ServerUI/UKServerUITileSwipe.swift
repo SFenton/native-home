@@ -31,7 +31,7 @@ extension UKLightWords {
 @MainActor
 @Observable
 final class UKServerUITileSwipeBinding {
-    /// The pan, the bubble and VoiceOver's step.
+    /// The pan and VoiceOver's step.
     @ObservationIgnored let controller: UKTileSwipeController
     @ObservationIgnored private let swipe: ServerUITileSwipe
     @ObservationIgnored private let tile: ServerUICompositionDocument.StateTile

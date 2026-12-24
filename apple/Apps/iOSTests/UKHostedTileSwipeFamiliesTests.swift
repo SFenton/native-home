@@ -4,13 +4,12 @@ import UIKit
 import XCTest
 @testable import HassUI
 
-// MARK: - Swipe to adjust on every family: the start, the bubble and the sheet
+// MARK: - Swipe to adjust on every family: the start and the sheet
 
-/// Hosted UX and accessibility checks for three Verifier findings on the tile swipe (`sh.tile-swipe@1`, `.agents/patterns/tile-swipe.md`), each
+/// Hosted UX and accessibility checks for two Verifier findings on the tile swipe (`sh.tile-swipe@1`, `.agents/patterns/tile-swipe.md`), each
 /// written for the iPhone, the iPhone Duo and the iPad:
 ///
 /// - **diag-ipad (C1).** A drag that starts about 60 degrees from horizontal belongs to the page's scroll, never to a tile.
-/// - **bubble-wide.** The value bubble sits over the band's edge in the wide layouts, in the window's own coordinates.
 /// - **ipad-sheet-drag.** A sheet that holds swipe tiles keeps the dismissal machinery it has without them.
 ///
 /// The families are the windows each one draws: the iPhone, the folded Duo, the iPad in both orientations and the unfolded Duo lying flat.
@@ -161,99 +160,6 @@ final class UKHostedTileSwipeFamiliesTests: XCTestCase {
         let body = try XCTUnwrap(tile.accessibilityElements?.first as? NSObject)
         body.accessibilityIncrement()
         XCTAssertEqual(levels, [50])
-    }
-
-    // MARK: bubble-wide: the bubble over the band's edge
-
-    /// The bubble's centre and the band's right edge, both in the window's coordinates.
-    private func bubbleAndEdge(_ tile: UKGlassTileView, _ controller: UKTileSwipeController, in window: UIWindow) -> (bubble: CGFloat, edge: CGFloat) {
-        let edge = window.convert(CGPoint(x: tile.face.drawnBandFrame.maxX, y: 0), from: tile.face).x
-        let bubble = window.convert(CGPoint(x: controller.bubble.center.x, y: 0), from: tile).x
-        return (bubble, edge)
-    }
-
-    /// In every family's window, at every width the wide layouts give a tile, the bubble is centred on the band's edge wherever the edge leaves
-    /// room for it, and flush with the tile's own edge at the two ends. A tile far from the window's origin (the trailing column) is the case
-    /// that a coordinate-space slip would show.
-    func testTheBubbleIsCentredOnTheBandEdgeInTheWindowsCoordinatesOnEveryFamily() throws {
-        for family in Self.families {
-            let host = UIViewController()
-            let window = HostedPage.show(host, size: family.window)
-            defer { window.isHidden = true }
-            // Half-way across the window, like a tile in the trailing column.
-            let x = family.isWide ? family.window.width - family.tileWidth - 24 : 16
-            let (_, tile, _) = lamp(in: host, width: family.tileWidth, x: x)
-            let controller = try XCTUnwrap(tile.swipe)
-            for fraction in [0.25, 0.5, 0.75] {
-                drag(controller, tile: tile, [0.5, fraction])
-                let (bubble, edge) = bubbleAndEdge(tile, controller, in: window)
-                XCTAssertEqual(bubble, edge, accuracy: 1, "bubble over the band edge at \(Int(fraction * 100))% (\(family.name), tile \(family.tileWidth) pt)")
-                controller.cancel()
-            }
-            let size = controller.bubble.frame.size
-            XCTAssertLessThanOrEqual(size.width, 100, "a capsule the width of its text, not of the tile (\(family.name))")
-            XCTAssertEqual(size.height, 32, accuracy: 0.5)
-            drag(controller, tile: tile, [0.5, 0.0])
-            let low = window.convert(controller.bubble.frame, from: tile)
-            let tileFrame = window.convert(tile.bounds, from: tile)
-            XCTAssertEqual(low.minX, tileFrame.minX, accuracy: 1, "flush with the leading edge at the minimum (\(family.name))")
-            controller.cancel()
-            drag(controller, tile: tile, [0.5, 1.0])
-            let high = window.convert(controller.bubble.frame, from: tile)
-            XCTAssertEqual(high.maxX, tileFrame.maxX, accuracy: 1, "flush with the trailing edge at the maximum (\(family.name))")
-            controller.cancel()
-        }
-    }
-
-    /// The same, in the shell's own split container: the tile is the trailing column's page, set by `UKColumnsViewController`.
-    func testTheBubbleIsCentredOnTheBandEdgeInTheTrailingColumnOfTheSplitLayouts() throws {
-        for family in Self.families where family.isWide {
-            let owner = HostedColumnOwner()
-            let root = UIViewController()
-            let columns = UKColumnsViewController(rootController: root, shell: nil) {
-                UKPanePlaceholderViewController(symbol: "lightbulb", text: "Select", identifier: "pane.empty")
-            }
-            owner.addChild(columns)
-            owner.view.addSubview(columns.view)
-            columns.view.frame = owner.view.bounds
-            columns.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            columns.didMove(toParent: owner)
-            let window = HostedPage.show(owner, size: family.window)
-            defer { window.isHidden = true }
-            columns.setWide(true)
-            owner.view.layoutIfNeeded()
-            let page = UIViewController()
-            columns.open(page, tag: "lights")
-            HostedPage.wait(0.5)
-            HostedPage.until { page.view.window != nil && page.view.bounds.width > 100 }
-            page.view.layoutIfNeeded()
-            let width = min(family.tileWidth, page.view.bounds.width - 32)
-            let (_, tile, _) = lamp(in: page, width: width)
-            let controller = try XCTUnwrap(tile.swipe)
-            XCTAssertGreaterThan(window.convert(tile.bounds, from: tile).minX, family.window.width / 4, "the tile sits in the trailing column (\(family.name))")
-            for fraction in [0.25, 0.5, 0.75] {
-                drag(controller, tile: tile, [0.5, fraction])
-                let (bubble, edge) = bubbleAndEdge(tile, controller, in: window)
-                XCTAssertEqual(bubble, edge, accuracy: 1, "bubble over the band edge at \(Int(fraction * 100))% in the split (\(family.name))")
-                controller.cancel()
-            }
-        }
-    }
-
-    /// The tile is lifted by 1.03 while it drags; the bubble is its child, so the two scale together and the gap stays the design's 8 pt
-    /// scaled with the tile.
-    func testTheLiftScalesTheBubbleWithTheBandSoTheyNeverDriftApart() throws {
-        let family = Self.families[3]
-        let host = UIViewController()
-        let window = HostedPage.show(host, size: family.window)
-        defer { window.isHidden = true }
-        let (_, tile, _) = lamp(in: host, width: family.tileWidth, x: 300)
-        let controller = try XCTUnwrap(tile.swipe)
-        drag(controller, tile: tile, [0.5, 0.9])
-        XCTAssertEqual(tile.transform.a, 1.03, accuracy: 0.001)
-        let (bubble, edge) = bubbleAndEdge(tile, controller, in: window)
-        XCTAssertEqual(bubble, edge, accuracy: 1, "a wide tile at the lift's scale still has its bubble on the band")
-        controller.cancel()
     }
 
     // MARK: ipad-sheet-drag: the sheet keeps its dismissal

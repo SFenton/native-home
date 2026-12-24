@@ -4,13 +4,13 @@ import UIKit
 
 // MARK: - Swipe to adjust a tile (`sh.tile-swipe@1`)
 
-/// What one swiped tile does: the maths, the words of its bubble and the feel of its drag.
+/// What one swiped tile does: the maths, the value's words and the feel of its drag.
 struct UKTileSwipeConfig: Equatable {
     /// The range, the step and the detent.
     var swipe: TileSwipe
-    /// The bubble and spoken value, with `{value}` for the number; nil writes the plain number.
+    /// The spoken value and the state line, with `{value}` for the number; nil writes the plain number.
     var format: String?
-    /// What the bubble reads at the minimum ("Off" on a light), nil for the number.
+    /// What the words read at the minimum ("Off" on a light), nil for the number.
     var zeroWord: String?
     /// Whether the tile draws its value as a band, at rest and in a drag.
     var showsBand = true
@@ -23,10 +23,10 @@ struct UKTileSwipeConfig: Equatable {
     static let brightness = UKTileSwipeConfig(swipe: .brightness, format: "{value}%", zeroWord: "Off", showsBand: true, ticks: true, label: "brightness")
 }
 
-/// One swipe controller for any glass tile: the pan, the bubble, the lift, the tick, and VoiceOver's increment and decrement
+/// One swipe controller for any glass tile: the pan, the lift, the tick, and VoiceOver's increment and decrement
 /// (`.agents/patterns/tile-swipe.md`, "Swipe to adjust").
 ///
-/// Tracking is absolute: the band's edge is the finger. While the finger is down the controller moves the host's band and the bubble per sample
+/// Tracking is absolute: the band's edge is the finger. While the finger is down the controller moves the host's band per sample
 /// through ``onFrame`` and does not rebuild the tile (`configure`), writes no state and sends no call; the one call goes out on release through
 /// ``onCommit``, and only when the value changed. A touch the system takes sends nothing and the band goes back. The "Not the swipe" rules
 /// are the delegate's: a vertical start is the scroll's, an edge start is the edge pan's, a horizontal scroller above wins, a disc's touch is
@@ -61,7 +61,6 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
 
     private weak var host: UIView?
     private let pan = UIPanGestureRecognizer()
-    let bubble = UKTileSwipeBubbleView()
     private var lastSample: Double?
     private(set) var dragValue: Double?
     /// Samples taken since the touch began: tests and the cost signpost read it.
@@ -94,8 +93,6 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         pan.cancelsTouchesInView = true
         pan.delaysTouchesBegan = false
         host.addGestureRecognizer(pan)
-        bubble.alpha = 0
-        bubble.isUserInteractionEnabled = false
         resignObserver = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.cancel(reason: "resign") }
         }
@@ -105,16 +102,15 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
     }
 
-    /// Detaches the pan and the bubble.
+    /// Detaches the pan.
     func detach() {
         cancel(reason: "detach")
         host?.removeGestureRecognizer(pan)
-        bubble.removeFromSuperview()
     }
 
     // MARK: Words
 
-    /// The bubble's text for `value`.
+    /// The value's words for `value`: the state line and VoiceOver's value say them.
     func text(_ value: Double) -> String { config.swipe.bubbleText(value, format: config.format, zeroWord: config.zeroWord) }
 
     /// The hint's second sentence: "Swipe up or down to adjust brightness."
@@ -192,7 +188,6 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         sampleCount += 1
         onFrame(value)
         onChange(value)
-        placeBubble(value)
     }
 
     /// Drops the drag without sending: a scroll, an edge swipe, a rotation, a fold or the app leaving the foreground.
@@ -205,7 +200,7 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         finish()
     }
 
-    /// Ends the drag's own state: no finger, no lift, no bubble. The band and the held `configure` are the caller's.
+    /// Ends the drag's own state: no finger, no lift. The band and the held `configure` are the caller's.
     @discardableResult
     private func endDrag() -> Bool {
         let wasDragging = isDragging
@@ -234,13 +229,12 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
 
     // MARK: Look
 
-    /// The tile lifts while dragging (only its shadow with Reduce Motion) and the bubble fades in.
+    /// The tile lifts while dragging (only its shadow with Reduce Motion).
     private func setLifted(_ lifted: Bool) {
         guard let host else { return }
         let lift: CGAffineTransform = lifted && !UKDesign.reduceMotion ? CGAffineTransform(scaleX: 1.03, y: 1.03) : .identity
         UIView.animate(withDuration: UKDesign.reduceMotion ? 0.2 : UKMotion.quickDuration, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) {
             host.transform = lift
-            self.bubble.alpha = lifted ? 1 : 0
         }
         // No shadow pass at rest: a blurred shadow over the tile's material is an offscreen render on every frame.
         let shadow = CABasicAnimation(keyPath: "shadowOpacity")
@@ -253,28 +247,6 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
         host.layer.shadowOpacity = lifted ? 0.35 : 0
         host.layer.add(shadow, forKey: "swipe.shadow")
         if lifted { host.superview?.bringSubviewToFront(host) }
-    }
-
-    /// Puts the bubble over the band's edge, 8 pt above the tile and whole inside its width; near the top of the scroller it comes down only as
-    /// far as it must.
-    private func placeBubble(_ value: Double) {
-        guard let host else { return }
-        if bubble.superview == nil { host.addSubview(bubble) }
-        host.bringSubviewToFront(bubble)
-        let rtl = host.effectiveUserInterfaceLayoutDirection == .rightToLeft
-        let metrics = TileSwipeBubble.metrics(isAccessibilitySize: host.traitCollection.preferredContentSizeCategory.isAccessibilityCategory)
-        bubble.show(text(value), metrics: metrics, traits: host.traitCollection)
-        let size = bubble.size(maxWidth: host.bounds.width)
-        let edge = config.swipe.edge(of: value, width: host.bounds.width, isRightToLeft: rtl)
-        let centerX = TileSwipeBubble.centerX(edge: edge, tileWidth: host.bounds.width, bubbleWidth: size.width)
-        var centerY = -metrics.lift
-        if let scroll = host.ukEnclosingScrollView {
-            let frame = host.convert(host.bounds, to: scroll)
-            let visibleTop = scroll.contentOffset.y + scroll.adjustedContentInset.top
-            centerY += TileSwipeBubble.topShift(tileTop: frame.minY - visibleTop, metrics: metrics)
-        }
-        // The tile's own lift scales it about its centre; the bubble is a child, so it is placed in the unscaled space.
-        bubble.frame = CGRect(x: centerX - size.width / 2, y: centerY - size.height / 2, width: size.width, height: size.height)
     }
 
     // MARK: Delegate
@@ -310,62 +282,6 @@ final class UKTileSwipeController: NSObject, UIGestureRecognizerDelegate {
               !(other is UIScreenEdgePanGestureRecognizer), other is UIPanGestureRecognizer,
               let otherView = other.view, let host, host.isDescendant(of: otherView) else { return false }
         return true
-    }
-}
-
-// MARK: - The bubble
-
-/// The capsule that names the value a release will send: a fixed dark capsule with white text in every appearance, never a tile face (like the
-/// system's volume HUD). VoiceOver hears the tile's value instead, so the bubble is not an accessibility element.
-@MainActor
-final class UKTileSwipeBubbleView: UIView {
-    private let label = UILabel()
-    private(set) var metrics = TileSwipeBubble.regular
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isAccessibilityElement = false
-        accessibilityElementsHidden = true
-        accessibilityIdentifier = "tile.swipe.bubble"
-        backgroundColor = .ukRGB(HassTokens.Palette.sheetCell)
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.3
-        layer.shadowRadius = 6
-        layer.shadowOffset = CGSize(width: 0, height: 2)
-        label.textColor = .white
-        label.textAlignment = .center
-        label.numberOfLines = 1
-        addSubview(label)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    /// The words and the sizes for the text size of `traits`. At most xxLarge at regular sizes and the first accessibility size above them.
-    func show(_ text: String, metrics: TileSwipeBubble.Metrics, traits: UITraitCollection) {
-        self.metrics = metrics
-        let category = traits.preferredContentSizeCategory
-        let capped = category.isAccessibilityCategory
-            ? (category > .accessibilityMedium ? UITraitCollection(preferredContentSizeCategory: .accessibilityMedium) : traits)
-            : (category > .extraExtraLarge ? UITraitCollection(preferredContentSizeCategory: .extraExtraLarge) : traits)
-        label.font = UKFont.rowTitle(capped, monospacedDigit: true)
-        label.text = text
-        layer.cornerRadius = metrics.height / 2
-        accessibilityLabel = nil
-        setNeedsLayout()
-    }
-
-    /// The capsule's size for the shown text, growing to `maxWidth` and no further.
-    func size(maxWidth: CGFloat) -> CGSize {
-        let textWidth = ceil(label.sizeThatFits(CGSize(width: .greatestFiniteMagnitude, height: metrics.height)).width)
-        return CGSize(width: TileSwipeBubble.width(textWidth: textWidth, tileWidth: maxWidth, metrics: metrics), height: metrics.height)
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        label.frame = bounds.insetBy(dx: min(metrics.horizontalPadding, bounds.width / 4), dy: 0)
-        label.adjustsFontSizeToFitWidth = true
-        label.minimumScaleFactor = 0.8
     }
 }
 
