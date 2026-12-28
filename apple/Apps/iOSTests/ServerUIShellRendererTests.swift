@@ -449,6 +449,8 @@ final class ServerUIShellRendererTests: XCTestCase {
     /// The Duo's vertical bar takes an explicit group as a unit, so the arc, which stays in the page header, must never share a group
     /// with Quick Links and Profile: connecting used to move both into the header with it.
     func testTheReconnectingArcLeavesQuickLinksAndProfileTogetherInTheRail() throws {
+        UKDeviceSignals.verticalBarOverride = { _ in true }
+        defer { UKDeviceSignals.verticalBarOverride = nil }
         let state = ShellRecordSource()
         let source = UKServerUIShellHeaderSource(state: {
             .init(profileName: "Example Person", reconnectingPresent: state.failure != nil, reconnectingLit: state.failure != nil)
@@ -460,7 +462,6 @@ final class ServerUIShellRendererTests: XCTestCase {
             collections: ["sample-items": rows], shellHeader: source)
         _ = HostedPage.show(host, size: .init(width: 466, height: 678))
         let page = try ServerUIRendererFixture.root(host)
-        host.environment.inVerticalBar = true
         HostedPage.wait(0.1)
         func groups() -> [[String?]] { page.navigationItem.trailingItemGroups.map { $0.barButtonItems.map(\.accessibilityIdentifier) } }
         let rail = ["quickLinks.open", "nav.profile"]
