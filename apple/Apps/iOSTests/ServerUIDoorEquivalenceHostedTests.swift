@@ -145,6 +145,9 @@ final class ServerUIDoorEquivalenceHostedTests: XCTestCase {
     private static let revised: [String: Snapshot] = [
         "demo-garage-control/tap-sends/during": ["disc0": "door|Reverse|door.garage.open|inFlight|true|false"],
         "demo-garage-control/tap-sends/after": ["disc0": "door|Reverse|door.garage.open|inFlight|true|false"],
+        // A state the style does not know dims the tile like an entity that is gone, as the Studio's preview draws it; it still reads "Unknown".
+        "demo-garage-control/stopped": ["unavailable": "true"],
+        "demo-lock-control/stuck": ["unavailable": "true"],
     ]
 
     func testTheLoweredTileDrawsWhatTheDoorAtomDrew() async throws {
