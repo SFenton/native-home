@@ -446,6 +446,46 @@ final class ServerUIShellRendererTests: XCTestCase {
         XCTAssertTrue(spokenValue()?.contains("Offline") == true, "VoiceOver hears the reconnect state")
     }
 
+    /// The Duo's vertical bar takes an explicit group as a unit, so the arc, which stays in the page header, must never share a group
+    /// with Quick Links and Profile: connecting used to move both into the header with it.
+    func testTheReconnectingArcLeavesQuickLinksAndProfileTogetherInTheRail() throws {
+        let state = ShellRecordSource()
+        let source = UKServerUIShellHeaderSource(state: {
+            .init(profileName: "Example Person", reconnectingPresent: state.failure != nil, reconnectingLit: state.failure != nil)
+        })
+        let rows = ServerUIRowCollection()
+        try rows.apply([], phase: .ready)
+        let host = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(fixture(header: true)),
+            context: UKContext(store: EntityStore()), backdrop: ServerUIRendererFixture.backdrop(),
+            collections: ["sample-items": rows], shellHeader: source)
+        _ = HostedPage.show(host, size: .init(width: 466, height: 678))
+        let page = try ServerUIRendererFixture.root(host)
+        host.environment.inVerticalBar = true
+        HostedPage.wait(0.1)
+        func groups() -> [[String?]] { page.navigationItem.trailingItemGroups.map { $0.barButtonItems.map(\.accessibilityIdentifier) } }
+        let rail = ["quickLinks.open", "nav.profile"]
+        XCTAssertEqual(groups(), [rail])
+        state.failure = "Connecting"
+        HostedPage.wait(0.1)
+        XCTAssertEqual(groups().last, rail, "connecting does not regroup the rail")
+        XCTAssertEqual(page.navigationItem.trailingItemGroups.count, 2)
+        XCTAssertTrue(page.navigationItem.trailingItemGroups.first?.barButtonItems.map(\.customView).first is UKReconnectingArcView)
+        state.failure = nil
+        HostedPage.wait(0.1)
+        XCTAssertEqual(groups(), [rail])
+    }
+
+    /// The same rule for an authored button: `rail: horizontal` keeps that button in the header and nothing else.
+    func testAHorizontalOnlyButtonDoesNotTakeItsGroupOffTheRail() throws {
+        #if !FENTON_IOS_SDK_BEFORE_27_1
+        guard #available(iOS 27.1, *) else { throw XCTSkip("Axis behaviour is iOS 27.1") }
+        let items = ["a", "b", "c"].map { UIBarButtonItem(title: $0) }
+        items[1].axisBehavior = .horizontalOnly
+        XCTAssertEqual(UIBarButtonItemGroup.rail(items).map { $0.barButtonItems.map(\.title) }, [["b"], ["a", "c"]])
+        XCTAssertTrue(UIBarButtonItemGroup.rail([]).isEmpty)
+        #endif
+    }
+
     func testExternalRouteUsesTheAuthoredCatalogAndRejectsAnUnknownPage() throws {
         let (host, _, _) = try host()
         let tab = try XCTUnwrap(host.publication.document.navigation.tabs.first)

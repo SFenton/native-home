@@ -179,6 +179,8 @@ final class UKServerUIChrome {
             for (definition, items) in definitions where !items.isEmpty {
                 if rail && definition.vertical == .separate {
                     groups += items.map { UIBarButtonItemGroup(barButtonItems: [$0], representativeItem: nil) }
+                } else if rail {
+                    groups += UIBarButtonItemGroup.rail(items)
                 } else {
                     groups.append(UIBarButtonItemGroup(barButtonItems: items, representativeItem: nil))
                 }

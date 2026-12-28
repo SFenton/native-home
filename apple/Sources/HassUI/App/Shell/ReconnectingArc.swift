@@ -10,7 +10,7 @@ import SwiftUI
 ///
 /// ``ReconnectingIndicator`` decides when the arc is a bar item and when it is lit. The arc fades to `isLit` with a cross-fade
 /// (opacity is not motion, so Reduce Motion keeps it; the spinner itself turns at half speed then, like every ``ArcSpinner``).
-struct ReconnectingArc {
+enum ReconnectingArc {
     /// What VoiceOver says.
     static let label = "Reconnecting to Home Assistant"
     /// What VoiceOver says for the first connect, before any state has arrived.
@@ -43,11 +43,4 @@ struct ReconnectingArc {
                 ? base : base - 4
         }
     }
-
-    let indicator: ReconnectingIndicator
-    /// Quick Links follows the arc in the bar, so the arc is drawn to the trailing edge of its cell to sit Quick Links' gap away
-    /// (iOS 26 and later, where the bar sizes the cell). On the Duo's rail the arc is alone in the page header and stays centred.
-    let besideQuickLinks: Bool
-
-
 }
