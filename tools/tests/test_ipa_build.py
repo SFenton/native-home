@@ -216,7 +216,7 @@ class HostedModeTests(unittest.TestCase):
         self.assertNotIn("devcap", proc.stderr)
         self.assertIn("xcodebuild archive", proc.stderr)
         self.assertIn("exportArchive", proc.stderr)
-        self.assertIn("' 300 xcodebuild archive", proc.stderr)  # the hosted idle timeout
+        self.assertIn("' 1500 xcodebuild archive", proc.stderr)  # the hosted idle timeout
 
     def test_the_variable_alone_does_not_switch_hosted_mode_on(self):
         proc = self.dry({"FENTON_CI_HOSTED": "1"})
