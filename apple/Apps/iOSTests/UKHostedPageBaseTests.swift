@@ -19,8 +19,6 @@ final class HostedScrollPage: UKPageViewController {
         install(scrollView: scroll)
     }
 
-    override func openQuickLinks() { opened.append("quick") }
-    override func openAccount() { opened.append("account") }
     override func openMenu() { opened.append("menu") }
 }
 

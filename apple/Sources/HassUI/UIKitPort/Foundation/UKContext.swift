@@ -30,8 +30,6 @@ struct UKContext {
     /// What the shell publishes to every page in the environment (navigation style, chrome, hinge, arrival, the window's
     /// size): `nil` in a gallery that draws no shell (``UKShellEnvironment``).
     var shell: UKShellEnvironment?
-    /// The reconnecting arc's state, when the shell runs one (``ReconnectingIndicator``).
-    var reconnecting: ReconnectingIndicator?
     /// The screen is a pane or pushed page inside a column of another page (the Settings split's trailing navigation): the column's host
     /// draws the wallpaper, so the page paints no ground of its own (``UKPageViewController``, ``UKPaneViewController``).
     var isPane = false

@@ -13,8 +13,8 @@ import UIKit
 ///   `.agents/design/single-page-motion.md` S1); a page never creates one;
 /// - ``contentView`` is full-bleed and carries the header edge fade (``UKHeaderEdgeFade``): content fades out under the header
 ///   and the navigation bar draws no band of its own;
-/// - the bar's trailing items are Quick Links and Profile (``UKShellHeaderItems``), and a section root has the menu button
-///   leading when the window shows the flyout (`nav.open`);
+/// - a section root has the menu button leading when the window shows the flyout (`nav.open`); Quick Links and Profile come from the
+///   published document (``UKServerUIChrome``);
 /// - the title is the large title below the bar that collapses into a leading bar title (iPhone), or always the leading bar
 ///   title (the folded Duo's rail): the system's own, leading aligned where the menu button shows
 ///   (`UINavigationItem.Style.browser`, header-edge-fade R7 (5)). Set ``title`` (or `navigationItem.title`) and nothing else;
@@ -49,7 +49,6 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
     }
     private var accessoryBar: UKPagePinnedBar?
     private var headerFade: UKHeaderEdgeFade?
-    private var headerItems: UKShellHeaderItems?
     private var menuItem: UIBarButtonItem?
     private let fixedBarTitle = UKFixedBarTitle()
 
@@ -101,12 +100,6 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
         installBottomAccessory()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (page: UKPageViewController, _) in
             page.syncBarTitle(inVerticalBar: page.context.shell?.inVerticalBar ?? false)
-            // The Profile badge's text follows the text size, so the items are rebuilt at the new one.
-            if var state = page.headerItems?.lastState, state.contentSize != page.traitCollection.preferredContentSizeCategory {
-                state.contentSize = page.traitCollection.preferredContentSizeCategory
-                page.shellItems = page.headerItems?.items(for: state) ?? page.shellItems
-                page.applyShellItems()
-            }
         }
         registerForTraitChanges([UITraitAccessibilityContrast.self]) { (page: UKPageViewController, _) in
             page.headerFade?.increaseContrast = page.traitCollection.accessibilityContrast == .high
@@ -281,11 +274,6 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
             let page = Unmanaged<UKPageViewController>.fromOpaque(observer).takeUnretainedValue()
             MainActor.assumeIsolated { page.debugScroll(-1) }
         }, "uk.debug.scrollTop" as CFString, nil, .deliverImmediately)
-        CFNotificationCenterAddObserver(center, me, { _, observer, _, _, _ in
-            guard let observer else { return }
-            let page = Unmanaged<UKPageViewController>.fromOpaque(observer).takeUnretainedValue()
-            MainActor.assumeIsolated { page.openQuickLinks() }
-        }, "uk.debug.quickLinks" as CFString, nil, .deliverImmediately)
         runDebugScrollSteps()
     }
 
@@ -403,19 +391,8 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
 
     // MARK: Chrome
 
-    /// Header actions; a gallery or a test overrides them.
-    func openQuickLinks() {}
-    func openAccount() {}
+    /// Opens the flyout; the shell's pages and tests override it.
     func openMenu() {}
-
-    /// Header buttons show when a subclass overrides the actions and sets this.
-    var showsHeaderButtons: Bool { false }
-
-    /// The name the Profile button shows (a gallery overrides it with a fixture).
-    var headerProfileName: String? { UserDefaults.standard.string(forKey: RememberedAccountStore.nameKey) }
-
-    /// The photo the Profile button draws when the signed-in person has one (a gallery overrides it with a fixture's).
-    var headerAvatar: AvatarBox? { context.avatars?.viewerBox ?? context.session?.avatars.viewerBox }
 
     private func bindChrome() {
         if isSheet {
@@ -423,10 +400,6 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
             headerFade?.cap = nil
             return
         }
-        let items = UKShellHeaderItems(openQuickLinks: { [weak self] in self?.openQuickLinks() },
-                                       openAccount: { [weak self] in self?.openAccount() })
-        headerItems = items
-        items.bindAvatar { [weak self] in self?.headerAvatar }
         // The title mode and the menu button follow the chrome (a rotation to regular width swaps the tab bar for the flyout).
         bag.observe { [weak self] in
             guard let self else { return }
@@ -436,24 +409,10 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
             self.applyChrome(chrome, cap: cap)
             self.syncBarTitle(inVerticalBar: inVerticalBar)
         }
-        bag.observe { [weak self] in
-            guard let self, self.showsHeaderButtons else { return }
-            let shell = self.context.shell
-            let reconnecting = self.context.reconnecting
-            let state = UKShellHeaderItems.State(
-                profileName: self.headerProfileName, attentionCount: shell?.attentionCount ?? 0,
-                isOffline: shell?.isOffline ?? false, reconnectingPresent: reconnecting?.isPresent == true,
-                reconnectingLit: reconnecting?.isLit == true, isFirstConnect: reconnecting?.isFirstConnect == true,
-                inVerticalBar: shell?.inVerticalBar ?? false, contentSize: self.traitCollection.preferredContentSizeCategory)
-            self.shellItems = items.items(for: state)
-            self.applyShellItems()
-        }
     }
 
-    // MARK: Shell and column items
+    // MARK: Column items
 
-    /// The shell's trailing items (Quick Links, Profile, the reconnecting arc), trailing-most first, as the page last built them.
-    private var shellItems: [UIBarButtonItem] = []
     private var columnBar: UKColumnBar?
     private lazy var columnActionItem = UIBarButtonItem(image: nil, style: .plain, target: nil, action: nil)
 
@@ -464,7 +423,7 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
         let sameItems = columnBar?.items == bar?.items
         columnBar = bar
         guard let bar else {
-            applyShellItems()
+            applyColumnBar()
             return
         }
         let configure = { [self] in
@@ -488,7 +447,7 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
         }
         guard had, sameItems else {
             configure()
-            applyShellItems()
+            applyColumnBar()
             return
         }
         if view.window != nil, isViewLoaded {
@@ -501,45 +460,17 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
         }
     }
 
-    /// With no column group the shell's items sit on the bar as they always did. With one, the column group (Back or Close and the open
-    /// page's own items) is the bar's *leading* group, after the menu button where there is one, and the shell's items are the trailing
-    /// group: a separate group each, so the Duo's vertical bar draws them apart, with the column group above the shell's, and, when the
-    /// rail runs short, the trailing shell items are what fold into "More" (owner, 2026-11-02).
-    private func applyShellItems() {
+    /// The column group (Back or Close and the open page's own items) is the bar's *leading* group, after the menu button where there is one.
+    /// A window that narrows takes it away again.
+    private func applyColumnBar() {
         let item = navigationItem
-        guard showsHeaderButtons || columnBar != nil else {
-            // A page with no shell items still takes a column group away when the window narrows (a stale Save stayed on the bar).
-            if !item.leadingItemGroups.isEmpty { item.leadingItemGroups = [] }
-            if !item.trailingItemGroups.isEmpty { item.trailingItemGroups = [] }
-            return
-        }
+        var leading: [UIBarButtonItemGroup] = []
         if let columnBar {
-            var shell = Array(shellItems.reversed()).filter { $0.customView != nil || $0.image != nil || $0.title != nil || $0.primaryAction != nil }
-            #if DEBUG
-            if let extra = ProcessInfo.processInfo.environment["FENTON_DEBUG_RAIL_EXTRA"].flatMap(Int.init), extra > 0 {
-                // Crowds the rail to show what folds into "More": extra plain items in the shell group.
-                for index in 0..<extra {
-                    let dummy = UIBarButtonItem(image: UIImage(systemName: "\(index + 1).circle"), primaryAction: UIAction { _ in })
-                    dummy.title = "Extra \(index + 1)"
-                    shell.insert(dummy, at: 0)
-                }
-            }
-            #endif
-            var leading: [UIBarButtonItemGroup] = []
             if wantsMenuItem, let menuItem { leading.append(UIBarButtonItemGroup(barButtonItems: [menuItem], representativeItem: nil)) }
             leading.append(UIBarButtonItemGroup(barButtonItems: columnBar.items + [columnActionItem], representativeItem: nil))
-            item.leadingItemGroups = leading
-            item.trailingItemGroups = showsHeaderButtons && !shell.isEmpty ? [UIBarButtonItemGroup(barButtonItems: shell, representativeItem: nil)] : []
-        } else {
-            if !item.leadingItemGroups.isEmpty { item.leadingItemGroups = [] }
-            if !item.trailingItemGroups.isEmpty { item.trailingItemGroups = [] }
-            if item.pinnedTrailingGroup != nil { item.pinnedTrailingGroup = nil }
-            if wantsMenuItem, item.leftBarButtonItem !== menuItem { item.leftBarButtonItem = menuItem }
-            // Skips the write when the bar already holds these very items (read after the group clears above, so a page that just left a
-            // column group still writes).
-            let current = item.rightBarButtonItems ?? []
-            if current.count != shellItems.count || !zip(current, shellItems).allSatisfy({ $0 === $1 }) { item.rightBarButtonItems = shellItems }
         }
+        if !leading.isEmpty || !item.leadingItemGroups.isEmpty { item.leadingItemGroups = leading }
+        if !item.trailingItemGroups.isEmpty { item.trailingItemGroups = [] }
     }
 
     private func applyChrome(_ chrome: ShellChrome, cap: CGFloat?) {
@@ -566,7 +497,7 @@ class UKPageViewController: UIViewController, UKColumnBarHosting {
         } else if menuItem != nil, navigationItem.leftBarButtonItem === menuItem {
             navigationItem.leftBarButtonItem = nil
         }
-        if columnBar != nil { applyShellItems() }
+        if columnBar != nil { applyColumnBar() }
     }
 
     private var wantsMenuItem: Bool { isSectionRoot && menuItem != nil && menuWanted }

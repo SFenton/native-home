@@ -113,7 +113,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     }
 
     /// The page draws its own header buttons from the authored chrome, not the shared header.
-    override var showsHeaderButtons: Bool { false }
     /// The scroller a sheet measures to fit this page.
     var sheetFitScrollView: UIScrollView? { pageScroll }
     var sheetFitViewportHeight: CGFloat? { keyboardBodyLimit == nil ? nil : slot.bounds.height }

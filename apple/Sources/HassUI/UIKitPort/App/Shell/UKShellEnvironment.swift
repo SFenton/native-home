@@ -46,10 +46,6 @@ final class UKShellEnvironment {
     var canvas: CGSize = .zero
     /// Home's arrival after a sign-in; nil outside the signed-in shell.
     var arrival: HomeArrival?
-    /// Overdue chores plus expired food, badged on the Profile button (``ShellAttention``).
-    var attentionCount = 0
-    /// No network path at all: the Profile button's offline badge.
-    var isOffline = false
     /// The Reduce Motion setting, mirrored so a page reads it inside a ``UKObservation``.
     var reduceMotion = UKMotion.reduceMotion
     /// Reduce Transparency, mirrored for the same reason.

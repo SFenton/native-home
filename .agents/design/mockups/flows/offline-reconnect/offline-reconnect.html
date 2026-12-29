@@ -92,7 +92,7 @@
       'Shipped: the header arc replaced the old Reconnecting chip; only the offline chip remains as a chip. See .agents/design/reconnecting-spinner.md for the decision.',
       'refreshing, loading, empty, error, long-text: not states of this flow. It is a layer over any signed-in page; the Home page mockup carries those. The page drawn is the trimmed Home of the kit.',
       'Offline is not reconnecting: ReconnectingPolicy.showsArc returns false when offline, so a connection with no network path shows the offline chip and never the arc. The first connect (no state heard yet) shows the arc at once with no delay.',
-      'The Duo rail: the arc stays in the page header, trailing, opposite the title, and never joins the rail group (ShellHeaderItems passes besideQuickLinks: false).',
+      'The Duo rail: the arc stays in the page header, trailing, opposite the title, and never joins the rail group (UIBarButtonItemGroup.rail gives it a group of its own).',
       'HA settings is a full-screen cover whose appearance is inherited from the shell; drawn here as a dark sheet (confirm in the simulator).',
     ],
     changelog: [{ date: REVIEW_DATE, note: 'First pass: connected, blip, arc, offline, stale values, live again, settings rows, AX5.' }, { date: '2026-10-28', note: 'Arc shipped: chip states and motions removed, sources point at the arc files, status shipped.' }],

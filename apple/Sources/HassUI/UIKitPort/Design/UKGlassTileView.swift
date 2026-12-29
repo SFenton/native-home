@@ -158,7 +158,8 @@ struct UKGlassTileModel {
         // The first sign-in, before any value has arrived: the soft bar says nothing, so the tile does.
         if valuesPending, subtitle != nil || kind == .toggle { return "Loading" }
         if let spokenValue { return spokenValue }
-        if isUnavailable { return "Unavailable" }
+        // A styled tile says the words it shows: a state its style does not know reads "Unknown", an entity that is gone "Unavailable".
+        if isUnavailable { return look?.text ?? "Unavailable" }
         if isError { return subtitle ?? "Error" }
         // A tile built from action items speaks its state line; the toggle semantics live on the discs.
         if kind == .toggle { return usesItems ? (subtitle ?? (isActive ? "On" : "Off")) : (isActive ? "On" : "Off") }

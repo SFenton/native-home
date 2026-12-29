@@ -42,13 +42,6 @@ enum UKShellHeaderGallery {
         context.shell = UKShellEnvironment.gallery(phone: phone, cap: phone ? 116 : nil)
         // `FENTON_GALLERY_PHOTOS=1`: Alex has a generated photo, so Profile draws it instead of the initials.
         context.avatars = GalleryAvatarPhotos.avatars(enabled: environment["FENTON_GALLERY_PHOTOS"] == "1", viewerPersonID: "person.demo_alex")
-        context.shell?.attentionCount = environment["FENTON_GALLERY_BADGE"].flatMap(Int.init) ?? 0
-        context.shell?.isOffline = environment["FENTON_GALLERY_OFFLINE"] == "1"
-        if environment["FENTON_GALLERY_RECONNECTING"] == "1" {
-            let indicator = ReconnectingIndicator()
-            Task { await indicator.follow(isDown: true, delay: .zero, lead: .zero) }
-            context.reconnecting = indicator
-        }
         let root = UKShellHeaderGalleryPage(context: context, title: environment["FENTON_GALLERY_TITLE"] ?? "Home", isRoot: true)
         let host = UKGalleryChrome.wrap(root, context: context, rootsSection: phone)
         if environment["FENTON_GALLERY_SCHEME"] == "light" { host.overrideUserInterfaceStyle = .light }
@@ -77,15 +70,26 @@ final class UKShellHeaderGalleryPage: UKPageViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    override var showsHeaderButtons: Bool { true }
+    private lazy var header = UKShellHeaderItems(openQuickLinks: { [weak self] in self?.lastAction.record("quick-links") },
+                                                 openAccount: { [weak self] in self?.lastAction.record("profile") })
 
-    override var headerProfileName: String? {
-        let value = Self.environment["FENTON_GALLERY_PROFILE"] ?? "Alex Demo"
-        return value == "none" ? nil : value
+    /// Draws the header the launch switches name, placed as ``UKServerUIChrome`` places it: rail groups in the Duo's vertical bar, separate
+    /// circles elsewhere.
+    private func showHeader() {
+        let name = Self.environment["FENTON_GALLERY_PROFILE"] ?? "Alex Demo"
+        let rail = context.shell?.inVerticalBar == true
+        let reconnecting = Self.environment["FENTON_GALLERY_RECONNECTING"] == "1"
+        let items = header.items(for: .init(
+            profileName: name == "none" ? nil : name, attentionCount: Self.environment["FENTON_GALLERY_BADGE"].flatMap(Int.init) ?? 0,
+            isOffline: Self.environment["FENTON_GALLERY_OFFLINE"] == "1", reconnectingPresent: reconnecting, reconnectingLit: reconnecting,
+            inVerticalBar: rail, contentSize: traitCollection.preferredContentSizeCategory))
+        if rail {
+            navigationItem.trailingItemGroups = UIBarButtonItemGroup.rail(items.reversed())
+        } else {
+            navigationItem.trailingItemGroups = []
+            navigationItem.rightBarButtonItems = items
+        }
     }
-
-    override func openQuickLinks() { lastAction.record("quick-links") }
-    override func openAccount() { lastAction.record("profile") }
 
     func pushNext(animated: Bool) {
         let next = UKShellHeaderGalleryPage(context: context, title: Self.environment["FENTON_GALLERY_TITLE"] ?? "Master Bedroom", isRoot: false)
@@ -94,6 +98,9 @@ final class UKShellHeaderGalleryPage: UKPageViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        header.bindAvatar { [weak self] in self?.context.avatars?.viewerBox }
+        bag.observe { [weak self] in self?.showHeader() }
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (page: UKShellHeaderGalleryPage, _) in page.showHeader() }
         if Self.environment["FENTON_GALLERY_PLAIN"] == "1" {
             // A solid black page instead of the house backdrop, so a screenshot's glass edges and disc can be measured in pixels.
             view.backgroundColor = .black
