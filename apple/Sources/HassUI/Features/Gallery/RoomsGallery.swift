@@ -27,7 +27,6 @@ enum RoomsFixtures {
         let fans = BathroomFanConfig.all
         let devices = (fans.first.map { RoomDeviceFixture.fanStates($0, power: "off", locked: false, pending: false, now: GalleryFixtureClock.shared.now) } ?? [])
             + (fans.dropFirst().first.map { RoomDeviceFixture.fanStates($0, power: "on", locked: true, pending: true, now: GalleryFixtureClock.shared.now) } ?? [])
-            + AirPurifierConfig.all.flatMap { RoomDeviceFixture.purifierStates($0, mode: "Auto", percentage: 33) }
             + RoomDeviceFixture.grillStates
         for state in devices { byId[state.entityId] = state }
         if fanScenario == "fan-unavailable" {
@@ -65,7 +64,6 @@ enum RoomsFixtures {
             for id in [card.entityId, card.modalEntityId].compactMap({ $0 }) + card.subtitleEntityIds + card.modalItems.map(\.entityId) {
                 add(id, defaultState(id), defaultAttributes(id))
             }
-            if card.kind == .air { add(RoomFormat.aqiEntityId(forPM25: card.modalEntityId ?? card.entityId), "38") }
             if let alternate = card.alternate { add(alternate.whenEntityId, "off"); add(alternate.entityId, defaultState(alternate.entityId)) }
         }
         for (index, item) in RoomNavigation.items.enumerated() {
@@ -96,7 +94,6 @@ enum RoomsFixtures {
         case "sensor":
             if id.contains("temperature") { return "70.4" }
             if id.contains("humidity") { return "44" }
-            if id.contains("pm2_5") { return "6" }
             return "Ready"
         default: return "off"
         }
@@ -105,7 +102,6 @@ enum RoomsFixtures {
     private static func defaultAttributes(_ id: String) -> [String: JSONValue] {
         if id.hasPrefix("sensor."), id.contains("temperature") { return ["unit_of_measurement": .string("°F")] }
         if id.hasPrefix("sensor."), id.contains("humidity") { return ["unit_of_measurement": .string("%")] }
-        if id.hasPrefix("sensor."), id.contains("pm2_5") { return ["unit_of_measurement": .string("µg/m³")] }
         if id.hasPrefix("light.") { return ["supported_color_modes": .array([.string("brightness")])] }
         // Vents report how far they are open, which their tiles show.
         if id.hasPrefix("cover.") { return ["current_position": .number(60)] }

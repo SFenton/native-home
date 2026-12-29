@@ -122,7 +122,6 @@ final class UKDirectionGViewController: UIViewController {
             ("Climate", "68–71°", "thermometer.medium", .climate, true),
             ("Guest Mode", "On", "person", .success, true),
             ("Contact Sensors", "Back Deck Open", "door.left.hand.open", .contact, true),
-            ("Air Quality", "AQI 21 · PM2.5 3", "aqi.medium", .air, true),
             ("Doors", "All Closed", "door.left.hand.closed", .contact, false),
         ]
         let chips = specs.map { title, summary, symbol, family, active -> UKGalleryChipView in

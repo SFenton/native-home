@@ -33,7 +33,7 @@ vocabulary (`ServerUIServiceVocabulary.swift`), keys that are equal only after U
 capability, a capability manifest that does not match the document, schema 1 envelopes, the reserved `__proto__`
 key, Home-node actions that try `replace`, and a non-boolean `pullToRefresh`.
 
-The `grammar-*` files (14 accept, 45 reject) cover the generic grammar of native-home commit 7154723: `call-service`
+The `grammar-*` files (16 accept, 43 reject) cover the generic grammar of native-home commit 7154723: `call-service`
 actions, bound controls (toggle, stepper, slider, choice, button), the operand and predicate language, `visibleWhen`
 on nodes and tabs with `whenUnknown`, and `selectedWhen` on local tabs. They are written by
 `scripts/generate-grammar-corpus.ts` from the shared first-slice fixture; do not edit them by hand. The eight remote

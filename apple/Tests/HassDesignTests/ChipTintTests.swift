@@ -20,8 +20,8 @@ struct ChipTintTests {
         return r << 16 | g << 8 | blue
     }
 
-    /// Colours an AQI helper might hold: the web teal, EPA-style bands, and extremes.
-    private static let airColours: [UInt32] = [
+    /// Colours a helper might hold that no temperature gives: teal, saturated bands, and extremes.
+    private static let helperColours: [UInt32] = [
         0x009688, 0x00E400, 0xFFFF00, 0xFF7E00, 0xFF0000, 0x8F3F97, 0x7E0023, 0xFFFFFF, 0x000000, 0x808080,
     ]
 
@@ -64,9 +64,9 @@ struct ChipTintTests {
         assertReads(ChipTint.fromWeb(colour, preferredGlyph: 0xFFCC00), "temperature \(String(colour, radix: 16))")
     }
 
-    @Test(arguments: airColours)
-    func everyAirColourReadsOnItsChip(_ colour: UInt32) {
-        assertReads(ChipTint.fromWeb(colour), "air \(String(colour, radix: 16))")
+    @Test(arguments: helperColours)
+    func everyHelperColourReadsOnItsChip(_ colour: UInt32) {
+        assertReads(ChipTint.fromWeb(colour), "helper \(String(colour, radix: 16))")
     }
 
     @Test func tintsAreDeterministicAndFollowTheColour() {

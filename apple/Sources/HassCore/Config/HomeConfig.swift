@@ -9,7 +9,7 @@ public enum HomeConfig {
 
     /// Which sheet a status chip opens.
     public enum ChipSheet: String, Sendable, Hashable, CaseIterable, Identifiable, Codable {
-        case lights, security, climate, contacts, airQuality
+        case lights, security, climate, contacts
         public var id: String { rawValue }
 
         /// The room overview this chip opens, or `nil` for Security (its own controls).
@@ -18,14 +18,13 @@ public enum HomeConfig {
             case .lights: .lights
             case .climate: .climate
             case .contacts: .contacts
-            case .airQuality: .airQuality
             case .security: nil
             }
         }
     }
 
     /// Visual tone of a chip (web `StatusChipConfig.tone`).
-    public enum ChipTone: String, Sendable, Codable { case light, security, climate, contact, air }
+    public enum ChipTone: String, Sendable, Codable { case light, security, climate, contact }
 
     /// One chip in the Home status rail.
     public struct StatusChip: Sendable, Identifiable, Hashable, Codable {
@@ -35,12 +34,8 @@ public enum HomeConfig {
         public var entityId: String
         public var tone: ChipTone
         public var sheet: ChipSheet
-        /// A text helper holding the chip's colour (Climate: the temperature colour; Air Quality: the AQI colour, which
-        /// the web draws on the icon; web `colorEntityId`). See `ChipWebColor`.
+        /// A text helper holding the chip's colour (Climate: the temperature colour; web `colorEntityId`). See `ChipWebColor`.
         public var colorEntityId: String? = nil
-        /// A second text helper the chip's summary reads (Air Quality: the PM2.5 range beside the AQI range in `entityId`).
-        /// Optional in the document, so a document without it decodes as before.
-        public var detailEntityId: String? = nil
         public var id: String { entityId }
     }
 
@@ -120,12 +115,11 @@ public extension HomeConfig {
     ///   - chip: The chip.
     ///   - value: Looks up an entity's current state.
     static func summary(for chip: StatusChip, value: (String) -> EntityState?) -> String {
-        // Lights, Contact Sensors and Air Quality count their rooms' entities (web `subtitleByHash`), so they read
-        // even while the chip's own group entity is missing.
+        // Lights and Contact Sensors count their rooms' entities (web `subtitleByHash`), so they read even while the chip's
+        // own group entity is missing.
         switch chip.sheet {
         case .lights: return RoomOverview.lightCountSummary(RoomOverview.activeLightCount(read: value))
         case .contacts: return RoomOverview.contactCountSummary(RoomOverview.openContactCount(read: value))
-        case .airQuality: return RoomOverview.airQualityChipSummary(read: value)
         default: break
         }
         guard let entity = value(chip.entityId), !entity.isUnavailable else { return "Unavailable" }

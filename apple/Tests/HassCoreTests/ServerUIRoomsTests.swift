@@ -201,7 +201,7 @@ import Testing
         #expect(ServerUIRooms.display(card) { .init(entityId: $0, state: "running") }.sourceId == "alternate")
         #expect(ServerUIRooms.display(card) { .init(entityId: $0, state: "unavailable") }.sourceId == card.sourceId)
         #expect(card.power == command)
-        let sources = D.RoomChipSources(aqiSourceId: nil, colorSourceId: nil, alarmSourceId: nil,
+        let sources = D.RoomChipSources(colorSourceId: nil, alarmSourceId: nil,
             homeAwaySourceId: "mode", awaySourceIds: ["fallback"], pluralContacts: true)
         for (state, expected) in [("Home", false), ("Away", true), ("unknown", true), ("unavailable", true)] {
             #expect(ServerUIRooms.isAway(sources) { .init(entityId: $0, state: $0 == "mode" ? state : "on") } == expected)

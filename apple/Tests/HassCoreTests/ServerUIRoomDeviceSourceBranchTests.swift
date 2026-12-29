@@ -42,16 +42,6 @@ final class ServerUIRoomDeviceSourceBranchTests {
         #expect(!fanSource.stateText.isEmpty)
         #expect(!fanSource.isUnavailable)
 
-        let purifierConfig = AirPurifierConfig(roomTitle: "Synthetic Room", pm25EntityId: "sensor.demo_pm25", aqiEntityId: "sensor.demo_aqi",
-                                               autoModeEntityId: "select.demo_auto", fanEntityId: "fan.demo_purifier", modeEntityId: "select.demo_mode")
-        let purifierStore = makeStore(["select.demo_mode": "Manual", "select.demo_auto": "Default", "fan.demo_purifier": "on",
-                                       "sensor.demo_pm25": "3", "sensor.demo_aqi": "12"])
-        let purifier = ServerUIRoomDeviceSource(descriptor: .purifier(purifierConfig), store: purifierStore, caller: RecordingCaller())
-        #expect(purifier.stateText.contains("•"))
-        #expect(!purifier.isUnavailable)
-        for id in ["select.demo_mode", "select.demo_auto", "fan.demo_purifier"] { set(purifierStore, id, "unavailable") }
-        #expect(purifier.isUnavailable)
-
         let grill = try JSONDecoder().decode(GrillConfig.self, from: Data("""
             {"title":"Synthetic Grill","roomTitle":"Synthetic Room","stateEntityId":"sensor.demo_grill","details":[]}
             """.utf8))

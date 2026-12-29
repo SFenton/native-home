@@ -288,11 +288,6 @@
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
     {
-      "file": "accept/family-air-purifier.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
       "file": "accept/family-bathroom-fan.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
@@ -2773,6 +2768,11 @@
       "file": "accept/grammar-bound-choice.json",
       "outcome": "accept",
       "note": "A bound choice: each option has its own selectedWhen predicate and call."
+    },
+    {
+      "file": "accept/grammar-bound-choice-visible-when.json",
+      "outcome": "accept",
+      "note": "Choices for one device: a mode select, and per mode a second select or a fan speed shown by visibleWhen."
     },
     {
       "file": "accept/grammar-bound-button.json",

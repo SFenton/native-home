@@ -65,7 +65,7 @@ Adopted in `Features/{Rooms,Media,Bedroom,RoomDevices}`; the pure support is in 
 
 | Tile | Class and disc | Notes |
 |---|---|---|
-| Air Purifier, Humidifier (room page) | navigation + toggle-styled `power`, optimistic | `PowerToggleActions.entity` on `fan.<room>_demo_purifier` / `switch.demo_power_1` (`TileActionCatalog.powerEntityId(of:)`); the purifier tile fills with the fan, not its mode select |
+| Humidifier (room page) | navigation + toggle-styled `power`, optimistic | `PowerToggleActions.entity` on `switch.demo_power_1` (`TileActionCatalog.powerEntityId(of:)`) |
 | Vents | navigation, no disc | stays as it was; read-only in the climate sheets |
 | Bed sides | navigation + `power`, off is confirmed (dialog) | `BedSidePowerActions` fed the controller's shown power; the disc runs `BedSideController.setPower(on:)`; mapped as `.bedSidePower` (`TileActionCatalog.bedSide(of:)`) |
 | Studio sources (room page, Media page, Game) | action + selected face, check disc | `SourceSelectActions`; the tap is today's toggle through the shared `MediaRemoteController` (chosen = TV off, Game relaunches); state line "On the TV" while chosen, none otherwise; Game Console and Game both read chosen with Game active |

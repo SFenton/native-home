@@ -13,7 +13,6 @@ struct HouseConfigRoomsFacadeTests {
         config.rooms.lightGroups = [RoomGroup("Demo Room", entityId: "light.demo_demo", [RoomGroupItem("Lamp", "light.demo_lamp")])]
         config.rooms.climateGroups = [RoomGroup("Demo Room", entityId: "input_text.demo_range", [RoomGroupItem("Probe", "sensor.demo_t")])]
         config.rooms.contactGroups = [RoomGroup("Demo Room", [RoomGroupItem("Door", "binary_sensor.demo_door")])]
-        config.rooms.airQualityRooms = [AirQualityRoom(title: "Demo", aqiEntityId: "sensor.demo_aqi", colorEntityId: "input_text.demo_aqi_color", pm25EntityId: "sensor.demo_pm")]
         config.rooms.pages = Array(config.rooms.pages.prefix(2))
         config.rooms.shared.wakeLightPage = HouseConfig.WakeLightPage(sheet: "demo-sheet", title: "Demo Alarms", sectionTitle: "Demo Section")
         config.rooms.shared.dishwasherProgramEntityId = "select.demo_dishwasher"
@@ -29,7 +28,6 @@ struct HouseConfigRoomsFacadeTests {
             #expect(RoomGroups.allClimate.isEmpty)
             #expect(RoomGroups.allContacts.isEmpty)
             #expect(RoomGroups.lights(room: "Gym") == nil)
-            #expect(RoomOverview.airQualityRooms.isEmpty)
             #expect(RoomOverview.lightEntityIds.isEmpty)
             #expect(RoomsConfig.pages.isEmpty)
             #expect(RoomsConfig.page(id: "gym") == nil)
@@ -63,7 +61,6 @@ struct HouseConfigRoomsFacadeTests {
             #expect(RoomOverview.groups(.lights).map(\.room) == ["Demo Room"])
             #expect(RoomOverview.lightEntityIds == ["light.demo_lamp"])
             #expect(RoomOverview.contactEntityIds == ["binary_sensor.demo_door"])
-            #expect(RoomOverview.airQualityRooms.map(\.pm25EntityId) == ["sensor.demo_pm"])
             #expect(RoomsConfig.pages.count == 2)
             #expect(RoomsConfig.page(id: "gym") == nil)
             #expect(RoomsConfig.page(id: "living-room") != nil)

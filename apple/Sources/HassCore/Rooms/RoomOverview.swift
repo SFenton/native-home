@@ -7,21 +7,14 @@ public enum RoomOverview {
 
     // MARK: Data
 
-    /// The rooms an overview lists, in web order. Air Quality lists ``airQualityRooms`` instead.
+    /// The rooms an overview lists, in web order.
     public static func groups(_ kind: RoomOverviewKind) -> [RoomGroup] {
         switch kind {
         case .lights: RoomGroups.allLights
         case .climate: RoomGroups.allClimate
         case .contacts: RoomGroups.allContacts
-        case .airQuality: []
         }
     }
-
-    /// `AIR_QUALITY_ROOMS` (`atAGlance.ts:178`): the server's document.
-    public static var airQualityRooms: [AirQualityRoom] {
-        HouseConfigSource.active.read { $0.rooms.airQualityRooms } ?? []
-    }
-
 
     /// Every light the Lights sheet controls, once each (web `ROOM_LIGHT_ENTITY_IDS`).
     public static var lightEntityIds: [String] { unique(RoomGroups.allLights.flatMap { $0.items.map(\.entityId) }) }
@@ -36,7 +29,6 @@ public enum RoomOverview {
         case .lights: "Lights (\(lightCountSummary(activeLightCount(read: read))))"
         case .climate: "Climate"
         case .contacts: "Contact Sensors"
-        case .airQuality: "Air Quality"
         }
     }
 
@@ -46,7 +38,7 @@ public enum RoomOverview {
     }
 
     /// The one-line state under the sheet's name (`.agents/design/direction-g.md`, Sheets; mockup n2): "3 of 12 On",
-    /// "2 Open". Nil where the sheet's tiles already carry the figures (Climate, Air Quality).
+    /// "2 Open". Nil where the sheet's tiles already carry the figures (Climate).
     public static func sheetSubtitle(_ kind: RoomOverviewKind, read: Read) -> String? {
         sheetSubtitle(kind, groups: groups(kind), read: read)
     }
@@ -60,7 +52,7 @@ public enum RoomOverview {
             return on == 0 ? "All Off" : "\(on) of \(ids.count) On"
         case .contacts:
             return contactCountSummary(ids.count { RoomFormat.isOpen(read($0)) })
-        case .climate, .airQuality:
+        case .climate:
             return nil
         }
     }
@@ -73,7 +65,6 @@ public enum RoomOverview {
         switch kind {
         case .lights: titles = ("Lights On", "Lights Off")
         case .climate, .contacts: return [RoomOverviewSection(title: "Rooms", groups: all)]
-        case .airQuality: return [RoomOverviewSection(title: "Rooms", groups: [])]
         }
         let active = all.filter { isActive(kind, $0, read: read) }
         let inactive = all.filter { !isActive(kind, $0, read: read) }
@@ -90,7 +81,7 @@ public enum RoomOverview {
             let groupOn = group.entityId.map { RoomFormat.isActive(read($0)) } ?? false
             return groupOn || lightActiveCount(group, read: read) > 0
         case .contacts: return openCount(group, read: read) > 0
-        case .climate, .airQuality: return true
+        case .climate: return true
         }
     }
 
@@ -131,7 +122,6 @@ public enum RoomOverview {
         case .climate: return climateSubtitle(group, read: read)
         case .contacts:
             return allUnavailable(group, read: read) ? unavailable : RoomFormat.contactSummary(group, state: read)
-        case .airQuality: return ""
         }
     }
 
@@ -148,7 +138,6 @@ public enum RoomOverview {
         case .lights: group.items.count == 1 ? "\(group.room) Light" : "\(group.room) Lights"
         case .climate: "\(group.room) Climate"
         case .contacts: "\(group.room) Contact Sensors"
-        case .airQuality: group.room
         }
     }
 
@@ -169,8 +158,6 @@ public enum RoomOverview {
             ].filter { !$0.items.isEmpty }
         case .contacts:
             return [RoomDetailSection(title: showsHeadings ? (count == 1 ? "Contact Sensor" : "Contact Sensors") : nil, items: group.items)]
-        case .airQuality:
-            return []
         }
     }
 
@@ -201,7 +188,6 @@ public enum RoomOverview {
             return colorFromRgba(group.colorEntityId.flatMap { read($0)?.state })
                 ?? roomColor(group.room) ?? RoomColor(25, 84, 130)
         case .contacts: return roomColor(group.room) ?? RoomColor(220, 92, 68)
-        case .airQuality: return roomColor(group.room) ?? RoomColor(0, 150, 136)
         }
     }
 
@@ -309,15 +295,6 @@ public enum RoomOverview {
         return RoomColor(red.rounded(), green.rounded(), blue.rounded())
     }
 
-    /// `rgb()`/`rgba()` or `#rrggbb` → color (web `parseCssColor`, the Air Quality room colors).
-    public static func colorFromCss(_ text: String?) -> RoomColor? {
-        if let color = colorFromRgba(text) { return color }
-        guard let text, let match = text.wholeMatch(of: /#([0-9a-fA-F]{6})/) else { return nil }
-        let hex = Array(match.output.1)
-        func channel(_ index: Int) -> Double { Double(Int(String(hex[index...index + 1]), radix: 16) ?? 0) }
-        return RoomColor(channel(0), channel(2), channel(4))
-    }
-
     /// The web's temperature gradient: blue at 50° through green at 68° to red at 85° (`climateColor.ts`).
     public static func colorFromTemperature(_ value: Double?) -> RoomColor? {
         guard let value else { return nil }
@@ -333,31 +310,6 @@ public enum RoomOverview {
         }
         let last = stops[stops.count - 1].1
         return RoomColor(last.0, last.1, last.2)
-    }
-
-    // MARK: Air quality
-
-    /// A room's AQI card color from its helper, else teal (web `airQualityRoomArea`).
-    public static func airQualityColor(_ room: AirQualityRoom, read: Read) -> RoomColor {
-        colorFromCss(read(room.colorEntityId)?.state) ?? RoomColor(0, 150, 136)
-    }
-
-    /// "AQI 12 · PM2.5 3.1" (web `airQualityStatusSubtitle`).
-    ///
-    /// Both ranges come from the Air Quality status chip (``HomeConfig/statusChips``, so the house document's): the AQI range
-    /// is its entity and the PM2.5 range its ``HomeConfig/StatusChip/detailEntityId``. A chip without that field shows no
-    /// PM2.5 detail.
-    public static func airQualityChipSummary(read: Read) -> String {
-        let chip = HomeConfig.statusChips.first { $0.tone == .air }
-        let detailId = chip?.detailEntityId
-        return airQualityChipSummary(aqi: chip.flatMap { read($0.entityId) }, pm25: detailId.flatMap(read))
-    }
-
-    /// The same chip copy over injected range entities, without consulting the house configuration.
-    public static func airQualityChipSummary(aqi: EntityState?, pm25: EntityState?) -> String {
-        let aqi = RoomFormat.compact(aqi)
-        let pm25 = RoomFormat.compact(pm25)
-        return "AQI \(aqi) · PM2.5 \(pm25)"
     }
 
     // MARK: Helpers

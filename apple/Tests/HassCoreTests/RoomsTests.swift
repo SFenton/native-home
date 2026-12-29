@@ -220,18 +220,9 @@ struct RoomsTests {
         #expect(RoomFormat.cardState(card, EntityState(entityId: id, state: "unknown")) == "Waiting for reading")
     }
 
-    @Test(.demoHouse) func unitsAndAirSummaries() {
+    @Test(.demoHouse) func unitsAndTemperatures() {
         let humidity = EntityState(entityId: "sensor.demo_h", state: "45", attributes: ["unit_of_measurement": .string("%")])
         #expect(RoomFormat.withUnit(humidity) == "45%")
-        #expect(RoomFormat.aqiEntityId(forPM25: "sensor.demo_office_1") == "sensor.demo_office_1_air_quality_index")
-        let pm = EntityState(entityId: "sensor.demo_p", state: "12", attributes: ["unit_of_measurement": .string("µg/m³")])
-        let aqi = EntityState(entityId: "sensor.demo_q", state: "40.0")
-        #expect(RoomFormat.airSummary(aqi: aqi, pm25: pm) == "40 • 12 µg/m³")
-        // Both sensors dead (or never loaded): one word, not "Unavailable • Unavailable" read like a measurement.
-        let dead = EntityState(entityId: "sensor.demo_d", state: "unavailable")
-        #expect(RoomFormat.airSummary(aqi: dead, pm25: dead) == "Unavailable")
-        #expect(RoomFormat.airSummary(aqi: nil, pm25: nil) == "Unavailable")
-        #expect(RoomFormat.airSummary(aqi: dead, pm25: pm) == "Unavailable • 12 µg/m³", "one live sensor still reads")
         #expect(RoomFormat.temperature(EntityState(entityId: "sensor.demo_t", state: "70", attributes: ["unit_of_measurement": .string("°F")])) == "70°F")
     }
 
@@ -416,21 +407,17 @@ struct RoomsTests {
         #expect(room.chip(card("garage", "Doors")).webColor == nil)
     }
 
-    @Test(.demoHouse) func roomClimateAndAirChipsCarryTheWebColour() {
-        // The colour helpers are named from the range / PM2.5 helper (`_climate_range` to `_climate_color`), so the cards here
-        // use ids shaped that way.
+    @Test(.demoHouse) func roomClimateChipsCarryTheWebColour() {
+        // The colour helper is named from the range helper (`_climate_range` to `_climate_color`), so the card here uses an id
+        // shaped that way.
         let (room, store, _, _) = controller("living-room", [:])
         let climate = RoomCard("Climate", "input_text.demo_room_climate_range", icon: "mdi:thermometer", kind: .climate)
-        let air = RoomCard("Air Quality", RoomOverview.airQualityRooms[0].pm25EntityId, icon: "mdi:air-purifier", kind: .air)
         let lights = card("living-room", "Lights")
         #expect(room.chip(climate).webColor == nil, "No helper and no range: the family navy")
         set(store, climate.entityId, "70.0°F - 74.0°F")
         #expect(room.chip(climate).webColor == RoomOverview.colorFromTemperature(72), "The gradient at the range's mean")
         set(store, "input_text.demo_room_climate_color", "rgba(158, 209, 46, 1)")
         #expect(room.chip(climate).webColor == RoomColor(158, 209, 46), "The helper wins")
-        #expect(room.chip(air).webColor == ChipWebColor.airTeal, "No AQI helper yet: the web teal")
-        set(store, ChipWebColor.airColorEntityId(forPM25: air.entityId)!, "rgba(255, 190, 0, 1)")
-        #expect(room.chip(air).webColor == RoomColor(255, 190, 0))
         #expect(room.chip(lights).webColor == nil)
     }
 
@@ -444,7 +431,6 @@ struct RoomsTests {
         if case .lights = sheet("Lights") {} else { Issue.record("Lights sheet") }
         if case .items = sheet("Vents") {} else { Issue.record("Vents sheet") }
         #expect(sheet("Main Floor") == .device(.vacuum(entityId: "vacuum.demo_vacuum_1")))
-        #expect(sheet("Air Quality") == .device(.airQuality(pm25EntityId: "sensor.demo_living_room_1")))
 
         let (bedroom, _, _, _) = controller("bedroom-1", [:])
         #expect(bedroom.sheet(for: card("bedroom-1", "Alex's Bed"))
@@ -470,10 +456,8 @@ struct RoomsTests {
 
     @Test(.demoHouse) func deviceFallbacksListEveryEntityOnce() {
         let (living, _, _, _) = controller("living-room", [:])
-        let purifier = card("living-room", "Air Purifier")
-        #expect(living.fallbackEntityIds(for: purifier) == [
-            "sensor.demo_living_room_1", RoomFormat.aqiEntityId(forPM25: "sensor.demo_living_room_1"),
-            "select.demo_living_room_mode_1", "fan.demo_living_room_1",
+        #expect(living.fallbackEntityIds(for: card("living-room", "Air Purifier")) == [
+            "sensor.demo_living_room_1", "select.demo_living_room_mode_1", "fan.demo_living_room_1",
         ])
     }
 
@@ -560,8 +544,6 @@ struct RoomsTests {
         #expect(RoomFormat.contact(e("binary_sensor.demo_door", "ajar")) == "Ajar")
         #expect(RoomFormat.isActive(e("alarm_control_panel.demo_home", "armed_away")))
         #expect(!RoomFormat.isActive(e("alarm_control_panel.demo_home", "disarmed")))
-        #expect(RoomFormat.airMetric(e("sensor.demo_pm", "unavailable")) == "Unavailable")
-        #expect(RoomFormat.airMetric(e("sensor.demo_pm", " ")) == " ")
         #expect(RoomFormat.temperature(e("sensor.demo_t", "unavailable")) == "Unavailable")
         #expect(RoomFormat.temperature(e("sensor.demo_t", "71.2", ["unit_of_measurement": .string("°F")])) == "71.2°F")
         #expect(RoomFormat.temperature(nil) == "Unavailable")

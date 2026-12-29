@@ -39,7 +39,7 @@ public enum HassTokens {
         public static let success = Color(RGB.Tint.success)
         public static let contact = Color(RGB.Tint.contact)
         public static let neutral = Color.secondary
-        /// Air quality and fans.
+        /// Fans and purifiers.
         public static let air = Color(RGB.Tint.air)
         /// Vacuums.
         public static let vacuum = Color(RGB.Tint.vacuum)

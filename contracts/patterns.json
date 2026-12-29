@@ -1161,11 +1161,9 @@
       "title": "Room device sheets",
       "status": "current",
       "doc": ".agents/patterns/room-device-sheets.md",
-      "summary": "the device sheets opened from room tiles: bathroom fan, air quality (purifier), humidifier, grill.",
+      "summary": "the device sheets opened from room tiles: bathroom fan, humidifier, grill.",
       "keywords": [
         "fan",
-        "purifier",
-        "air quality",
         "humidifier",
         "grill",
         "bathroom",
@@ -1199,7 +1197,7 @@
       "title": "Room overview sheet",
       "status": "current",
       "doc": ".agents/patterns/room-overview-sheet.md",
-      "summary": "the room-by-room sheets behind Home's Lights, Climate, Contact Sensors and Air Quality chips, and the room detail they push.",
+      "summary": "the room-by-room sheets behind Home's Lights, Climate and Contact Sensors chips, and the room detail they push.",
       "keywords": [
         "room overview",
         "lights sheet",
@@ -1810,9 +1808,6 @@
               "securityTiles",
               "showSpecificTiles"
             ],
-            "AirPurifierConfig": [
-              "all"
-            ],
             "BathroomFanConfig": [
               "all"
             ],
@@ -1998,7 +1993,6 @@
               "paletteIndex"
             ],
             "RoomOverview": [
-              "airQualityRooms",
               "contactEntityIds",
               "lightEntityIds"
             ],

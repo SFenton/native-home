@@ -303,12 +303,10 @@ public extension HouseConfig {
         public var scriptPowerDevices: [ScriptPowerActions]?
     }
 
-    /// Room devices (`BathroomFanConfig`, `AirPurifierConfig`, `HumidifierConfig`, `GrillConfig`).
+    /// Room devices (`BathroomFanConfig`, `HumidifierConfig`, `GrillConfig`).
     struct RoomDevicesSection: Codable, Hashable, Sendable {
         /// Bathroom fans.
         public var bathroomFans: [BathroomFanConfig]
-        /// Air purifiers.
-        public var airPurifiers: [AirPurifierConfig]
         /// Humidifiers.
         public var humidifiers: [HumidifierConfig]
         /// Grills.
@@ -424,8 +422,6 @@ public extension HouseConfig {
         public var climateGroups: [RoomGroup]
         /// Every room's doors and windows.
         public var contactGroups: [RoomGroup]
-        /// The Air Quality sheet's rooms.
-        public var airQualityRooms: [AirQualityRoom]
         /// The room pages, in order.
         public var pages: [RoomPage]
         /// Values shared between pages.

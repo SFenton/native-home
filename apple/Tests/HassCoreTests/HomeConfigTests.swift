@@ -32,30 +32,15 @@ struct HomeConfigTests {
         #expect(HomeConfig.summary(for: chip(.contacts)) { _ in nil } == "All Closed")
     }
 
-    @Test func airQualityJoinsRanges() {
-        // The summary reads the chip's own ranges, so the test keys on the chip and not on a literal id.
-        let air = chip(.airQuality)
-        let aqiId = air.entityId, pm25Id = air.detailEntityId ?? ""
-        func read(_ id: String) -> EntityState? {
-            if id == aqiId { return EntityState(entityId: id, state: "12 - 30") }
-            if id == pm25Id { return EntityState(entityId: id, state: "1 - 4") }
-            return nil
-        }
-        #expect(!pm25Id.isEmpty && aqiId != pm25Id)
-        #expect(HomeConfig.summary(for: air) { read($0) } == "AQI 12 - 30 · PM2.5 1 - 4")
-        #expect(HomeConfig.summary(for: chip(.airQuality)) { _ in nil } == "AQI Unavailable · PM2.5 Unavailable")
-    }
-
     @Test func climateShowsItsText() {
         let id = chip(.climate).entityId
         #expect(HomeConfig.summary(for: chip(.climate)) { [id: EntityState(entityId: id, state: "68 - 72°F")][$0] } == "68 - 72°F")
     }
 
-    /// Six chips in web order; every chip but Security opens a room overview.
+    /// Four chips in web order; every chip but Security opens a room overview.
     @Test func chipsMatchTheWebRail() {
-        #expect(HomeConfig.statusChips.map(\.title) == ["Lights", "Security", "Climate", "Contact Sensors", "Air Quality"])
+        #expect(HomeConfig.statusChips.map(\.title) == ["Lights", "Security", "Climate", "Contact Sensors"])
         #expect(HomeConfig.ChipSheet.allCases.filter { $0.overview == nil } == [.security])
-        #expect(chip(.airQuality).colorEntityId == "input_text.demo_color_2")
     }
 
     @Test func unavailableChip() {

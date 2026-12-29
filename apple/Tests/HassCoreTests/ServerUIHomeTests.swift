@@ -14,7 +14,7 @@ struct ServerUIHomeTests {
 
     private func configuration(_ projection: D.HomeStatus.Projection, ids: [String] = ["light.demo_a", "light.demo_b"],
                                format: D.HomeStatus.Format = .summary, rangeID: String? = nil) -> D.HomeStatus {
-        .init(projection: projection, format: format, entityIds: ids, rangeEntityId: rangeID, secondaryEntityId: nil,
+        .init(projection: projection, format: format, entityIds: ids, rangeEntityId: rangeID,
               alarmEntityId: "alarm_control_panel.demo_panel", awayEntityIds: ["input_boolean.demo_away"],
               labels: .init(idle: "Idle", active: "Detected", countSuffix: " Active", loading: "Reading",
                             unavailable: "Unavailable", empty: "No members", hidden: "Hidden"))
@@ -83,16 +83,14 @@ struct ServerUIHomeTests {
         #expect(result.text == "All Doors Closed")
         #expect(result.spoken == result.text)
 
-        for projection in [D.HomeStatus.Projection.climate, .airQuality] {
-            var config = configuration(projection, ids: ["sensor.demo_measurement"])
-            config.colorEntityId = "input_text.demo_colour"
-            let read: (String) -> EntityState? = {
-                EntityState(entityId: $0, state: $0 == "input_text.demo_colour" ? "rgba(25, 84, 130, 0.6)" : "70°F - 74°F")
-            }
-            #expect(ServerUIHomeStatus.project(config, read: read).color?.rgb == 0x195482)
-            #expect(ServerUIHomeStatus.project(config, redacted: true, read: read).color == nil)
-            #expect(ServerUIHomeStatus.project(config, pending: true, read: read).color == nil)
+        var climate = configuration(.climate, ids: ["sensor.demo_measurement"])
+        climate.colorEntityId = "input_text.demo_colour"
+        let read: (String) -> EntityState? = {
+            EntityState(entityId: $0, state: $0 == "input_text.demo_colour" ? "rgba(25, 84, 130, 0.6)" : "70°F - 74°F")
         }
+        #expect(ServerUIHomeStatus.project(climate, read: read).color?.rgb == 0x195482)
+        #expect(ServerUIHomeStatus.project(climate, redacted: true, read: read).color == nil)
+        #expect(ServerUIHomeStatus.project(climate, pending: true, read: read).color == nil)
     }
 
     @Test func detailItemProjectionsReuseCanonicalContactAndVentCopy() {
@@ -144,30 +142,6 @@ struct ServerUIHomeTests {
             let unavailable = ServerUIHomeStatus.project(configuration(.climate, ids: [sensor], format: format), read: read)
             #expect(unavailable.unavailable && unavailable.text == "Unavailable")
         }
-    }
-
-    @Test(arguments: [
-        ("unknown", "9.5", "Unknown • 9.5 µg/m³", false),
-        ("47.0", "unknown", "47 • Unknown", false),
-        ("unavailable", "9.5", "Unavailable • 9.5 µg/m³", false),
-        ("unknown", "unavailable", "Offline", true)
-    ])
-    func airQualityRoomDistinguishesUnknownReadingsWhileEitherMetricIsLive(
-        _ aqi: String, _ pm25: String, _ expected: String, _ unavailable: Bool
-    ) {
-        let primary = "sensor.demo_aqi", secondary = "sensor.demo_pm25"
-        let room = D.HomeStatus(projection: .airQuality, format: .room, entityIds: [primary], rangeEntityId: nil,
-                                secondaryEntityId: secondary, alarmEntityId: nil, awayEntityIds: [],
-                                labels: configuration(.airQuality).labels)
-        let value = ServerUIHomeStatus.project(room, words: .init(unavailable: "Offline")) { id in
-            switch id {
-            case primary: EntityState(entityId: id, state: aqi)
-            case secondary: EntityState(entityId: id, state: pm25, attributes: ["unit_of_measurement": .string("µg/m³")])
-            default: nil
-            }
-        }
-        #expect(value.text == expected && value.spoken == expected)
-        #expect(value.unavailable == unavailable)
     }
 
     @Test func missingAndPartialSensorsNeverClaimAnAllClearHouse() {
@@ -227,11 +201,6 @@ struct ServerUIHomeTests {
         #expect(ServerUIHomeStatus.project(configuration(.climate, ids: ["input_text.demo_range"])) {
             EntityState(entityId: $0, state: "70°F - 76°F")
         }.text == "70°F - 76°F")
-        #expect(ServerUIHomeStatus.project(configuration(.airQuality, ids: ["input_text.demo_aqi"])) {
-            EntityState(entityId: $0, state: "12 - 20")
-        }.text == "AQI 12 - 20 · PM2.5 Unavailable")
-        #expect(RoomOverview.airQualityChipSummary(aqi: nil, pm25: EntityState(entityId: "sensor.demo_pm25", state: "3.1"))
-                == "AQI Unavailable · PM2.5 3.1")
     }
 }
 

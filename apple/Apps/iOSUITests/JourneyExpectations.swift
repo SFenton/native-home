@@ -245,12 +245,6 @@ struct JourneyExpectations {
         case humidifierWarmLevel
         /// Humidifier power switch.
         case humidifierPower
-        /// Fan entity of the first purifier (the manual fixture).
-        case purifierFirstFan
-        /// Fan-mode select of the first purifier.
-        case purifierFirstModeSelect
-        /// Auto-mode select of the fourth purifier (the auto fixture).
-        case purifierFourthAutoModeSelect
 
         // Rooms
         /// Room page id of the first bathroom fan's room.
@@ -440,9 +434,6 @@ struct JourneyExpectations {
         .humidifierSetLevelScript: "demo_bedroom_1_humidifier_set_level",
         .humidifierWarmLevel: "number.demo_level_2",
         .humidifierPower: "switch.demo_power_1",
-        .purifierFirstFan: "fan.demo_living_room_1_purifier",
-        .purifierFirstModeSelect: "select.demo_living_room_1_fan_mode",
-        .purifierFourthAutoModeSelect: "select.demo_office_1_auto_mode",
         // Rooms
         .roomsFirstFanRoom: "guest-bathroom",
         .roomsSecondFanRoom: "bathroom-1",

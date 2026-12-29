@@ -139,7 +139,7 @@ public struct RoomCard: Hashable, Sendable, Identifiable, Codable {
     public var climateActionTone = false
     public var alternate: RoomCardAlternate?
     public var control: RoomCardControl?
-    /// The entity the sheet is about when it differs from ``entityId`` (air purifier PM2.5).
+    /// The entity the sheet is about when it differs from ``entityId``.
     public var modalEntityId: String?
     public var modalItems: [RoomModalItem] = []
     public var modalTitle: String?

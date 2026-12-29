@@ -3,7 +3,7 @@ import Foundation
 import HassTestSupport
 import Testing
 
-/// The status chips' colour rules: the contact states, and the web colours the Climate and Air Quality chips follow
+/// The status chips' colour rules: the contact states, and the web colours the Climate chip follows
 /// (`ha-sfenton-react-dash@9ac2a46:src/components/cards/climateColor.ts`, `StatusRail.tsx`).
 @Suite(.demoHouse)
 struct ChipRulesTests {
@@ -107,27 +107,9 @@ struct ChipRulesTests {
         #expect(ChipWebColor.meanTemperature(nil) == nil)
     }
 
-    // MARK: Air quality colour
-
-    @Test func airColourIsTheHelperElseTheWebTeal() {
-        #expect(ChipWebColor.airQuality(colorText: "rgba(0, 150, 136, 1)") == ChipWebColor.airTeal)
-        #expect(ChipWebColor.airQuality(colorText: "rgb(255, 190, 0)") == RoomColor(255, 190, 0))
-        #expect(ChipWebColor.airQuality(colorText: "#E53935") == RoomColor(229, 57, 53))
-        #expect(ChipWebColor.airQuality(colorText: "unavailable") == ChipWebColor.airTeal)
-        #expect(ChipWebColor.airQuality(colorText: nil) == ChipWebColor.airTeal)
-        #expect(ChipWebColor.airTeal.rgb == 0x009688)
-    }
-
-    @Test func roomAirChipsFindTheirColourHelper() {
-        #expect(ChipWebColor.airColorEntityId(forPM25: "sensor.demo_office_1") == "input_text.demo_office_color_1")
-        #expect(ChipWebColor.airColorEntityId(forPM25: "sensor.demo_sensor_17") == "input_text.demo_studio_color_1")
-        #expect(ChipWebColor.airColorEntityId(forPM25: "sensor.demo_nobody_pm2_5") == nil)
-    }
-
     @Test func homeClimateChipNamesItsColourHelper() {
         let chip = HomeConfig.statusChips.first { $0.sheet == .climate }
         #expect(chip?.colorEntityId == "input_text.demo_color_1")
-        #expect(HomeConfig.statusChips.first { $0.sheet == .airQuality }?.colorEntityId == "input_text.demo_color_2")
     }
 
     @Test func roomColourPacksIntoRGB() {

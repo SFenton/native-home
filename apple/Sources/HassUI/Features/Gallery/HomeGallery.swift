@@ -6,16 +6,10 @@ import SwiftUI
 
 /// Synthetic Home states for the gallery, built from the other galleries' fixtures (not a copy of the live house).
 enum HomeFixtures {
-    /// A reading for the Climate and Air Quality status chips, keyed by the chips' own entity ids (the house
-    /// document's, so the values follow whichever house the gallery draws).
+    /// A reading for the Climate status chip, keyed by the chip's own entity id (the house document's, so the value follows
+    /// whichever house the gallery draws).
     static var statusChipStates: [EntityState] {
-        let readings = ["Climate": "70.0 - 72.4°F", "Air Quality": "21 - 34"]
-        let details = ["Air Quality": "4 - 9"]
-        return HomeConfig.statusChips.flatMap { chip -> [EntityState] in
-            let main = readings[chip.title].map { EntityState(entityId: chip.entityId, state: $0) }
-            let detail = chip.detailEntityId.flatMap { id in details[chip.title].map { EntityState(entityId: id, state: $0) } }
-            return [main, detail].compactMap { $0 }
-        }
+        HomeConfig.statusChips.filter { $0.title == "Climate" }.map { EntityState(entityId: $0.entityId, state: "70.0 - 72.4°F") }
     }
 
     /// The store the Home gallery reads, in both the SwiftUI and the UIKit app.

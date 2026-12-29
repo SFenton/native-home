@@ -112,7 +112,7 @@ import Testing
     typealias D = ServerUICompositionDocument
 
     private func configuration(_ projection: D.HomeStatus.Projection, ids: [String]) -> D.HomeStatus {
-        .init(projection: projection, format: .summary, entityIds: ids, rangeEntityId: nil, secondaryEntityId: nil,
+        .init(projection: projection, format: .summary, entityIds: ids, rangeEntityId: nil,
               alarmEntityId: nil, awayEntityIds: [],
               labels: .init(idle: "Idle", active: "Detected", countSuffix: " On", loading: "Reading",
                             unavailable: "Unavailable", empty: "None", hidden: "Hidden"))

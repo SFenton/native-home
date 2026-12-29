@@ -111,11 +111,6 @@ enum UKServerUIRooms {
                         active = contact != .unavailable
                     }
                 }
-                if definition.kind == .air, let sources {
-                    summary = RoomFormat.airSummary(aqi: sources.aqiSourceId.flatMap(bindings.roomEntity), pm25: entity)
-                    tint = .fromWeb(ChipWebColor.airQuality(colorText: sources.colorSourceId.flatMap { bindings.roomEntity($0)?.state }).rgb)
-                    active = entity?.isUnavailable == false || sources.aqiSourceId.flatMap(bindings.roomEntity)?.isUnavailable == false
-                }
                 if definition.kind == .climate,
                    let color = ChipWebColor.climate(colorText: sources?.colorSourceId.flatMap { bindings.roomEntity($0)?.state }, rangeText: entity?.state) {
                     tint = .fromWeb(color.rgb)

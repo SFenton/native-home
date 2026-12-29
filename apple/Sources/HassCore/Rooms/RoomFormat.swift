@@ -2,7 +2,7 @@ import Foundation
 
 /// State text and activity rules shared by room cards, chips and sheets, ported from the web helpers.
 ///
-/// Source: `ha-sfenton-react-dash@9ac2a46:src/components/hass/entityState.ts`, `airQualityState.ts`,
+/// Source: `ha-sfenton-react-dash@9ac2a46:src/components/hass/entityState.ts`,
 /// `src/pages/DashboardViewPage.tsx:628-646`.
 public enum RoomFormat {
     // MARK: - Entity states
@@ -103,33 +103,6 @@ public enum RoomFormat {
             }
         }
         return RoomOverview.truncatedOneDecimal(temperature) + unit
-    }
-
-    // MARK: - Air quality
-
-    /// The AQI sensor next to a purifier's PM2.5 sensor (web `derivedAirPurifierEntityIds`).
-    public static func aqiEntityId(forPM25 pm25EntityId: String) -> String {
-        var base = pm25EntityId
-        if base.hasPrefix("sensor.") { base.removeFirst("sensor.".count) }
-        if base.hasSuffix("_pm2_5") { base.removeLast("_pm2_5".count) }
-        return "sensor.\(base)_air_quality_index"
-    }
-
-    /// `formatAirMetricState`: value and unit (`12 µg/m³`), or a unitless value without a trailing `.0`.
-    public static func airMetric(_ entity: EntityState?) -> String {
-        guard let entity else { return "Unavailable" }
-        let raw = entity.state.trimmingCharacters(in: .whitespaces)
-        if raw.isEmpty || EntityState.isUnavailable(raw) { return compact(entity) }
-        let unit = entity.attributes["unit_of_measurement"]?.string ?? ""
-        let value = unit.isEmpty && raw.hasSuffix(".0") ? String(raw.dropLast(2)) : raw
-        return !unit.isEmpty && !value.contains(unit) ? "\(value) \(unit)" : value
-    }
-
-    /// `formatAirQualitySummary`: "AQI • PM2.5".
-    public static func airSummary(aqi: EntityState?, pm25: EntityState?) -> String {
-        // Both sensors dead: one word, not "Unavailable • Unavailable" read like a measurement.
-        if aqi?.isUnavailable ?? true, pm25?.isUnavailable ?? true { return "Unavailable" }
-        return "\(airMetric(aqi)) • \(airMetric(pm25))"
     }
 
     // MARK: - Cards

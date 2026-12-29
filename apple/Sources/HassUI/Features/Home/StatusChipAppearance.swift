@@ -13,7 +13,7 @@ struct StatusChipAppearance: Equatable {
     var family: ColorFamily?
     /// Whether the chip draws filled (in its family colour or its tint), rather than neutral.
     var isFilled: Bool
-    /// A computed look that wins over ``family``: the temperature colour, the AQI colour, or the contact state.
+    /// A computed look that wins over ``family``: the temperature colour or the contact state.
     var tint: ChipTint?
 
     // MARK: - Symbols
@@ -61,11 +61,6 @@ struct StatusChipAppearance: Equatable {
         color.map { ChipTint.fromWeb($0.rgb, preferredGlyph: ColorFamily.climate.spec.glyph) }
     }
 
-    /// The Air Quality chip's tint: the AQI colour on fill and glyph.
-    static func air(_ color: RoomColor) -> ChipTint {
-        ChipTint.fromWeb(color.rgb)
-    }
-
     // MARK: - Home
 
     /// A Home or Security chip.
@@ -88,9 +83,6 @@ struct StatusChipAppearance: Equatable {
         case .contact:
             let state = ContactChipState.current(isOpen: RoomOverview.openContactCount(read: read) > 0, read: read)
             return contact(state, fallbackSymbol: symbol)
-        case .air:
-            let color = ChipWebColor.airQuality(colorText: chip.colorEntityId.flatMap { read($0)?.state })
-            return StatusChipAppearance(symbol: symbol, family: .air, isFilled: true, tint: air(color))
         }
     }
 
@@ -114,17 +106,15 @@ struct StatusChipAppearance: Equatable {
                 return StatusChipAppearance(symbol: symbol, family: family, isFilled: true, tint: climate(color))
             }
             return StatusChipAppearance(symbol: symbol, family: family, isFilled: true)
-        case .air:
-            return StatusChipAppearance(symbol: symbol, family: family, isFilled: true, tint: chip.webColor.map(air))
         default: break
         }
         return StatusChipAppearance(symbol: symbol, family: family, isFilled: isFilled(card.kind.tone, isActive: chip.isActive))
     }
 
-    /// Whether a room chip of another kind draws filled: Climate and Air Quality always, the rest while active.
+    /// Whether a room chip of another kind draws filled: Climate always, the rest while active.
     static func isFilled(_ tone: RoomTone, isActive: Bool) -> Bool {
         switch tone {
-        case .climate, .air: true
+        case .climate: true
         default: isActive
         }
     }

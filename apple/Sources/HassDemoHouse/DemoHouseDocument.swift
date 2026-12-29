@@ -942,15 +942,6 @@ extension DemoHouse {
     "sheet": "contacts",
     "title": "Contact Sensors",
     "tone": "contact"
-   },
-   {
-    "colorEntityId": "input_text.demo_color_2",
-    "detailEntityId": "input_text.demo_pm25_range_1",
-    "entityId": "input_text.demo_input_text_2",
-    "icon": "mdi:blur",
-    "sheet": "airQuality",
-    "title": "Air Quality",
-    "tone": "air"
    }
   ],
   "sunEntityId": "sun.demo_sun_1",
@@ -4711,56 +4702,6 @@ extension DemoHouse {
   }
  },
  "roomDevices": {
-  "airPurifiers": [
-   {
-    "aqiEntityId": "sensor.demo_living_room_1_air_quality_index",
-    "autoModeEntityId": "select.demo_living_room_1_auto_mode",
-    "fanEntityId": "fan.demo_living_room_1_purifier",
-    "modeEntityId": "select.demo_living_room_1_fan_mode",
-    "pm25EntityId": "sensor.demo_living_room_1",
-    "roomTitle": "Living Room"
-   },
-   {
-    "aqiEntityId": "sensor.demo_guest_room_1_air_quality_index",
-    "autoModeEntityId": "select.demo_guest_room_1_auto_mode",
-    "fanEntityId": "fan.demo_guest_room_1_purifier",
-    "modeEntityId": "select.demo_guest_room_1_fan_mode",
-    "pm25EntityId": "sensor.demo_guest_room_1",
-    "roomTitle": "Guest Room"
-   },
-   {
-    "aqiEntityId": "sensor.demo_bedroom_1_2_air_quality_index",
-    "autoModeEntityId": "select.demo_bedroom_1_2_auto_mode",
-    "fanEntityId": "fan.demo_bedroom_1_2_purifier",
-    "modeEntityId": "select.demo_bedroom_1_2_fan_mode",
-    "pm25EntityId": "sensor.demo_bedroom_1_2",
-    "roomTitle": "Bedroom 1"
-   },
-   {
-    "aqiEntityId": "sensor.demo_office_1_air_quality_index",
-    "autoModeEntityId": "select.demo_office_1_auto_mode",
-    "fanEntityId": "fan.demo_office_1_purifier",
-    "modeEntityId": "select.demo_office_1_fan_mode",
-    "pm25EntityId": "sensor.demo_office_1",
-    "roomTitle": "Office"
-   },
-   {
-    "aqiEntityId": "sensor.demo_sensor_17_air_quality_index",
-    "autoModeEntityId": "select.demo_sensor_17_auto_mode",
-    "fanEntityId": "fan.demo_sensor_17_purifier",
-    "modeEntityId": "select.demo_sensor_17_fan_mode",
-    "pm25EntityId": "sensor.demo_sensor_17",
-    "roomTitle": "Studio"
-   },
-   {
-    "aqiEntityId": "sensor.demo_media_room_1_air_quality_index",
-    "autoModeEntityId": "select.demo_media_room_1_auto_mode",
-    "fanEntityId": "fan.demo_media_room_1_purifier",
-    "modeEntityId": "select.demo_media_room_1_fan_mode",
-    "pm25EntityId": "sensor.demo_media_room_1",
-    "roomTitle": "Media room"
-   }
-  ],
   "bathroomFans": [
    {
     "autoUnlockEntityId": "input_boolean.demo_fan_1",
@@ -4841,44 +4782,6 @@ extension DemoHouse {
   ]
  },
  "rooms": {
-  "airQualityRooms": [
-   {
-    "aqiEntityId": "sensor.demo_living_room_2",
-    "colorEntityId": "input_text.demo_living_room_color_1",
-    "pm25EntityId": "sensor.demo_living_room_1",
-    "title": "Living Room"
-   },
-   {
-    "aqiEntityId": "sensor.demo_guest_room_2",
-    "colorEntityId": "input_text.demo_guest_room_color_1",
-    "pm25EntityId": "sensor.demo_guest_room_1",
-    "title": "Guest Room"
-   },
-   {
-    "aqiEntityId": "sensor.demo_office_2",
-    "colorEntityId": "input_text.demo_office_color_1",
-    "pm25EntityId": "sensor.demo_office_1",
-    "title": "Office"
-   },
-   {
-    "aqiEntityId": "sensor.demo_bedroom_1_3",
-    "colorEntityId": "input_text.demo_bedroom_1_color_1",
-    "pm25EntityId": "sensor.demo_bedroom_1_2",
-    "title": "Bedroom 1"
-   },
-   {
-    "aqiEntityId": "sensor.demo_sensor_19",
-    "colorEntityId": "input_text.demo_studio_color_1",
-    "pm25EntityId": "sensor.demo_sensor_17",
-    "title": "Studio"
-   },
-   {
-    "aqiEntityId": "sensor.demo_media_room_2",
-    "colorEntityId": "input_text.demo_media_room_color_1",
-    "pm25EntityId": "sensor.demo_media_room_1",
-    "title": "Media room"
-   }
-  ],
   "climateGroups": [
    {
     "colorEntityId": "input_text.demo_living_room_color_2",
@@ -5930,22 +5833,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Window"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "sensor.demo_living_room_1",
-      "icon": "mdi:air-purifier",
-      "isFullWidth": false,
-      "kind": "air",
-      "modalItems": [],
-      "sheet": "air-purifier",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Air Quality"
      }
     ],
     "sections": [
@@ -6122,22 +6009,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Window"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "sensor.demo_guest_room_1",
-      "icon": "mdi:air-purifier",
-      "isFullWidth": false,
-      "kind": "air",
-      "modalItems": [],
-      "sheet": "air-purifier",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Air Quality"
      }
     ],
     "sections": [
@@ -6245,22 +6116,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Window"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "sensor.demo_bedroom_1_2",
-      "icon": "mdi:air-purifier",
-      "isFullWidth": false,
-      "kind": "air",
-      "modalItems": [],
-      "sheet": "air-purifier",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Air Quality"
      }
     ],
     "sections": [
@@ -6624,22 +6479,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Windows"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "sensor.demo_office_1",
-      "icon": "mdi:air-purifier",
-      "isFullWidth": false,
-      "kind": "air",
-      "modalItems": [],
-      "sheet": "air-purifier",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Air Quality"
      }
     ],
     "sections": [
@@ -7153,22 +6992,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Door"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "sensor.demo_sensor_17",
-      "icon": "mdi:air-purifier",
-      "isFullWidth": false,
-      "kind": "air",
-      "modalItems": [],
-      "sheet": "air-purifier",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Air Quality"
      }
     ],
     "sections": [
@@ -7730,22 +7553,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Door"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "sensor.demo_media_room_1",
-      "icon": "mdi:air-purifier",
-      "isFullWidth": false,
-      "kind": "air",
-      "modalItems": [],
-      "sheet": "air-purifier",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Air Quality"
      }
     ],
     "sections": [

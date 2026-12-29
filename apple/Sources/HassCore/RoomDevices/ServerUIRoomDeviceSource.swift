@@ -9,7 +9,7 @@ import Observation
 public final class ServerUIRoomDeviceSource {
     /// The authored controller choices.
     public enum Controller {
-        case purifier(AirPurifierController), fan(BathroomFanController), grill(GrillController), humidifier(HumidifierController)
+        case fan(BathroomFanController), grill(GrillController), humidifier(HumidifierController)
     }
     /// The authored intent choices.
     public enum Intent: Equatable, Sendable {
@@ -34,9 +34,6 @@ public final class ServerUIRoomDeviceSource {
         self.descriptor = descriptor
         self.store = store
         switch descriptor {
-        case .purifier(let config):
-            controller = .purifier(AirPurifierController(config: config, store: store, caller: caller, scheduler: scheduler))
-            schedules = nil
         case .fan(let config):
             controller = .fan(BathroomFanController(config: config, store: store, caller: caller, scheduler: scheduler))
             schedules = nil
@@ -51,7 +48,6 @@ public final class ServerUIRoomDeviceSource {
 
     public var commands: RoomDeviceCommands {
         switch controller {
-        case .purifier(let model): model.commands
         case .fan(let model): model.commands
         case .grill(let model): model.commands
         case .humidifier(let model): model.commands
@@ -63,7 +59,6 @@ public final class ServerUIRoomDeviceSource {
     /// Domain formatting only; the owning status atom supplies its authored appearance and unavailable copy.
     public var stateText: String {
         switch controller {
-        case .purifier(let model): model.summary
         case .fan(let model): model.tileStatusText(at: Date())
         case .grill(let model): model.stateText
         case .humidifier(let model): model.subtitle
@@ -71,7 +66,6 @@ public final class ServerUIRoomDeviceSource {
     }
     public var isUnavailable: Bool {
         switch controller {
-        case .purifier(let model): model.modeUnavailable && model.fanUnavailable && model.autoModeUnavailable
         case .fan(let model): !model.powerAvailable
         case .grill(let model): EntityState.isUnavailable(model.commands.entity(model.config.stateEntityId)?.state)
         case .humidifier(let model): model.isUnavailable
@@ -121,22 +115,6 @@ public final class ServerUIRoomDeviceSource {
             guard !EntityState.isUnavailable(store.entity(id).state?.state) else { throw Failure.unavailable }
         }
         switch (controller, kind, intent) {
-        case let (.purifier(model), .purifierMode, .choose(value)),
-             let (.purifier(model), .purifierAuto, .choose(value)):
-            let auto = kind == .purifierAuto
-            let target = auto ? model.config.autoModeEntityId : model.config.modeEntityId
-            try available(target)
-            guard !auto || model.showsAutoModes,
-                  let option = (auto ? AirPurifierController.autoModes : AirPurifierController.fanModes).first(where: { $0.value == value }) else {
-                throw Failure.invalidIntent
-            }
-            if let values = store.entity(target).state?.attributes["options"]?.array,
-               !values.contains(.string(value)) { throw Failure.unavailable }
-            if auto { model.selectAutoMode(option) } else { model.selectMode(option) }
-        case let (.purifier(model), .purifierSpeed, .choose(value)):
-            try available(model.config.fanEntityId)
-            guard model.showsSpeeds, let option = AirPurifierController.speeds.first(where: { $0.value == value }) else { throw Failure.invalidIntent }
-            model.selectSpeed(option)
         case let (.fan(model), .fanPower, .setOn(on)):
             try available(model.config.powerEntityId); model.setPower(on)
         case let (.fan(model), .fanLock, .setOn(on)):

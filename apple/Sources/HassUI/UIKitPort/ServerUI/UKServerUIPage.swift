@@ -676,29 +676,25 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         let (appearance, text) = UKServerUIHomeViews.appearance(tile.chip, value: value, in: renderer.reader(), keeping: shown)
                         shown = appearance
                         let suppressesContactSubtitle: Bool
-                        let usesAQIAccentOnly: Bool
                         let family: ColorFamily
                         if case .homeStatus(_, let config) = renderer.bindings.definitions[tile.chip.sourceId] {
                             suppressesContactSubtitle = tile.hidesContactSubtitle && config.projection == .contacts
-                            usesAQIAccentOnly = config.projection == .airQuality && config.format == .room && tile.chip.action == nil
                             family = switch config.projection {
                             case .lights: .lights
                             case .climate: config.format == .item && config.entityIds.first?.hasPrefix("cover.") == true ? .vents : .climate
                             case .contacts: .contact
-                            case .airQuality: .air
                             case .entity: .neutral
                             }
-                        } else { suppressesContactSubtitle = false; usesAQIAccentOnly = false; family = .neutral }
+                        } else { suppressesContactSubtitle = false; family = .neutral }
                         let hiddenSubtitle = suppressesContactSubtitle
                             && ["idle", "open-home", "open-away", "open-armed"].contains(value.state)
                         let fillPair = UKServerUIHomeViews.pair(appearance.fill)
                         let fill = fillPair?.light
-                        let tint = family == .air ? value.color.map { UIColor.ukRGB($0.rgb) } : nil
                         let previousLabel = view.accessibilityLabel
                         let previousValue = view.accessibilityValue
                         var model = UKGlassTileModel(title: tile.chip.node.title, subtitle: hiddenSubtitle ? nil : text,
-                                                     symbol: appearance.icon.drawn, tint: tint, family: usesAQIAccentOnly ? nil : family, fillRGB: fill,
-                                                     isActive: value.active || fill != nil || tint != nil,
+                                                     symbol: appearance.icon.drawn, family: family, fillRGB: fill,
+                                                     isActive: value.active || fill != nil,
                                                      isUnavailable: value.unavailable, kind: tile.chip.action == nil ? .state : .navigate,
                                                      identifier: tile.chip.node.id, spokenValue: value.spoken)
                         model.glyphTint = value.unavailable ? nil : appearance.glyph.flatMap { UKServerUIHomeViews.pair($0) }

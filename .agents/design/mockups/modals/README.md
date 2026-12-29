@@ -55,11 +55,10 @@
 | [Recipe detail (General, Ingredients, Instructions)](food/recipe-detail-sheet/recipe-detail-sheet.html) | `recipe-detail-sheet` | shipped | iphone, duo, ipad | from `food-hub`, `recipes` |
 | [Sort Recipes (filter sheet)](food/recipe-sort-sheet/recipe-sort-sheet.html) | `recipe-sort-sheet` | shipped | iphone, duo, ipad | from `recipes` |
 
-## home (7)
+## home (6)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Air Quality overview](home/room-overview-air-quality/room-overview-air-quality.html) | `room-overview-air-quality` | shipped | iphone, duo, ipad | from `home` |
 | [Climate overview](home/room-overview-climate/room-overview-climate.html) | `room-overview-climate` | shipped | iphone, duo, ipad | from `home`; opens `room-group-detail` |
 | [Contact Sensors overview](home/room-overview-contacts/room-overview-contacts.html) | `room-overview-contacts` | shipped | iphone, duo, ipad | from `home`, `security`; opens `room-group-detail` |
 | [Lights overview](home/room-overview-lights/room-overview-lights.html) | `room-overview-lights` | shipped | iphone, duo, ipad | from `home`; opens `room-group-detail` |
@@ -90,11 +89,10 @@
 |---|---|---|---|---|
 | [Media remote sheet (Controls, Apps, Devices, Hue Sync)](media/media-remote-sheet/media-remote-sheet.html) | `media-remote-sheet` | shipped | iphone, duo, ipad | from `media`, `room-page`, `room-master-bedroom` |
 
-## room-devices (5)
+## room-devices (4)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Air purifier sheet](room-devices/air-purifier-sheet/air-purifier-sheet.html) | `air-purifier-sheet` | shipped | iphone, duo, ipad | from `room-page`, `room-overview-air-quality` |
 | [Bathroom fan sheet](room-devices/bathroom-fan-sheet/bathroom-fan-sheet.html) | `bathroom-fan-sheet` | shipped | iphone, duo, ipad | from `room-page` |
 | [Grill (Grill Probe) sheet](room-devices/grill-sheet/grill-sheet.html) | `grill-sheet` | shipped | iphone, duo, ipad | from `room-page` |
 | [Humidifier activity editor (pushed)](room-devices/humidifier-activity-editor/humidifier-activity-editor.html) | `humidifier-activity-editor` | shipped | iphone, duo, ipad | from `humidifier-sheet` |

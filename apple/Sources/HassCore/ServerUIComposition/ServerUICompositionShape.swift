@@ -357,7 +357,6 @@ enum ServerUICompositionShape {
                 "climate@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("climate@1"), "inputs": climateInputs
                 ]),
-                "air-purifier@1": roomDeviceSource("air-purifier@1"),
                 "bathroom-fan@1": roomDeviceSource("bathroom-fan@1"),
                 "grill@1": roomDeviceSource("grill@1"),
                 "humidifier@1": roomDeviceSource("humidifier@1"),
@@ -493,8 +492,7 @@ enum ServerUICompositionShape {
             "visibility": .optional(roomVisibility),
             "alternate": .optional(object(["when": roomVisibility, "sourceId": id, "showState": .bool,
                                            "subtitleSourceIds": array(id, 16)])),
-            "chipSources": .optional(object(["aqiSourceId": .optional(id), "colorSourceId": .optional(id),
-                                             "alarmSourceId": .optional(id), "homeAwaySourceId": .optional(id),
+            "chipSources": .optional(object(["colorSourceId": .optional(id), "alarmSourceId": .optional(id), "homeAwaySourceId": .optional(id),
                                              "awaySourceIds": array(id, 16), "pluralContacts": .bool])),
             "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),
             "stateColors": .optional(array(object(["state": .text(160, blank: false), "fill": solidSlot]), 32)),

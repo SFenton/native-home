@@ -873,10 +873,6 @@ enum DeviceLaneFixture {
     func everyOwnedAtomHasAClosedModelAndCapabilityContract(_ kind: ServerUIRoomDeviceControl.Kind) throws {
         let inputs: JSONValue
         switch kind.model {
-        case "air-purifier@1":
-            inputs = .object(["roomTitle": "Synthetic Room", "pm25EntityId": "sensor.demo_pm25", "aqiEntityId": "sensor.demo_aqi",
-                              "autoModeEntityId": "select.demo_auto", "fanEntityId": "fan.demo_purifier",
-                              "modeEntityId": "select.demo_mode"].mapValues(JSONValue.string))
         case "bathroom-fan@1": inputs = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(DeviceLaneFixture.fan))
         case "grill@1":
             inputs = .object(["title": .string("Synthetic Grill"), "roomTitle": .string("Synthetic Room"),
@@ -887,9 +883,6 @@ enum DeviceLaneFixture {
         }
         let values: [String]
         switch kind {
-        case .purifierMode: values = ["Auto", "Manual"]
-        case .purifierAuto: values = ["Quiet"]
-        case .purifierSpeed: values = ["66"]
         case .fanTimer: values = ["10"]
         case .humidifierMode: values = ["Sleep", "Manual"]
         case .humidifierPresets: values = ["8"]
@@ -1401,20 +1394,8 @@ struct ServerUIRoomDeviceSourceTests {
         #expect(storage.updates.count == 1)
     }
 
-    @Test func purifierAndGrillKeepTheirDistinctNativeCommandsAndReadOnlySensors() async throws {
+    @Test func theGrillKeepsItsNativeCommandsAndReadOnlySensors() async throws {
         let caller = RecordingCaller(), scheduler = ManualScheduler()
-        let config = AirPurifierConfig(roomTitle: "Synthetic Room", pm25EntityId: "sensor.demo_pm25",
-            aqiEntityId: "sensor.demo_aqi", autoModeEntityId: "select.demo_auto",
-            fanEntityId: "fan.demo_purifier", modeEntityId: "select.demo_mode")
-        let purifier = ServerUIRoomDeviceSource(descriptor: .purifier(config), store: makeStore([
-            config.modeEntityId: "Manual", config.autoModeEntityId: "Default", config.fanEntityId: "on"
-        ]), caller: caller, scheduler: scheduler)
-        try purifier.perform(.purifierSpeed, intent: .choose("66"))
-        await purifier.commands.waitForCalls()
-        #expect(caller.calls.last == .init(domain: "fan", service: "set_percentage",
-                                           data: ["entity_id": config.fanEntityId, "percentage": "66"]))
-        scheduler.fireAll()
-        #expect(throws: ServerUIRoomDeviceSource.Failure.invalidIntent) { try purifier.perform(.purifierAuto, intent: .choose("Quiet")) }
         let grill = try JSONDecoder().decode(GrillConfig.self, from: Data("""
             {"title":"Synthetic Grill","roomTitle":"Synthetic Room","stateEntityId":"sensor.demo_grill",
              "details":[{"title":"Probe","entityId":"sensor.demo_probe","icon":"thermometer"},
