@@ -4,10 +4,10 @@
  *
  *   SB.screen(ctx, key, { copy?: 'built' | 'proposed', alert?: 'clear' | 'signOut' | 'signOutFailed', leadingOnHinge?: boolean })
  *
- * key: waiting | unpublished | update | unavailable | unavailableBare. Mirrors UKServerUIProductionHost.showStatus and
- * UKServerUIProductionHost.Boundary (UKServerUIRecoveryBoundary.swift): UKStateMessageView centred in the space above two plain
- * 44 pt text buttons, Clear (the failed state only) and Sign Out (every state), in a scroll view pinned to the safe area, on the
- * backdrop's base colour. The DEBUG diagnostic line is not drawn. Sizes use the kit's Dynamic Type variables.
+ * key: waiting | unpublished | update | noAnswer | refused | unavailable | storage. Mirrors UKServerUIProductionHost.showStatus and
+ * UKServerUIProductionHost.Boundary (UKServerUIRecoveryBoundary.swift): UKStateMessageView centred in the space above a plain
+ * 44 pt Sign Out text button, in a scroll view pinned to the safe area, on the
+ * backdrop's base colour. The DEBUG diagnostic line is not drawn. Clear is drawn only by the decided proposal. Sizes use the kit's Dynamic Type variables.
  */
 (function () {
   if (window.Mock && Mock.SB) return;
@@ -28,14 +28,15 @@
 
   /* The strings of UKServerUIRecoveryBoundary.swift and UKServerUIProductionHost.swift, byte for byte. */
   SB.BUILT = {
-    waiting: { symbol: 'arrow.down.circle', title: 'Getting Your Layout…', message: 'Waiting for your Home Assistant to send the layout.' },
-    unpublished: { symbol: 'exclamationmark.triangle', title: 'No Layout Published', message: 'Your Home Assistant has no layout yet. Publish one from the Configurator, then try again.', retry: true },
-    update: { symbol: 'arrow.down.app', title: 'Update Required', message: 'The layout published for your home needs a newer version of S+H. Update the app to see it.' },
-    unavailable: { symbol: 'exclamationmark.triangle', title: 'Layout Unavailable', message: 'No usable layout is available. Try again, or clear a rejected saved layout and download it again.', retry: true, clear: true },
-    unavailableBare: { symbol: 'exclamationmark.triangle', title: 'Layout Unavailable', message: 'No usable layout is available. Try again, or clear a rejected saved layout and download it again.' },
-    retryTitle: 'Try Again', clearTitle: 'Clear Rejected Layout', signOutTitle: 'Sign Out',
+    waiting: { symbol: 'arrow.down.circle', title: 'Getting Your Layout…', message: 'Downloading your layout.' },
+    unpublished: { symbol: 'exclamationmark.triangle', title: 'No Layout Published', message: 'Your home doesn\'t have a layout yet. Publish one from Studio, then try again.', retry: true },
+    update: { symbol: 'arrow.down.app', title: 'Update Required', message: 'Your downloaded layout requires an app update. Install the latest version of the app to continue.' },
+    noAnswer: { symbol: 'exclamationmark.triangle', title: 'Couldn\'t Get Layout', message: 'Home Assistant didn\'t respond. Check that it\'s running and that you\'re connected, then try again.', retry: true },
+    refused: { symbol: 'exclamationmark.triangle', title: 'Couldn\'t Get Layout', message: 'Home Assistant may still be starting up. Wait a minute, then try again.', retry: true },
+    unavailable: { symbol: 'exclamationmark.triangle', title: 'Couldn\'t Open Layout', message: 'The layout has an error or didn\'t download correctly. Wait a minute, then try again. If it still doesn\'t open, contact your Home Assistant administrator.', retry: true },
+    storage: { symbol: 'exclamationmark.triangle', title: 'Couldn\'t Open Layout', message: 'The layout couldn\'t be saved. Check that your device has free storage, then try again.', retry: true },
+    retryTitle: 'Try Again', signOutTitle: 'Sign Out',
     alerts: {
-      clear: { title: 'Clear Rejected Layout?', message: 'Only this account’s downloaded layout will be cleared. Your Home Assistant sign-in is kept.', buttons: [{ title: 'Cancel', role: 'cancel' }, { title: 'Clear Layout', role: 'destructive' }] },
       signOut: { title: 'Sign Out?', message: 'Sign out of Home Assistant on this device?', buttons: [{ title: 'Cancel', role: 'cancel' }, { title: 'Sign Out', role: 'destructive' }] },
       signOutFailed: { title: 'Couldn’t Sign Out', message: 'Your session is still signed in. Try again.', buttons: [{ title: 'OK', role: 'cancel' }] },
     },
@@ -59,9 +60,24 @@
     };
   };
 
-  /* The two rewordings the owner approved on 2026-11-14 (groups 7 and 9), laid over the built strings: Option A of the proposal. */
+  /* The strings built until the owner reworded them on 2026-12-29; only the decided proposal's Option A draws them. */
+  var BEFORE = {
+    waiting: { symbol: 'arrow.down.circle', title: 'Getting Your Layout…', message: 'Waiting for your Home Assistant to send the layout.' },
+    unpublished: { symbol: 'exclamationmark.triangle', title: 'No Layout Published', message: 'Your Home Assistant has no layout yet. Publish one from the Configurator, then try again.', retry: true },
+    update: { symbol: 'arrow.down.app', title: 'Update Required', message: 'The layout published for your home needs a newer version of S+H. Update the app to see it.' },
+    unavailable: { symbol: 'exclamationmark.triangle', title: 'Layout Unavailable', message: 'No usable layout is available. Try again, or clear a rejected saved layout and download it again.', retry: true, clear: true },
+    unavailableBare: { symbol: 'exclamationmark.triangle', title: 'Layout Unavailable', message: 'No usable layout is available. Try again, or clear a rejected saved layout and download it again.' },
+    retryTitle: 'Try Again', clearTitle: 'Clear Rejected Layout', signOutTitle: 'Sign Out',
+    alerts: {
+      clear: { title: 'Clear Rejected Layout?', message: 'Only this account’s downloaded layout will be cleared. Your Home Assistant sign-in is kept.', buttons: [{ title: 'Cancel', role: 'cancel' }, { title: 'Clear Layout', role: 'destructive' }] },
+      signOut: { title: 'Sign Out?', message: 'Sign out of Home Assistant on this device?', buttons: [{ title: 'Cancel', role: 'cancel' }, { title: 'Sign Out', role: 'destructive' }] },
+      signOutFailed: { title: 'Couldn’t Sign Out', message: 'Your session is still signed in. Try again.', buttons: [{ title: 'OK', role: 'cancel' }] },
+    },
+  };
+
+  /* The two rewordings the owner approved on 2026-11-14 (groups 7 and 9), laid over those strings: Option A of the proposal. */
   SB.approved = function (device) {
-    var c = JSON.parse(JSON.stringify(SB.BUILT)), p = SB.proposed(device);
+    var c = JSON.parse(JSON.stringify(BEFORE)), p = SB.proposed(device);
     c.waiting.title = p.waiting.title;
     c.alerts.signOut = p.alerts.signOut;
     c.alerts.signOutFailed = p.alerts.signOutFailed;

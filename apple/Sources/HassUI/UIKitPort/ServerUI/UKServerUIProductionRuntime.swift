@@ -117,12 +117,19 @@ final class UKServerUIProductionRuntime {
     }
     private enum Failure: Error, ServerUIDeferrableFailure {
         case image, backdrop, sessionEnded, preparationChanged
+        /// A blur still rendering: nothing is wrong with the layout.
+        var isRendering: Bool { self == .backdrop }
         /// A scene or geometry change while preparing is a matter of timing; the candidate is kept and committed later.
         var isDeferred: Bool { self == .preparationChanged }
     }
     private(set) var store: ServerUIPublicationStore<Prepared>?
     private(set) var providerFailure = false
     @ObservationIgnored private var appliedProviderGeneration = 0
+    /// Waits to apply a house configuration that arrived while the person was in the middle of something.
+    @ObservationIgnored private var providerWait: Task<Void, Never>?
+    @ObservationIgnored private var providerDelay = Duration.seconds(1)
+    /// The window a link from outside is opening in, so a second window does not open it too.
+    @ObservationIgnored var routingScene: UUID?
     @ObservationIgnored private weak var session: AppSession?
     @ObservationIgnored private let connection: HassConnection
     @ObservationIgnored private let privateRoot: URL
@@ -131,6 +138,8 @@ final class UKServerUIProductionRuntime {
     @ObservationIgnored private var identityTask: Task<Void, Never>?
     @ObservationIgnored private var identityVerified = false
     @ObservationIgnored private var ended = false
+    /// Each Try Again still waiting for the server's next judged answer.
+    @ObservationIgnored private var answerWaiters: [UUID: CheckedContinuation<RetryOutcome, Never>] = [:]
     @ObservationIgnored private var stager: ServerUIAssetStager?
     @ObservationIgnored private var root: URL?
     #if DEBUG
@@ -170,6 +179,7 @@ final class UKServerUIProductionRuntime {
 
     func detach(id: UUID) {
         consumers[id] = nil
+        if routingScene == id { routingScene = nil }
         providers.detachRecordWindow(id)
     }
 
@@ -192,12 +202,46 @@ final class UKServerUIProductionRuntime {
         await store?.retryDeferred()
     }
 
-    /// The publication is pushed, so there is nothing to poll: this asks the server for its current state again.
-    func retry() async {
-        guard !ended else { return }
+    /// How a retry ended, for the control that asked.
+    enum RetryOutcome: Equatable {
+        /// Home Assistant answered and the store judged the answer; ``ServerUIPublicationStore/status`` says how it went.
+        case answered
+        /// Nothing came back in time.
+        case noAnswer
+    }
+
+    /// The person's Try Again. The publication is pushed, so there is nothing to poll: this asks the server for its current state
+    /// again and returns once that answer has been accepted or refused, so the caller can show progress for as long as it lasts.
+    ///
+    /// It starts over the way a new sign-in does, without dropping the layout on screen: the signed-in user is verified if that had
+    /// failed (the cache record needs it), and content refused earlier is prepared afresh.
+    @discardableResult
+    func retry(timeout: Duration = .seconds(15)) async -> RetryOutcome {
+        guard !ended, let store else { return .noAnswer }
+        // With nothing on screen a saved copy that was refused is dropped first: the person is never asked to clear it.
+        if savedLayoutIsUnusable(undrawable: false) { await store.reset() }
+        guard !ended else { return .noAnswer }
         refreshProviders()
-        subscription?.restart()
-        await store?.retryDeferred()
+        let id = UUID()
+        return await withCheckedContinuation { continuation in
+            answerWaiters[id] = continuation
+            store.forgetRejection()
+            subscription?.restart()
+            Task { [weak self] in
+                await self?.verifyIdentity()
+                await self?.store?.retryDeferred()
+            }
+            Task { [weak self] in
+                try? await Task.sleep(for: timeout)
+                self?.answerWaiters.removeValue(forKey: id)?.resume(returning: .noAnswer)
+            }
+        }
+    }
+
+    private func resumeAnswerWaiters(_ outcome: RetryOutcome) {
+        let waiting = answerWaiters
+        answerWaiters = [:]
+        waiting.values.forEach { $0.resume(returning: outcome) }
     }
 
     /// Commits a candidate an open interaction deferred, now that one may have ended. Cheap when nothing is deferred.
@@ -206,6 +250,9 @@ final class UKServerUIProductionRuntime {
         Task { await store.retryDeferred() }
     }
 
+    /// Whether the pages on screen already use the house configuration the app holds.
+    var appliesLatestProviders: Bool { !providers.hasPendingConfiguration && appliedProviderGeneration == providers.generation }
+
     /// A house-config update can rebind idle controllers without requiring a new Studio revision.
     func refreshProviders() {
         // A layout held back for house configuration or the signed-in user commits as soon as either arrives.
@@ -213,7 +260,7 @@ final class UKServerUIProductionRuntime {
         guard !ended, let current = store?.current, let prepared = store?.prepared else { return }
         // Nothing to do unless the house configuration moved or a provider generation is not applied yet: the preflight is
         // main-thread work and does not run on a schedule.
-        guard providers.hasPendingConfiguration || appliedProviderGeneration != providers.generation else { return }
+        guard !appliesLatestProviders else { return }
         do {
             try providers.prepare(current)
             guard appliedProviderGeneration != providers.generation else { return }
@@ -223,26 +270,63 @@ final class UKServerUIProductionRuntime {
             for plan in applies { try plan.apply() }
             appliedProviderGeneration = providers.generation
             providerFailure = false
+            providerDelay = .seconds(1)
         } catch {
-            providerFailure = true
+            // Someone is editing, or a command or blur is still running: it applies by itself when that ends, and nobody is told,
+            // because nobody asked. Anything else means the configuration and the layout no longer fit each other.
+            if (error as? any ServerUIDeferrableFailure)?.isDeferred == true || (error as? Failure)?.isRendering == true {
+                applyProvidersWhenIdle()
+            } else if !(error is CancellationError) { providerFailure = true }
             NSLog("ServerUI retained the previous house provider bindings.")
         }
     }
 
-    /// Explicit recovery for a corrupt/rejected disk cache. Never used while a last-good page exists.
-    func resetRejectedCache() async {
-        guard !ended, store?.current == nil else { return }
+    /// Looks again once no window is mid-interaction. The look is cheap; the attempt is not, so attempts that are still refused
+    /// (a command waiting for its echo) back off to 10 s.
+    private func applyProvidersWhenIdle() {
+        guard providerWait == nil else { return }
+        providerWait = Task { [weak self] in
+            while let delay = self?.providerDelay {
+                do { try await Task.sleep(for: delay) } catch { return }
+                guard let self, !self.ended else { return }
+                if !self.hosts.contains(where: \.isInteracting) { break }
+            }
+            guard let self else { return }
+            providerWait = nil
+            providerDelay = min(providerDelay * 2, .seconds(10))
+            refreshProviders()
+        }
+    }
+
+    /// Whether the copy on this device is what stands in the way: it was refused, or it could not be drawn. A refusal by Home Assistant
+    /// or an unreadable answer says nothing about it, and with a page on screen it is the last good layout.
+    private func savedLayoutIsUnusable(undrawable: Bool) -> Bool {
+        guard let store, !hosts.contains(where: { $0.renderer != nil }) else { return false }
+        if undrawable { return true }
+        switch store.status {
+        case .failure(.subscription), .failure(.malformedEvent): return false
+        case .failure: return true
+        case .idle, .loading, .ready: return false
+        }
+    }
+
+    /// The saved layout passed its checks and could not be put on screen: it is dropped and downloaded afresh, without being asked for.
+    /// - Returns: `false` when another window is using that copy, so it stays.
+    func replaceUndrawableLayout() async -> Bool {
+        guard !ended, savedLayoutIsUnusable(undrawable: true) else { return ended }
         await store?.reset()
-        guard !ended else { return }
-        subscription?.restart()
+        if !ended { subscription?.restart() }
+        return true
     }
 
     func endSession() {
         guard !ended else { return }
         ended = true
         identityTask?.cancel()
+        providerWait?.cancel()
         providers.endSession()
         subscription?.stop()
+        resumeAnswerWaiters(.noAnswer)
         store?.endSession()
         let store = store, stager = stager
         Task { await store?.reset(purge: { try await stager?.purgePartition() }) }
@@ -294,7 +378,12 @@ final class UKServerUIProductionRuntime {
             })
         self.store = store
         subscription = ServerUIPublicationSubscription(transport: transport) { [weak self] event in
-            await self?.store?.apply(event)
+            guard let self, let store = self.store else { return }
+            // A layout is saved under the signed-in user. Until that user is known there is nowhere to keep it, so it waits for
+            // `verifyIdentity`, which asks the server again, instead of being refused.
+            if store.userID == nil, case .published = event { return }
+            await store.apply(event)
+            self.resumeAnswerWaiters(.answered)
         }
     }
 
@@ -343,12 +432,13 @@ final class UKServerUIProductionRuntime {
             let user = try await connection.currentUser()
             guard !ended, !identityVerified, session?.isCurrentConnection(connection) == true else { return }
             identityVerified = true
+            let wasBound = store.userID != nil
             let matched = await store.bind(userID: user.id)
             guard !ended else { return }
             session?.setPublicationUser(user.id, connection: connection)
             session?.setRouteViewer(userID: user.id, isAdmin: user.isAdmin)
             await store.retryDeferred()
-            if matched, subscription?.isStarted == true { return }
+            if matched, wasBound, subscription?.isStarted == true { return }
             subscription?.restart()
         } catch {
             // Offline or not yet authenticated: the next reconnect asks again.

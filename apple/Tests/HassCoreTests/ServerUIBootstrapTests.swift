@@ -32,8 +32,16 @@ import Testing
         let policy = try #require(publication.document.bootstrap)
         #expect(policy.setup.map(\.permission) == [.notifications, .timeSensitive, .location])
         #expect(policy.arrivalAnnouncement == "Your sample home is ready.")
-        #expect(policy.recovery.retryLabel == "Retry Layout")
         #expect(publication.document.navigation.initialPageId == "page-orbit")
+    }
+
+    /// The app words its own recovery; a layout published while the Studio still wrote the field loads either way.
+    @Test func theRetiredRecoveryWordsAreOptional() throws {
+        var policy = try #require(JSONSerialization.jsonObject(with: Data(Self.policy.utf8)) as? [String: Any])
+        policy["recovery"] = nil
+        let without = String(decoding: try JSONSerialization.data(withJSONObject: policy), as: UTF8.self)
+        #expect(try ServerUICompositionPublication.decode(bytes(policy: without)).document.bootstrap
+            == ServerUICompositionPublication.decode(bytes()).document.bootstrap)
     }
 
     @Test func omittedSupplementKeepsEveryNativePermissionStateAndItsCanonicalCopy() throws {

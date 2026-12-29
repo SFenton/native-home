@@ -483,6 +483,7 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
     fileprivate final class BusyForm: ServerUIFormSession {
         let draft: ServerUIValueForm
         var isBusy = true
+        var confirmsDiscard = true
         var identity: ServerUIDraft.Identity { draft.identity }
         var groups: [ServerUIFormGroup] { draft.groups }
         var hasChanges: Bool { draft.hasChanges }
@@ -608,6 +609,115 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
         XCTAssertTrue(again, "The same link asks again")
         try discardAndExpect(host, alert: try XCTUnwrap(sheet.presentedViewController as? UIAlertController), from: sheet, link: link, "The link lands on the page") {
             self.settledOnPage(host, Self.echo)
+        }
+    }
+
+    // MARK: Links from outside the app
+
+    private static let link = RouteRequest(path: "echo")
+
+    /// A dirty form in the sheet, with the link's home tab elsewhere.
+    private func dirtySheet(asks: Bool = true, save: @escaping @MainActor ([String: ServerUIValueForm.Value]) async throws -> Void = { _ in })
+        throws -> (UKServerUIRenderer, UKServerUIPage, ServerUIValueForm) {
+        let (host, draft) = try formHost(homed: true, open: { draft in
+            let form = BusyForm(draft)
+            form.isBusy = false
+            form.confirmsDiscard = asks
+            return form
+        }, save: save)
+        let sheet = try openSheet(host, from: ServerUIRendererFixture.root(host))
+        XCTAssertTrue(spin({ sheet.formView?.session != nil && !HostedPage.isTransitioning(sheet) }))
+        try draft.set(.string("Edited"), group: "item", field: "name")
+        return (host, sheet, draft)
+    }
+
+    /// Asks as the window does: again until nothing is in the way.
+    private func follow(_ host: UKServerUIRenderer, _ finished: @escaping (UKServerUIRenderer.SystemRouteOutcome) -> Void,
+                        file: StaticString = #filePath, line: UInt = #line) {
+        var taken = false
+        XCTAssertTrue(spin({
+            if !taken { taken = (try? host.openSystemRoute(Self.link, finished: finished)) == true }
+            return taken
+        }), "The link was never taken", file: file, line: line)
+    }
+
+    private func assertLanded(_ host: UKServerUIRenderer, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertNil(host.modal, file: file, line: line)
+        XCTAssertTrue(host.navigation.snapshot.presentations.isEmpty, file: file, line: line)
+        XCTAssertEqual(host.navigation.snapshot.selection, Self.beta, file: file, line: line)
+        XCTAssertEqual(host.navigation.snapshot.stacks[Self.beta], ["page-lattice", Self.echo], file: file, line: line)
+    }
+
+    func testALinkClosesASheetWithoutChangesAndOpensItsPage() throws {
+        let (host, _) = try formHost(homed: true)
+        let sheet = try openSheet(host, from: ServerUIRendererFixture.root(host))
+        XCTAssertTrue(spin({ sheet.formView?.session != nil && !HostedPage.isTransitioning(sheet) }))
+        var outcomes: [UKServerUIRenderer.SystemRouteOutcome] = []
+        follow(host) { outcomes.append($0) }
+        XCTAssertTrue(spin({ !outcomes.isEmpty }))
+        XCTAssertEqual(outcomes, [.opened])
+        assertLanded(host)
+        XCTAssertTrue(reported.isEmpty)
+    }
+
+    func testALinkAsksAboutUnsavedChangesAndKeepEditingDropsIt() throws {
+        let (host, sheet, draft) = try dirtySheet()
+        var outcomes: [UKServerUIRenderer.SystemRouteOutcome] = []
+        for keep in [true, false] {
+            follow(host) { outcomes.append($0) }
+            XCTAssertTrue(spin({ sheet.presentedViewController is UIAlertController && !HostedPage.isTransitioning(sheet) }))
+            let alert = try XCTUnwrap(sheet.presentedViewController as? UIAlertController)
+            XCTAssertEqual(alert.title, DiscardChangesCopy.title)
+            XCTAssertThrowsError(try host.openSystemRoute(Self.link), "Another link waits for the answer")
+            FeatureHost.answer(alert, try XCTUnwrap(alert.actions.first { ($0.style == .cancel) == keep }?.title))
+            XCTAssertTrue(spin({ outcomes.count == (keep ? 1 : 2) }))
+            if keep {
+                XCTAssertNotNil(host.modal)
+                XCTAssertTrue(draft.hasChanges)
+                XCTAssertTrue(spin({ sheet.presentedViewController == nil && !HostedPage.isTransitioning(sheet) }))
+            }
+        }
+        XCTAssertEqual(outcomes, [.stayed, .opened])
+        XCTAssertFalse(draft.hasChanges)
+        assertLanded(host)
+    }
+
+    /// The form's own exit setting decides; nothing about links is authored.
+    func testALinkDoesNotAskWhenTheFormIsSetToDiscard() throws {
+        let (host, _, _) = try dirtySheet(asks: false)
+        var outcomes: [UKServerUIRenderer.SystemRouteOutcome] = []
+        follow(host) { outcomes.append($0) }
+        XCTAssertNil(host.activeAlert)
+        XCTAssertTrue(spin({ !outcomes.isEmpty }))
+        XCTAssertEqual(outcomes, [.opened])
+        assertLanded(host)
+    }
+
+    func testALinkWaitsForASaveThenOpensOrStaysWithTheError() throws {
+        for fails in [false, true] {
+            var finish: CheckedContinuation<Void, any Error>?
+            let (host, sheet, _) = try dirtySheet(save: { _ in try await withCheckedThrowingContinuation { finish = $0 } })
+            let form = try XCTUnwrap(sheet.formView)
+            form.save()
+            XCTAssertTrue(spin({ finish != nil }))
+            XCTAssertTrue(form.isSaving)
+            var outcomes: [UKServerUIRenderer.SystemRouteOutcome] = []
+            XCTAssertTrue(spin({
+                do { try host.openSystemRoute(Self.link) { outcomes.append($0) } }
+                catch { return (error as? UKServerUIRendererError)?.pointer == "/document/form" }
+                return false
+            }), "The link waits for the save")
+            XCTAssertTrue(outcomes.isEmpty)
+            XCTAssertNotNil(host.modal)
+            if fails { finish?.resume(throwing: ServerUIRecordFailure.invalidValue) } else { finish?.resume() }
+            XCTAssertTrue(spin({ !form.isSaving }))
+            follow(host) { outcomes.append($0) }
+            XCTAssertTrue(spin({ !outcomes.isEmpty }))
+            XCTAssertEqual(outcomes, [fails ? .stayed : .opened])
+            if fails {
+                XCTAssertNotNil(host.modal, "The form stays to show why the save failed")
+                XCTAssertNil(host.activeAlert)
+            } else { assertLanded(host) }
         }
     }
 

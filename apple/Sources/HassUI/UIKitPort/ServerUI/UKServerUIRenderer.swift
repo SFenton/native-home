@@ -1634,32 +1634,159 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     // MARK: - Tabs and flyout
 
-    /// System entry points use the same validated page graph and native interaction guards.
+    /// How a link from outside the app ended.
+    enum SystemRouteOutcome: Equatable {
+        case opened
+        /// No route carries the path: the app is open and nothing moved.
+        case unknown
+        /// The person kept what they were editing, or a save they were waiting on failed and its form says why. The link is spent:
+        /// opening it later would pull them off the page they chose to stay on.
+        case stayed
+        /// Something came up while leaving; ask again.
+        case waiting
+    }
+
+    /// A save the last ``openSystemRoute(_:finished:)`` waited for, so a failure keeps its form on screen.
+    private struct SystemRouteSave {
+        let request: RouteRequest
+        let forms: [ObjectIdentifier]
+    }
+    private var systemRouteSave: SystemRouteSave?
+
+    /// Opens a push link, Live Activity tap, Spotlight result or shortcut, leaving what is on screen the way a link inside the app does.
     ///
-    /// A path no route carries opens the app and navigates nowhere; an anchor the route does not author opens the page
-    /// without it; no path opens the publication's initial page.
-    /// - Parameter request: The route a push link, Live Activity tap, Spotlight result or shortcut asked for.
-    /// - Returns: Whether the request reached a page. False for a path no route carries: nothing is shown or blocked.
-    /// - Throws: When the shell cannot move now (a modal, a busy command or an exit guard); the request then stays pending.
+    /// Nothing is authored for this: a sheet without changes closes, and a form with changes follows its own exit setting (ask, or
+    /// discard), through the same guards as Back, Close and a tab switch. A path no route carries navigates nowhere; an anchor the route
+    /// does not author opens the page without it; no path opens the publication's initial page.
+    /// - Parameters:
+    ///   - request: The route asked for.
+    ///   - finished: How it ended, once: at once when nothing had to close or be asked.
+    /// - Returns: Whether a route carries the request.
+    /// - Throws: When it cannot be asked now (a save, a transition, an alert awaiting its answer): the caller keeps the link and tries again.
     @discardableResult
-    func openSystemRoute(_ request: RouteRequest) throws -> Bool {
-        guard let target = publication.document.target(for: request) else { return false }
-        let id = target.pageId
-        let modalID = target.modalId
-        try validateUpdate(publication)
-        guard navigation.snapshot.presentations.isEmpty,
-              let page = stacks[navigation.snapshot.selection]?.topViewController as? UKServerUIPage else { throw blocked() }
-        guard nativeExitGate?.blocksExit(page) != true else { throw blocked("/document/dataSources") }
-        if let tab = publication.document.navigation.tabs.first(where: { $0.pageId == id }) {
-            try navigation.selectTab(tab.id)
-            try navigation.trimVisiblePath(toDepth: 0)
-        } else {
-            if let tab = target.tabId { try navigation.selectTab(tab) }
-            try navigation.push(pageID: id, fromDepth: target.tabId == nil ? page.depth : 0)
+    func openSystemRoute(_ request: RouteRequest, finished: @escaping (SystemRouteOutcome) -> Void = { _ in }) throws -> Bool {
+        guard let target = publication.document.target(for: request) else {
+            finished(.unknown)
+            return false
         }
-        if let modalID { try navigation.present(modalID: modalID) }
-        reconcile(animated: false, updateBodies: false)
+        guard !isBusy, let page = stacks[navigation.snapshot.selection]?.topViewController as? UKServerUIPage else { throw blocked() }
+        if let over = activeAlert {
+            // A viewer the shell does not own (a camera) closes like any sheet; a question or a system picker is answered first.
+            guard let viewer = over as? UKHassModalController, !viewer.isModalInPresentation else { throw blocked() }
+            let dismissed = viewer.options.onDismissed
+            viewer.dismiss(animated: viewer.view.window != nil) { [weak self] in
+                dismissed?()
+                self?.continueSystemRoute(request, finished: finished)
+            }
+            return true
+        }
+        let destinationTab = publication.document.navigation.tabs.first { $0.pageId == target.pageId }?.id ?? target.tabId
+        let sender = modal == nil ? adaptive?.pages.last ?? page : topAuthoredModalPage ?? page
+        let leaving = systemRouteExit(toTab: destinationTab)
+        var seen = Set<ObjectIdentifier>()
+        let forms = leaving.compactMap(\.formView).filter { seen.insert(ObjectIdentifier($0)).inserted }
+        let gated = nativeExitGate?.blocksExit(sender) == true
+        guard !leaving.contains(where: \.blocksRecordExit), !forms.contains(where: \.blocksExit),
+              !gated || nativeExitGate?.canDiscard(sender) == true else {
+            let saving = forms.filter(\.isSaving).map(ObjectIdentifier.init)
+            if !saving.isEmpty { systemRouteSave = .init(request: request, forms: saving) }
+            throw blocked("/document/form")
+        }
+        let waited = systemRouteSave
+        systemRouteSave = nil
+        if let waited, waited.request == request,
+           forms.contains(where: { waited.forms.contains(ObjectIdentifier($0)) && $0.showsFailure }) {
+            finished(.stayed)
+            return true
+        }
+        closeMenu()
+        let stay = { finished(.stayed) }
+        let leave = { [weak self, weak sender] in
+            guard let self else { return }
+            self.afterAlert {
+                guard let sender, !self.isBusy, self.activeAlert == nil else { finished(.waiting); return }
+                let close = { self.leaveForSystemRoute(forms, request: request, target: (target.pageId, destinationTab, target.modalId), finished: finished) }
+                if self.nativeExitGate?.blocksExit(sender) == true {
+                    self.requestSettingsExit(from: sender, onKeep: stay, onRefused: { finished(.waiting) }, completion: close)
+                } else { close() }
+            }
+        }
+        if let question = forms.compactMap(\.busyExitConfirmation).first {
+            UKAlerts.alert(.init(title: question.title, message: question.message,
+                                 confirm: .init(title: question.confirmLabel, role: .destructive)),
+                           from: exitPresenter(for: sender), onCancel: stay, onConfirm: leave)
+        } else if forms.contains(where: \.needsDiscard) {
+            UKDiscardGuard.confirm(from: exitPresenter(for: sender), source: .none, onKeep: stay, onDiscard: leave)
+        } else { leave() }
         return true
+    }
+
+    /// The pages a link to `tab` leaves: the open sheet first (what is under it is asked about once it has closed), else the adaptive
+    /// column, the tab being left and whatever the destination tab drops to reach its root, as a tab switch does.
+    private func systemRouteExit(toTab tab: String?) -> [UKServerUIPage] {
+        if let modal { return modal.viewControllers.compactMap { $0 as? UKServerUIPage } }
+        let columns = adaptive?.pages ?? []
+        guard let tab else { return columns }
+        let root = ServerUINavigationState.Root.tab(tab), selection = navigation.snapshot.selection
+        return (root == selection ? [] : logicalStacks[selection] ?? []) + (logicalStacks[root] ?? []).dropFirst() + columns
+    }
+
+    private func leaveForSystemRoute(_ forms: [UKServerUIFormView], request: RouteRequest,
+                                     target: (page: String, tab: String?, modal: String?), finished: @escaping (SystemRouteOutcome) -> Void) {
+        do { for form in forms { try form.discard() } }
+        catch { finished(.waiting); return }
+        guard modal == nil else {
+            handoff = true
+            dismissModal { [weak self] in
+                self?.handoff = false
+                self?.releaseTouchesWhenSettled()
+                self?.continueSystemRoute(request, finished: finished)
+            }
+            return
+        }
+        do {
+            removeAdaptive()
+            if let tab = publication.document.navigation.tabs.first(where: { $0.pageId == target.page }) {
+                try navigation.selectTab(tab.id)
+                try navigation.trimVisiblePath(toDepth: 0)
+            } else {
+                if let tab = target.tab { try navigation.selectTab(tab) }
+                let depth = max((logicalStacks[navigation.snapshot.selection]?.count ?? 1) - 1, 0)
+                try navigation.push(pageID: target.page, fromDepth: target.tab == nil ? depth : 0)
+            }
+            reconcile(animated: false, updateBodies: false)
+            guard let modalID = target.modal else { finished(.opened); return }
+            // The page has to be in the window before it can present, and a link can arrive inside the first layout pass.
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                view.layoutIfNeeded()
+                do {
+                    guard let page = logicalStacks[navigation.snapshot.selection]?.last else { throw blocked() }
+                    try presentModal(modalID, from: page)
+                } catch { onError(blocked("/document/modals")) }
+                finished(.opened)
+            }
+        } catch {
+            onError(blocked())
+            finished(.stayed)
+        }
+    }
+
+    private func continueSystemRoute(_ request: RouteRequest, finished: @escaping (SystemRouteOutcome) -> Void) {
+        do { try openSystemRoute(request, finished: finished) }
+        catch { finished(.waiting) }
+    }
+
+    /// Runs `body` once a just-answered alert has finished leaving, or at once when none is up.
+    private func afterAlert(_ body: @escaping () -> Void) {
+        guard let alert = activeAlert,
+              let coordinator = alert.transitionCoordinator ?? alert.presentingViewController?.transitionCoordinator else { return body() }
+        Self.afterTransition(of: coordinator) { _ in body() }
+    }
+
+    /// Whether the person or a command is in the middle of something a background change must not disturb. Cheap: views only.
+    var isInteracting: Bool {
+        isBusy || activeAlert != nil || flyoutOpen || allPages.contains { ($0 as? UKServerUIPage)?.blocksShellPublication() == true }
     }
 
     /// The home tab a page link must switch to: the destination's authored home tab (`routes[].tabId`) when it is shown and is not the tab showing.
@@ -2363,9 +2490,14 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     /// Also used by the shell's native Back/interactive-pop gate; no domain draft is serialized.
-    func requestSettingsExit(from page: UKServerUIPage, completion: @escaping () -> Void) {
+    /// - Parameters:
+    ///   - onKeep: Runs when the person keeps editing.
+    ///   - onRefused: Runs when the exit could not be asked or finished.
+    func requestSettingsExit(from page: UKServerUIPage, onKeep: (() -> Void)? = nil, onRefused: (() -> Void)? = nil,
+                             completion: @escaping () -> Void) {
         guard let initial = settingsExitCapture(from: page) else {
             onError(blocked())
+            onRefused?()
             return
         }
         let allProviderIdentities = Set(initial.providers.map(ObjectIdentifier.init))
@@ -2378,6 +2510,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
               initial.state.currentProviders == allProviderIdentities,
               ownerPlan.allCanDiscard else {
             onError(blocked())
+            onRefused?()
             return
         }
 
@@ -2385,6 +2518,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             guard let self else { return }
             guard let page else {
                 self.onError(self.blocked())
+                onRefused?()
                 return
             }
             @MainActor
@@ -2410,6 +2544,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             })
             guard completed else {
                 self.onError(self.blocked())
+                onRefused?()
                 return
             }
         }
@@ -2417,7 +2552,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             finish()
             return
         }
-        UKDiscardGuard.confirm(from: exitPresenter(for: page), source: .none, onDiscard: finish)
+        UKDiscardGuard.confirm(from: exitPresenter(for: page), source: .none, onKeep: onKeep, onDiscard: finish)
     }
 
     /// Re-evaluates whether any attached settings provider has an unsaved change that blocks leaving.

@@ -3,6 +3,7 @@ import HassDemoHouse
 import Observation
 import UIKit
 import XCTest
+import HassDesign
 @testable import HassUI
 
 // MARK: - Injected settings controls
@@ -167,8 +168,20 @@ final class ServerUISettingsRendererTests: XCTestCase {
             let detail = try XCTUnwrap((wide ? root.columns?.entries.last?.controller : stack.topViewController) as? UKServerUIPage)
             model.descriptionText = "Keep this feedback until explicitly discarded."
             let beforeRoute = host.navigation.snapshot
-            XCTAssertThrowsError(try host.openSystemRoute(RouteRequest(path: "home")))
-            XCTAssertEqual(host.navigation.snapshot, beforeRoute, "A system route must not bypass a dirty native exit guard.")
+            var outcome: UKServerUIRenderer.SystemRouteOutcome?
+            try host.openSystemRoute(RouteRequest(path: "home")) { outcome = $0 }
+            func asked() -> UIAlertController? {
+                guard let alert = FeatureHost.alert(on: host), !alert.isBeingPresented, alert.transitionCoordinator == nil else { return nil }
+                return alert
+            }
+            let routeAsked = await FeatureHost.settleAsync(until: { asked() != nil })
+            XCTAssertTrue(routeAsked, "A system route asks through the same exit guard as Back.")
+            FeatureHost.answer(try XCTUnwrap(asked()), DiscardChangesCopy.keepEditing)
+            let routeKept = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: host) == nil })
+            XCTAssertTrue(routeKept)
+            XCTAssertEqual(outcome, .stayed)
+            XCTAssertEqual(model.descriptionText, "Keep this feedback until explicitly discarded.")
+            XCTAssertEqual(host.navigation.snapshot, beforeRoute, "Keep Editing keeps the page and the draft.")
             var wideApproved = false
             if wide {
                 XCTAssertTrue(try XCTUnwrap(root.columns).isWide)

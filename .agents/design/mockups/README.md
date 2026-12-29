@@ -30,7 +30,7 @@
 | Pages | [pages/](pages/README.md) | 33 |
 | Modals | [modals/](modals/README.md) | 71 |
 | Components | [components/](components/README.md) | 98 |
-| Flows | [flows/](flows/README.md) | 13 |
+| Flows | [flows/](flows/README.md) | 14 |
 
 In flight (decided, not on `main` yet): none
 

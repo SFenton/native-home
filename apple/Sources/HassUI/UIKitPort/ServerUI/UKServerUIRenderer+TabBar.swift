@@ -27,6 +27,12 @@ extension UKServerUIRenderer {
         return tabController.tabBar.isHidden
     }
 
+    /// What the page on screen gives up on each edge to the system and to the tab bar, wherever this window draws it: along the
+    /// bottom on iPhone, across the top on iPad, in the vertical bar on the folded and wide Duo.
+    var pageInsets: UIEdgeInsets {
+        tabController.selectedViewController?.viewIfLoaded?.safeAreaInsets ?? view.safeAreaInsets
+    }
+
     /// Sets the bar's visibility, with the system animation unless `animated` is false or Reduce Motion is on.
     func setTabBarHidden(_ hidden: Bool, animated: Bool) {
         if UKGlassEra.hasIOS18, #available(iOS 18.0, *) {
