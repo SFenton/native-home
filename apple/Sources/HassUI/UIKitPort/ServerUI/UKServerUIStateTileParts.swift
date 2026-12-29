@@ -79,8 +79,11 @@ enum UKServerUIStateTileParts {
                 item.confirmation = nil
                 return item
             }
+            // A disc that holds progress follows the state, not the call: its arc outlasts the call and shows for a change made elsewhere.
+            let holds = disc.holdsProgress && model.look?.stateClass == .inProgress
             return TileActionItem(id: identifier, verb: words, symbol: ServerUISymbolFallback.resolve(symbol.name),
-                                  phase: unknown || !allowed || discAllowed[disc.id] == false ? .unavailable : busy ? .inFlight : .ready, feedback: .momentary,
+                                  phase: unknown || !allowed || discAllowed[disc.id] == false ? .unavailable : busy || holds ? .inFlight : .ready,
+                                  feedback: disc.holdsProgress ? .tracked : .momentary,
                                   // The tile's own title follows the words ("Start Main Floor"); otherwise the words are the whole label.
                                   label: disc.namesTile ? nil : words)
         }
@@ -94,6 +97,15 @@ enum UKServerUIStateTileParts {
         if tile.action != nil {
             model.behavior = .navigate
             model.kind = .navigate
+        } else if let body = tile.parts.bodyDiscId {
+            // The tap is the named disc's: with that disc hidden there is nothing to run, whatever the style offers.
+            if let disc = discs.first(where: { $0.id == body }) {
+                model.behavior = .perform(itemID(disc))
+                model.kind = .command
+            } else {
+                model.behavior = .inert
+                model.kind = .state
+            }
         }
         guard !tile.look.isEmpty, !unknown else { return specs }
         let faces = ServerUILayoutRules.faces(tile.look, in: reader)

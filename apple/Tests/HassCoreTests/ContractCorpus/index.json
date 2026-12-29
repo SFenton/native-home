@@ -17657,6 +17657,108 @@
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/offFill"
       }
+    },
+    {
+      "file": "accept/tile-body-runs-a-button.json",
+      "outcome": "accept",
+      "note": "A tap on the tile runs the button it names."
+    },
+    {
+      "file": "accept/tile-body-holds-progress.json",
+      "outcome": "accept",
+      "note": "A button keeps the arc while the state is in progress."
+    },
+    {
+      "file": "accept/tile-body-personalization.json",
+      "outcome": "accept",
+      "note": "The title follows the viewer."
+    },
+    {
+      "file": "accept/tile-body-all.json",
+      "outcome": "accept",
+      "note": "The three together, with a second button beside."
+    },
+    {
+      "file": "accept/tile-body-on-component-template-node.json",
+      "outcome": "accept",
+      "note": "A library body declares the capability even when unused."
+    },
+    {
+      "file": "accept/tile-body-absent-needs-no-capability.json",
+      "outcome": "accept",
+      "note": "A tile with a button alone needs no new capability."
+    },
+    {
+      "file": "reject/tile-body-capability-missing.json",
+      "outcome": "reject",
+      "note": "The manifest must declare the capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/tile-body-unknown-button.json",
+      "outcome": "reject",
+      "note": "The body names a button of its own tile.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/bodyDiscId"
+      }
+    },
+    {
+      "file": "reject/tile-body-no-buttons.json",
+      "outcome": "reject",
+      "note": "A tile with no button has none to run.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/bodyDiscId"
+      }
+    },
+    {
+      "file": "reject/tile-body-with-a-destination.json",
+      "outcome": "reject",
+      "note": "A tile opens something or runs a button, not both.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/bodyDiscId"
+      }
+    },
+    {
+      "file": "reject/tile-body-holds-progress-not-a-boolean.json",
+      "outcome": "reject",
+      "note": "Holding is yes or no.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/props/discs/0/holdsProgress"
+      }
+    },
+    {
+      "file": "reject/tile-body-personalization-missing-title.json",
+      "outcome": "reject",
+      "note": "Both titles are required.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/personalization/otherTitle"
+      }
+    },
+    {
+      "file": "reject/tile-body-button-on-a-room-face.json",
+      "outcome": "reject",
+      "note": "A projected face has no body button.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/bodyDiscId"
+      }
+    },
+    {
+      "file": "reject/tile-body-personalization-on-a-room-face.json",
+      "outcome": "reject",
+      "note": "A projected face carries its own personalization.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/2/components/0/props/personalization"
+      }
     }
   ]
 }

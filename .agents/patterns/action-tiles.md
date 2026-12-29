@@ -9,6 +9,9 @@ Decision: [action-navigation-tiles](../design/action-navigation-tiles.md) (owner
 - **Transport:** a playing remote shows prev, play/pause and next below its text and a `TileVolumeSlider` (writes on release); off shows Power beside the chevron.
 - **Classes:** action (*text · disc*, body does the disc's action), navigation (*glyph · text · chevron*, up to two discs left of the chevron, more below), read-only (glyph, flat face).
 - **Feedback kinds:** momentary, optimistic, tracked; declared by the provider and tested.
+- **Authored buttons** (`UKServerUIStateTileParts`, `sh.tile-body@1`): a state tile's disc is momentary and waits only for its own call, unless it sets
+  `holdsProgress`: then it is tracked by the state style, so the arc shows and the tap waits for as long as the class is `in-progress`, whoever began it.
+  `bodyDiscId` makes the body perform that disc (an *action* tile); with the disc hidden the tile is read-only. Both are data: no device kind is named.
 - **Availability:** one action unavailable dims in place; a changing action set animates height (full-row tiles only, motion.md §6 exception).
 - **Text:** one line; a ticker (or the strip below) when the track is too narrow, never a wider tile; wrap under Reduce Motion and accessibility sizes.
 - **Choice indicator (selection tiles).** A choice is `TileActionItem.selection` (`TileSelection`: `.single(isSelected:)` a check, `.ordered(position:)` the 1-based number): see the Selection face under Rollout foundations. The vacuum's Rooms and Auto-Clean tiles (`VacuumChoiceTile`, #210) use it; use it for any multi-select grid instead of a switch or checkmark row.

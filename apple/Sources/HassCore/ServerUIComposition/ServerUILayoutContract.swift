@@ -116,6 +116,9 @@ public struct ServerUITileParts: Equatable, Sendable {
         public var labelValue: ServerUICompositionDocument.StringValue? = nil
         /// Whether VoiceOver reads the label and then the tile's own title ("Start Main Floor") (`sh.tile-disc-rules@1`).
         public var namesTile = false
+        /// Whether the button shows the arc and takes no tap for as long as the tile's state is in progress, whoever began it
+        /// (`sh.tile-body@1`). Without it a button waits only for its own call.
+        public var holdsProgress = false
     }
 
     /// The text under the title, drawn instead of the style's state words.
@@ -124,6 +127,8 @@ public struct ServerUITileParts: Equatable, Sendable {
     public var progress: ServerUIOperand?
     /// Up to two buttons, in order.
     public var discs: [Disc] = []
+    /// The button a tap on the tile itself runs (`sh.tile-body@1`); `nil` leaves the tap to the style or the destination.
+    public var bodyDiscId: String?
 
     /// The most buttons a tile has.
     public static let maximumDiscs = 2

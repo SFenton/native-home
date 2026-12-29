@@ -117,6 +117,8 @@ extension ServerUICompositionDocument {
         /// The tile's own subtitle, progress and buttons (`sh.tile-parts@1`).
         public var parts = ServerUITileParts()
         public var glyphPlacement: GlyphPlacement = .disc
+        /// The title for the resident it names and for everyone else (`sh.tile-body@1`); `nil` reads the node's own title.
+        public var personalization: RoomPersonalization? = nil
         /// Where a tap on the tile goes (`sh.tile-parts@1`).
         public var action: Action? = nil
         /// The conditions that decide the tile's faces (`sh.tile-look@1`).
