@@ -33,7 +33,7 @@
 
   var states = {
     'arc': { title: 'Reconnecting: the header arc', note: '20 pt white arc left of Quick Links, no text; first connect says "Connecting to Home Assistant"', render: function (ctx) {
-      return h('div', board(ctx, 'reconnecting', { iphone: 'iPhone: arc 12 pt left of Quick Links (the same gap as Quick Links to Profile).', duo: 'Folded Duo: Quick Links and Profile are in the rail; the arc is a custom view and stays in the horizontal header, trailing, opposite the title. To be confirmed on the Duo simulator.', ipad: 'iPad: same as iPhone.' }),
+      return h('div', board(ctx, 'reconnecting', { iphone: 'iPhone: arc 12 pt left of Quick Links (the same gap as Quick Links to Profile).', duo: 'Folded Duo: Quick Links and Profile are in the rail; the arc is a custom view in a group of its own and stays in the horizontal header, trailing, opposite the title.', ipad: 'iPad: same as iPhone.' }),
         h('div.sn-row', { style: { marginTop: '12px' } }, SN.stripSwatch({ leading: 'menu', arc: true, badge: 3 }, 'header, down 2 s+'), SN.stripSwatch({ leading: 'menu', badge: 3 }, 'header, live (arc gone, nothing moved)')));
     } },
     'offline': { title: 'Offline: the chip (no network path)', note: 'icloud.slash, "Offline. Showing last known values.", cloud badge on Profile', render: function (ctx) {
@@ -111,7 +111,7 @@
       'Shipped: the header arc (ReconnectingArc, ReconnectingIndicatorHost) replaced the old "Reconnecting…" chip; the offline chip (OfflineChip, OfflineOverlay) stays for no network. The chip no longer exists anywhere in the app.',
       'The offline chip transition is .opacity combined with .move(edge: .top): it moves by its own padded height (about 34 pt) over the standard 0.3 s, not a 10 pt nudge; the mockup draws the code.',
       'Offline is not reconnecting: a connection with no network path shows the offline chip at once and never the arc (ReconnectingPolicy.showsArc).',
-      'On the folded Duo the arc stays in the horizontal page header, trailing (ShellHeaderItems passes besideQuickLinks: false); it never joins the rail.',
+      'On the folded Duo the arc stays in the horizontal page header, trailing (UIBarButtonItemGroup.rail gives it a group of its own); it never joins the rail.',
       'Promote to kit: nothing; SN.strip and SN.board are local helpers in components/navigation/_shell-navigation.js.',
     ],
     changelog: [{ date: '2026-10-23', note: 'First pass: arc, offline chip, timeline, Reduce Motion, AX5.' }, { date: '2026-10-28', note: 'Arc shipped: renamed from reconnecting-chip; chip states and motions removed; status shipped.' }],

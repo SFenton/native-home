@@ -187,7 +187,7 @@ final class UKShellHeaderItems {
                               grouped: oneGroup, animated: animated)
         arcView.configure(lit: state.reconnectingLit, isFirstConnect: state.isFirstConnect, besideQuickLinks: !oneGroup, animated: animated)
         if UKGlassEra.hasGlass, #available(iOS 26.0, *), oneGroup {
-            // One glass group in the rail: Profile then Quick Links with no spacer; the arc stays in the horizontal header.
+            // One glass group in the rail: Profile then Quick Links with no spacer; the arc stays in the horizontal header (`UIBarButtonItemGroup.rail`).
             railProfileItem.accessibilityValue = ProfileButton.accessibilityValue(name: state.profileName, attentionCount: state.attentionCount,
                                                                                  isOffline: state.isOffline)
             refreshRailImage(name: state.profileName)
@@ -223,6 +223,26 @@ final class UKShellHeaderItems {
             if state.reconnectingPresent { result.append(arcItem) }
         }
         return result
+    }
+}
+
+extension UIBarButtonItemGroup {
+    /// The groups `items` make in the Duo's vertical bar: one shared group for the items that go in the rail, after one for those that
+    /// stay in the page header. UIKit places an explicit group as a unit, so a single header-only item (the reconnecting arc, a button
+    /// authored `rail: horizontal`) would take every neighbour in its group off the rail with it.
+    static func rail(_ items: [UIBarButtonItem]) -> [UIBarButtonItemGroup] {
+        [items.filter(\.staysInHeader), items.filter { !$0.staysInHeader }].filter { !$0.isEmpty }
+            .map { UIBarButtonItemGroup(barButtonItems: $0, representativeItem: nil) }
+    }
+}
+
+private extension UIBarButtonItem {
+    /// The system never moves this item into a vertical bar: a custom view, or an item that asks for horizontal bars only.
+    var staysInHeader: Bool {
+        #if !FENTON_IOS_SDK_BEFORE_27_1
+        if #available(iOS 27.1, *), axisBehavior == .horizontalOnly { return true }
+        #endif
+        return customView != nil
     }
 }
 

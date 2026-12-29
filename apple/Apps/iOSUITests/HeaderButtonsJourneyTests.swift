@@ -344,13 +344,14 @@ final class HeaderButtonsJourneyTests: JourneyTestCase {
     /// when it appears. On the Duo's vertical rail it stays in the page header, trailing, not in the rail.
     func testReconnectingArcSitsLeftOfQuickLinksAtTheSameGap() {
         let still = launch(profile: expectations[.personFirstFullName])
-        let stillMeasured = isHorizontal(still) ? pixels(still) : nil
+        let stillHorizontal = isHorizontal(still), stillMeasured = stillHorizontal ? pixels(still) : nil
         let app = launch(profile: expectations[.personFirstFullName], reconnecting: true)
         let arc = app.descendants(matching: .any)["reconnecting.arc"]
         XCTAssertTrue(arc.appears(timeout: 5), "No reconnecting arc")
         XCTAssertEqual(arc.label, "Reconnecting to Home Assistant")
         XCTAssertFalse(app.staticTexts["Reconnecting…"].exists, "The arc has no text")
         shoot(app, "reconnecting-plain")
+        XCTAssertEqual(isHorizontal(app), stillHorizontal, "The arc moved Quick Links and Profile between the rail and the header")
         guard isHorizontal(app) else {
             // The arc is a custom view: like the monogram it stays in the horizontal page header, on the trailing side, and
             // never joins the vertical rail (owner, 2026-10-23).
