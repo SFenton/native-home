@@ -49,8 +49,11 @@ extension ServerUICompositionShape {
         object(["subtitle": .optional(textValue(.text(2_000, blank: true))),
                 "progress": .optional(operand), "swipe": .optional(tileSwipe),
                 "glyphPlacement": .optional(.choice(["disc", "leading"])),
+                "bodyDiscId": .optional(id),
+                "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),
                 "discs": .optional(array(object(["id": id, "icon": symbolSlot, "label": discLabel, "namesTile": .optional(.bool),
-                                                 "action": action,
+                                                 "holdsProgress": .optional(.bool),
+                                                 "action": ruledAction,
                                                  "visibleWhen": .optional(predicate), "whenUnknown": .optional(whenUnknown),
                                                  "enabledWhen": .optional(enabledWhen)]),
                                          ServerUITileParts.maximumDiscs))])

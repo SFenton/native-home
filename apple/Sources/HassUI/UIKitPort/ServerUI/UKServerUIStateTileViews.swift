@@ -189,6 +189,9 @@ enum UKServerUIStateTileViews {
                 return
             }
             face.model.reapplyGeneration = page.context.store.reapplyGeneration
+            if let personal = tile.personalization, !hidden, let viewer = renderer.roomResidentId() {
+                face.model.title = viewer == personal.residentId ? personal.ownTitle : personal.otherTitle
+            }
             face.model.isDisabled = !allowed
             // `enabledWhen`: while it says no, the action's disc dims in place and the taps do nothing.
             if !allowed, let spec = face.spec {
@@ -234,7 +237,8 @@ enum UKServerUIStateTileViews {
                                                       from: page, source: view)
                         return
                     }
-                    renderer.activate(disc.action, from: page, source: view)
+                    // Filed under the node: the view's own identifier is `<id>.tile` once it has discs, and the tile would not find its call.
+                    renderer.activate(disc.action, from: page, source: view, site: tile.node.id)
                     return
                 }
                 guard let style = tile.binding.stateStyle, let call = face.spec?.call else { return }

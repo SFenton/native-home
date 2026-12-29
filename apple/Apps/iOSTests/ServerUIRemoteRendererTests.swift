@@ -25,7 +25,7 @@ private enum RemoteRendererFixture {
                      volumeDown: key, volumeMute: key, volumeUp: key,
                      apps: [.init("Demo app", action: .service("script", "demo_app"),
                                   stateEntityId: "media_player.demo_unit", activeStates: ["playing"])],
-                     devices: [.init("Demo player", entityId: "media_player.demo_unit", icon: "", semantics: .state)], lightSync: hue)
+                     devices: [.init("Demo player", entityId: "media_player.demo_unit", icon: "", semantics: .state, stateLabels: ["playing": "Now Playing"])], lightSync: hue)
     }
 
     static func host(size: CGSize, caller: any HassServiceCalling, value: JSONValue? = nil,
@@ -73,6 +73,20 @@ final class ServerUIRemoteRendererTests: XCTestCase {
         HostedPage.hideTracked()
         HostedPage.resetGlobals()
         try await super.tearDown()
+    }
+
+    /// The node's own state words win, then the ones the remote's configuration gives the device; the fallback is for a state neither names.
+    func testADeviceWithNoStateWordsOfItsOwnReadsTheConfiguredOnes() throws {
+        let index = 5
+        let authored = try XCTUnwrap(RemoteRendererFixture.json()["document"]?["pages"]?.array?.first?["components"]?.array?[index]["props"]?["states"])
+        for (states, text) in [(authored, authored.array?.first { $0["value"]?.string == "playing" }?["label"]?.string), (JSONValue.array([]), "Now Playing")] {
+            let value = try ServerUIRendererFixture.changing(RemoteRendererFixture.json(), path: "/document/pages/0/components/\(index)/props/states", to: states)
+            let (_, page, _, window) = try RemoteRendererFixture.host(size: CGSize(width: 390, height: 900), caller: HostedCaller(), value: value)
+            defer { window.isHidden = true }
+            let atom = try XCTUnwrap(page.nodes["demo-device"]?.view)
+            let words = HostedPage.descendants(of: atom).compactMap { ($0 as? UILabel)?.text }
+            XCTAssertTrue(try words.contains(XCTUnwrap(text)), "\(words)")
+        }
     }
 
     func testRemoteRowsContainTheirContentAtFamilyWidthsAndAccessibilitySize() throws {
