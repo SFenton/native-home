@@ -178,7 +178,7 @@ final class UKDirectionGViewController: UIViewController {
             tile("Living Room TV", "Netflix", "tv", .media, true),
             tile("Towel Rack", "On", "powerplug", .power, true),
             dishwasher,
-            tile("Bedroom 1 Guests", "Staying", "person", .success, true),
+            tile("Bedroom 1 Closet", "On", "lightbulb", .lights, true),
             tile("Back Deck Door", "Open", "door.left.hand.open", .contact, true),
             garage,
             tile("Sprinklers", "Next Run 6:00 AM", "sprinkler.and.droplets", .water, false),
@@ -207,7 +207,7 @@ final class UKDirectionGViewController: UIViewController {
             let grid = grid([
                 layoutTile("Office Lamp", "Off", "lamp.desk", .lights, false),
                 layoutTile("Living Room Purifier", "Auto · 42%", "air.purifier", .air, true),
-                layoutTile("Bedroom 1 Guests", "Staying", "person", .success, true),
+                layoutTile("Bedroom 1 Closet", "On", "lightbulb", .lights, true),
                 kitchen, security,
                 layoutTile("Towel Rack", "On", "powerplug", .power, true),
             ], environment: environment)
