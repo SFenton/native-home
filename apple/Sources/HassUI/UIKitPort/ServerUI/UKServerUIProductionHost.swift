@@ -29,18 +29,32 @@ final class UKServerUIProductionHost: UIViewController {
     private lazy var appState = UKServerUIAppStateSource(push: session.push)
     private var recovery: UIView?
     private var setupPresenter: UKSetupPresenter?
+    /// The free space the card is laid out in; its constants follow the layout's bars and the hinge.
+    private struct NoticeEdges {
+        let top, leading, trailing, bottom: NSLayoutConstraint
+    }
     private var lastConnected = false
-    private var lastFailure: String?
-    private let status = UILabel()
-    private let statusRetry = UIButton(type: .system)
-    private let statusPanel = UIStackView()
+    /// The card over a layout that stays on screen, and what it says. The words stay up while a retry runs.
+    private var noticeView: UKServerUILayoutNoticeView?
+    private var noticeEdges: NoticeEdges?
+    private var notice: UKServerUILayoutNotice?
+    /// The problem the person closed; it returns only when the problem changes or happens again.
+    private var closedNotice: UKServerUILayoutNotice?
+    /// The last Try Again heard nothing back.
+    private var retryUnanswered = false
     private var firstLoadDeadline: Task<Void, Never>?
     private var loadingExpired = false
     private var adoptionFailed = false
     /// Why the saved layout could not attach to this scene: the case and pointer only.
     private var adoptionDiagnostic: String?
     private var adoptionAttempted = false
-    private var routeFailure: String?
+    /// The link being opened (a sheet is closing, or the person is being asked about changes), and the next look at one that has to wait.
+    private var routing: PushNavigationRequest?
+    private var routeWait: Task<Void, Never>?
+    /// What the full page says; kept while a retry runs.
+    private var boundary: Boundary?
+    /// The last Try Again got the same refusal from Home Assistant.
+    private var refusedAgain = false
     /// A Try Again on the boundary is running: its button shows the busy title until the answer returns.
     private var isRetrying = false
     private var layoutWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
@@ -67,30 +81,6 @@ final class UKServerUIProductionHost: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = UKBackdropView.base
         setupPresenter = UKSetupPresenter(setup: session.setup, host: self)
-        status.font = .preferredFont(forTextStyle: .footnote)
-        status.adjustsFontForContentSizeCategory = true
-        status.numberOfLines = 0
-        status.textColor = .label
-        status.backgroundColor = .secondarySystemBackground
-        status.accessibilityIdentifier = "server-ui.production.status"
-        status.isHidden = true
-        statusRetry.accessibilityIdentifier = "server-ui.production.refresh"
-        statusRetry.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        statusRetry.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            if let text = self.runtime.store?.current?.document.bootstrap?.recovery.loadingTitle { Announcer.announce(text) }
-            Task { await self.runtime.retry() }
-        }, for: .touchUpInside)
-        statusPanel.axis = .vertical
-        [status, statusRetry].forEach(statusPanel.addArrangedSubview)
-        statusPanel.isHidden = true
-        statusPanel.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(statusPanel)
-        NSLayoutConstraint.activate([
-            statusPanel.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            statusPanel.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            statusPanel.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-        ])
         // Only the store's state re-runs it: the boundary is rebuilt as views, and UIKit mutates what that reads on every layout
         // pass, which inside the tracking scope rebuilt it every frame (the accessibility tree churned, the audit saw
         // element-less "no description" issues).
@@ -145,6 +135,7 @@ final class UKServerUIProductionHost: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         adoptSavedPublicationIfNeeded()
+        placeNotice()
         if hasGeometry { runtime.layoutChanged(id: sceneID) }
     }
 
@@ -157,10 +148,15 @@ final class UKServerUIProductionHost: UIViewController {
         do {
             try apply(publication, prepared: prepared, requireBackdropImage: false)
         } catch {
-            adoptionFailed = true
             adoptionDiagnostic = "adoption: " + ServerUIRejectionDiagnostic.describe(error)
             Self.log.error("Saved publication could not attach: \(self.adoptionDiagnostic ?? "", privacy: .public)")
-            showStatus()
+            // The person can do nothing about it, so the copy is replaced while the page still says the layout is on its way. Only
+            // another window using that same copy keeps it, and then this window says what is wrong.
+            Task { [weak self] in
+                guard let self, await !runtime.replaceUndrawableLayout() else { return }
+                adoptionFailed = true
+                showStatus()
+            }
         }
     }
 
@@ -174,6 +170,7 @@ final class UKServerUIProductionHost: UIViewController {
         super.didMove(toParent: parent)
         if parent == nil {
             firstLoadDeadline?.cancel()
+            routeWait?.cancel()
             runtime.detach(id: sceneID)
         }
     }
@@ -292,7 +289,7 @@ final class UKServerUIProductionHost: UIViewController {
             runtime.providers.adoptPreferences(sceneID: sceneID, blur: backdrop.blur)
             recovery?.removeFromSuperview()
             recovery = nil
-            view.bringSubviewToFront(statusPanel)
+            if let noticeView { view.bringSubviewToFront(noticeView) }
             // A cached layout can attach after viewDidLoad without changing the store's current publication.
             if attaching { observeNavigation() }
             else { openPendingDestination() }
@@ -305,23 +302,38 @@ final class UKServerUIProductionHost: UIViewController {
             guard let self else { return }
             _ = self.runtime.store?.current
             _ = self.renderer?.navigation.snapshot
+            _ = self.session.push.pendingRequest
             self.openPendingDestination()
             // Navigation can end an interaction even when the host does not lay out again.
             self.runtime.interactionMayHaveEnded()
         }
     }
 
+    /// Opens the link a notification, Live Activity, search result or shortcut asked for. The renderer closes what is open and asks
+    /// about changes; while it must wait (a save, an alert) the link is kept and looked at again.
     private func openPendingDestination() {
-        guard let request = session.push.pendingRequest, let renderer else { return }
+        guard routing == nil, runtime.routingScene == nil, let request = session.push.pendingRequest, let renderer else { return }
+        routing = request
+        runtime.routingScene = sceneID
         do {
-            try renderer.openSystemRoute(request.route)
-            session.push.didOpen(request)
-            routeFailure = nil
-        } catch {
-            routeFailure = "This destination is not available yet. Finish the current interaction or refresh the layout."
-        }
-        showStatus()
+            try renderer.openSystemRoute(request.route) { [weak self] outcome in self?.routeEnded(request, outcome) }
+        } catch { routeEnded(request, .waiting) }
     }
+
+    private func routeEnded(_ request: PushNavigationRequest, _ outcome: UKServerUIRenderer.SystemRouteOutcome) {
+        routing = nil
+        if runtime.routingScene == sceneID { runtime.routingScene = nil }
+        if outcome != .waiting { session.push.didOpen(request) }
+        guard session.push.pendingRequest != nil else { return }
+        routeWait?.cancel()
+        routeWait = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+            self?.openPendingDestination()
+        }
+    }
+
+    /// Whether this window is in the middle of something a background change must not disturb.
+    var isInteracting: Bool { renderer?.isInteracting == true }
 
     /// Holds the root's arrival until the layout is on screen or `timeout` passes, so the sign-in layer does not lift onto the
     /// recovery ground when a layout is about to arrive. Returns at once when there is nothing to wait for.
@@ -356,55 +368,37 @@ final class UKServerUIProductionHost: UIViewController {
 
     private func showStatus() {
         let state = runtime.store?.status ?? .idle
+        if !isRetrying, state != .failure(.subscription) { refusedAgain = false }
         if renderer != nil {
-            let copy = runtime.store?.current?.document.bootstrap?.recovery
-            let message: String?
-            switch state {
-            case .failure:
-                message = copy.map { "\($0.unavailableTitle). \($0.unavailableMessage)" }
-                    ?? "The new layout could not be applied. Your previous layout is still available."
-            default: message = runtime.providerFailure
-                ? "The updated house configuration cannot be applied yet. Finish the current interaction and try again."
-                : routeFailure
-            }
-            status.text = message
-            status.isHidden = message == nil
-            statusPanel.isHidden = message == nil
-            statusRetry.setTitle(copy?.retryLabel ?? BoundaryCopy.tryAgain, for: .normal)
-            if let message, message != lastFailure { Announcer.announce(message) }
-            lastFailure = message
+            showNotice(status: state)
             return
         }
         recovery?.removeFromSuperview()
         let remote = runtime.store?.remote ?? .waiting
-        let boundary = Boundary(remote: remote, status: state, storeMissing: runtime.store == nil,
-                                expired: loadingExpired, adoptionFailed: adoptionFailed)
-        if boundary.isFinal { resumeLayoutWaiters() }
+        let next = Boundary(remote: remote, status: state, storeMissing: runtime.store == nil,
+                            expired: loadingExpired || retryUnanswered, adoptionFailed: adoptionFailed, refusedAgain: refusedAgain)
+        if next.isFinal { resumeLayoutWaiters() }
+        // A retry passes through waiting; the page keeps its words and its busy button until the answer is known.
+        let boundary = isRetrying ? self.boundary ?? next : next
+        self.boundary = boundary
         let main = UKStateMessageView(symbol: boundary.symbol,
             title: boundary.title, message: boundary.message, actionTitle: boundary.canRetry ? BoundaryCopy.tryAgain : nil,
             actionIdentifier: "server-ui.production.retry", action: !boundary.canRetry ? nil : { [weak self] in
-                self?.retryFromBoundary()
+                self?.retryLayout()
             }, actionBusyTitle: isRetrying ? BoundaryCopy.tryingAgain : nil, identifier: "server-ui.production.recovery")
-        let clear = UIButton(type: .system)
-        clear.setTitle(BoundaryCopy.clear, for: .normal)
-        clear.accessibilityIdentifier = "server-ui.production.clear"
-        clear.addAction(UIAction { [weak self] _ in self?.confirmCacheReset() }, for: .touchUpInside)
-        clear.isHidden = !boundary.offersClear
         let signOut = UIButton(type: .system)
         signOut.setTitle(BoundaryCopy.signOut, for: .normal)
         signOut.accessibilityIdentifier = "server-ui.production.signOut"
         signOut.addAction(UIAction { [weak self] _ in self?.confirmSignOut() }, for: .touchUpInside)
-        for button in [clear, signOut] {
-            // Dynamic Type (HIG, Typography > Dynamic Type): the system button's title is a fixed 15 pt on one line. It follows the
-            // text size like the page's text and wraps and centres at the largest sizes instead of being cut off, as the sign-in
-            // screen's "Use a different account" button does (the iPad audit at AX5 reported Sign Out as unsupported).
-            button.titleLabel?.font = .ukFont(.body)
-            button.titleLabel?.adjustsFontForContentSizeCategory = true
-            button.titleLabel?.numberOfLines = 0
-            button.titleLabel?.textAlignment = .center
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        }
-        var arranged: [UIView] = [main, clear, signOut]
+        // Dynamic Type (HIG, Typography > Dynamic Type): the system button's title is a fixed 15 pt on one line. It follows the
+        // text size like the page's text and wraps and centres at the largest sizes instead of being cut off, as the sign-in
+        // screen's "Use a different account" button does (the iPad audit at AX5 reported Sign Out as unsupported).
+        signOut.titleLabel?.font = .ukFont(.body)
+        signOut.titleLabel?.adjustsFontForContentSizeCategory = true
+        signOut.titleLabel?.numberOfLines = 0
+        signOut.titleLabel?.textAlignment = .center
+        signOut.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        var arranged: [UIView] = [main, signOut]
         #if DEBUG
         // The journey attaches this: the rejection's case and pointer, never a value, so a device run says why it is showing.
         let diagnostic = UILabel()
@@ -424,7 +418,7 @@ final class UKServerUIProductionHost: UIViewController {
         scroll.translatesAutoresizingMaskIntoConstraints = false
         stack.translatesAutoresizingMaskIntoConstraints = false
         scroll.addSubview(stack)
-        // On a window with a hinge band the whole column (state, Clear, Sign Out) sits in the leading region; lying flat and
+        // On a window with a hinge band the whole column (state, Sign Out) sits in the leading region; lying flat and
         // everywhere else it is centred (`HingeAvoidance`, as `UKStateMessageOverlay(leadingOnHinge:)` does).
         let region = UKHingeClearingView(content: scroll, leadingOnly: true)
         region.translatesAutoresizingMaskIntoConstraints = false
@@ -445,26 +439,112 @@ final class UKServerUIProductionHost: UIViewController {
         recovery = region
     }
 
-    /// Asks Home Assistant for the layout again; the button shows the busy title until the answer returns.
-    private func retryFromBoundary() {
+    /// Asks Home Assistant for the layout again; the button pressed shows its busy title until the answer has been judged.
+    private func retryLayout() {
         guard !isRetrying else { return }
         isRetrying = true
+        retryUnanswered = false
+        closedNotice = nil
         showStatus()
-        Task { [weak self] in
-            await self?.runtime.retry()
-            self?.isRetrying = false
-            if self?.renderer == nil { self?.showStatus() }
+        Announcer.announce(BoundaryCopy.tryingAgain)
+        Task { [weak self, runtime] in
+            // An answer can arrive within a frame; the busy title stays long enough to be seen as an answer to the press.
+            async let shown: Void? = try? Task.sleep(for: .milliseconds(600))
+            let outcome = await runtime.retry()
+            _ = await shown
+            guard let self else { return }
+            isRetrying = false
+            // Another window may hold the copy this one could not draw: it is tried once more.
+            if adoptionFailed {
+                (adoptionAttempted, adoptionFailed) = (false, false)
+                adoptSavedPublicationIfNeeded()
+            }
+            retryUnanswered = outcome == .noAnswer
+            refusedAgain = outcome == .answered && runtime.store?.status == .failure(.subscription)
+            let had = notice
+            showStatus()
+            if renderer != nil, notice == nil { Announcer.announce(UKServerUILayoutNotice.updated) }
+            else if let notice, notice == had { Announcer.announce("\(notice.title). \(notice.message)") }
         }
     }
 
-    private func confirmCacheReset() {
-        let spec = BoundaryCopy.clearAlert
-        let alert = UIAlertController(title: spec.title, message: spec.message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: spec.cancel.title, style: .cancel))
-        alert.addAction(UIAlertAction(title: spec.confirm.title, style: .destructive) { [weak self] _ in
-            Task { await self?.runtime.resetRejectedCache() }
+    // MARK: - The notice over a layout
+
+    private func showNotice(status: ServerUIPublicationStatus) {
+        // While a retry runs the store passes through loading; the words stay so the card does not blink out and back.
+        if isRetrying, let notice {
+            noticeView?.update(notice, isRetrying: true)
+            return
+        }
+        // Any answer the store took settles an unanswered retry.
+        if status == .loading { retryUnanswered = false }
+        let next = UKServerUILayoutNotice(remote: runtime.store?.remote ?? .waiting, status: status,
+                                          unanswered: retryUnanswered, refusedAgain: refusedAgain,
+                                          providerFailure: runtime.providerFailure)
+        if next != closedNotice { closedNotice = nil }
+        let changed = next != notice
+        notice = next
+        guard let next, next != closedNotice else { return hideNotice() }
+        let card = noticeView ?? presentNotice()
+        card.update(next, isRetrying: false)
+        if changed { Announcer.announce("\(next.title). \(next.message)") }
+    }
+
+    private func presentNotice() -> UKServerUILayoutNoticeView {
+        let card = UKServerUILayoutNoticeView(onRetry: { [weak self] in self?.retryLayout() }, onClose: { [weak self] in
+            guard let self else { return }
+            closedNotice = notice
+            hideNotice()
         })
-        present(alert, animated: true)
+        card.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(card)
+        let space = UILayoutGuide()
+        card.addLayoutGuide(space)
+        let edges = NoticeEdges(top: space.topAnchor.constraint(equalTo: view.topAnchor),
+                                leading: space.leftAnchor.constraint(equalTo: view.leftAnchor),
+                                trailing: space.rightAnchor.constraint(equalTo: view.rightAnchor),
+                                bottom: space.bottomAnchor.constraint(equalTo: view.bottomAnchor))
+        let width = card.widthAnchor.constraint(equalToConstant: UKServerUILayoutNoticeView.maximumWidth)
+        width.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            edges.top, edges.leading, edges.trailing, edges.bottom, width,
+            card.centerXAnchor.constraint(equalTo: space.centerXAnchor),
+            card.widthAnchor.constraint(lessThanOrEqualTo: space.widthAnchor),
+            card.topAnchor.constraint(greaterThanOrEqualTo: space.topAnchor),
+            card.bottomAnchor.constraint(equalTo: space.bottomAnchor),
+        ])
+        noticeView = card
+        noticeEdges = edges
+        placeNotice()
+        view.layoutIfNeeded()
+        card.alpha = 0
+        if !UKMotion.reduceMotion { card.transform = CGAffineTransform(translationX: 0, y: HassTokens.Spacing.xl) }
+        UKMotion.animate(.standard, reduced: .reducedMoment, animations: {
+            card.alpha = 1
+            card.transform = .identity
+        })
+        return card
+    }
+
+    private func hideNotice() {
+        guard let card = noticeView else { return }
+        noticeView = nil
+        noticeEdges = nil
+        card.isUserInteractionEnabled = false
+        UKMotion.animate(.standard, reduced: .reducedMoment, animations: {
+            card.alpha = 0
+            if !UKMotion.reduceMotion { card.transform = CGAffineTransform(translationX: 0, y: HassTokens.Spacing.xl) }
+        }, completion: { _ in card.removeFromSuperview() })
+    }
+
+    /// Keeps the card clear of whatever bar the layout draws, on any edge, and, partly folded, in the leading region.
+    private func placeNotice() {
+        guard let noticeEdges else { return }
+        let page = renderer?.pageInsets ?? view.safeAreaInsets, margin = HassTokens.Spacing.l
+        let right = UKHinge.frame.map { view.bounds.width - view.convert($0, from: nil).minX } ?? page.right
+        for (edge, constant) in [(noticeEdges.top, page.top + HassTokens.Spacing.s), (noticeEdges.leading, page.left + margin),
+                                 (noticeEdges.trailing, -(right + margin)), (noticeEdges.bottom, -(page.bottom + HassTokens.Spacing.s))]
+        where edge.constant != constant { edge.constant = constant }
     }
 
     private func confirmSignOut() {

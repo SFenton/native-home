@@ -95,7 +95,6 @@ struct SetupCoordinatorTests {
         let (setup, _) = try make(answers)
         let policy = ServerUIBootstrapPolicy(
             arrivalAnnouncement: "Welcome",
-            recovery: .init(loadingTitle: "L", unavailableTitle: "U", unavailableMessage: "M", retryLabel: "R"),
             setup: [.init(permission: .notifications, explanation: "Why alerts"), .init(permission: .timeSensitive, explanation: nil),
                     .init(permission: .location, explanation: "Why location")])
         try setup.configure(bootstrap: policy)

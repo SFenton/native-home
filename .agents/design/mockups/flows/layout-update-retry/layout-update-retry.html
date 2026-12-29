@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Layout update and Try Again · flow mockup</title>
+<link rel="stylesheet" href="../../_kit/kit.css">
+<script src="../../_kit/kit.js"></script>
+<script src="../../pages/login/_login-launch-flows.js"></script>
+</head><body>
+<script>
+(function () {
+  var h = Mock.h, K = Mock.components, LL = Mock.LL, A = Mock.anim;
+  /* UKServerUILayoutNotice, byte for byte. */
+  var FAILED = 'Couldn\'t Update Layout';
+  var COPY = {
+    notReady: [FAILED, 'Home Assistant may still be starting up. Wait a minute, then try again.'],
+    refusedAgain: [FAILED, 'Home Assistant refused the request. Check that its home layout integration is installed and up to date, then try again.'],
+    noAnswer: [FAILED, 'Home Assistant didn\'t respond. Check that it\'s running and that you\'re connected, then try again.'],
+    invalid: [FAILED, 'The new layout has an error, or the app needs an update. Update the app, or fix the layout in Studio and publish it again.'],
+    image: [FAILED, 'An image in the new layout couldn\'t be loaded. Try again, or replace it in Studio.'],
+    storage: [FAILED, 'The new layout couldn\'t be saved. Check that your device has free storage, then try again.'],
+    other: [FAILED, 'The new layout couldn\'t be opened. Try again. If that doesn\'t work, publish it again from Studio.'],
+    house: [FAILED, 'Your home\'s settings changed and no longer match this layout. Publish the layout again from Studio, or contact your Home Assistant administrator.'],
+    update: ['Update Required', 'Your new layout requires an app update. Install the latest version of the app to use it.'],
+  };
+  var style = document.createElement('style');
+  style.textContent = [
+    '.ln-card{position:absolute;z-index:30;box-sizing:border-box;padding:16px;border-radius:var(--radius-module,26px);display:flex;flex-direction:column;gap:12px;background:rgba(44,44,50,.72)!important;max-height:74%}',
+    '.ln-top{min-height:0;display:flex;align-items:flex-start;gap:12px}',
+    '.ln-glyph{flex:none;color:#FF9F0A;line-height:0;padding-top:1px}',
+    '.ln-words{flex:1;align-self:stretch;overflow-y:auto;scrollbar-width:none;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}',
+    '.ln-title{font:600 var(--fs-body)/1.3 var(--font);color:#fff}',
+    '.ln-message{font:400 var(--fs-sub)/1.35 var(--font);color:rgba(255,255,255,.72)}',
+    '.ln-close{flex:none;width:30px;height:30px;border-radius:50%;border:0;background:rgba(120,120,128,.36);color:rgba(235,235,245,.7);display:grid;place-items:center;line-height:0;cursor:pointer}',
+    '.ln-close[disabled]{opacity:.4}',
+  ].join('');
+  document.head.appendChild(style);
+
+  function button(busy) {
+    var b = K.PrimaryButton({ title: busy ? 'Trying Again\u2026' : 'Try Again' });
+    if (busy) { b.insertBefore(K.ArcSpinner({ size: 'inline', label: 'Trying Again\u2026' }), b.firstChild); b.setAttribute('aria-disabled', 'true'); }
+    return b;
+  }
+  function card(ctx, key, busy) {
+    var c = COPY[key], dev = ctx.device;
+    // Above the tab bar where the bar is along the bottom (its height is the page's bottom inset), else above the home indicator.
+    var bottomBar = !ctx.rail && !ctx.isIPad, bottom = (bottomBar ? 84 : dev.safeBottom || 20) + 8;
+    var room = ctx.hinge ? ctx.hinge.x : ctx.contentW, width = Math.min(420, room - 32);
+    var close = h('button', { 'class': 'ln-close', type: 'button', 'aria-label': 'Close', html: Mock.icon('xmark', { size: '14px' }) });
+    if (busy) close.disabled = true;
+    var glyph = h('span.ln-glyph', { 'aria-hidden': 'true', html: Mock.icon('exclamationmark.triangle.fill', { fill: true, size: '22px' }) });
+    var words = h('div.ln-words', h('div.ln-title', { role: 'heading', 'aria-level': '2' }, c[0]), h('div.ln-message', c[1]));
+    return h('div.ui-glass.ln-card', { role: 'group', 'aria-label': c[0], style: { bottom: bottom + 'px', width: width + 'px', left: (room - width) / 2 + 'px' } },
+      h('div.ln-top', { style: ctx.axSize ? { justifyContent: 'space-between' } : {} }, glyph, ctx.axSize ? null : words, close),
+      ctx.axSize ? words : null,
+      key === 'update' ? null : button(busy));
+  }
+  function home(key, busy) {
+    return function (ctx) {
+      var page = LL.homePage(ctx, {});
+      if (!key) return page;
+      return h('div', { style: { position: 'absolute', inset: '0' } }, page, card(ctx, key, busy));
+    };
+  }
+
+  /* Motion helpers: the card slides 24 pt and fades (standard 0.3 s); Reduce Motion fades only. */
+  function move(node, show) {
+    if (Mock.settings.reduceMotion) return A.fade(node, { from: show ? 0 : 1, to: show ? 1 : 0, ms: 350 });
+    var off = { opacity: 0, transform: 'translateY(24px)' }, on = { opacity: 1, transform: 'none' };
+    return node.animate(show ? [off, on] : [on, off], { duration: A.ms.standard(), easing: A.easing.standard, fill: 'both' }).finished.catch(function () {});
+  }
+  function swapBusy(node, busy) { node.replaceChild(button(busy), node.lastChild); node.querySelector('.ln-close').disabled = busy; }
+  function say(node, key) { node.querySelector('.ln-title').textContent = COPY[key][0]; node.querySelector('.ln-message').textContent = COPY[key][1]; }
+  function flow(ending) {
+    return function (stage) {
+      var node = stage.querySelector('.ln-card');
+      return move(node, true).then(function () { return Mock.sleep(900); })
+        .then(function () { swapBusy(node, true); return Mock.sleep(1400); })
+        .then(function () { swapBusy(node, false); if (ending) { say(node, ending); return Mock.sleep(1200); } return move(node, false); });
+    };
+  }
+
+  Mock.mount({
+    kind: 'flow', id: 'layout-update-retry', title: 'Layout update failed, and Try Again', area: 'shell', status: 'shipped',
+    summary: 'What the person sees when a new layout cannot be used while the last good one stays on screen: a glass card above the tab bar that never blocks the page. Try Again asks Home Assistant afresh, shows progress on the button, and ends in the updated layout or a card that says what went wrong. It does everything a sign-out and sign-in would, without leaving the page.',
+    source: ['apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUILayoutNotice.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIProductionHost.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIProductionRuntime.swift', 'apple/Sources/HassCore/ServerUI/ServerUIPublicationStore.swift'],
+    spec: ['.agents/design/server-ui-boundary.md', '.agents/platforms/apple/architecture.md'],
+    patterns: ['state-message', 'copy', 'motion', 'hinge-avoidance'],
+    hig: ['Feedback', 'Alerts', 'Materials', 'Progress indicators', 'Writing', 'Designing for iPhone Duo'],
+    kitComponents: ['PrimaryButton', 'ArcSpinner'],
+    devices: ['iphone', 'duo-folded', 'duo-unfolded-portrait', 'duo-unfolded-landscape', 'ipad-portrait', 'ipad-landscape'],
+
+    states: {
+      'default': { title: '1 · The new layout could not be used', note: 'The last good layout stays and keeps working behind the card. The message gives the reason: here Home Assistant refused the request, as it does while it restarts.', render: home('notReady') },
+      'retrying': { title: '2 · Try Again pressed', note: 'The button turns busy at once and stays busy until the answer has been accepted or refused (at least 0.6 s, at most 15 s). The words stay; Close waits.', render: home('notReady', true) },
+      'updated': { title: '3 · It worked', note: 'The card leaves and the current layout is on screen. VoiceOver says "Layout updated". Also the result when Home Assistant answers that the layout on screen is already its newest.', render: home() },
+      'no-answer': { title: '3 · Or: no answer in 15 s', note: 'The card stays with the reason and Try Again is ready again.', render: home('noAnswer') },
+      'refused': { title: '3 · Or: Home Assistant refused again', note: 'A second refusal is no longer put down to a restart.', render: home('refusedAgain') },
+      'invalid': { title: 'The app could not use the layout', render: home('invalid') },
+      'image': { title: 'An image did not load', render: home('image') },
+      'storage': { title: 'The layout could not be saved', render: home('storage') },
+      'error': { title: 'Any other failure', render: home('other') },
+      'house-settings': { title: 'The house configuration no longer fits the layout', note: 'Only for a real mismatch. A configuration that arrives while someone is editing applies by itself when they finish, with no card.', render: home('house') },
+      'update': { title: 'The new layout needs a newer app', note: 'Close only: asking again cannot make the app newer.', render: home('update') },
+      'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, render: home('notReady') },
+    },
+
+    motion: [
+      { id: 'retry-works', what: 'Try Again works: card in, busy, card out', token: 'standard 0.3 s: opacity and a 24 pt slide', state: 'default', source: 'UKServerUIProductionHost.presentNotice, retryLayout, hideNotice', reduce: 'cross-fade 0.35 s, no slide', play: flow(null) },
+      { id: 'retry-no-answer', what: 'Try Again hears nothing: busy, then the new reason in place', token: 'none for the words; the card does not move', state: 'default', source: 'UKServerUIProductionHost.showNotice', reduce: 'unchanged', play: flow('noAnswer') },
+    ],
+    transitions: [
+      { from: 'Failed', to: 'Updated', kind: 'fade', state: 'default', note: 'The layout underneath is replaced in place, never blanked.', play: flow(null) },
+    ],
+
+    a11y: [
+      { rule: 'Announced, focus kept', note: 'The title and message are announced when the card appears or its words change; focus does not move. Try Again announces "Trying Again…", then "Layout updated" or the reason.' },
+      { rule: 'Reading order', note: 'Title (a heading), message, Close, Try Again. The glyph is hidden.' },
+      { rule: 'Identifiers', note: 'server-ui.production.status (the card), .refresh (Try Again), .dismiss (Close).' },
+      { rule: 'Dynamic Type', note: 'Both texts and the button wrap at every size; when the words are taller than the room they scroll and Try Again stays put. At the accessibility sizes the words sit below the glyph and Close, at the card\'s full width.' },
+      { rule: 'Not colour alone', note: 'The orange triangle always sits beside words.' },
+    ],
+
+    reviews: {
+      date: '2026-12-29', by: 'HIG and UIKit review against the code and the hosted captures',
+      hig: [
+        { rule: 'Feedback: show a problem without blocking', verdict: 'pass', note: 'The home keeps working, so this is a card and not an alert; Close dismisses it.', by: 'HIG review' },
+        { rule: 'Progress indicators: show progress where it was asked for', verdict: 'pass', note: 'The pressed button holds the arc and "Trying Again…".', by: 'HIG review' },
+        { rule: 'Buttons: one prominent button', verdict: 'pass', note: 'Try Again only; Close is the system close button.', by: 'HIG review' },
+      ],
+      swiftui: [
+        { rule: 'System components first', verdict: 'pass', note: 'UIGlassEffect through UKGlassView, UIButton(type: .close) and the canonical UKPrimaryButton.', by: 'UIKit review' },
+      ],
+    },
+
+    notes: [
+      'The words are compiled. The Studio neither authors nor offers them.',
+      'loading, empty, offline, refreshing, long-text: not states of this flow. Offline has its own chip (flows/offline-reconnect); with no layout at all the page is pages/shell/server-ui-boundary.',
+      'The kit draws the glass as a tinted blur; the app uses the system material.',
+    ],
+    changelog: [{ date: '2026-12-29', note: 'Every message gives a reason and something to do; Update Required and the second refusal added.' }, { date: '2026-12-29', note: 'First pass: replaces the plain text strip; Try Again shows progress and its result.' }],
+  });
+})();
+</script></body></html>

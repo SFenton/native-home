@@ -365,11 +365,7 @@ struct ServerUICompositionCompiler {
             (permissions.firstIndex(of: .notifications) ?? 3) > (permissions.firstIndex(of: .timeSensitive) ?? 0) {
             add(.invalidCombination, c.path("setup"))
         }
-        let recovery = try c.field("recovery")
-        return try .init(arrivalAnnouncement: c.s("arrivalAnnouncement"),
-            recovery: .init(loadingTitle: recovery.s("loadingTitle"), unavailableTitle: recovery.s("unavailableTitle"),
-                            unavailableMessage: recovery.s("unavailableMessage"), retryLabel: recovery.s("retryLabel")),
-            setup: steps)
+        return try .init(arrivalAnnouncement: c.s("arrivalAnnouncement"), setup: steps)
     }
 
     // MARK: - Policies, geometry and symbols

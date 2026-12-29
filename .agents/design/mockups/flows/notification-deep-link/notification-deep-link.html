@@ -14,6 +14,13 @@
   function kitchen(c) { return SN.pushedPage(c, { title: 'Kitchen' }); }
   function vacuums(c) { return SN.pushedPage(c, { title: 'Vacuums', body: [h('div.ui-section', K.PageSectionHeader({ title: 'Robot Vacuums' }), K.TileGrid({ min: 150, max: 2, items: [{ title: 'Main Floor Vacuum', subtitle: 'Cleaning · Kitchen', symbol: 'robotic.vacuum', family: 'cleaning', isActive: true, progress: .4 }, { title: 'Upstairs Vacuum', subtitle: 'Docked', symbol: 'robotic.vacuum', family: 'cleaning', isActive: false }] }))] }); }
   function sheetOver(c, page) { return Mock.sheet(c, { title: 'Kitchen', subtitle: 'Main Floor Vacuum', detent: 'large', size: 'page', trailing: 'close', content: h('div', { style: { padding: '8px 16px 24px', maxWidth: '560px', margin: '0 auto' } }, K.TileGrid({ min: 150, max: 2, items: [{ title: 'Main Floor Vacuum', subtitle: 'Cleaning · Kitchen', symbol: 'robotic.vacuum', family: 'cleaning', isActive: true, progress: .4 }, { title: 'Kitchen Lights', subtitle: 'On at 70%', symbol: 'lightbulb', family: 'lights', isActive: true, progress: .7 }] })), presenter: page }); }
+  /* A link while a sheet with a form is open. */
+  function formOver(c, alert) {
+    var field = h('div', { style: { padding: '12px 16px', borderRadius: '26px', background: 'rgba(120,120,128,.24)', font: 'var(--fs-body) var(--font)' } }, 'Water the plants');
+    var sheet = Mock.sheet(c, { title: 'New Chore', detent: 'large', size: 'page', trailing: 'close', content: h('div', { style: { padding: '8px 16px 24px' } }, field), presenter: root(c, 'home') });
+    if (!alert) return sheet;
+    return h('div', { style: { position: 'absolute', inset: 0 } }, sheet, h('div.ui-alert-scrim', K.Alert({ ctx: c, title: 'Discard changes?', buttons: [{ title: 'Keep Editing', role: 'cancel' }, { title: 'Discard Changes', role: 'destructive' }] })));
+  }
   function table(head, rows) { return h('div.k-table-wrap', { style: { color: 'var(--k-fg)' } }, h('table', h('thead', h('tr', head.map(function (t) { return h('th', t); }))), h('tbody', rows.map(function (r) { return h('tr', r.map(function (c) { return h('td', typeof c === 'string' ? c : c); })); })))); }
   function code(t) { return h('code', t); }
 
@@ -43,6 +50,8 @@
       'live-activity-tap-job-page': { title: '5a. Live Activity: tap the vacuum job', note: 'fentonhome://liveactivity?url=/sfenton-react-dash/home?path=vacuums', render: function (c) {
         return sys(c, 'LIVE ACTIVITY (LOCK SCREEN)', [SN.liveActivity({ title: 'Main Floor Vacuum', status: 'Cleaning · Kitchen', value: '40%' })]); } },
       'lands-job-page': { title: '5b. Lands on the job\'s page', note: 'the Vacuums page is pushed on Home', render: function (c) { return vacuums(c); } },
+      'sheet-open': { title: '6a. A link arrives while a sheet is open', note: 'Without changes, or with a form set to discard, the sheet closes and the page opens. A save in progress finishes first; if it fails, the form stays with its error and the link is dropped.', render: function (c) { return formOver(c, false); } },
+      'unsaved-changes': { title: '6b. The form has unsaved changes and is set to ask', note: 'The form\'s own discard prompt; nothing about links is set in Studio. Discard Changes closes the sheet and opens the page. Keep Editing stays and drops the link.', render: function (c) { return formOver(c, true); } },
       'unknown-page': { title: 'A route the app has no page for', note: 'opens Home (and drops the link): PushDestination.homePage with no HomeRoute leaves Home\'s stack empty', render: function (c) { return root(c, 'home'); } },
       'link-mapping': { title: 'How a link maps to a page', note: 'PushLink then PushDestination(dashboardPath:)', render: function (c) {
         return h('div', { style: { position: 'absolute', inset: 0, background: '#111723', overflow: 'auto', padding: (c.device.barTop + 60) + 'px 16px 40px', color: '#fff' } },
@@ -105,7 +114,7 @@
       'Spotlight descriptions start with "S+H" (app-name.md); the mockup shows that prefix. Settings has no shortcut of its own (four shortcuts; AppPageOption has five pages).',
       'The notification and Live Activity states are not tied to a device name: they use the selected device\'s window only for size.',
     ],
-    changelog: [{ date: '2026-10-23', note: 'First pass: push to section and to page with an anchor sheet, Spotlight, App Shortcut, Live Activity, link mapping.' }],
+    changelog: [{ date: '2026-12-29', note: 'A link closes what is open and asks with the form\'s own discard prompt, instead of waiting behind a "Couldn\'t Open Page" card.' }, { date: '2026-10-23', note: 'First pass: push to section and to page with an anchor sheet, Spotlight, App Shortcut, Live Activity, link mapping.' }],
   });
 })();
 </script></body></html>

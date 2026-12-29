@@ -89,12 +89,7 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         typealias Copy = UKServerUIProductionHost.BoundaryCopy
         XCTAssertEqual(Copy.tryAgain, "Try Again")
         XCTAssertEqual(Copy.tryingAgain, "Trying Again\u{2026}")
-        XCTAssertEqual(Copy.clear, "Clear Rejected Layout")
         XCTAssertEqual(Copy.signOut, "Sign Out")
-        XCTAssertEqual(Copy.clearAlert.title, "Clear Rejected Layout?")
-        XCTAssertEqual(Copy.clearAlert.message, "Only this account's downloaded layout will be cleared. Your Home Assistant sign-in is kept.")
-        XCTAssertEqual(Copy.clearAlert.confirm, AlertCopy.Action(title: "Clear Layout", role: .destructive))
-        XCTAssertEqual(Copy.clearAlert.cancel, .cancel)
         let waiting = UKServerUIProductionHost.Boundary(remote: .waiting, status: .idle, storeMissing: false, expired: false, adoptionFailed: false)
         XCTAssertEqual(waiting.title, "Getting Your Layout\u{2026}")
         XCTAssertEqual(waiting.title.unicodeScalars.last?.value, 0x2026, "One ellipsis character, not three dots")
@@ -108,9 +103,8 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         let view = rig.host.view!
         let heading = try XCTUnwrap(label("Getting Your Layout\u{2026}", in: view), "The waiting title ends in the ellipsis character")
         XCTAssertTrue(heading.accessibilityTraits.contains(.header))
-        XCTAssertNotNil(label("Waiting for your Home Assistant to send the layout.", in: view))
+        XCTAssertNotNil(label("Downloading your layout.", in: view))
         XCTAssertNil(button("server-ui.production.retry", in: view), "Nothing to retry while waiting")
-        XCTAssertNil(views("server-ui.production.clear", in: view).first(where: { !$0.isHidden }), "Clear is for the failed state")
         let signOut = try XCTUnwrap(button("server-ui.production.signOut", in: view) as? UIButton)
         XCTAssertEqual(signOut.currentTitle, "Sign Out")
         XCTAssertGreaterThanOrEqual(signOut.bounds.height, 44)
@@ -123,39 +117,23 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         XCTAssertLessThan(titleY, view.convert(signOut.bounds, from: signOut).minY)
     }
 
-    func testTheFailedBoundaryOffersTryAgainClearAndSignOutAndShowsTheBusyTitleWhileRetrying() throws {
+    func testTheFailedBoundaryOffersTryAgainAndSignOutAndShowsTheBusyTitleWhileRetrying() throws {
         let rig = try rig(fails: true)
         defer { rig.close() }
         let view = rig.host.view!
-        XCTAssertTrue(HostedPage.until { self.label("Layout Unavailable", in: view) != nil }, "A failed subscription shows the failed state")
+        XCTAssertTrue(HostedPage.until { self.label("Couldn't Open Layout", in: view) != nil }, "An unreadable answer shows the failed state")
         let retry = try XCTUnwrap(button("server-ui.production.retry", in: view) as? UKPrimaryButton)
         XCTAssertEqual(retry.title, "Try Again")
         XCTAssertFalse(retry.isBusy)
-        let clear = try XCTUnwrap(button("server-ui.production.clear", in: view) as? UIButton)
-        XCTAssertEqual(clear.currentTitle, "Clear Rejected Layout")
-        XCTAssertFalse(clear.isHidden)
         XCTAssertEqual((button("server-ui.production.signOut", in: view) as? UIButton)?.currentTitle, "Sign Out")
         retry.sendActions(for: .touchUpInside)
         let busy = try XCTUnwrap(button("server-ui.production.retry", in: view) as? UKPrimaryButton)
         XCTAssertTrue(busy.isBusy, "The button answers where it was pressed")
         XCTAssertEqual(busy.activeTitle, "Trying Again\u{2026}")
+        XCTAssertNotNil(label("Couldn't Open Layout", in: view), "The page keeps its words while the bad copy is dropped and asked for again")
     }
 
     // MARK: Alert flow
-
-    func testClearAsksFirstWithACancelAndADestructiveClearLayout() throws {
-        let rig = try rig(fails: true)
-        defer { rig.close() }
-        let view = rig.host.view!
-        XCTAssertTrue(HostedPage.until { self.label("Layout Unavailable", in: view) != nil })
-        (try XCTUnwrap(button("server-ui.production.clear", in: view) as? UIButton)).sendActions(for: .touchUpInside)
-        HostedPage.wait(0.4)
-        let alert = try XCTUnwrap(FeatureHost.alert(on: rig.host))
-        XCTAssertEqual(alert.title, "Clear Rejected Layout?")
-        XCTAssertEqual(alert.message, "Only this account's downloaded layout will be cleared. Your Home Assistant sign-in is kept.")
-        XCTAssertEqual(alert.actions.map(\.title), ["Cancel", "Clear Layout"])
-        XCTAssertEqual(alert.actions.map(\.style), [.cancel, .destructive])
-    }
 
     func testSignOutAsksWithTheSharedAlertAndItsFailureNamesThisDeviceWithTryAgainAndCancel() throws {
         let rig = try rig()
@@ -199,13 +177,13 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         let rig = try rig(fails: true, category: .accessibilityExtraExtraExtraLarge)
         defer { rig.close() }
         let view = rig.host.view!
-        XCTAssertTrue(HostedPage.until { self.label("Layout Unavailable", in: view) != nil })
+        XCTAssertTrue(HostedPage.until { self.label("Couldn't Open Layout", in: view) != nil })
         HostedPage.wait(0.2)
         view.layoutIfNeeded()
         let scroll = try XCTUnwrap(HostedPage.descendants(of: view).compactMap { $0 as? UIScrollView }
             .first { $0.superview?.accessibilityIdentifier == "server-ui.production.recoveryRegion" })
         XCTAssertGreaterThanOrEqual(scroll.contentSize.height, scroll.bounds.height)
-        for identifier in ["server-ui.production.retry", "server-ui.production.clear", "server-ui.production.signOut"] {
+        for identifier in ["server-ui.production.retry", "server-ui.production.signOut"] {
             let control = try XCTUnwrap(button(identifier, in: view), identifier)
             XCTAssertGreaterThanOrEqual(control.bounds.height, 44, identifier)
             XCTAssertLessThanOrEqual(control.convert(control.bounds, to: scroll).maxX, scroll.contentSize.width + 0.5, identifier)
@@ -221,7 +199,7 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
     private func columnFrames(_ rig: Rig) throws -> [CGRect] {
         let view = rig.host.view!
         view.layoutIfNeeded()
-        let identifiers = ["server-ui.production.recovery", "server-ui.production.clear", "server-ui.production.signOut"]
+        let identifiers = ["server-ui.production.recovery", "server-ui.production.signOut"]
         return try identifiers.compactMap { identifier in
             let found = try XCTUnwrap(button(identifier, in: view), identifier)
             return found.isHidden ? nil : found.convert(found.bounds, to: nil)
@@ -234,10 +212,10 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         let rig = try rig(fails: true, size: duoInner, free: true)
         defer { rig.close() }
         let view = rig.host.view!
-        XCTAssertTrue(HostedPage.until { self.label("Layout Unavailable", in: view) != nil })
+        XCTAssertTrue(HostedPage.until { self.label("Couldn't Open Layout", in: view) != nil })
         HostedPage.wait(0.2)
         let frames = try columnFrames(rig)
-        XCTAssertEqual(frames.count, 3, "State, Clear and Sign Out are all in the column")
+        XCTAssertEqual(frames.count, 2, "State and Sign Out are both in the column")
         for frame in frames {
             XCTAssertLessThanOrEqual(frame.maxX, band.minX + 0.5, "In the leading region, clear of the band")
             XCTAssertFalse(frame.insetBy(dx: 0.5, dy: 0).intersects(band))
@@ -252,7 +230,7 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         let rig = try rig(fails: true, size: duoInner, free: true)
         defer { rig.close() }
         let view = rig.host.view!
-        XCTAssertTrue(HostedPage.until { self.label("Layout Unavailable", in: view) != nil })
+        XCTAssertTrue(HostedPage.until { self.label("Couldn't Open Layout", in: view) != nil })
         let flat = try columnFrames(rig)
         for frame in flat { XCTAssertEqual(frame.midX, duoInner.width / 2, accuracy: 1, "Lying flat the column is centred") }
         UKHinge.frame = band

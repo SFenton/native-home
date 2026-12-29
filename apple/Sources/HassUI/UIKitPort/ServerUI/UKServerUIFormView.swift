@@ -64,6 +64,10 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         let allowsBusyExit = session?.isBusy == true && session?.exitWhileBusy != .blocked
         return (saving || session?.isBusy == true) && !allowsBusyExit
     }
+    /// A save (or another operation nobody may leave) is running, as opposed to the form still opening or asking something.
+    var isSaving: Bool { !ended && !opening && !commandPrompt && blocksExit }
+    /// The form is still here with the reason its last save or operation failed.
+    var showsFailure: Bool { !ended && !blocksExit && session != nil && (failure ?? session?.error) != nil }
     /// An edited draft always asks before it is dropped (modal-sheet rule 15), also while a `.cancel` busy exit
     /// would end in-flight work; only a `.confirm` busy exit asks its own question instead.
     var needsDiscard: Bool {
@@ -620,7 +624,8 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         return false
     }
 
-    private func save() {
+    /// Saves the draft; also the seam a hosted test presses Save through.
+    func save() {
         guard !blocksExit, !finishedNavigation, let session, session.canSave, let page,
               (session as? any ServerUISteppedFormSession)?.progress.canSubmit != false else { return }
         saving = true

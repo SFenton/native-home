@@ -8358,6 +8358,54 @@
       "weight": 2
     },
     {
+      "id": "layout-update-retry",
+      "kind": "flow",
+      "area": "shell",
+      "title": "Layout update failed, and Try Again",
+      "path": "flows/layout-update-retry",
+      "sources": [
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUILayoutNotice.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIProductionHost.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIProductionRuntime.swift",
+        "apple/Sources/HassCore/ServerUI/ServerUIPublicationStore.swift"
+      ],
+      "docs": [
+        ".agents/design/server-ui-boundary.md",
+        ".agents/platforms/apple/architecture.md"
+      ],
+      "patterns": [
+        "state-message",
+        "copy",
+        "motion",
+        "hinge-avoidance"
+      ],
+      "presentedFrom": [],
+      "presents": [],
+      "devices": [
+        "iphone",
+        "duo",
+        "ipad"
+      ],
+      "appearance": "dark-page",
+      "statesHint": [
+        "failed",
+        "retrying",
+        "updated",
+        "no answer",
+        "refused",
+        "ax5"
+      ],
+      "motionHint": [
+        "card in and out",
+        "busy button"
+      ],
+      "inFlight": null,
+      "owner": "shell-navigation",
+      "mockup": "flows/layout-update-retry/layout-update-retry.html",
+      "status": "shipped",
+      "weight": 2
+    },
+    {
       "id": "offline-reconnect",
       "kind": "flow",
       "area": "shell",
@@ -9466,7 +9514,7 @@
       ],
       "status": "decided",
       "mockup": "proposals/server-ui-boundary-copy/server-ui-boundary-copy.html",
-      "note": "Owner picked A on 2026-11-15: the built strings stay, with the two approved rewordings."
+      "note": "Owner picked A on 2026-11-15: the built strings stay, with the two approved rewordings. Superseded 2026-12-29: the owner reworded every state (pages/shell/server-ui-boundary)."
     },
     {
       "id": "tile-swipe",

@@ -120,10 +120,11 @@ enum ServerUICompositionShape {
         object([
             "type": fixed("native-bootstrap@1"),
             "arrivalAnnouncement": title,
-            "recovery": object([
+            // Never read: the app words its own recovery. Accepted only so a layout published before the field was retired still loads.
+            "recovery": .optional(object([
                 "loadingTitle": title, "unavailableTitle": title,
                 "unavailableMessage": .text(2_000, blank: false), "retryLabel": label
-            ]),
+            ])),
             "setup": .array(object([
                 "permission": .choice(["notifications", "time-sensitive", "location"]),
                 "explanation": .optional(.text(2_000, blank: false))

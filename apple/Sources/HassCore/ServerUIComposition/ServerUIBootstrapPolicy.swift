@@ -6,16 +6,7 @@ import Foundation
 /// Authentication fields, credentials, permission decisions and system-alert actions remain native.
 public struct ServerUIBootstrapPolicy: Equatable, Sendable {
     public let arrivalAnnouncement: String
-    public let recovery: Recovery
     public let setup: [PermissionExplanation]
-
-    /// The authored recovery.
-    public struct Recovery: Equatable, Sendable {
-        public let loadingTitle: String
-        public let unavailableTitle: String
-        public let unavailableMessage: String
-        public let retryLabel: String
-    }
 
     /// The authored permission choices.
     public enum Permission: String, CaseIterable, Sendable {

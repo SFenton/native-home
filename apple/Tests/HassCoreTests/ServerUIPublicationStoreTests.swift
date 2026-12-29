@@ -268,6 +268,57 @@ private actor Gate {
         #expect(instance.document?.name == "Two")
     }
 
+    /// Home Assistant refuses the subscription while it restarts, then answers with the layout already on screen.
+    @Test(arguments: [ServerUIStoreError.subscription, .malformedEvent])
+    func aServerThatConfirmsTheLayoutOnScreenClearsAnEarlierFailure(failure: ServerUIStoreError) async throws {
+        let dir = F.directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let log = PreparationLog()
+        let instance = try await bound(dir, log)
+        await instance.apply(try F.event(revision: 1, name: "One"))
+        await instance.apply(.invalid(failure))
+        #expect(instance.status == .failure(failure))
+        await instance.apply(try F.event(revision: 1, name: "One"))
+        #expect(instance.status == .ready)
+        #expect(instance.rejection == nil)
+        #expect(await log.prepares.count == 1, "nothing is staged again")
+    }
+
+    @Test func tryAgainPreparesContentThatWasRefusedEarlier() async throws {
+        let dir = F.directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let log = PreparationLog()
+        var refusing = false
+        let instance = try await bound(dir, log, validate: { _, _ in
+            if refusing { throw ServerUICompositionError(.unsupportedCapability, "/capabilities/0") }
+        })
+        await instance.apply(try F.event(revision: 1, name: "One"))
+        refusing = true
+        await instance.apply(try F.event(revision: 2, name: "Two"))
+        #expect(instance.document?.name == "One")
+        refusing = false
+        instance.forgetRejection()
+        await instance.apply(try F.event(revision: 2, name: "Two"))
+        #expect(instance.document?.name == "Two")
+        #expect(instance.status == .ready)
+    }
+
+    /// A resubscription cancels the task that delivered the last event; the acceptance it started still finishes.
+    @Test func anAcceptanceSurvivesTheCancellationOfTheTaskThatDeliveredIt() async throws {
+        let dir = F.directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let log = PreparationLog()
+        let instance = try await bound(dir, log)
+        let event = try F.event(revision: 1, name: "One")
+        let delivery = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            await instance.apply(event)
+        }
+        await delivery.value
+        #expect(instance.document?.name == "One")
+        #expect(instance.status == .ready)
+    }
+
     /// A provider whose inputs (house configuration, the user) have not arrived defers the layout; it is neither rejected nor reloaded.
     @Test func aLayoutWaitingForItsInputsIsHeldLoadingAndCommitsWhenTheyArrive() async throws {
         let dir = F.directory()

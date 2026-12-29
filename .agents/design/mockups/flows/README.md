@@ -2,13 +2,14 @@
 
 > **What:** every flow mockup, by area, generated from [catalog.json](../catalog.json). **Read when:** you need to see how a flow looks today, or to find the mockup to update. Sequences across screens: launch, sign-in, navigation, offline.
 
-## shell (13)
+## shell (14)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Cold launch, signed in (snapshot, no intro)](launch-cold-signed-in/launch-cold-signed-in.html) | `launch-cold-signed-in` | shipped | iphone, duo, ipad |  |
 | [Cold launch, signed out (intro)](launch-cold-signed-out/launch-cold-signed-out.html) | `launch-cold-signed-out` | shipped | iphone, duo, ipad |  |
 | [Flyout navigation (iPad, unfolded Duo, iPhone menu button)](flyout-navigation/flyout-navigation.html) | `flyout-navigation` | shipped | iphone, duo, ipad |  |
+| [Layout update failed, and Try Again](layout-update-retry/layout-update-retry.html) | `layout-update-retry` | shipped | iphone, duo, ipad |  |
 | [Notification, Spotlight and Live Activity deep links](notification-deep-link/notification-deep-link.html) | `notification-deep-link` | shipped | iphone, duo, ipad |  |
 | [Offline and reconnect](offline-reconnect/offline-reconnect.html) | `offline-reconnect` | shipped | iphone, duo, ipad |  |
 | [Push and pop within a section stack](push-pop-navigation/push-pop-navigation.html) | `push-pop-navigation` | shipped | iphone, duo, ipad |  |
