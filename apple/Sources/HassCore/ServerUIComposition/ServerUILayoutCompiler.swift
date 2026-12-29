@@ -170,6 +170,18 @@ extension ServerUICompositionCompiler {
                 try parts.discs.append(self.disc(disc, id: id, action: compiled))
             }
         }
+        if props.value["bodyDiscId"] != nil {
+            require("tile-body")
+            let body = try props.s("bodyDiscId")
+            if !parts.discs.contains(where: { $0.id == body }) { add(.invalidReference, props.path("bodyDiscId")) }
+            else if c.value["action"] != nil { add(.invalidCombination, props.path("bodyDiscId")) }
+            parts.bodyDiscId = body
+        }
+        if props.value["personalization"] != nil {
+            require("tile-body")
+            let titles = try props.field("personalization")
+            tile.personalization = try .init(residentId: titles.s("residentId"), ownTitle: titles.s("ownTitle"), otherTitle: titles.s("otherTitle"))
+        }
         if props.value["subtitle"] != nil || props.value["progress"] != nil || props.value["discs"] != nil || c.value["action"] != nil {
             require("tile-parts")
         }

@@ -95,6 +95,10 @@ extension ServerUICompositionCompiler {
         result.iconRule = icon.1
         result.labelValue = labelValue
         result.namesTile = try names ? disc.b("namesTile") : false
+        if disc.value["holdsProgress"] != nil {
+            require("tile-body")
+            result.holdsProgress = try disc.b("holdsProgress")
+        }
         return result
     }
 

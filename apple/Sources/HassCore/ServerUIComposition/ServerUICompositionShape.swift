@@ -1023,8 +1023,13 @@ enum ServerUICompositionShape {
                 else { ordinary }
             if projection != nil, case .object(let props)? = value["props"] {
                 let propsPointer = ServerUICompositionJSON.pointer(pointer, "props")
-                for key in ["glyphPlacement"] where props[key] != nil {
+                for key in ["glyphPlacement", "bodyDiscId", "personalization"] where props[key] != nil {
                     issue(.unknownField, ServerUICompositionJSON.pointer(propsPointer, key))
+                }
+                if projection == "tile-face@1", case .array(let discs)? = props["discs"] {
+                    for (index, disc) in discs.enumerated() where disc["holdsProgress"] != nil {
+                        issue(.unknownField, ServerUICompositionJSON.pointer(propsPointer, "discs") + "/\(index)/holdsProgress")
+                    }
                 }
                 if case .object(let swipe)? = props["swipe"] {
                     for key in ["rest", "zeroWord", "zeroAction", "enabledWhen", "onDragChange", "onRelease", "follow"] where swipe[key] != nil {

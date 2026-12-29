@@ -246,7 +246,7 @@ final class UKServerUIRemoteAtom: UIView, UKGridWrapping {
                         spec.isOn = nil
                     }
                     let specs = device.action == nil ? [] : [spec]
-                    let subtitle = display.isUnavailable ? unavailable : states.first { $0.value == display.state }?.label ?? fallback
+                    let subtitle = display.isUnavailable ? unavailable : states.first { $0.value == display.state }?.label ?? device.stateLabels[display.state] ?? fallback
                     let model = UKGlassTileModel(title: self.title(remote), subtitle: subtitle, symbol: icon.drawn,
                         family: RoomTileFace.family(remote.deviceFamily, icon: icon.drawn),
                         isActive: display.isActive, isUnavailable: display.isUnavailable, isError: controller.lastCommandFailed,
@@ -266,7 +266,7 @@ final class UKServerUIRemoteAtom: UIView, UKGridWrapping {
             }
             return UKRemoteDeviceRow(title: remote.node.title, symbol: icon.drawn, state: {
                 var display = controller.display(device)
-                display.subtitle = display.isUnavailable ? unavailable : states.first { $0.value == display.state }?.label ?? fallback
+                display.subtitle = display.isUnavailable ? unavailable : states.first { $0.value == display.state }?.label ?? device.stateLabels[display.state] ?? fallback
                 return display
             }, action: { [weak self] in
                 self?.perform {
@@ -324,7 +324,7 @@ final class UKServerUIRemoteAtom: UIView, UKGridWrapping {
                 let display = controller.display(device)
                 let specs = session.cardActions(appearances)
                 let failed = controller.lastCommandFailed || controller.volumeWriteFailed
-                let text = failed ? errorText : display.isUnavailable ? unavailable : states.first { $0.value == display.state }?.label ?? fallback
+                let text = failed ? errorText : display.isUnavailable ? unavailable : states.first { $0.value == display.state }?.label ?? device.stateLabels[display.state] ?? fallback
                 var model = UKGlassTileModel(title: remote.node.title, subtitle: text, symbol: icon.drawn, family: .media,
                                              isActive: display.isActive, isError: failed,
                                              behavior: TileBehavior(.navigation(actionCount: specs.items.count), primary: nil),

@@ -2703,6 +2703,19 @@
    ]
   },
   {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTile",
+   "swift": [],
+   "journeys": [],
+   "hosted": [
+    "ServerUITileBodyHostedTests",
+    "ServerUIPartsHostedTests",
+    "ServerUIBedroomTilesHostedTests",
+    "ServerUIDeviceGapHostedTests",
+    "ServerUIDoorEquivalenceHostedTests",
+    "UKHostedSliderPowerSpinTests"
+   ]
+  },
+  {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICallRunner",
    "swift": [],
    "journeys": [],
