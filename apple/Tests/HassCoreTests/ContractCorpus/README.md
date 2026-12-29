@@ -16,7 +16,7 @@ Both repositories carry the same envelope fixtures, index and pending list byte 
   this list; update it only after the compatible reader ships.
 - `tile-ground-*` (6 accept, 10 reject) covers `sh.tile-ground@1`: optional exact off/disabled grounds, appearance pairs,
   library template emission, absent defaults and projected-face refusal. Regenerate with `scripts/generate-tile-ground-corpus.ts`.
-- `tile-body-*` (6 accept, 8 reject) covers `sh.tile-body@1`: a tile whose body runs a button, a button that holds the in-progress
+- `tile-body-*` (7 accept, 8 reject) covers `sh.tile-body@1`: a tile whose body runs a button, a button that holds the in-progress
   look and a title that follows the viewer, with refusals for an unknown button, a second destination and projected faces.
   Regenerate with `scripts/generate-tile-body-corpus.ts`.
 - The `sheet-subtitle-*` files cover `sh.sheet-subtitle@1`: the optional root presentation slot accepts a literal, typed
