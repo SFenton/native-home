@@ -68,21 +68,25 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         XCTAssertFalse(waiting.canRetry)
         let unpublished = boundary(.unpublished)
         XCTAssertEqual(unpublished.title, "No Layout Published")
-        XCTAssertTrue(unpublished.canRetry && unpublished.isFinal && !unpublished.offersClear)
+        XCTAssertTrue(unpublished.canRetry && unpublished.isFinal)
         let incompatible = boundary(.incompatible(missing: ["sh.future@1"]))
         XCTAssertEqual(incompatible.title, "Update Required")
-        XCTAssertTrue(incompatible.message.contains("Update the app"))
+        XCTAssertEqual(incompatible.message, "Your downloaded layout requires an app update. Install the latest version of the app to continue.")
         XCTAssertFalse(incompatible.canRetry)
         XCTAssertTrue(incompatible.isFinal)
         let failed = boundary(.waiting, status: .failure(.subscription))
-        XCTAssertEqual(failed.title, "Layout Unavailable")
-        XCTAssertTrue(failed.canRetry && failed.offersClear)
-        XCTAssertEqual(boundary(expired: true).title, "Layout Unavailable")
-        let stuck = boundary(adoptionFailed: true)
-        XCTAssertFalse(stuck.canRetry)
-        XCTAssertFalse(stuck.offersClear)
-        let missing = boundary(storeMissing: true)
-        XCTAssertFalse(missing.canRetry || missing.offersClear)
+        XCTAssertEqual(failed.title, "Couldn't Get Layout")
+        XCTAssertEqual(failed.message, UKServerUILayoutNotice.refused)
+        XCTAssertTrue(failed.canRetry)
+        let rejected = boundary(status: .failure(.acceptanceRejected))
+        XCTAssertEqual(rejected.title, "Couldn't Open Layout")
+        XCTAssertTrue(rejected.canRetry && rejected.message.contains("contact your Home Assistant administrator"))
+        XCTAssertTrue(boundary(status: .failure(.cacheWrite)).message.contains("free storage"))
+        let late = boundary(expired: true)
+        XCTAssertEqual(late.title, "Couldn't Get Layout")
+        XCTAssertTrue(late.canRetry)
+        XCTAssertEqual(boundary(adoptionFailed: true), rejected, "A saved copy that cannot be drawn reads like any other bad layout")
+        XCTAssertEqual(boundary(storeMissing: true), rejected)
         XCTAssertTrue(UKServerUIRendererError(code: .interactionBlocked, pointer: "/document").isDeferred)
         XCTAssertFalse(UKServerUIRendererError(code: .symbolUnavailable, pointer: "/document").isDeferred)
         XCTAssertTrue(SetupCoordinator.ConfigurationError.interactionPending.isDeferred)
@@ -247,6 +251,7 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         shown = await HostedPage.settle { !notice.retry.isBusy }
         XCTAssertTrue(shown)
         XCTAssertTrue(card() === notice, "The card does not blink out and back")
+        XCTAssertTrue(HostedPage.labels(in: notice).contains(UKServerUILayoutNotice.refusedAgain), "A second refusal is not put down to a restart")
 
         // At the largest text size the words scroll and both buttons stay on screen.
         host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
@@ -272,24 +277,138 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         XCTAssertTrue(shown, "Try Again alone clears the notice")
         XCTAssertEqual(runtime.store?.status, .ready)
         attach(window, "notice-recovered")
+
+        // A newer layout this build cannot read: the layout stays, and the card asks for an update instead of a retry.
+        await runtime.store?.apply(.incompatible(epoch: "epoch-1", revision: 2, missing: ["sh.future@1"]))
+        shown = await HostedPage.settle { card() != nil }
+        XCTAssertTrue(shown)
+        XCTAssertNotNil(host.renderer)
+        await HostedPage.pump(passes: 30)
+        let update = try XCTUnwrap(card())
+        XCTAssertTrue(HostedPage.labels(in: update).contains("Update Required"))
+        XCTAssertTrue(update.retry.isHidden, "Asking again cannot make this build newer")
+        attach(window, "notice-update")
+    }
+
+    /// Runs `body` with a restored layout on screen, a route to its first page and an authored sheet.
+    private func withRestoredLayout(_ body: @MainActor (AppSession, UKServerUIProductionRuntime, UKServerUIProductionHost, HouseConfigCache, SilentPublicationTransport) async throws -> Void) async throws {
+        let directory = URL.temporaryDirectory.appendingPathComponent("restored-\(UUID())")
+        let house = HouseConfigCache(fileURL: directory.appendingPathComponent("house"))
+        let session = AppSession(tokenStore: InMemoryTokenStore(),
+            snapshotCache: EntitySnapshotCache(fileURL: directory.appendingPathComponent("entities")),
+            houseConfigCache: house, buildDefault: nil, launchArguments: [],
+            extensionStore: ExtensionPresentationStore(directory: directory.appendingPathComponent("targets")))
+        defer {
+            session.signOut()
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let server = HassServer(baseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:1")))
+        try session.didSignIn(server: server, tokens: .init(accessToken: "synthetic", expiresAt: .distantFuture, refreshToken: "synthetic"))
+        guard case .signedIn(let connection, _) = session.phase else { return XCTFail("Missing synthetic session") }
+        let routed = try routedPublication()
+        let partition = try ServerUIPublicationPartition(server: server)
+        let seed = ServerUIPublicationStore<Int>(partition: partition, cacheDirectory: partition.storageDirectory(in: directory),
+                                                 prepare: { _, _ in 1 }, discard: { _, _ in })
+        await seed.bind(userID: "ha-user-1")
+        await seed.apply(try Self.published((routed.json, routed.publication)))
+        let transport = SilentPublicationTransport()
+        let runtime = UKServerUIProductionRuntime(session: session, connection: connection, privateRoot: directory, transport: transport)
+        defer { runtime.endSession() }
+        let host = UKServerUIProductionHost(runtime: runtime, session: session, connection: connection, environment: UKShellEnvironment())
+        let window = HostedPage.show(host, size: UIDevice.current.userInterfaceIdiom == .pad ? HostedPage.inScene(CGSize(width: 820, height: 1180)) : HostedPage.phoneSize)
+        defer { window.isHidden = true; host.didMove(toParent: nil) }
+        await HostedPage.pump(passes: 15)
+        try await body(session, runtime, host, house, transport)
+    }
+
+    /// The owner's report: a link behind a sheet used to end in "Couldn't Open Page".
+    func testALinkOverAnOpenSheetClosesItAndOpensWithNoCard() async throws {
+        try await withRestoredLayout { session, _, host, _, _ in
+            let renderer = try XCTUnwrap(host.renderer)
+            session.push.open(RouteRequest(path: "home", anchor: "details"))
+            var done = await HostedPage.settle { session.push.pendingRequest == nil && renderer.modal != nil }
+            XCTAssertTrue(done)
+            await HostedPage.pump(passes: 40)
+            session.push.open(RouteRequest(path: "home"))
+            done = await HostedPage.settle { session.push.pendingRequest == nil && renderer.modal == nil }
+            XCTAssertTrue(done, "The sheet closes by itself")
+            XCTAssertTrue(renderer.navigation.snapshot.presentations.isEmpty)
+            XCTAssertFalse(HostedDriver.identifiers(in: host.view).contains("server-ui.production.status"))
+        }
+    }
+
+    /// A house configuration that arrives while a question is on screen waits for the answer, says nothing, then applies.
+    func testChangedHouseSettingsWaitForAnOpenQuestionAndApplyWithoutACard() async throws {
+        try await withRestoredLayout { session, runtime, host, house, _ in
+            let renderer = try XCTUnwrap(host.renderer)
+            let page = try ServerUIRendererFixture.root(renderer)
+            let question = UIAlertController(title: "Question", message: nil, preferredStyle: .alert)
+            page.present(question, animated: false)
+            var done = await HostedPage.settle { renderer.activeAlert === question && !question.isBeingPresented }
+            XCTAssertTrue(done)
+            let store = try XCTUnwrap(session.houseConfig)
+            try house.save(DemoHouse.config, hash: nil, server: HassServer(baseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:1"))))
+            store.stop()
+            store.start()
+            XCTAssertNotNil(store.current)
+            done = await HostedPage.settle { !runtime.appliesLatestProviders }
+            XCTAssertTrue(done, "The configuration arrived and is waiting")
+            try await Task.sleep(for: .seconds(1.5))
+            XCTAssertFalse(runtime.appliesLatestProviders)
+            XCTAssertFalse(runtime.providerFailure)
+            XCTAssertFalse(HostedDriver.identifiers(in: host.view).contains("server-ui.production.status"))
+            question.dismiss(animated: false)
+            let limit = ContinuousClock.now + .seconds(8)
+            while !runtime.appliesLatestProviders, ContinuousClock.now < limit { try await Task.sleep(for: .milliseconds(100)) }
+            XCTAssertTrue(runtime.appliesLatestProviders, "It applies by itself")
+            XCTAssertFalse(runtime.providerFailure)
+        }
+    }
+
+    func testABadSavedCopyIsReplacedOnlyWhenNoWindowIsUsingIt() async throws {
+        try await withRestoredLayout { _, runtime, host, _, transport in
+            let kept = await runtime.replaceUndrawableLayout()
+            XCTAssertFalse(kept, "A window is showing that copy")
+            XCTAssertNotNil(runtime.store?.current)
+            host.didMove(toParent: nil)
+            let before = transport.subscriptions
+            let replaced = await runtime.replaceUndrawableLayout()
+            XCTAssertTrue(replaced)
+            XCTAssertNil(runtime.store?.current)
+            XCTAssertEqual(runtime.store?.userID, "ha-user-1", "The fresh answer can still be saved")
+            XCTAssertEqual(transport.subscriptions, before + 1, "It is asked for again at once")
+        }
     }
 
     func testTheNoticeCanBeClosedAndSaysWhyWithoutPublishedWords() throws {
         typealias Notice = UKServerUILayoutNotice
-        func words(_ status: ServerUIPublicationStatus, unanswered: Bool = false, provider: Bool = false, route: Bool = false) -> [String]? {
-            Notice(status: status, unanswered: unanswered, providerFailure: provider, routeFailure: route).map { [$0.title, $0.message] }
+        let failed = "Couldn't Update Layout"
+        func words(_ notice: Notice?) -> [String]? { notice.map { [$0.title, $0.message] } }
+        XCTAssertNil(Notice(status: .ready))
+        XCTAssertNil(Notice(status: .loading))
+        XCTAssertEqual(words(Notice(status: .failure(.subscription))),
+                       [failed, "Home Assistant may still be starting up. Wait a minute, then try again."])
+        XCTAssertEqual(words(Notice(status: .failure(.subscription), refusedAgain: true)),
+                       [failed, "Home Assistant refused the request. Check that its home layout integration is installed and up to date, then try again."])
+        XCTAssertEqual(words(Notice(status: .ready, unanswered: true)),
+                       [failed, "Home Assistant didn't respond. Check that it's running and that you're connected, then try again."])
+        XCTAssertEqual(words(Notice(status: .failure(.composition(.init(.unsupportedCapability, "/capabilities/0"))))),
+                       [failed, "The new layout has an error, or the app needs an update. Update the app, or fix the layout in Studio and publish it again."])
+        XCTAssertEqual(words(Notice(status: .failure(.asset(.missing)))),
+                       [failed, "An image in the new layout couldn't be loaded. Try again, or replace it in Studio."])
+        for error in [ServerUIStoreError.cacheWrite, .asset(.storage)] {
+            XCTAssertEqual(words(Notice(status: .failure(error))),
+                           [failed, "The new layout couldn't be saved. Check that your device has free storage, then try again."])
         }
-        XCTAssertNil(words(.ready))
-        XCTAssertNil(words(.loading))
-        XCTAssertEqual(words(.failure(.subscription)), ["Couldn't Update Layout", "Home Assistant isn't ready to send it. Showing the last layout that worked."])
-        XCTAssertEqual(words(.failure(.composition(.init(.unsupportedCapability, "/capabilities/0")))),
-                       ["Couldn't Update Layout", "This version of S+H couldn't use the new layout. Showing the last layout that worked."])
-        XCTAssertEqual(words(.failure(.acceptanceRejected)), ["Couldn't Update Layout", "Showing the last layout that worked."])
-        XCTAssertEqual(words(.ready, unanswered: true), ["Couldn't Update Layout", "Home Assistant didn't answer. Check the connection and try again."])
-        XCTAssertEqual(words(.ready, provider: true), ["Couldn't Update Layout", "Finish what you're doing, then try again."])
-        XCTAssertEqual(words(.ready, route: true), ["Couldn't Open Page", "Finish what you're doing, then try again."])
+        XCTAssertEqual(words(Notice(status: .failure(.acceptanceRejected))),
+                       [failed, "The new layout couldn't be opened. Try again. If that doesn't work, publish it again from Studio."])
+        XCTAssertEqual(words(Notice(status: .ready, providerFailure: true)),
+                       [failed, "Your home's settings changed and no longer match this layout. Publish the layout again from Studio, or contact your Home Assistant administrator."])
+        let update = try XCTUnwrap(Notice(remote: .incompatible(missing: ["sh.future@1"]), status: .ready))
+        XCTAssertEqual(words(update), ["Update Required", "Your new layout requires an app update. Install the latest version of the app to use it."])
+        XCTAssertFalse(update.canRetry)
         var closed = false
-        let notice = try XCTUnwrap(Notice(status: .failure(.subscription), unanswered: false, providerFailure: false, routeFailure: false))
+        let notice = try XCTUnwrap(Notice(status: .failure(.subscription)))
         let view = UKServerUILayoutNoticeView(onRetry: {}, onClose: { closed = true })
         view.update(notice, isRetrying: false)
         let close = try XCTUnwrap(HostedPage.descendants(of: view).first { $0.accessibilityIdentifier == "server-ui.production.dismiss" } as? UIButton)
@@ -479,11 +598,21 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
             XCTAssertTrue(renderer.navigation.snapshot.presentations.isEmpty, "the missing anchor opened no sheet")
             // An authored anchor opens its sheet.
             XCTAssertTrue(try renderer.openSystemRoute(RouteRequest(path: "home", anchor: "details")))
+            XCTAssertTrue(HostedPage.until { renderer.modal?.viewIfLoaded?.window != nil }, "The sheet is on screen, not only in the state")
             XCTAssertEqual(renderer.navigation.snapshot.selection, .tab(tabID))
             XCTAssertEqual(renderer.navigation.snapshot.presentations.last?.modalID, modalID)
-            // Behind a presented sheet a known route waits (the host retries it); an unknown path still opens nothing.
-            XCTAssertThrowsError(try renderer.openSystemRoute(RouteRequest(path: "home")))
+            // An unknown path leaves the sheet alone; a known one closes it, as it has no changes.
             XCTAssertFalse(try renderer.openSystemRoute(RouteRequest(path: "unknown")))
+            XCTAssertNotNil(renderer.modal)
+            var outcome: UKServerUIRenderer.SystemRouteOutcome?
+            var taken = false
+            XCTAssertTrue(HostedPage.until {
+                if !taken { taken = (try? renderer.openSystemRoute(RouteRequest(path: "home")) { outcome = $0 }) == true }
+                return taken
+            })
+            XCTAssertTrue(HostedPage.until { outcome != nil })
+            XCTAssertEqual(outcome, .opened)
+            XCTAssertTrue(renderer.navigation.snapshot.presentations.isEmpty)
         }
     }
 

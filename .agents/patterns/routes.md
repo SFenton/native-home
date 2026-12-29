@@ -18,9 +18,23 @@ An unknown link is dropped quietly; an unknown anchor drops only the anchor.
 | App shortcut handoff | `AppShortcutRouter` | `HassUI/AppShortcutRouter.swift` |
 
 All four reach `PushCoordinator`.
-It holds the request until a publication is accepted, then calls `UKServerUIRenderer.openSystemRoute(_:)`.
+It holds the request until a publication is accepted, then calls `UKServerUIRenderer.openSystemRoute(_:finished:)`.
 The canonical resolution is `ServerUICompositionDocument.target(for:)` in `HassCore/ServerUIRendering/ServerUIExtensionRoutes.swift`.
 A path matches a route's `path` first, then one of its `aliases`.
+
+## Leaving what is open
+
+A link from outside leaves the screen as a link inside the app does. Nothing about it is authored: the form's existing exit setting is the only input.
+
+| On screen | What happens |
+|---|---|
+| A sheet or page without changes | It closes and the page opens |
+| Unsaved changes, form set to ask | "Discard changes?": Discard opens the page, Keep Editing stays and drops the link |
+| Unsaved changes, form set to discard | It closes and the page opens |
+| A save or command running | The link waits. After a success it opens; after a failure the form stays with its error and the link is dropped |
+| An alert or a system picker | The link waits for the answer |
+
+One window opens a link. `UKServerUIProductionHost` holds a waiting link and looks again every 250 ms.
 
 ## What the publication authors
 
@@ -44,7 +58,8 @@ A changed catalog reindexes Spotlight and calls `updateAppShortcutParameters()`.
 
 - `PushLinkTests`: every note 07 section 5.4 path.
 - `SpotlightCatalogTests`, `ServerUIExtensionRouteTests`, `RouteCatalogTests`, `PushNavigationTests`.
-- `ServerUIBootstrapHostedTests`: unknown anchor, unknown path, pending then accepted.
+- `ServerUIBootstrapHostedTests`: unknown anchor, unknown path, pending then accepted, a link over an open sheet.
+- `ServerUISheetOriginHostedTests`, "Links from outside the app": every row of the table above.
 - The contract corpus `routes-*` cases, shared with the Studio.
 
 Choices people see: [app-shortcuts-and-spotlight](../design/apple/app-shortcuts-and-spotlight.md). Names people say: [app-name](../platforms/apple/app-name.md).

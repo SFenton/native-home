@@ -30,12 +30,14 @@ enum UKDiscardGuard {
 
     /// The "Discard changes?" confirmation dialog: destructive "Discard Changes" (`discard.confirm`), cancel "Keep Editing"
     /// (`discard.keep`); the identifiers are set once it is on screen (``UIAlertController/ukApplyIdentifiers(_:)``).
-    static func confirm(from controller: UIViewController, source: UKPopoverSource, onDiscard: @escaping () -> Void) {
+    /// - Parameter onKeep: Runs when the person keeps editing.
+    static func confirm(from controller: UIViewController, source: UKPopoverSource, onKeep: (() -> Void)? = nil,
+                        onDiscard: @escaping () -> Void) {
         let dialog = UIAlertController(title: DiscardChangesCopy.title, message: nil, preferredStyle: .actionSheet)
         dialog.addAction(UIAlertAction(title: DiscardChangesCopy.discard, style: .destructive) { [weak dialog] _ in
             dialog?.dismiss(animated: true, completion: onDiscard)
         })
-        dialog.addAction(UIAlertAction(title: DiscardChangesCopy.keepEditing, style: .cancel))
+        dialog.addAction(UIAlertAction(title: DiscardChangesCopy.keepEditing, style: .cancel) { _ in onKeep?() })
         source.attach(to: dialog.popoverPresentationController, fallback: controller.view)
         controller.ukPresent(dialog, identifiers: [
             DiscardChangesCopy.discard: "discard.confirm", DiscardChangesCopy.keepEditing: "discard.keep",

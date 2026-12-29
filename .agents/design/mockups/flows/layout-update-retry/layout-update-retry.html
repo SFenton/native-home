@@ -9,15 +9,18 @@
 <script>
 (function () {
   var h = Mock.h, K = Mock.components, LL = Mock.LL, A = Mock.anim;
-  var KEPT = 'Showing the last layout that worked.';
   /* UKServerUILayoutNotice, byte for byte. */
+  var FAILED = 'Couldn\'t Update Layout';
   var COPY = {
-    notReady: ['Couldn\'t Update Layout', 'Home Assistant isn\'t ready to send it. ' + KEPT],
-    refused: ['Couldn\'t Update Layout', 'This version of S+H couldn\'t use the new layout. ' + KEPT],
-    other: ['Couldn\'t Update Layout', KEPT],
-    noAnswer: ['Couldn\'t Update Layout', 'Home Assistant didn\'t answer. Check the connection and try again.'],
-    busy: ['Couldn\'t Update Layout', 'Finish what you\'re doing, then try again.'],
-    page: ['Couldn\'t Open Page', 'Finish what you\'re doing, then try again.'],
+    notReady: [FAILED, 'Home Assistant may still be starting up. Wait a minute, then try again.'],
+    refusedAgain: [FAILED, 'Home Assistant refused the request. Check that its home layout integration is installed and up to date, then try again.'],
+    noAnswer: [FAILED, 'Home Assistant didn\'t respond. Check that it\'s running and that you\'re connected, then try again.'],
+    invalid: [FAILED, 'The new layout has an error, or the app needs an update. Update the app, or fix the layout in Studio and publish it again.'],
+    image: [FAILED, 'An image in the new layout couldn\'t be loaded. Try again, or replace it in Studio.'],
+    storage: [FAILED, 'The new layout couldn\'t be saved. Check that your device has free storage, then try again.'],
+    other: [FAILED, 'The new layout couldn\'t be opened. Try again. If that doesn\'t work, publish it again from Studio.'],
+    house: [FAILED, 'Your home\'s settings changed and no longer match this layout. Publish the layout again from Studio, or contact your Home Assistant administrator.'],
+    update: ['Update Required', 'Your new layout requires an app update. Install the latest version of the app to use it.'],
   };
   var style = document.createElement('style');
   style.textContent = [
@@ -42,12 +45,14 @@
     // Above the tab bar where the bar is along the bottom (its height is the page's bottom inset), else above the home indicator.
     var bottomBar = !ctx.rail && !ctx.isIPad, bottom = (bottomBar ? 84 : dev.safeBottom || 20) + 8;
     var room = ctx.hinge ? ctx.hinge.x : ctx.contentW, width = Math.min(420, room - 32);
-    var close = h('button.ln-close', { type: 'button', 'aria-label': 'Close', html: Mock.icon('xmark', { size: '14px' }) });
+    var close = h('button', { 'class': 'ln-close', type: 'button', 'aria-label': 'Close', html: Mock.icon('xmark', { size: '14px' }) });
     if (busy) close.disabled = true;
+    var glyph = h('span.ln-glyph', { 'aria-hidden': 'true', html: Mock.icon('exclamationmark.triangle.fill', { fill: true, size: '22px' }) });
+    var words = h('div.ln-words', h('div.ln-title', { role: 'heading', 'aria-level': '2' }, c[0]), h('div.ln-message', c[1]));
     return h('div.ui-glass.ln-card', { role: 'group', 'aria-label': c[0], style: { bottom: bottom + 'px', width: width + 'px', left: (room - width) / 2 + 'px' } },
-      h('div.ln-top', h('span.ln-glyph', { 'aria-hidden': 'true', html: Mock.icon('exclamationmark.triangle.fill', { fill: true, size: '22px' }) }),
-        h('div.ln-words', h('div.ln-title', { role: 'heading', 'aria-level': '2' }, c[0]), h('div.ln-message', c[1])), close),
-      button(busy));
+      h('div.ln-top', { style: ctx.axSize ? { justifyContent: 'space-between' } : {} }, glyph, ctx.axSize ? null : words, close),
+      ctx.axSize ? words : null,
+      key === 'update' ? null : button(busy));
   }
   function home(key, busy) {
     return function (ctx) {
@@ -89,10 +94,13 @@
       'retrying': { title: '2 · Try Again pressed', note: 'The button turns busy at once and stays busy until the answer has been accepted or refused (at least 0.6 s, at most 15 s). The words stay; Close waits.', render: home('notReady', true) },
       'updated': { title: '3 · It worked', note: 'The card leaves and the current layout is on screen. VoiceOver says "Layout updated". Also the result when Home Assistant answers that the layout on screen is already its newest.', render: home() },
       'no-answer': { title: '3 · Or: no answer in 15 s', note: 'The card stays with the reason and Try Again is ready again.', render: home('noAnswer') },
-      'refused': { title: '3 · Or: this version cannot use it', note: 'The layout was downloaded and checked afresh, and refused again.', render: home('refused') },
-      'error': { title: 'Another failure (a picture that did not download, no space to save)', render: home('other') },
-      'interaction': { title: 'The house configuration changed mid-edit', render: home('busy') },
-      'page-link': { title: 'A link could not open', render: home('page') },
+      'refused': { title: '3 · Or: Home Assistant refused again', note: 'A second refusal is no longer put down to a restart.', render: home('refusedAgain') },
+      'invalid': { title: 'The app could not use the layout', render: home('invalid') },
+      'image': { title: 'An image did not load', render: home('image') },
+      'storage': { title: 'The layout could not be saved', render: home('storage') },
+      'error': { title: 'Any other failure', render: home('other') },
+      'house-settings': { title: 'The house configuration no longer fits the layout', note: 'Only for a real mismatch. A configuration that arrives while someone is editing applies by itself when they finish, with no card.', render: home('house') },
+      'update': { title: 'The new layout needs a newer app', note: 'Close only: asking again cannot make the app newer.', render: home('update') },
       'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, render: home('notReady') },
     },
 
@@ -108,7 +116,7 @@
       { rule: 'Announced, focus kept', note: 'The title and message are announced when the card appears or its words change; focus does not move. Try Again announces "Trying Again…", then "Layout updated" or the reason.' },
       { rule: 'Reading order', note: 'Title (a heading), message, Close, Try Again. The glyph is hidden.' },
       { rule: 'Identifiers', note: 'server-ui.production.status (the card), .refresh (Try Again), .dismiss (Close).' },
-      { rule: 'Dynamic Type', note: 'Both texts and the button wrap at every size; when the words are taller than the room they scroll and both buttons stay put.' },
+      { rule: 'Dynamic Type', note: 'Both texts and the button wrap at every size; when the words are taller than the room they scroll and Try Again stays put. At the accessibility sizes the words sit below the glyph and Close, at the card\'s full width.' },
       { rule: 'Not colour alone', note: 'The orange triangle always sits beside words.' },
     ],
 
@@ -129,7 +137,7 @@
       'loading, empty, offline, refreshing, long-text: not states of this flow. Offline has its own chip (flows/offline-reconnect); with no layout at all the page is pages/shell/server-ui-boundary.',
       'The kit draws the glass as a tinted blur; the app uses the system material.',
     ],
-    changelog: [{ date: '2026-12-29', note: 'First pass: replaces the plain text strip; Try Again shows progress and its result.' }],
+    changelog: [{ date: '2026-12-29', note: 'Every message gives a reason and something to do; Update Required and the second refusal added.' }, { date: '2026-12-29', note: 'First pass: replaces the plain text strip; Try Again shows progress and its result.' }],
   });
 })();
 </script></body></html>

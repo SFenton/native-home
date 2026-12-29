@@ -9603,7 +9603,7 @@
       ],
       "status": "decided",
       "mockup": "proposals/server-ui-boundary-copy/server-ui-boundary-copy.html",
-      "note": "Owner picked A on 2026-11-15: the built strings stay, with the two approved rewordings."
+      "note": "Owner picked A on 2026-11-15: the built strings stay, with the two approved rewordings. Superseded 2026-12-29: the owner reworded every state (pages/shell/server-ui-boundary)."
     },
     {
       "id": "tile-swipe",

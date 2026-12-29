@@ -117,12 +117,19 @@ final class UKServerUIProductionRuntime {
     }
     private enum Failure: Error, ServerUIDeferrableFailure {
         case image, backdrop, sessionEnded, preparationChanged
+        /// A blur still rendering: nothing is wrong with the layout.
+        var isRendering: Bool { self == .backdrop }
         /// A scene or geometry change while preparing is a matter of timing; the candidate is kept and committed later.
         var isDeferred: Bool { self == .preparationChanged }
     }
     private(set) var store: ServerUIPublicationStore<Prepared>?
     private(set) var providerFailure = false
     @ObservationIgnored private var appliedProviderGeneration = 0
+    /// Waits to apply a house configuration that arrived while the person was in the middle of something.
+    @ObservationIgnored private var providerWait: Task<Void, Never>?
+    @ObservationIgnored private var providerDelay = Duration.seconds(1)
+    /// The window a link from outside is opening in, so a second window does not open it too.
+    @ObservationIgnored var routingScene: UUID?
     @ObservationIgnored private weak var session: AppSession?
     @ObservationIgnored private let connection: HassConnection
     @ObservationIgnored private let privateRoot: URL
@@ -172,6 +179,7 @@ final class UKServerUIProductionRuntime {
 
     func detach(id: UUID) {
         consumers[id] = nil
+        if routingScene == id { routingScene = nil }
         providers.detachRecordWindow(id)
     }
 
@@ -210,6 +218,9 @@ final class UKServerUIProductionRuntime {
     @discardableResult
     func retry(timeout: Duration = .seconds(15)) async -> RetryOutcome {
         guard !ended, let store else { return .noAnswer }
+        // With nothing on screen a saved copy that was refused is dropped first: the person is never asked to clear it.
+        if savedLayoutIsUnusable(undrawable: false) { await store.reset() }
+        guard !ended else { return .noAnswer }
         refreshProviders()
         let id = UUID()
         return await withCheckedContinuation { continuation in
@@ -239,6 +250,9 @@ final class UKServerUIProductionRuntime {
         Task { await store.retryDeferred() }
     }
 
+    /// Whether the pages on screen already use the house configuration the app holds.
+    var appliesLatestProviders: Bool { !providers.hasPendingConfiguration && appliedProviderGeneration == providers.generation }
+
     /// A house-config update can rebind idle controllers without requiring a new Studio revision.
     func refreshProviders() {
         // A layout held back for house configuration or the signed-in user commits as soon as either arrives.
@@ -246,7 +260,7 @@ final class UKServerUIProductionRuntime {
         guard !ended, let current = store?.current, let prepared = store?.prepared else { return }
         // Nothing to do unless the house configuration moved or a provider generation is not applied yet: the preflight is
         // main-thread work and does not run on a schedule.
-        guard providers.hasPendingConfiguration || appliedProviderGeneration != providers.generation else { return }
+        guard !appliesLatestProviders else { return }
         do {
             try providers.prepare(current)
             guard appliedProviderGeneration != providers.generation else { return }
@@ -256,24 +270,60 @@ final class UKServerUIProductionRuntime {
             for plan in applies { try plan.apply() }
             appliedProviderGeneration = providers.generation
             providerFailure = false
+            providerDelay = .seconds(1)
         } catch {
-            providerFailure = true
+            // Someone is editing, or a command or blur is still running: it applies by itself when that ends, and nobody is told,
+            // because nobody asked. Anything else means the configuration and the layout no longer fit each other.
+            if (error as? any ServerUIDeferrableFailure)?.isDeferred == true || (error as? Failure)?.isRendering == true {
+                applyProvidersWhenIdle()
+            } else if !(error is CancellationError) { providerFailure = true }
             NSLog("ServerUI retained the previous house provider bindings.")
         }
     }
 
-    /// Explicit recovery for a corrupt/rejected disk cache. Never used while a last-good page exists.
-    func resetRejectedCache() async {
-        guard !ended, store?.current == nil else { return }
+    /// Looks again once no window is mid-interaction. The look is cheap; the attempt is not, so attempts that are still refused
+    /// (a command waiting for its echo) back off to 10 s.
+    private func applyProvidersWhenIdle() {
+        guard providerWait == nil else { return }
+        providerWait = Task { [weak self] in
+            while let delay = self?.providerDelay {
+                do { try await Task.sleep(for: delay) } catch { return }
+                guard let self, !self.ended else { return }
+                if !self.hosts.contains(where: \.isInteracting) { break }
+            }
+            guard let self else { return }
+            providerWait = nil
+            providerDelay = min(providerDelay * 2, .seconds(10))
+            refreshProviders()
+        }
+    }
+
+    /// Whether the copy on this device is what stands in the way: it was refused, or it could not be drawn. A refusal by Home Assistant
+    /// or an unreadable answer says nothing about it, and with a page on screen it is the last good layout.
+    private func savedLayoutIsUnusable(undrawable: Bool) -> Bool {
+        guard let store, !hosts.contains(where: { $0.renderer != nil }) else { return false }
+        if undrawable { return true }
+        switch store.status {
+        case .failure(.subscription), .failure(.malformedEvent): return false
+        case .failure: return true
+        case .idle, .loading, .ready: return false
+        }
+    }
+
+    /// The saved layout passed its checks and could not be put on screen: it is dropped and downloaded afresh, without being asked for.
+    /// - Returns: `false` when another window is using that copy, so it stays.
+    func replaceUndrawableLayout() async -> Bool {
+        guard !ended, savedLayoutIsUnusable(undrawable: true) else { return ended }
         await store?.reset()
-        guard !ended else { return }
-        subscription?.restart()
+        if !ended { subscription?.restart() }
+        return true
     }
 
     func endSession() {
         guard !ended else { return }
         ended = true
         identityTask?.cancel()
+        providerWait?.cancel()
         providers.endSession()
         subscription?.stop()
         resumeAnswerWaiters(.noAnswer)
