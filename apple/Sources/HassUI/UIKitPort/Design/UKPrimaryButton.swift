@@ -8,6 +8,9 @@ public enum UKPrimaryButtonStyle {
     /// The button's height, and twice its corner radius.
     public static let height: CGFloat = PrimaryButtonStyle.height
 
+    /// The destructive fill and label: the red that carries white text (4.8:1), in light and dark alike.
+    public static let destructive: (fill: UIColor, label: UIColor) = (UIColor(HassTokens.RGB.Ink.badge), .white)
+
     /// The fill and label colours: the tint with white, or a family's glyph colour with dark text. Both are fixed, in light and
     /// dark sheets alike (the same values as `PrimaryButtonStyle.colors(_:)`).
     public static func colors(_ family: ColorFamily?) -> (fill: UIColor, label: UIColor) {
@@ -27,10 +30,11 @@ public enum UKPrimaryButtonStyle {
 /// ```
 ///
 /// While `isBusy` the label gives way to an arc spinner and the busy title; the button keeps its colour and size and ignores
-/// presses; VoiceOver reads the title with value "Busy". Fill it horizontally with constraints (it takes its parent's width).
+/// presses; VoiceOver reads the title with value "Busy". Fill it horizontally with constraints (it takes its parent's width),
+/// or put it in a ``UKPillRow`` to keep it to its title's width.
 public final class UKPrimaryButton: UIControl {
-    /// The visual emphasis of a form-flow step action.
-    public enum Prominence: Equatable, Sendable { case prominent, plain }
+    /// The button's fill: the screen's primary action, a grey secondary one, or a red one that loses data or the session.
+    public enum Prominence: Equatable, Sendable { case prominent, plain, destructive }
 
     /// The action; runs on touch-up inside unless the button is busy.
     public var action: () -> Void
@@ -49,6 +53,9 @@ public final class UKPrimaryButton: UIControl {
         get { spinner.isPaused }
         set { spinner.isPaused = newValue }
     }
+
+    /// The width the title may take before it wraps, when the button's own width comes from the title (``UKPillRow`` sets it).
+    var titleLimit: CGFloat? { didSet { if titleLimit != oldValue { wrapTitle() } } }
 
     private let fill = UIView()
     private let label = UILabel()
@@ -127,10 +134,11 @@ public final class UKPrimaryButton: UIControl {
     }
 
     private func applyColors(animated: Bool) {
-        let prominent = UKPrimaryButtonStyle.colors(family)
-        let colors: (fill: UIColor, label: UIColor) = prominence == .plain
-            ? (UKDesignInk.primary.withAlphaComponent(0.2), UKDesignInk.primary)
-            : prominent
+        let colors: (fill: UIColor, label: UIColor) = switch prominence {
+        case .prominent: UKPrimaryButtonStyle.colors(family)
+        case .plain: (UKDesignInk.primary.withAlphaComponent(0.2), UKDesignInk.primary)
+        case .destructive: UKPrimaryButtonStyle.destructive
+        }
         defer { lastColors = colors }
         let apply = { [self] in
             fill.backgroundColor = colors.fill
@@ -169,10 +177,47 @@ public final class UKPrimaryButton: UIControl {
 
     public override func layoutSubviews() {
         super.layoutSubviews()
-        // The title wraps within the button's width (fixed by its parent), never at its own last width.
-        UKWrapWidth.set(label, in: self, reserving: 2 * HassTokens.Spacing.xl + UKWrapWidth.reserved(besides: label, in: content))
+        wrapTitle()
         // A capsule, not a fixed radius: a wrapped label makes the button taller than 50 pt, and its ends stay round.
         fill.layer.cornerRadius = bounds.height / 2
+    }
+
+    /// The title wraps within the button's width (fixed by its parent) or ``titleLimit``, never at its own last width.
+    private func wrapTitle() {
+        UKWrapWidth.set(label, to: (titleLimit ?? bounds.width) - 2 * HassTokens.Spacing.xl - UKWrapWidth.reserved(besides: label, in: content))
+    }
+}
+
+/// A ``UKPrimaryButton`` as a centred pill, as wide as its title. The row's width comes from its parent and is what the title wraps at.
+final class UKPillRow: UIView {
+    private let button: UKPrimaryButton
+    private let side: CGFloat
+
+    /// - Parameters:
+    ///   - side: The least space on either side of the pill.
+    ///   - bottom: The space below it.
+    init(_ button: UKPrimaryButton, side: CGFloat = 0, bottom: CGFloat = 0) {
+        self.button = button
+        self.side = side
+        super.init(frame: .zero)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(button)
+        let hug = button.widthAnchor.constraint(equalToConstant: 0)
+        hug.priority = .fittingSizeLevel
+        NSLayoutConstraint.activate([
+            hug,
+            button.topAnchor.constraint(equalTo: topAnchor),
+            button.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -bottom),
+            button.centerXAnchor.constraint(equalTo: centerXAnchor),
+            button.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: side),
+        ])
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.width > 0 { button.titleLimit = bounds.width - 2 * side }
     }
 }
 #endif

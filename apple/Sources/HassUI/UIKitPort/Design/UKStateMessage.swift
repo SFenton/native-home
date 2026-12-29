@@ -58,7 +58,9 @@ final class UKStateMessageView: UIView {
         }
         if let button {
             stack.setCustomSpacing(HassTokens.Spacing.m + HassTokens.Spacing.s, after: stack.arrangedSubviews[stack.arrangedSubviews.count - 1])
-            stack.addArrangedSubview(button)
+            let row = UKPillRow(button)
+            stack.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         }
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
