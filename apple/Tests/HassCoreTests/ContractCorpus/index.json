@@ -17679,6 +17679,11 @@
       "note": "The three together, with a second button beside."
     },
     {
+      "file": "accept/tile-body-runs-an-action-by-rule.json",
+      "outcome": "accept",
+      "note": "The button the body runs chooses its action by rule (`sh.action-rules@1`)."
+    },
+    {
       "file": "accept/tile-body-on-component-template-node.json",
       "outcome": "accept",
       "note": "A library body declares the capability even when unused."

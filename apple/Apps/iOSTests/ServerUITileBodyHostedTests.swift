@@ -99,6 +99,18 @@ final class ServerUITileBodyHostedTests: XCTestCase {
         XCTAssertEqual(caller.calls, ["input_button.press"])
     }
 
+    func testAButtonChosenByRuleRunsTheActionForTheStateItShows() async throws {
+        for (state, target) in [("Idle", "input_button.demo_start"), ("Running", "input_button.demo_stop")] {
+            let caller = HostedCaller()
+            let (_, _, body) = try tile("runs-an-action-by-rule", state: state, caller: caller)
+            XCTAssertTrue(body.accessibilityActivate(), state)
+            let sent = await HostedPage.settle { caller.calls == ["input_button.press"] }
+            XCTAssertTrue(sent, "\(state): \(caller.calls)")
+            XCTAssertTrue(String(describing: caller.data.first?["entity_id"]).contains(target), "\(state): \(caller.data)")
+            HostedPage.hideTracked()
+        }
+    }
+
     // MARK: The title
 
     func testTheTitleFollowsTheViewerAtEveryFamilyWidth() throws {

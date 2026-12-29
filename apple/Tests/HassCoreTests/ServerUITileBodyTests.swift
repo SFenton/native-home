@@ -27,6 +27,13 @@ struct ServerUITileBodyTests {
         #expect(personal.residentId == "demo-resident" && personal.ownTitle == "Your Machine" && personal.otherTitle == "Alex’s Machine")
     }
 
+    @Test func aButtonMayChooseItsActionByRule() throws {
+        let tile = try Self.tile("runs-an-action-by-rule")
+        guard case .conditional(let rule)? = tile.parts.discs.first?.action else { Issue.record("no rule"); return }
+        #expect(tile.parts.bodyDiscId == "start" && rule.cases.count == 1 && rule.actions.count == 2)
+        #expect(try Self.publication("runs-an-action-by-rule").capabilities.contains("sh.action-rules@1"))
+    }
+
     @Test func theCapabilityIsNeededOnlyByItsFields() throws {
         for name in ["runs-a-button", "holds-progress", "personalization", "all", "on-component-template-node"] {
             #expect(try Self.publication(name).capabilities.contains("sh.tile-body@1"), "\(name)")

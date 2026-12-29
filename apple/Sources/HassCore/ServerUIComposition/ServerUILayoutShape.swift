@@ -53,7 +53,7 @@ extension ServerUICompositionShape {
                 "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),
                 "discs": .optional(array(object(["id": id, "icon": symbolSlot, "label": discLabel, "namesTile": .optional(.bool),
                                                  "holdsProgress": .optional(.bool),
-                                                 "action": action,
+                                                 "action": ruledAction,
                                                  "visibleWhen": .optional(predicate), "whenUnknown": .optional(whenUnknown),
                                                  "enabledWhen": .optional(enabledWhen)]),
                                          ServerUITileParts.maximumDiscs))])
