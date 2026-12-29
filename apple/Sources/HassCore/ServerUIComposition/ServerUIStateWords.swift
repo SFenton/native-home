@@ -12,9 +12,9 @@ public struct ServerUIStateWords: Equatable, Sendable {
         var requiredToken: String? { self == .count ? "{count}" : self == .level ? "{value}" : nil }
     }
 
-    /// "On": a light group tile that does not dim, a room with one light, an occupancy that is occupied.
+    /// "On": a light group tile that does not dim, a room with one light.
     public var on: String?
-    /// "Off": a light that is off, a room with no lights on, an occupancy that is clear.
+    /// "Off": a light that is off, a room with no lights on.
     public var off: String?
     /// "Unavailable".
     public var unavailable: String?
@@ -39,7 +39,6 @@ public struct ServerUIStateWords: Equatable, Sendable {
     public static func overviewKeys(projection: String) -> Set<Key> {
         switch projection {
         case "lights": [.on, .off, .unavailable, .count]
-        case "occupancy": [.on, .off, .unavailable]
         default: [.unavailable]
         }
     }

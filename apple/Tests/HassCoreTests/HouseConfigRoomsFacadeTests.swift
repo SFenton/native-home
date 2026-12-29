@@ -12,7 +12,6 @@ struct HouseConfigRoomsFacadeTests {
         var config = DemoHouse.config
         config.rooms.lightGroups = [RoomGroup("Demo Room", entityId: "light.demo_demo", [RoomGroupItem("Lamp", "light.demo_lamp")])]
         config.rooms.climateGroups = [RoomGroup("Demo Room", entityId: "input_text.demo_range", [RoomGroupItem("Probe", "sensor.demo_t")])]
-        config.rooms.occupancyGroups = [RoomGroup("Demo Room", [RoomGroupItem("Presence", "binary_sensor.demo_presence")])]
         config.rooms.contactGroups = [RoomGroup("Demo Room", [RoomGroupItem("Door", "binary_sensor.demo_door")])]
         config.rooms.airQualityRooms = [AirQualityRoom(title: "Demo", aqiEntityId: "sensor.demo_aqi", colorEntityId: "input_text.demo_aqi_color", pm25EntityId: "sensor.demo_pm")]
         config.rooms.pages = Array(config.rooms.pages.prefix(2))
@@ -28,7 +27,6 @@ struct HouseConfigRoomsFacadeTests {
         HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
             #expect(RoomGroups.allLights.isEmpty)
             #expect(RoomGroups.allClimate.isEmpty)
-            #expect(RoomGroups.allOccupancy.isEmpty)
             #expect(RoomGroups.allContacts.isEmpty)
             #expect(RoomGroups.lights(room: "Gym") == nil)
             #expect(RoomOverview.airQualityRooms.isEmpty)
@@ -61,7 +59,6 @@ struct HouseConfigRoomsFacadeTests {
             #expect(RoomGroups.lights(room: "Demo Room")?.entityId == "light.demo_demo")
             #expect(RoomGroups.lights(room: "Gym") == nil)
             #expect(RoomGroups.climate(room: "Demo Room")?.items.first?.entityId == "sensor.demo_t")
-            #expect(RoomGroups.occupancy(room: "Demo Room")?.items.first?.entityId == "binary_sensor.demo_presence")
             #expect(RoomGroups.contacts(room: "Demo Room")?.items.first?.entityId == "binary_sensor.demo_door")
             #expect(RoomOverview.groups(.lights).map(\.room) == ["Demo Room"])
             #expect(RoomOverview.lightEntityIds == ["light.demo_lamp"])

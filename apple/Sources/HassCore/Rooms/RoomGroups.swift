@@ -59,8 +59,6 @@ public enum RoomGroups {
     public static func lights(room: String) -> RoomGroup? { allLights.first { $0.room == room } }
     /// The temperatures and vents a room's Climate sheet shows (web `roomClimateGroup`).
     public static func climate(room: String) -> RoomGroup? { allClimate.first { $0.room == room } }
-    /// The presence sensors a room's Occupancy sheet shows (web `roomOccupancyGroup`).
-    public static func occupancy(room: String) -> RoomGroup? { allOccupancy.first { $0.room == room } }
     /// The doors and windows a room's contact sheet shows (web `roomContactGroup`).
     public static func contacts(room: String) -> RoomGroup? { allContacts.first { $0.room == room } }
 
@@ -71,8 +69,6 @@ public enum RoomGroups {
     public static var allLights: [RoomGroup] { HouseConfigSource.active.read { $0.rooms.lightGroups } ?? [] }
     /// Every room's temperatures and vents in web order (`CLIMATE_GROUPS`).
     public static var allClimate: [RoomGroup] { HouseConfigSource.active.read { $0.rooms.climateGroups } ?? [] }
-    /// Every room's presence sensors in web order (`OCCUPANCY_GROUPS`).
-    public static var allOccupancy: [RoomGroup] { HouseConfigSource.active.read { $0.rooms.occupancyGroups } ?? [] }
 
 
 

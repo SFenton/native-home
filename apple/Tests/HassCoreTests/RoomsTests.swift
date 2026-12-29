@@ -27,7 +27,7 @@ struct RoomsTests {
     @Test func everyCardKindHasATone() {
         let tones = Dictionary(uniqueKeysWithValues: RoomCardKind.allCases.map { ($0, $0.tone) })
         #expect(tones[.light] == .light && tones[.wakeLight] == .light)
-        #expect(tones[.air] == .air && tones[.contact] == .contact && tones[.occupancy] == .presence)
+        #expect(tones[.air] == .air && tones[.contact] == .contact)
         #expect(tones[.vacuum] == .vacuum && tones[.media] == .media && tones[.power] == .power)
         #expect(tones[.grill] == .warning && tones[.appliance] == .neutral && tones[.laundry] == .neutral)
         #expect(tones[.climate] == .climate && tones[.vent] == .climate && tones[.fan] == .climate && tones[.humidifier] == .climate)
@@ -203,19 +203,17 @@ struct RoomsTests {
         #expect(RoomFormat.compact(EntityState(entityId: "vacuum.demo_x", state: "returning")) == "Returning")
     }
 
-    @Test func occupancyAndContactWords() {
-        #expect(RoomFormat.occupancy(EntityState(entityId: "binary_sensor.demo_a", state: "on")) == "Detected")
-        #expect(RoomFormat.occupancy(EntityState(entityId: "binary_sensor.demo_a", state: "off")) == "Clear")
+    @Test func contactWords() {
         #expect(RoomFormat.contact(EntityState(entityId: "binary_sensor.demo_a", state: "on")) == "Open")
         #expect(RoomFormat.contact(EntityState(entityId: "binary_sensor.demo_a", state: "off")) == "Closed")
         #expect(RoomFormat.contact(EntityState(entityId: "binary_sensor.demo_a", state: "unknown")) == "Unknown")
     }
 
-    @Test func occupancyCardDistinguishesUnknownFromUnavailableUnlessALabelIsAuthored() {
-        let id = "binary_sensor.fixture_presence"
-        var card = RoomCard("Reading", id, icon: "mdi:motion-sensor", kind: .occupancy)
+    @Test func cardDistinguishesUnknownFromUnavailableUnlessALabelIsAuthored() {
+        let id = "sensor.fixture_reading"
+        var card = RoomCard("Reading", id, icon: "mdi:gauge", kind: .appliance)
         #expect(RoomFormat.cardState(card, nil) == "Unavailable")
-        for (raw, word) in [("on", "Detected"), ("off", "Clear"), ("unknown", "Unknown"), ("unavailable", "Unavailable")] {
+        for (raw, word) in [("on", "On"), ("off", "Off"), ("unknown", "Unknown"), ("unavailable", "Unavailable")] {
             #expect(RoomFormat.cardState(card, EntityState(entityId: id, state: raw)) == word)
         }
         card.stateLabels["unknown"] = "Waiting for reading"
@@ -389,17 +387,6 @@ struct RoomsTests {
 
     // MARK: Chips
 
-    @Test func occupancyChipSwapsItsIcon() {
-        let (room, store, _, _) = controller("kitchen", [:])
-        let occupancy = RoomsConfig.page(id: "kitchen")!.overviewCards.first { $0.kind == .occupancy }!
-        set(store, occupancy.entityId, "off")
-        #expect(room.chip(occupancy).summary == "Clear")
-        #expect(room.chip(occupancy).icon == "mdi:motion-sensor-off")
-        set(store, occupancy.entityId, "on")
-        #expect(room.chip(occupancy).summary == "Detected")
-        #expect(room.chip(occupancy).isActive)
-    }
-
     @Test func pluralContactChipsReadAllClosed() {
         let (room, store, _, _) = controller("garage", ["binary_sensor.demo_garage_1": "off"])
         let doors = card("garage", "Doors")
@@ -455,7 +442,6 @@ struct RoomsTests {
         func sheet(_ title: String) -> RoomSheetContent { living.sheet(for: page.allCards.first { $0.title == title }!) }
         #expect(sheet("Living Room Remote") == .mediaRemote(id: "living-room-streamer"))
         if case .lights = sheet("Lights") {} else { Issue.record("Lights sheet") }
-        if case .occupancy = sheet("Occupancy") {} else { Issue.record("Occupancy sheet") }
         if case .items = sheet("Vents") {} else { Issue.record("Vents sheet") }
         #expect(sheet("Main Floor") == .device(.vacuum(entityId: "vacuum.demo_vacuum_1")))
         #expect(sheet("Air Quality") == .device(.airQuality(pm25EntityId: "sensor.demo_living_room_1")))
@@ -477,12 +463,9 @@ struct RoomsTests {
         #expect(living.sheetTitle(for: card("living-room", "Lights")) == "Living Room Lights")
         #expect(living.sheetTitle(for: card("living-room", "Main Floor")) == "Living Room: Robot Vacuum")
         #expect(living.sheetSubtitle(for: card("living-room", "Lights")) == nil)
-        let occupancy = card("living-room", "Occupancy")
-        #expect(living.sheetSubtitle(for: occupancy) == "Clear")
-        if let first = RoomGroups.occupancy(room: "Living Room")?.items.first {
-            set(store, first.entityId, "on")
-            #expect(living.sheetSubtitle(for: occupancy) == "Occupied")
-        }
+        let climate = card("living-room", "Climate")
+        set(store, climate.entityId, "70 - 72")
+        #expect(living.sheetSubtitle(for: climate) == "70 - 72")
     }
 
     @Test(.demoHouse) func deviceFallbacksListEveryEntityOnce() {
@@ -572,9 +555,6 @@ struct RoomsTests {
         #expect(RoomFormat.compact(e("binary_sensor.contact_test_front_door", "off")) == "Closed")
         #expect(RoomFormat.compact(e("binary_sensor.demo_motion", "on")) == "Active")
         #expect(RoomFormat.compact(e("binary_sensor.demo_motion", "off")) == "Clear")
-        #expect(RoomFormat.occupancy(e("binary_sensor.demo_motion", "unavailable")) == "Unavailable")
-        #expect(RoomFormat.occupancy(e("binary_sensor.demo_motion", "unknown")) == "Unknown")
-        #expect(RoomFormat.occupancy(e("binary_sensor.demo_motion", "paused")) == "Paused")
         #expect(RoomFormat.contact(e("binary_sensor.demo_door", "unavailable")) == "Unavailable")
         #expect(RoomFormat.contact(e("binary_sensor.demo_door", "unknown")) == "Unknown")
         #expect(RoomFormat.contact(e("binary_sensor.demo_door", "ajar")) == "Ajar")

@@ -114,7 +114,6 @@ struct StateGoldenTests {
         switch kind.evaluator {
         case "room-text":
             var out = ["text": RoomFormat.withUnit(entity), "compact": RoomFormat.compact(entity), "active": flag(RoomFormat.isActive(entity))]
-            if kind.room_kind == "occupancy" { out["occupancy"] = RoomFormat.occupancy(entity); out["occupied"] = flag(RoomFormat.isOccupied(entity)) }
             if kind.room_kind == "contact" {
                 out["contact"] = RoomFormat.contact(entity); out["open"] = flag(RoomFormat.isOpen(entity))
                 out["tileSubtitle"] = RoomFormat.contactTileSubtitle(entity)

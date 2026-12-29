@@ -12,7 +12,7 @@ public enum ServerUIHomeStatus {
         public let active: Bool
         public let unavailable: Bool
         public let color: RoomColor?
-        /// How many members are active (lit, occupied, open); `nil` when that cannot be said (loading, redacted, every member
+        /// How many members are active (lit, open); `nil` when that cannot be said (loading, redacted, every member
         /// missing, or a projection with no notion of active). Read as `count` (`sh.home-status-counts@1`).
         public var count: Int?
         /// How many members the status names. Read as `total`.
@@ -33,7 +33,6 @@ public enum ServerUIHomeStatus {
         guard !["loading", "hidden", "unavailable"].contains(value.state) else { return value }
         let isMember: ((EntityState) -> Bool)? = switch configuration.projection {
         case .lights: { RoomFormat.isActive($0) }
-        case .occupancy: { RoomFormat.isOccupied($0) }
         case .contacts: { RoomFormat.isOpen($0) }
         default: nil
         }
@@ -68,7 +67,7 @@ public enum ServerUIHomeStatus {
         guard missing < entities.count || hasSecondaryAir || hasClimateRange || climateGroup else {
             return value("unavailable", unavailableWord, unavailable: true)
         }
-        // A partial sensor set cannot vouch for a closed/unoccupied/off house.
+        // A partial sensor set cannot vouch for a closed/off house.
         let group = RoomGroup("", entityId: c.rangeEntityId, c.entityIds.map { id in
             guard let member = c.members.first(where: { $0.entityId == id }) else { return RoomGroupItem("", id) }
             return RoomGroupItem(member.title, id, contactCount: member.contactCount, contactKind: member.contactKind)
@@ -84,11 +83,10 @@ public enum ServerUIHomeStatus {
         case .entity:
             guard let entity = entities.first ?? nil else { return value("unavailable", unavailableWord, unavailable: true) }
             return value(entity.state, entity.state)
-        case .lights, .occupancy, .contacts:
+        case .lights, .contacts:
             let count = entities.compactMap { $0 }.count {
                 switch c.projection {
                 case .lights: RoomFormat.isActive($0)
-                case .occupancy: RoomFormat.isOccupied($0)
                 default: RoomFormat.isOpen($0)
                 }
             }
@@ -98,15 +96,13 @@ public enum ServerUIHomeStatus {
             if c.format == .item {
                 text = switch c.projection {
                 case .contacts: RoomFormat.contact(entities.first ?? nil)
-                case .occupancy: RoomFormat.occupancy(entities.first ?? nil)
                 default: RoomFormat.compact(entities.first ?? nil)
                 }
             } else if c.format == .room || c.format == .detail {
-                let kind: RoomOverviewKind = c.projection == .lights ? .lights : c.projection == .contacts ? .contacts : .occupancy
-                text = c.format == .detail ? RoomOverview.detailSubtitle(kind, group, read: safeRead, words: words)
-                    : RoomOverview.cardSubtitle(kind, group, read: safeRead, words: words)
+                let kind: RoomOverviewKind = c.projection == .lights ? .lights : .contacts
+                text = RoomOverview.cardSubtitle(kind, group, read: safeRead, words: words)
             } else {
-                text = active ? (c.projection == .occupancy ? c.labels.active : "\(count)\(c.labels.countSuffix)") : c.labels.idle
+                text = active ? "\(count)\(c.labels.countSuffix)" : c.labels.idle
             }
             if c.projection == .contacts {
                 let contact = ContactChipState.resolve(isOpen: active, alarmState: c.alarmEntityId.flatMap(read)?.state,

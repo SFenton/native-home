@@ -1199,11 +1199,10 @@
       "title": "Room overview sheet",
       "status": "current",
       "doc": ".agents/patterns/room-overview-sheet.md",
-      "summary": "the room-by-room sheets behind Home's Lights, Climate, Occupancy, Contact Sensors and Air Quality chips, and the room detail they push.",
+      "summary": "the room-by-room sheets behind Home's Lights, Climate, Contact Sensors and Air Quality chips, and the room detail they push.",
       "keywords": [
         "room overview",
         "lights sheet",
-        "occupancy",
         "contact sensors",
         "climate chip",
         "room detail"
@@ -1211,7 +1210,6 @@
       "web": [
         "src/pages/AtAGlancePage.tsx",
         "LightsSheet",
-        "OccupancySheet",
         "ContactSheet"
       ],
       "canonical": {
@@ -1992,8 +1990,7 @@
             "RoomGroups": [
               "allClimate",
               "allContacts",
-              "allLights",
-              "allOccupancy"
+              "allLights"
             ],
             "RoomNavigation": [
               "accessIncrementScript",

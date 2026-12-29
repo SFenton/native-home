@@ -1,4 +1,4 @@
-{"hassCoreTree": "956ae5e039dd7b53c6f2803f949a8021aab5a836", "pin": "4fe28061", "rowCount": 191, "schema": 1,"rows":{
+{"hassCoreTree": "956ae5e039dd7b53c6f2803f949a8021aab5a836", "pin": "4fe28061", "rowCount": 186, "schema": 1,"rows":{
 "room-air.default.0": {"active": false, "compact": "0", "text": "0µg/m³"},
 "room-air.default.42": {"active": false, "compact": "42", "text": "42µg/m³"},
 "room-air.default.12-5": {"active": false, "compact": "12.5", "text": "12.5µg/m³"},
@@ -63,11 +63,6 @@
 "room-media.default.unavailable": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
 "room-media.default.unknown": {"active": false, "compact": "Unknown", "text": "Unknown"},
 "room-media.default.missing": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
-"room-occupancy.default.on": {"active": true, "compact": "Active", "occupancy": "Detected", "occupied": true, "text": "Active"},
-"room-occupancy.default.off": {"active": false, "compact": "Clear", "occupancy": "Clear", "occupied": false, "text": "Clear"},
-"room-occupancy.default.unavailable": {"active": false, "compact": "Unavailable", "occupancy": "Unavailable", "occupied": false, "text": "Unavailable"},
-"room-occupancy.default.unknown": {"active": false, "compact": "Clear", "occupancy": "Unknown", "occupied": false, "text": "Clear"},
-"room-occupancy.default.missing": {"active": false, "compact": "Unavailable", "occupancy": "Unavailable", "occupied": false, "text": "Unavailable"},
 "room-power.default.on": {"active": true, "compact": "On", "text": "On"},
 "room-power.default.off": {"active": false, "compact": "Off", "text": "Off"},
 "room-power.default.unavailable": {"active": false, "compact": "Unavailable", "text": "Unavailable"},

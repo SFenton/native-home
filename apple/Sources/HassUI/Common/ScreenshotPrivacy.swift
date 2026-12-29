@@ -1,7 +1,7 @@
 import Foundation
 
 /// Debug-only redaction for screenshots shared outside the household: `FENTON_REDACT_PRIVATE=1` blurs
-/// camera snapshots, hides the security and occupancy summaries, and redacts live inventory item names.
+/// camera snapshots, hides the state summaries, and redacts live inventory item names.
 /// Always off in release builds, and off in the debug galleries (`FENTON_GALLERY`): their data is synthetic, and
 /// journeys assert the states they show ("Armed Home"), which redaction replaced with "Hidden" (Security journeys
 /// failed under `TEST_RUNNER_FENTON_REDACT_PRIVATE=1`, 2026-10-16).

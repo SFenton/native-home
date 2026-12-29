@@ -4,7 +4,7 @@ import Testing
 
 /// The inks of a tile face: one decision per ink on raw sRGB, and the SwiftUI colours are exactly those tokens.
 struct TileFaceInkTests {
-    static let styles: [TileFaceStyle] = [.off, .lit, .filled(.occupancy), .tinted, .error, .colored(0x3366CC)]
+    static let styles: [TileFaceStyle] = [.off, .lit, .filled(.success), .tinted, .error, .colored(0x3366CC)]
 
     @Test func theMutedGreyFollowsTheAppearance() {
         #expect(TileFaceInk.mutedToken(appearance: .light) != TileFaceInk.mutedToken(appearance: .dark),
@@ -42,20 +42,20 @@ struct TileFaceInkTests {
             for enabled in [true, false] {
                 if case .tinted = style, enabled { continue }
                 #expect(TileFaceInk.glyphToken(style: style, appearance: appearance, finish: .solid, isEnabled: enabled,
-                                               family: .occupancy, tintGlyph: HassRGB(rgb: 0xFF0000))
+                                               family: .success, tintGlyph: HassRGB(rgb: 0xFF0000))
                         == TileFaceInk.glyphToken(style: style, appearance: appearance, finish: .solid, isEnabled: enabled,
-                                                  family: .occupancy, tintGlyph: .white), "only a tinted, enabled face takes the caller's tint")
+                                                  family: .success, tintGlyph: .white), "only a tinted, enabled face takes the caller's tint")
             }
         }
     }
 
     @Test func theOffGlyphTakesTheFamilyTintOrTheMutedGreyWithoutOne() {
-        let family = TileFaceInk.glyphToken(style: .off, appearance: .dark, finish: .solid, isEnabled: true, family: .occupancy, tintGlyph: .white)
-        #expect(family == ColorFamily.occupancy.offGlyphToken)
+        let family = TileFaceInk.glyphToken(style: .off, appearance: .dark, finish: .solid, isEnabled: true, family: .success, tintGlyph: .white)
+        #expect(family == ColorFamily.success.offGlyphToken)
         let none = TileFaceInk.glyphToken(style: .off, appearance: .dark, finish: .solid, isEnabled: true, family: nil, tintGlyph: .white)
         #expect(none == TileFaceInk.mutedToken(appearance: .dark))
-        let glass = TileFaceInk.glyphToken(style: .off, appearance: .dark, finish: .tintedGlass, isEnabled: true, family: .occupancy, tintGlyph: .white)
-        #expect(glass == HassRGB(rgb: ColorFamily.occupancy.offGlyphRGB(.dark, under: .tintedGlass)), "under glass the off glyph is lifted for contrast")
+        let glass = TileFaceInk.glyphToken(style: .off, appearance: .dark, finish: .tintedGlass, isEnabled: true, family: .success, tintGlyph: .white)
+        #expect(glass == HassRGB(rgb: ColorFamily.success.offGlyphRGB(.dark, under: .tintedGlass)), "under glass the off glyph is lifted for contrast")
     }
 
     @Test func theStateLineIsDenserOverAWashAndOnTheLightSheet() {

@@ -74,7 +74,7 @@ private final class RoomPowerHeldCaller: HassServiceCalling {
 @MainActor
 final class ServerUIRoomsRendererTests: XCTestCase {
     private static let iconMappings = [
-        (kind: "occupancy", authored: "mdi:motion-sensor", drawn: "figure.walk.motion"),
+        (kind: "appliance", authored: "mdi:motion-sensor", drawn: "figure.walk.motion"),
         (kind: "contact", authored: "mdi:window-closed", drawn: "window.vertical.closed"),
         (kind: "air", authored: "mdi:air-purifier", drawn: "air.purifier"),
         (kind: "grill", authored: "mdi:grill", drawn: "flame"),
@@ -515,66 +515,6 @@ final class ServerUIRoomsRendererTests: XCTestCase {
             XCTAssertTrue(updated)
         }
         XCTAssertTrue(caller.calls.isEmpty)
-    }
-
-    func testConfiguredOccupancyCardSpeaksItsStateIncludingUnknown() async throws {
-        var json = try ServerUIRendererFixture.roomsJSON()
-        let path = "/document/pages/0/components/1/children/0/props"
-        let children = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array)
-        guard case .object(var props) = try XCTUnwrap(children.first?["props"]) else { return XCTFail("Expected card props") }
-        props["kind"] = "occupancy"
-        props["power"] = nil
-        props["action"] = nil
-        props["stateLabels"] = .array([.object(["state": "on", "label": "In use"])])
-        json = try ServerUIRendererFixture.changing(json, path: path, to: .object(props))
-        json = try ServerUIRendererFixture.withoutRoomPowerIconCapability(json)
-        let (host, window, caller) = try ServerUIRendererFixture.roomHost(json: json)
-        defer { window.isHidden = true }
-        let page = try ServerUIRendererFixture.root(host)
-        let tile = try XCTUnwrap(page.nodes["room-card-demo"]?.view as? UKGlassTileView)
-        for (raw, word) in [("unknown", "Unknown"), ("unavailable", "Unavailable"), ("on", "In use"), ("off", "Clear")] {
-            host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: raw)])
-            let expected = ScreenshotPrivacy.isRedacting ? "Hidden" : word
-            let updated = await HostedPage.settle {
-                tile.model.subtitle == expected && tile.accessibilityValue == expected
-                    && tile.model.isUnavailable == EntityState.isUnavailable(raw)
-            }
-            XCTAssertTrue(updated)
-            XCTAssertTrue(tile.isAccessibilityElement)
-            XCTAssertTrue(page.nodes["room-card-demo"]?.view === tile)
-        }
-        XCTAssertTrue(caller.calls.isEmpty)
-    }
-
-    func testOccupancyValuePreservesAuthoredSilenceAndRedactsTheSpokenReading() {
-        func model(_ subtitle: String?, unavailable: Bool = true) -> UKGlassTileModel {
-            UKGlassTileModel(title: "Reading", subtitle: subtitle, symbol: "circle", family: .occupancy,
-                            isActive: true, isUnavailable: unavailable, kind: .state, identifier: "reading")
-        }
-        var unknown = model("Unknown")
-        XCTAssertEqual(unknown.accessibilityValue(valuesPending: false), "Unavailable")
-        for line in ["Unknown", "Waiting for reading"] {
-            unknown.subtitle = line
-            UKServerUIRooms.applyOccupancyPresentation(to: &unknown, state: "unknown", redacting: false)
-            XCTAssertEqual(unknown.accessibilityValue(valuesPending: false), line)
-            XCTAssertTrue(unknown.isUnavailable)
-        }
-        var quiet = model(nil)
-        UKServerUIRooms.applyOccupancyPresentation(to: &quiet, state: "unknown", redacting: false)
-        XCTAssertNil(quiet.subtitle)
-        XCTAssertNil(quiet.spokenValue)
-
-        for raw in ["on", "unknown", "unavailable"] {
-            var masked = model("Private reading", unavailable: raw != "on")
-            masked.fillRGB = 0x123456
-            masked.fillDarkRGB = 0x654321
-            UKServerUIRooms.applyOccupancyPresentation(to: &masked, state: raw, redacting: true)
-            XCTAssertEqual(masked.subtitle, "Hidden")
-            XCTAssertEqual(masked.accessibilityValue(valuesPending: false), "Hidden")
-            XCTAssertFalse(masked.isActive)
-            XCTAssertNil(masked.fillRGB)
-            XCTAssertNil(masked.fillDarkRGB)
-        }
     }
 
     /// A raw Wake room card still uses the entity state and cannot open when the entity is unavailable.

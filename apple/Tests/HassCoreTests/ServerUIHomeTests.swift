@@ -95,14 +95,10 @@ struct ServerUIHomeTests {
         }
     }
 
-    @Test func detailItemProjectionsReuseCanonicalContactOccupancyAndVentCopy() {
+    @Test func detailItemProjectionsReuseCanonicalContactAndVentCopy() {
         let contact = configuration(.contacts, ids: ["binary_sensor.demo_window"], format: .item)
         let closed = ServerUIHomeStatus.project(contact) { EntityState(entityId: $0, state: "off") }
         #expect(closed.text == "Closed" && closed.spoken == "Closed")
-        let occupied = ServerUIHomeStatus.project(configuration(.occupancy, ids: ["binary_sensor.demo_presence"], format: .item)) {
-            EntityState(entityId: $0, state: "on")
-        }
-        #expect(occupied.text == "Detected" && occupied.active)
         let vent = ServerUIHomeStatus.project(configuration(.climate, ids: ["cover.demo_vent"], format: .item)) {
             EntityState(entityId: $0, state: "open", attributes: ["current_position": .number(65)])
         }

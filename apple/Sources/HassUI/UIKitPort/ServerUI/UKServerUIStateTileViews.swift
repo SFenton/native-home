@@ -20,6 +20,8 @@ enum UKServerUIStateTileViews {
         var model: UKGlassTileModel
         var spec: TileActionSpec?
         var discSpecs: [String: TileActionSpec] = [:]
+        /// The screen hides its values and the style has a word for that, so the line the tile authors stays unread.
+        var hidesAuthoredLine = false
     }
 
     /// The face for `tile` now.
@@ -102,7 +104,7 @@ enum UKServerUIStateTileViews {
         // A state that is not active draws the unlit face and no fill; its authored colour inks the disc's glyph instead. A tile's own
         // `discGlyphTint` (`sh.tile-ink@1`) is the author's word for the tile and wins.
         if model.discGlyphTint == nil, let ink = resolution.discGlyph { model.discGlyphTint = AppearanceFill(ink) }
-        return Face(model: model, spec: spec)
+        return Face(model: model, spec: spec, hidesAuthoredLine: hidden && style.hiddenWords != nil)
     }
 
     static func bind(_ tile: D.StateTile, entry: UKServerUINode, page: UKServerUIPage, renderer: UKServerUIRenderer,
@@ -197,7 +199,7 @@ enum UKServerUIStateTileViews {
                 face.model.actions = face.spec.map { [$0].items } ?? []
             }
             var subtitle: String?
-            if !isProjected || !hidden, let value = tile.parts.subtitle {
+            if !(isProjected && hidden), !face.hidesAuthoredLine, let value = tile.parts.subtitle {
                 switch memories.string(value, slot: "subtitle", bindings: renderer.bindings) {
                 case .ready(let text): subtitle = text
                 case .loading where isProjected && loading: subtitle = "Loading"

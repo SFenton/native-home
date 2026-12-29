@@ -9,7 +9,7 @@ import UIKit
 /// bag: a change to one entity redraws that tile only.
 @MainActor
 enum UKHouseholdTiles {
-    /// How the tile reads: the Settings green with On / Off, or the Home page's guest-stay words in the occupancy family.
+    /// How the tile reads: the Settings green with On / Off, or the Home page's guest-stay words in the success green.
     enum Face { case settings, guest }
 
     /// The state line: On / Off, "Didn't Respond" while failed, "Unavailable"; a guest says who stays
@@ -32,7 +32,7 @@ enum UKHouseholdTiles {
         let isGuest = face == .guest
         return toggleModel(title: title, subtitle: subtitle(display, face: face),
                            symbol: symbol, tint: isGuest ? nil : UKHouseholdTint.settingsSwitch,
-                           family: isGuest ? .occupancy : nil, display: display,
+                           family: isGuest ? .success : nil, display: display,
                            behavior: TileBehavior(HouseholdTileActions.classification(of: .toggle), primary: PowerToggleActions.actionId),
                            specs: specs, identifier: identifier,
                            stateCandidates: isGuest ? ["Guests staying", "No guests", "Unavailable", "Didn't Respond"]

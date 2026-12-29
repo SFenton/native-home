@@ -38,7 +38,7 @@ enum RoomsFixtures {
         // Wake light and both bed sides with schedules (the bedroom lane's fixtures).
         for state in BedroomFixtures.states(.default) { byId[state.entityId] = state }
 
-        // A lived-in evening: some lights on, one room occupied, one window open.
+        // A lived-in evening: some lights on, one window open.
         add("light.demo_living_room_item_1", "on", ["brightness": .number(180), "supported_color_modes": .array([.string("brightness")])])
         add("binary_sensor.demo_living_room_1", "on")
         add("binary_sensor.demo_living_room_contact_1", "on")
@@ -56,7 +56,7 @@ enum RoomsFixtures {
 
         let groups = RoomsConfig.pages.flatMap { page in
             [RoomGroups.lights(room: page.title), RoomGroups.climate(room: page.title),
-             RoomGroups.occupancy(room: page.title), RoomGroups.contacts(room: page.title)].compactMap { $0 }
+             RoomGroups.contacts(room: page.title)].compactMap { $0 }
         } + RoomGroups.allContacts
         for group in groups {
             for item in group.items { add(item.entityId, defaultState(item.entityId), defaultAttributes(item.entityId)) }
