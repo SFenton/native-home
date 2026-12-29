@@ -176,6 +176,9 @@ final class UKServerUISection: UIView, UKGridMeasuring {
     private var hasGlyphs: Bool?
     private var authoredFooter = ""
     private var allowsFooterContribution = false
+    /// What the section's `visibleWhen` last said. The section also hides itself (its provider or its single child may ask for that),
+    /// so it combines the answers in ``updateVisibility()`` instead of having `isHidden` set from outside.
+    var isShownByRule = true { didSet { updateVisibility() } }
     private var presentationVisible = true
     private var showsHeader = false
     private var surface: TileSurface = .page
@@ -257,9 +260,14 @@ final class UKServerUISection: UIView, UKGridMeasuring {
         footer.textColor = surface == .sheet ? UKDesignInk.secondary : UKInk.onDarkSecondary
         footer.accessibilityIdentifier = authoredFooter.isEmpty ? contribution?.accessibilityIdentifier : nil
         let wanted = (showsHeader ? [header] : []) + [body].compactMap { $0 } + (description.isEmpty ? [] : [footer])
-        isHidden = !presentationVisible || contribution?.showsSection == false
+        updateVisibility()
         if column.views != wanted { column.setViews(wanted) }
         ukRemeasureContainers(includingSelf: true)
+    }
+
+    private func updateVisibility() {
+        let contribution = allowsFooterContribution ? footerContributor?.sectionFooterContribution : nil
+        isHidden = !isShownByRule || !presentationVisible || contribution?.showsSection == false
     }
 
     func gridHeight(forWidth width: CGFloat) -> CGFloat { column.gridHeight(forWidth: width) }
