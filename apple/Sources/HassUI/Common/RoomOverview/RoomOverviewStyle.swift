@@ -9,7 +9,6 @@ enum RoomOverviewStyle {
         switch kind {
         case .lights: .lights
         case .climate: .climate
-        case .occupancy: .occupancy
         case .contacts: .contact
         case .airQuality: .air
         }
@@ -22,7 +21,7 @@ enum RoomOverviewStyle {
     /// whenever they report, so their tiles stay dark with the family glyph, as in the mockups (n2 climate).
     static func isFilled(_ kind: RoomOverviewKind, active: Bool) -> Bool {
         switch kind {
-        case .lights, .occupancy, .contacts: active
+        case .lights, .contacts: active
         case .climate, .airQuality: false
         }
     }

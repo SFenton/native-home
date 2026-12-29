@@ -78,7 +78,7 @@ Pages are always dark-styled because they sit on the dimmed photo, the way Apple
 | Vents | smart vents | `#8FA8FF` | `#3B58B8` |
 | Air | fans, purifiers, bath fans, air quality | `#2FD3C1` | `#006E62` (web air teal) |
 | Water | humidifiers, sprinklers | `#4CC9F0` | `#076C91` |
-| Occupancy | presence and motion sensors | `#5BD16A` | `#2A732E` (web presence green) |
+| Success | done, on or in good order: a completed chore, a healthy reading, a guest staying | `#5BD16A` | `#2A732E` |
 | Doors and windows | contact sensors, garage | `#7ED787` | `#3B523E`, the web's soft green |
 | Media | TVs, remotes, consoles, PCs, speakers | `#FF7AA8` | `#A03A61` (web media pink) |
 | Cleaning | vacuums, dishwasher, laundry | `#C88CFA` | `#7A3FB0`; progress is a lighter band from the leading edge |
@@ -93,7 +93,7 @@ Pages are always dark-styled because they sit on the dimmed photo, the way Apple
 - Security: filled with the mode colour, white glyph.
 - **Climate follows the temperature** (owner, 2026-10-16: "temperature-dependent, like the web"). The web colours every climate card with the `input_text.*_climate_color` helper Home Assistant computes, else its temperature gradient (`ha-sfenton-react-dash@9ac2a46:src/components/cards/climateColor.ts:8-15,49-59`, `ClimateCard.tsx:71`). The Home chip reads `input_text.demo_color_4`, a room chip its `input_text.<room>_climate_color`; with neither it takes the gradient at the mean of the range text (50 °F blue, 60 purple, 68 green, 74 yellow, 80 orange, 85 red, clamped). The fill is that colour scaled to 73% (and darkened further until white reads at 4.5:1, also under the top highlight); the thermometer stays the web's yellow `#FFCC00` where it keeps 3:1, else a lightened tint. No colour at all falls back to the old navy `#195482`. Beds keep the family colour.
 - **Air quality follows the AQI.** Fill and glyph use `input_text.demo_color_3` (a room chip its `input_text.<room>_aqi_color`; the web teal `rgb(0, 150, 136)` while unset) through the same scale-and-lighten rule, so good air is `#006E63`, within a step of the Air family teal. The summary is the web's, `AQI <range> · PM2.5 <range>` (`AtAGlancePage.tsx:1187`); the web has no "Good" word on this chip, so there is none.
-- **Occupancy:** a person glyph, outline while clear and filled while detected, with the Occupancy green fill only while detected. The web tints this chip by detection alone (`StatusRail.tsx:41-46`: green fill and `motion-sensor` when active, neutral `motion-sensor-off` when clear); it has no alarm or away tint, so neither has the native chip.
+- **Presence** is not a chip kind: the maker authors its glyph, fill and words per state in the Studio (`status-chip` on an entity).
 - **Contact Sensors reads the house** (owner, 2026-10-16: "need to decide all closed, open but we're home, open but we're away, open but security system is on"). The web draws this chip green when open and neutral when closed and has no house rule, so these are the planner's decisions. One rule, `ContactChipState`, shared by Home, every room rail and Security:
 
 | State | When | Fill | Glyph | State text |

@@ -11,11 +11,10 @@ extension RoomTone {
         case .light: HassTokens.Tint.light
         case .air: HassTokens.Tint.air
         case .climate: HassTokens.Tint.climate
-        case .presence: HassTokens.Tint.presence
         case .contact: HassTokens.Tint.contact
         case .vacuum: HassTokens.Tint.vacuum
         case .media: RemoteStyle.media
-        case .power: HassTokens.Tint.presence
+        case .power: HassTokens.Tint.success
         case .warning: HassTokens.Tint.warning
         case .neutral: HassTokens.Tint.slate
         }
@@ -29,7 +28,6 @@ extension RoomTone {
         case .light: .lights
         case .air: .air
         case .climate: .climate
-        case .presence: .occupancy
         case .contact: .contact
         case .vacuum: .cleaning
         case .media: .media
@@ -74,7 +72,6 @@ struct RoomTileFace: Equatable {
         case .vent: .vents
         case .humidifier: .water
         case .climate: .neutral
-        case .occupancy: .occupancy
         case .contact: .contact
         case .vacuum, .appliance, .laundry: .cleaning
         case .media: .media
@@ -107,8 +104,6 @@ struct RoomTileFace: Equatable {
             let action = entity.map { $0.attributes["hvac_action"]?.string ?? $0.state } ?? ""
             let face = ThermostatTileFace.thermostat(action: action, mode: entity?.state)
             return RoomTileFace(family: face.family, isActive: face.isActive)
-        case .occupancy:
-            return RoomTileFace(family: family, isActive: RoomFormat.isOccupied(entity))
         case .vacuum:
             return RoomTileFace(family: family, isActive: on || entity?.state == "cleaning")
         case .wakeLight:

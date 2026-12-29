@@ -12,7 +12,6 @@ public enum RoomOverview {
         switch kind {
         case .lights: RoomGroups.allLights
         case .climate: RoomGroups.allClimate
-        case .occupancy: RoomGroups.allOccupancy
         case .contacts: RoomGroups.allContacts
         case .airQuality: []
         }
@@ -36,7 +35,6 @@ public enum RoomOverview {
         switch kind {
         case .lights: "Lights (\(lightCountSummary(activeLightCount(read: read))))"
         case .climate: "Climate"
-        case .occupancy: "Occupancy"
         case .contacts: "Contact Sensors"
         case .airQuality: "Air Quality"
         }
@@ -48,7 +46,7 @@ public enum RoomOverview {
     }
 
     /// The one-line state under the sheet's name (`.agents/design/direction-g.md`, Sheets; mockup n2): "3 of 12 On",
-    /// "2 Rooms Occupied", "2 Open". Nil where the sheet's tiles already carry the figures (Climate, Air Quality).
+    /// "2 Open". Nil where the sheet's tiles already carry the figures (Climate, Air Quality).
     public static func sheetSubtitle(_ kind: RoomOverviewKind, read: Read) -> String? {
         sheetSubtitle(kind, groups: groups(kind), read: read)
     }
@@ -60,9 +58,6 @@ public enum RoomOverview {
         case .lights:
             let on = ids.count { RoomFormat.isActive(read($0)) }
             return on == 0 ? "All Off" : "\(on) of \(ids.count) On"
-        case .occupancy:
-            let rooms = groups.count(where: { occupiedCount($0, read: read) > 0 })
-            return rooms == 0 ? "All Clear" : "\(rooms) \(rooms == 1 ? "Room" : "Rooms") Occupied"
         case .contacts:
             return contactCountSummary(ids.count { RoomFormat.isOpen(read($0)) })
         case .climate, .airQuality:
@@ -70,14 +65,13 @@ public enum RoomOverview {
         }
     }
 
-    /// The overview's sections: Lights and Occupancy split rooms by state (active first, empty sections dropped);
+    /// The overview's sections: Lights splits rooms by state (active first, empty sections dropped);
     /// the rest list every room under "Rooms" (web `GroupedRoomOverview`, `RoomsHeader`).
     public static func sections(_ kind: RoomOverviewKind, read: Read) -> [RoomOverviewSection] {
         let all = groups(kind)
         let titles: (active: String, inactive: String)
         switch kind {
         case .lights: titles = ("Lights On", "Lights Off")
-        case .occupancy: titles = ("Occupied", "Clear")
         case .climate, .contacts: return [RoomOverviewSection(title: "Rooms", groups: all)]
         case .airQuality: return [RoomOverviewSection(title: "Rooms", groups: [])]
         }
@@ -95,14 +89,13 @@ public enum RoomOverview {
         case .lights:
             let groupOn = group.entityId.map { RoomFormat.isActive(read($0)) } ?? false
             return groupOn || lightActiveCount(group, read: read) > 0
-        case .occupancy: return occupiedCount(group, read: read) > 0
         case .contacts: return openCount(group, read: read) > 0
         case .climate, .airQuality: return true
         }
     }
 
-    /// How many of a room's sensors have stopped answering. A dead contact or presence sensor otherwise reads as closed
-    /// or empty, which misstates a security-relevant room.
+    /// How many of a room's sensors have stopped answering. A dead contact sensor otherwise reads as closed,
+    /// which misstates a security-relevant room.
     public static func unavailableCount(_ group: RoomGroup, read: Read) -> Int {
         group.items.filter { read($0.entityId)?.isUnavailable == true }.count
     }
@@ -136,41 +129,26 @@ public enum RoomOverview {
         switch kind {
         case .lights: return lightSubtitle(group, read: read, words: words)
         case .climate: return climateSubtitle(group, read: read)
-        case .occupancy:
-            if allUnavailable(group, read: read) { return unavailable }
-            return occupiedCount(group, read: read) > 0 ? words?.on ?? "Occupied" : words?.off ?? "Not Occupied"
         case .contacts:
             return allUnavailable(group, read: read) ? unavailable : RoomFormat.contactSummary(group, state: read)
         case .airQuality: return ""
         }
     }
 
-    /// Whether every sensor in a room has stopped answering: the card says "Unavailable" instead of a state (closed,
-    /// empty) the sensors cannot vouch for. The card stays navigable; the detail page names each sensor.
+    /// Whether every sensor in a room has stopped answering: the card says "Unavailable" instead of a closed
+    /// state the sensors cannot vouch for. The card stays navigable; the detail page names each sensor.
     public static func allUnavailable(_ group: RoomGroup, read: Read) -> Bool {
         !group.items.isEmpty && unavailableCount(group, read: read) == group.items.count
     }
 
     /// The web group title the detail page shows: "Living Room Lights", "Gym Light", "Office Climate",
-    /// "Hallway Occupancy", "Entryway Contact Sensors".
+    /// "Entryway Contact Sensors".
     public static func detailTitle(_ kind: RoomOverviewKind, _ group: RoomGroup) -> String {
         switch kind {
         case .lights: group.items.count == 1 ? "\(group.room) Light" : "\(group.room) Lights"
         case .climate: "\(group.room) Climate"
-        case .occupancy: "\(group.room) Occupancy"
         case .contacts: "\(group.room) Contact Sensors"
         case .airQuality: group.room
-        }
-    }
-
-    /// The detail page's subtitle (web `roomDetailSubtitle`).
-    public static func detailSubtitle(_ kind: RoomOverviewKind, _ group: RoomGroup, read: Read, words: ServerUIStateWords? = nil) -> String {
-        switch kind {
-        case .occupancy:
-            let count = occupiedCount(group, read: read)
-            return "\(count) sensor\(count == 1 ? "" : "s") occupied"
-        default:
-            return cardSubtitle(kind, group, read: read, words: words)
         }
     }
 
@@ -189,8 +167,6 @@ public enum RoomOverview {
                 RoomDetailSection(title: sensors.count == 1 ? "Temperature Sensor" : "Temperature Sensors", items: sensors),
                 RoomDetailSection(title: ventTitle, items: vents),
             ].filter { !$0.items.isEmpty }
-        case .occupancy:
-            return [RoomDetailSection(title: showsHeadings ? (count == 1 ? "Occupancy Sensor" : "Occupancy Sensors") : nil, items: group.items)]
         case .contacts:
             return [RoomDetailSection(title: showsHeadings ? (count == 1 ? "Contact Sensor" : "Contact Sensors") : nil, items: group.items)]
         case .airQuality:
@@ -224,7 +200,6 @@ public enum RoomOverview {
         case .climate:
             return colorFromRgba(group.colorEntityId.flatMap { read($0)?.state })
                 ?? roomColor(group.room) ?? RoomColor(25, 84, 130)
-        case .occupancy: return roomColor(group.room) ?? RoomColor(46, 180, 120)
         case .contacts: return roomColor(group.room) ?? RoomColor(220, 92, 68)
         case .airQuality: return roomColor(group.room) ?? RoomColor(0, 150, 136)
         }
@@ -258,12 +233,7 @@ public enum RoomOverview {
         count == 0 ? "All Off" : "\(count) On"
     }
 
-    // MARK: Occupancy and contacts
-
-    /// How many of a room's presence sensors detect someone.
-    public static func occupiedCount(_ group: RoomGroup, read: Read) -> Int {
-        group.items.filter { RoomFormat.isOccupied(read($0.entityId)) }.count
-    }
+    // MARK: Contacts
 
     /// How many of a room's contact sensors are open.
     public static func openCount(_ group: RoomGroup, read: Read) -> Int {

@@ -102,6 +102,22 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
         }
     }
 
+    func testAScreenThatHidesItsValuesDropsTheAuthoredLineOnlyWhenTheStyleHasAWordForIt() throws {
+        for (name, words) in [("fills-hidden-words-only", "Hidden"), ("authored-vacuum", nil)] as [(String, String?)] {
+            let publication = try Self.corpus(name)
+            let node = try XCTUnwrap(publication.document.pages[0].surface.components.first)
+            guard case .stateTile(let tile) = node, case .stateStyle(let style) = tile.binding else { return XCTFail("Expected a styled state tile") }
+            func face(hidden: Bool) -> UKServerUIStateTileViews.Face {
+                UKServerUIStateTileViews.face(for: tile, binding: style, library: publication.document.stateStyles, capability: true,
+                    state: EntityState(entityId: style.entityId, state: "cleaning"), request: .init(isUnknown: hidden), hidden: hidden)
+            }
+            XCTAssertFalse(face(hidden: false).hidesAuthoredLine)
+            XCTAssertEqual(face(hidden: true).hidesAuthoredLine, words != nil, name)
+            if let words { XCTAssertEqual(face(hidden: true).model.subtitle, words) }
+            XCTAssertFalse(face(hidden: true).model.isActive)
+        }
+    }
+
     func testADeviceWithoutTheCapabilityShowsTheBuiltInStyleAndRejectsNothing() async throws {
         for width in Self.widths {
             let (_, window, tile, _, _) = try await host(Self.corpus("authored-vacuum"), width: width, state: "cleaning", capability: false)

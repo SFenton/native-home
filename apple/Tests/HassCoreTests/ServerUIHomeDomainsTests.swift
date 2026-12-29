@@ -82,21 +82,10 @@ struct ServerUIHomeDomainsTests {
         }
     }
 
-    @Test func occupancyDetailUsesSensorCountRatherThanRoomSummary() throws {
-        let publication = try ServerUICompositionPublication.decode(Self.fixture())
-        let configuration = try #require(publication.document.dataSources.compactMap { source -> ServerUICompositionDocument.HomeStatus? in
-            if case .homeStatus(_, let config) = source, config.projection == .occupancy, config.format == .detail { return config }
-            return nil
-        }.first)
-        let value = ServerUIHomeStatus.project(configuration) { EntityState(entityId: $0, state: $0 == configuration.entityIds.first ? "on" : "off") }
-        #expect(value.text == "1 sensor occupied")
-    }
-
-    @Test func scopedOverviewSubtitleCountsRoomsAndUniqueMembersNotGlobalHouseConfiguration() {
+    @Test func scopedOverviewSubtitleCountsUniqueMembersNotGlobalHouseConfiguration() {
         let groups = [RoomGroup("One", [RoomGroupItem("A", "sensor.demo_a"), RoomGroupItem("B", "sensor.demo_b")]),
                       RoomGroup("Two", [RoomGroupItem("A", "sensor.demo_a")])]
         let read: RoomOverview.Read = { EntityState(entityId: $0, state: "on") }
-        #expect(RoomOverview.sheetSubtitle(.occupancy, groups: groups, read: read) == "2 Rooms Occupied")
         #expect(RoomOverview.sheetSubtitle(.lights, groups: groups, read: read) == "2 of 2 On")
         #expect(RoomOverview.sheetSubtitle(.contacts, groups: groups, read: read) == "2 Open")
     }

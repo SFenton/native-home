@@ -47,7 +47,6 @@ func evaluate(_ row: Row, kind: Registry.Kind) -> Fields? {
     switch kind.evaluator {
     case "room-text":
         var out: Fields = ["text": RoomFormat.withUnit(entity), "compact": RoomFormat.compact(entity), "active": RoomFormat.isActive(entity)]
-        if kind.room_kind == "occupancy" { out["occupancy"] = RoomFormat.occupancy(entity); out["occupied"] = RoomFormat.isOccupied(entity) }
         if kind.room_kind == "contact" {
             out["contact"] = RoomFormat.contact(entity); out["open"] = RoomFormat.isOpen(entity)
             out["tileSubtitle"] = RoomFormat.contactTileSubtitle(entity)

@@ -292,7 +292,6 @@ enum UKServerUIPreflight {
         switch value {
         case .neutral: nil
         case .lights: .lights
-        case .occupancy: .occupancy
         case .groceries: .groceries
         case .choreResident1: .choreResident1
         case .choreResident2: .choreResident2

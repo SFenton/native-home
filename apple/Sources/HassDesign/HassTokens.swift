@@ -36,7 +36,7 @@ public enum HassTokens {
         public static let light = Color(RGB.Tint.light)
         public static let security = Color(RGB.Tint.security)
         public static let climate = Color(RGB.Tint.climate)
-        public static let presence = Color(RGB.Tint.presence)
+        public static let success = Color(RGB.Tint.success)
         public static let contact = Color(RGB.Tint.contact)
         public static let neutral = Color.secondary
         /// Air quality and fans.

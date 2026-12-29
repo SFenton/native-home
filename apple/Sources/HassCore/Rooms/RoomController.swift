@@ -60,8 +60,6 @@ public enum RoomSheetContent: Hashable, Sendable {
     case lights(RoomGroup)
     /// The room's temperatures and vents.
     case climate(RoomGroup)
-    /// The room's presence sensors.
-    case occupancy(RoomGroup)
     /// The room's doors and windows.
     case contacts(RoomGroup)
     /// Every room's doors and windows (rooms without their own contact group).
@@ -189,10 +187,6 @@ public final class RoomController {
         var contact: ContactChipState?
         var webColor: RoomColor?
         switch card.kind {
-        case .occupancy:
-            summary = RoomFormat.occupancy(entity)
-            active = RoomFormat.isOccupied(entity)
-            icon = active ? "mdi:motion-sensor" : "mdi:motion-sensor-off"
         case .contact:
             summary = RoomFormat.contact(entity)
             let open = RoomFormat.isOpen(entity)
@@ -239,7 +233,6 @@ public final class RoomController {
         if card.kind == .vent || (card.kind == .climate && card.title == "Climate"), let group = RoomGroups.climate(room: room) {
             return .climate(group)
         }
-        if card.kind == .occupancy, let group = RoomGroups.occupancy(room: room) { return .occupancy(group) }
         if card.kind == .contact { return RoomGroups.contacts(room: room).map(RoomSheetContent.contacts) ?? .allContacts }
         if card.kind == .air { return .device(.airQuality(pm25EntityId: card.modalEntityId ?? card.entityId)) }
         if card.kind == .grill { return .device(.grill(entityId: card.entityId)) }
@@ -250,19 +243,16 @@ public final class RoomController {
     public func sheetTitle(for card: RoomCard) -> String {
         if card.kind == .media, let sheet = card.sheet, let config = MediaRemotes.config(id: sheet) { return config.remoteTitle }
         if card.entityId == RoomsConfig.dishwasherProgramEntityId { return card.modalTitle ?? card.title }
-        let plain: Set<RoomCardKind> = [.air, .climate, .contact, .humidifier, .light, .occupancy]
+        let plain: Set<RoomCardKind> = [.air, .climate, .contact, .humidifier, .light]
         return "\(page.title)\(plain.contains(card.kind) ? " " : ": ")\(card.modalTitle ?? card.title)"
     }
 
-    /// The sheet's subtitle (web `roomSourceModalSubtitle`): Occupied/Clear, the air summary, the humidifier summary or
+    /// The sheet's subtitle (web `roomSourceModalSubtitle`): the air summary, the humidifier summary or
     /// the card's state. Lights and contacts have none.
     public func sheetSubtitle(for card: RoomCard) -> String? {
-        let plain: Set<RoomCardKind> = [.air, .climate, .humidifier, .occupancy]
+        let plain: Set<RoomCardKind> = [.air, .climate, .humidifier]
         guard plain.contains(card.kind), card.showState || card.kind == .air else { return nil }
         switch card.kind {
-        case .occupancy:
-            guard let group = RoomGroups.occupancy(room: page.title) else { return nil }
-            return group.items.contains { RoomFormat.isOccupied(entity($0.entityId)) } ? "Occupied" : "Clear"
         case .air:
             let pm25 = card.modalEntityId ?? card.entityId
             return RoomFormat.airSummary(aqi: entity(RoomFormat.aqiEntityId(forPM25: pm25)), pm25: entity(pm25))

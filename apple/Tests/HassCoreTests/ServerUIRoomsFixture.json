@@ -36,7 +36,7 @@
        {"id":"room-chip-demo","title":"Demo status","type":"room-chip","layout":{"span":1},
         "icon":{"type":"sf-symbol","name":"person","rendering":"canonical","unavailable":"reject"},
         "binding":{"sourceId":"source-room-state","projection":"room-state@1"},
-        "props":{"kind":"occupancy","showState":true,"subtitleSourceIds":[],"activeStates":[],"disabledStates":[],"stateLabels":[]}}
+        "props":{"kind":"light","showState":true,"subtitleSourceIds":[],"activeStates":[],"disabledStates":[],"stateLabels":[]}}
      ]},
     {"id":"room-grid-demo","title":"Demo rooms","type":"room-navigation-grid","layout":{"span":1},
      "binding":{"sourceId":"source-room-navigation","projection":"room-navigation@1"},"props":{}}

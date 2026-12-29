@@ -686,7 +686,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             case .lights: .lights
                             case .climate: config.format == .item && config.entityIds.first?.hasPrefix("cover.") == true ? .vents : .climate
                             case .contacts: .contact
-                            case .occupancy: .occupancy
                             case .airQuality: .air
                             case .entity: .neutral
                             }

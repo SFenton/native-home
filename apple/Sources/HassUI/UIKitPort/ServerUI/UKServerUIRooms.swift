@@ -91,12 +91,7 @@ enum UKServerUIRooms {
                 var symbol = definition.icon.drawn, tint: ChipTint?, active = face.isActive
                 let sources = definition.chipSources
                 if definition.subtitleSourceIds.isEmpty, !definition.stateLabels.contains(where: { $0.state == entity?.state }) {
-                    if definition.kind == .occupancy { summary = RoomFormat.occupancy(entity) }
                     if definition.kind == .contact { summary = RoomFormat.contact(entity) }
-                }
-                if definition.kind == .occupancy {
-                    active = RoomFormat.isOccupied(entity)
-                    symbol = SymbolMap.symbol(for: active ? "mdi:motion-sensor" : "mdi:motion-sensor-off")
                 }
                 if definition.kind == .contact {
                     let open = RoomFormat.isOpen(entity)
@@ -126,12 +121,6 @@ enum UKServerUIRooms {
                     tint = .fromWeb(color.rgb)
                     active = entity?.isUnavailable == false
                 }
-                if ScreenshotPrivacy.isRedacting, definition.kind == .occupancy {
-                    summary = "Hidden"
-                    symbol = definition.icon.drawn
-                    active = false
-                    tint = nil
-                }
                 view.configure(title: card.title, summary: summary, symbol: symbol,
                                family: face.family, isActive: active, tint: tint,
                                action: bodyDisabled ? nil : body, animated: !first)
@@ -160,9 +149,6 @@ enum UKServerUIRooms {
                         UInt32(($0.red * 255).rounded()) << 16 | UInt32(($0.green * 255).rounded()) << 8 | UInt32(($0.blue * 255).rounded())
                     }
                 }
-                if definition.kind == .occupancy {
-                    applyOccupancyPresentation(to: &model, state: entity?.state, redacting: ScreenshotPrivacy.isRedacting)
-                }
                 if definition.kind == .contact, body == nil, definition.power == nil {
                     model.symbol = RoomOverviewStyle.contactSymbol(window: definition.icon.drawn.contains("window"), open: RoomFormat.isOpen(entity))
                     model.spokenValue = RoomFormat.contactCardSpokenValue(entity: entity, drawn: subtitle)
@@ -177,19 +163,6 @@ enum UKServerUIRooms {
                 view.ukRemeasureContainers()
             }
             first = false
-        }
-    }
-
-    /// An unknown reading is unavailable for interaction, but its drawn words should not become "Unavailable" in VoiceOver.
-    static func applyOccupancyPresentation(to model: inout UKGlassTileModel, state: String?, redacting: Bool) {
-        if redacting {
-            model.subtitle = "Hidden"
-            model.spokenValue = "Hidden"
-            model.isActive = false
-            model.fillRGB = nil
-            model.fillDarkRGB = nil
-        } else if state == "unknown", !model.isError {
-            model.spokenValue = model.subtitle
         }
     }
 }

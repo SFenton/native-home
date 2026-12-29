@@ -614,7 +614,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public enum Fold: String, Sendable { case page, container }
     /// The colour family a tile draws in.
     public enum Family: String, Sendable {
-        case neutral, lights, occupancy, groceries
+        case neutral, lights, groceries
         case choreResident1 = "chore-resident-1", choreResident2 = "chore-resident-2"
         case choreUnassigned = "chore-unassigned", choreHome = "chore-home"
     }

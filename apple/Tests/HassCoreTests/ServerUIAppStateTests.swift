@@ -136,7 +136,7 @@ import Testing
     @Test func loadingAndRedactedHaveNoCountAndAnEmptyStatusCountsZero() {
         let ids = ["light.demo_a"]
         #expect(ServerUIHomeStatus.project(configuration(.lights, ids: ids), pending: true) { _ in nil }.count == nil)
-        #expect(ServerUIHomeStatus.project(configuration(.occupancy, ids: ids), redacted: true) { _ in nil }.count == nil)
+        #expect(ServerUIHomeStatus.project(configuration(.contacts, ids: ids), redacted: true) { _ in nil }.count == nil)
         let empty = ServerUIHomeStatus.project(configuration(.lights, ids: [])) { _ in nil }
         #expect(empty.count == 0 && empty.total == 0 && empty.unavailableCount == 0)
     }

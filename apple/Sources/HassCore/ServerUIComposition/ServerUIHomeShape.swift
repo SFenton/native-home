@@ -16,7 +16,7 @@ extension ServerUICompositionShape {
         object([
             "id": id, "kind": fixed("model"), "model": fixed("home-status@1"),
             "inputs": object([
-                "projection": .choice(["lights", "climate", "occupancy", "contacts", "air-quality", "entity"]),
+                "projection": .choice(["lights", "climate", "contacts", "air-quality", "entity"]),
                 "format": .choice(["summary", "room", "item", "detail"]),
                 "entityIds": array(literalEntity, 128),
                 "rangeEntityId": .optional(literalEntity), "secondaryEntityId": .optional(literalEntity),
