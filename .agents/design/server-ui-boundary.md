@@ -8,7 +8,7 @@
 
 ## When it shows
 
-- Only while the root has no layout on screen. A last good layout stays on screen through every state below.
+- Only while the root has no layout on screen. A last good layout stays on screen through every state below; a problem then shows as [the notice](#the-notice).
 - After sign-in the sign-in layer holds until a layout commits or the first-load deadline passes (`awaitFirstLayout`), so the waiting state is seen only when the layout is late.
 
 ## States
@@ -37,6 +37,18 @@ The messages are the strings in `UKServerUIRecoveryBoundary.swift`.
 8. **A message names only the actions on screen.**
 9. **Words.** The strings are compiled boundary copy (`UKServerUIProductionHost.BoundaryCopy` and `Boundary`, in `UKServerUIRecoveryBoundary.swift`; [copy](../patterns/copy.md#inline-or-slot)): never in the table, never a literal in the host. A visible progress title ends in `…`.
 10. **Motion.** A change of state swaps the view in place with no animation.
+
+## The notice
+
+While a layout is on screen a problem is a glass card (`UKServerUILayoutNoticeView`) above the tab bar, never an alert and never a replacement for the page. Mockup: [layout-update-retry](mockups/flows/layout-update-retry/layout-update-retry.html).
+
+1. **Words are compiled** (`UKServerUILayoutNotice`), one message per cause. A publication's `bootstrap.recovery` is accepted and ignored; the Studio does not offer it.
+2. **Try Again starts over like a new sign-in, keeping the page** (`UKServerUIProductionRuntime.retry`): it verifies the signed-in user if that had failed, forgets that content was refused earlier, resubscribes, and returns only when the answer was accepted or refused, or after 15 s.
+3. **Progress sits on the button** for at least 0.6 s. The card keeps its words and Close is off meanwhile. A repeat failure is announced again.
+4. **A confirmed layout clears an earlier failure.** When Home Assistant answers that the layout on screen is its newest, the status is ready.
+5. **Close** hides that problem until it changes or happens again.
+6. **Placement.** 8 pt above the tab bar or home indicator, 16 pt side margins, at most 420 pt wide, centred; partly folded it is centred in the leading region.
+7. **Identifiers.** `server-ui.production.status` (the card), `.refresh` (Try Again), `.dismiss` (Close).
 
 ## Identifiers and VoiceOver
 

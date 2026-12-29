@@ -192,7 +192,19 @@ public final class ServerUIPublicationStore<Prepared: Sendable> {
         await drain()
     }
 
+    /// The person asked again: content refused earlier is prepared afresh when the server sends it, instead of being skipped as
+    /// already refused. Whether content fits can depend on what the app knew at the time, so an explicit request never trusts the old answer.
+    public func forgetRejection() {
+        rejectedDigest = nil
+    }
+
+    /// Runs apart from the caller's task: a resubscription cancels the task that delivered the previous event, and an acceptance that
+    /// stopped with it would also drop the fresh event waiting behind it. ``generation`` fences a reset and the end of the session.
     private func drain() async {
+        await Task { await self.drainIncoming() }.value
+    }
+
+    private func drainIncoming() async {
         guard !working else { return }
         working = true
         defer {
@@ -215,7 +227,8 @@ public final class ServerUIPublicationStore<Prepared: Sendable> {
                 // Same epoch: strictly newer wins; the same revision must be the same content.
                 if candidate.revision < ordering.revision { return }
                 if candidate.revision == ordering.revision {
-                    if candidate.envelopeSha256 != ordering.envelopeSha256 { status = .failure(.revisionConflict) }
+                    if candidate.envelopeSha256 == ordering.envelopeSha256 { confirmCurrent() }
+                    else { status = .failure(.revisionConflict) }
                     return
                 }
             }
@@ -245,6 +258,14 @@ public final class ServerUIPublicationStore<Prepared: Sendable> {
         }
     }
 
+    /// The server says the layout on screen is its newest, so an earlier failure (a refused subscription while Home Assistant
+    /// restarted, a candidate that has since been withdrawn) no longer describes anything.
+    private func confirmCurrent() {
+        pending = nil
+        status = .ready
+        rejection = nil
+    }
+
     /// New ordering for content the store already holds: persisted, never re-staged.
     private func refreshOrdering(_ candidate: ServerUIPublicationEvent.Published, epoch: Int) async {
         let next = Ordering(epoch: candidate.epoch, revision: candidate.revision,
@@ -255,8 +276,7 @@ public final class ServerUIPublicationStore<Prepared: Sendable> {
             try await cache.save(record, session: session)
             guard valid(epoch) else { return }
             ordering = next
-            pending = nil
-            status = .ready
+            confirmCurrent()
         } catch {
             report(error, epoch: epoch)
         }

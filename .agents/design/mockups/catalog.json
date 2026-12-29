@@ -8447,6 +8447,54 @@
       "weight": 2
     },
     {
+      "id": "layout-update-retry",
+      "kind": "flow",
+      "area": "shell",
+      "title": "Layout update failed, and Try Again",
+      "path": "flows/layout-update-retry",
+      "sources": [
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUILayoutNotice.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIProductionHost.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIProductionRuntime.swift",
+        "apple/Sources/HassCore/ServerUI/ServerUIPublicationStore.swift"
+      ],
+      "docs": [
+        ".agents/design/server-ui-boundary.md",
+        ".agents/platforms/apple/architecture.md"
+      ],
+      "patterns": [
+        "state-message",
+        "copy",
+        "motion",
+        "hinge-avoidance"
+      ],
+      "presentedFrom": [],
+      "presents": [],
+      "devices": [
+        "iphone",
+        "duo",
+        "ipad"
+      ],
+      "appearance": "dark-page",
+      "statesHint": [
+        "failed",
+        "retrying",
+        "updated",
+        "no answer",
+        "refused",
+        "ax5"
+      ],
+      "motionHint": [
+        "card in and out",
+        "busy button"
+      ],
+      "inFlight": null,
+      "owner": "shell-navigation",
+      "mockup": "flows/layout-update-retry/layout-update-retry.html",
+      "status": "shipped",
+      "weight": 2
+    },
+    {
       "id": "offline-reconnect",
       "kind": "flow",
       "area": "shell",

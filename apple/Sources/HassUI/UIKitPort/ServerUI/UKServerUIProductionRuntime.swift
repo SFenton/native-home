@@ -131,6 +131,8 @@ final class UKServerUIProductionRuntime {
     @ObservationIgnored private var identityTask: Task<Void, Never>?
     @ObservationIgnored private var identityVerified = false
     @ObservationIgnored private var ended = false
+    /// Each Try Again still waiting for the server's next judged answer.
+    @ObservationIgnored private var answerWaiters: [UUID: CheckedContinuation<RetryOutcome, Never>] = [:]
     @ObservationIgnored private var stager: ServerUIAssetStager?
     @ObservationIgnored private var root: URL?
     #if DEBUG
@@ -192,12 +194,43 @@ final class UKServerUIProductionRuntime {
         await store?.retryDeferred()
     }
 
-    /// The publication is pushed, so there is nothing to poll: this asks the server for its current state again.
-    func retry() async {
-        guard !ended else { return }
+    /// How a retry ended, for the control that asked.
+    enum RetryOutcome: Equatable {
+        /// Home Assistant answered and the store judged the answer; ``ServerUIPublicationStore/status`` says how it went.
+        case answered
+        /// Nothing came back in time.
+        case noAnswer
+    }
+
+    /// The person's Try Again. The publication is pushed, so there is nothing to poll: this asks the server for its current state
+    /// again and returns once that answer has been accepted or refused, so the caller can show progress for as long as it lasts.
+    ///
+    /// It starts over the way a new sign-in does, without dropping the layout on screen: the signed-in user is verified if that had
+    /// failed (the cache record needs it), and content refused earlier is prepared afresh.
+    @discardableResult
+    func retry(timeout: Duration = .seconds(15)) async -> RetryOutcome {
+        guard !ended, let store else { return .noAnswer }
         refreshProviders()
-        subscription?.restart()
-        await store?.retryDeferred()
+        let id = UUID()
+        return await withCheckedContinuation { continuation in
+            answerWaiters[id] = continuation
+            store.forgetRejection()
+            subscription?.restart()
+            Task { [weak self] in
+                await self?.verifyIdentity()
+                await self?.store?.retryDeferred()
+            }
+            Task { [weak self] in
+                try? await Task.sleep(for: timeout)
+                self?.answerWaiters.removeValue(forKey: id)?.resume(returning: .noAnswer)
+            }
+        }
+    }
+
+    private func resumeAnswerWaiters(_ outcome: RetryOutcome) {
+        let waiting = answerWaiters
+        answerWaiters = [:]
+        waiting.values.forEach { $0.resume(returning: outcome) }
     }
 
     /// Commits a candidate an open interaction deferred, now that one may have ended. Cheap when nothing is deferred.
@@ -243,6 +276,7 @@ final class UKServerUIProductionRuntime {
         identityTask?.cancel()
         providers.endSession()
         subscription?.stop()
+        resumeAnswerWaiters(.noAnswer)
         store?.endSession()
         let store = store, stager = stager
         Task { await store?.reset(purge: { try await stager?.purgePartition() }) }
@@ -294,7 +328,12 @@ final class UKServerUIProductionRuntime {
             })
         self.store = store
         subscription = ServerUIPublicationSubscription(transport: transport) { [weak self] event in
-            await self?.store?.apply(event)
+            guard let self, let store = self.store else { return }
+            // A layout is saved under the signed-in user. Until that user is known there is nowhere to keep it, so it waits for
+            // `verifyIdentity`, which asks the server again, instead of being refused.
+            if store.userID == nil, case .published = event { return }
+            await store.apply(event)
+            self.resumeAnswerWaiters(.answered)
         }
     }
 
@@ -343,12 +382,13 @@ final class UKServerUIProductionRuntime {
             let user = try await connection.currentUser()
             guard !ended, !identityVerified, session?.isCurrentConnection(connection) == true else { return }
             identityVerified = true
+            let wasBound = store.userID != nil
             let matched = await store.bind(userID: user.id)
             guard !ended else { return }
             session?.setPublicationUser(user.id, connection: connection)
             session?.setRouteViewer(userID: user.id, isAdmin: user.isAdmin)
             await store.retryDeferred()
-            if matched, subscription?.isStarted == true { return }
+            if matched, wasBound, subscription?.isStarted == true { return }
             subscription?.restart()
         } catch {
             // Offline or not yet authenticated: the next reconnect asks again.
