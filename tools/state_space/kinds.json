@@ -215,29 +215,6 @@
    "old": "RoomFormat"
   },
   {
-   "id": "room-occupancy",
-   "family": "room-card",
-   "room_kind": "occupancy",
-   "node_types": [
-    "room-card"
-   ],
-   "domain": "binary_sensor",
-   "state_sets": [
-    "binary"
-   ],
-   "variants": [
-    {
-     "selector": "default",
-     "attributes": {
-      "device_class": "occupancy"
-     }
-    }
-   ],
-   "free_text": null,
-   "evaluator": "room-text",
-   "old": "RoomFormat"
-  },
-  {
    "id": "room-power",
    "family": "room-card",
    "room_kind": "power",

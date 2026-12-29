@@ -9,7 +9,7 @@ public enum HomeConfig {
 
     /// Which sheet a status chip opens.
     public enum ChipSheet: String, Sendable, Hashable, CaseIterable, Identifiable, Codable {
-        case lights, security, climate, occupancy, contacts, airQuality
+        case lights, security, climate, contacts, airQuality
         public var id: String { rawValue }
 
         /// The room overview this chip opens, or `nil` for Security (its own controls).
@@ -17,7 +17,6 @@ public enum HomeConfig {
             switch self {
             case .lights: .lights
             case .climate: .climate
-            case .occupancy: .occupancy
             case .contacts: .contacts
             case .airQuality: .airQuality
             case .security: nil
@@ -26,7 +25,7 @@ public enum HomeConfig {
     }
 
     /// Visual tone of a chip (web `StatusChipConfig.tone`).
-    public enum ChipTone: String, Sendable, Codable { case light, security, climate, presence, contact, air }
+    public enum ChipTone: String, Sendable, Codable { case light, security, climate, contact, air }
 
     /// One chip in the Home status rail.
     public struct StatusChip: Sendable, Identifiable, Hashable, Codable {
@@ -132,7 +131,6 @@ public extension HomeConfig {
         guard let entity = value(chip.entityId), !entity.isUnavailable else { return "Unavailable" }
         switch chip.sheet {
         case .security: return StateText.titleCase(entity.state)
-        case .occupancy: return RoomFormat.occupancy(entity)
         default: return entity.state
         }
     }

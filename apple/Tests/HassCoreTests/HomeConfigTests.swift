@@ -32,12 +32,6 @@ struct HomeConfigTests {
         #expect(HomeConfig.summary(for: chip(.contacts)) { _ in nil } == "All Closed")
     }
 
-    @Test func occupancyReadsDetectedOrClear() {
-        let id = chip(.occupancy).entityId
-        #expect(HomeConfig.summary(for: chip(.occupancy)) { [id: EntityState(entityId: id, state: "on")][$0] } == "Detected")
-        #expect(HomeConfig.summary(for: chip(.occupancy)) { [id: EntityState(entityId: id, state: "off")][$0] } == "Clear")
-    }
-
     @Test func airQualityJoinsRanges() {
         // The summary reads the chip's own ranges, so the test keys on the chip and not on a literal id.
         let air = chip(.airQuality)
@@ -59,7 +53,7 @@ struct HomeConfigTests {
 
     /// Six chips in web order; every chip but Security opens a room overview.
     @Test func chipsMatchTheWebRail() {
-        #expect(HomeConfig.statusChips.map(\.title) == ["Lights", "Security", "Climate", "Occupancy", "Contact Sensors", "Air Quality"])
+        #expect(HomeConfig.statusChips.map(\.title) == ["Lights", "Security", "Climate", "Contact Sensors", "Air Quality"])
         #expect(HomeConfig.ChipSheet.allCases.filter { $0.overview == nil } == [.security])
         #expect(chip(.airQuality).colorEntityId == "input_text.demo_color_2")
     }

@@ -23,15 +23,15 @@ final class UKHostedTileFaceInkColourTests: XCTestCase {
     }
 
     func testThePrimaryInkIsItsTokenForEveryFace() {
-        let styles: [TileFaceStyle] = [.off, .lit, .filled(.occupancy), .tinted, .error, .colored(0x3366CC)]
+        let styles: [TileFaceStyle] = [.off, .lit, .filled(.success), .tinted, .error, .colored(0x3366CC)]
         for style in styles {
             for appearance in [TileAppearance.dark, .light] {
                 XCTAssertEqual(components(TileFaceInk.primary(style: style, appearance: appearance)),
                                components(TileFaceInk.primaryToken(style: style, appearance: appearance)), accuracy: 0.001)
                 for enabled in [true, false] {
                     XCTAssertEqual(
-                        components(TileFaceInk.glyph(style: style, appearance: appearance, finish: .solid, isEnabled: enabled, family: .occupancy, tintGlyph: .white)),
-                        components(TileFaceInk.glyphToken(style: style, appearance: appearance, finish: .solid, isEnabled: enabled, family: .occupancy, tintGlyph: .white)),
+                        components(TileFaceInk.glyph(style: style, appearance: appearance, finish: .solid, isEnabled: enabled, family: .success, tintGlyph: .white)),
+                        components(TileFaceInk.glyphToken(style: style, appearance: appearance, finish: .solid, isEnabled: enabled, family: .success, tintGlyph: .white)),
                         accuracy: 0.001)
                 }
             }

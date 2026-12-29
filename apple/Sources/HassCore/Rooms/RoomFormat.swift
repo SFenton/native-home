@@ -22,18 +22,6 @@ public enum RoomFormat {
         return StateText.titleCase(state)
     }
 
-    /// `formatOccupancyEntityState`: Detected / Clear.
-    public static func occupancy(_ entity: EntityState?) -> String {
-        guard let entity else { return "Unavailable" }
-        switch entity.state {
-        case "unavailable": return "Unavailable"
-        case "unknown": return "Unknown"
-        case _ where isOccupied(entity): return "Detected"
-        case "off", "inactive", "clear", "not_occupied": return "Clear"
-        default: return StateText.titleCase(entity.state)
-        }
-    }
-
     /// `formatContactEntityState`: Open / Closed.
     public static func contact(_ entity: EntityState?) -> String {
         guard let entity else { return "Unavailable" }
@@ -68,11 +56,6 @@ public enum RoomFormat {
         let state = contact(entity)
         guard let drawn, !drawn.isEmpty, drawn != state else { return state }
         return "\(state), \(drawn)"
-    }
-
-    /// `isOccupancyActive`.
-    public static func isOccupied(_ entity: EntityState?) -> Bool {
-        ["on", "active", "occupied"].contains(entity?.state ?? "")
     }
 
     /// `isContactOpen`.
@@ -151,11 +134,11 @@ public enum RoomFormat {
 
     // MARK: - Cards
 
-    /// `formatRoomSourceState`: a configured label, else occupancy words for occupancy cards or the compact state.
+    /// `formatRoomSourceState`: a configured label, else the compact state.
     public static func cardState(_ card: RoomCard, _ entity: EntityState?) -> String {
         guard let entity else { return "Unavailable" }
         if let label = card.stateLabels[entity.state] { return label }
-        return card.kind == .occupancy ? occupancy(entity) : compact(entity)
+        return compact(entity)
     }
 
     /// The wash a card's state calls for: a configured state color, else an Eight Sleep side's `hvac_action`

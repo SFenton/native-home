@@ -804,7 +804,7 @@ enum ServerUICompositionShape {
                 power: node("action-tile", [
                     "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("power-tile@1")]),
                     "props": object([
-                        "family": .choice(["neutral", "lights", "occupancy"]), "bodyActionId": fixed("power"),
+                        "family": .choice(["neutral", "lights"]), "bodyActionId": fixed("power"),
                         "actionOrder": .array(fixed("power"), 1, 1), "stateText": fixed("provider"), "feedback": fixed("policy"),
                         "powerLabels": .optional(object(["on": title, "off": title]))
                     ]),

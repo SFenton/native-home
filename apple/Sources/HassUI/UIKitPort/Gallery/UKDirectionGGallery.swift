@@ -120,7 +120,7 @@ final class UKDirectionGViewController: UIViewController {
             ("Lights", "3 On", "lightbulb.2", .lights, true),
             ("Security", "Armed Home", "shield.lefthalf.filled", .securityHome, true),
             ("Climate", "68–71°", "thermometer.medium", .climate, true),
-            ("Occupancy", "Occupied", "figure.walk", .occupancy, true),
+            ("Guest Mode", "On", "person", .success, true),
             ("Contact Sensors", "Back Deck Open", "door.left.hand.open", .contact, true),
             ("Air Quality", "AQI 21 · PM2.5 3", "aqi.medium", .air, true),
             ("Doors", "All Closed", "door.left.hand.closed", .contact, false),
@@ -178,7 +178,7 @@ final class UKDirectionGViewController: UIViewController {
             tile("Living Room TV", "Netflix", "tv", .media, true),
             tile("Towel Rack", "On", "powerplug", .power, true),
             dishwasher,
-            tile("Bedroom 1 Closet", "Occupied", "figure.walk", .occupancy, true),
+            tile("Bedroom 1 Closet", "On", "lightbulb", .lights, true),
             tile("Back Deck Door", "Open", "door.left.hand.open", .contact, true),
             garage,
             tile("Sprinklers", "Next Run 6:00 AM", "sprinkler.and.droplets", .water, false),
@@ -207,7 +207,7 @@ final class UKDirectionGViewController: UIViewController {
             let grid = grid([
                 layoutTile("Office Lamp", "Off", "lamp.desk", .lights, false),
                 layoutTile("Living Room Purifier", "Auto · 42%", "air.purifier", .air, true),
-                layoutTile("Bedroom 1 Closet", "Occupied", "figure.walk", .occupancy, true),
+                layoutTile("Bedroom 1 Closet", "On", "lightbulb", .lights, true),
                 kitchen, security,
                 layoutTile("Towel Rack", "On", "powerplug", .power, true),
             ], environment: environment)

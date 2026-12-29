@@ -422,8 +422,6 @@ public extension HouseConfig {
         public var lightGroups: [RoomGroup]
         /// Every room's temperatures and vents.
         public var climateGroups: [RoomGroup]
-        /// Every room's presence sensors.
-        public var occupancyGroups: [RoomGroup]
         /// Every room's doors and windows.
         public var contactGroups: [RoomGroup]
         /// The Air Quality sheet's rooms.

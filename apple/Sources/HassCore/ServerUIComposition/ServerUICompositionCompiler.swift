@@ -2523,7 +2523,7 @@ struct ServerUICompositionCompiler {
                 let labels = try props.field("powerLabels")
                 return try D.PowerLabels(on: labels.s("on"), off: labels.s("off"))
             }
-            if labels != nil || props.value["family"] == .string("occupancy") { require("power-labels") }
+            if labels != nil { require("power-labels") }
             powerRefs.append((sourceId, binding.path("sourceId"), .bindingType, false))
             let intent = try action(c.field("action"))
             guard case .domain(let power) = intent else { throw Issue(.invalidCombination, c.path("action") + "/type") }

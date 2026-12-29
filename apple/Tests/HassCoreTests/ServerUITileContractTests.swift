@@ -139,7 +139,6 @@ struct ServerUITileContractTests {
         func refused(_ keys: Set<ServerUIStateWords.Key>) -> [String] { all.problems(allowed: keys).map { "\($0.code.rawValue):\($0.key.rawValue)" } }
         #expect(refused(ServerUIStateWords.brightnessKeys) == ["invalid_combination:on", "invalid_combination:count"])
         #expect(refused(ServerUIStateWords.overviewKeys(projection: "lights")) == ["invalid_combination:level"])
-        #expect(refused(ServerUIStateWords.overviewKeys(projection: "occupancy")) == ["invalid_combination:count", "invalid_combination:level"])
         #expect(refused(ServerUIStateWords.overviewKeys(projection: "contacts")).count == 4)
     }
 
@@ -181,9 +180,6 @@ struct ServerUITileContractTests {
         #expect(RoomOverview.cardSubtitle(.lights, many, read: read, words: words) == "2 Lit")
         #expect(RoomOverview.cardSubtitle(.lights, one, read: read, words: words) == "Lit")
         #expect(RoomOverview.cardSubtitle(.lights, none, read: read, words: words) == "Dark")
-        #expect(RoomOverview.cardSubtitle(.occupancy, one, read: { _ in EntityState(entityId: "x", state: "on", attributes: [:]) }) == "Occupied")
-        #expect(RoomOverview.cardSubtitle(.occupancy, one, read: { _ in EntityState(entityId: "x", state: "off", attributes: [:]) }) == "Not Occupied")
-        #expect(RoomOverview.cardSubtitle(.occupancy, one, read: { _ in EntityState(entityId: "x", state: "on", attributes: [:]) }, words: words) == "Lit")
     }
 
     // MARK: Ink

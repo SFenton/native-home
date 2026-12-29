@@ -7,7 +7,7 @@ import SwiftUI
 /// Pure, so every colour rule is tested without a view: the Home rail, Security's chips and the room rails all resolve
 /// through here.
 struct StatusChipAppearance: Equatable {
-    /// The SF Symbol. Occupancy draws one `person` symbol that the chip fills while someone is detected.
+    /// The SF Symbol.
     var symbol: String
     /// The family the chip draws in when it has no computed ``tint``.
     var family: ColorFamily?
@@ -18,9 +18,6 @@ struct StatusChipAppearance: Equatable {
 
     // MARK: - Symbols
 
-    /// The occupancy chip's glyph: an outline person while clear, filled once someone is detected
-    /// (owner, 2026-10-16; the chip fills the symbol while it draws filled).
-    static let occupancySymbol = "person"
     /// A contact chip's glyphs.
     static let doorClosedSymbol = "door.left.hand.closed"
     static let doorOpenSymbol = "door.left.hand.open"
@@ -88,8 +85,6 @@ struct StatusChipAppearance: Equatable {
             let color = ChipWebColor.climate(colorText: chip.colorEntityId.flatMap { read($0)?.state }, rangeText: entity?.state)
             let tint = climate(color)
             return StatusChipAppearance(symbol: symbol, family: .climate, isFilled: true, tint: tint)
-        case .presence:
-            return StatusChipAppearance(symbol: occupancySymbol, family: .occupancy, isFilled: RoomFormat.isOccupied(entity))
         case .contact:
             let state = ContactChipState.current(isOpen: RoomOverview.openContactCount(read: read) > 0, read: read)
             return contact(state, fallbackSymbol: symbol)
@@ -109,8 +104,6 @@ struct StatusChipAppearance: Equatable {
         let symbol = SymbolMap.symbol(for: chip.icon)
         let family = card.kind.tone.family
         switch card.kind {
-        case .occupancy:
-            return StatusChipAppearance(symbol: occupancySymbol, family: family, isFilled: chip.isActive)
         case .contact:
             guard let state = chip.contact else { break }
             var appearance = contact(state, fallbackSymbol: symbol)

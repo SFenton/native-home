@@ -937,13 +937,6 @@ extension DemoHouse {
     "tone": "climate"
    },
    {
-    "entityId": "binary_sensor.demo_binary_sensor_5",
-    "icon": "mdi:motion-sensor",
-    "sheet": "occupancy",
-    "title": "Occupancy",
-    "tone": "presence"
-   },
-   {
     "entityId": "binary_sensor.demo_contact_2",
     "icon": "mdi:door",
     "sheet": "contacts",
@@ -5886,228 +5879,6 @@ extension DemoHouse {
     "room": "Driveway"
    }
   ],
-  "occupancyGroups": [
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_living_room_presence_1",
-      "title": "Back Wall"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_living_room_presence_2",
-      "title": "Bar"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_living_room_presence_3",
-      "title": "Kitchen Wall"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_living_room_presence_4",
-      "title": "Fireplace"
-     }
-    ],
-    "room": "Living Room"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_entryway_presence_1",
-      "title": "Entryway"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_hallway_presence_1",
-      "title": "Bathroom"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_hallway_presence_2",
-      "title": "Office"
-     }
-    ],
-    "room": "Hallway"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_kitchen_presence_1",
-      "title": "Kitchen"
-     }
-    ],
-    "room": "Kitchen"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_guest_room_presence_1",
-      "title": "Guest Room"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_guest_room_presence_2",
-      "title": "Closet"
-     }
-    ],
-    "room": "Guest Room"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_gym_presence_1",
-      "title": "Gym"
-     }
-    ],
-    "room": "Gym"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_office_presence_1",
-      "title": "Office"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_office_presence_2",
-      "title": "Closet"
-     }
-    ],
-    "room": "Office"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_bedroom_1_presence_1",
-      "title": "Bedroom 1"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_bedroom_1_presence_2",
-      "title": "Bed"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_bedroom_1_presence_3",
-      "title": "Bathroom"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_bedroom_1_presence_4",
-      "title": "Closet"
-     }
-    ],
-    "room": "Bedroom 1"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_bedroom_1_presence_4",
-      "title": "Closet"
-     }
-    ],
-    "room": "Bedroom 1 Closet"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_presence_1",
-      "title": "Guest Bathroom"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_presence_2",
-      "title": "Entry"
-     }
-    ],
-    "room": "Guest Bathroom"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_bathroom_1_presence_1",
-      "title": "Bathroom 1"
-     }
-    ],
-    "room": "Bathroom 1"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_studio_presence_1",
-      "title": "North Wall"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_kitchenette_presence_1",
-      "title": "Kitchenette"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_studio_presence_2",
-      "title": "Door"
-     }
-    ],
-    "room": "Studio"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_dining_room_presence_1",
-      "title": "Dining Room"
-     }
-    ],
-    "room": "Dining Room"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_media_room_presence_1",
-      "title": "Media room"
-     }
-    ],
-    "room": "Media room"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_entryway_presence_1",
-      "title": "Entryway Occupancy"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_front_door_presence_1",
-      "title": "Front Door"
-     }
-    ],
-    "room": "Entryway"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_north_hallway_presence_1",
-      "title": "North Hallway"
-     }
-    ],
-    "room": "North Hallway"
-   }
-  ],
   "pages": [
    {
     "id": "living-room",
@@ -6143,22 +5914,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_living_room_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "living-room-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
      },
      {
       "activeStates": [],
@@ -6356,22 +6111,6 @@ extension DemoHouse {
       "activeStates": [],
       "climateActionTone": false,
       "disabledStates": [],
-      "entityId": "binary_sensor.demo_guest_room_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "guest-room-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
       "entityId": "binary_sensor.demo_guest_room_contact_1",
       "icon": "mdi:window-closed",
       "isFullWidth": false,
@@ -6490,22 +6229,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_bedroom_1_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "bedroom-1-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
      },
      {
       "activeStates": [],
@@ -6764,22 +6487,6 @@ extension DemoHouse {
       "activeStates": [],
       "climateActionTone": false,
       "disabledStates": [],
-      "entityId": "binary_sensor.demo_gym_presence_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "gym-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
       "entityId": "binary_sensor.demo_gym_contact_1",
       "icon": "mdi:window-closed",
       "isFullWidth": false,
@@ -6862,22 +6569,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_hallway_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "hallway-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
      }
     ],
     "sections": [],
@@ -6917,22 +6608,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_office_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "office-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
      },
      {
       "activeStates": [],
@@ -7178,22 +6853,6 @@ extension DemoHouse {
       "activeStates": [],
       "climateActionTone": false,
       "disabledStates": [],
-      "entityId": "binary_sensor.demo_kitchen_presence_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "kitchen-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
       "entityId": "binary_sensor.demo_kitchen_contact_1",
       "icon": "mdi:door",
       "isFullWidth": false,
@@ -7322,22 +6981,6 @@ extension DemoHouse {
       "activeStates": [],
       "climateActionTone": false,
       "disabledStates": [],
-      "entityId": "binary_sensor.demo_dining_room_presence_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "dining-room-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
       "entityId": "binary_sensor.demo_dining_room_contact_1",
       "icon": "mdi:door",
       "isFullWidth": false,
@@ -7404,21 +7047,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Lights"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_upper_deck_camera_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
      },
      {
       "activeStates": [],
@@ -7509,22 +7137,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_studio_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "studio-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
      },
      {
       "activeStates": [],
@@ -8107,22 +7719,6 @@ extension DemoHouse {
       "activeStates": [],
       "climateActionTone": false,
       "disabledStates": [],
-      "entityId": "binary_sensor.demo_media_room_presence_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "media-room-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
       "entityId": "binary_sensor.demo_media_room_contact_1",
       "icon": "mdi:door",
       "isFullWidth": false,
@@ -8440,22 +8036,6 @@ extension DemoHouse {
       "activeStates": [],
       "climateActionTone": false,
       "disabledStates": [],
-      "entityId": "binary_sensor.demo_north_hallway_presence_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "north-hallway-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
       "entityId": "binary_sensor.demo_garage_contact_1",
       "icon": "mdi:door",
       "isFullWidth": false,
@@ -8610,22 +8190,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_binary_sensor_9",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "guest-bathroom-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
      }
     ],
     "sections": [
@@ -8739,22 +8303,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_bathroom_1_presence_1",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "bathroom-1-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
      }
     ],
     "sections": [
@@ -8852,22 +8400,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Light"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_entryway_presence_2",
-      "icon": "mdi:motion-sensor",
-      "isFullWidth": false,
-      "kind": "occupancy",
-      "modalItems": [],
-      "sheet": "entryway-occupancy",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Occupancy"
      },
      {
       "activeStates": [],

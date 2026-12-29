@@ -62,7 +62,7 @@ final class UKDeviceStatusPill: UIView, UKGridMeasuring {
 
     static func color(_ tone: HumidifierController.InfoItem.Tone) -> UIColor {
         switch tone {
-        case .ok: UIColor(ColorFamily.occupancy.glyphToken)
+        case .ok: UIColor(ColorFamily.success.glyphToken)
         case .active: UIColor(ColorFamily.water.glyphToken)
         case .warning: UKInk.warning
         case .danger: UKInk.danger

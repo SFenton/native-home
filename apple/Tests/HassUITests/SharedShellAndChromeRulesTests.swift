@@ -126,11 +126,11 @@ struct SharedShellAndChromeRulesTests {
     // MARK: Room overview
 
     @Test func overviewKindsHaveTheirFamilyAndOnlyActiveSwitchesFill() {
-        let families: [RoomOverviewKind: ColorFamily] = [.lights: .lights, .climate: .climate, .occupancy: .occupancy, .contacts: .contact, .airQuality: .air]
+        let families: [RoomOverviewKind: ColorFamily] = [.lights: .lights, .climate: .climate, .contacts: .contact, .airQuality: .air]
         for kind in RoomOverviewKind.allCases {
             #expect(RoomOverviewStyle.family(kind) == families[kind])
             _ = RoomOverviewStyle.tint(kind)
-            let fills = [RoomOverviewKind.lights, .occupancy, .contacts].contains(kind)
+            let fills = [RoomOverviewKind.lights, .contacts].contains(kind)
             #expect(RoomOverviewStyle.isFilled(kind, active: true) == fills)
             #expect(!RoomOverviewStyle.isFilled(kind, active: false))
         }

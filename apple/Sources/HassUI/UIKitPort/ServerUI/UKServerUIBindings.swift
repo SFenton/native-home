@@ -244,7 +244,7 @@ final class UKServerUIBindings {
     private func projectStatus(_ sourceId: String, words: ServerUIStateWords?) -> ServerUIHomeStatus.Value? {
         guard case .homeStatus(_, let configuration) = definitions[sourceId] else { return nil }
         return ServerUIHomeStatus.project(configuration, pending: context.valuesPending,
-                                          redacted: ScreenshotPrivacy.isRedacting && [.occupancy, .entity].contains(configuration.projection),
+                                          redacted: ScreenshotPrivacy.isRedacting && configuration.projection == .entity,
                                           words: words, read: homeEntity)
     }
 
@@ -292,7 +292,7 @@ final class UKServerUIBindings {
 
     /// Shell binds navigation copy over exactly the sources its overview tiles use.
     func homeOverviewSubtitle(_ kind: RoomOverviewKind, sourceIds: [String]) throws -> String? {
-        guard [.lights, .occupancy, .contacts].contains(kind), !sourceIds.isEmpty, Set(sourceIds).count == sourceIds.count else {
+        guard [.lights, .contacts].contains(kind), !sourceIds.isEmpty, Set(sourceIds).count == sourceIds.count else {
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
         }
         var groups: [RoomGroup] = []

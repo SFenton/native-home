@@ -47,7 +47,7 @@ struct SharedWeatherAndRoomStyleTests {
 
     @Test func eachRoomToneMapsToItsColourFamilyAndWarningAndNeutralHaveNone() {
         let tones: [(RoomTone, ColorFamily?)] = [
-            (.light, .lights), (.air, .air), (.climate, .climate), (.presence, .occupancy), (.contact, .contact),
+            (.light, .lights), (.air, .air), (.climate, .climate), (.contact, .contact),
             (.vacuum, .cleaning), (.media, .media), (.power, .power), (.warning, nil), (.neutral, nil),
         ]
         for (tone, family) in tones {
@@ -66,7 +66,7 @@ struct SharedWeatherAndRoomStyleTests {
         #expect(RoomTileFace.family(.light, icon: "mdi:heat-wave") == .power)
         #expect(RoomTileFace.family(.wakeLight, icon: "mdi:heat-wave") == .power)
         let expected: [RoomCardKind: ColorFamily] = [
-            .air: .air, .fan: .air, .vent: .vents, .humidifier: .water, .climate: .neutral, .occupancy: .occupancy,
+            .air: .air, .fan: .air, .vent: .vents, .humidifier: .water, .climate: .neutral,
             .contact: .contact, .vacuum: .cleaning, .appliance: .cleaning, .laundry: .cleaning, .media: .media, .power: .power, .grill: .cooking,
         ]
         for (kind, family) in expected { #expect(RoomTileFace.family(kind, icon: "mdi:x") == family) }

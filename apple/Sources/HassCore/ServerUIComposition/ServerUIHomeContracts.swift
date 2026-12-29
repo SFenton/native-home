@@ -27,7 +27,7 @@ public extension ServerUICompositionDocument {
         }
 
         /// The authored projection choices.
-        public enum Projection: String, Sendable { case lights, climate, occupancy, contacts, airQuality = "air-quality", entity }
+        public enum Projection: String, Sendable { case lights, climate, contacts, airQuality = "air-quality", entity }
         /// The authored format choices.
         public enum Format: String, Sendable { case summary, room, item, detail }
         /// The authored labels.
