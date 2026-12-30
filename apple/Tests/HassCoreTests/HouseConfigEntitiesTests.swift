@@ -48,7 +48,7 @@ struct HouseConfigEntitiesTests {
     }
 
     @Test func aMissingConfiguredEntityDrawsAsUnavailableLikeAnUnavailableOne() throws {
-        let chip = try #require(HomeConfig.statusChips.first { ![.lights, .contacts, .airQuality].contains($0.sheet) })
+        let chip = try #require(HomeConfig.statusChips.first { ![.lights, .contacts].contains($0.sheet) })
         let missing = HomeConfig.summary(for: chip) { _ in nil }
         let unavailable = HomeConfig.summary(for: chip) { EntityState(entityId: $0, state: "unavailable") }
         #expect(missing == "Unavailable" && unavailable == "Unavailable")

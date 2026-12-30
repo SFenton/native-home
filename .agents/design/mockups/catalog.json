@@ -54,7 +54,6 @@
         "room-overview-climate",
         "room-overview-occupancy",
         "room-overview-contacts",
-        "room-overview-air-quality",
         "security-system-sheet",
         "camera-viewer",
         "weather-sheet"
@@ -778,7 +777,6 @@
         "media-remote-sheet",
         "quick-links",
         "bathroom-fan-sheet",
-        "air-purifier-sheet",
         "grill-sheet",
         "humidifier-sheet",
         "vacuum-sheet",
@@ -1532,53 +1530,6 @@
       "status": "shipped",
       "presentation": "push inside sheet",
       "weight": 1
-    },
-    {
-      "id": "room-overview-air-quality",
-      "kind": "modal",
-      "area": "home",
-      "title": "Air Quality overview",
-      "path": "modals/home/room-overview-air-quality",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift"
-      ],
-      "docs": [
-        ".agents/patterns/room-overview-sheet.md",
-        ".agents/pages/home/ios.md"
-      ],
-      "patterns": [
-        "room-overview-sheet",
-        "modal-sheet"
-      ],
-      "presentedFrom": [
-        "home"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "AQI tiles with colour",
-        "per-room PM2.5",
-        "subtitle e.g. '3 of 12 On'",
-        "unavailable rooms",
-        "ax5"
-      ],
-      "motionHint": [
-        "room tiles push a detail page inside the sheet: plain push, no zoom (owner 2026-10-22)"
-      ],
-      "inFlight": null,
-      "owner": "room-overview",
-      "mockup": "modals/home/room-overview-air-quality/room-overview-air-quality.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large; chip sheet)",
-      "deviceNote": "Page sheet on iPad. Security's Contact Sensors chip opens the contacts overview full height.",
-      "weight": 3
     },
     {
       "id": "room-overview-climate",
@@ -2659,46 +2610,6 @@
       "deviceNote": "Page sheet on iPad. Wired device cards open their own sheets instead (see room-devices batch).",
       "weight": 3,
       "composition": "published"
-    },
-    {
-      "id": "air-purifier-sheet",
-      "kind": "modal",
-      "area": "room-devices",
-      "title": "Air purifier sheet",
-      "path": "modals/room-devices/air-purifier-sheet",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/UKRoomDeviceSheets.swift"
-      ],
-      "docs": [
-        ".agents/patterns/room-device-sheets.md"
-      ],
-      "patterns": [
-        "room-device-sheets"
-      ],
-      "presentedFrom": [
-        "room-page",
-        "room-overview-air-quality"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "off",
-        "on speed levels",
-        "unavailable"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "modals/room-devices/air-purifier-sheet/air-purifier-sheet.html",
-      "status": "shipped",
-      "presentation": "sheet (form, fitted)",
-      "deviceNote": "Form sheet on iPad.",
-      "weight": 2
     },
     {
       "id": "bathroom-fan-sheet",

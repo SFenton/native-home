@@ -2,8 +2,7 @@
 import HassTestSupport
 import Testing
 
-/// Home's room overview sheets (web `AtAGlancePage.tsx` `LightsSheet`, `ClimateSheet`, `ContactSheet`,
-///, `AirQualitySheet`).
+/// Home's room overview sheets (web `AtAGlancePage.tsx` `LightsSheet`, `ClimateSheet`, `ContactSheet`).
 @Suite(.demoHouse)
 struct RoomOverviewTests {
     private func states(_ values: [(String, String)], attributes: [String: [String: JSONValue]] = [:]) -> RoomOverview.Read {
@@ -23,8 +22,6 @@ struct RoomOverviewTests {
         #expect(RoomOverview.groups(.lights)[3].room == "Bedroom 1 Closet")
         #expect(RoomOverview.groups(.climate).count == 14)
         #expect(RoomOverview.groups(.contacts).count == 11)
-        #expect(RoomOverview.groups(.airQuality).isEmpty)
-        #expect(RoomOverview.airQualityRooms.count == 6)
         // The closet light sits in two groups but counts once.
         #expect(RoomOverview.lightEntityIds.filter { $0 == "light.demo_bedroom_1_light_2" }.count == 1)
         #expect(RoomOverview.contactEntityIds.count == 12)
@@ -67,7 +64,6 @@ struct RoomOverviewTests {
         #expect(RoomOverview.sheetTitle(.lights, read: read) == "Lights (2 On)")
         #expect(RoomOverview.sheetTitle(.climate, read: read) == "Climate")
         #expect(RoomOverview.sheetTitle(.contacts, read: read) == "Contact Sensors")
-        #expect(RoomOverview.sheetTitle(.airQuality, read: read) == "Air Quality")
     }
 
     @Test func sheetNamesAndSubtitles() {
@@ -77,7 +73,6 @@ struct RoomOverviewTests {
         #expect(RoomOverview.sheetSubtitle(.lights, read: none) == "All Off")
         #expect(RoomOverview.sheetSubtitle(.contacts, read: none) == "All Closed")
         #expect(RoomOverview.sheetSubtitle(.climate, read: none) == nil)
-        #expect(RoomOverview.sheetSubtitle(.airQuality, read: none) == nil)
 
         let lights = states([("light.demo_kitchen_light_1", "on"), ("light.demo_gym_light_item_1", "on")])
         #expect(RoomOverview.sheetSubtitle(.lights, read: lights) == "2 of \(RoomOverview.lightEntityIds.count) On")
@@ -99,7 +94,6 @@ struct RoomOverviewTests {
     @Test func climateAndContactsListEveryRoom() {
         #expect(RoomOverview.sections(.climate) { _ in nil }.map(\.title) == ["Rooms"])
         #expect(RoomOverview.sections(.contacts) { _ in nil }.first?.groups.count == 11)
-        #expect(RoomOverview.sections(.airQuality) { _ in nil }.first?.groups.isEmpty == true)
     }
 
     @Test func detailTitlesMatchWebGroupTitles() {
@@ -107,7 +101,6 @@ struct RoomOverviewTests {
         #expect(RoomOverview.detailTitle(.lights, group(.lights, "Bedroom 1 Closet")) == "Bedroom 1 Closet Light")
         #expect(RoomOverview.detailTitle(.climate, group(.climate, "Office")) == "Office Climate")
         #expect(RoomOverview.detailTitle(.contacts, group(.contacts, "Entryway")) == "Entryway Contact Sensors")
-        #expect(RoomOverview.detailTitle(.airQuality, group(.contacts, "Entryway")) == "Entryway")
     }
 
     // MARK: Subtitles
@@ -187,10 +180,6 @@ struct RoomOverviewTests {
         #expect(RoomOverview.colorFromRgba("rgb(1, 2, 3)") == RoomColor(1, 2, 3))
         #expect(RoomOverview.colorFromRgba("blue") == nil)
         #expect(RoomOverview.colorFromRgba(nil) == nil)
-        #expect(RoomOverview.colorFromCss("#ff8000") == RoomColor(255, 128, 0))
-        #expect(RoomOverview.colorFromCss("RGBA(4, 5, 6, 1)") == RoomColor(4, 5, 6))
-        #expect(RoomOverview.colorFromCss("#ff80") == nil)
-        #expect(RoomOverview.colorFromCss(nil) == nil)
     }
 
     // MARK: Colors and details
@@ -205,7 +194,6 @@ struct RoomOverviewTests {
         let noRoom = RoomGroup("Nowhere", [])
         #expect(RoomOverview.cardColor(.contacts, noRoom, read: read) == RoomColor(220, 92, 68))
         #expect(RoomOverview.cardColor(.climate, noRoom, read: read) == RoomColor(25, 84, 130))
-        #expect(RoomOverview.cardColor(.airQuality, noRoom, read: read) == RoomColor(0, 150, 136))
         #expect(RoomOverview.roomIcon("Gym") == "mdi:dumbbell")
     }
 
@@ -217,18 +205,11 @@ struct RoomOverviewTests {
         #expect(RoomOverview.detailSections(.climate, group(.climate, "Entryway")).map(\.title) == ["Temperature Sensor"])
         #expect(RoomOverview.detailSections(.contacts, group(.contacts, "Office")).map(\.title) == ["Contact Sensors"])
         #expect(RoomOverview.detailSections(.contacts, group(.contacts, "Office"), showsHeadings: false).first?.title == nil)
-        #expect(RoomOverview.detailSections(.airQuality, group(.contacts, "Office")).isEmpty)
     }
 
     @Test func multiLightRoomsShowTheirGroupLight() {
         #expect(RoomOverview.groupLightEntityId(group(.lights, "Kitchen")) == "light.demo_kitchen_item_1")
         #expect(RoomOverview.groupLightEntityId(group(.lights, "Gym")) == nil)
         #expect(RoomOverview.groupLightEntityId(RoomGroup("X", entityId: "switch.demo_x", [RoomGroupItem("a", "switch.demo_a"), RoomGroupItem("b", "switch.demo_b")])) == nil)
-    }
-
-    @Test func airQualityColorsAndSummary() {
-        let room = RoomOverview.airQualityRooms[0]
-        #expect(RoomOverview.airQualityColor(room, read: states([(room.colorEntityId, "#00ff00")])) == RoomColor(0, 255, 0))
-        #expect(RoomOverview.airQualityColor(room) { _ in nil } == RoomColor(0, 150, 136))
     }
 }

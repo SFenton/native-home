@@ -9,7 +9,6 @@ public extension ServerUICompositionDocument {
         public let format: Format
         public let entityIds: [String]
         public let rangeEntityId: String?
-        public let secondaryEntityId: String?
         public let alarmEntityId: String?
         public let awayEntityIds: [String]
         public let labels: Labels
@@ -27,7 +26,7 @@ public extension ServerUICompositionDocument {
         }
 
         /// The authored projection choices.
-        public enum Projection: String, Sendable { case lights, climate, contacts, airQuality = "air-quality", entity }
+        public enum Projection: String, Sendable { case lights, climate, contacts, entity }
         /// The authored format choices.
         public enum Format: String, Sendable { case summary, room, item, detail }
         /// The authored labels.

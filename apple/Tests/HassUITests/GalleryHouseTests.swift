@@ -34,14 +34,13 @@ struct GalleryHouseTests {
             let chips = HomeConfig.statusChips
             let states = HomeFixtures.statusChipStates
             #expect(!states.isEmpty)
-            #expect(states.allSatisfy { state in chips.contains { $0.entityId == state.entityId || $0.detailEntityId == state.entityId } }, "each reading belongs to a chip")
+            #expect(states.allSatisfy { state in chips.contains { $0.entityId == state.entityId } }, "each reading belongs to a chip")
         }
     }
 
     @Test func galleryFixturesNeverIndexAShortHouseList() {
-        // A document with no purifiers, fans or rooms must not trap a gallery fixture.
+        // A document with no fans or rooms must not trap a gallery fixture.
         var bare = DemoHouse.config
-        bare.roomDevices.airPurifiers = []
         bare.roomDevices.bathroomFans = []
         bare.rooms.pages = []
         let source = HouseConfigSource()
@@ -49,9 +48,9 @@ struct GalleryHouseTests {
         HouseConfigSource.$scoped.withValue(source) {
             let fixtures = RoomDeviceFixture.all()
             #expect(!fixtures.contains { fixture in
-                if case .purifier = fixture.kind { return true }
+                if case .fan = fixture.kind { return true }
                 return false
-            }, "no purifier in the document, no purifier fixture")
+            }, "no fan in the document, no fan fixture")
             #expect(RoomsConfig.pages.isEmpty)
         }
     }

@@ -42,7 +42,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Home](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `room-overview-lights`, `room-overview-climate`, `room-overview-occupancy`, `room-overview-contacts`, `room-overview-air-quality`, `security-system-sheet`, `camera-viewer`, `weather-sheet` |
+| [Home](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `room-overview-lights`, `room-overview-climate`, `room-overview-occupancy`, `room-overview-contacts`, `security-system-sheet`, `camera-viewer`, `weather-sheet` |
 
 ## inventory (1)
 
@@ -67,7 +67,7 @@
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Kitchen room page (Groceries section)](rooms/room-kitchen/room-kitchen.html) | `room-kitchen` | shipped | iphone, duo, ipad | opens `room-card-sheet` |
-| [Room page (config-driven, 16 rooms)](rooms/room-page/room-page.html) | `room-page` | shipped | iphone, duo, ipad | opens `room-card-sheet`, `media-remote-sheet`, `quick-links`, `bathroom-fan-sheet`, `air-purifier-sheet`, `grill-sheet`, `humidifier-sheet`, `vacuum-sheet`, `wake-light-sheet`, `bed-side-sheet` |
+| [Room page (config-driven, 16 rooms)](rooms/room-page/room-page.html) | `room-page` | shipped | iphone, duo, ipad | opens `room-card-sheet`, `media-remote-sheet`, `quick-links`, `bathroom-fan-sheet`, `grill-sheet`, `humidifier-sheet`, `vacuum-sheet`, `wake-light-sheet`, `bed-side-sheet` |
 
 ## security (1)
 

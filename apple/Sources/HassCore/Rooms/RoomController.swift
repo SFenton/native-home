@@ -46,7 +46,7 @@ public struct RoomChipDisplay: Equatable, Sendable {
     public var opensSheet: Bool
     /// A contact chip's house state (``ContactChipState``); nil on any other chip.
     public var contact: ContactChipState? = nil
-    /// The colour Home Assistant gives a Climate or Air Quality chip (``ChipWebColor``); nil on any other chip.
+    /// The colour Home Assistant gives a Climate chip (``ChipWebColor``); nil on any other chip.
     public var webColor: RoomColor? = nil
 }
 
@@ -72,11 +72,10 @@ public enum RoomSheetContent: Hashable, Sendable {
     case fallback
 }
 
-/// Device sheets owned by other lanes (web `DishwasherModalContent`, `AirQualityModalContent`, `HumidifierModal`,
+/// Device sheets owned by other lanes (web `DishwasherModalContent`, `HumidifierModal`,
 /// `GrillModalContent`, `WakeLightModalWithBedAlarms`, `EightSleepBedModal`, `VacuumModal`, `BathroomFanModal`).
 public enum RoomDeviceSheet: Hashable, Sendable {
     case dishwasher
-    case airQuality(pm25EntityId: String)
     case humidifier(powerEntityId: String)
     case grill(entityId: String)
     case wakeLight(statusEntityId: String)
@@ -194,12 +193,6 @@ public final class RoomController {
             if open { icon = "mdi:door-open" }
             active = RoomFormat.isActive(entity)
             contact = ContactChipState.current(isOpen: RoomFormat.isUnavailable(entity) ? nil : open) { self.entity($0) }
-        case .air:
-            summary = RoomFormat.airSummary(aqi: self.entity(RoomFormat.aqiEntityId(forPM25: card.entityId)), pm25: entity)
-            active = RoomFormat.isActive(entity)
-            webColor = ChipWebColor.airColorEntityId(forPM25: card.entityId).map {
-                ChipWebColor.airQuality(colorText: self.entity($0)?.state)
-            }
         case .climate:
             summary = RoomFormat.compact(entity)
             active = RoomFormat.isActive(entity)
@@ -234,7 +227,6 @@ public final class RoomController {
             return .climate(group)
         }
         if card.kind == .contact { return RoomGroups.contacts(room: room).map(RoomSheetContent.contacts) ?? .allContacts }
-        if card.kind == .air { return .device(.airQuality(pm25EntityId: card.modalEntityId ?? card.entityId)) }
         if card.kind == .grill { return .device(.grill(entityId: card.entityId)) }
         return .fallback
     }
@@ -247,18 +239,12 @@ public final class RoomController {
         return "\(page.title)\(plain.contains(card.kind) ? " " : ": ")\(card.modalTitle ?? card.title)"
     }
 
-    /// The sheet's subtitle (web `roomSourceModalSubtitle`): the air summary, the humidifier summary or
-    /// the card's state. Lights and contacts have none.
+    /// The sheet's subtitle (web `roomSourceModalSubtitle`): the humidifier summary or the card's
+    /// state. Lights and contacts have none.
     public func sheetSubtitle(for card: RoomCard) -> String? {
-        let plain: Set<RoomCardKind> = [.air, .climate, .humidifier]
-        guard plain.contains(card.kind), card.showState || card.kind == .air else { return nil }
-        switch card.kind {
-        case .air:
-            let pm25 = card.modalEntityId ?? card.entityId
-            return RoomFormat.airSummary(aqi: entity(RoomFormat.aqiEntityId(forPM25: pm25)), pm25: entity(pm25))
-        default:
-            return RoomFormat.cardState(card, entity(card.entityId))
-        }
+        let plain: Set<RoomCardKind> = [.climate, .humidifier]
+        guard plain.contains(card.kind), card.showState else { return nil }
+        return RoomFormat.cardState(card, entity(card.entityId))
     }
 
     /// Entities a device sheet's generic fallback lists until its lane lands: the card's entity, its subtitle
@@ -267,7 +253,6 @@ public final class RoomController {
         var ids: [String] = []
         func add(_ id: String?) { if let id, !ids.contains(id) { ids.append(id) } }
         add(card.modalEntityId)
-        if card.kind == .air { add(RoomFormat.aqiEntityId(forPM25: card.modalEntityId ?? card.entityId)) }
         add(card.entityId)
         card.subtitleEntityIds.forEach { add($0) }
         if let alternate = card.alternate { add(alternate.entityId) }

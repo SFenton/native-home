@@ -10,19 +10,18 @@ enum RoomOverviewStyle {
         case .lights: .lights
         case .climate: .climate
         case .contacts: .contact
-        case .airQuality: .air
         }
     }
 
     /// The icon tint for a kind's tiles: its family's glyph colour.
     static func tint(_ kind: RoomOverviewKind) -> Color { family(kind).glyph }
 
-    /// Whether an active tile of this kind draws filled (lit for lights). Climate and air quality are "active"
-    /// whenever they report, so their tiles stay dark with the family glyph, as in the mockups (n2 climate).
+    /// Whether an active tile of this kind draws filled (lit for lights). Climate is "active"
+    /// whenever it reports, so its tiles stay dark with the family glyph, as in the mockups (n2 climate).
     static func isFilled(_ kind: RoomOverviewKind, active: Bool) -> Bool {
         switch kind {
         case .lights, .contacts: active
-        case .climate, .airQuality: false
+        case .climate: false
         }
     }
 

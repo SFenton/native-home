@@ -645,7 +645,7 @@ struct ServerUICompositionCompiler {
             let format: D.HomeStatus.Format = try inputs.e("format")
             let ids = try inputs.field("entityIds").array().map { try homeEntity($0) }
             if Set(ids).count != ids.count { add(.invalidCombination, inputs.path("entityIds")) }
-            if [.entity, .airQuality].contains(projection) || format == .item, ids.count != 1 { add(.invalidCombination, inputs.path("entityIds")) }
+            if projection == .entity || format == .item, ids.count != 1 { add(.invalidCombination, inputs.path("entityIds")) }
             let away = try inputs.field("awayEntityIds").array().map { try homeEntity($0, domains: ["input_boolean", "binary_sensor"]) }
             let members: [D.HomeStatus.Member] = try inputs.value["members"].map { _ in
                 try inputs.field("members").array().map {
@@ -659,7 +659,6 @@ struct ServerUICompositionCompiler {
             return try .homeStatus(id: id, configuration: .init(
                 projection: projection, format: format, entityIds: ids,
                 rangeEntityId: optionalHomeEntity(inputs, "rangeEntityId"),
-                secondaryEntityId: optionalHomeEntity(inputs, "secondaryEntityId", domains: ["sensor", "input_text"]),
                 alarmEntityId: optionalHomeEntity(inputs, "alarmEntityId", domains: ["alarm_control_panel"]),
                 awayEntityIds: away,
                 labels: .init(idle: labels.s("idle"), active: labels.s("active"), countSuffix: labels.s("countSuffix"),
@@ -945,7 +944,6 @@ struct ServerUICompositionCompiler {
         let data = try JSONEncoder().encode(c.value)
         let decoder = JSONDecoder()
         switch model {
-        case "air-purifier@1": return try .purifier(decoder.decode(AirPurifierConfig.self, from: data))
         case "bathroom-fan@1": return try .fan(decoder.decode(BathroomFanConfig.self, from: data))
         case "grill@1": return try .grill(decoder.decode(GrillConfig.self, from: data))
         default: return try .humidifier(decoder.decode(HumidifierConfig.self, from: data))
@@ -1030,9 +1028,6 @@ struct ServerUICompositionCompiler {
     ) {
         let allowed: [String]
         switch kind {
-        case .purifierMode: allowed = ["Manual", "Sleep", "Auto"]
-        case .purifierAuto: allowed = ["Default", "Quiet", "Efficient"]
-        case .purifierSpeed: allowed = ["0", "33", "66", "100"]
         case .fanTimer: allowed = ["5", "10", "15", "20", "30", "60"]
         case .humidifierMode: allowed = HumidifierMode.allCases.map(\.rawValue)
         case .humidifierPresets: allowed = (1...9).map(String.init)
@@ -1631,13 +1626,13 @@ struct ServerUICompositionCompiler {
         }
         let chipSources = try props.value["chipSources"].map { _ -> D.RoomChipSources in
             let c = try props.field("chipSources")
-            for key in ["aqiSourceId", "colorSourceId", "alarmSourceId", "homeAwaySourceId"] {
+            for key in ["colorSourceId", "alarmSourceId", "homeAwaySourceId"] {
                 if let id = try c.optionalString(key) { roomRefs.append((id, c.path(key), false)) }
             }
             let away = try c.field("awaySourceIds").array().map { item in
                 let id = try item.string(); roomRefs.append((id, item.pointer, false)); return id
             }
-            return try .init(aqiSourceId: c.optionalString("aqiSourceId"), colorSourceId: c.optionalString("colorSourceId"),
+            return try .init(colorSourceId: c.optionalString("colorSourceId"),
                              alarmSourceId: c.optionalString("alarmSourceId"), homeAwaySourceId: c.optionalString("homeAwaySourceId"),
                              awaySourceIds: away, pluralContacts: c.b("pluralContacts"))
         }

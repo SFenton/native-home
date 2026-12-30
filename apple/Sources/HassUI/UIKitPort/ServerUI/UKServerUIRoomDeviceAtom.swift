@@ -270,13 +270,6 @@ final class UKServerUIRoomDeviceAtom: UIView, UKGridWrapping {
         var warning: String?
         if let source {
             switch source.controller {
-            case .purifier(let model):
-                switch d.control {
-                case .purifierMode: selected = model.mode; available = !model.modeUnavailable
-                case .purifierAuto: selected = model.autoMode; available = !model.autoModeUnavailable; visible = model.showsAutoModes
-                case .purifierSpeed: selected = model.percentage; available = !model.fanUnavailable; visible = model.showsSpeeds
-                default: available = false
-                }
             case .fan(let model):
                 switch d.control {
                 case .fanPower: on = model.powerOn; available = model.powerAvailable

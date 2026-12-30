@@ -3,7 +3,7 @@ import SwiftUI
 /// A status chip's computed look: its fill and glyph as `0xRRGGBB`, kept raw so tests can check contrast
 /// (`.agents/patterns/status-rail.md`, "Chip colours").
 ///
-/// Most chips take their colours from a ``ColorFamily`` (``init(family:)``). Climate and Air Quality take theirs from the
+/// Most chips take their colours from a ``ColorFamily`` (``init(family:)``). Climate takes its own from the
 /// colour Home Assistant computes, and Contact Sensors from what is open and what the house is doing, so those build a
 /// tint instead. White text always sits on ``fill``, so every tint is darkened until white passes 4.5:1 on it, including
 /// under the chip's top highlight (``liftedFill``), and its glyph is lightened until it keeps 3:1 (WCAG 1.4.11).
@@ -59,7 +59,7 @@ public struct ChipTint: Equatable, Sendable {
 
     /// A chip tint for a colour Home Assistant supplies: the colour scaled toward black to a fill that white text reads on
     /// (4.5:1, also under the highlight), and the colour itself lightened toward white until the glyph keeps 3:1 on it.
-    /// Deterministic, so the same temperature or AQI colour always gives the same chip.
+    /// Deterministic, so the same temperature colour always gives the same chip.
     /// - Parameters:
     ///   - rgb: The web colour as `0xRRGGBB`.
     ///   - preferredGlyph: A glyph colour to keep when it already reads (the Climate chip's yellow thermometer).

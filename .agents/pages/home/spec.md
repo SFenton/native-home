@@ -16,7 +16,6 @@ Source: `ha-sfenton-react-dash@9ac2a46:src/pages/AtAGlancePage.tsx` (render at l
 | Climate | `input_text.demo_input_text_1` | the text value (temperature range) | Climate overview: rooms → temperature sensors and vents |
 | Occupancy | `binary_sensor.demo_binary_sensor_5` | Detected / Clear | Occupancy overview: Occupied / Clear rooms → presence sensors |
 | Contact Sensors | `binary_sensor.demo_contact_2` | "All Closed" / "N Open" across every contact sensor | Contact overview: rooms → doors and windows |
-| Air Quality | `input_text.demo_input_text_2` (+ `input_text.demo_ext_6`, icon color `input_text.demo_color_2`) | "AQI x · PM2.5 y" | Air Quality overview: rooms (read-only) |
 
 Sheets: [room-overview-sheet](../../patterns/room-overview-sheet.md) (source `ha-sfenton-react-dash@f5a7bf9:src/pages/AtAGlancePage.tsx`).
 

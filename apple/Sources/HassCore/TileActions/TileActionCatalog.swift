@@ -33,7 +33,7 @@ public enum TileActionCatalog {
         case nil: break
         }
         if card.kind == .vacuum { return .vacuum }
-        // A purifier and a humidifier open their sheet and carry a power disc (audit items 1 and 2); a bed side opens its sheet and
+        // A humidifier opens its sheet and carries a power disc (audit item 2); a bed side opens its sheet and
         // carries a power disc with a confirmed off (item 4).
         if powerEntityId(of: card) != nil { return .power }
         if bedSide(of: card) != nil { return .bedSidePower }
@@ -41,13 +41,9 @@ public enum TileActionCatalog {
         return .none
     }
 
-    /// The entity a purifier or humidifier card's power disc switches: the purifier's fan entity, the humidifier's power
-    /// switch. Nil for every other card (an air quality chip reads a sensor and has no disc).
+    /// The entity a humidifier card's power disc switches: its power switch. Nil for every other card.
     public static func powerEntityId(of card: RoomCard) -> String? {
-        if card.kind == .humidifier, card.sheet != nil { return card.entityId }
-        guard card.kind == .air, card.sheet == "air-purifier", card.entityId.hasPrefix("select."), let sensor = card.modalEntityId else { return nil }
-        guard let fan = AirPurifierConfig.forPM25Entity(sensor)?.fanEntityId, !fan.isEmpty else { return nil }
-        return fan
+        card.kind == .humidifier && card.sheet != nil ? card.entityId : nil
     }
 
     /// The bed side a room card shows, when the card opens a bed sheet.

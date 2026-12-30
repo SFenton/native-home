@@ -59,7 +59,7 @@ struct HouseConfigTests {
         #expect(demo.media.remotes == MediaRemotes.all)
         #expect(demo.media.pageSections == MediaPageConfig.sections)
         #expect(demo.security.garageDoors == ["left": SecurityConfig.leftGarageDoorEntityId, "right": SecurityConfig.rightGarageDoorEntityId])
-        #expect(demo.roomDevices.airPurifiers == AirPurifierConfig.all)
+        #expect(demo.roomDevices.bathroomFans == BathroomFanConfig.all)
         #expect(demo.sprinklers.controllers == SprinklersConfig.controllers)
         #expect(demo.vacation.checklist == Vacation.checklist)
         #expect(demo.vacuums.vacuums == Vacuums.all)

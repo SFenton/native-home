@@ -6,17 +6,17 @@
   "tools/parity_loop/surfaces.json",
   ".agents/patterns/*.md"
  ],
- "count": 229,
+ "count": 226,
  "byKind": {
   "alert": 7,
-  "control": 92,
+  "control": 91,
   "dialog": 7,
   "flow": 20,
   "full-screen-cover": 1,
   "policy": 13,
   "push": 23,
   "push-in-sheet": 14,
-  "sheet": 42,
+  "sheet": 40,
   "tab-switch": 10
  },
  "proposalsSkipped": 54,
@@ -2520,103 +2520,6 @@
    "reduceMotion": "motion.md section 8"
   },
   {
-   "item": "room-overview-air-quality",
-   "itemKind": "modal",
-   "area": "home",
-   "title": "Air Quality overview",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "room-overview-sheet",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "room-overview-air-quality:sheet",
-   "kind": "sheet",
-   "presentation": "sheet (page, large; chip sheet)",
-   "trigger": {
-    "from": [
-     "home"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Home status chip: Air Quality (large sheet)",
-     "steps": [
-      "Home",
-      "manual: Status rail: Air Quality chip"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "hc-overview-air-quality",
-     "steps": [
-      "Home",
-      "manual: Status rail: Air Quality chip"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "room-overview-air-quality",
-   "itemKind": "modal",
-   "area": "home",
-   "title": "Air Quality overview",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "room-overview-sheet",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "room-overview-air-quality:control-1",
-   "kind": "control",
-   "trigger": {
-    "from": [
-     "home"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Home status chip: Air Quality (large sheet)",
-     "steps": [
-      "Home",
-      "manual: Status rail: Air Quality chip"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "hc-overview-air-quality",
-     "steps": [
-      "Home",
-      "manual: Status rail: Air Quality chip"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "room tiles push a detail page inside the sheet: plain push, no zoom (owner 2026-10-22)",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
    "item": "room-overview-climate",
    "itemKind": "modal",
    "area": "home",
@@ -4430,55 +4333,6 @@
    },
    "expect": {
     "text": "push inside sheet is a plain push (no zoom)",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "air-purifier-sheet",
-   "itemKind": "modal",
-   "area": "room-devices",
-   "title": "Air purifier sheet",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "room-device-sheets"
-   ],
-   "status": "shipped",
-   "id": "air-purifier-sheet:sheet",
-   "kind": "sheet",
-   "presentation": "sheet (form, fitted)",
-   "trigger": {
-    "from": [
-     "room-page",
-     "room-overview-air-quality"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Room page > air purifier tile",
-     "steps": [
-      "a room page",
-      "Air purifier tile"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-modal-air-purifier-N (6)",
-     "steps": [
-      "a room page",
-      "Air purifier tile"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system sheet",
     "tokens": [],
     "seconds": [],
     "cut": false

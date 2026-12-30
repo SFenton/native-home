@@ -1326,7 +1326,6 @@
     "Sprinkler",
     "HouseholdSettings",
     "MediaRemote",
-    "AirPurifierController",
     "GrillController",
     "HumidifierController",
     "BathroomFan",
@@ -1687,6 +1686,13 @@
    "swift": [],
    "journeys": [
     "LoginJourneyTests"
+   ]
+  },
+  {
+   "prefix": "apple/Apps/iOSUITests/JourneyExpectations.swift",
+   "swift": [],
+   "journeys": [
+    "JourneyExpectationsTests"
    ]
   },
   {

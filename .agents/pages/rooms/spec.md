@@ -6,7 +6,7 @@ Source: `ha-sfenton-react-dash@9ac2a46` `src/constants/roomPages.ts` (`ROOM_PAGE
 
 ## Page
 
-- Status rail of overview cards (Lights, Climate, Window/Door, Air Quality), then titled sections.
+- Status rail of overview cards (Lights, Climate, Window/Door), then titled sections.
 - Section layouts: `grid` (2 to 4 columns), `leadRow` (first card alone, then two filling columns when more than 2 follow), `twoColumnFill`, `appLaunch` (the room remote's app tiles, full width). A page's only section spans the full width.
 - Rooms with no sections show "Nothing Here Yet!" / "Once some devices are added to this room, we can display them here." The Kitchen always shows its Groceries section (Grocery List, Food & Recipes).
 - Studio cards act through the room remote's optimistic state (`optimisticRemoteId`), so its source tiles and remote sheet agree.
@@ -22,7 +22,7 @@ Source: `ha-sfenton-react-dash@9ac2a46` `src/constants/roomPages.ts` (`ROOM_PAGE
 
 ## Sheets
 
-Resolution order follows `RoomSourceModal`: beds, media remotes, bathroom fan, humidifier, vacuum, wake light, dishwasher, fixed items (vents), the room's light / climate / contact groups (rooms without a contact group list every room's doors and windows), air quality, grill, else a fallback. Titles read "Kitchen Lights" for group sheets and "Living Room: Robot Vacuum" for devices. Device sheets come from their lanes (room device sheets, Vacuums); the dishwasher still lists the card's entities read-only until its lane lands.
+Resolution order follows `RoomSourceModal`: beds, media remotes, bathroom fan, humidifier, vacuum, wake light, dishwasher, fixed items (vents), the room's light / climate / contact groups (rooms without a contact group list every room's doors and windows), grill, else a fallback. Titles read "Kitchen Lights" for group sheets and "Living Room: Robot Vacuum" for devices. Device sheets come from their lanes (room device sheets, Vacuums); the dishwasher still lists the card's entities read-only until its lane lands.
 
 ## Quick Links
 

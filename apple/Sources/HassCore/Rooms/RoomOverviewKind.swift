@@ -4,8 +4,8 @@ import Foundation
 /// (pattern: `.agents/patterns/room-overview-sheet.md`).
 ///
 /// Source: `ha-sfenton-react-dash@f5a7bf9:src/pages/AtAGlancePage.tsx:247-1077` (`LightsSheet`, `ClimateSheet`,
-/// `ContactSheet`, `AirQualitySheet`).
+/// `ContactSheet`).
 public enum RoomOverviewKind: String, CaseIterable, Sendable, Hashable, Identifiable {
-    case lights, climate, contacts, airQuality
+    case lights, climate, contacts
     public var id: String { rawValue }
 }

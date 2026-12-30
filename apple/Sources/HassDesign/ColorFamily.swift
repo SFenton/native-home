@@ -14,7 +14,7 @@ public enum ColorFamily: String, CaseIterable, Sendable {
     /// Thermostats and bed sides while cooling (the dial's cool, darkened for white text).
     case cooling
     case vents
-    /// Fans, purifiers, bath fans and air quality (web air teal).
+    /// Fans, purifiers and bath fans (web air teal).
     case air
     /// Humidifiers and sprinklers.
     case water

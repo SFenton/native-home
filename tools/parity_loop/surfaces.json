@@ -1575,48 +1575,6 @@
         "reference": null
       },
       "gallery_page": null,
-      "id": "room-overview-air-quality",
-      "in_scope": true,
-      "kind": "modal",
-      "masks": [],
-      "native_reachable": true,
-      "presence": "both",
-      "reach": {
-        "candidate": [
-          {
-            "press": "Home"
-          },
-          {
-            "manual": "Status rail: Air Quality chip"
-          }
-        ],
-        "reference": [
-          {
-            "press": "Home"
-          },
-          {
-            "manual": "Status rail: Air Quality chip"
-          }
-        ]
-      },
-      "routes": {
-        "candidate": "hc-overview-air-quality",
-        "reference": "Home status chip: Air Quality (large sheet)"
-      },
-      "state_tags": [
-        "air_quality:any"
-      ],
-      "title": "Air Quality overview",
-      "writes_on_reach": false
-    },
-    {
-      "area": "home",
-      "capture_class": "static",
-      "deep_link": {
-        "candidate": null,
-        "reference": null
-      },
-      "gallery_page": null,
       "id": "room-overview-climate",
       "in_scope": true,
       "kind": "modal",
@@ -2773,48 +2731,6 @@
         "light:any"
       ],
       "title": "Room card sheet (groups, items, fallbacks)",
-      "writes_on_reach": false
-    },
-    {
-      "area": "room-devices",
-      "capture_class": "static",
-      "deep_link": {
-        "candidate": null,
-        "reference": null
-      },
-      "gallery_page": null,
-      "id": "air-purifier-sheet",
-      "in_scope": true,
-      "kind": "modal",
-      "masks": [],
-      "native_reachable": true,
-      "presence": "both",
-      "reach": {
-        "candidate": [
-          {
-            "press": "a room page"
-          },
-          {
-            "press": "Air purifier tile"
-          }
-        ],
-        "reference": [
-          {
-            "press": "a room page"
-          },
-          {
-            "press": "Air purifier tile"
-          }
-        ]
-      },
-      "routes": {
-        "candidate": "device-modal-air-purifier-N (6)",
-        "reference": "Room page > air purifier tile"
-      },
-      "state_tags": [
-        "fan:air_purifier"
-      ],
-      "title": "Air purifier sheet",
       "writes_on_reach": false
     },
     {

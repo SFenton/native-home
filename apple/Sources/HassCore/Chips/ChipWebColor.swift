@@ -35,22 +35,6 @@ public enum ChipWebColor {
         let mean = numbers.reduce(0, +) / Double(numbers.count)
         return text.contains("°C") ? mean * 9 / 5 + 32 : mean
     }
-
-    // MARK: - Air quality
-
-    /// The web's default air teal (`rgb(0, 150, 136)`), used while the AQI helper has no colour.
-    public static let airTeal = RoomColor(0, 150, 136)
-
-    /// An AQI chip's colour: the helper's `rgb()`, `rgba()` or `#rrggbb`, else the web teal.
-    public static func airQuality(colorText: String?) -> RoomColor {
-        RoomOverview.colorFromCss(colorText) ?? airTeal
-    }
-
-    /// The AQI colour helper of the room a purifier's PM2.5 sensor belongs to (`input_text.demo_room_aqi_color`), or `nil`
-    /// for a sensor no room lists.
-    public static func airColorEntityId(forPM25 pm25EntityId: String) -> String? {
-        RoomOverview.airQualityRooms.first { $0.pm25EntityId == pm25EntityId }?.colorEntityId
-    }
 }
 
 public extension RoomColor {

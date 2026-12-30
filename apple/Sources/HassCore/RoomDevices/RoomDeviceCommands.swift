@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Shared plumbing for the room device controllers (bathroom fan, air purifier, humidifier, grill): live reads
+/// Shared plumbing for the room device controllers (bathroom fan, humidifier, grill): live reads
 /// from ``EntityStore``, an ``OptimisticOverlay`` over them, and service calls that undo their optimistic values
 /// when Home Assistant rejects them (web `useOptimisticState` + `callService`).
 @MainActor

@@ -103,7 +103,6 @@ extension ServerUICompositionShape {
     static func roomDeviceSource(_ model: String) -> Shape {
         var inputs = ServerUIRoomDeviceDescriptor.domains(model).mapValues { _ in Shape.text(160, blank: false) }
         switch model {
-        case "air-purifier@1": inputs["roomTitle"] = title
         case "bathroom-fan@1":
             inputs.merge(["id": id, "roomTitle": title, "scriptService": .text(160, blank: false)]) { _, next in next }
         case "grill@1":

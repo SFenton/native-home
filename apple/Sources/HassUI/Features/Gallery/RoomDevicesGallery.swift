@@ -10,7 +10,6 @@ import SwiftUI
 struct RoomDeviceFixture: Identifiable {
     enum Kind: Equatable {
         case fan(BathroomFanConfig)
-        case purifier(AirPurifierConfig)
         case humidifier
         case grill
     }
@@ -31,9 +30,7 @@ struct RoomDeviceFixture: Identifiable {
 
     @MainActor
     static func all(now: Date = GalleryFixtureClock.shared.now) -> [RoomDeviceFixture] {
-        // The purifiers come from the house document, which may carry fewer than four: a missing one is left out, never indexed.
-        let purifiers = AirPurifierConfig.all
-        // The fans and humidifiers likewise come from the document by position: the first fan is off, the second locked with a timer.
+        // The fans and humidifiers come from the house document by position, and a missing one is left out, never indexed: the first fan is off, the second locked with a timer.
         var fixtures: [RoomDeviceFixture] = []
         let fans = BathroomFanConfig.all
         if let fan = fans.first {
@@ -43,12 +40,6 @@ struct RoomDeviceFixture: Identifiable {
         if let fan = fans.dropFirst().first {
             fixtures.append(RoomDeviceFixture(id: "fan-master", name: "Second Bathroom Fan (locked, timer)", kind: .fan(fan),
                                               states: fanStates(fan, power: "on", locked: true, pending: true, now: now)))
-        }
-        if let auto = purifiers.dropFirst(3).first {
-            fixtures.append(RoomDeviceFixture(id: "purifier-auto", name: "Office Air Quality (Auto)", kind: .purifier(auto), states: purifierStates(auto, mode: "Auto", percentage: 33)))
-        }
-        if let manual = purifiers.first {
-            fixtures.append(RoomDeviceFixture(id: "purifier-manual", name: "Living Room Air Quality (Manual)", kind: .purifier(manual), states: purifierStates(manual, mode: "Manual", percentage: 66)))
         }
         if HumidifierConfig.all.first != nil {
             fixtures += [
@@ -74,16 +65,6 @@ struct RoomDeviceFixture: Identifiable {
             entity(fan.deadlineEntityId, "2026-10-11 12:00:00", ["timestamp": .number(deadline.timeIntervalSince1970)]),
             // The running timer was started for 15 minutes (the entity's `duration`), so the sheet's bar is mostly full.
             entity(fan.timerEntityId, pending ? "active" : "idle", ["duration": .string("0:15:00")]),
-        ]
-    }
-
-    static func purifierStates(_ purifier: AirPurifierConfig, mode: String, percentage: Double) -> [EntityState] {
-        [
-            entity(purifier.pm25EntityId, "3", ["unit_of_measurement": .string("µg/m³")]),
-            entity(purifier.aqiEntityId, "12"),
-            entity(purifier.modeEntityId, mode, ["options": .array(["Manual", "Sleep", "Auto"].map(JSONValue.string))]),
-            entity(purifier.autoModeEntityId, "Default", ["options": .array(["Default", "Quiet", "Efficient"].map(JSONValue.string))]),
-            entity(purifier.fanEntityId, "on", ["percentage": .number(percentage)]),
         ]
     }
 

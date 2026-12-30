@@ -33,7 +33,7 @@ Every command takes `--host ALIAS` before the command name (default `hass`, the 
 
 ## Patching the house document
 
-The server document carries schema-2 fields the app used to derive from names (a climate room's occupied-only switch; an air purifier's AQI, auto-mode, fan and fan-mode entities). Owner-only migration tools and live-house slots live in the private companion repository; nothing here requires them. A build that meets a document without the fields leaves those controls not configured.
+The server document carries a schema-2 field the app used to derive from names (a climate room's occupied-only switch). Owner-only migration tools and live-house slots live in the private companion repository; nothing here requires them. A build that meets a document without the field leaves that control not configured.
 
 ## Reload or restart
 

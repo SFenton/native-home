@@ -4,7 +4,6 @@ import Foundation
 
 /// Explicit targets for the canonical room-device controllers. No house lookup or derived IDs.
 public enum ServerUIRoomDeviceDescriptor: Equatable, Sendable {
-    case purifier(AirPurifierConfig)
     case fan(BathroomFanConfig)
     case grill(GrillConfig)
     case humidifier(HumidifierConfig)
@@ -12,7 +11,6 @@ public enum ServerUIRoomDeviceDescriptor: Equatable, Sendable {
     /// Narrow wire model and capability identity.
     public var model: String {
         switch self {
-        case .purifier: "air-purifier@1"
         case .fan: "bathroom-fan@1"
         case .grill: "grill@1"
         case .humidifier: "humidifier@1"
@@ -22,9 +20,6 @@ public enum ServerUIRoomDeviceDescriptor: Equatable, Sendable {
     /// The closed, domain-checked target fields accepted in `inputs`.
     static func domains(_ model: String) -> [String: String] {
         switch model {
-        case "air-purifier@1":
-            ["pm25EntityId": "sensor", "aqiEntityId": "sensor", "autoModeEntityId": "select",
-             "fanEntityId": "fan", "modeEntityId": "select"]
         case "bathroom-fan@1":
             ["autoUnlockEntityId": "input_boolean", "deadlineEntityId": "input_datetime",
              "lockEntityId": "input_boolean", "pendingEntityId": "input_boolean", "powerEntityId": "switch",
@@ -99,7 +94,6 @@ public struct ServerUIRoomDeviceControl: Equatable, Sendable {
 
     /// Provider-owned command semantics; authored order, labels and icons remain values.
     public enum Kind: String, CaseIterable, Sendable {
-        case purifierMode = "purifier-mode", purifierAuto = "purifier-auto", purifierSpeed = "purifier-speed"
         case fanPower = "fan-power", fanLock = "fan-lock", fanTimer = "fan-timer", fanRoom = "fan-room"
         case grillDetail = "grill-detail"
         case humidifierMode = "humidifier-mode", humidifierPresets = "humidifier-presets", humidifierWarm = "humidifier-warm"
@@ -111,7 +105,6 @@ public struct ServerUIRoomDeviceControl: Equatable, Sendable {
 
         public var model: String {
             switch self {
-            case .purifierMode, .purifierAuto, .purifierSpeed: "air-purifier@1"
             case .fanPower, .fanLock, .fanTimer, .fanRoom: "bathroom-fan@1"
             case .grillDetail: "grill@1"
             default: "humidifier@1"
@@ -120,8 +113,7 @@ public struct ServerUIRoomDeviceControl: Equatable, Sendable {
 
         public var hasOptions: Bool {
             switch self {
-            case .purifierMode, .purifierAuto, .purifierSpeed, .fanTimer,
-                 .humidifierMode, .humidifierPresets, .humidifierWarm: true
+            case .fanTimer, .humidifierMode, .humidifierPresets, .humidifierWarm: true
             default: false
             }
         }

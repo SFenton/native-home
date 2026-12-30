@@ -3,9 +3,8 @@ import Foundation
 import HassTestSupport
 import Testing
 
-/// The optional schema-2 fields that carry ids the app used to derive from a name: a climate room's
-/// `occupiedOnlyEntityId` and an air purifier's `aqiEntityId`, `autoModeEntityId`, `fanEntityId` and `modeEntityId`.
-/// A document that names them wins; a missing field falls back to the generic derivation.
+/// The optional schema-2 field that carries an id the app used to derive from a name: a climate room's
+/// `occupiedOnlyEntityId`. A document that names it wins; without it the switch is not configured.
 struct HouseConfigDerivedIdFieldsTests {
     // MARK: - Climate rooms
 
@@ -33,37 +32,6 @@ struct HouseConfigDerivedIdFieldsTests {
 
         let bare = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(ClimateConfig.Room("Demo Room"))) as? [String: Any])
         #expect(bare["occupiedOnlyEntityId"] == nil)
-    }
-
-    // MARK: - Air purifiers
-
-    @Test func aPurifierReadsItsIdsFromTheDocument() {
-        HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            let purifiers = AirPurifierConfig.all
-            #expect(purifiers.count == 6)
-            for purifier in purifiers {
-                #expect(purifier.aqiEntityId.hasSuffix("_air_quality_index") && purifier.fanEntityId.hasSuffix("_purifier"))
-                #expect(purifier.fanEntityId.hasPrefix("fan.demo_") && purifier.modeEntityId.hasPrefix("select.demo_"))
-            }
-        }
-    }
-
-    @Test func aPurifierWithoutTheFieldsHasNoFanAndDerivesTheGenericSensors() throws {
-        let json = #"{"roomTitle": "Demo Room", "pm25EntityId": "sensor.demo_unit_pm2_5"}"#
-        let purifier = try JSONDecoder().decode(AirPurifierConfig.self, from: Data(json.utf8))
-        #expect(purifier.aqiEntityId == "sensor.demo_unit_air_quality_index")
-        #expect(purifier.autoModeEntityId == "select.demo_unit_auto_mode")
-        #expect(purifier.fanEntityId.isEmpty)
-        #expect(purifier.modeEntityId == "select.demo_unit_fan_mode")
-    }
-
-    @Test func aPurifierFieldWinsOverTheDerivationOneAtATime() throws {
-        let json = #"{"roomTitle": "Demo Room", "pm25EntityId": "sensor.demo_unit_pm2_5", "fanEntityId": "fan.demo_named"}"#
-        let purifier = try JSONDecoder().decode(AirPurifierConfig.self, from: Data(json.utf8))
-        #expect(purifier.fanEntityId == "fan.demo_named")
-        #expect(purifier.modeEntityId == "select.demo_unit_fan_mode")
-        let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(purifier)) as? [String: Any])
-        #expect(object["fanEntityId"] as? String == "fan.demo_named" && object["modeEntityId"] == nil)
     }
 
     @Test func theDemoDocumentRoundTrips() throws {

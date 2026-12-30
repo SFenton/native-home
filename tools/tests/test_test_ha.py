@@ -78,7 +78,7 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(sum(info["by_source"].values()), info["total"])
         # the plan: the native and template route covers all but the todo, valve, camera and remote ids
         self.assertEqual(info["by_source"]["component"], sum(1 for i in self.pkg.sources if i.split(".")[0] in gen.COMPONENT_DOMAINS))
-        self.assertGreaterEqual(info["total"] - info["by_source"]["component"], 600)
+        self.assertGreaterEqual(info["total"] - info["by_source"]["component"], 580)
 
     def test_domains_go_to_the_expected_sources(self):
         for entity_id, source in self.pkg.sources.items():

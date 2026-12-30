@@ -130,7 +130,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         XCTAssertThrowsError(try host.bindings.homeOverviewSubtitle(.lights, sourceIds: ids + ids))
     }
 
-    func testAirQualityRoomAppliesTheLiveAccentWithoutFillingOrNavigating() throws {
+    func testAnEntityRoomTileFollowsItsLiveReadingWithoutFillingOrNavigating() throws {
         let caller = HostedCaller()
         let host = try host(caller: caller)
         let window = HostedPage.show(host)
@@ -140,28 +140,16 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         chip.sendActions(for: .touchUpInside)
         XCTAssertTrue(HostedPage.until { host.modal?.presentingViewController != nil && host.modal?.transitionCoordinator == nil })
         let overview = try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
-        let tile = try XCTUnwrap(overview.nodes["hc-air-tile-0"]?.view as? UKGlassTileView)
-        guard case .homeStatus(_, let room) = host.bindings.definitions["hc-air-0"] else { return XCTFail("Expected Air Quality room source") }
-        let primary = try XCTUnwrap(room.entityIds.first)
-        let secondary = try XCTUnwrap(room.secondaryEntityId)
-        let color = try XCTUnwrap(room.colorEntityId)
+        let tile = try XCTUnwrap(overview.nodes["hc-energy-tile-0"]?.view as? UKGlassTileView)
+        guard case .homeStatus(_, let room) = host.bindings.definitions["hc-energy-0"] else { return XCTFail("Expected an entity room source") }
+        let entity = try XCTUnwrap(room.entityIds.first)
         XCTAssertTrue(tile.accessibilityTraits.contains(.staticText))
         XCTAssertFalse(tile.accessibilityTraits.contains(.button))
         XCTAssertFalse(tile.accessibilityActivate())
         XCTAssertTrue(host.modal?.topViewController === overview)
-        XCTAssertNil(tile.model.family, "The standard AQI face tints its icon, not its ground.")
-        let initial = tile.face.drawnGlyphColor
-        host.pageContext.store.apply([
-            EntityState(entityId: primary, state: "unknown"),
-            EntityState(entityId: secondary, state: "9.5", attributes: ["unit_of_measurement": .string("µg/m³")]),
-            EntityState(entityId: color, state: "#D65F23")
-        ])
-        XCTAssertTrue(HostedPage.until { tile.accessibilityValue == "Unknown • 9.5 µg/m³" })
-        XCTAssertNotEqual(tile.face.drawnGlyphColor, initial)
-        XCTAssertEqual(tile.face.drawnGlyphColor.ukRGBA.r, 214.0 / 255, accuracy: 0.005)
-        XCTAssertEqual(tile.face.drawnGlyphColor.ukRGBA.g, 95.0 / 255, accuracy: 0.005)
-        XCTAssertEqual(tile.face.drawnGlyphColor.ukRGBA.b, 35.0 / 255, accuracy: 0.005)
-        XCTAssertTrue(overview.nodes["hc-air-tile-0"]?.view === tile)
+        host.pageContext.store.apply([EntityState(entityId: entity, state: "9.5", attributes: ["unit_of_measurement": .string("kWh")])])
+        XCTAssertTrue(HostedPage.until { tile.accessibilityValue?.contains("9.5") == true })
+        XCTAssertTrue(overview.nodes["hc-energy-tile-0"]?.view === tile)
         XCTAssertTrue(caller.calls.isEmpty)
     }
 

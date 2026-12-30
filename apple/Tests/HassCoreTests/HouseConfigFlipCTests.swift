@@ -20,7 +20,6 @@ struct HouseConfigFlipCTests {
         config.customLights.fallbackModes = ["Demo Mode"]
         config.customLights.lights = [.init(entityId: "light.demo_demo", title: "Demo Light")]
         config.roomDevices.bathroomFans = [DemoHouse.config.roomDevices.bathroomFans[0]]
-        config.roomDevices.airPurifiers = [.init(roomTitle: "Demo", pm25EntityId: "sensor.demo_air_purifier_pm2_5")]
         config.roomDevices.grills = [GrillConfig(title: "Demo Grill", roomTitle: "Demo Deck", stateEntityId: "sensor.demo_grill", details: [])]
         config.bedroom.scheduleEntityId = "sensor.demo_schedule"
         config.bedroom.householdAwayScript = "demo_away"
@@ -44,7 +43,6 @@ struct HouseConfigFlipCTests {
             #expect(CustomLightsConfig.frontYardTitle.isEmpty)
             #expect(CustomLightsConfig.lights.isEmpty)
             #expect(BathroomFanConfig.all.isEmpty)
-            #expect(AirPurifierConfig.all.isEmpty)
             #expect(HumidifierConfig.all.isEmpty)
             #expect(GrillConfig.bearGrills.title.isEmpty && GrillConfig.bearGrills.details.isEmpty)
             #expect(MasterBedroom.scheduleEntityId.isEmpty)
@@ -70,7 +68,6 @@ struct HouseConfigFlipCTests {
             #expect(CustomLightsConfig.modes(nil) == ["Demo Mode"])
             #expect(CustomLightsConfig.lights == house.customLights.lights)
             #expect(BathroomFanConfig.all == house.roomDevices.bathroomFans)
-            #expect(AirPurifierConfig.all == house.roomDevices.airPurifiers)
             #expect(GrillConfig.bearGrills.title == "Demo Grill")
             #expect(MasterBedroom.scheduleEntityId == "sensor.demo_schedule")
             #expect(MasterBedroom.householdAwayScript == "demo_away")
