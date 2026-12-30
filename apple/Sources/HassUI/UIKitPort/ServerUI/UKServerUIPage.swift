@@ -703,8 +703,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         model.fillDarkRGB = fillPair.flatMap { $0.isFixed ? nil : $0.dark }
                         let power = tile.powerSourceId.flatMap { renderer.bindings.lights[$0] }
                         let powerSpec = power?.roomPower(title: tile.chip.node.title)
+                        // An Automatic width follows the words: the grid gives the tile the tracks they need and they stay on one line.
+                        if powerSpec != nil || tile.chip.node.hasAutomaticWidth { model.stateCandidates = [hiddenSubtitle ? "" : text] }
                         if var powerSpec {
-                            model.stateCandidates = [text]
                             powerSpec.isError = power?.isFailed == true
                             model.actions = [powerSpec].items
                             model.isError = powerSpec.isError
