@@ -73,6 +73,15 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         return Rig(host: host, window: window, session: session, runtime: runtime, directory: directory)
     }
 
+    private func attach(_ rig: Rig, _ name: String) {
+        let shot = XCTAttachment(image: UIGraphicsImageRenderer(bounds: rig.window.bounds).image { _ in
+            rig.window.drawHierarchy(in: rig.window.bounds, afterScreenUpdates: true)
+        })
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     private func views(_ identifier: String, in root: UIView) -> [UIView] {
         HostedPage.descendants(of: root).filter { $0.accessibilityIdentifier == identifier }
     }
@@ -105,9 +114,11 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         XCTAssertTrue(heading.accessibilityTraits.contains(.header))
         XCTAssertNotNil(label("Downloading your layout.", in: view))
         XCTAssertNil(button("server-ui.production.retry", in: view), "Nothing to retry while waiting")
-        let signOut = try XCTUnwrap(button("server-ui.production.signOut", in: view) as? UIButton)
-        XCTAssertEqual(signOut.currentTitle, "Sign Out")
-        XCTAssertGreaterThanOrEqual(signOut.bounds.height, 44)
+        let signOut = try XCTUnwrap(button("server-ui.production.signOut", in: view) as? UKPrimaryButton)
+        XCTAssertEqual(signOut.title, "Sign Out")
+        XCTAssertEqual(signOut.prominence, .destructive, "The red pill")
+        XCTAssertEqual(signOut.bounds.height, UKPrimaryButtonStyle.height, accuracy: 0.5, "The title stays on one line")
+        XCTAssertLessThan(signOut.bounds.width, view.bounds.width / 2, "A pill around its title, not a full-width bar")
         let icons = HostedPage.descendants(of: try XCTUnwrap(button("server-ui.production.recovery", in: view))).compactMap { $0 as? UIImageView }
         XCTAssertFalse(icons.isEmpty)
         XCTAssertTrue(icons.allSatisfy { !$0.isAccessibilityElement }, "The glyph is hidden from VoiceOver")
@@ -125,7 +136,8 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         let retry = try XCTUnwrap(button("server-ui.production.retry", in: view) as? UKPrimaryButton)
         XCTAssertEqual(retry.title, "Try Again")
         XCTAssertFalse(retry.isBusy)
-        XCTAssertEqual((button("server-ui.production.signOut", in: view) as? UIButton)?.currentTitle, "Sign Out")
+        XCTAssertEqual((button("server-ui.production.signOut", in: view) as? UKPrimaryButton)?.title, "Sign Out")
+        attach(rig, "boundary-failed")
         retry.sendActions(for: .touchUpInside)
         let busy = try XCTUnwrap(button("server-ui.production.retry", in: view) as? UKPrimaryButton)
         XCTAssertTrue(busy.isBusy, "The button answers where it was pressed")
@@ -139,7 +151,7 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         let rig = try rig()
         defer { rig.close() }
         let view = rig.host.view!
-        (try XCTUnwrap(button("server-ui.production.signOut", in: view) as? UIButton)).sendActions(for: .touchUpInside)
+        (try XCTUnwrap(button("server-ui.production.signOut", in: view) as? UKPrimaryButton)).sendActions(for: .touchUpInside)
         HostedPage.wait(0.4)
         let ask = try XCTUnwrap(FeatureHost.alert(on: rig.host))
         let spec = AlertCopy.signOut
@@ -154,7 +166,7 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         XCTAssertTrue(rig.session.isSignedIn)
         // A failed sign-out says why and offers Try Again.
         setenv("FENTON_SIGNOUT_FAIL", "1", 1)
-        (try XCTUnwrap(button("server-ui.production.signOut", in: view) as? UIButton)).sendActions(for: .touchUpInside)
+        (try XCTUnwrap(button("server-ui.production.signOut", in: view) as? UKPrimaryButton)).sendActions(for: .touchUpInside)
         HostedPage.wait(0.4)
         let again = try XCTUnwrap(FeatureHost.alert(on: rig.host))
         // A tap dismisses the alert before its handler runs; the failure alert needs the host free to present.
@@ -183,9 +195,12 @@ final class ServerUIBoundaryHostedTests: XCTestCase {
         let scroll = try XCTUnwrap(HostedPage.descendants(of: view).compactMap { $0 as? UIScrollView }
             .first { $0.superview?.accessibilityIdentifier == "server-ui.production.recoveryRegion" })
         XCTAssertGreaterThanOrEqual(scroll.contentSize.height, scroll.bounds.height)
+        scroll.contentOffset.y = max(0, scroll.contentSize.height - scroll.bounds.height)
+        attach(rig, "boundary-ax5")
         for identifier in ["server-ui.production.retry", "server-ui.production.signOut"] {
             let control = try XCTUnwrap(button(identifier, in: view), identifier)
             XCTAssertGreaterThanOrEqual(control.bounds.height, 44, identifier)
+            XCTAssertGreaterThan(control.bounds.width, control.bounds.height * 1.5, "\(identifier) wraps only at the page's width")
             XCTAssertLessThanOrEqual(control.convert(control.bounds, to: scroll).maxX, scroll.contentSize.width + 0.5, identifier)
         }
     }

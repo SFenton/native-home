@@ -5,8 +5,8 @@
  *   SB.screen(ctx, key, { copy?: 'built' | 'proposed', alert?: 'clear' | 'signOut' | 'signOutFailed', leadingOnHinge?: boolean })
  *
  * key: waiting | unpublished | update | noAnswer | refused | unavailable | storage. Mirrors UKServerUIProductionHost.showStatus and
- * UKServerUIProductionHost.Boundary (UKServerUIRecoveryBoundary.swift): UKStateMessageView centred in the space above a plain
- * 44 pt Sign Out text button, in a scroll view pinned to the safe area, on the
+ * UKServerUIProductionHost.Boundary (UKServerUIRecoveryBoundary.swift): UKStateMessageView centred in the space above a grey
+ * 50 pt Sign Out pill, in a scroll view pinned to the safe area, on the
  * backdrop's base colour. The DEBUG diagnostic line is not drawn. Clear is drawn only by the decided proposal. Sizes use the kit's Dynamic Type variables.
  */
 (function () {
@@ -22,6 +22,7 @@
     '.sb-centre{flex:1 0 auto;display:flex;align-items:center;justify-content:center;padding:24px 16px;min-width:0}',
     '.sb-centre>div{max-width:460px;min-width:0}',
     '.sb-plain{display:block;width:100%;min-height:44px;padding:8px 16px;background:none;border:0;cursor:pointer;font:400 var(--fs-body)/1.25 var(--font);color:var(--ink-action,#409CFF);overflow-wrap:anywhere}',
+    '.sb-pill{align-self:center;min-height:50px;max-width:calc(100% - 32px);margin:0 16px 16px;padding:8px 24px;border:0;border-radius:999px;cursor:pointer;background:#D93025;color:#fff;font:600 var(--fs-body)/1.25 var(--font);overflow-wrap:anywhere}',
     '.sb-lead{display:flex;flex-direction:column;flex:1 0 auto}',
   ].join('');
   document.head.appendChild(style);
@@ -95,7 +96,7 @@
     var message = K().ContentUnavailableView({ symbol: s.symbol, title: s.title, description: s.message, action: s.retry ? c.retryTitle : null });
     var column = [h('div.sb-centre', h('div', message))];
     if (s.clear) column.push(h('button', { 'class': 'sb-plain',  type: 'button' }, c.clearTitle));
-    column.push(h('button', { 'class': 'sb-plain',  type: 'button' }, c.signOutTitle));
+    column.push(h('button', { 'class': o.copy ? 'sb-plain' : 'sb-pill', type: 'button' }, c.signOutTitle));
     var scroll = h('div.sb-scroll');
     var fold = o.leadingOnHinge ? Mock.foldColumns(ctx, { leading: [h('div.sb-lead', { style: { minHeight: (ctx.h - dev.safeTop - dev.safeBottom) + 'px' } }, column)], trailing: [] }) : null;
     Mock.append(scroll, fold || column);

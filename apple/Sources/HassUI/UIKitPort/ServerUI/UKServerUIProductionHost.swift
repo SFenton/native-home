@@ -386,33 +386,16 @@ final class UKServerUIProductionHost: UIViewController {
             actionIdentifier: "server-ui.production.retry", action: !boundary.canRetry ? nil : { [weak self] in
                 self?.retryLayout()
             }, actionBusyTitle: isRetrying ? BoundaryCopy.tryingAgain : nil, identifier: "server-ui.production.recovery")
-        let signOut = UIButton(type: .system)
-        signOut.setTitle(BoundaryCopy.signOut, for: .normal)
+        let signOut = UKPrimaryButton(BoundaryCopy.signOut, prominence: .destructive) { [weak self] in self?.confirmSignOut() }
         signOut.accessibilityIdentifier = "server-ui.production.signOut"
-        signOut.addAction(UIAction { [weak self] _ in self?.confirmSignOut() }, for: .touchUpInside)
-        // Dynamic Type (HIG, Typography > Dynamic Type): the system button's title is a fixed 15 pt on one line. It follows the
-        // text size like the page's text and wraps and centres at the largest sizes instead of being cut off, as the sign-in
-        // screen's "Use a different account" button does (the iPad audit at AX5 reported Sign Out as unsupported).
-        signOut.titleLabel?.font = .ukFont(.body)
-        signOut.titleLabel?.adjustsFontForContentSizeCategory = true
-        signOut.titleLabel?.numberOfLines = 0
-        signOut.titleLabel?.textAlignment = .center
-        signOut.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
-        var arranged: [UIView] = [main, signOut]
+        let signOutRow = UKPillRow(signOut, side: HassTokens.Spacing.l, bottom: HassTokens.Spacing.l)
         #if DEBUG
-        // The journey attaches this: the rejection's case and pointer, never a value, so a device run says why it is showing.
-        let diagnostic = UILabel()
-        diagnostic.font = .ukFont(.caption2)
-        diagnostic.adjustsFontForContentSizeCategory = true
-        diagnostic.numberOfLines = 0
-        diagnostic.textAlignment = .center
-        diagnostic.textColor = .secondaryLabel
-        diagnostic.accessibilityIdentifier = "server-ui.production.diagnostic"
-        diagnostic.text = runtime.store?.rejection ?? adoptionDiagnostic
+        // The rejection's case and pointer, never a value, so a device run's log says why the boundary is showing.
+        let reason = runtime.store?.rejection ?? adoptionDiagnostic
             ?? "no rejection; remote=\(remote), status=\(state), expired=\(loadingExpired)"
-        arranged.append(diagnostic)
+        Self.log.debug("layout boundary: \(reason, privacy: .public)")
         #endif
-        let stack = UIStackView(arrangedSubviews: arranged)
+        let stack = UIStackView(arrangedSubviews: [main, signOutRow])
         stack.axis = .vertical
         let scroll = UIScrollView()
         scroll.translatesAutoresizingMaskIntoConstraints = false

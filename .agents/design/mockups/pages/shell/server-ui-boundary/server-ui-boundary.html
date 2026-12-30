@@ -42,7 +42,7 @@
     a11y: [
       { rule: 'Reading order', note: 'The title (a heading), the message, Try Again when offered, Sign Out. The glyph is hidden from VoiceOver.' },
       { rule: 'Name, role, state', note: 'Two buttons at most, each named by its title. Identifiers: server-ui.production.recovery (the state), .retry, .signOut.' },
-      { rule: 'Targets', note: 'Try Again is the primary button; Sign Out is a plain text button at least 44 pt tall.' },
+      { rule: 'Targets', note: 'Try Again is the primary button; Sign Out is the red pill, 50 pt tall.' },
       { rule: 'Dynamic Type', note: 'Title and message wrap at every size; the whole column scrolls once it is taller than the safe area.' },
       { rule: 'Reduce Motion', note: 'Nothing on this screen moves. A change of state swaps the view with no animation.' },
       { rule: 'Colour and shape', note: 'Each state has its own glyph and title; nothing is told by colour alone.' },
@@ -56,7 +56,7 @@
         { rule: 'Feedback: "If a command can’t be carried out, say so and explain why"', verdict: 'pass', note: 'Every failure gives a reason and names only actions that are on screen (2026-12-29).', by: 'apple-hig skill' },
         { rule: 'Writing: "Keep and reference a list of common terms for consistency."', verdict: 'pass', note: 'Studio is the one name for the editor, and a layout kept on the device is a saved layout (2026-12-29).', by: 'apple-hig skill' },
         { rule: 'Writing: "Provide clear next steps on any blank screens, with a button or link if possible."', verdict: 'pass', note: 'Every state says what to do; the two that a retry can help carry Try Again. Update Required has no button: the way forward is an app update (the state-message exception).', by: 'apple-hig skill' },
-        { rule: 'Buttons: "Keep to one or two prominent buttons per view."; "Never make a destructive button primary"', verdict: 'pass', note: 'One prominent button, Try Again. Sign Out is plain and asks first.', by: 'apple-hig skill' },
+        { rule: 'Buttons: "Keep to one or two prominent buttons per view."; "Never make a destructive button primary"', verdict: 'pass', note: 'One prominent button, Try Again. Sign Out is red (owner) and asks first.', by: 'apple-hig skill' },
         { rule: 'Alerts: "Include Cancel if there’s a destructive action."', verdict: 'pass', note: 'The confirmation has Cancel and a destructive confirming button.', by: 'apple-hig skill' },
         { rule: 'Writing: "Build language patterns and reuse them."', verdict: 'fix', note: 'The sign-out alert and its failure carry their own strings; AlertCopy.signOut and AlertCopy.signOutFailed are the one string per decision (alerts pattern; owner-approved rewording group 7).', by: 'apple-hig skill' },
         { rule: 'Designing for iPhone Duo: "use reserved-region APIs to keep important elements clear of the center"', verdict: 'fix', note: 'Read from the code, not captured: the column is pinned to the full safe area with no hinge handling, so partly folded its centre lies on the band. The state-message pattern places a state in the leading region there.', by: 'apple-hig skill' },
@@ -64,7 +64,7 @@
       ],
       swiftui: [
         { rule: 'Dynamic Type: text scales and wraps, nothing truncates', verdict: 'pass', note: 'UKStateMessageView uses wrapping labels in system text styles; the host wraps the column in a scroll view.', by: 'swiftui-pro skill' },
-        { rule: 'Touch targets of at least 44 pt', verdict: 'pass', note: 'Sign Out carries a 44 pt minimum height constraint.', by: 'swiftui-pro skill' },
+        { rule: 'Touch targets of at least 44 pt', verdict: 'pass', note: 'Both pills are at least 50 pt tall.', by: 'swiftui-pro skill' },
         { rule: 'State in shape as well as colour', verdict: 'pass', note: 'A glyph and a title per state.', by: 'swiftui-pro skill' },
         { rule: 'User-facing text is never a literal in a view', verdict: 'fix', note: 'Try Again, Sign Out and its alerts are literals in UKServerUIProductionHost; the boundary copy belongs with the other compiled boundary strings (copy pattern, Inline or slot).', by: 'swiftui-pro skill' },
       ],
@@ -78,7 +78,7 @@
       'Promote to kit: pages/shell/_server-ui-boundary.js (a bare ground with a centred state and trailing plain buttons).',
       'No device capture exists for this surface; the hinge and AX5 behaviour are read from the code.',
     ],
-    changelog: [{ date: '2026-12-29', note: 'Owner reworded every state: a reason, then something to do, without the app name. No answer and refused split from the failed state. Clear Saved Layout removed: the app replaces a bad saved copy itself.' }, { date: '2026-11-14', note: 'First pass built with the kit: four states, the state with no actions, three alerts and AX5 on all six windows.' }],
+    changelog: [{ date: '2026-12-29', note: 'Sign Out is a red pill (owner).' }, { date: '2026-12-29', note: 'Owner reworded every state: a reason, then something to do, without the app name. No answer and refused split from the failed state. Clear Saved Layout removed: the app replaces a bad saved copy itself.' }, { date: '2026-11-14', note: 'First pass built with the kit: four states, the state with no actions, three alerts and AX5 on all six windows.' }],
   });
 })();
 </script></body></html>

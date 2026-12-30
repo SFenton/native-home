@@ -32,7 +32,7 @@ The messages are the strings in `UKServerUIRecoveryBoundary.swift`.
 2. **Placement.** The state is centred in the space above the plain buttons. The column scrolls when large text makes it taller than the safe area.
 3. **Hinge.** On a window with a hinge band the whole column sits in the leading region ([hinge-avoidance](../patterns/hinge-avoidance.md)). Lying flat it is centred.
 4. **One prominent action.** Try Again is the only prominent button, and it shows only where a retry can help. The update state has none. While a retry runs the state stays up and the button shows its busy title, "Trying Again…" (`BoundaryCopy.tryingAgain`).
-5. **Sign Out** is a plain text button at least 44 pt tall, below the state, on every state, because the boundary has no other way out.
+5. **Sign Out** is a red pill (`UKPrimaryButton`, `prominence: .destructive`: the 50 pt capsule filled `#D93025` with a white label), as wide as its title and centred below the state, on every state, because the boundary has no other way out.
 6. **It asks first** with an alert that has Cancel and a destructive confirming button ([alerts](../patterns/alerts.md)). It presents `AlertCopy.signOut`, and its failure presents `AlertCopy.signOutFailed(device:)`, which names "this iPhone" or "this iPad".
 7. **No spinner and no skeleton.** The waiting state is a still glyph and words. When the deadline passes it becomes the failed state, which says what to do.
 8. **A message names only the actions on screen.**
