@@ -31,8 +31,8 @@ enum UKServerUITileInk {
     }
 
     static func apply(_ ground: ServerUITileGround, to model: inout UKGlassTileModel) {
-        model.offFill = ground.offFill.map(AppearanceFill.init)
-        model.disabledFill = ground.disabledFill.map(AppearanceFill.init)
+        model.offFill = ground.offFill.flatMap(UKServerUIHomeViews.pair)
+        model.disabledFill = ground.disabledFill.flatMap(UKServerUIHomeViews.pair)
     }
 }
 #endif

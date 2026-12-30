@@ -54,8 +54,7 @@ enum RoomsFixtures {
         add(RoomsConfig.dishwasherProgramEntityId, "Eco 50°C")
 
         let groups = RoomsConfig.pages.flatMap { page in
-            [RoomGroups.lights(room: page.title), RoomGroups.climate(room: page.title),
-             RoomGroups.contacts(room: page.title)].compactMap { $0 }
+            [RoomGroups.lights(room: page.title), RoomGroups.contacts(room: page.title)].compactMap { $0 }
         } + RoomGroups.allContacts
         for group in groups {
             for item in group.items { add(item.entityId, defaultState(item.entityId), defaultAttributes(item.entityId)) }
@@ -88,7 +87,6 @@ enum RoomsFixtures {
         case "select": return "Auto"
         case "climate": return "off"
         case "input_text":
-            if id.hasSuffix("_climate_range") { return "68–72°F" }
             if id.hasSuffix("_power_state") { return "Off" }
             return "—"
         case "sensor":

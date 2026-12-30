@@ -88,10 +88,10 @@ Pages are always dark-styled because they sit on the dimmed photo, the way Apple
 | Food (owner, 2026-10-16: "Food Spaces / All Food should have colours like the web") | Food hub tiles, always filled: Pantry `#855A25`, Fridge and All Recipes `#196B94`, Freezer `#2F4A9E`, Spice Rack `#AA4727`, Cabinet `#6A5F55`, All Food `#4A6B4E` | each a lightened tint of its fill | the web's tile colours (`ha-sfenton-react-dash@9ac2a46:src/constants/everShelfFood.ts:13-18`, `FoodHubPage.tsx:46,60`), nudged until white ink passes 4.5:1 and no two spaces read as one (≥ 30 apart in sRGB). The Freezer indigo sits near Vents and the Spice Rack near Cooking, as the web's own colours do; they never share a page |
 | Security | by mode, as on the web | white on the fill | Home `#1565C0`, Away `#C62828`, Night `#7B1FA2`, Disarmed `#2A732E`, Triggered `#D70015` |
 
-**Status chips follow the web** (owner, 2026-10-16: climate and contact chips brought to web parity; one rule per chip, in `StatusChipAppearance` and `HassCore/Chips`):
+**Status chips follow the web** (owner, 2026-10-16: contact chips brought to web parity; one rule per chip, in `StatusChipAppearance` and `HassCore/Chips`):
 - Lights on: amber, orange glyph.
 - Security: filled with the mode colour, white glyph.
-- **Climate follows the temperature** (owner, 2026-10-16: "temperature-dependent, like the web"). The web colours every climate card with the `input_text.*_climate_color` helper Home Assistant computes, else its temperature gradient (`ha-sfenton-react-dash@9ac2a46:src/components/cards/climateColor.ts:8-15,49-59`, `ClimateCard.tsx:71`). The Home chip reads `input_text.demo_color_4`, a room chip its `input_text.<room>_climate_color`; with neither it takes the gradient at the mean of the range text (50 °F blue, 60 purple, 68 green, 74 yellow, 80 orange, 85 red, clamped). The fill is that colour scaled to 73% (and darkened further until white reads at 4.5:1, also under the top highlight); the thermometer stays the web's yellow `#FFCC00` where it keeps 3:1, else a lightened tint. No colour at all falls back to the old navy `#195482`. Beds keep the family colour.
+- **A reading chip follows the house's colour.** Temperature, air quality and the like are not chip kinds: the maker binds a `status-chip` to the entity that holds the text and its fill to the entity that holds the colour (`bound-color`). The app scales that colour to 73% and darkens it until white reads at 4.5:1, also under the top highlight (`ServerUIColorText`); text that is no colour gives the authored fallback fill.
 - **Presence** is not a chip kind: the maker authors its glyph, fill and words per state in the Studio (`status-chip` on an entity).
 - **Contact Sensors reads the house** (owner, 2026-10-16: "need to decide all closed, open but we're home, open but we're away, open but security system is on"). The web draws this chip green when open and neutral when closed and has no house rule, so these are the planner's decisions. One rule, `ContactChipState`, shared by Home, every room rail and Security:
 
@@ -116,7 +116,7 @@ People have no colour of their own. **Rooms do** (owner reversal, 2026-10-16: "r
 - The raw web values are not usable as fills. Seven of the sixteen miss 4.5:1 with white once composited (North Hallway 2.9:1, Entryway 3.3:1, Living Room 3.6:1), and Media Room is `rgb(0 0 1)`, invisible on a dark tile.
 - So each room is moved to a lightness where white holds at least 4.7:1. Every fill is also at least 0.05 (OKLab) from every other room and from every colour family and security mode fill, so a room never reads as a device or an alarm state.
 - Media Room (web black) takes a deep plum and Bathroom 1 (web grey) a slate; neither has a hue to keep.
-- Room cards in the chip overview sheets (Lights, Climate, Contacts) are status tiles, not navigation, and keep their state faces.
+- Room cards in the chip overview sheets (Lights, Contacts) are status tiles, not navigation, and keep their state faces.
 
 | Room | Fill | Room | Fill |
 |---|---|---|---|

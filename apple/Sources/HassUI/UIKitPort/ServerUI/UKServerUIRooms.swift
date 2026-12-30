@@ -58,18 +58,9 @@ enum UKServerUIRooms {
             }
             var subtitle: String?
             if !selected.subtitles.isEmpty {
-                subtitle = selected.subtitles.map { sourceId in
-                    let reading = bindings.roomEntity(sourceId)
-                    if chip { return RoomFormat.withUnit(reading) }
-                    return RoomFormat.roomCardSourceSubtitle(reading, kind: definition.kind,
-                        primarySourceId: selected.sourceId, subtitleSourceId: sourceId)
-                }.joined(separator: " • ")
+                subtitle = selected.subtitles.map { RoomFormat.withUnit(bindings.roomEntity($0)) }.joined(separator: " • ")
             } else {
                 subtitle = selected.showState ? RoomFormat.cardState(card, entity) : nil
-            }
-            if definition.kind == .vent, selected.subtitles.isEmpty, selected.showState,
-               !definition.stateLabels.contains(where: { $0.state == entity?.state }) {
-                subtitle = ClimateLogic.ventSubtitle(entity)
             }
             if definition.kind == .contact {
                 subtitle = RoomFormat.contactCardSubtitle(authored: subtitle, entity: entity, hasAction: definition.action != nil,
@@ -111,11 +102,6 @@ enum UKServerUIRooms {
                         active = contact != .unavailable
                     }
                 }
-                if definition.kind == .climate,
-                   let color = ChipWebColor.climate(colorText: sources?.colorSourceId.flatMap { bindings.roomEntity($0)?.state }, rangeText: entity?.state) {
-                    tint = .fromWeb(color.rgb)
-                    active = entity?.isUnavailable == false
-                }
                 view.configure(title: card.title, summary: summary, symbol: symbol,
                                family: face.family, isActive: active, tint: tint,
                                action: bodyDisabled ? nil : body, animated: !first)
@@ -136,7 +122,7 @@ enum UKServerUIRooms {
                                              actions: specs.items, identifier: definition.node.id)
                 model.navigationEnabled = body == nil ? nil : !bodyDisabled
                 model.stateCandidates = projection?.candidates ?? definition.stateLabels.map(\.label)
-                if let color = RoomFormat.background(card, entity, presence: nil) {
+                if let color = RoomFormat.background(card, entity) {
                     model.fillRGB = UInt32((color.red * 255).rounded()) << 16
                         | UInt32((color.green * 255).rounded()) << 8 | UInt32((color.blue * 255).rounded())
                     // A state colour authored for light and dark draws its dark member while the interface is dark.

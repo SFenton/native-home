@@ -125,15 +125,7 @@ struct SharedShellAndChromeRulesTests {
 
     // MARK: Room overview
 
-    @Test func overviewKindsHaveTheirFamilyAndOnlyActiveSwitchesFill() {
-        let families: [RoomOverviewKind: ColorFamily] = [.lights: .lights, .climate: .climate, .contacts: .contact]
-        for kind in RoomOverviewKind.allCases {
-            #expect(RoomOverviewStyle.family(kind) == families[kind])
-            _ = RoomOverviewStyle.tint(kind)
-            let fills = [RoomOverviewKind.lights, .contacts].contains(kind)
-            #expect(RoomOverviewStyle.isFilled(kind, active: true) == fills)
-            #expect(!RoomOverviewStyle.isFilled(kind, active: false))
-        }
+    @Test func aContactGlyphTellsDoorFromWindowAndOpenFromClosed() {
         #expect(RoomOverviewStyle.contactSymbol(window: true, open: true) != RoomOverviewStyle.contactSymbol(window: true, open: false))
         #expect(RoomOverviewStyle.contactSymbol(window: false, open: true) != RoomOverviewStyle.contactSymbol(window: true, open: true))
         #expect(RoomOverviewStyle.contactSymbol(window: false, open: false) != RoomOverviewStyle.contactSymbol(window: false, open: true))

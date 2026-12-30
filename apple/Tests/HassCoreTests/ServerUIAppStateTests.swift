@@ -145,8 +145,8 @@ import Testing
         let ids = ["binary_sensor.demo_a", "binary_sensor.demo_b"]
         let open = ServerUIHomeStatus.project(configuration(.contacts, ids: ids)) { EntityState(entityId: $0, state: $0 == ids[0] ? "on" : "off") }
         #expect(open.count == 1)
-        let climate = ServerUIHomeStatus.project(configuration(.climate, ids: ["sensor.demo_a"])) { EntityState(entityId: $0, state: "70") }
-        #expect(climate.count == nil && climate.total == 1)
+        let reading = ServerUIHomeStatus.project(configuration(.entity, ids: ["sensor.demo_a"])) { EntityState(entityId: $0, state: "70") }
+        #expect(reading.count == nil && reading.total == 1)
     }
 }
 
@@ -214,14 +214,33 @@ import Testing
         }
     }
 
-    @Test func theClampKeepsWhiteTextReadableOnTheFillAndTheGlyphVisible() throws {
-        for text in ["#ffff00", "#00ff00", "#ffffff", "#000000", "#ff0000"] {
-            let color = try #require(ServerUIColorText.parse(text))
-            let fill = ServerUIColorText.clamped(color, role: .fill)
-            #expect(ServerUIColorText.contrast(0xFFFFFF, ServerUIColorText.liftedFill(fill.packed)) >= 4.5, "\(text)")
-            let glyph = ServerUIColorText.clamped(color, role: .glyph)
-            #expect(ServerUIColorText.contrast(glyph.packed, fill.packed) >= 3, "\(text)")
+    /// A temperature gradient a degree at a time from below its first stop to past its last, as a helper would supply it.
+    private static let gradient: [Int] = (40...95).map { degrees in
+        let stops: [(Double, [Double])] = [(50, [0, 110, 255]), (60, [128, 0, 255]), (68, [0, 200, 120]), (74, [255, 215, 0]),
+                                           (80, [255, 165, 0]), (85, [255, 0, 0])]
+        let value = min(max(Double(degrees), 50), 85)
+        let index = stops.indices.dropLast().first { value <= stops[$0 + 1].0 } ?? stops.count - 2
+        let (from, to) = (stops[index], stops[index + 1])
+        let t = (value - from.0) / (to.0 - from.0)
+        return zip(from.1, to.1).reduce(0) { $0 * 256 + Int(($1.0 + ($1.1 - $1.0) * t).rounded()) }
+    }
+
+    /// Teal, saturated bands and extremes, which no gradient gives.
+    private static let extremes = [0x009688, 0x00E400, 0xFFFF00, 0xFF7E00, 0xFF0000, 0x8F3F97, 0x7E0023, 0xFFFFFF, 0x000000, 0x808080]
+
+    @Test(arguments: gradient + extremes)
+    func theClampKeepsWhiteTextReadableOnTheFillAndTheGlyphVisible(_ color: Int) {
+        let rgb = ServerUIRGB(packed: color)
+        let fill = ServerUIColorText.clamped(rgb, role: .fill).packed, glyph = ServerUIColorText.clamped(rgb, role: .glyph).packed
+        for ground in [fill, ServerUIColorText.liftedFill(fill)] {
+            #expect(ServerUIColorText.contrast(0xFFFFFF, ground) >= 4.5)
+            #expect(ServerUIColorText.contrast(glyph, ground) >= 3)
         }
+    }
+
+    @Test func theClampOnlyScalesADarkColourAndKeepsDifferentColoursApart() {
+        #expect(ServerUIColorText.tint(0x195482).fill == ServerUIColorText.mix(0x195482, 0x000000, ServerUIColorText.fillScale))
+        #expect(ServerUIColorText.tint(0x006EFF).fill != ServerUIColorText.tint(0xFF0000).fill)
     }
 }
 

@@ -303,9 +303,7 @@ public final class ServerUIClimateAdapter {
             let number = entity.domain == "sensor" ? Double(entity.state) : entity.attributes["current_temperature"]?.finiteNumber
             return number.flatMap { $0.isFinite ? ClimateLogic.temperature($0, unit: status.unit) : nil }
         case .vent:
-            let text = status.states.first { $0.state == entity.state }?.text ?? status.fallbackText
-            guard ClimateLogic.isVentOpen(entity), let position = entity.attributes["current_position"]?.finiteNumber else { return text }
-            return "\(text) · \(Int(position.rounded()))%"
+            return status.states.first { $0.state == entity.state }?.text ?? status.fallbackText
         case .recommendation: value = entity.attributes["current_recommendation"]?.string ?? sensor?.state
         case .reason: value = sensor?.attributes["reason"]?.string
         case .weather: value = sensor?.attributes["weather_entity"]?.string

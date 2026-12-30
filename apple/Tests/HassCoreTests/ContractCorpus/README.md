@@ -14,7 +14,7 @@ Both repositories carry the same envelope fixtures, index and pending list byte 
   list, drop the promoted IDs from the pending list, and update the affected `pending-*` cases to reflect the reader's actual outcome.
 - `capabilities.json`: the released app's supported capability strings, sorted. Native's current compiler inventory may lead
   this list; update it only after the compatible reader ships.
-- `tile-ground-*` (6 accept, 10 reject) covers `sh.tile-ground@1`: optional exact off/disabled grounds, appearance pairs,
+- `tile-ground-*` (8 accept, 9 reject) covers `sh.tile-ground@1`: optional off/disabled grounds, exact, by rule or bound to a color, appearance pairs,
   library template emission, absent defaults and projected-face refusal. Regenerate with `scripts/generate-tile-ground-corpus.ts`.
 - `tile-body-*` (7 accept, 8 reject) covers `sh.tile-body@1`: a tile whose body runs a button, a button that holds the in-progress
   look and a title that follows the viewer, with refusals for an unknown button, a second destination and projected faces.
@@ -33,7 +33,7 @@ vocabulary (`ServerUIServiceVocabulary.swift`), keys that are equal only after U
 capability, a capability manifest that does not match the document, schema 1 envelopes, the reserved `__proto__`
 key, Home-node actions that try `replace`, and a non-boolean `pullToRefresh`.
 
-The `grammar-*` files (16 accept, 43 reject) cover the generic grammar of native-home commit 7154723: `call-service`
+The `grammar-*` files (17 accept, 43 reject) cover the generic grammar of native-home commit 7154723: `call-service`
 actions, bound controls (toggle, stepper, slider, choice, button), the operand and predicate language, `visibleWhen`
 on nodes and tabs with `whenUnknown`, and `selectedWhen` on local tabs. They are written by
 `scripts/generate-grammar-corpus.ts` from the shared first-slice fixture; do not edit them by hand. The eight remote

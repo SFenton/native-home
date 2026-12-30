@@ -28,7 +28,7 @@ public struct ServerUIRGB: Equatable, Sendable {
 /// (percentages). The comma form and the space form with an optional `/ alpha` both parse. Alpha is ignored, except that alpha 0 means
 /// "no color". Anything else (a name, a list, a number out of range, a trailing word) is not a color. Rounding is half away from zero.
 ///
-/// **The clamp** is a port of `ChipTint.fromWeb` (`HassDesign`, which `HassCore` cannot import): a color Home Assistant supplies is
+/// **The clamp**: a color Home Assistant supplies is
 /// scaled toward black until white text passes 4.5:1 on it, also under the chip's top highlight, and the color itself is lightened
 /// toward white until the glyph keeps 3:1. It is deterministic, so the same text always gives the same chip. A conditional case holds a
 /// literal fill and is never clamped.
@@ -140,13 +140,13 @@ public enum ServerUIColorText {
 
     // MARK: The app's clamp
 
-    /// The share of a web color kept in the fill (`ChipTint.fillScale`).
+    /// The share of a web color kept in the fill: the web draws card colors at 60% over a dark ground.
     static let fillScale = 0.73
     /// The chip's top highlight opacity (`ChipTint.highlight`).
     static let highlight = 0.12
-    /// Body text contrast (`ChipTint.textContrast`, WCAG 1.4.3).
+    /// Body text contrast (WCAG 1.4.3).
     static let textContrast = 4.5
-    /// Non-text contrast for the glyph (`ChipTint.glyphContrast`, WCAG 1.4.11).
+    /// Non-text contrast for the glyph (WCAG 1.4.11).
     static let glyphContrast = 3.0
 
     /// `amount` of `a`, the rest `b`, per channel and rounded (`ColorFamily.mix`).
@@ -177,7 +177,7 @@ public enum ServerUIColorText {
     /// The ground under the chip's text near the top, where the chip lays a 12% white highlight (`ChipTint.liftedFill`).
     static func liftedFill(_ fill: Int) -> Int { mix(0xFFFFFF, fill, highlight) }
 
-    /// The chip tint for a web color (`ChipTint.fromWeb`): the fill is the color scaled toward black until white text reads on it, also
+    /// The chip tint for a color Home Assistant supplies: the fill is the color scaled toward black until white text reads on it, also
     /// under the highlight; the glyph is the color lightened toward white until it keeps 3:1.
     static func tint(_ color: Int) -> (fill: Int, glyph: Int) {
         var fill = mix(color, 0x000000, fillScale)

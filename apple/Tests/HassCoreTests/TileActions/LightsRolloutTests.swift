@@ -109,15 +109,6 @@ struct LightsRolloutCatalogTests {
             #expect(TileActionCatalog.classification(of: link) == .navigation(actionCount: expected.restingActionCount), Comment(rawValue: link.id))
         }
     }
-
-    @Test func theConfiguredTilesNowIncludeTheLightsAndQuickLinks() {
-        let entries = TileActionCatalog.allConfiguredTiles
-        #expect(entries.filter { $0.id.hasPrefix("quicklinks.") }.count == QuickLinks.items.count)
-        #expect(entries.filter { $0.id.hasPrefix("lights.overview.") }.count == RoomGroups.allLights.count)
-        #expect(entries.filter { $0.id.hasPrefix("customLights.") }.count == CustomLightsConfig.lights.count)
-        #expect(entries.first { $0.id == "quicklinks.security-system" }?.kind == .alarmMode)
-        #expect(entries.filter { $0.id.hasPrefix("customLights.") }.allSatisfy { $0.classification == .navigation(actionCount: 1) })
-    }
 }
 
 @Suite(.demoHouse)

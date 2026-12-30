@@ -14,7 +14,7 @@ Source: `ha-sfenton-react-dash@9ac2a46` `src/constants/roomPages.ts` (`ROOM_PAGE
 ## Cards
 
 - Subtitle: subtitle entities joined with " • " (with units), else the state label when `showState`.
-- A climate card truncates a numeric temperature from its own selected source alias toward zero to one decimal (`71.89°F` → `71.8°F`). An explicit display precision keeps the reported text. Nonnumeric readings retain the reported unit once (`low` with `°C` → `Low°C`); `Unknown` and `Unavailable` remain unitless. Other aliases, non-temperature readings and status chips keep their original formatting.
+- A card or chip draws its source's state as Home Assistant reports it, with its unit. A sensor tile that needs a fixed number of places is a `state-tile` whose authored subtitle rounds or truncates the number, adds the entity's own unit and says `Unknown` or `Unavailable`.
 - Dimmed: unavailable, a `disabledStates` state, or an inactive light/fan/grill/media/power card. Author-disabled cards do nothing; unavailable state sources leave authored navigation available while their commands stay disabled.
 - Washes: `stateColors` (towel rack on), Eight Sleep `hvac_action` (heating, cooling, idle; off with presence).
 - Resident-relative titles: "Your Side" / "Your PC" for the signed-in resident, "<Name>'s Side" for the other.

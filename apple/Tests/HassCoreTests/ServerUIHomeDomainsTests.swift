@@ -82,14 +82,6 @@ struct ServerUIHomeDomainsTests {
         }
     }
 
-    @Test func scopedOverviewSubtitleCountsUniqueMembersNotGlobalHouseConfiguration() {
-        let groups = [RoomGroup("One", [RoomGroupItem("A", "sensor.demo_a"), RoomGroupItem("B", "sensor.demo_b")]),
-                      RoomGroup("Two", [RoomGroupItem("A", "sensor.demo_a")])]
-        let read: RoomOverview.Read = { EntityState(entityId: $0, state: "on") }
-        #expect(RoomOverview.sheetSubtitle(.lights, groups: groups, read: read) == "2 of 2 On")
-        #expect(RoomOverview.sheetSubtitle(.contacts, groups: groups, read: read) == "2 Open")
-    }
-
     @Test func guestCopyFollowsOptimismWithoutHidingFailureOrUnavailable() throws {
         let publication = try ServerUICompositionPublication.decode(Self.fixture())
         func tiles(_ components: [ServerUICompositionDocument.Component]) -> [ServerUICompositionDocument.ActionTile] {

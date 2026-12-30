@@ -493,11 +493,10 @@ enum ServerUICompositionShape {
             "visibility": .optional(roomVisibility),
             "alternate": .optional(object(["when": roomVisibility, "sourceId": id, "showState": .bool,
                                            "subtitleSourceIds": array(id, 16)])),
-            "chipSources": .optional(object(["colorSourceId": .optional(id), "alarmSourceId": .optional(id), "homeAwaySourceId": .optional(id),
+            "chipSources": .optional(object(["alarmSourceId": .optional(id), "homeAwaySourceId": .optional(id),
                                              "awaySourceIds": array(id, 16), "pluralContacts": .bool])),
             "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),
             "stateColors": .optional(array(object(["state": .text(160, blank: false), "fill": solidSlot]), 32)),
-            "climateActionTone": .optional(.bool),
             "action": .optional(navigationAction), "power": .optional(roomPowerAction)
         ])
     }()

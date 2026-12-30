@@ -55,15 +55,14 @@
 | [Recipe detail (General, Ingredients, Instructions)](food/recipe-detail-sheet/recipe-detail-sheet.html) | `recipe-detail-sheet` | shipped | iphone, duo, ipad | from `food-hub`, `recipes` |
 | [Sort Recipes (filter sheet)](food/recipe-sort-sheet/recipe-sort-sheet.html) | `recipe-sort-sheet` | shipped | iphone, duo, ipad | from `recipes` |
 
-## home (6)
+## home (5)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Climate overview](home/room-overview-climate/room-overview-climate.html) | `room-overview-climate` | shipped | iphone, duo, ipad | from `home`; opens `room-group-detail` |
 | [Contact Sensors overview](home/room-overview-contacts/room-overview-contacts.html) | `room-overview-contacts` | shipped | iphone, duo, ipad | from `home`, `security`; opens `room-group-detail` |
 | [Lights overview](home/room-overview-lights/room-overview-lights.html) | `room-overview-lights` | shipped | iphone, duo, ipad | from `home`; opens `room-group-detail` |
 | [Occupancy overview](home/room-overview-occupancy/room-overview-occupancy.html) | `room-overview-occupancy` | shipped | iphone, duo, ipad | from `home`; opens `room-group-detail` |
-| [Room group detail (pushed in an overview sheet)](home/room-group-detail/room-group-detail.html) | `room-group-detail` | shipped | iphone, duo, ipad | from `room-overview-lights`, `room-overview-climate`, `room-overview-occupancy`, `room-overview-contacts` |
+| [Room group detail (pushed in an overview sheet)](home/room-group-detail/room-group-detail.html) | `room-group-detail` | shipped | iphone, duo, ipad | from `room-overview-lights`, `room-overview-occupancy`, `room-overview-contacts` |
 | [Weather sheet (forecast, always dark)](home/weather-sheet/weather-sheet.html) | `weather-sheet` | shipped | iphone, duo, ipad | from `home`, `weather-summary-card` |
 
 ## inventory (6)

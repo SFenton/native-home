@@ -36,7 +36,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
             return []
         }
         let store = EntityStore()
-        store.replaceAll(Set(ids).map { EntityState(entityId: $0, state: $0.hasPrefix("sensor.") ? "72" : "on") })
+        store.replaceAll(Set(ids).map { EntityState(entityId: $0, state: $0.hasPrefix("sensor.") || $0.hasPrefix("input_text.") ? "72" : "on") })
         let reader = ServerUIWeatherReader(entityIds: Set(weather)) { entity, _ in
             .object([entity: .object(["forecast": .array([])])])
         }
@@ -119,17 +119,6 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         XCTAssertFalse(source.hasPendingIntent)
     }
 
-    func testOverviewSubtitleSeamUsesOnlyCompatibleScopedSources() throws {
-        let host = try host()
-        let ids = host.publication.document.dataSources.compactMap { source -> String? in
-            if case .homeStatus(let id, let config) = source, config.projection == .lights, config.format == .room { return id }
-            return nil
-        }
-        XCTAssertNotNil(try host.bindings.homeOverviewSubtitle(.lights, sourceIds: ids))
-        XCTAssertThrowsError(try host.bindings.homeOverviewSubtitle(.lights, sourceIds: ["hc-guests-status"]))
-        XCTAssertThrowsError(try host.bindings.homeOverviewSubtitle(.lights, sourceIds: ids + ids))
-    }
-
     func testAnEntityRoomTileFollowsItsLiveReadingWithoutFillingOrNavigating() throws {
         let caller = HostedCaller()
         let host = try host(caller: caller)
@@ -180,11 +169,11 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         guard case .homeStatus(_, let source) = host.bindings.definitions["hc-climate-demo-room-1-source"] else {
             return XCTFail("Expected a bound room projection.")
         }
-        let helper = try XCTUnwrap(source.rangeEntityId)
+        let helper = try XCTUnwrap(source.entityIds.first)
         HostedPage.layoutTracked()
         let initial = room.frame
         let next = neighbor.frame
-        XCTAssertEqual(room.accessibilityValue, "72.0")
+        XCTAssertEqual(room.accessibilityValue, "72")
         XCTAssertGreaterThan(next.minX, initial.maxX)
         XCTAssertEqual(next.minY, initial.minY, accuracy: 0.1)
 
@@ -395,7 +384,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         guard case .homeStatus(_, let source) = host.bindings.definitions["hc-climate-demo-room-1-source"] else {
             return XCTFail("Expected a bound room projection.")
         }
-        let helper = try XCTUnwrap(source.rangeEntityId)
+        let helper = try XCTUnwrap(source.entityIds.first)
         HostedPage.layoutTracked()
         let initial = room.frame
         XCTAssertGreaterThan(room.gridMinimumWidth, 0)

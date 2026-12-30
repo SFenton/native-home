@@ -18,18 +18,6 @@ public struct ThermostatTileFace: Equatable, Sendable {
         self.isActive = isActive
     }
 
-    /// The face for a thermostat from its action and HVAC mode.
-    /// - Parameters:
-    ///   - action: `hvac_action` (falling back to the entity state): `heating`, `cooling`, `idle`, `off`…
-    ///   - mode: The HVAC mode, which is the entity's state (`heat`, `cool`, `heat_cool`, `off`…).
-    public static func thermostat(action: String, mode: String?) -> Self {
-        switch action {
-        case "heating": Self(family: .heating, isActive: true)
-        case "cooling": Self(family: .cooling, isActive: true)
-        default: Self(family: mode == "heat" ? .heating : .cooling, isActive: false)
-        }
-    }
-
     /// The face for a bed side from its action (`BedLevel.action`) and displayed level.
     ///
     /// A bed side that is on holds its water at the set level even at 0, so it fills whenever it is on (owner,

@@ -69,8 +69,9 @@ struct RoomRolloutCatalogTests {
     }
 
     @Test func noRoomOrMediaTileIsLeftOnTheUndecidedCommandKind() {
-        let leftover = TileActionCatalog.allConfiguredTiles.filter { ($0.id.hasPrefix("rooms.") || $0.id.hasPrefix("media.")) && $0.kind == .command }
-        #expect(leftover.isEmpty, "\(leftover.map(\.id))")
+        let rooms = cards { TileActionCatalog.kind(of: $0) == .command }.map(\.card.id)
+        let media = MediaPageConfig.cards.filter { TileActionCatalog.kind(of: $0) == .command }.map(\.id)
+        #expect(rooms.isEmpty && media.isEmpty, "\(rooms + media)")
     }
 
     // MARK: State lines

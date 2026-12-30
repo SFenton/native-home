@@ -141,6 +141,7 @@ enum UKServerUIStateTileViews {
         /// since this is drawn now (see the hold below).
         var drawnInFlight = false
         let memories = node?.textMemories ?? UKServerUITextMemories()  // the subtitle's last answer (`sh.text-keep@1`)
+        var shownGround: ServerUITileGround?
         let swipe = UKServerUITileSwipeBinding(tile: tile, view: view, page: page, renderer: renderer)
         bag.observe { [weak view, weak page, weak renderer] in
             guard let view, let page, let renderer else { return }
@@ -188,6 +189,9 @@ enum UKServerUIStateTileViews {
                 assertionFailure("Wake projections have a separate feedback host")
                 return
             }
+            let ground = tile.ground.resolved(in: renderer.reader(), keeping: shownGround)
+            shownGround = ground
+            UKServerUITileInk.apply(ground, to: &face.model)
             face.model.reapplyGeneration = page.context.store.reapplyGeneration
             if let personal = tile.personalization, !hidden, let viewer = renderer.roomResidentId() {
                 face.model.title = viewer == personal.residentId ? personal.ownTitle : personal.otherTitle

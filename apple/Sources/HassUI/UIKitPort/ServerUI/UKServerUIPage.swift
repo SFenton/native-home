@@ -369,7 +369,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
 
     private func observeAuthoredSheetSubtitle() {
         subtitleBag.removeAll()
-        guard isViewLoaded, let subtitle = authoredSheetSubtitleDefinition, depth == 0, #available(iOS 26, *) else {
+        guard isViewLoaded, let subtitle = authoredSheetSubtitleDefinition, #available(iOS 26, *) else {
             applyNavigationSubtitle()
             return
         }
@@ -681,7 +681,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             suppressesContactSubtitle = tile.hidesContactSubtitle && config.projection == .contacts
                             family = switch config.projection {
                             case .lights: .lights
-                            case .climate: config.format == .item && config.entityIds.first?.hasPrefix("cover.") == true ? .vents : .climate
                             case .contacts: .contact
                             case .entity: .neutral
                             }

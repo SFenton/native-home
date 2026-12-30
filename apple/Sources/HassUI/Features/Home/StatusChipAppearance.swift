@@ -4,8 +4,7 @@ import SwiftUI
 
 /// What a status chip draws, decided from live entities (pattern: `.agents/patterns/status-rail.md`, "Chip colours").
 ///
-/// Pure, so every colour rule is tested without a view: the Home rail, Security's chips and the room rails all resolve
-/// through here.
+/// Pure, so every colour rule is tested without a view: every configured chip resolves through here.
 struct StatusChipAppearance: Equatable {
     /// The SF Symbol.
     var symbol: String
@@ -13,7 +12,7 @@ struct StatusChipAppearance: Equatable {
     var family: ColorFamily?
     /// Whether the chip draws filled (in its family colour or its tint), rather than neutral.
     var isFilled: Bool
-    /// A computed look that wins over ``family``: the temperature colour or the contact state.
+    /// A computed look that wins over ``family``: the contact state.
     var tint: ChipTint?
 
     // MARK: - Symbols
@@ -54,13 +53,6 @@ struct StatusChipAppearance: Equatable {
                                     isFilled: tint != nil, tint: tint)
     }
 
-    // MARK: - Web colours
-
-    /// The Climate chip's tint: the web's temperature colour, with the yellow thermometer where it reads.
-    static func climate(_ color: RoomColor?) -> ChipTint? {
-        color.map { ChipTint.fromWeb($0.rgb, preferredGlyph: ColorFamily.climate.spec.glyph) }
-    }
-
     // MARK: - Home
 
     /// A Home or Security chip.
@@ -76,46 +68,9 @@ struct StatusChipAppearance: Equatable {
         case .security:
             let family = ColorFamily.security(alarmState: entity?.state)
             return StatusChipAppearance(symbol: symbol, family: family, isFilled: family != nil)
-        case .climate:
-            let color = ChipWebColor.climate(colorText: chip.colorEntityId.flatMap { read($0)?.state }, rangeText: entity?.state)
-            let tint = climate(color)
-            return StatusChipAppearance(symbol: symbol, family: .climate, isFilled: true, tint: tint)
         case .contact:
             let state = ContactChipState.current(isOpen: RoomOverview.openContactCount(read: read) > 0, read: read)
             return contact(state, fallbackSymbol: symbol)
-        }
-    }
-
-    // MARK: - Rooms
-
-    /// A room rail chip.
-    /// - Parameters:
-    ///   - card: The overview card.
-    ///   - chip: Its display, resolved by the room controller.
-    static func room(_ card: RoomCard, chip: RoomChipDisplay) -> StatusChipAppearance {
-        let symbol = SymbolMap.symbol(for: chip.icon)
-        let family = card.kind.tone.family
-        switch card.kind {
-        case .contact:
-            guard let state = chip.contact else { break }
-            var appearance = contact(state, fallbackSymbol: symbol)
-            appearance.family = family
-            return appearance
-        case .climate:
-            if let color = chip.webColor {
-                return StatusChipAppearance(symbol: symbol, family: family, isFilled: true, tint: climate(color))
-            }
-            return StatusChipAppearance(symbol: symbol, family: family, isFilled: true)
-        default: break
-        }
-        return StatusChipAppearance(symbol: symbol, family: family, isFilled: isFilled(card.kind.tone, isActive: chip.isActive))
-    }
-
-    /// Whether a room chip of another kind draws filled: Climate always, the rest while active.
-    static func isFilled(_ tone: RoomTone, isActive: Bool) -> Bool {
-        switch tone {
-        case .climate: true
-        default: isActive
         }
     }
 }

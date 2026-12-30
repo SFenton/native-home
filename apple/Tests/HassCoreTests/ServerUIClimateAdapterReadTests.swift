@@ -126,7 +126,7 @@ struct ServerUIClimateAdapterReadTests {
         set(store, "cover.demo_vent", "closed")
         #expect(adapter.status(try status("vent")) == "Shut")
         store.apply([EntityState(entityId: "cover.demo_vent", state: "open", attributes: ["current_position": .number(60)])])
-        #expect(adapter.status(try status("vent")) == "Open · 60%")
+        #expect(adapter.status(try status("vent")) == "Open")
 
         let (thermostat, climateStore) = try self.adapter(#"{"entityId":"climate.demo_zone","rangeCommitEntityIds":[],"actionEntityId":"sensor.demo_action"}"#,
                                                           ["climate.demo_zone": "heat", "sensor.demo_action": "heating"],

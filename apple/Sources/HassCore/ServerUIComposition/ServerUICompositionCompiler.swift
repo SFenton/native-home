@@ -664,7 +664,7 @@ struct ServerUICompositionCompiler {
                 labels: .init(idle: labels.s("idle"), active: labels.s("active"), countSuffix: labels.s("countSuffix"),
                               loading: labels.s("loading"), unavailable: labels.s("unavailable"),
                               empty: labels.s("empty"), hidden: labels.s("hidden")),
-                members: members, colorEntityId: optionalHomeEntity(inputs, "colorEntityId", domains: ["sensor", "input_text"])
+                members: members
             ))
         }
         if model == "home-weather@1" {
@@ -1626,14 +1626,13 @@ struct ServerUICompositionCompiler {
         }
         let chipSources = try props.value["chipSources"].map { _ -> D.RoomChipSources in
             let c = try props.field("chipSources")
-            for key in ["colorSourceId", "alarmSourceId", "homeAwaySourceId"] {
+            for key in ["alarmSourceId", "homeAwaySourceId"] {
                 if let id = try c.optionalString(key) { roomRefs.append((id, c.path(key), false)) }
             }
             let away = try c.field("awaySourceIds").array().map { item in
                 let id = try item.string(); roomRefs.append((id, item.pointer, false)); return id
             }
-            return try .init(colorSourceId: c.optionalString("colorSourceId"),
-                             alarmSourceId: c.optionalString("alarmSourceId"), homeAwaySourceId: c.optionalString("homeAwaySourceId"),
+            return try .init(alarmSourceId: c.optionalString("alarmSourceId"), homeAwaySourceId: c.optionalString("homeAwaySourceId"),
                              awaySourceIds: away, pluralContacts: c.b("pluralContacts"))
         }
         let personalization = try props.value["personalization"].map { _ -> D.RoomPersonalization in
@@ -1657,8 +1656,7 @@ struct ServerUICompositionCompiler {
                          activeStates: props.field("activeStates").array().map { try $0.string() },
                          disabledStates: props.field("disabledStates").array().map { try $0.string() },
                          stateLabels: labels, visibility: roomVisibility(props, key: "visibility"), action: intent, power: power,
-                         alternate: alternate, chipSources: chipSources, personalization: personalization, stateColors: colors,
-                         climateActionTone: props.value["climateActionTone"] == nil ? false : props.b("climateActionTone"))
+                         alternate: alternate, chipSources: chipSources, personalization: personalization, stateColors: colors)
     }
 
     // MARK: - Component forest
@@ -2499,7 +2497,7 @@ struct ServerUICompositionCompiler {
             try tileParts(c, props: props, into: &tile)
             tile.ink = tileInk(c)
             if tile.ink.isDeclared { require("tile-ink") }
-            tile.ground = tileGround(c)
+            tile.ground = try tileGround(c)
             if tile.ground.isDeclared { require("tile-ground") }
             tile.swipe = try tileSwipe(props, tile: .state)
             return .stateTile(tile)

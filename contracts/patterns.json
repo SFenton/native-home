@@ -1197,12 +1197,11 @@
       "title": "Room overview sheet",
       "status": "current",
       "doc": ".agents/patterns/room-overview-sheet.md",
-      "summary": "the room-by-room sheets behind Home's Lights, Climate and Contact Sensors chips, and the room detail they push.",
+      "summary": "the room-by-room sheets behind Home's Lights and Contact Sensors chips, and the room detail they push.",
       "keywords": [
         "room overview",
         "lights sheet",
         "contact sensors",
-        "climate chip",
         "room detail"
       ],
       "web": [
@@ -1983,12 +1982,10 @@
               "xboxOff"
             ],
             "RoomGroups": [
-              "allClimate",
               "allContacts",
               "allLights"
             ],
             "RoomNavigation": [
-              "accessIncrementScript",
               "items",
               "paletteIndex"
             ],
@@ -2035,9 +2032,6 @@
               "defaultStartTime",
               "lowBatteryPercent",
               "visibilityEntityId"
-            ],
-            "TileActionCatalog": [
-              "allConfiguredTiles"
             ],
             "UKSecurityStatusRail": [
               "chips"

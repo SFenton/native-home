@@ -42,7 +42,7 @@ Call a component as `Mock.components.<Name>(props)` (returns a DOM node) or `var
 ## Helpers worth knowing
 
 - `Mock.icon(name, {fill, size, label})`: SF Symbol look-alike as an SVG string; `Mock.iconEl` returns a node. About 300 names (`Mock.iconNames()`); the author helpers' runtime patches were promoted in v2.
-- `Mock.chips.home(opts)`, `.lights`, `.security`, `.climate`, `.contacts`, `.airQuality`, `.occupancy`, `.unavailable`: StatusChip props with the app's colour rules; `Mock.chips.fromWeb(rgb)` is ChipTint.fromWeb.
+- `Mock.chips.home(opts)`, `.lights`, `.security`, `.climate`, `.contacts`, `.airQuality`, `.occupancy`, `.unavailable`: StatusChip props with the app's colour rules; `Mock.chips.fromWeb(rgb)` is the bound-colour clamp (`ServerUIColorText`).
 - `Mock.anim.*`: `fade rise stateColor toggleState roll ticker stagger arrival arc sheet push slide zoom cut flyout gate spinner series` (each cites motion.md).
 - `Mock.scene(name)`: stand-in photo backgrounds (`front-door driveway upper-deck lower-deck recipe`). `Mock.tabs`: the five sections. `Mock.securityModes`.
 - `Mock.lint(cfg)`: the problems the red banner lists. `Mock.devices`, `Mock.ctx(key, {appearance, ts, reduceMotion, reduceTransparency})`, `Mock.current`.
