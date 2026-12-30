@@ -1689,6 +1689,13 @@
    ]
   },
   {
+   "prefix": "apple/Apps/iOSUITests/JourneyExpectations.swift",
+   "swift": [],
+   "journeys": [
+    "JourneyExpectationsTests"
+   ]
+  },
+  {
    "prefix": "apple/Apps/iOSUITests/RoomLiveJourneyTestCase.swift",
    "swift": [],
    "layout_sensitive": true,
