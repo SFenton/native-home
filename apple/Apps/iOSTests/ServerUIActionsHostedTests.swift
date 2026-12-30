@@ -235,6 +235,31 @@ final class ServerUIActionsHostedTests: XCTestCase {
         }
     }
 
+    /// A section draws its own header and footer after its rule first answers; doing so must not show it again.
+    func testASectionFollowsItsRuleFromTheFirstLoad() async throws {
+        let child = Self.note.replacingOccurrences(of: ",\"visibleWhen\":\(Self.isOn)", with: "")
+        let row = Self.row(id: "row", on: Self.call("turn_on"), off: Self.call("turn_off"))
+        for (style, child) in [("plain", child), ("module-list", row)] {
+            let section = "{\"id\":\"group\",\"title\":\"Group\",\"type\":\"section\",\"layout\":{\"span\":1},\"visibleWhen\":\(Self.isOn),\"props\":{\"style\":\"\(style)\",\"density\":\"thin\",\"hasGlyphs\":false,\"header\":\"Group\",\"footer\":\"\",\"spacing\":{\"type\":\"token\",\"name\":\"m\"}},\"children\":[\(child)]}"
+            for width in Self.widths {
+                let (host, store, window) = try await renderer(width: width, components: [section], caller: HostedCaller(), capabilities: ["sh.section@1", "sh.visible-when@1"] + (style == "plain" ? [] : Self.bound))
+                defer { window.isHidden = true }
+                let page = try ServerUIRendererFixture.root(host)
+                let view = try XCTUnwrap(page.nodes["group"]?.view)
+                XCTAssertTrue(view.isHidden, "off at the first load (\(style), width \(width))")
+                store.apply([EntityState(entityId: Self.fan, state: "on")])
+                await settle()
+                XCTAssertFalse(view.isHidden, "\(style), width \(width)")
+                page.view.layoutIfNeeded()
+                XCTAssertGreaterThan(view.frame.height, 0)
+                store.apply([EntityState(entityId: Self.fan, state: "off")])
+                await settle()
+                XCTAssertTrue(view.isHidden, "\(style), width \(width)")
+                HostedPage.hideTracked()
+            }
+        }
+    }
+
     // MARK: - Headless deferred bound-call admission
 
     private struct ConfirmationReader {

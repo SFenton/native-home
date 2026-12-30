@@ -27,8 +27,9 @@ extension UKServerUIPage {
                 shown = true
             }
             entry.shown = shown
-            guard entry.view.isHidden == shown else { return LogicCost.skippedEqual() }
-            entry.view.isHidden = !shown
+            let wasHidden = entry.view.isHidden
+            if let section = entry.view as? UKServerUISection { section.isShownByRule = shown } else { entry.view.isHidden = !shown }
+            guard entry.view.isHidden != wasHidden else { return LogicCost.skippedEqual() }
             for id in affectedIDs { self.continuousLinks.noteChildChanged(id: id) }
             entry.view.ukRemeasureContainers()
             self.body?.contentChanged(animated: false)
