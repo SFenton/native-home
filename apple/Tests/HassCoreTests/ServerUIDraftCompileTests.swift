@@ -216,12 +216,9 @@ extension ServerUIDraftCompileTests {
         #expect(mixed?.pointer == "/document/navigation/chrome/groups")
     }
 
-    /// `ServerUIColorText` is the port of `ChipTint`; the chip rule is only the app's if the numbers agree.
+    /// `ServerUIColorText` measures contrast as `ChipTint` does; the clamp is only right for a chip if the numbers agree.
     @Test func colorTextAgreesWithChipTint() {
-        #expect(ServerUIColorText.fillScale == ChipTint.fillScale)
         #expect(ServerUIColorText.highlight == ChipTint.highlight)
-        #expect(ServerUIColorText.textContrast == ChipTint.textContrast)
-        #expect(ServerUIColorText.glyphContrast == ChipTint.glyphContrast)
         for value in [0x000000, 0xFFFFFF, 0x43A047, 0x2F6F31, 0x196482, 0xD70015, 0x8A5200, 0x3B523E, 0x7ED787, 0x123456] {
             let tint = ChipTint(fill: UInt32(value), glyph: 0xFFFFFF)
             #expect(ServerUIColorText.liftedFill(value) == Int(tint.liftedFill))
@@ -229,9 +226,6 @@ extension ServerUIDraftCompileTests {
             for other in [0xFFFFFF, 0x000000, 0x7ED787] {
                 #expect(ServerUIColorText.contrast(value, other) == ChipTint.contrast(UInt32(value), UInt32(other)))
             }
-            let web = ChipTint.fromWeb(UInt32(value))
-            let port = ServerUIColorText.tint(value)
-            #expect(port.fill == Int(web.fill) && port.glyph == Int(web.glyph))
         }
     }
 

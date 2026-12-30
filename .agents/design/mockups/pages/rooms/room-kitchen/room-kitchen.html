@@ -54,7 +54,7 @@
 
     motion: [
       { id: 'dishwasher-start', what: 'The dishwasher starts a cycle: the card fills with cleaning purple and its state line swaps to the progress', token: 'state 0.6 s ease-in-out (0.2 s reduced), colour only', state: 'default',
-        source: 'HassDesign/GlassTile.swift stateColorTransition("GlassTile"); RoomController.usesAlternate; motion.md section 6', reduce: 'still cross-fades at 0.2 s',
+        source: 'HassDesign/GlassTile.swift stateColorTransition("GlassTile"); motion.md section 6', reduce: 'still cross-fades at 0.2 s',
         play: function (stage) { var t = tileEl(stage, 'room.card.Dishwasher'); return R.toggle(t, true, 'Eco 50°C • 42%').then(function () { return Mock.sleep(500); }).then(function () { return R.toggle(t, false, 'Ready • Eco 50°C'); }); } },
       { id: 'chip-colour', what: 'The Door chip follows the house: Closed to Open (someone home: amber)', token: 'state 0.6 s ease-in-out (0.2 s reduced), colour only', state: 'default',
         source: 'HassUI/Features/Home/StatusRail.swift StatusChipStyle; motion.md section 6', reduce: 'cross-fades at 0.2 s',

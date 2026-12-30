@@ -64,7 +64,6 @@ extension ServerUICompositionDocument {
         public var chipSources: RoomChipSources? = nil
         public var personalization: RoomPersonalization? = nil
         public var stateColors: [RoomStateColor] = []
-        public var climateActionTone: Bool = false
     }
 
     /// The authored room alternate.
@@ -76,7 +75,6 @@ extension ServerUICompositionDocument {
     }
     /// The authored room chip sources.
     public struct RoomChipSources: Equatable, Sendable {
-        public let colorSourceId: String?
         public let alarmSourceId: String?
         public let homeAwaySourceId: String?
         public let awaySourceIds: [String]
@@ -169,7 +167,6 @@ public enum ServerUIRooms {
         card.activeStates = definition.activeStates
         card.disabledStates = definition.disabledStates
         card.stateLabels = Dictionary(uniqueKeysWithValues: definition.stateLabels.map { ($0.state, $0.label) })
-        card.climateActionTone = definition.climateActionTone
         card.stateColors = Dictionary(uniqueKeysWithValues: definition.stateColors.compactMap { item -> (String, RoomColor)? in
             let fill = environment.map { item.resolvedFill(in: $0) } ?? item.fill
             guard let (light, dark) = fill.appearances else { return nil }
@@ -189,7 +186,7 @@ public enum ServerUIRooms {
         return (definition.sourceId, definition.showState, definition.subtitleSourceIds)
     }
 
-    /// Contact tone uses the same effective-away precedence as the canonical climate projection.
+    /// Contact tone uses the same effective-away precedence as the climate page.
     public static func isAway(_ sources: D.RoomChipSources, read: (String) -> EntityState?) -> Bool {
         let entity = sources.homeAwaySourceId.flatMap(read)
         let state = entity?.state == "unknown" ? "Unknown" : ClimateLogic.compactState(entity)

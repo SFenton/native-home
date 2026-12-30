@@ -84,27 +84,6 @@ public enum RoomFormat {
         return value + unit
     }
 
-    /// A climate card's own temperature uses the room-detail precision. Other source aliases keep their text,
-    /// even when both aliases resolve to the same entity.
-    public static func roomCardSourceSubtitle(_ entity: EntityState?, kind: RoomCardKind,
-                                              primarySourceId: String, subtitleSourceId: String) -> String {
-        guard kind == .climate, primarySourceId == subtitleSourceId, let entity, entity.domain == "sensor" else {
-            return withUnit(entity)
-        }
-        let unit = entity.attributes["unit_of_measurement"]?.string ?? ""
-        let deviceClass = entity.attributes["device_class"]?.string
-        guard (deviceClass == nil || deviceClass == "temperature"), ["", "°C", "°F", "K"].contains(unit),
-              let temperature = entity.numericState, temperature.isFinite else {
-            return withUnit(entity)
-        }
-        for key in ["display_precision", "suggested_display_precision", "precision"] {
-            if let value = entity.attributes[key]?.finiteNumber, (0...6).contains(value), value.rounded() == value {
-                return withUnit(entity)
-            }
-        }
-        return RoomOverview.truncatedOneDecimal(temperature) + unit
-    }
-
     // MARK: - Cards
 
     /// `formatRoomSourceState`: a configured label, else the compact state.
@@ -114,28 +93,12 @@ public enum RoomFormat {
         return compact(entity)
     }
 
-    /// The wash a card's state calls for: a configured state color, else an Eight Sleep side's `hvac_action`
-    /// (web `roomSourceBackgroundColor`).
-    public static func background(_ card: RoomCard, _ entity: EntityState?, presence: EntityState?) -> RoomColor? {
-        guard let entity else { return nil }
-        if let color = card.stateColors[entity.state] { return color }
-        guard card.climateActionTone else { return nil }
-        let action = entity.attributes["hvac_action"]?.string ?? entity.state
-        switch action {
-        case "heating": return RoomColor(136, 64, 26, opacity: 0.6)
-        case "cooling": return RoomColor(25, 84, 130, opacity: 0.6)
-        case "idle": return RoomColor(229, 57, 53, opacity: 0.6)
-        default: return entity.state == "off" && presence?.state == "on" ? RoomColor(0, 150, 136, opacity: 0.6) : nil
-        }
+    /// The configured color for a card's current state, if any (web `roomSourceBackgroundColor`).
+    public static func background(_ card: RoomCard, _ entity: EntityState?) -> RoomColor? {
+        entity.flatMap { card.stateColors[$0.state] }
     }
 
     // MARK: - Group sheets
-
-    /// `formatTemperature`: state plus unit (`71.2°F`), or the compact state when unavailable.
-    public static func temperature(_ entity: EntityState?) -> String {
-        guard let entity, !isUnavailable(entity) else { return compact(entity) }
-        return entity.state + (entity.attributes["unit_of_measurement"]?.string ?? "")
-    }
 
     /// Whether a contact item is a window (else a door), from its title and entity (web `contactItemKind`).
     public static func isWindow(_ item: RoomGroupItem) -> Bool {

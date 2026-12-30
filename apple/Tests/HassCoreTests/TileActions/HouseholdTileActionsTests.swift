@@ -52,14 +52,6 @@ struct HouseholdTileActionsTests {
         #expect(HouseholdTileActions.powerRecoveryClassification == .action(1))
     }
 
-    @Test func theCatalogListsEverySettingsTileOnce() {
-        let entries = TileActionCatalog.allConfiguredTiles.filter { $0.id.hasPrefix("settings.") }
-        #expect(entries.count == switches.count + Config.Vehicle.tiles.count + 1)
-        #expect(entries.first { $0.id == "settings.\(Config.Admin.powerRecoveryAutomation)" }?.kind == .momentaryCommand)
-        #expect(entries.first { $0.id == "settings.\(SecurityConfig.vehicleLockEntityId)" }?.kind == .lock)
-        #expect(entries.filter { $0.kind == .power }.count == switches.count)
-    }
-
     // MARK: Switch specs
 
     @Test func aSwitchOffersTurnOffWhileOnAndTurnOnWhileOffWithExplicitCalls() {

@@ -9,22 +9,12 @@ public enum HomeConfig {
 
     /// Which sheet a status chip opens.
     public enum ChipSheet: String, Sendable, Hashable, CaseIterable, Identifiable, Codable {
-        case lights, security, climate, contacts
+        case lights, security, contacts
         public var id: String { rawValue }
-
-        /// The room overview this chip opens, or `nil` for Security (its own controls).
-        public var overview: RoomOverviewKind? {
-            switch self {
-            case .lights: .lights
-            case .climate: .climate
-            case .contacts: .contacts
-            case .security: nil
-            }
-        }
     }
 
     /// Visual tone of a chip (web `StatusChipConfig.tone`).
-    public enum ChipTone: String, Sendable, Codable { case light, security, climate, contact }
+    public enum ChipTone: String, Sendable, Codable { case light, security, contact }
 
     /// One chip in the Home status rail.
     public struct StatusChip: Sendable, Identifiable, Hashable, Codable {
@@ -34,8 +24,6 @@ public enum HomeConfig {
         public var entityId: String
         public var tone: ChipTone
         public var sheet: ChipSheet
-        /// A text helper holding the chip's colour (Climate: the temperature colour; web `colorEntityId`). See `ChipWebColor`.
-        public var colorEntityId: String? = nil
         public var id: String { entityId }
     }
 
@@ -120,12 +108,9 @@ public extension HomeConfig {
         switch chip.sheet {
         case .lights: return RoomOverview.lightCountSummary(RoomOverview.activeLightCount(read: value))
         case .contacts: return RoomOverview.contactCountSummary(RoomOverview.openContactCount(read: value))
-        default: break
-        }
-        guard let entity = value(chip.entityId), !entity.isUnavailable else { return "Unavailable" }
-        switch chip.sheet {
-        case .security: return StateText.titleCase(entity.state)
-        default: return entity.state
+        case .security:
+            guard let entity = value(chip.entityId), !entity.isUnavailable else { return "Unavailable" }
+            return StateText.titleCase(entity.state)
         }
     }
 }

@@ -681,7 +681,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             suppressesContactSubtitle = tile.hidesContactSubtitle && config.projection == .contacts
                             family = switch config.projection {
                             case .lights: .lights
-                            case .climate: config.format == .item && config.entityIds.first?.hasPrefix("cover.") == true ? .vents : .climate
                             case .contacts: .contact
                             case .entity: .neutral
                             }

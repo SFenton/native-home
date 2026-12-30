@@ -1,7 +1,7 @@
 /* _rooms.js: helper shared by the rooms batch (room-page, room-kitchen, room-master-bedroom, room-card-sheet, quick-links and its pushes, the
  * quick-link / room-card / room-chip / room-section-header components). It is a LOCAL helper, not part of the kit: the kit's COMPONENTS list is untouched.
  *
- * Mirrors apple/Sources/HassCore/Rooms (RoomsConfig, RoomController, RoomFormat, RoomNavigation, RoomGroups, RoomOverview) and
+ * Mirrors apple/Sources/HassCore/Rooms (RoomsConfig, RoomCardPresentation, RoomFormat, RoomNavigation, RoomGroups, RoomOverview) and
  * apple/Sources/HassUI/Features/Rooms (RoomScreen, RoomTiles, RoomSupport, RoomSheets, QuickLinksSheet) as data plus builders, so every mockup of the
  * batch draws one implementation. Fixture values follow HassUI/Features/Gallery/RoomsGallery.swift (RoomsFixtures) and BedroomGallery.swift.
  *

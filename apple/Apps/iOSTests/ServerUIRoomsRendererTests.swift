@@ -479,7 +479,7 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         XCTAssertEqual(sourced.model.spokenValue, drawn == "Open" ? "Open" : "Open, \(drawn)")
     }
 
-    func testClimateCardTruncatesOnlyItsOwnSubtitleWhileChipKeepsSourcePrecision() async throws {
+    func testAReadingKeepsItsSourcePrecisionOnACardAndAChip() async throws {
         var json = try ServerUIRendererFixture.roomsJSON()
         var sources = try XCTUnwrap(json["document"]?["dataSources"]?.array)
         for id in ["source-direct", "source-external"] {
@@ -491,7 +491,7 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         for i in children.indices {
             guard case .object(var node) = children[i], case .object(var props) = node["props"] else { return XCTFail("Expected room node") }
             node["binding"] = .object(["sourceId": "source-direct", "projection": "room-state@1"])
-            props["kind"] = "climate"
+            props["kind"] = "appliance"
             props["action"] = nil
             props["power"] = nil
             props["subtitleSourceIds"] = node["type"] == "room-card" ? .array(["source-direct", "source-external"]) : .array(["source-direct"])
@@ -505,10 +505,10 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         let page = try ServerUIRendererFixture.root(host)
         let card = try XCTUnwrap(page.nodes["room-card-demo"]?.view as? UKGlassTileView)
         let chip = try XCTUnwrap(page.nodes["room-chip-demo"]?.view as? UKRoomChipView)
-        for (raw, direct) in [("71.89", "71.8°F"), ("68.12", "68.1°F")] {
+        for raw in ["71.89", "68.12"] {
             host.pageContext.store.apply([EntityState(entityId: "sensor.fixture_temperature", state: raw,
                                                        attributes: ["unit_of_measurement": "°F"])])
-            let line = "\(direct) • \(raw)°F"
+            let line = "\(raw)°F • \(raw)°F"
             let updated = await HostedPage.settle {
                 card.model.subtitle == line && card.accessibilityValue == line && chip.accessibilityLabel?.hasSuffix(", \(raw)°F") == true
             }

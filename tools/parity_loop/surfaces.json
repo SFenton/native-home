@@ -1575,48 +1575,6 @@
         "reference": null
       },
       "gallery_page": null,
-      "id": "room-overview-climate",
-      "in_scope": true,
-      "kind": "modal",
-      "masks": [],
-      "native_reachable": true,
-      "presence": "both",
-      "reach": {
-        "candidate": [
-          {
-            "press": "Home"
-          },
-          {
-            "manual": "Status rail: Climate chip"
-          }
-        ],
-        "reference": [
-          {
-            "press": "Home"
-          },
-          {
-            "manual": "Status rail: Climate chip"
-          }
-        ]
-      },
-      "routes": {
-        "candidate": "hc-overview-climate",
-        "reference": "Home status chip: Climate (large sheet)"
-      },
-      "state_tags": [
-        "climate:any"
-      ],
-      "title": "Climate overview",
-      "writes_on_reach": false
-    },
-    {
-      "area": "home",
-      "capture_class": "static",
-      "deep_link": {
-        "candidate": null,
-        "reference": null
-      },
-      "gallery_page": null,
       "id": "room-overview-contacts",
       "in_scope": true,
       "kind": "modal",

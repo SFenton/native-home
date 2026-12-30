@@ -1,76 +1,16 @@
 import Foundation
 
-/// Titles, sections, subtitles and colors for the room overview sheets, as the web computes them.
+/// The words and counts of a room group of lights or contact sensors, as the web computes them.
 public enum RoomOverview {
     /// Reads an entity's current state.
     public typealias Read = (String) -> EntityState?
 
     // MARK: Data
 
-    /// The rooms an overview lists, in web order.
-    public static func groups(_ kind: RoomOverviewKind) -> [RoomGroup] {
-        switch kind {
-        case .lights: RoomGroups.allLights
-        case .climate: RoomGroups.allClimate
-        case .contacts: RoomGroups.allContacts
-        }
-    }
-
     /// Every light the Lights sheet controls, once each (web `ROOM_LIGHT_ENTITY_IDS`).
     public static var lightEntityIds: [String] { unique(RoomGroups.allLights.flatMap { $0.items.map(\.entityId) }) }
     /// Every contact sensor, once each (web `ROOM_CONTACT_ENTITY_IDS`).
     public static var contactEntityIds: [String] { unique(RoomGroups.allContacts.flatMap { $0.items.map(\.entityId) }) }
-
-    // MARK: Sheet
-
-    /// The sheet's title: "Lights (3 On)" or "Lights (All Off)" for Lights (web `lightsSheetTitle`), else the chip's name.
-    public static func sheetTitle(_ kind: RoomOverviewKind, read: Read) -> String {
-        switch kind {
-        case .lights: "Lights (\(lightCountSummary(activeLightCount(read: read))))"
-        case .climate: "Climate"
-        case .contacts: "Contact Sensors"
-        }
-    }
-
-    /// The sheet's name, without the web's count (direction G puts the count in ``sheetSubtitle(_:read:)``).
-    public static func sheetName(_ kind: RoomOverviewKind) -> String {
-        kind == .lights ? "Lights" : sheetTitle(kind) { _ in nil }
-    }
-
-    /// The one-line state under the sheet's name (`.agents/design/direction-g.md`, Sheets; mockup n2): "3 of 12 On",
-    /// "2 Open". Nil where the sheet's tiles already carry the figures (Climate).
-    public static func sheetSubtitle(_ kind: RoomOverviewKind, read: Read) -> String? {
-        sheetSubtitle(kind, groups: groups(kind), read: read)
-    }
-
-    /// The same sheet copy over explicit membership, without consulting the active house.
-    public static func sheetSubtitle(_ kind: RoomOverviewKind, groups: [RoomGroup], read: Read) -> String? {
-        let ids = unique(groups.flatMap { $0.items.map(\.entityId) })
-        switch kind {
-        case .lights:
-            let on = ids.count { RoomFormat.isActive(read($0)) }
-            return on == 0 ? "All Off" : "\(on) of \(ids.count) On"
-        case .contacts:
-            return contactCountSummary(ids.count { RoomFormat.isOpen(read($0)) })
-        case .climate:
-            return nil
-        }
-    }
-
-    /// The overview's sections: Lights splits rooms by state (active first, empty sections dropped);
-    /// the rest list every room under "Rooms" (web `GroupedRoomOverview`, `RoomsHeader`).
-    public static func sections(_ kind: RoomOverviewKind, read: Read) -> [RoomOverviewSection] {
-        let all = groups(kind)
-        let titles: (active: String, inactive: String)
-        switch kind {
-        case .lights: titles = ("Lights On", "Lights Off")
-        case .climate, .contacts: return [RoomOverviewSection(title: "Rooms", groups: all)]
-        }
-        let active = all.filter { isActive(kind, $0, read: read) }
-        let inactive = all.filter { !isActive(kind, $0, read: read) }
-        return [RoomOverviewSection(title: titles.active, groups: active), RoomOverviewSection(title: titles.inactive, groups: inactive)]
-            .filter { !$0.groups.isEmpty }
-    }
 
     // MARK: Room cards
 
@@ -81,7 +21,6 @@ public enum RoomOverview {
             let groupOn = group.entityId.map { RoomFormat.isActive(read($0)) } ?? false
             return groupOn || lightActiveCount(group, read: read) > 0
         case .contacts: return openCount(group, read: read) > 0
-        case .climate: return true
         }
     }
 
@@ -91,25 +30,10 @@ public enum RoomOverview {
         group.items.filter { read($0.entityId)?.isUnavailable == true }.count
     }
 
-    /// What VoiceOver reads as a room card's value: the subtitle, plus how many sensors are unavailable.
-    public static func spokenSubtitle(_ kind: RoomOverviewKind, _ group: RoomGroup, read: Read, words: ServerUIStateWords? = nil) -> String {
-        let subtitle = cardSubtitle(kind, group, read: read, words: words)
-        let offline = unavailableCount(group, read: read)
-        guard offline > 0, subtitle != (words?.unavailable ?? "Unavailable") else { return subtitle }
-        return addingUnavailableSensorCount(offline, to: subtitle)
-    }
-
+    /// A room's line as VoiceOver reads it: the subtitle, then how many sensors are unavailable.
     static func addingUnavailableSensorCount(_ count: Int, to subtitle: String) -> String {
         let note = "\(PluralCopy.count(count, "sensor")) unavailable"
         return subtitle.isEmpty ? note : "\(subtitle), \(note)"
-    }
-
-    /// The state line a room card draws (owner, 2026-10-30): the contact sensors sheet drops "Door Closed" / "Window Open" (the glyph and
-    /// fill already say it, and VoiceOver still reads ``spokenSubtitle(_:_:read:)``), but keeps "Unavailable", which the glyph cannot
-    /// say. Every other sheet draws ``cardSubtitle(_:_:read:)``.
-    public static func tileSubtitle(_ kind: RoomOverviewKind, _ group: RoomGroup, read: Read) -> String {
-        let subtitle = cardSubtitle(kind, group, read: read)
-        return kind == .contacts && subtitle != "Unavailable" ? "" : subtitle
     }
 
     /// A room card's subtitle in the overview.
@@ -119,7 +43,6 @@ public enum RoomOverview {
         let unavailable = words?.unavailable ?? "Unavailable"
         switch kind {
         case .lights: return lightSubtitle(group, read: read, words: words)
-        case .climate: return climateSubtitle(group, read: read)
         case .contacts:
             return allUnavailable(group, read: read) ? unavailable : RoomFormat.contactSummary(group, state: read)
         }
@@ -130,69 +53,6 @@ public enum RoomOverview {
     public static func allUnavailable(_ group: RoomGroup, read: Read) -> Bool {
         !group.items.isEmpty && unavailableCount(group, read: read) == group.items.count
     }
-
-    /// The web group title the detail page shows: "Living Room Lights", "Gym Light", "Office Climate",
-    /// "Entryway Contact Sensors".
-    public static func detailTitle(_ kind: RoomOverviewKind, _ group: RoomGroup) -> String {
-        switch kind {
-        case .lights: group.items.count == 1 ? "\(group.room) Light" : "\(group.room) Lights"
-        case .climate: "\(group.room) Climate"
-        case .contacts: "\(group.room) Contact Sensors"
-        }
-    }
-
-    /// The headed runs a room's detail page shows. `showsHeadings` is false on room pages, where the sheet's own
-    /// title names the group (web `hideDirectHeader`); climate always heads its sensors and vents.
-    public static func detailSections(_ kind: RoomOverviewKind, _ group: RoomGroup, showsHeadings: Bool = true) -> [RoomDetailSection] {
-        let count = group.items.count
-        switch kind {
-        case .lights:
-            return [RoomDetailSection(title: count == 1 ? "Light" : "Lights", items: group.items)]
-        case .climate:
-            let sensors = group.items.filter { !$0.entityId.hasPrefix("cover.") }
-            let vents = group.items.filter { $0.entityId.hasPrefix("cover.") }
-            let ventTitle = vents.count == 1 && vents[0].title != "Vents" ? "Vent" : "Vents"
-            return [
-                RoomDetailSection(title: sensors.count == 1 ? "Temperature Sensor" : "Temperature Sensors", items: sensors),
-                RoomDetailSection(title: ventTitle, items: vents),
-            ].filter { !$0.items.isEmpty }
-        case .contacts:
-            return [RoomDetailSection(title: showsHeadings ? (count == 1 ? "Contact Sensor" : "Contact Sensors") : nil, items: group.items)]
-        }
-    }
-
-    /// A multi-light room's group light, which its detail page shows as one brightness tile above the lights
-    /// (web `RoomLightDetailHeader` `roomSliderEntityId`).
-    public static func groupLightEntityId(_ group: RoomGroup) -> String? {
-        guard group.items.count > 1, let id = group.entityId, id.hasPrefix("light.") else { return nil }
-        return id
-    }
-
-    // MARK: Room colors
-
-    /// The room's grid color (`AREA_ITEMS`), by its title.
-    public static func roomColor(_ room: String) -> RoomColor? {
-        RoomNavigation.items.first { $0.title == room }?.color
-    }
-
-    /// The room's grid icon (`AREA_ITEMS`), by its title.
-    public static func roomIcon(_ room: String) -> String? {
-        RoomNavigation.items.first { $0.title == room }?.icon
-    }
-
-    /// The color a room card or sensor tile is washed with while active (web `*GroupColor`, `LIGHT_ON_COLOR`).
-    public static func cardColor(_ kind: RoomOverviewKind, _ group: RoomGroup, read: Read) -> RoomColor {
-        switch kind {
-        case .lights: return lightOnColor
-        case .climate:
-            return colorFromRgba(group.colorEntityId.flatMap { read($0)?.state })
-                ?? roomColor(group.room) ?? RoomColor(25, 84, 130)
-        case .contacts: return roomColor(group.room) ?? RoomColor(220, 92, 68)
-        }
-    }
-
-    /// `LIGHT_ON_COLOR` (`LightCard.tsx:7`).
-    public static let lightOnColor = RoomColor(150, 80, 28)
 
     // MARK: Lights
 
@@ -236,97 +96,10 @@ public enum RoomOverview {
         count > 0 ? "\(count) Open" : "All Closed"
     }
 
-    /// Every item in a contact group is a window (web `contactGroupKind`).
-    public static func isWindowGroup(_ group: RoomGroup) -> Bool {
-        !group.items.isEmpty && group.items.allSatisfy(RoomFormat.isWindow)
-    }
-
-    // MARK: Climate
-
-    /// The room's range text with each number truncated to one decimal ("70.0 - 72.4°F"), or `nil` when the helper is
-    /// missing, unknown or unavailable (web `normalizeClimateRangeText`).
-    public static func normalizedRange(_ text: String?) -> String? {
-        guard let text, !text.isEmpty, !EntityState.isUnavailable(text) else { return nil }
-        let pattern = /-?\d+(?:\.\d+)?/
-        return text.replacing(pattern) { match in
-            truncatedOneDecimal(Double(match.output) ?? 0)
-        }
-    }
-
-    /// The range helper's text, else the min–max of the room's temperature sensors, else "N sensors"
-    /// (web `climateGroupSubtitle`).
-    public static func climateSubtitle(_ group: RoomGroup, read: Read) -> String {
-        if let range = normalizedRange(group.entityId.flatMap { read($0)?.state }) { return range }
-        let readings = group.items.compactMap { reading(read($0.entityId)) }
-        guard let first = readings.first else { return PluralCopy.count(group.items.count, "sensor") }
-        let values = readings.map(\.value)
-        let (low, high) = (values.min() ?? first.value, values.max() ?? first.value)
-        if abs(low - high) < 0.05 { return truncatedOneDecimal(low) + first.unit }
-        return "\(truncatedOneDecimal(low))\(first.unit) - \(truncatedOneDecimal(high))\(first.unit)"
-    }
-
-    /// A temperature sensor's tile text: one truncated decimal plus unit (`71.2°F`); a vent's state with its position
-    /// (`Open · 50%`, the same rule as Climate's Advanced Controls, ``ClimateLogic/ventSubtitle(_:)``); else the compact
-    /// state (web `formatClimateEntityState`).
-    public static func climateText(_ entity: EntityState?) -> String {
-        guard let entity else { return "Unavailable" }
-        if entity.domain == "cover" { return ClimateLogic.ventSubtitle(entity) }
-        if entity.domain == "sensor", let value = reading(entity) { return truncatedOneDecimal(value.value) + value.unit }
-        return RoomFormat.compact(entity)
-    }
-
-    /// A climate tile's color: a vent's open/closed color, the sensor's color helper, the temperature gradient, else
-    /// `fallback` (web `ClimateCard`).
-    public static func climateColor(_ entity: EntityState?, colorEntity: EntityState?, fallback: RoomColor) -> RoomColor {
-        if let entity, entity.domain == "cover" {
-            if entity.state == "open" { return RoomColor(30, 136, 229) }
-            if entity.state == "closed" { return RoomColor(128, 128, 128) }
-        }
-        return colorFromRgba(colorEntity?.state) ?? colorFromTemperature(reading(entity)?.value) ?? fallback
-    }
-
-    /// `rgb(r, g, b)` / `rgba(r, g, b, a)` → color (web `colorFromRgba`); the alpha is ignored.
-    public static func colorFromRgba(_ text: String?) -> RoomColor? {
-        guard let text else { return nil }
-        let pattern = /(?i)rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*[\d.]+)?\s*\)/
-        guard let match = text.firstMatch(of: pattern),
-              let red = Double(match.output.1), let green = Double(match.output.2), let blue = Double(match.output.3)
-        else { return nil }
-        return RoomColor(red.rounded(), green.rounded(), blue.rounded())
-    }
-
-    /// The web's temperature gradient: blue at 50° through green at 68° to red at 85° (`climateColor.ts`).
-    public static func colorFromTemperature(_ value: Double?) -> RoomColor? {
-        guard let value else { return nil }
-        let stops: [(Double, (Double, Double, Double))] = [
-            (50, (0, 110, 255)), (60, (128, 0, 255)), (68, (0, 200, 120)),
-            (74, (255, 215, 0)), (80, (255, 165, 0)), (85, (255, 0, 0)),
-        ]
-        let bounded = min(max(value, stops[0].0), stops[stops.count - 1].0)
-        for (start, end) in zip(stops, stops.dropFirst()) where bounded >= start.0 && bounded <= end.0 {
-            let ratio = end.0 == start.0 ? 0 : (bounded - start.0) / (end.0 - start.0)
-            func mix(_ a: Double, _ b: Double) -> Double { (a + (b - a) * ratio).rounded() }
-            return RoomColor(mix(start.1.0, end.1.0), mix(start.1.1, end.1.1), mix(start.1.2, end.1.2))
-        }
-        let last = stops[stops.count - 1].1
-        return RoomColor(last.0, last.1, last.2)
-    }
-
     // MARK: Helpers
 
     private static func unique(_ ids: [String]) -> [String] {
         var seen = Set<String>()
         return ids.filter { seen.insert($0).inserted }
-    }
-
-    private static func reading(_ entity: EntityState?) -> (value: Double, unit: String)? {
-        guard let entity, entity.domain == "sensor", !entity.isUnavailable, let value = Double(entity.state), value.isFinite
-        else { return nil }
-        return (value, entity.attributes["unit_of_measurement"]?.string ?? "")
-    }
-
-    /// `Math.trunc(value * 10) / 10` with one decimal.
-    static func truncatedOneDecimal(_ value: Double) -> String {
-        String(format: "%.1f", (value * 10).rounded(.towardZero) / 10)
     }
 }

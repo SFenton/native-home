@@ -1,4 +1,4 @@
-{"hassCoreTree": "956ae5e039dd7b53c6f2803f949a8021aab5a836", "pin": "4fe28061", "rowCount": 186, "schema": 1,"rows":{
+{"hassCoreTree": "956ae5e039dd7b53c6f2803f949a8021aab5a836", "pin": "4fe28061", "rowCount": 176, "schema": 1,"rows":{
 "room-air.default.0": {"active": false, "compact": "0", "text": "0µg/m³"},
 "room-air.default.42": {"active": false, "compact": "42", "text": "42µg/m³"},
 "room-air.default.12-5": {"active": false, "compact": "12.5", "text": "12.5µg/m³"},
@@ -10,16 +10,6 @@
 "room-appliance.default.unavailable": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
 "room-appliance.default.unknown": {"active": false, "compact": "Unknown", "text": "Unknown"},
 "room-appliance.default.missing": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
-"room-climate.default.off": {"active": false, "compact": "Off", "text": "Off"},
-"room-climate.default.heat": {"active": true, "compact": "Heat", "text": "Heat"},
-"room-climate.default.cool": {"active": true, "compact": "Cool", "text": "Cool"},
-"room-climate.default.heat-cool": {"active": false, "compact": "Heat Cool", "text": "Heat Cool"},
-"room-climate.default.auto": {"active": false, "compact": "Auto", "text": "Auto"},
-"room-climate.default.dry": {"active": false, "compact": "Dry", "text": "Dry"},
-"room-climate.default.fan-only": {"active": false, "compact": "Fan Only", "text": "Fan Only"},
-"room-climate.default.unavailable": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
-"room-climate.default.unknown": {"active": false, "compact": "Unknown", "text": "Unknown"},
-"room-climate.default.missing": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
 "room-contact.default.on": {"active": true, "compact": "Active", "contact": "Open", "open": true, "text": "Active", "tileSubtitle": ""},
 "room-contact.default.off": {"active": false, "compact": "Clear", "contact": "Closed", "open": false, "text": "Clear", "tileSubtitle": ""},
 "room-contact.default.unavailable": {"active": false, "compact": "Unavailable", "contact": "Unavailable", "open": false, "text": "Unavailable", "tileSubtitle": "Unavailable"},

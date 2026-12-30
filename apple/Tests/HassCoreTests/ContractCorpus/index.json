@@ -2775,6 +2775,11 @@
       "note": "Choices for one device: a mode select, and per mode a second select or a fan speed shown by visibleWhen."
     },
     {
+      "file": "accept/grammar-state-tile-reading-with-unit.json",
+      "outcome": "accept",
+      "note": "A sensor tile whose subtitle cuts the state to one decimal place and adds the sensor's own unit, and says Unknown or Unavailable instead of a number."
+    },
+    {
       "file": "accept/grammar-bound-button.json",
       "outcome": "accept",
       "note": "A bound button with a confirmation and no control value."

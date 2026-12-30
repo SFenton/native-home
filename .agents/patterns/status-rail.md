@@ -8,17 +8,17 @@
   Where the window is wide enough for every chip the row fits and does not scroll.
   On the unfolded Duo's two-column pages the rail sits above both columns, full page width, except at an accessibility size while partly folded: the wrapped rail is then the first block of the leading column ([section-sides](../design/section-sides.md) rule 11).
   Home, Security and the room pages' rails all use it. Chips keep their own widths so live values never shift neighbors.
-- The app knows four kinds of Home chip, in web order: Lights, Security, Climate, Contact Sensors. Summaries follow the web (`HomeConfig.summary`): Lights and Contact Sensors count their rooms' entities. Every chip but Security opens a [room overview sheet](room-overview-sheet.md); Security opens `SecuritySystemSheet`.
+- The app knows three kinds of Home chip, in web order: Lights, Security, Contact Sensors. Any other chip (temperature, presence) is a `status-chip` the maker binds to an entity. Summaries follow the web (`HomeConfig.summary`): Lights and Contact Sensors count their rooms' entities. Every chip but Security opens a [room overview sheet](room-overview-sheet.md); Security opens `SecuritySystemSheet`.
 - Each chip is a button with the label "<title>, <summary>" for VoiceOver and opens a sheet.
 - A chip narrower than its text wraps its title and state at word boundaries inside the capsule; it never truncates or shrinks its text (HIG Typography, Supporting Dynamic Type; section-sides verdict V1). A wrapped chip keeps the corner radius of a one-line chip at the current text size (`UKChipShape.cornerRadius`), in both chip views.
 - Chips are pills (`StatusChipButton`, `StatusChipStyle`): a capsule at least 48 pt tall (web `.headerPill`). Owner, 2026-10-13: "Page-level chips are not pills like they are in web or the Apple Home app, and need background colors." Direction G ([direction-g](../design/direction-g.md), "Status chips follow the web"): a filled chip draws its fill with a slight top highlight, a white title, state in full white, and its glyph in the tint's glyph colour; an idle chip is neutral on the thin `module`.
-- **One resolver.** `StatusChipAppearance` (HassUI/Features/Home) decides symbol, family, filled-or-neutral and the optional `ChipTint` for a Home/Security chip (`home(_:read:)`) and a room chip (`room(_:chip:)`); `StatusChipButton` only draws. A new chip rule goes there, with a test, never in a view.
+- **One resolver.** `StatusChipAppearance` (HassUI/Features/Home) decides symbol, family, filled-or-neutral and the optional `ChipTint` for a Home/Security chip (`home(_:read:)`); `StatusChipButton` only draws. A new chip rule goes there, with a test, never in a view.
 - **Chip colours** (owner, 2026-10-16; sources in direction-g):
   - Lights on: the shared amber `#7A4A00` with orange `#FFB064`, lightened only for the chip in 5% steps so it holds 3:1 under the 12% highlight; the dark-face/web token remains `#FF9630`. Power: dark amber-gold with a yellow glyph; its tile remains bright yellow with dark ink. Security: always its mode's fill (`ColorFamily.security(alarmState:)`), neutral while arming or unknown.
-  - Climate: the temperature colour. Helper first (`input_text.demo_color_1`, a room's `…_climate_color`), else the web gradient at the range's mean (`ChipWebColor.climate`); a room's bed chip and a chip with no colour keep navy `#195482`. `ChipTint.fromWeb` scales it to 73% and darkens until white reads at 4.5:1, keeping the yellow thermometer where it holds 3:1.
+  - A reading (temperature, air quality): the maker binds the fill to the entity that holds the colour (`bound-color`); `ServerUIColorText` scales it to 73% and darkens until white reads at 4.5:1. Text that is no colour gives the authored fallback fill.
   - Contact Sensors: `ContactChipState` (HassCore/Chips), shared by Home, room rails and Security: all closed soft green, open at home amber `#8A5200`, open away coral `#B23A26`, open while armed red `#D70015` with an alert glyph; armed outranks away. Away is `ClimateLogic.isEffectivelyAway`.
 - **Animation.** A fill or glyph colour change, and a chip turning filled or neutral, cross-fade (`StatusChipStyle.colorAnimation`: 0.6 s, 0.2 s under Reduce Motion). The animation is scoped with `.animation(_:body:)` to the colour modifiers only, so a longer state text never slides the capsule, and it is allowed under Reduce Motion because nothing moves.
-- Room chips map their `RoomTone` to a family (`RoomTone.family`); `RoomController.chip(_:)` adds the contact state and web colour to `RoomChipDisplay` so the view layer needs no entity reads.
+- Room chips map their `RoomTone` to a family (`RoomTone.family`).
 - **Chips start at the leading margin, always.** Even when every chip fits, a row is left-aligned, never centred.
   `HostedScrollView.layoutSubviews` gives the hosted view exactly the row's natural width at the leading edge (`ChipRailMetrics.hostedContentFrame`: x = 0 left to right, the right-hand end right to left, offset `hostedLeadingOffset`), and `contentSize` stays at least the scroll view's width so nothing bounces.
   The wrapped rail (`FlowLayout`) places each row from the leading edge, mirrored right to left.
@@ -63,7 +63,7 @@ that already pads its sides the page sets it to `max(0, Spacing.l - padding)`, s
 chips start where the page's other rows do and never one gutter further in.
 
 These are atomic authoring contracts, not a complete configured Home or Security
-rail. Dynamic helper-derived tints, Home's entity-driven guest visibility,
+rail. Home's entity-driven guest visibility,
 cross-column placement, sibling destinations and the room tile's independently
 coloured glyph remain explicit integration gaps. A room tile with an authored
 glyph is rejected, not silently recoloured. Native preflight rejects solid fills that cannot

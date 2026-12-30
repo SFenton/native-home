@@ -66,7 +66,7 @@ struct SharedWeatherAndRoomStyleTests {
         #expect(RoomTileFace.family(.light, icon: "mdi:heat-wave") == .power)
         #expect(RoomTileFace.family(.wakeLight, icon: "mdi:heat-wave") == .power)
         let expected: [RoomCardKind: ColorFamily] = [
-            .air: .air, .fan: .air, .vent: .vents, .humidifier: .water, .climate: .neutral,
+            .air: .air, .fan: .air, .vent: .vents, .humidifier: .water,
             .contact: .contact, .vacuum: .cleaning, .appliance: .cleaning, .laundry: .cleaning, .media: .media, .power: .power, .grill: .cooking,
         ]
         for (kind, family) in expected { #expect(RoomTileFace.family(kind, icon: "mdi:x") == family) }

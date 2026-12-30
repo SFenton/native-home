@@ -25,7 +25,7 @@
     }
     return STOPS[STOPS.length - 1][1];
   }
-  /** ChipTint.fromWeb: fill = colour at 73% darkened until white reads 4.5:1 (also under the 12% highlight); glyph the colour, lifted to 3:1. */
+  /** ServerUIColorText.clamped (a bound-color chip fill): fill = colour at 73% darkened until white reads 4.5:1 (also under the 12% highlight); glyph the colour, lifted to 3:1. */
   function fromWeb(rgb, preferred) {
     var fill = M.mix(rgb, [0, 0, 0], .73), white = [255, 255, 255];
     function lifted(f) { return M.mix(white, f, .12); }

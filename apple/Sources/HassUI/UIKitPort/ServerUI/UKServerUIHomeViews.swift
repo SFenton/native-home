@@ -30,13 +30,11 @@ enum UKServerUIHomeViews {
 
     static func configure(_ view: UKStatusChipView, chip: D.StatusChip, value: ServerUIHomeStatus.Value,
                           appearance: ServerUIResolvedAppearance, text: String, action: (() -> Void)?) {
-        let computed = value.color.map { ChipTint.fromWeb($0.rgb, preferredGlyph: rgb(appearance.glyph ?? .standard)) }
-        let fill = computed?.fill ?? rgb(appearance.fill)
-        let glyph = computed?.glyph ?? appearance.glyph.flatMap { rgb($0) }
-        // An authored light and dark pair (`sh.solid-appearance@1`) draws its dark member while the chip is dark; a colour the entity gave
-        // is one colour, clamped, in both.
-        let fillPair = computed == nil ? pair(appearance.fill) : nil
-        let glyphPair = computed == nil ? appearance.glyph.flatMap { pair($0) } : nil
+        let fill = rgb(appearance.fill)
+        let glyph = appearance.glyph.flatMap { rgb($0) }
+        // An authored light and dark pair (`sh.solid-appearance@1`) draws its dark member while the chip is dark.
+        let fillPair = pair(appearance.fill)
+        let glyphPair = appearance.glyph.flatMap { pair($0) }
         let darkTint = (fillPair.map { !$0.isFixed } ?? false) || (glyphPair.map { !$0.isFixed } ?? false)
             ? fillPair.map { ChipTint(fill: $0.dark, glyph: glyphPair?.dark ?? 0xFFFFFF) } : nil
         let previous = view.accessibilityLabel

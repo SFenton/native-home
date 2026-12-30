@@ -13,7 +13,6 @@ public extension ServerUICompositionDocument {
         public let awayEntityIds: [String]
         public let labels: Labels
         public var members: [Member] = []
-        public var colorEntityId: String? = nil
 
         /// Explicit physical metadata for grouped contacts; omitted members retain legacy inference.
         public struct Member: Equatable, Sendable {
@@ -26,7 +25,7 @@ public extension ServerUICompositionDocument {
         }
 
         /// The authored projection choices.
-        public enum Projection: String, Sendable { case lights, climate, contacts, entity }
+        public enum Projection: String, Sendable { case lights, contacts, entity }
         /// The authored format choices.
         public enum Format: String, Sendable { case summary, room, item, detail }
         /// The authored labels.
