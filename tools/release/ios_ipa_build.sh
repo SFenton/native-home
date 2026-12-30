@@ -17,7 +17,8 @@
 # Xcode (xcodebuild -allowProvisioningUpdates fetches the App Store profiles). When that is missing the script exits 4 with a
 # message naming exactly what to provide. Documentation: .agents/workflow/ci.md.
 # Hosted mode (FENTON_CI_HOSTED=1 on a GitHub-hosted runner, tools/ci_hosted.py): the release pipeline's `ipa` job. The runner is
-# a single-tenant VM, so no devcap hold is taken; xcodebuild still runs under the idle watchdog (default 300 s, not 600). The
+# a single-tenant VM, so no devcap hold is taken; xcodebuild still runs under the idle watchdog (default 1500 s, not 600: the optimised
+# compile of HassCore prints nothing until it is done, and on the hosted Mac that alone takes longer than 300 s). The
 # identities come from the job's temporary keychain (two p12 secrets) and the App Store Connect key (ASC_KEY_*), and the BLOCKED
 # message names those secrets. The Server field default (HASS_DEFAULT_SERVER) is passed only when the caller sets it, which the hosted
 # pipeline never does: its IPA builds with a blank field (a manual testflight_upload.sh reads it from the owner's shell). A value
@@ -62,7 +63,7 @@ fi
 HOSTED=0
 [[ "${FENTON_CI_HOSTED:-}" == "1" && "${RUNNER_ENVIRONMENT:-}" == "github-hosted" ]] && HOSTED=1
 if [[ -n "${FENTON_IDLE_TIMEOUT_SECONDS:-}" ]]; then IDLE_TIMEOUT="$FENTON_IDLE_TIMEOUT_SECONDS"
-elif [[ $HOSTED == 1 ]]; then IDLE_TIMEOUT=300
+elif [[ $HOSTED == 1 ]]; then IDLE_TIMEOUT=1500
 else IDLE_TIMEOUT=600; fi
 
 log() { echo "[ios_ipa_build] $*" >&2; }
@@ -171,7 +172,7 @@ exit($status & 127 ? 128 + ($status & 127) : $status >> 8);
 '
 guarded() { perl -e "$IDLE_WATCHDOG" "$IDLE_TIMEOUT" "$@"; }
 silent_hang() { # EXIT_CODE LABEL: exit 124 means the watchdog fired
-  [[ $1 != 124 ]] || missing "$2 printed nothing for ${IDLE_TIMEOUT} s and was killed; it is almost certainly waiting on a Keychain prompt for a signing key"
+  [[ $1 != 124 ]] || missing "$2 printed nothing for ${IDLE_TIMEOUT} s and was killed; it is stuck on a Keychain prompt for a signing key, or in a very slow compile (the last line above says which)"
 }
 
 if [[ "$TAG" == "--probe-signing" ]]; then probe_signing; echo "signing ok"; exit 0; fi
