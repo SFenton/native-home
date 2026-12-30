@@ -101,7 +101,9 @@ struct ServerUILayoutTests {
         let bytes = try JSONSerialization.data(withJSONObject: object)
         let publication = try HouseConfigSource.$scoped.withValue(HouseConfigSource.demoForLayout) { try ServerUICompositionPublication.decode(bytes) }
         let nodes = publication.document.pages[2].surface.components
-        #expect(nodes.allSatisfy { $0.node.span == 1 })
+        #expect(nodes.allSatisfy { $0.node.span == 1 && $0.node.hasAutomaticWidth })
+        let authored = try HouseConfigSource.$scoped.withValue(HouseConfigSource.demoForLayout) { try ServerUICompositionPublication.decode(Data(contentsOf: url)) }
+        #expect(authored.document.pages[2].surface.components.contains { !$0.node.hasAutomaticWidth })
     }
 
     // MARK: Badge rules

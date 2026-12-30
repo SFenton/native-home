@@ -365,6 +365,55 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         }
     }
 
+    /// An overview tile whose width is Automatic takes the tracks its words need, now and after the reading changes, and its text stays on
+    /// one line. A line it hides does not count. The same tile with a width of its own keeps it (`testClimateReadingWraps…`).
+    func testAnAutomaticOverviewTileTakesTheTracksItsWordsNeed() throws {
+        let caller = HostedCaller()
+        let recipe = try publication { fixture in
+            let modals = try XCTUnwrap(fixture["document"]?["modals"]?.array)
+            let index = try XCTUnwrap(modals.firstIndex { $0["id"]?.string == "hc-overview-climate" })
+            let modal = "/document/modals/\(index)"
+            var value = fixture
+            for (tile, title) in ["Office", "Studio"].enumerated() {
+                let path = "\(modal)/components/0/children/\(tile)"
+                value = try ServerUIRendererFixture.changing(value, path: "\(path)/title", to: .string(title))
+                value = try ServerUIRendererFixture.changing(value, path: "\(path)/layout", to: .object([:]))
+            }
+            value = try ServerUIRendererFixture.changing(value, path: "\(modal)/layout/padding/leading/name", to: .string("xs"))
+            return try ServerUIRendererFixture.changing(value, path: "\(modal)/layout/padding/trailing/name", to: .string("xs"))
+        }
+        let host = try host(caller: caller, recipe: recipe)
+        let window = HostedPage.show(host)
+        defer { window.isHidden = true }
+        window.traitOverrides.preferredContentSizeCategory = .large
+        let root = try XCTUnwrap(host.stacks[host.navigation.snapshot.selection]?.viewControllers.first as? UKServerUIPage)
+        try XCTUnwrap(root.nodes["hc-chip-2"]?.view as? UKStatusChipView).sendActions(for: .touchUpInside)
+        XCTAssertTrue(HostedPage.until { host.modal?.presentingViewController != nil && host.modal?.transitionCoordinator == nil })
+        let overview = try XCTUnwrap(host.modal?.topViewController as? UKServerUIPage)
+        let room = try XCTUnwrap(overview.nodes["hc-climate-demo-room-1-tile"]?.view as? UKGlassTileView)
+        let neighbor = try XCTUnwrap(overview.nodes["hc-climate-demo-room-2-tile"]?.view as? UKGlassTileView)
+        guard case .homeStatus(_, let source) = host.bindings.definitions["hc-climate-demo-room-1-source"] else {
+            return XCTFail("Expected a bound room projection.")
+        }
+        let helper = try XCTUnwrap(source.rangeEntityId)
+        HostedPage.layoutTracked()
+        let initial = room.frame
+        XCTAssertGreaterThan(room.gridMinimumWidth, 0)
+        XCTAssertEqual(neighbor.frame.minY, initial.minY, accuracy: 0.1, "two short readings share a row")
+
+        let reading = "68.0°F - 104.0°F"
+        host.pageContext.store.apply([EntityState(entityId: helper, state: reading)])
+        XCTAssertTrue(HostedPage.until { room.accessibilityValue == reading })
+        HostedPage.layoutTracked()
+        XCTAssertGreaterThan(room.frame.width, initial.width + 1)
+        XCTAssertGreaterThanOrEqual(room.frame.width + 0.5, room.gridMinimumWidth)
+        XCTAssertGreaterThan(neighbor.frame.minY, room.frame.minY, "the tile that needs both tracks has its own row")
+        let subtitle = try XCTUnwrap(HostedPage.descendants(of: room.face).compactMap { $0 as? UILabel }
+            .first { $0.text == reading && !$0.isHidden })
+        XCTAssertLessThanOrEqual(subtitle.bounds.height, subtitle.font.lineHeight + 1)
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
     func testGenericOverviewKeepsPowerAndNavigationIndependentAtFamilyWidths() async throws {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("reject/pending-overview-tile-face.json"))

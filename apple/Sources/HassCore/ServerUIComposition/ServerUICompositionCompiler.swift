@@ -1701,6 +1701,7 @@ struct ServerUICompositionCompiler {
         register(id, catalog: "node", at: c.path("id"))
         if !gridChild, span != 1 { add(.invalidCombination, c.path("layout") + "/span") }
         var node = try D.Node(id: id, title: c.s("title"), span: span, visibleWhen: visibility(c), enabledWhen: enabled(c))
+        node.hasAutomaticWidth = c.value["layout"]?["span"] == nil
         try badge(of: c, into: &node)
         // The side of the hinge a page's top-level component sits on (`sh.fold-sides@1`): nothing nested says it, nor a sheet, nor a saved component's body.
         if c.value["layout"]?["foldSide"] != nil {

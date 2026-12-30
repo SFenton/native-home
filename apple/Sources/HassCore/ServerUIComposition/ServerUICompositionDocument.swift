@@ -539,6 +539,8 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let id: String
         public let title: String
         public let span: Int
+        /// The author left the width Automatic (no `layout.span`): a tile that can measure its words takes the tracks they need.
+        public var hasAutomaticWidth = false
         /// Shows or hides the node in place by a rule (`sh.visible-when@1`); `nil` for a node that is always there.
         public let visibleWhen: ServerUIVisibility?
         /// Enables the node's action only while a rule holds (`sh.enabled-when@1`); `nil` for a node that is always enabled.
