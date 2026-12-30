@@ -743,11 +743,13 @@ final class ServerUIRendererNavigationTests: XCTestCase {
         copy = try ServerUIRendererFixture.changing(copy, path: "/title", to: .string("Pushed target"))
         copy = try ServerUIRendererFixture.changing(copy, path: "/layout/maxWidth", to: .object(["type": .string("points"), "value": .number(720)]))
         copy = try ServerUIRendererFixture.changing(copy, path: "/components", to: .array([]))
+        copy = try ServerUIRendererFixture.changing(copy, path: "/presentation/subtitle",
+                                                    to: .object(["type": .string("literal"), "value": .string("Its own line")]))
         json = try ServerUIRendererFixture.changing(json, path: "/document/modals", to: .array([target, copy]))
         json = try ServerUIRendererFixture.changing(json, path: "/document/modals/0/presentation/close/visibility", to: .string("all-depths"))
         json = try ServerUIRendererFixture.changing(json, path: "/document/modals/0/components/1/action/pageId", to: .string("modal-target"))
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
-                                                    to: .array((ServerUICompositionPublication.firstSliceCapabilities + ["sh.sheet-modal-push@1"]).sorted().map(JSONValue.string)))
+                                                    to: .array((ServerUICompositionPublication.firstSliceCapabilities + ["sh.sheet-modal-push@1", "sh.sheet-subtitle@1"]).sorted().map(JSONValue.string)))
         let (host, window, _) = try ServerUIRendererFixture.host(publication: ServerUIRendererFixture.publication(json))
         defer { window.isHidden = true }
         let root = try ServerUIRendererFixture.root(host)
@@ -762,6 +764,10 @@ final class ServerUIRendererNavigationTests: XCTestCase {
         let pushed = try XCTUnwrap(modal.topViewController as? UKServerUIPage)
         XCTAssertEqual(pushed.surfaceID, "modal-target")
         XCTAssertEqual(pushed.title, "Pushed target")
+        if #available(iOS 26, *) {
+            XCTAssertEqual(pushed.navigationItem.subtitle, "Its own line")
+            XCTAssertNil(page.navigationItem.subtitle)
+        }
         XCTAssertEqual(pushed.definition.layout.maxWidth, .points(720))
         XCTAssertEqual(host.navigation.snapshot.presentations.last?.pages, ["modal-target"])
         XCTAssertNotNil(ServerUIRendererFixture.barItems(pushed).first { $0.accessibilityIdentifier == "server-ui.sheet.close" })

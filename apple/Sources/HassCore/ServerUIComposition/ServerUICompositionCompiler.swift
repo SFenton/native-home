@@ -2497,7 +2497,7 @@ struct ServerUICompositionCompiler {
             try tileParts(c, props: props, into: &tile)
             tile.ink = tileInk(c)
             if tile.ink.isDeclared { require("tile-ink") }
-            tile.ground = tileGround(c)
+            tile.ground = try tileGround(c)
             if tile.ground.isDeclared { require("tile-ground") }
             tile.swipe = try tileSwipe(props, tile: .state)
             return .stateTile(tile)

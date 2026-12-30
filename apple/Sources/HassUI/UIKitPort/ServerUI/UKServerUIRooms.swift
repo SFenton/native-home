@@ -62,10 +62,6 @@ enum UKServerUIRooms {
             } else {
                 subtitle = selected.showState ? RoomFormat.cardState(card, entity) : nil
             }
-            if definition.kind == .vent, selected.subtitles.isEmpty, selected.showState,
-               !definition.stateLabels.contains(where: { $0.state == entity?.state }) {
-                subtitle = ClimateLogic.ventSubtitle(entity)
-            }
             if definition.kind == .contact {
                 subtitle = RoomFormat.contactCardSubtitle(authored: subtitle, entity: entity, hasAction: definition.action != nil,
                     hasPower: definition.power != nil, hasSubtitleSources: !selected.subtitles.isEmpty, showState: selected.showState)

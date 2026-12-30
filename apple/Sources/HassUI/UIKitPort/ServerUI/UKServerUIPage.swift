@@ -369,7 +369,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
 
     private func observeAuthoredSheetSubtitle() {
         subtitleBag.removeAll()
-        guard isViewLoaded, let subtitle = authoredSheetSubtitleDefinition, depth == 0, #available(iOS 26, *) else {
+        guard isViewLoaded, let subtitle = authoredSheetSubtitleDefinition, #available(iOS 26, *) else {
             applyNavigationSubtitle()
             return
         }

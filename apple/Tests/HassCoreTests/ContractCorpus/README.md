@@ -14,7 +14,7 @@ Both repositories carry the same envelope fixtures, index and pending list byte 
   list, drop the promoted IDs from the pending list, and update the affected `pending-*` cases to reflect the reader's actual outcome.
 - `capabilities.json`: the released app's supported capability strings, sorted. Native's current compiler inventory may lead
   this list; update it only after the compatible reader ships.
-- `tile-ground-*` (6 accept, 10 reject) covers `sh.tile-ground@1`: optional exact off/disabled grounds, appearance pairs,
+- `tile-ground-*` (8 accept, 9 reject) covers `sh.tile-ground@1`: optional off/disabled grounds, exact, by rule or bound to a color, appearance pairs,
   library template emission, absent defaults and projected-face refusal. Regenerate with `scripts/generate-tile-ground-corpus.ts`.
 - `tile-body-*` (7 accept, 8 reject) covers `sh.tile-body@1`: a tile whose body runs a button, a button that holds the in-progress
   look and a title that follows the viewer, with refusals for an unknown button, a second destination and projected faces.

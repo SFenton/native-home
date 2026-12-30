@@ -65,8 +65,8 @@ real call lifetime still pins the source after the overlay expires.
 
 The full domain fixture includes overview and member/detail recipes. A modal
 root can bind its navigation subtitle to the live summary's `stateText` with
-`sh.sheet-subtitle@1`; the pushed detail binds its first body text to the room's
-`stateText`. Keyed groups update in the mounted sheet. Their modal/local
+`sh.sheet-subtitle@1`; a modal pushed inside it shows its own subtitle, so a
+room's detail is one modal wherever it opens. Keyed groups update in the mounted sheet. Their modal/local
 push uses the existing sheet contract,
 preserving HIG Sheets / Anatomy:
 "Previous step or parent view; not for dismissing" for Back.
