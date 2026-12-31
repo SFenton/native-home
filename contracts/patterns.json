@@ -2677,8 +2677,8 @@
         "form flow",
         "ServerUIFormFlow",
         "sh.form-flow",
-        "barcode scanner",
-        "photo capture",
+        "form camera",
+        "sh.form-camera",
         "formflow"
       ],
       "web": [],
