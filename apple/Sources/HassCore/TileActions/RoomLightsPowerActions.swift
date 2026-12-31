@@ -37,7 +37,7 @@ public struct RoomLightsPowerActions: Equatable, Sendable {
 
     /// Whether the room reads on: any of its lights is (the card's own fill rule).
     public func isOn(read: RoomOverview.Read) -> Bool {
-        RoomOverview.isActive(.lights, group, read: read)
+        RoomOverview.isActive(group, read: read)
     }
 
     /// Whether no light in the room answers, so the disc dims in place.

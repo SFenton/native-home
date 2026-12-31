@@ -59,8 +59,7 @@ import Testing
     }
 
     private static func homeStatus(_ inputs: [String: Any]) -> [String: Any] {
-        let base: [String: Any] = ["projection": "entity", "format": "room", "awayEntityIds": [String](),
-                                   "entityIds": [["type": "literal", "value": "sensor.demo_level"]]]
+        let base: [String: Any] = ["projection": "entity", "format": "room", "entityIds": [["type": "literal", "value": "sensor.demo_level"]]]
         return ["id": "reading", "kind": "model", "model": "home-status@1", "inputs": base.merging(inputs) { $1 },
                 "labels": ["idle": "Idle", "active": "On", "countSuffix": " On", "loading": "Loading", "unavailable": "Unavailable",
                            "empty": "None", "hidden": "Hidden"]]
@@ -97,17 +96,39 @@ import Testing
 
     private static let chipProps = "/document/pages/0/components/0/children/1/props"
 
-    @Test(arguments: ["colorSourceId", "aqiSourceId"])
-    func aRoomChipHasNoReadingSourcesOfItsOwn(_ key: String) throws {
-        func chip(_ extra: [String]) throws -> Data {
-            try Self.roomChip { props in
-                var sources: [String: Any] = ["awaySourceIds": [String](), "pluralContacts": false]
-                for key in extra { sources[key] = "source-state" }
-                props["chipSources"] = sources
-            }
+    /// The chip's own alarm, away and reading sources: a chip follows its state, and Home Assistant says what that state is.
+    @Test func aRoomChipHasNoSourcesOfItsOwn() throws {
+        #expect(throws: Never.self) { try P.decode(Self.roomChip { _ in }) }
+        #expect(throws: E(.unknownField, Self.chipProps + "/chipSources")) {
+            try P.decode(Self.roomChip { $0["chipSources"] = ["awaySourceIds": [String](), "pluralContacts": false] })
         }
-        #expect(throws: Never.self) { try P.decode(chip([])) }
-        #expect(throws: E(.unknownField, "\(Self.chipProps)/chipSources/\(key)")) { try P.decode(chip([key])) }
+    }
+
+    /// Doors and windows are ordinary tiles and chips: no projection, card kind or quiet line of their own.
+    @Test func theContactProjectionAndItsInputsAreRefused() throws {
+        let (projection, pointer) = try Self.adding(Self.homeStatus(["projection": "contacts"]))
+        #expect(throws: E(.unknownVariant, pointer + "/inputs/projection")) { try P.decode(projection) }
+        let door: [String: Any] = ["type": "literal", "value": "binary_sensor.demo_door"]
+        for (key, value) in [("awayEntityIds", [door] as Any), ("alarmEntityId", ["type": "literal", "value": "alarm_control_panel.demo_panel"]),
+                             ("members", [["entityId": door, "title": "Door", "contactCount": 1, "contactKind": "door"]])] {
+            let (bytes, at) = try Self.adding(Self.homeStatus([key: value]))
+            #expect(throws: E(.unknownField, at + "/inputs/\(key)")) { try P.decode(bytes) }
+        }
+    }
+
+    @Test func theContactKindIsRefusedOnChipsAndCards() throws {
+        #expect(throws: E(.unknownVariant, Self.chipProps + "/kind")) { try P.decode(Self.roomChip { $0["kind"] = "contact" }) }
+        let (card, pointer) = try Self.withRoomCard(kind: "contact", entityId: "binary_sensor.demo_door")
+        #expect(throws: E(.unknownVariant, pointer + "/props/kind")) { try P.decode(card) }
+    }
+
+    @Test func anOverviewTileHasNoQuietContactLine() throws {
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUIHomeFixture.json"))
+        #expect(throws: Never.self) { try P.decode(bytes) }
+        let marked = String(decoding: bytes, as: UTF8.self).replacingOccurrences(of: #""props": {"sourceId": "fixture-status", "states": []"#,
+                                                                                 with: #""props": {"hidesContactSubtitle": true, "sourceId": "fixture-status", "states": []"#)
+        let error = try #require(throws: E.self) { try P.decode(Data(marked.utf8)) }
+        #expect(error.code == .unknownField && error.pointer.hasSuffix("/hidesContactSubtitle"))
     }
 
     @Test func theClimateProjectionAndItsColourEntityAreRefused() throws {
@@ -201,8 +222,6 @@ import Testing
     @Test func theAlarmFieldsOfOtherPartsAreRefused() throws {
         let (status, statusPointer) = try Self.adding(Self.homeStatus(["alarmEntityId": ["type": "literal", "value": "sensor.demo_second"]]))
         #expect(throws: E(.unknownField, statusPointer + "/inputs/alarmEntityId")) { try P.decode(status) }
-        let chip = try Self.roomChip { $0["chipSources"] = ["alarmSourceId": "source-state", "awaySourceIds": [String](), "pluralContacts": false] }
-        #expect(throws: E(.unknownField, "\(Self.chipProps)/chipSources/alarmSourceId")) { try P.decode(chip) }
         let (tile, tilePointer) = try Self.withNode(["type": "navigation-tile", "icon": Self.shield, "props": [
             "family": "neutral", "selected": "none", "subtitle": ["type": "literal", "value": ""], "alarm": ["sourceId": "x", "states": [String](), "fallback": Self.look]],
             "action": ["type": "push", "pageId": "page-home", "arguments": [String: Any](), "origin": "sender", "duplicate": "reuse-nearest"]])
@@ -221,9 +240,19 @@ import Testing
     @Test func leftoverListsInAHouseDocumentAreIgnored() throws {
         let bytes = try Self.house { root in
             var rooms = try #require(root["rooms"] as? [String: Any]), devices = try #require(root["roomDevices"] as? [String: Any])
-            #expect(["airQualityRooms", "climateGroups"].allSatisfy { rooms[$0] == nil } && devices["airPurifiers"] == nil, "the app no longer writes them")
+            var home = try #require(root["home"] as? [String: Any]), climate = try #require(root["climate"] as? [String: Any])
+            var security = try #require(root["security"] as? [String: Any])
+            #expect(home["statusChips"] == nil && climate["contactSensors"] == nil && security["contactSensorsEntityId"] == nil)
+            home["statusChips"] = [["title": "Doors", "icon": "mdi:door", "entityId": "binary_sensor.demo_doors", "tone": "contact", "sheet": "contacts"]]
+            climate["contactSensors"] = [["title": "Door", "entityId": "binary_sensor.demo_door"]]
+            security["contactSensorsEntityId"] = "binary_sensor.demo_doors"
+            root["home"] = home
+            root["climate"] = climate
+            root["security"] = security
+            #expect(["airQualityRooms", "climateGroups", "contactGroups"].allSatisfy { rooms[$0] == nil } && devices["airPurifiers"] == nil, "the app no longer writes them")
             rooms["climateGroups"] = [["title": "Demo Room", "entityId": "input_text.demo_range", "colorEntityId": "input_text.demo_c",
                                        "items": [["title": "Demo Sensor", "entityId": "sensor.demo_t", "climateActionTone": true]]]]
+            rooms["contactGroups"] = [["room": "Demo Room", "items": [["title": "Door", "entityId": "binary_sensor.demo_door", "contactCount": 1]]]]
             rooms["airQualityRooms"] = [["title": "Demo Room", "aqiEntityId": "sensor.demo_a", "colorEntityId": "input_text.demo_c",
                                          "pm25EntityId": "sensor.demo_b"]]
             devices["airPurifiers"] = [["roomTitle": "Demo Room", "pm25EntityId": "sensor.demo_b"]]
@@ -252,26 +281,14 @@ import Testing
         #expect(try HouseConfig.decode(bytes) == DemoHouse.config)
     }
 
-    /// The status chip names a sheet and a tone the app no longer has, so it must leave the house document before this app is installed.
-    @Test(arguments: [("sheet", "airQuality"), ("tone", "air"), ("sheet", "climate"), ("tone", "climate"), ("sheet", "security"), ("tone", "security")])
-    func aStatusChipNamingARemovedSheetOrToneRefusesTheHouseDocument(_ key: String, _ value: String) throws {
-        let bytes = try Self.house { root in
-            var home = try #require(root["home"] as? [String: Any])
-            var chips = try #require(home["statusChips"] as? [[String: Any]])
-            chips[0][key] = value
-            home["statusChips"] = chips
-            root["home"] = home
-        }
-        #expect(throws: (any Error).self) { try HouseConfig.decode(bytes) }
-    }
-
-    /// A room card of the removed kind refuses the house document too, so those cards go before this app is installed.
-    @Test func aRoomCardOfTheRemovedClimateKindRefusesTheHouseDocument() throws {
+    /// A room card of a removed kind refuses the house document too, so those cards go before this app is installed.
+    @Test(arguments: ["climate", "contact"])
+    func aRoomCardOfARemovedKindRefusesTheHouseDocument(_ kind: String) throws {
         let bytes = try Self.house { root in
             var rooms = try #require(root["rooms"] as? [String: Any])
             var pages = try #require(rooms["pages"] as? [[String: Any]]), sections = try #require(pages[0]["sections"] as? [[String: Any]])
             var cards = try #require(sections[0]["cards"] as? [[String: Any]])
-            cards[0]["kind"] = "climate"
+            cards[0]["kind"] = kind
             sections[0]["cards"] = cards
             pages[0]["sections"] = sections
             rooms["pages"] = pages

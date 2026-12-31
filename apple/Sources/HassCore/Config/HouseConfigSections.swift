@@ -80,8 +80,6 @@ public extension HouseConfig {
 public extension HouseConfig {
     /// The Home page (`HomeConfig`).
     struct HomeSection: Codable, Hashable, Sendable {
-        /// The status rail, in order.
-        public var statusChips: [HomeConfig.StatusChip]
         /// The weather entity.
         public var weatherEntityId: String
         /// The air-quality (US AQI) sensor the weather card reads. Optional: absent leaves it empty.
@@ -98,8 +96,6 @@ public extension HouseConfig {
     struct SecuritySection: Codable, Hashable, Sendable {
         /// The vehicle's door lock.
         public var vehicleLockEntityId: String
-        /// The aggregate contact sensor.
-        public var contactSensorsEntityId: String
     }
 
     /// The Climate page (`ClimateConfig`).
@@ -144,8 +140,6 @@ public extension HouseConfig {
         public var coolColorHex: Int
         /// Rooms with a virtual thermostat, in order.
         public var rooms: [ClimateConfig.Room]
-        /// Contact sensors listed in the Open Contact Sensors section.
-        public var contactSensors: [ClimateConfig.ContactSensor]
     }
 }
 
@@ -406,8 +400,6 @@ public extension HouseConfig {
     struct RoomsSection: Codable, Hashable, Sendable {
         /// Every room's lights.
         public var lightGroups: [RoomGroup]
-        /// Every room's doors and windows.
-        public var contactGroups: [RoomGroup]
         /// The room pages, in order.
         public var pages: [RoomPage]
         /// Values shared between pages.

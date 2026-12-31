@@ -78,7 +78,7 @@ public struct StateStyle: Equatable, Sendable, Identifiable {
     /// built-in style does not list falls to its fallback and is reported once, so a state Home Assistant adds is noticed.
     public func resolve(_ state: EntityState?, entityId: String) -> StateResolution {
         let value = state?.state
-        let rule = EntityState.isUnavailable(value) ? unknownRule : self.rule(for: value)
+        let rule = EntityState.isUnavailable(value) ? unknownRule(for: value) : self.rule(for: value)
         if let value, !EntityState.isUnavailable(value), rule.states.isEmpty, Self.builtIn(id: id) == self {
             Self.reportUnlisted(value, style: id)
         }
@@ -131,7 +131,12 @@ public struct StateStyle: Equatable, Sendable, Identifiable {
         Telemetry.event("statestyle.unlistedState", detail: key)
     }
 
-    private var unknownRule: StateRule { rules.first { $0.stateClass == .unknown && !$0.states.isEmpty } ?? rules[rules.count - 1] }
+    /// The unknown-class rule that names `state` (`unavailable` and `unknown` may each have their own words), else the first one. A missing
+    /// entity reads as `unavailable`.
+    private func unknownRule(for state: String?) -> StateRule {
+        let unknown = rules.filter { $0.stateClass == .unknown && !$0.states.isEmpty }
+        return unknown.first { $0.states.contains(state ?? "unavailable") } ?? unknown.first ?? rules[rules.count - 1]
+    }
 
     /// The class's default indicator: the arc for a transitional state whose tap does nothing, a pulse for a warning and a wiggle for
     /// an error. An in-progress state whose disc still takes a tap resolves to none, and so does a resting or unknown one.

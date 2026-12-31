@@ -12,7 +12,7 @@ import XCTest
 final class UKHostedChipUndersizedTests: XCTestCase {
     private func makeChips() -> [UKStatusChipView] {
         [("Lights", "3 On", "lightbulb.2"), ("Occupancy", "Clear", "person"), ("Climate", "72° · 68%", "thermometer.medium"),
-         ("Contact Sensors", "All closed", "door.left.hand.closed")].map { title, summary, symbol in
+         ("Doors and Windows", "All closed", "door.left.hand.closed")].map { title, summary, symbol in
             let chip = UKStatusChipView()
             chip.configure(title: title, summary: summary, symbol: symbol, family: nil, isActive: false, tint: nil, animated: false) {}
             return chip
@@ -115,7 +115,7 @@ final class UKHostedChipUndersizedTests: XCTestCase {
     }
 
     private func configure(_ chip: UKRoomChipView, _ title: String, _ summary: String, symbol: String = "person", filled: Bool = false) {
-        chip.configure(title: title, summary: summary, symbol: symbol, family: filled ? .lights : nil, isActive: filled, tint: nil, action: {}, animated: false)
+        chip.configure(title: title, summary: summary, symbol: symbol, family: filled ? .lights : nil, isActive: filled, action: {}, animated: false)
     }
 
     func testARoomChipConfiguredWithLongerTextWhileHostedGrowsToFit() {
@@ -274,7 +274,7 @@ final class UKHostedChipUndersizedTests: XCTestCase {
     func testChipsNeverBreakAWordInTheMiddleWhenTheyWrap() {
         for category in [UIContentSizeCategory.extraExtraExtraLarge, .accessibilityMedium] {
             let rail = UKChipRailView()
-            let chips: [UIControl] = makeChips() + [roomChip("Occupancy", "Clear"), roomChip("Contact Sensors", "All closed")]
+            let chips: [UIControl] = makeChips() + [roomChip("Occupancy", "Clear"), roomChip("Doors and Windows", "All closed")]
             rail.setChips(chips)
             let (_, window) = host(rail, width: 390, category: category)
             defer { window.isHidden = true }

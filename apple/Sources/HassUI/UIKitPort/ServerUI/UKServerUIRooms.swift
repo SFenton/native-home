@@ -58,10 +58,6 @@ enum UKServerUIRooms {
             } else {
                 subtitle = selected.showState ? RoomFormat.cardState(card, entity) : nil
             }
-            if definition.kind == .contact {
-                subtitle = RoomFormat.contactCardSubtitle(authored: subtitle, entity: entity, hasAction: definition.action != nil,
-                    hasPower: definition.power != nil, hasSubtitleSources: !selected.subtitles.isEmpty, showState: selected.showState)
-            }
             let display = RoomCardDisplay.resolve(card, entity: entity, subtitle: subtitle)
             let face = RoomTileFace.resolve(card, entity: entity, display: display)
             let bodyDisabled = entity.map { definition.disabledStates.contains($0.state) } ?? false
@@ -74,30 +70,8 @@ enum UKServerUIRooms {
                 }
             }
             if chip, let view = view as? UKRoomChipView {
-                var summary = subtitle ?? RoomFormat.compact(entity)
-                var symbol = definition.icon.drawn, tint: ChipTint?, active = face.isActive
-                let sources = definition.chipSources
-                if definition.subtitleSourceIds.isEmpty, !definition.stateLabels.contains(where: { $0.state == entity?.state }) {
-                    if definition.kind == .contact { summary = RoomFormat.contact(entity) }
-                }
-                if definition.kind == .contact {
-                    let open = RoomFormat.isOpen(entity)
-                    if open { symbol = SymbolMap.symbol(for: "mdi:door-open") }
-                    else if sources?.pluralContacts == true, entity?.isUnavailable == false { summary = "All Closed" }
-                    if let sources {
-                        let contact = ContactChipState.resolve(isOpen: entity?.isUnavailable == false ? open : nil,
-                            isAway: ServerUIRooms.isAway(sources, read: bindings.roomEntity))
-                        switch contact {
-                        case .unavailable: tint = nil
-                        case .allClosed: tint = .contactClosed
-                        case .openHome: tint = .contactOpenHome
-                        case .openAway: tint = .contactOpenAway
-                        }
-                        active = contact != .unavailable
-                    }
-                }
-                view.configure(title: card.title, summary: summary, symbol: symbol,
-                               family: face.family, isActive: active, tint: tint,
+                view.configure(title: card.title, summary: subtitle ?? RoomFormat.compact(entity), symbol: definition.icon.drawn,
+                               family: face.family, isActive: face.isActive,
                                action: bodyDisabled ? nil : body, animated: !first)
             } else if let view = view as? UKGlassTileView {
                 let powerId = definition.power.flatMap { bindings.entityID(for: $0.sourceId).value }
@@ -123,10 +97,6 @@ enum UKServerUIRooms {
                     model.fillDarkRGB = color.dark.map {
                         UInt32(($0.red * 255).rounded()) << 16 | UInt32(($0.green * 255).rounded()) << 8 | UInt32(($0.blue * 255).rounded())
                     }
-                }
-                if definition.kind == .contact, body == nil, definition.power == nil {
-                    model.symbol = RoomOverviewStyle.contactSymbol(window: definition.icon.drawn.contains("window"), open: RoomFormat.isOpen(entity))
-                    model.spokenValue = RoomFormat.contactCardSpokenValue(entity: entity, drawn: subtitle)
                 }
                 if body != nil { model.bodyHint = "Opens \(definition.node.title)" }
                 model.reapplyGeneration = page.context.store.reapplyGeneration

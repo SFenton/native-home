@@ -11,13 +11,13 @@
       "extractionState" : "manual",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Welcome home, {{name}}" } } }
     },
-    "copy.sample.contactsOpen_one" : {
-      "comment" : "Spike seed. Plural one: exactly 1 contact is open.",
+    "copy.sample.itemsOpen_one" : {
+      "comment" : "Spike seed. Plural one: exactly 1 item is open.",
       "extractionState" : "manual",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "{{count}} Open" } } }
     },
-    "copy.sample.contactsOpen_other" : {
-      "comment" : "Spike seed. Plural other: 0 or 2 or more contacts are open.",
+    "copy.sample.itemsOpen_other" : {
+      "comment" : "Spike seed. Plural other: 0 or 2 or more items are open.",
       "extractionState" : "manual",
       "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "{{count}} Open" } } }
     },

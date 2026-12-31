@@ -7,7 +7,7 @@ Climate is composed from the publication ([architecture](../../platforms/apple/a
 - **Always full width, push** ([split-view](../../design/apple/split-view.md)); the advanced controls are a `.large` sheet with its own stack ([modal-sheet](../../patterns/modal-sheet.md)), so every device and pose is single page inside the sheet. HIG: Sheets, Navigation.
 - **Page.** "Whole Home" with the dial straight on the wallpaper (no card), then the compact Thermostat Hub pill under it.
   - The pill shows glyph, name and state, with mode and fan as two icon pop-up menus that drop under the text at accessibility sizes.
-  - Below it come the away notice, the integration warning, open contacts as read-only contact-family tiles, and "Advanced Controls" rows that open the sheet on their tab.
+  - Below it come the away notice, the integration warning, the open doors and windows the document lists, and "Advanced Controls" rows that open the sheet on their tab.
 - **Pop-up menus.** The hub's mode and fan are menus holding an inline picker, so the current choice is checked and read as selected; the label is the value and an up-down chevron at 44 pt. HIG: Pop-up buttons.
 - **Sheet.** Dark system forms with section text as header and footer; the tabs are the shared bottom modal tab bar (a menu at accessibility sizes); titles are inline.
   - Toggles are system switches. Predictive Comfort sends `switch.turn_on` or `turn_off`, and "Current Prediction" shows while it is on.

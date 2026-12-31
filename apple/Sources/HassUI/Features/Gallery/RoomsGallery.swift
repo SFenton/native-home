@@ -37,10 +37,9 @@ enum RoomsFixtures {
         // Wake light and both bed sides with schedules (the bedroom lane's fixtures).
         for state in BedroomFixtures.states(.default) { byId[state.entityId] = state }
 
-        // A lived-in evening: some lights on, one window open.
+        // A lived-in evening: some lights on.
         add("light.demo_living_room_item_1", "on", ["brightness": .number(180), "supported_color_modes": .array([.string("brightness")])])
         add("binary_sensor.demo_living_room_1", "on")
-        add("binary_sensor.demo_living_room_contact_1", "on")
         // The live pods sit in heat mode. One heats (filled); one has nothing running, so it draws its off face with
         // the Heating glyph (`ThermostatTileFace`). The bedroom fixtures' own attributes stay.
         func setPod(_ id: String, state: String, action: String) {
@@ -53,9 +52,7 @@ enum RoomsFixtures {
         add(MasterBedroom.wakeLight.statusEntityId, "6:45 AM")
         add(RoomsConfig.dishwasherProgramEntityId, "Eco 50°C")
 
-        let groups = RoomsConfig.pages.flatMap { page in
-            [RoomGroups.lights(room: page.title), RoomGroups.contacts(room: page.title)].compactMap { $0 }
-        } + RoomGroups.allContacts
+        let groups = RoomsConfig.pages.compactMap { RoomGroups.lights(room: $0.title) }
         for group in groups {
             for item in group.items { add(item.entityId, defaultState(item.entityId), defaultAttributes(item.entityId)) }
         }

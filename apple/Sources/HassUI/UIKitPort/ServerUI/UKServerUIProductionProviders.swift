@@ -400,7 +400,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     /// What a Data Flow reads and calls: the one connection's feed and calls, the entity store and the signed-in person.
     private func flowHost(entitySources: [String: String], appState: UKServerUIAppStateSource?) -> ServerUIFlowHost {
         let connection = connection
-        return Self.flowHost(connection: connection, entitySources: entitySources, user: { [weak self] in self?.user },
+        return Self.flowHost(store: connection.store, feed: HassFlowFeed(connection: connection), entitySources: entitySources, user: { [weak self] in self?.user },
                              appState: appState, call: { domain, service, target, data, timeout in
             // The flow's timeout is its own `timeoutSeconds`: HAKit never answers a command in flight when the socket closed.
             try await connection.callServiceReturningResult(domain, service, target: target.mapValues(\.foundationValue),
@@ -408,15 +408,14 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         })
     }
 
-    /// The Data Flow host over one connection. `call` is the only way a flow acts, so a caller that must not write passes one that throws.
-    static func flowHost(connection: HassConnection, entitySources: [String: String], user: @escaping @MainActor () -> HassUser?,
+    /// The Data Flow host over one entity store and its live feed. `call` is the only way a flow acts, so a caller that must not write passes one that throws.
+    static func flowHost(store: EntityStore, feed: (any ServerUIFlowFeed)?, entitySources: [String: String], user: @escaping @MainActor () -> HassUser?,
                          appState: UKServerUIAppStateSource?,
                          call: @escaping (String, String, [String: JSONValue], [String: JSONValue], Duration) async throws -> JSONValue
     ) -> ServerUIFlowHost {
-        let store = connection.store
         let viewer = FlowViewer()
         return ServerUIFlowHost(
-            feed: HassFlowFeed(connection: connection),
+            feed: feed,
             call: call,
             held: { id in store.entity(id).state.map { .init(state: $0.state, attributes: $0.attributes) } },
             read: { sourceId, path in

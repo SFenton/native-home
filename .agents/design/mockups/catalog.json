@@ -52,7 +52,6 @@
       "presents": [
         "room-overview-lights",
         "room-overview-occupancy",
-        "room-overview-contacts",
         "security-system-sheet",
         "camera-viewer",
         "weather-sheet"
@@ -107,7 +106,6 @@
       "presentedFrom": [],
       "presents": [
         "security-system-sheet",
-        "room-overview-contacts",
         "camera-viewer"
       ],
       "devices": [
@@ -1504,8 +1502,7 @@
       ],
       "presentedFrom": [
         "room-overview-lights",
-        "room-overview-occupancy",
-        "room-overview-contacts"
+        "room-overview-occupancy"
       ],
       "presents": [],
       "devices": [
@@ -1532,56 +1529,6 @@
       "weight": 1
     },
     {
-      "id": "room-overview-contacts",
-      "kind": "modal",
-      "area": "home",
-      "title": "Contact Sensors overview",
-      "path": "modals/home/room-overview-contacts",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift"
-      ],
-      "docs": [
-        ".agents/patterns/room-overview-sheet.md",
-        ".agents/pages/home/ios.md"
-      ],
-      "patterns": [
-        "room-overview-sheet",
-        "modal-sheet"
-      ],
-      "presentedFrom": [
-        "home",
-        "security"
-      ],
-      "presents": [
-        "room-group-detail"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "open doors and windows",
-        "all closed",
-        "subtitle e.g. '3 of 12 On'",
-        "unavailable rooms",
-        "ax5"
-      ],
-      "motionHint": [
-        "room tiles push a detail page inside the sheet: plain push, no zoom (owner 2026-10-22)"
-      ],
-      "inFlight": null,
-      "owner": "room-overview",
-      "mockup": "modals/home/room-overview-contacts/room-overview-contacts.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large; chip sheet)",
-      "deviceNote": "Page sheet on iPad. Security's Contact Sensors chip opens the contacts overview full height.",
-      "weight": 3
-    },
-    {
       "id": "room-overview-lights",
       "kind": "modal",
       "area": "home",
@@ -1589,8 +1536,7 @@
       "path": "modals/home/room-overview-lights",
       "sources": [
         "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift"
+        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift"
       ],
       "docs": [
         ".agents/patterns/room-overview-sheet.md",
@@ -1627,7 +1573,7 @@
       "mockup": "modals/home/room-overview-lights/room-overview-lights.html",
       "status": "shipped",
       "presentation": "sheet (page, large; chip sheet)",
-      "deviceNote": "Page sheet on iPad. Security's Contact Sensors chip opens the contacts overview full height.",
+      "deviceNote": "Page sheet on iPad.",
       "weight": 3
     },
     {
@@ -4452,8 +4398,7 @@
       "title": "Room overview tile (per room, per kind)",
       "path": "components/rooms/room-overview-tile",
       "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift"
+        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift"
       ],
       "docs": [],
       "patterns": [
@@ -4491,7 +4436,6 @@
       "path": "components/chips/status-chip",
       "sources": [
         "apple/Sources/HassUI/Features/Home/StatusRail.swift",
-        "apple/Sources/HassUI/Features/Home/StatusChipAppearance.swift",
         "apple/Sources/HassDesign/ChipTint.swift"
       ],
       "docs": [

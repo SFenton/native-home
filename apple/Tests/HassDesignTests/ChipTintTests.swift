@@ -11,19 +11,6 @@ struct ChipTintTests {
         #expect(ChipTint.contrast(tint.glyph, tint.liftedFill) >= 3, "\(label) glyph under the highlight")
     }
 
-    @Test func everyContactTintReads() {
-        assertReads(.contactClosed, "closed")
-        assertReads(.contactOpenHome, "open at home")
-        assertReads(.contactOpenAway, "open away")
-    }
-
-    @Test func contactStatesAreVisiblyDifferent() {
-        let fills = [ChipTint.contactClosed, .contactOpenHome, .contactOpenAway].map(\.fill)
-        #expect(Set(fills).count == 3)
-        #expect(ChipTint.contactClosed.fill == ColorFamily.contact.spec.fill, "All closed is the contact family's soft green")
-        #expect(ChipTint.contactOpenAway.fill == 0xB23A26, "Away and open is the web's window-open coral")
-    }
-
     @Test func familyTintsMatchTheFamilyChipValues() {
         let climate = ChipTint(family: .climate)
         #expect(climate?.fill == 0x195482 && climate?.glyph == 0xFFCC00)

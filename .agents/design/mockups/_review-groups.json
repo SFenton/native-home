@@ -92,7 +92,6 @@
   "pages/security/security/security.html",
   "pages/climate/climate/climate.html",
   "modals/home/room-group-detail/room-group-detail.html",
-  "modals/home/room-overview-contacts/room-overview-contacts.html",
   "modals/home/room-overview-lights/room-overview-lights.html",
   "modals/home/room-overview-occupancy/room-overview-occupancy.html",
   "modals/home/weather-sheet/weather-sheet.html",

@@ -19,7 +19,7 @@
         "binding":{"sourceId":"status","projection":"status-overview@1"},
         "props":{"words":{"count":"{count} glowing","off":"Dark"},"overviewFace":{
           "states":[],"fallback":{"icon":{"type":"sf-symbol","name":"lightbulb.2","rendering":"canonical","unavailable":"fallback"},"fill":{"type":"standard"}},
-          "announcement":"none","hidesContactSubtitle":false,"powerSourceId":"lights",
+          "announcement":"none","powerSourceId":"lights",
           "action":{"type":"push","pageId":"page-detail","arguments":{},"origin":"sender","duplicate":"reuse-nearest"}
         }}
       }]
@@ -30,7 +30,7 @@
     }],
     "modals":[],"variables":{},"assets":[],"liveActivities":[],
     "dataSources":[
-      {"id":"status","kind":"model","model":"home-status@1","inputs":{"projection":"lights","format":"room","rangeEntityId":{"type":"literal","value":"light.demo_group"},"entityIds":[{"type":"literal","value":"light.demo_first"},{"type":"literal","value":"light.demo_second"}],"awayEntityIds":[]},"labels":{"loading":"Loading","empty":"Empty","hidden":"Hidden","active":"On","idle":"Off","unavailable":"Unavailable","countSuffix":" On"}},
+      {"id":"status","kind":"model","model":"home-status@1","inputs":{"projection":"lights","format":"room","rangeEntityId":{"type":"literal","value":"light.demo_group"},"entityIds":[{"type":"literal","value":"light.demo_first"},{"type":"literal","value":"light.demo_second"}]},"labels":{"loading":"Loading","empty":"Empty","hidden":"Hidden","active":"On","idle":"Off","unavailable":"Unavailable","countSuffix":" On"}},
       {"id":"lights","kind":"model","model":"home-light@1","inputs":{"entityId":{"type":"literal","value":"light.demo_group"},"memberEntityIds":[{"type":"literal","value":"light.demo_first"},{"type":"literal","value":"light.demo_second"}]}},
       {"id":"unrelated","kind":"model","model":"home-light@1","inputs":{"entityId":{"type":"literal","value":"light.demo_second"}}}
     ]

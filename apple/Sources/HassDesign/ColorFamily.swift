@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A kind of device and the one colour it uses everywhere: tile glyphs, filled tiles and status chips
 /// (`.agents/design/direction-g.md`, Colour families; owner, 2026-10-14: "codify some colors for device families,
-/// [...] contact sensors, vents, etc so we have distinct tile colors throughout the app").
+/// [...] vents, etc so we have distinct tile colors throughout the app").
 ///
 /// Off tiles stay dark with the glyph in ``glyph``, mixed toward grey. On tiles fill with ``fill`` and draw their
 /// text in ``ink``. Lights have no fill: they use the warm lit tile. Red is never a family; alerts draw a red glyph
@@ -20,8 +20,6 @@ public enum ColorFamily: String, CaseIterable, Sendable {
     case water
     /// Done, on or in good order: a completed chore, a healthy reading, a guest staying (green).
     case success
-    /// Contact sensors and the garage (the web's soft contact green).
-    case contact
     /// TVs, remotes, consoles, PCs and speakers (web media pink).
     case media
     /// Vacuums, dishwasher and laundry.
@@ -73,7 +71,6 @@ public enum ColorFamily: String, CaseIterable, Sendable {
         case .air: Spec(glyph: 0x2FD3C1, fill: 0x006E62, darkInk: false)
         case .water: Spec(glyph: 0x4CC9F0, fill: 0x076C91, darkInk: false)
         case .success: Spec(glyph: 0x5BD16A, fill: 0x2A732E, darkInk: false)
-        case .contact: Spec(glyph: 0x7ED787, fill: 0x3B523E, darkInk: false)
         case .media: Spec(glyph: 0xFF7AA8, fill: 0xA03A61, darkInk: false)
         case .cleaning: Spec(glyph: 0xC88CFA, fill: 0x7A3FB0, darkInk: false)
         case .power: Spec(glyph: 0xFFD60A, fill: 0xFFD60A, darkInk: true)
@@ -110,7 +107,6 @@ public enum ColorFamily: String, CaseIterable, Sendable {
         case .air: 0x209285
         case .water: 0x358DA8
         case .success, .securityDisarmed: 0x40924A
-        case .contact: 0x54905A
         case .media: 0xC96085
         case .cleaning: 0x9C6DC3
         case .power: 0x998006
@@ -208,12 +204,12 @@ public enum ColorFamily: String, CaseIterable, Sendable {
     }
 
     /// An active status chip's glyph: the lights orange lightened until it reads under the chip highlight,
-    /// yellow on climate's navy and power's darkened yellow, the family's own green on the soft contact green,
+    /// yellow on climate's navy and power's darkened yellow,
     /// teal for air; white on every other fill.
     public var chipGlyphRGB: UInt32 {
         switch self {
         case .lights: 0xFFB064
-        case .power, .climate, .contact, .air: spec.glyph
+        case .power, .climate, .air: spec.glyph
         default: 0xFFFFFF
         }
     }

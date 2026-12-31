@@ -53,6 +53,16 @@ public struct ServerUIFlowRun: Equatable, Sendable {
     /// The records an output of kind `records` gave.
     public var records: [JSONValue] { output.array ?? [] }
 
+    /// What a collection holds of an output that is not rows: the records, or the one record a `read` looks in (a single value is its
+    /// `value`, the path a read names). An answer of nothing holds nothing, so its reads are unavailable.
+    func held(for kind: ServerUIFlow.Output) -> [JSONValue] {
+        switch kind {
+        case .rows, .records: records
+        case .record: output == .null ? [] : [output]
+        case .scalar: output == .null ? [] : [.object(["value": output])]
+        }
+    }
+
     /// The rows an output of kind `rows` gave.
     public var rows: [ServerUIRowItem] {
         (output.array ?? []).compactMap { row in

@@ -293,6 +293,9 @@ final class UKServerUIBindings {
     /// renderer sets it once it exists; without one an expression sees an empty house and is unavailable.
     var readerProvider: (() -> UKServerUIReader)?
 
+    /// The collection a Data Flow fills in this window, which a read of the flow looks in. The renderer sets it once it exists.
+    var flowCollection: ((String) -> ServerUIRowCollection?)?
+
     /// The repeat cell whose expressions are being run now, or `nil`. It is set around a cell's observations and around a tap in a cell
     /// (``UKServerUICellScope``), never held across a turn.
     var cell: UKServerUICellScope?
@@ -390,6 +393,13 @@ final class UKServerUIBindings {
         }
         if case .appState(_, let topic) = source, read.path.count == 1 {
             switch appState.read(topic, field: read.path[0]) {
+            case .value(let value): return .ready(value)
+            case .loading: return .loading
+            case .unavailable: return .unavailable
+            }
+        }
+        if case .pipeline = source {
+            switch flowCollection?(read.sourceId)?.read(read.path) ?? .unavailable {
             case .value(let value): return .ready(value)
             case .loading: return .loading
             case .unavailable: return .unavailable

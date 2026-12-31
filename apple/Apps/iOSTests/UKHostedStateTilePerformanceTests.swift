@@ -33,7 +33,7 @@ final class UKHostedStateTilePerformanceTests: XCTestCase {
 
     private func model(_ warning: Bool, index: Int) -> UKGlassTileModel {
         let words = warning ? "Open" : "Closed"
-        var model = UKGlassTileModel(title: "Door \(index)", subtitle: words, symbol: "door.garage.closed", family: .contact, isActive: warning,
+        var model = UKGlassTileModel(title: "Door \(index)", subtitle: words, symbol: "door.garage.closed", family: .success, isActive: warning,
                                      behavior: .navigate, identifier: "tile.\(index)")
         model.look = StateTileLook(icon: "door.garage.closed", colour: .init(warning ? .warning : .resting, active: warning),
                                    indicator: warning ? .pulse : .none, text: words, hasAction: false)

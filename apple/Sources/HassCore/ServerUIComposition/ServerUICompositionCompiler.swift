@@ -639,24 +639,12 @@ struct ServerUICompositionCompiler {
             let ids = try inputs.field("entityIds").array().map { try homeEntity($0) }
             if Set(ids).count != ids.count { add(.invalidCombination, inputs.path("entityIds")) }
             if projection == .entity || format == .item, ids.count != 1 { add(.invalidCombination, inputs.path("entityIds")) }
-            let away = try inputs.field("awayEntityIds").array().map { try homeEntity($0, domains: ["input_boolean", "binary_sensor"]) }
-            let members: [D.HomeStatus.Member] = try inputs.value["members"].map { _ in
-                try inputs.field("members").array().map {
-                    try .init(entityId: homeEntity($0.field("entityId"), domains: ["binary_sensor"]),
-                              title: $0.s("title"), contactCount: $0.i("contactCount"), contactKind: $0.e("contactKind"))
-                }
-            } ?? []
-            if !members.isEmpty, projection != .contacts || Set(members.map(\.entityId)) != Set(ids) || members.count != ids.count {
-                add(.invalidCombination, inputs.path("members"))
-            }
             return try .homeStatus(id: id, configuration: .init(
                 projection: projection, format: format, entityIds: ids,
                 rangeEntityId: optionalHomeEntity(inputs, "rangeEntityId"),
-                awayEntityIds: away,
                 labels: .init(idle: labels.s("idle"), active: labels.s("active"), countSuffix: labels.s("countSuffix"),
                               loading: labels.s("loading"), unavailable: labels.s("unavailable"),
-                              empty: labels.s("empty"), hidden: labels.s("hidden")),
-                members: members
+                              empty: labels.s("empty"), hidden: labels.s("hidden"))
             ))
         }
         if model == "home-weather@1" {
@@ -1285,7 +1273,7 @@ struct ServerUICompositionCompiler {
         }
         let words = try stateWords(wordsOwner, allowed: nil)
         if let words { tileContract.overviewWords.append((chip.sourceId, words, wordsOwner.path("words"))) }
-        return try .init(chip: chip, hidesContactSubtitle: props.b("hidesContactSubtitle"), powerSourceId: power, words: words)
+        return try .init(chip: chip, powerSourceId: power, words: words)
     }
 
     private mutating func homeComponent(_ c: Cursor, node: D.Node, props: Cursor, depth: Int) throws -> D.Component? {
@@ -1607,17 +1595,6 @@ struct ServerUICompositionCompiler {
             guard let gate = try roomVisibility(a, key: "when") else { throw Issue(.missingRequired, a.path("when")) }
             return try .init(when: gate, sourceId: id, showState: a.b("showState"), subtitleSourceIds: subtitles)
         }
-        let chipSources = try props.value["chipSources"].map { _ -> D.RoomChipSources in
-            let c = try props.field("chipSources")
-            for key in ["homeAwaySourceId"] {
-                if let id = try c.optionalString(key) { roomRefs.append((id, c.path(key), false)) }
-            }
-            let away = try c.field("awaySourceIds").array().map { item in
-                let id = try item.string(); roomRefs.append((id, item.pointer, false)); return id
-            }
-            return try .init(homeAwaySourceId: c.optionalString("homeAwaySourceId"),
-                             awaySourceIds: away, pluralContacts: c.b("pluralContacts"))
-        }
         let personalization = try props.value["personalization"].map { _ -> D.RoomPersonalization in
             let p = try props.field("personalization")
             return try .init(residentId: p.s("residentId"), ownTitle: p.s("ownTitle"), otherTitle: p.s("otherTitle"))
@@ -1639,7 +1616,7 @@ struct ServerUICompositionCompiler {
                          activeStates: props.field("activeStates").array().map { try $0.string() },
                          disabledStates: props.field("disabledStates").array().map { try $0.string() },
                          stateLabels: labels, visibility: roomVisibility(props, key: "visibility"), action: intent, power: power,
-                         alternate: alternate, chipSources: chipSources, personalization: personalization, stateColors: colors)
+                         alternate: alternate, personalization: personalization, stateColors: colors)
     }
 
     // MARK: - Component forest

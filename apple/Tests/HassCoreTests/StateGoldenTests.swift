@@ -113,12 +113,7 @@ struct StateGoldenTests {
         func flag(_ value: Bool) -> String { value ? "true" : "false" }
         switch kind.evaluator {
         case "room-text":
-            var out = ["text": RoomFormat.withUnit(entity), "compact": RoomFormat.compact(entity), "active": flag(RoomFormat.isActive(entity))]
-            if kind.room_kind == "contact" {
-                out["contact"] = RoomFormat.contact(entity); out["open"] = flag(RoomFormat.isOpen(entity))
-                out["tileSubtitle"] = RoomFormat.contactTileSubtitle(entity)
-            }
-            return out
+            return ["text": RoomFormat.withUnit(entity), "compact": RoomFormat.compact(entity), "active": flag(RoomFormat.isActive(entity))]
         case "remote-device":
             let shown = row.state ?? "unavailable"
             let unavailable = EntityState.isUnavailable(shown)

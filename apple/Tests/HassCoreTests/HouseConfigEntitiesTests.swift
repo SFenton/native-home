@@ -46,4 +46,5 @@ struct HouseConfigEntitiesTests {
         let missing = DemoHouse.config.missingEntityIds(hasReceivedFirstState: true) { _ in nil }
         #expect(missing == missing.sorted() && missing.count == DemoHouse.config.referencedEntityIds.count)
     }
+
 }

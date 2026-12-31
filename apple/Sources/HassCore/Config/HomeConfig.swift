@@ -5,32 +5,6 @@ import Foundation
 /// Source: `ha-sfenton-react-dash@9ac2a46:src/constants/atAGlance.ts` and `src/constants/portedDashboard.ts`; the status
 /// rail and its summaries follow `ha-sfenton-react-dash@f5a7bf9`.
 public enum HomeConfig {
-    // MARK: - Status rail
-
-    /// Which sheet a status chip opens.
-    public enum ChipSheet: String, Sendable, Hashable, CaseIterable, Identifiable, Codable {
-        case lights, contacts
-        public var id: String { rawValue }
-    }
-
-    /// Visual tone of a chip (web `StatusChipConfig.tone`).
-    public enum ChipTone: String, Sendable, Codable { case light, contact }
-
-    /// One chip in the Home status rail.
-    public struct StatusChip: Sendable, Identifiable, Hashable, Codable {
-        public var title: String
-        /// Web MDI icon name, mapped to an SF Symbol by `HassDesign`.
-        public var icon: String
-        public var entityId: String
-        public var tone: ChipTone
-        public var sheet: ChipSheet
-        public var id: String { entityId }
-    }
-
-    /// The status rail, in order: the server's document.
-    public static var statusChips: [StatusChip] { HouseConfigSource.active.read { $0.home.statusChips } ?? [] }
-
-
     // MARK: - Weather
 
     /// Weather entity used by the web `WeatherSummary`: the server's document.
@@ -93,21 +67,4 @@ public enum HomeConfig {
 
     /// Room light groups shown in the Lights sheet, in web order (`LIGHT_GROUPS`, atAGlance.ts:343).
     public static var lightGroups: [RoomGroup] { RoomGroups.allLights }
-}
-
-// MARK: - Summaries
-
-public extension HomeConfig {
-    /// The short value a status chip shows under its title.
-    /// - Parameters:
-    ///   - chip: The chip.
-    ///   - value: Looks up an entity's current state.
-    static func summary(for chip: StatusChip, value: (String) -> EntityState?) -> String {
-        // Lights and Contact Sensors count their rooms' entities (web `subtitleByHash`), so they read even while the chip's
-        // own group entity is missing.
-        switch chip.sheet {
-        case .lights: return RoomOverview.lightCountSummary(RoomOverview.activeLightCount(read: value))
-        case .contacts: return RoomOverview.contactCountSummary(RoomOverview.openContactCount(read: value))
-        }
-    }
 }

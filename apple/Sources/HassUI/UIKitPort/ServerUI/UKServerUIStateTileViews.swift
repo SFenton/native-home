@@ -49,8 +49,9 @@ enum UKServerUIStateTileViews {
             return Face(model: model, spec: nil)
         }
         // A screen that hides its values, or a tile that has none yet, reads as the unknown state; a call on its way shows the state
-        // it asked for, and the words of the call still follow the state the entity is in.
-        let shownState = request.isUnknown ? nil : state?.showing(shown)
+        // it asked for, and the words of the call still follow the state the entity is in. An entity that cannot be read says which way.
+        let unreadable = hidden || state?.isUnavailable != true ? nil : state
+        let shownState = request.isUnknown ? unreadable : state?.showing(shown)
         let resolution = style.resolve(shownState, entityId: entityId)
         var spec = style.spec(for: shownState, entityId: entityId, requestInFlight: request.isInFlight)
         let callSpec = shown == nil ? spec : style.spec(for: state, entityId: entityId, requestInFlight: request.isInFlight)

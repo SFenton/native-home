@@ -96,35 +96,21 @@ final class UKGridWorkloadViewController: UIViewController, UICollectionViewData
 
 // MARK: - Chip rail workload
 
-/// Home's status rail over a page of tiles, on fixture state: the sideways-swipe test flicks the rail. The page is deliberately busy,
-/// because a nested scroll's cost grows with the page around it (`.agents/patterns/status-rail.md`, Scrolling). Lights alternate on and
-/// off so every chip draws its fill.
+/// Home's status rail over a page of tiles, on made-up chips: the sideways-swipe test flicks the rail. The page is deliberately busy,
+/// because a nested scroll's cost grows with the page around it (`.agents/patterns/status-rail.md`, Scrolling).
 @MainActor
 final class UKChipRailWorkloadViewController: UIViewController {
-    private let store: EntityStore
-
-    init() {
-        let store = EntityStore()
-        store.replaceAll(Self.states, freshness: .live)
-        self.store = store
-        super.init(nibName: nil, bundle: nil)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "Chip Rail Workload"
         view.backgroundColor = UKGalleryGround.color
         let rail = UKChipRailView()
-        rail.setChips(HomeConfig.statusChips.map { chip in
-            let summary = HomeConfig.summary(for: chip) { [store] in store.entity($0).state }
-            let appearance = StatusChipAppearance.home(chip) { [store] in store.entity($0).state }
-            let view = UKGalleryChipView(title: chip.title, summary: summary, symbol: appearance.symbol, family: appearance.family,
-                                         isActive: appearance.isFilled, tint: appearance.tint)
-            view.accessibilityIdentifier = "home.chip.\(chip.sheet.rawValue)"
-            return view
+        let chips: [(title: String, symbol: String, family: ColorFamily, isOn: Bool)] = [
+            ("Lights", "lightbulb.2", .lights, true), ("Security", "shield", .securityHome, true), ("Climate", "thermometer.medium", .neutral, false),
+            ("Occupancy", "person", .neutral, false), ("Doors", "door.left.hand.closed", .success, true), ("Air Quality", "aqi.medium", .neutral, false),
+        ]
+        rail.setChips(chips.map {
+            UKGalleryChipView(title: $0.title, summary: $0.isOn ? "On" : "Off", symbol: $0.symbol, family: $0.family, isActive: $0.isOn, tint: nil)
         })
         let grid = UKDynamicGridView(configuration: UKGridConfiguration(minCellWidth: 150, maxColumns: 2, spacing: HassTokens.Spacing.m))
         grid.setItems((0..<120).map { index in
@@ -139,16 +125,6 @@ final class UKChipRailWorkloadViewController: UIViewController {
         scroll.frame = view.bounds
         scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(scroll)
-    }
-
-    private static var states: [EntityState] {
-        var states = RoomOverview.lightEntityIds.enumerated().map {
-            EntityState(entityId: $1, state: $0.isMultiple(of: 3) ? "on" : "off")
-        }
-        states += RoomOverview.contactEntityIds.enumerated().map {
-            EntityState(entityId: $1, state: $0 == 0 ? "on" : "off")
-        }
-        return states
     }
 }
 

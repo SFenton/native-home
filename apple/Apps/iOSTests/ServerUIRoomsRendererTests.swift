@@ -75,7 +75,7 @@ private final class RoomPowerHeldCaller: HassServiceCalling {
 final class ServerUIRoomsRendererTests: XCTestCase {
     private static let iconMappings = [
         (kind: "appliance", authored: "mdi:motion-sensor", drawn: "figure.walk.motion"),
-        (kind: "contact", authored: "mdi:window-closed", drawn: "window.vertical.closed"),
+        (kind: "appliance", authored: "mdi:window-closed", drawn: "window.vertical.closed"),
         (kind: "air", authored: "mdi:air-purifier", drawn: "air.purifier"),
         (kind: "grill", authored: "mdi:grill", drawn: "flame"),
         (kind: "power", authored: "mdi:heat-wave", drawn: "heat.waves"),
@@ -444,39 +444,6 @@ final class ServerUIRoomsRendererTests: XCTestCase {
             XCTAssertTrue(HostedPage.until { host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last == "page-echo" })
             HostedPage.hideTracked()
         }
-    }
-
-    /// A contact `room-card` draws the authored subtitle source or `showState` line, and VoiceOver reads it with the state.
-    func testContactCardDrawsAndSpeaksWhatTheCompositionAuthors() throws {
-        func card(showState: Bool, sources: [String]) throws -> UKGlassTileView {
-            let json = try ServerUIRendererFixture.roomsJSON()
-            guard case .object(var props) = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array?[0]["props"]) else {
-                throw XCTSkip("room-card props are not an object")
-            }
-            props["kind"] = .string("contact")
-            props["showState"] = .bool(showState)
-            props["subtitleSourceIds"] = .array(sources.map(JSONValue.string))
-            props["action"] = nil
-            props["power"] = nil
-            props["stateLabels"] = .array([])
-            var edited = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/1/children/0/props", to: .object(props))
-            edited = try ServerUIRendererFixture.withoutRoomPowerIconCapability(edited)
-            let (host, window, _) = try ServerUIRendererFixture.roomHost(json: edited)
-            addTeardownBlock { window.isHidden = true }
-            host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "on")])
-            HostedPage.wait(0.1)
-            return try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["room-card-demo"]?.view as? UKGlassTileView)
-        }
-        let plain = try card(showState: false, sources: [])
-        XCTAssertEqual(plain.model.subtitle ?? "", "")
-        XCTAssertEqual(plain.model.spokenValue, "Open")
-        let shown = try card(showState: true, sources: [])
-        XCTAssertFalse((shown.model.subtitle ?? "").isEmpty)
-        XCTAssertTrue(try XCTUnwrap(shown.model.spokenValue).hasPrefix("Open"))
-        let sourced = try card(showState: false, sources: ["source-room-visible"])
-        let drawn = try XCTUnwrap(sourced.model.subtitle)
-        XCTAssertFalse(drawn.isEmpty)
-        XCTAssertEqual(sourced.model.spokenValue, drawn == "Open" ? "Open" : "Open, \(drawn)")
     }
 
     func testAReadingKeepsItsSourcePrecisionOnACardAndAChip() async throws {

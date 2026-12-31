@@ -11,7 +11,7 @@ public enum ServerUIHomeStatus {
         public let spoken: String
         public let active: Bool
         public let unavailable: Bool
-        /// How many members are active (lit, open); `nil` when that cannot be said (loading, redacted, every member
+        /// How many members are active (lit); `nil` when that cannot be said (loading, redacted, every member
         /// missing, or a projection with no notion of active). Read as `count` (`sh.home-status-counts@1`).
         public var count: Int?
         /// How many members the status names. Read as `total`.
@@ -30,12 +30,7 @@ public enum ServerUIHomeStatus {
         value.total = entities.count
         value.unavailableCount = entities.count { $0?.isUnavailable ?? true }
         guard !["loading", "hidden", "unavailable"].contains(value.state) else { return value }
-        let isMember: ((EntityState) -> Bool)? = switch configuration.projection {
-        case .lights: { RoomFormat.isActive($0) }
-        case .contacts: { RoomFormat.isOpen($0) }
-        default: nil
-        }
-        if let isMember { value.count = entities.compactMap { $0 }.count(where: isMember) }
+        if configuration.projection == .lights { value.count = entities.compactMap { $0 }.count { RoomFormat.isActive($0) } }
         return value
     }
 
@@ -53,59 +48,24 @@ public enum ServerUIHomeStatus {
         let entities = c.entityIds.map(read)
         let missing = entities.count { $0?.isUnavailable ?? true }
         guard missing < entities.count else { return value("unavailable", unavailableWord, unavailable: true) }
-        // A partial sensor set cannot vouch for a closed/off house.
-        let group = RoomGroup("", entityId: c.rangeEntityId, c.entityIds.map { id in
-            guard let member = c.members.first(where: { $0.entityId == id }) else { return RoomGroupItem("", id) }
-            return RoomGroupItem(member.title, id, contactCount: member.contactCount, contactKind: member.contactKind)
-        })
+        if c.projection == .entity {
+            guard let entity = entities.first ?? nil else { return value("unavailable", unavailableWord, unavailable: true) }
+            return value(entity.state, entity.state)
+        }
+        // Lights that cannot be read cannot vouch for a dark house.
+        let group = RoomGroup("", entityId: c.rangeEntityId, c.entityIds.map { RoomGroupItem("", $0) })
         let safeRead: RoomOverview.Read = { id in
             guard let entity = read(id), !entity.isUnavailable else { return nil }
             return entity
         }
-        let active: Bool
-        let text: String
-        var state = "idle"
-        switch c.projection {
-        case .entity:
-            guard let entity = entities.first ?? nil else { return value("unavailable", unavailableWord, unavailable: true) }
-            return value(entity.state, entity.state)
-        case .lights, .contacts:
-            let count = entities.compactMap { $0 }.count {
-                switch c.projection {
-                case .lights: RoomFormat.isActive($0)
-                default: RoomFormat.isOpen($0)
-                }
-            }
-            active = c.projection == .lights && c.format != .summary
-                ? RoomOverview.isActive(.lights, group, read: safeRead) : count > 0
-            if missing > 0, !active { return value("unavailable", unavailableWord, unavailable: true) }
-            if c.format == .item {
-                text = switch c.projection {
-                case .contacts: RoomFormat.contact(entities.first ?? nil)
-                default: RoomFormat.compact(entities.first ?? nil)
-                }
-            } else if c.format == .room || c.format == .detail {
-                let kind: RoomOverviewKind = c.projection == .lights ? .lights : .contacts
-                text = RoomOverview.cardSubtitle(kind, group, read: safeRead, words: words)
-            } else {
-                text = active ? "\(count)\(c.labels.countSuffix)" : c.labels.idle
-            }
-            if c.projection == .contacts {
-                let contact = ContactChipState.resolve(isOpen: active, isAway: c.awayEntityIds.contains { read($0)?.state == "on" })
-                state = switch contact {
-                case .allClosed: "idle"
-                case .openHome: "open-home"
-                case .openAway: "open-away"
-                case .unavailable: "unavailable"
-                }
-            } else { state = active ? "active" : "idle" }
+        let count = RoomOverview.lightActiveCount(group, read: safeRead)
+        let active = c.format == .summary ? count > 0 : RoomOverview.isActive(group, read: safeRead)
+        if missing > 0, !active { return value("unavailable", unavailableWord, unavailable: true) }
+        let text = switch c.format {
+        case .item: RoomFormat.compact(entities.first ?? nil)
+        case .room, .detail: RoomOverview.lightSubtitle(group, read: safeRead, words: words)
+        case .summary: active ? "\(count)\(c.labels.countSuffix)" : c.labels.idle
         }
-        let spoken: String
-        if missing > 0 && c.format == .room && c.projection == .contacts && unavailableWord == "Unavailable" {
-            spoken = RoomOverview.addingUnavailableSensorCount(missing, to: text)
-        } else {
-            spoken = missing > 0 ? "\(text), \(missing) \(unavailableWord)" : text
-        }
-        return value(state, text, active: active, spoken: spoken)
+        return value(active ? "active" : "idle", text, active: active, spoken: missing > 0 ? "\(text), \(missing) \(unavailableWord)" : text)
     }
 }

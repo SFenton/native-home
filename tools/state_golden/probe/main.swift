@@ -45,12 +45,7 @@ func evaluate(_ row: Row, kind: Registry.Kind) -> Fields? {
     let entity = row.state.map { EntityState(entityId: row.entity_id, state: $0, attributes: row.attributes) }
     switch kind.evaluator {
     case "room-text":
-        var out: Fields = ["text": RoomFormat.withUnit(entity), "compact": RoomFormat.compact(entity), "active": RoomFormat.isActive(entity)]
-        if kind.room_kind == "contact" {
-            out["contact"] = RoomFormat.contact(entity); out["open"] = RoomFormat.isOpen(entity)
-            out["tileSubtitle"] = RoomFormat.contactTileSubtitle(entity)
-        }
-        return out
+        return ["text": RoomFormat.withUnit(entity), "compact": RoomFormat.compact(entity), "active": RoomFormat.isActive(entity)]
     case "remote-device":
         // The old device rule: `device.stateLabels[shown] ?? MediaRemoteState.format(shown)`; a missing entity reads as unavailable.
         let shown = row.state ?? "unavailable"

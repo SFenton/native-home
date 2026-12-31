@@ -2,21 +2,21 @@
 
 > **What:** the horizontal chip row under a page title. **Read when:** adding a summary chip.
 
-- Chips come from config (`HomeConfig.statusChips`) with an entity, symbol, tone and the sheet they open. Pages pass their own subset to `StatusRail(chips:idPrefix:)` (Security shows Security and Contact Sensors).
+- Chips come from the document: a `status-chip` names its source, its looks and the sheet it opens.
 - `ChipRail` lays the chips out: every width (iPhone, folded Duo, iPad, unfolded Duo) scrolls them sideways in one row across the whole page, over a hinge too; only an accessibility Dynamic Type size wraps them with `FlowLayout` (`ChipRailMode.resolve(isAccessibilitySize:)`).
   A wrapped rail on a window with a hinge stops 24 pt short of the fold (`ChipRailMetrics.trailingInset`, applied by `appliedInset(measured:hinge:mode:)` in `.wrap` only).
   Where the window is wide enough for every chip the row fits and does not scroll.
   On the unfolded Duo's two-column pages the rail sits above both columns, full page width, except at an accessibility size while partly folded: the wrapped rail is then the first block of the leading column ([section-sides](../design/section-sides.md) rule 11).
   Home, Security and the room pages' rails all use it. Chips keep their own widths so live values never shift neighbors.
-- The app knows two kinds of Home chip: Lights and Contact Sensors. Any other chip (temperature, presence, security) is a `status-chip` the maker binds to an entity. Summaries follow the web (`HomeConfig.summary`): Lights and Contact Sensors count their rooms' entities. Both open a [room overview sheet](room-overview-sheet.md); a `status-chip` opens what the maker chose.
+- The app knows no kind of Home chip but Lights, whose source counts its rooms' lights. Any other chip (temperature, presence, doors) is a `status-chip` the maker binds to an entity. Chips open a [room overview sheet](room-overview-sheet.md) or any other modal.
 - Each chip is a button with the label "<title>, <summary>" for VoiceOver and opens a sheet.
 - A chip narrower than its text wraps its title and state at word boundaries inside the capsule; it never truncates or shrinks its text (HIG Typography, Supporting Dynamic Type; section-sides verdict V1). A wrapped chip keeps the corner radius of a one-line chip at the current text size (`UKChipShape.cornerRadius`), in both chip views.
 - Chips are pills (`StatusChipButton`, `StatusChipStyle`): a capsule at least 48 pt tall (web `.headerPill`). Owner, 2026-10-13: "Page-level chips are not pills like they are in web or the Apple Home app, and need background colors." Direction G ([direction-g](../design/direction-g.md), "Status chips follow the web"): a filled chip draws its fill with a slight top highlight, a white title, state in full white, and its glyph in the tint's glyph colour; an idle chip is neutral on the thin `module`.
-- **One resolver.** `StatusChipAppearance` (HassUI/Features/Home) decides symbol, family, filled-or-neutral and the optional `ChipTint` for a Home/Security chip (`home(_:read:)`); `StatusChipButton` only draws. A new chip rule goes there, with a test, never in a view.
+- **One resolver.** `StatusChipStyle.fillTint` decides filled or neutral and the chip's `ChipTint`; the views only draw.
 - **Chip colours** (owner, 2026-10-16; sources in direction-g):
   - Lights on: the shared amber `#7A4A00` with orange `#FFB064`, lightened only for the chip in 5% steps so it holds 3:1 under the 12% highlight; the dark-face/web token remains `#FF9630`. Power: dark amber-gold with a yellow glyph; its tile remains bright yellow with dark ink. Security: always its mode's fill (`ColorFamily.security(alarmState:)`), neutral while arming or unknown.
   - A reading (temperature, air quality): the maker binds the fill to the entity that holds the colour (`bound-color`); `ServerUIColorText` scales it to 73% and darkens until white reads at 4.5:1. Text that is no colour gives the authored fallback fill.
-  - Contact Sensors: `ContactChipState` (HassCore/Chips), shared by Home, room rails and Security: all closed soft green, open at home amber `#8A5200`, open away coral `#B23A26`, open while armed red `#D70015` with an alert glyph; armed outranks away. Away is `ClimateLogic.isEffectivelyAway`.
+  - Doors and windows: the maker's conditional fill over the state Home Assistant answers.
 - **Animation.** A fill or glyph colour change, and a chip turning filled or neutral, cross-fade (`StatusChipStyle.colorAnimation`: 0.6 s, 0.2 s under Reduce Motion). The animation is scoped with `.animation(_:body:)` to the colour modifiers only, so a longer state text never slides the capsule, and it is allowed under Reduce Motion because nothing moves.
 - Room chips map their `RoomTone` to a family (`RoomTone.family`).
 - **Chips start at the leading margin, always.** Even when every chip fits, a row is left-aligned, never centred.
@@ -45,7 +45,7 @@
 ## Configured UIKit consumers
 
 Schema-2 compositions use `home-status@1` with explicit entity membership and the
-canonical `RoomOverview`, `RoomFormat` and `ContactChipState` value helpers.
+canonical `RoomOverview` and `RoomFormat` value helpers.
 `status-chip` authors its title, state-to-symbol/fill/glyph/text mapping, fallback,
 change-announcement policy and optional navigation destination. The source owns
 loading, empty, unavailable and privacy-redacted values; missing inactive members

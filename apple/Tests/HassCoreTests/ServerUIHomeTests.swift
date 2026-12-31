@@ -15,7 +15,6 @@ struct ServerUIHomeTests {
     private func configuration(_ projection: D.HomeStatus.Projection, ids: [String] = ["light.demo_a", "light.demo_b"],
                                format: D.HomeStatus.Format = .summary) -> D.HomeStatus {
         .init(projection: projection, format: format, entityIds: ids, rangeEntityId: nil,
-              awayEntityIds: ["input_boolean.demo_away"],
               labels: .init(idle: "Idle", active: "Detected", countSuffix: " Active", loading: "Reading",
                             unavailable: "Unavailable", empty: "No members", hidden: "Hidden"))
     }
@@ -76,20 +75,6 @@ struct ServerUIHomeTests {
         }
     }
 
-    @Test func explicitPhysicalContactMetadataUsesCanonicalFormatting() {
-        var contact = configuration(.contacts, ids: ["binary_sensor.demo_window_named_sensor"], format: .room)
-        contact.members = [.init(entityId: contact.entityIds[0], title: "Window-labelled door", contactCount: 2, contactKind: .door)]
-        let result = ServerUIHomeStatus.project(contact) { EntityState(entityId: $0, state: "off") }
-        #expect(result.text == "All Doors Closed")
-        #expect(result.spoken == result.text)
-    }
-
-    @Test func detailItemProjectionsReuseCanonicalContactCopy() {
-        let contact = configuration(.contacts, ids: ["binary_sensor.demo_window"], format: .item)
-        let closed = ServerUIHomeStatus.project(contact) { EntityState(entityId: $0, state: "off") }
-        #expect(closed.text == "Closed" && closed.spoken == "Closed")
-    }
-
     @Test func missingAndPartialSensorsNeverClaimAnAllClearHouse() {
         let c = configuration(.lights)
         #expect(ServerUIHomeStatus.project(c) { _ in nil }.unavailable)
@@ -103,32 +88,18 @@ struct ServerUIHomeTests {
         #expect(ServerUIHomeStatus.project(c, pending: true, redacted: true) { _ in nil }.text == "Hidden")
     }
 
-    @Test func partialContactRoomNamesTheUnavailableSensorsOnlyInItsAccessibilityValue() {
-        let open = "binary_sensor.demo_window_1"
-        let offline = "binary_sensor.demo_window_2"
-        let closed = "binary_sensor.demo_window_3"
-        let room = configuration(.contacts, ids: [open, offline, closed], format: .room)
+    @Test func aPartlyReadableRoomNamesTheUnavailableLightsOnlyInItsAccessibilityValue() {
+        let (on, offline, off) = ("light.demo_a", "light.demo_b", "light.demo_c")
+        let room = configuration(.lights, ids: [on, offline, off], format: .room)
         func read(_ id: String) -> EntityState? {
-            EntityState(entityId: id, state: id == open ? "on" : id == offline ? "unavailable" : "off")
+            EntityState(entityId: id, state: id == on ? "on" : id == offline ? "unavailable" : "off")
         }
         let partial = ServerUIHomeStatus.project(room, read: read)
-        #expect(partial.text == "1 Window Open")
-        #expect(partial.spoken == "1 Window Open, 1 sensor unavailable")
-        #expect(ServerUIHomeStatus.project(room) { $0 == closed ? nil : read($0) }.spoken
-                == "1 Window Open, 2 sensors unavailable")
-        #expect(ServerUIHomeStatus.project(room, words: .init(unavailable: "Offline"), read: read).spoken
-                == "1 Window Open, 1 Offline")
+        #expect(partial.text == "1 On" && partial.spoken == "1 On, 1 Unavailable")
+        #expect(ServerUIHomeStatus.project(room) { $0 == off ? nil : read($0) }.spoken == "1 On, 2 Unavailable")
+        #expect(ServerUIHomeStatus.project(room, words: .init(unavailable: "Offline"), read: read).spoken == "1 On, 1 Offline")
         let noClear = ServerUIHomeStatus.project(room) { $0 == offline ? read($0) : EntityState(entityId: $0, state: "off") }
         #expect(noClear.unavailable && noClear.text == "Unavailable" && noClear.spoken == "Unavailable")
-    }
-
-    @Test(arguments: [("off", "open-home"), ("on", "open-away")])
-    func contactsUseTheInjectedAwayContext(_ away: String, _ expected: String) {
-        let value = ServerUIHomeStatus.project(configuration(.contacts, ids: ["binary_sensor.demo_door"])) { id in
-            EntityState(entityId: id, state: id.hasPrefix("input_boolean.") ? away : "on")
-        }
-        #expect(value.state == expected)
-        #expect(value.active)
     }
 
     @Test func roomFormattingAndReadingsUseOnlyTheirExplicitMembership() {

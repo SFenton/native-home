@@ -69,7 +69,7 @@ class GeneratorTests(unittest.TestCase):
 
     def test_every_id_has_exactly_one_source(self):
         ids = {e["entity_id"] for e in self.export["entities"]}
-        self.assertGreater(len(ids), 550)
+        self.assertGreater(len(ids), 500)
         self.assertEqual(set(self.pkg.sources), ids)
 
     def test_counts_by_source_cover_everything(self):
@@ -78,7 +78,7 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(sum(info["by_source"].values()), info["total"])
         # the plan: the native and template route covers all but the todo, valve, camera and remote ids
         self.assertEqual(info["by_source"]["component"], sum(1 for i in self.pkg.sources if i.split(".")[0] in gen.COMPONENT_DOMAINS))
-        self.assertGreaterEqual(info["total"] - info["by_source"]["component"], 500)
+        self.assertGreaterEqual(info["total"] - info["by_source"]["component"], 450)
 
     def test_domains_go_to_the_expected_sources(self):
         for entity_id, source in self.pkg.sources.items():
