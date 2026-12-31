@@ -360,7 +360,7 @@ final class ServerUIChartHostedTests: XCTestCase {
             defer { named.window.isHidden = true }
             let view = try named.gauge()
             XCTAssertTrue(view.isAccessibilityElement)
-            XCTAssertEqual(view.accessibilityLabel, "Air quality")
+            XCTAssertEqual(view.accessibilityLabel, "Water level")
             XCTAssertEqual(view.accessibilityValue, "72, moderate")
 
             let percent = try F.show("linear-gauge-a11y-label-only", width: width)
