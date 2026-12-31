@@ -209,9 +209,6 @@ public struct ServerUIFlow: Equatable, Sendable {
     /// Whether the flow gives records (the only kind a `repeat` can draw).
     public var givesRecords: Bool { if case .records = output { true } else { false } }
 
-    /// Whether the flow gives a list a node draws: rows or records.
-    public var givesList: Bool { givesRows || givesRecords }
-
     /// Whether a person can pull the flow to run it again.
     public var refreshesManually: Bool { refresh?.on.contains(.manual) == true }
 

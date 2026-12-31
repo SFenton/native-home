@@ -214,6 +214,35 @@ final class ServerUIFlowListHostedTests: XCTestCase {
         }
     }
 
+    // MARK: One value
+
+    /// A text that reads a flow's one value draws what the flow counts and follows the entities it counts (`pipeline-entities-count`).
+    func testATextDrawsTheOneValueAFlowGives() throws {
+        var json = try corpus("pipeline-entities-count")
+        let pages = try XCTUnwrap(json["document"]?["pages"]?.array)
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: XCTUnwrap(pages[2]["components"]))
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/2/components", to: XCTUnwrap(pages[0]["components"]))
+        let publication = try publication(json)
+        let store = EntityStore()
+        store.replaceAll([EntityState(entityId: "light.demo_study", state: "on"), EntityState(entityId: "light.demo_den", state: "off"),
+                          EntityState(entityId: "light.demo_hall", state: "unavailable"), EntityState(entityId: "switch.demo_lamp", state: "off")])
+        let windows = UKServerUIFlowWindows()
+        let collections = windows.collections(for: publication.document, window: UUID(), start: true) {
+            UKServerUIProductionProviders.flowHost(store: store, feed: nil, entitySources: [:], user: { nil }, appState: nil,
+                                                   call: { _, _, _, _, _ in throw Dropped() })
+        }
+        let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: store, caller: HostedCaller()),
+                                          backdrop: ServerUIRendererFixture.backdrop(), collections: collections)
+        _ = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: 390, height: 844)))
+        let text = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["on"]?.view)
+        settle { spoken(text).contains("1") }
+        XCTAssertTrue(spoken(text).contains("1"), "\(spoken(text))")
+        store.apply([EntityState(entityId: "light.demo_den", state: "on")])
+        settle { spoken(text).contains("2") }
+        XCTAssertTrue(spoken(text).contains("2"), "\(spoken(text))")
+        windows.endSession()
+    }
+
     // MARK: Sessions of a window
 
     /// A republish that leaves the flow and what it reads alone keeps its session; one that changes what the host reads (or the flow) ends it
