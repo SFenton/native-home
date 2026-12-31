@@ -212,6 +212,12 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
             prepare: { _, _ in 1 }, discard: { _, _ in })
         await seed.bind(userID: "ha-user-1")
         await seed.apply(first)
+        // The fan drops an optimistic value on any live change, so its states are in place before the source first reads them.
+        connection.store.replaceAll([
+            .init(entityId: "input_boolean.demo_lock", state: "off"),
+            .init(entityId: "switch.demo_fan", state: "on"),
+            .init(entityId: "input_boolean.demo_pending", state: "off"),
+        ])
         let transport = HeldRoomDevicePublicationTransport()
         let runtime = UKServerUIProductionRuntime(session: session, connection: connection, privateRoot: directory,
                                                   transport: transport)
@@ -234,11 +240,6 @@ final class ServerUIRoomDeviceAtomTests: XCTestCase {
         let modalID = initial.publication.document.modals[0].id
         let source = try XCTUnwrap(renderer.bindings.devices["source-device"])
         guard case let .fan(config) = source.descriptor else { return XCTFail("Expected the fan") }
-        connection.store.replaceAll([
-            .init(entityId: config.lockEntityId, state: "off"),
-            .init(entityId: config.powerEntityId, state: "on"),
-            .init(entityId: config.pendingEntityId, state: "off"),
-        ])
         let root = try ServerUIRendererFixture.root(renderer)
         let present = ServerUICompositionDocument.Action.present(modalId: modalID, arguments: .init(), ifPresented: .reject)
         let dismiss = ServerUICompositionDocument.Action.dismiss(scope: .currentModal)
