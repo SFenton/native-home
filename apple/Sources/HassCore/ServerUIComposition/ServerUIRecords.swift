@@ -74,7 +74,8 @@ extension ServerUICompositionDocument {
         /// The authored control choices.
         public enum Control: String, Sendable {
             case text, multiline, number, toggle, choice, date, time, weekdays, attachment, options, percent, segmented
-            case scanCamera = "scan-camera"
+            /// The camera row of a form flow; a provider form cannot author it.
+            case camera
             case scheduleDateTime = "schedule-date-time"
         }
     }
@@ -150,7 +151,7 @@ public struct ServerUIFormValue: Equatable, Sendable {
         switch (control, rule) {
         case (.scheduleDateTime, .number(_, _, let step)): return step == 1
         case (.text, .string), (.multiline, .string), (.date, .string), (.time, .string),
-             (.weekdays, .string), (.attachment, .string), (.scanCamera, .string),
+             (.weekdays, .string), (.attachment, .string), (.camera, .string),
              (.toggle, .boolean), (.number, .number), (.percent, .number),
              (.choice, .choice), (.options, .choice), (.segmented, .choice): return true
         default: return false

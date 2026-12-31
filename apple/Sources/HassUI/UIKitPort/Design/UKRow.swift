@@ -191,8 +191,6 @@ class UKRowView: UIView, UKSurfaceStyled {
     private(set) var tapTarget: UIControl?
     /// Whether VoiceOver visits the text. False when the accessory is the element (a switch, a stepper, a field) and carries the name.
     var isTextAccessible = true { didSet { textStack.isAccessibilityElement = isTextAccessible } }
-    /// The accessory takes the room the text leaves instead of its own width (a text field beside its label).
-    var expandsAccessory = false { didSet { arrange() } }
     /// A view in place of the title and subtitle (a todo item's title and due line).
     private(set) var textView: UIView?
     /// The traits of the text element (static text unless the row is only drawing).
@@ -489,11 +487,11 @@ class UKRowView: UIView, UKSurfaceStyled {
             root.addArrangedSubview(leadingStack)
             if showsValueInline { root.addArrangedSubview(valueLabel) }
             if let accessory {
-                accessory.setContentHuggingPriority(expandsAccessory ? .defaultLow : .required, for: .horizontal)
+                accessory.setContentHuggingPriority(.required, for: .horizontal)
                 root.addArrangedSubview(accessory)
             }
             if rowContent.showsChevron { root.addArrangedSubview(chevronView) }
-            textStack.setContentHuggingPriority(expandsAccessory ? .required : .defaultLow, for: .horizontal)
+            textStack.setContentHuggingPriority(.defaultLow, for: .horizontal)
         }
         valueLabel.textAlignment = showsValueBelow ? .natural : .right
         updateSubtitle(valueBelow: showsValueBelow)
@@ -537,7 +535,7 @@ class UKRowView: UIView, UKSurfaceStyled {
         var reserved = padding
         if rowContent.hasLeading, !accessibilityStacked { reserved += leadingWidth + style.gap }
         if let accessory, !accessibilityStacked {
-            reserved += max(expandsAccessory ? HassTokens.minTarget : accessory.intrinsicContentSize.width, 0) + style.gap
+            reserved += max(accessory.intrinsicContentSize.width, 0) + style.gap
         }
         // The chevron sits after the text with the style's gap in both arrangements (beside the text, or after the leading stack in the
         // stacked row's top line), so the gap is always reserved: left out when stacked, a subtitle was measured about 11 pt wider than the

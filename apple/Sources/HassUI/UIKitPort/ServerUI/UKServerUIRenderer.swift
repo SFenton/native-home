@@ -2027,16 +2027,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return self
     }
 
-    private static func containsScanCamera(in components: [D.Component]) -> Bool {
+    private static func containsCamera(in components: [D.Component]) -> Bool {
         components.contains { component in
-            if case .form(let form) = component {
-                let legacy = form.fields.contains(where: { $0.control == .scanCamera })
-                let authored = form.flow?.steps.flatMap(\.groups).flatMap(\.fields).contains { field in
-                    switch field.control { case .barcodeScanner, .photoCapture: true; default: false }
-                } == true
-                if legacy || authored { return true }
-            }
-            return containsScanCamera(in: component.childComponents)
+            if case .form(let form) = component, form.flow?.usesCamera == true { return true }
+            return containsCamera(in: component.childComponents)
         }
     }
 
@@ -2057,7 +2051,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         case .full: options.height = .full
         case .fitted(let follows, _): options.height = follows == .root ? .fitted : .fittedToTopPage
         }
-        if pages.contains(where: { Self.containsScanCamera(in: $0.definition.components) }) {
+        if pages.contains(where: { Self.containsCamera(in: $0.definition.components) }) {
             #if DEBUG
             if definition.presentation.height != .full {
                 NSLog("Forcing full-height presentation for scan modal %@", id)

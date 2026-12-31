@@ -682,34 +682,6 @@ final class ServerUIShellRendererTests: XCTestCase {
         XCTAssertEqual(try tabs.resolveSelection(guest, stored: "profile", value: definition), "profile")
     }
 
-    func testScannerRetriesOnlyRefreshAfterTheItemWasAdded() async throws {
-        let server = EverShelfFixtureServer.sample()
-        server.latency = .zero
-        let model = ScanItemModel(space: .pantry, client: EverShelfClient(caller: server))
-        var refreshes = 0
-        let draft = UKServerUIScanForm(sourceID: "demo-inventory", model: model,
-            camera: ScanCameraController(source: .unavailable)) {
-            refreshes += 1
-            if refreshes == 1 { throw ServerUIRecordFailure.unavailable("Offline") }
-        }
-        model.enterNameManually()
-        model.setName("Demo Oats")
-        model.goToReviewStep()
-        XCTAssertTrue(draft.canSave)
-        do { try await draft.save(); XCTFail("Expected refresh failure") }
-        catch { XCTAssertEqual(error as? ServerUIRecordFailure, .unavailable("Offline")) }
-        XCTAssertEqual(model.addStatus, .added)
-        XCTAssertTrue(draft.canSave)
-        XCTAssertFalse(draft.hasChanges)
-        let writes = server.calls.filter { $0.hasPrefix("evershelf.add_scanned_item") }.count
-        XCTAssertEqual(writes, 1)
-        try await draft.save()
-        XCTAssertEqual(refreshes, 2)
-        XCTAssertEqual(server.calls.filter { $0.hasPrefix("evershelf.add_scanned_item") }.count, writes)
-        XCTAssertFalse(draft.canSave)
-        XCTAssertNil(draft.error)
-    }
-
     func testInventoryUsesCanonicalGroupsAndDefaultResetWithoutWritingLivePreferences() async throws {
         let server = EverShelfFixtureServer.sample()
         server.latency = .zero

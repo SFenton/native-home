@@ -211,27 +211,26 @@ ServerUIFormDeletion?` and `delete() async throws`. The descriptor contains
 pins the original target; failure retains the draft and allows retry.
 
 Controls: `text`, `multiline`, `number`, `toggle`, `choice`, `date`, `time`,
-`weekdays`, `attachment`, `options`, `percent`, `segmented`, `scan-camera`,
+`weekdays`, `attachment`, `options`, `percent`, `segmented`,
 `schedule-date-time`. Date/time strings retain their domain formatting. Schedule
 date-time uses bounded epoch seconds with a numeric rule and **step 1**; all values
 must be finite whole seconds. A group of these fields shares
 `UKScheduleDateFields`; its native responsive layout and disabled picker state
 are reused. Fields remain draft-owned until Save. An attachment control requires
-`ServerUIAttachmentFormSession`; a camera control requires `UKServerUIScanForm`.
-Neither can turn an arbitrary scalar provider into an upload/camera interface.
+`ServerUIAttachmentFormSession`; a `camera` control exists only in a form flow
+(`sh.form-camera@1`). Neither can turn an arbitrary scalar provider into an
+upload/camera interface.
 
 `ServerUISteppedFormSession` adds `progress: ServerUIFormProgress`, `advance()` and
-`retreat()`. The scanner uses this same host with the canonical camera, quantity,
-header, footer and processing atoms. A successful add followed by a failed refresh
-retries only refresh, not the add. Detaching cancels opening and camera work; a late
-factory result is discarded rather than attached to a departed page.
-A modal whose pages hold a `scan-camera` field always presents at `.full` height,
+`retreat()`. A form flow uses this same host. Detaching cancels opening and
+camera work; a late factory result is discarded rather than attached to a departed page.
+A modal whose pages hold a `camera` field always presents at `.full` height,
 whatever `presentation.height` declares: the camera geometry resolves against the
 full sheet, never a fitted detent. A detached camera row still stops the camera.
 
 ## Production adapters
 
-`UKServerUIRecordProviders` assembles Chores, Inventory/scanner, Recipes and
+`UKServerUIRecordProviders` assembles Chores, Inventory, Recipes and
 authenticated Summary registrations. The normal runtime obtains identity only
 from the authenticated websocket; remembered
 viewer preferences are not authority. Todo controllers share one account store,
@@ -275,7 +274,6 @@ separate gates; constructing these providers alone does not certify parity.
 | Chores | `UKServerUIChoresCollection(configuration: ChoresConfig.Page, model: ChoresModel, store: EntityStore, people: ServerUITodoPeople)`; register `editFactory` and throwing `addFactory`. Share the session's `ChoresModel`/`TodoStore`, viewer and `EntityStore`. Visibility, vacation copy and completion/Undo remain canonical. |
 | Individual Todo | `UKServerUITodoCollection(ServerUITodoProvider)`; `textFactory(editing:)`, `taskFactory(editing:people:viewerUserId:defaultAssignee:)`, `adminFactory(accessToken:)`. Task edit/delete tickets revalidate the captured source and row. |
 | Inventory | `InventoryCompositionProvider(sourceID:space:model:)` over the existing `InventoryListModel`, then `UKServerUIInventoryCollection(provider)`. Register `editorFactory` and `preferencesFactory(sort:)`. Batch identities, expiry grouping, quantity/delete prompts and mutation serialization stay with the canonical model. |
-| Scanner | `UKServerUIScanForm.factory(sourceID:makeModel:makeCamera:added:)`. Closures return the existing `ScanItemModel`/`ScanCameraController`; `added` refreshes the same inventory model. `makeCamera` has a production default. |
 | Food | One `RecipeBrowsingSource(models: FoodModels)` shared by `UKServerUIRecipeCollection(source)` and `UKServerUIRecipeCollection(source, suggested: true)`. Register it under `recipes` for detail parts; use `preferencesFactory(sort:sourceID:)`. Tests may construct `RecipeBrowsingSource(service: any RecipeServing)`. |
 
 Do not expose a session or connection through `UKContext` to satisfy these
@@ -624,7 +622,7 @@ VoiceOver/motion inspection and unfolded Duo evidence remain separate gates; sou
 
 ## Authority
 
-This extends existing controls, not their product design: see `UKTodoForms`, `UKScanItemSheet`, `UKScheduleDateFields`,
+This extends existing controls, not their product design: see `UKTodoForms`, `UKScheduleDateFields`,
 `UKColumnsViewController` and `UKShellHeaderItems`. Owning patterns are `modal-sheet`, `floating-actions`, `motion` and
 `content-gate`, and the split-view design. Platform authority remains Apple HIG
 [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets),

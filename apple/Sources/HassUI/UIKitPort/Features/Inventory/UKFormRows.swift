@@ -3,7 +3,7 @@ import HassCore
 import HassDesign
 import UIKit
 
-// Rows of the inventory item editor and the Add Item sheet that a ``UKFormRowKind`` has no case for: each is made once and kept by its
+// Rows of the inventory item editor and authored forms that a ``UKFormRowKind`` has no case for: each is made once and kept by its
 // screen (a form reload would replace a control the person is using), and told what to show.
 
 /// A switch row (`Toggle`, or `ActionToggle` when `actionOnly`): the title, an optional arc while a change runs, and the switch, which carries the
@@ -61,7 +61,7 @@ final class UKFormSwitchRow: UKRowView {
     }
 }
 
-/// A text row that acts (Reset Changes, Save Changes, Delete, Scan Barcode Again): the title in `ink`, an optional glyph or arc at the
+/// A text row that acts (Reset Changes, Save Changes, Delete): the title in `ink`, an optional glyph or arc at the
 /// trailing edge, 44 pt at least. It wraps at large text. A ``UKRowButton`` around the canonical row.
 final class UKFormActionRow: UKRowButton {
     private let trailing = UIImageView()
@@ -117,88 +117,6 @@ final class UKFormActionRow: UKRowButton {
     override var accessibilityLabel: String? {
         get { spokenLabelOverride ?? row.rowContent.title }
         set {}
-    }
-}
-
-/// A labelled text field row (`LabeledContent("Name") { TextField … }`): the label leading, the field trailing and right-aligned. The
-/// canonical row with the field as its expanding accessory.
-final class UKFormFieldRow: UKRowView, UITextFieldDelegate {
-    let field = UITextField()
-    var onChange: (String) -> Void = { _ in }
-    var onSubmit: () -> Void = {}
-
-    init(title: String, placeholder: String, identifier: String, accessibilityLabel: String, numeric: Bool = false, labelHidden: Bool = false,
-         maxFieldWidth: CGFloat? = nil) {
-        super.init(.init(labelHidden ? "" : title, style: .form))
-        field.placeholder = placeholder
-        field.font = .ukFont(.body)
-        field.adjustsFontForContentSizeCategory = true
-        field.textColor = UKDesignInk.primary
-        field.textAlignment = .right
-        field.autocorrectionType = .no
-        field.accessibilityIdentifier = identifier
-        field.accessibilityLabel = accessibilityLabel
-        field.delegate = self
-        if numeric {
-            field.keyboardType = .decimalPad
-            field.ukAddKeyboardDone()
-        }
-        field.addAction(UIAction { [weak self] _ in self?.onChange(self?.field.text ?? "") }, for: .editingChanged)
-        if let maxFieldWidth {
-            field.widthAnchor.constraint(lessThanOrEqualToConstant: maxFieldWidth).isActive = true
-            field.widthAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
-        }
-        setAccessory(field)
-        expandsAccessory = true
-        isTextAccessible = false
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    /// Shows the model's text unless the person is typing it.
-    func show(_ text: String) {
-        if field.text != text, !field.isFirstResponder { field.text = text }
-    }
-
-    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
-        textField.resignFirstResponder()
-        onSubmit()
-        return true
-    }
-}
-
-/// A date row (`DatePicker("Expires", selection:, displayedComponents: .date)`): the label (with an optional note under it) and the
-/// compact picker, in the canonical row's accessory slot.
-final class UKFormDateRow: UKRowView {
-    var onChange: (Date) -> Void = { _ in }
-    private let picker = UIDatePicker()
-
-    init(title: String, identifier: String, accessibilityLabel: String) {
-        super.init(.init(title, style: .form))
-        picker.datePickerMode = .date
-        picker.preferredDatePickerStyle = .compact
-        picker.accessibilityIdentifier = identifier
-        picker.accessibilityLabel = accessibilityLabel
-        picker.setContentHuggingPriority(.required, for: .horizontal)
-        picker.addAction(UIAction { [weak self] _ in
-            guard let self else { return }
-            self.onChange(self.picker.date)
-        }, for: .valueChanged)
-        setAccessory(picker)
-        isTextAccessible = false
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    func show(date: Date, isEnabled: Bool = true, note text: String? = nil, label accessibilityLabel: String? = nil) {
-        if picker.date != date { picker.setDate(date, animated: false) }
-        picker.isEnabled = isEnabled
-        var content = rowContent
-        content.subtitle = text
-        update(content, accessory: accessory)
-        if let accessibilityLabel { picker.accessibilityLabel = accessibilityLabel }
     }
 }
 

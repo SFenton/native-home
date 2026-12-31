@@ -52,7 +52,6 @@
         "RoomChromeLiveJourneyTests",
         "RoomDevicesCaptureJourneyTests",
         "RoomTabLiveJourneyTests",
-        "ScanItemJourneyTests/testScanFlowScreenshots()",
         "SettingsJourneyTests",
         "SpotlightJourneyTests",
         "ThermostatDialJourneyTests/testGalleryAuditsAndScreenshots()"

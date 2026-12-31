@@ -15,12 +15,6 @@ description = "mockup item key slug"
 targetRules = ["generic-api-key"]
 paths = ['''^\.agents/design/mockups/proposals/tile-rollout-rooms-media/tile-rollout-rooms-media\.html$''']
 
-# Fixed idempotency-key literals asserted in a unit test.
-[[allowlists]]
-description = "idempotency key test literals"
-targetRules = ["generic-api-key"]
-paths = ['''^apple/Tests/HassCoreTests/ScanItemModelTests\.swift$''']
-
 # Sequential placeholder key in a test.
 [[allowlists]]
 description = "placeholder cache key"

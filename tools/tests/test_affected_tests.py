@@ -209,21 +209,19 @@ class VacationRulesTests(unittest.TestCase):
 
 
 class InventoryRulesTests(unittest.TestCase):
-    """Inventory scan files select the Swift, hosted and layout journeys for all three families."""
+    """Inventory files select the inventory Swift suites and the hosted record-provider suite."""
     SRC = "apple/Sources/HassUI/UIKitPort/Features/Inventory/"
 
-    def test_inventory_files_select_the_scan_suites_and_journey(self):
-        for name in ("UKInventoryRow.swift", "UKFormRows.swift", "UKScanItemSheet.swift", "UKSomethingNew.swift"):
+    def test_inventory_files_select_the_inventory_and_hosted_suites(self):
+        for name in ("UKInventoryRow.swift", "UKFormRows.swift", "UKSomethingNew.swift"):
             result = pick(self.SRC + name)
-            self.assertEqual(result["swift"], ["Inventory", "ScanItem"], name)
-            self.assertEqual((result["journeys"], result["unknown"]), (["ScanItemJourneyTests"], []), name)
+            self.assertEqual(result["swift"], ["Inventory"], name)
+            self.assertEqual(result["hosted"], ["ServerUIBootstrapHostedTests"], name)
+            self.assertEqual((result["journeys"], result["unknown"]), ([], []), name)
 
-    def test_scan_files_also_select_the_scan_host_suites(self):
-        self.assertIn("ScanItem", pick(self.SRC + "UKScanItemSheet.swift")["swift"])
-        self.assertEqual(pick(self.SRC + "UKScanItemSheet.swift")["hosted"], ["UKHostedSharedScanTests"])
-
-    def test_inventory_scan_is_layout_sensitive_on_all_devices(self):
-        result = pick(self.SRC + "UKInventoryRow.swift")
+    def test_the_form_camera_is_layout_sensitive_on_all_devices(self):
+        result = pick("apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow.swift")
+        self.assertEqual(result["journeys"], ["FormFlowJourneyTests"])
         self.assertEqual((result["families"], result["layout_sensitive"]), (["iphone", "duo", "ipad"], True))
 
 

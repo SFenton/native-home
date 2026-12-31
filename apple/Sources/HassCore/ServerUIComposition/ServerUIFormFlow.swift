@@ -21,6 +21,9 @@ public struct ServerUIFormFlow: Equatable, Sendable {
     /// Copy shown when the submit service is unavailable.
     public let unavailableText: String?
 
+    /// Whether any step shows the device camera.
+    public var usesCamera: Bool { steps.flatMap(\.groups).flatMap(\.fields).contains(where: \.control.isCamera) }
+
     /// Creates an authored form flow.
     public init(title: String?, subtitle: ServerUIOperand?, draft: [DraftKey], steps: [Step], operations: [Operation],
                 submit: Submit, exit: Exit?, unavailableText: String?) {
@@ -68,8 +71,8 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         public static let ensure = 4
         /// Maximum expression nodes in operation input and conditions.
         public static let operationOperandNodes = 128
-        /// Maximum scanner symbologies.
-        public static let symbologies = 8
+        /// Maximum formats one camera reads.
+        public static let cameraFormats = 16
         /// Maximum first-match status entries.
         public static let status = 4
     }
@@ -283,10 +286,11 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         case button([Action], role: ButtonRole)
         /// Read-only evaluated text.
         case note(ServerUIOperand)
-        /// A native barcode scanner.
-        case barcodeScanner(Scanner)
-        /// A native photo capture control.
-        case photoCapture(Capture)
+        /// The device camera.
+        case camera(Camera)
+
+        /// Whether the control shows the device camera.
+        public var isCamera: Bool { if case .camera = self { true } else { false } }
     }
 
     /// The visual emphasis of a button field.
@@ -311,58 +315,50 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         }
     }
 
-    /// Configuration for a barcode-scanner field.
-    public struct Scanner: Equatable, Sendable {
-        /// The barcode formats the scanner accepts.
-        public let symbologies: [Symbology]
+    /// The configuration of a camera field: what it takes from the feed.
+    public enum Camera: Equatable, Sendable {
+        /// Reads a machine-readable value into the field's draft key.
+        case detect(Detect)
+        /// Takes one photo for an operation; it never binds a key.
+        case photo(Photo)
+    }
+
+    /// A camera that reads a value from the feed.
+    public struct Detect: Equatable, Sendable {
+        /// The platform's own format identifiers, passed through unread.
+        public let formats: [String]
         /// The minimum milliseconds between accepted values.
         public let cooldownMilliseconds: Int
-        /// The predicate that arms the scanner.
+        /// The text over the feed while the camera looks for a value.
+        public let activityText: String?
+        /// The predicate that arms the camera.
         public let armedWhen: ServerUIPredicate?
-        /// Actions run after a decoded value is accepted.
+        /// Actions run after a value is accepted.
         public let onValue: [Action]
 
-        /// Creates scanner configuration.
-        public init(symbologies: [Symbology], cooldownMilliseconds: Int, armedWhen: ServerUIPredicate?, onValue: [Action]) {
-            self.symbologies = symbologies
+        /// Creates value-reading configuration.
+        public init(formats: [String], cooldownMilliseconds: Int, activityText: String? = nil,
+                    armedWhen: ServerUIPredicate? = nil, onValue: [Action]) {
+            self.formats = formats
             self.cooldownMilliseconds = cooldownMilliseconds
+            self.activityText = activityText
             self.armedWhen = armedWhen
             self.onValue = onValue
         }
     }
 
-    /// Barcode formats recognized by the native camera pipeline.
-    public enum Symbology: String, Equatable, Sendable {
-        /// EAN-13.
-        case ean13 = "ean-13"
-        /// EAN-8.
-        case ean8 = "ean-8"
-        /// UPC-E.
-        case upcE = "upc-e"
-        /// UPC-A.
-        case upcA = "upc-a"
-        /// Code 128.
-        case code128 = "code-128"
-        /// Code 39.
-        case code39 = "code-39"
-        /// QR code.
-        case qr
-        /// Data Matrix.
-        case dataMatrix = "data-matrix"
-    }
-
-    /// Configuration for a photo-capture field.
-    public struct Capture: Equatable, Sendable {
+    /// A camera that takes a photo.
+    public struct Photo: Equatable, Sendable {
         /// The maximum encoded image side in pixels.
         public let maxSide: Int
         /// JPEG encoding quality.
         public let quality: Double
         /// The shutter action label.
         public let shutterLabel: String
-        /// Actions run after a capture.
+        /// Actions run after a photo is taken.
         public let onCapture: [Action]
 
-        /// Creates capture configuration.
+        /// Creates photo configuration.
         public init(maxSide: Int, quality: Double, shutterLabel: String, onCapture: [Action]) {
             self.maxSide = maxSide
             self.quality = quality

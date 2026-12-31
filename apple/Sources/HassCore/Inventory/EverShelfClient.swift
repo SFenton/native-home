@@ -1,44 +1,25 @@
 import Foundation
 
-/// EverShelf's Home Assistant services, as the inventory pages, item editor and Scan Item use them.
+/// EverShelf's Home Assistant services, as the inventory pages and item editor use them.
 ///
 /// Every mutation goes through Home Assistant (`evershelf.*`); the client never talks to EverShelf directly.
-/// Service names and data mirror the web (`EverShelfInventoryPanel.tsx`, `ScanItemCameraSheet.tsx`).
+/// Service names and data mirror the web (`EverShelfInventoryPanel.tsx`).
 @MainActor
 public final class EverShelfClient {
     /// The grocery to-do list a shopping add also lands on (`HASS_GROCERY_LIST_ENTITY_ID`).
     public static var groceryListEntityId: String { ChoresConfig.groceryEntityId }
 
-    /// Per-operation deadlines shared by list, scan and add flows.
+    /// Per-operation deadlines.
     public struct Timeouts: Equatable, Sendable {
         public var list: Duration
         public var page: Duration
-        public var resolve: Duration
-        public var prepare: Duration
-        public var suggest: Duration
-        public var readExpiry: Duration
-        public var add: Duration
 
-        public init(list: Duration = .seconds(15), page: Duration = .seconds(15), resolve: Duration = .seconds(15),
-                    prepare: Duration = .seconds(15), suggest: Duration = .seconds(10),
-                    readExpiry: Duration = .seconds(45), add: Duration = .seconds(20)) {
-            self.list = list; self.page = page; self.resolve = resolve; self.prepare = prepare
-            self.suggest = suggest; self.readExpiry = readExpiry; self.add = add
+        public init(list: Duration = .seconds(15), page: Duration = .seconds(15)) {
+            self.list = list; self.page = page
         }
 
-        /// The production deadlines. Debug gallery callers opt into their own shorter deadline explicitly.
+        /// The production deadlines.
         public static let standard = Timeouts()
-
-        #if DEBUG
-        /// The gallery-only deadline override; this is never read by a production connection.
-        public static var gallery: Timeouts {
-            guard let value = ProcessInfo.processInfo.environment["FENTON_EVERSHELF_TIMEOUT_MS"],
-                  let milliseconds = Int64(value), milliseconds > 0 else { return .standard }
-            let duration = Duration.milliseconds(milliseconds)
-            return Timeouts(list: duration, page: duration, resolve: duration, prepare: duration,
-                            suggest: duration, readExpiry: duration, add: duration)
-        }
-        #endif
     }
 
     /// A `list_inventory` answer.
@@ -147,41 +128,6 @@ public final class EverShelfClient {
         }
         try await caller.callService("evershelf", "add_to_shopping", data: ["name": name, "quantity": Self.number(quantity)])
         try await caller.callService("todo", "add_item", data: ["entity_id": shoppingListEntityId, "item": name])
-    }
-
-    // MARK: - Scan Item
-
-    /// Looks a barcode up (`resolve_barcode`).
-    public func resolveBarcode(_ barcode: String) async throws -> JSONValue {
-        try await responding("resolve_barcode", ["barcode": .string(barcode)], timeout: timeouts.resolve,
-                             empty: "Barcode lookup did not return a response.")
-    }
-
-    /// Commits the product being added before inventory is (`prepare_scanned_product`).
-    public func prepareScannedProduct(_ data: [String: JSONValue]) async throws -> JSONValue {
-        try await responding("prepare_scanned_product", data, timeout: timeouts.prepare,
-                             empty: "The product could not be prepared.")
-    }
-
-    /// Asks EverShelf where a product is usually stored (`suggest_location`).
-    public func suggestLocation(_ data: [String: JSONValue]) async throws -> JSONValue {
-        try await responding("suggest_location", data, timeout: timeouts.suggest,
-                             empty: "Storage suggestion did not return a response.")
-    }
-
-    /// Reads a printed expiry date from a JPEG data URL (`read_expiry_image`).
-    public func readExpiryImage(dataURL: String) async throws -> JSONValue {
-        try await responding("read_expiry_image", ["image": .string(dataURL)], timeout: timeouts.readExpiry,
-                             empty: "Expiration reader did not return a response.")
-    }
-
-    /// Adds a scanned or typed item (`add_scanned_item`); throws when EverShelf says it failed.
-    public func addScannedItem(_ data: [String: JSONValue], location: StorageLocation) async throws {
-        let payload = try await responding("add_scanned_item", data, timeout: timeouts.add,
-                                           empty: "Could not add this item to \(location.title).")
-        if payload["success"]?.bool == false {
-            throw Failure(payload["message"]?.string ?? payload["error"]?.string ?? "Could not add this item to \(location.title).")
-        }
     }
 
     // MARK: - Private

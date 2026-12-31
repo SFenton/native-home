@@ -480,6 +480,20 @@
    }
   },
   {
+   "name": "FormCameraGeometry",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/FormCameraGeometry.swift",
+   "pattern": null,
+   "internal": true,
+   "internalReason": "Pure camera-card geometry of the server forms; it is feature math, not a reusable UI behavior.",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
    "name": "GlassTileFace",
    "kind": "enum",
    "file": "apple/Sources/HassDesign/GlassTileFace.swift",
@@ -973,20 +987,6 @@
    "tests": {
     "swift": [
      "RoomPalette"
-    ],
-    "journeys": []
-   }
-  },
-  {
-   "name": "ScanCameraGeometry",
-   "kind": "enum",
-   "file": "apple/Sources/HassDesign/ScanCameraGeometry.swift",
-   "pattern": null,
-   "internal": true,
-   "internalReason": "Pure scan-sheet geometry shared by the native and server forms; it is feature math, not a reusable UI behavior.",
-   "tests": {
-    "swift": [
-     "HassDesignTests"
     ],
     "journeys": []
    }

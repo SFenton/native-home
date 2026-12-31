@@ -515,24 +515,22 @@ struct ServerUIFormFlowEngineTests {
         let expiry = ServerUIFormFlow.Field(id: "expiryPreset", key: "expiry", label: "Expiry",
                                             control: .datePresets(presets, also: [.set(key: "active", value: .today(add: .days(2)))]),
                                             placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil)
-        let scanner = ServerUIFormFlow.Field(id: "scanner", key: "barcode", label: "Scanner",
-                                              control: .barcodeScanner(.init(symbologies: [.qr], cooldownMilliseconds: 250,
-                                                                             armedWhen: nil, onValue: [])),
-                                              placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil)
-        let capture = ServerUIFormFlow.Field(id: "photo", key: nil, label: "Photo",
-                                              control: .photoCapture(.init(maxSide: 640, quality: 0.8,
-                                                                           shutterLabel: "Read", onCapture: [])),
-                                              placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil)
+        let detect = ServerUIFormFlow.Field(id: "camera", key: "code", label: "Camera",
+                                            control: .camera(.detect(.init(formats: ["demo.format"], cooldownMilliseconds: 250, onValue: []))),
+                                            placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil)
+        let photo = ServerUIFormFlow.Field(id: "photo", key: nil, label: "Photo",
+                                           control: .camera(.photo(.init(maxSide: 640, quality: 0.8, shutterLabel: "Read", onCapture: []))),
+                                           placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil)
         let secondary = ServerUIFormFlow.StepAction(label: .literal(.string("Clear")),
                                                       actions: [.set(key: "title", value: .clear)], enabledWhen: nil)
         let step = ServerUIFormFlow.Step(id: "details", title: nil, instructions: [],
                                          groups: [.init(id: "main", title: nil, footer: nil, visibleWhen: nil,
-                                                        fields: [expiry, scanner, capture])],
+                                                        fields: [expiry, detect, photo])],
                                          primary: .init(label: .literal(.string("Next")), actions: [], enabledWhen: nil),
                                          secondary: secondary, onEnter: [])
         let value = flow(operations: [operation("save")],
                          draft: [.init(key: "title", kind: .text), .init(key: "expiry", kind: .date),
-                                 .init(key: "active", kind: .date), .init(key: "barcode", kind: .text)],
+                                 .init(key: "active", kind: .date), .init(key: "code", kind: .text)],
                          primaryActions: [], steps: [step])
         let engine = ServerUIFormFlowEngine(flow: value, reader: ServerUIFormFlowEmptyReading(), host: host)
         let session = ServerUIFormFlowSession(engine: engine)
@@ -543,9 +541,10 @@ struct ServerUIFormFlowEngineTests {
         await session.press("expiryPreset")
         #expect(session.presetSelected(fieldId: "expiryPreset", presetIndex: 0))
         #expect(engine.draft["active"] == .string(ServerUIFormFlowDates.addDays(ServerUIFormFlowDates.clockToday(now: host.now(), timeZone: host.timeZone), 2)))
-        await session.scan("123")
+        await session.detect("123")
+        #expect(engine.draft["code"] == .string("123"))
         await session.capture("data:image/jpeg;base64,AA==")
-        session.clear("barcode")
+        session.clear("code")
         _ = session.canGoBack()
         _ = try await session.checkAvailability()
         #expect(session.exit() == .close)

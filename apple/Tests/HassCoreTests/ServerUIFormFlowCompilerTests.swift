@@ -9,12 +9,10 @@ import Testing
 @MainActor
 struct ServerUIFormFlowCompilerTests {
     private nonisolated static let accepting = Set(ServerUICompositionPublication.supportedCapabilities)
-        .union(["sh.form-flow@1", "sh.barcode-scanner@1", "sh.photo-capture@1"])
+        .union(["sh.form-flow@1", "sh.form-camera@1"])
     private nonisolated static let files = ServerUIContractCorpusTests.cases.filter {
         let name = URL(fileURLWithPath: $0.file).lastPathComponent
-        return name.hasPrefix("pending-form-flow-") || name.hasPrefix("pending-barcode-scanner-")
-            || name.hasPrefix("pending-photo-capture-") || name.hasPrefix("form-flow-")
-            || name.hasPrefix("barcode-scanner-") || name.hasPrefix("photo-capture-")
+        return name.hasPrefix("pending-form-flow-") || name.hasPrefix("form-flow-") || name.hasPrefix("form-camera-")
     }
     private nonisolated static let accepts = files.filter { $0.outcome == "accept" || ($0.pending == true && $0.studioIssue == nil) }
     private nonisolated static let rejects = files.filter { $0.outcome != "accept" && !($0.pending == true && $0.studioIssue == nil) }
@@ -82,7 +80,7 @@ struct ServerUIFormFlowCompilerTests {
     }
 
     @Test func capturePredicateReadsInputOnlyForCaptureOperations() throws {
-        let file = "reject/pending-photo-capture-basic.json"
+        let file = "accept/form-camera-photo.json"
         func fixture(captureRuns: Bool) throws -> JSONValue {
             try changingForm(in: file) { root, props in
                 addCapability("sh.conditions@1", to: &root)
@@ -105,9 +103,9 @@ struct ServerUIFormFlowCompilerTests {
                         var group = try #require(dictionary(groups[0]))
                         var fields = try #require(group["fields"]?.array)
                         var field = try #require(dictionary(fields[1]))
-                        var capture = try #require(dictionary(field["capture"]))
-                        capture["onCapture"] = .array([.object(["type": .string("submit")])])
-                        field["capture"] = .object(capture)
+                        var camera = try #require(dictionary(field["camera"]))
+                        camera["onCapture"] = .array([.object(["type": .string("submit")])])
+                        field["camera"] = .object(camera)
                         fields[1] = .object(field)
                         group["fields"] = .array(fields)
                         groups[0] = .object(group)
@@ -183,13 +181,12 @@ struct ServerUIFormFlowCompilerTests {
         _ = try decode(fixture, from: file)
     }
 
-    @Test(arguments: ["barcode-scanner", "photo-capture"])
-    func providerFlowControlEmitsOnlyInvalidCombination(_ control: String) throws {
+    @Test func aProviderFormCannotAuthorACamera() throws {
         let file = "accept/form-presentation-all.json"
         let fixture = try changingForm(in: file) { _, props in
             var fields = try #require(props["fields"]?.array)
             var field = try #require(dictionary(fields[0]))
-            field["control"] = .string(control)
+            field["control"] = .string("camera")
             fields[0] = .object(field)
             props["fields"] = .array(fields)
         }
@@ -197,7 +194,7 @@ struct ServerUIFormFlowCompilerTests {
         let found = ServerUICompositionShape.issues(of: fixture, against: ServerUICompositionShape.publication)
             .filter { $0.pointer == pointer }
         #expect(found.count == 1)
-        #expect(found.first == ServerUICompositionError(.invalidCombination, pointer))
+        #expect(found.first == ServerUICompositionError(.unknownVariant, pointer))
     }
 
     @Test func nonFlowReadDiagnosticsKeepLegacyCodesAndOrder() {
@@ -227,7 +224,7 @@ struct ServerUIFormFlowCompilerTests {
     }
 
     @Test func expressionIssuesDoNotHideEarlierSemanticIssue() throws {
-        let file = "reject/pending-photo-capture-basic.json"
+        let file = "accept/form-camera-photo.json"
         let fixture = try changingForm(in: file) { root, props in
             addCapability("sh.conditions@1", to: &root)
             try mutateFlow(&props) { flow in
@@ -256,9 +253,9 @@ struct ServerUIFormFlowCompilerTests {
                 var group = try #require(dictionary(groups[0]))
                 var fields = try #require(group["fields"]?.array)
                 var field = try #require(dictionary(fields[1]))
-                var capture = try #require(dictionary(field["capture"]))
-                capture["onCapture"] = .array([.object(["type": .string("submit")])])
-                field["capture"] = .object(capture)
+                var camera = try #require(dictionary(field["camera"]))
+                camera["onCapture"] = .array([.object(["type": .string("submit")])])
+                field["camera"] = .object(camera)
                 fields[1] = .object(field)
                 group["fields"] = .array(fields)
                 groups[0] = .object(group)

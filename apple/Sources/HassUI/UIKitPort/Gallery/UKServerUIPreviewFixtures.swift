@@ -109,8 +109,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
             authenticatedUserID: viewerUserID, service: recordService,
             recipes: FixtureRecipeService(mode: .normal, delay: .zero),
             todos: TodoStore(service: recordService), store: store,
-            accessToken: recordAccessToken, isCurrentSession: { [recordService] in recordService.isCurrent },
-            inventoryTimeouts: .gallery, serviceCatalog: recordService)
+            accessToken: recordAccessToken, isCurrentSession: { [recordService] in recordService.isCurrent })
         records = recordProviders.records
         for source in publication.document.dataSources {
             guard case .settingsProvider(_, let definition) = source else { continue }

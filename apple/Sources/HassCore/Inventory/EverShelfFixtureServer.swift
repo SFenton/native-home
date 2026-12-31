@@ -47,15 +47,6 @@ public final class EverShelfFixtureServer: EverShelfCalling {
     public var unconfirmedSearch = false
     /// When set, `list_inventory` with `q` answers with one aggregated entry per product (`inventory_ids`).
     public var aggregatedSearch = false
-    /// Barcodes `resolve_barcode` knows.
-    public var products: [String: [String: JSONValue]] = [
-        "0123456789012": ["id": .number(501), "name": .string("Greek Yogurt"), "brand": .string("Fixture Dairy"), "category": .string("Dairy")],
-    ]
-    /// What `read_expiry_image` answers.
-    public var expiryReading: JSONValue = .object(["success": .bool(true), "expiry_date": .string("2030-01-15")])
-    /// What `suggest_location` answers.
-    public var suggestion: JSONValue = .object(["success": .bool(true), "location": .string("frigo"), "source": .string("history_barcode")])
-
     private var nextId: Int
 
     /// Creates a server with rows.
@@ -107,9 +98,6 @@ public final class EverShelfFixtureServer: EverShelfCalling {
     private func respond(_ domain: String, _ service: String, _ raw: [String: any Sendable]) async throws -> JSONValue {
         let data = raw.mapValues { JSONValue(any: $0) }
         calls.append(Self.describe(domain, service, data))
-        if Self.shouldHang(domain: domain, service: service, calls: calls) {
-            try await Task.sleep(for: .seconds(86_400))
-        }
         if latency > .zero { try? await Task.sleep(for: latency) }
         if failing.contains("\(domain).\(service)") { throw Failure(errorDescription: "EverShelf is unavailable") }
         switch (domain, service) {
@@ -118,30 +106,9 @@ public final class EverShelfFixtureServer: EverShelfCalling {
         case ("evershelf", "update_inventory_item"): moveOne(data)
         case ("evershelf", "add_scanned_item"): return add(data)
         case ("evershelf", "set_inventory_prepared_food"): prepare(data)
-        case ("evershelf", "resolve_barcode"):
-            let barcode = data["barcode"]?.string ?? ""
-            guard let product = products[barcode] else { return .object(["found": .bool(false), "barcode": .string(barcode)]) }
-            return .object(["found": .bool(true), "barcode": .string(barcode), "product": .object(product)])
-        case ("evershelf", "prepare_scanned_product"):
-            let id = data["product_id"]?.positiveInt ?? 900 + calls.count
-            return .object(["success": .bool(true), "id": .number(Double(id)), "product_fingerprint": .string(String(repeating: "a", count: 64))])
-        case ("evershelf", "suggest_location"): return suggestion
-        case ("evershelf", "read_expiry_image"): return expiryReading
         default: break
         }
         return .null
-    }
-
-
-    private static func shouldHang(domain: String, service: String, calls: [String]) -> Bool {
-        guard domain == "evershelf", let requested = ProcessInfo.processInfo.environment["FENTON_GALLERY_HANG"] else { return false }
-        switch requested {
-        case "resolve": return service == "resolve_barcode"
-        case "read": return service == "read_expiry_image"
-        case "add": return service == "add_scanned_item"
-        case "refresh": return service == "list_inventory" && calls.contains { $0.hasPrefix("evershelf.add_scanned_item ") }
-        default: return false
-        }
     }
 
     // MARK: - Services

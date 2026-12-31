@@ -4,7 +4,7 @@ import SwiftUI
 /// HIG: [Playing haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics)).
 ///
 /// Every control that changes the house plays ``tap`` when it is tapped, ``step`` for each detent of a slider,
-/// ``failure`` when its call fails, and ``confirmation`` when a scan or an answer lands. Doors and the alarm
+/// ``failure`` when its call fails, and ``confirmation`` when an input or an answer lands. Doors and the alarm
 /// get no heavier impact: the weight of a haptic never carries meaning, only the family does. There is no late
 /// success haptic for a slow device: Home Assistant may take seconds, and a buzz that late reads as a second tap.
 public enum TapFeedback {
@@ -14,7 +14,7 @@ public enum TapFeedback {
     public static let step = SensoryFeedback.selection
     /// A call that failed or an answer that was refused.
     public static let failure = SensoryFeedback.error
-    /// A scan or other input that was read.
+    /// Input that was read.
     public static let confirmation = SensoryFeedback.success
 }
 

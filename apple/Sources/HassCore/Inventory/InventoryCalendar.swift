@@ -79,12 +79,6 @@ public struct InventoryCalendar: Sendable {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
-
-    /// Adds months the way the web does: the same day of month, clamped to the target month's last day
-    /// (`addMonths`; Jan 31 + 1 month = Feb 28/29).
-    public func adding(months: Int, to date: Date) -> Date {
-        calendar.date(byAdding: .month, value: months, to: date) ?? date
-    }
 }
 
 /// Number formatting shared by rows, steppers and prompts.

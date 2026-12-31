@@ -105,33 +105,4 @@ enum UKAlerts {
         controller.ukPresent(alert, identifiers: identifiers)
     }
 }
-
-// MARK: - Keyboard Done
-
-/// A Done button above the keyboard, for a number pad that has no return key (`keyboardDone(focused:)`; HIG Keyboards: give
-/// people a way to finish). Tapping it ends editing, which commits the field.
-extension UITextField {
-    /// Sets the Done accessory (identifier `keyboard.done`, semibold).
-    func ukAddKeyboardDone() {
-        let finish = UIAction { [weak self] _ in
-            self?.resignFirstResponder()
-            self?.window?.endEditing(true)
-        }
-        let done = UIBarButtonItem(title: "Done", image: nil, primaryAction: finish, menu: nil)
-        done.style = .done
-        done.setTitleTextAttributes([.font: UIFont.ukFont(.body, weight: .semibold)], for: .normal)
-        done.accessibilityIdentifier = "keyboard.done"
-        // The iPad keyboard (and its hardware-keyboard bar) shows the shortcut bar, where Done goes; an accessory toolbar there would draw
-        // a second Done above it. The iPhone has no shortcut bar, so Done sits in a toolbar above the number pad.
-        if UIDevice.current.userInterfaceIdiom == .pad {
-            inputAssistantItem.trailingBarButtonGroups = [UIBarButtonItemGroup(barButtonItems: [done], representativeItem: nil)]
-        } else {
-            let bar = UIToolbar()
-            bar.items = [UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil), done]
-            bar.sizeToFit()
-            inputAccessoryView = bar
-        }
-    }
-
-}
 #endif

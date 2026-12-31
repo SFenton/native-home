@@ -44,7 +44,6 @@
         "HeaderButtonsJourneyTests/testCaptureHeaderStateLightUnnamed()",
         "MotionJourneyTests",
         "RoomDevicesCaptureJourneyTests",
-        "ScanItemJourneyTests/testScanFlowScreenshots()",
         "SettingsJourneyTests/testCaptureSettingsHaSettingsModal()",
         "SettingsJourneyTests/testCaptureSettingsHaSettingsModalInIPadLandscape()",
         "SettingsJourneyTests/testCaptureSettingsSignOutConfirm()",

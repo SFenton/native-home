@@ -206,9 +206,5 @@ struct InventoryItemTests {
         #expect(InventorySpace.allCases.map(\.mdiIcon) == [
             "mdi:food-variant", "mdi:food-fork-drink", "mdi:fridge", "mdi:snowflake", "mdi:shaker-outline", "mdi:cupboard",
         ])
-        #expect(InventorySpace.allFood.defaultScanLocation == .pantry)
-        #expect(InventorySpace.freezer.defaultScanLocation == .freezer)
-        #expect(!InventorySpace.allFood.hasOwnScanLocation)
-        #expect(InventorySpace.cabinet.hasOwnScanLocation)
     }
 }

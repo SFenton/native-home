@@ -499,7 +499,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             service: caller, recipes: EverShelfRecipeService(caller: caller), todos: recordStore, store: connection.store,
             accessToken: { [caller] in try await caller.accessToken() },
             isCurrentSession: { [weak session, connection] in session?.isCurrentConnection(connection) == true },
-            serviceCatalog: connection, retaining: recordWindows[key])
+            retaining: recordWindows[key])
         recordWindows[key] = registry
         return registry.records
     }

@@ -16,7 +16,7 @@ extension ServerUICompositionCompiler {
             let groups = try step.field("groups").array()
             for group in groups {
                 for field in try group.field("fields").array() {
-                    guard let capture = field.value["capture"], case .array(let actions) = capture["onCapture"] else { continue }
+                    guard case .array(let actions)? = field.value["camera"]?["onCapture"] else { continue }
                     for action in actions where action["type"] == .string("run") {
                         if let operation = action["operation"]?.string { captureOps.insert(operation) }
                     }
@@ -267,6 +267,21 @@ extension ServerUICompositionCompiler {
                   enabledWhen: formFlowOptionalPredicate(c, "enabledWhen", at: c.pointer))
     }
 
+    private mutating func formFlowCamera(_ c: Cursor) throws -> ServerUIFormFlow.Camera {
+        switch try c.s("type") {
+        case "detect":
+            try .detect(.init(formats: c.field("formats").array().map { try $0.string() },
+                              cooldownMilliseconds: c.i("cooldownMs"),
+                              activityText: c.optionalString("activityText"),
+                              armedWhen: formFlowOptionalPredicate(c, "armedWhen", at: c.pointer),
+                              onValue: formFlowActions(c.field("onValue"))))
+        case "photo":
+            try .photo(.init(maxSide: c.i("maxSide"), quality: c.n("quality"), shutterLabel: c.s("shutterLabel"),
+                             onCapture: formFlowActions(c.field("onCapture"))))
+        default: throw Issue(.unknownVariant, c.path("type"))
+        }
+    }
+
     private mutating func formFlowField(_ c: Cursor, at: String) throws -> ServerUIFormFlow.Field {
         let controlName = try c.s("control")
         if controlName != "date-presets", c.value["presets"] != nil { add(.invalidCombination, c.path("presets")) }
@@ -274,8 +289,7 @@ extension ServerUICompositionCompiler {
         if controlName != "button", c.value["do"] != nil { add(.invalidCombination, c.path("do")) }
         else if controlName != "button", c.value["role"] != nil { add(.invalidCombination, c.path("role")) }
         if controlName != "note", c.value["value"] != nil { add(.invalidCombination, c.path("value")) }
-        if controlName != "barcode-scanner", c.value["scanner"] != nil { add(.invalidCombination, c.path("scanner")) }
-        if controlName != "photo-capture", c.value["capture"] != nil { add(.invalidCombination, c.path("capture")) }
+        if controlName != "camera", c.value["camera"] != nil { add(.invalidCombination, c.path("camera")) }
         if controlName == "date-presets", c.value["presets"] == nil { add(.missingRequired, c.path("presets")) }
         if controlName == "button", c.value["do"] == nil { add(.missingRequired, c.path("do")) }
         if controlName == "note", c.value["value"] == nil { add(.missingRequired, c.path("value")) }
@@ -303,30 +317,10 @@ extension ServerUICompositionCompiler {
             control = try .button(actions, role: c.value["role"].map { _ in try c.e("role") } ?? .default)
         case "note":
             control = try .note(c.value["value"].map { _ in try formFlowOperand(c.field("value")) } ?? .literal(.string("")))
-        case "barcode-scanner":
-            if c.value["scanner"] == nil { add(.missingRequired, c.path("scanner")) }
-            let scanner: ServerUIFormFlow.Scanner
-            if c.value["scanner"] != nil {
-                let raw = try c.field("scanner")
-                scanner = try .init(symbologies: raw.field("symbologies").array().map { try $0.enumeration() },
-                                    cooldownMilliseconds: raw.i("cooldownMs"),
-                                    armedWhen: formFlowOptionalPredicate(raw, "armedWhen", at: raw.pointer),
-                                    onValue: formFlowActions(raw.field("onValue")))
-            } else {
-                scanner = .init(symbologies: [], cooldownMilliseconds: 800, armedWhen: nil, onValue: [])
-            }
-            control = .barcodeScanner(scanner)
-        case "photo-capture":
-            if c.value["capture"] == nil { add(.missingRequired, c.path("capture")) }
-            let capture: ServerUIFormFlow.Capture
-            if c.value["capture"] != nil {
-                let raw = try c.field("capture")
-                capture = try .init(maxSide: raw.i("maxSide"), quality: raw.n("quality"),
-                                    shutterLabel: raw.s("shutterLabel"), onCapture: formFlowActions(raw.field("onCapture")))
-            } else {
-                capture = .init(maxSide: 1600, quality: 0.8, shutterLabel: "Capture", onCapture: [])
-            }
-            control = .photoCapture(capture)
+        case "camera":
+            if c.value["camera"] == nil { add(.missingRequired, c.path("camera")) }
+            control = try .camera(c.value["camera"].map { _ in try formFlowCamera(c.field("camera")) }
+                ?? .detect(.init(formats: [], cooldownMilliseconds: 800, onValue: [])))
         default: throw Issue(.unknownVariant, c.path("control"))
         }
         return try .init(id: c.optionalString("id"), key: c.optionalString("key"), label: c.s("label"),
@@ -465,8 +459,8 @@ extension ServerUICompositionCompiler {
                     switch field.control {
                     case .datePresets(_, let actions): checkActions(actions, fieldPath + "/also")
                     case .button(let actions, _): checkActions(actions, fieldPath + "/do")
-                    case .barcodeScanner(let scanner): checkActions(scanner.onValue, fieldPath + "/scanner/onValue")
-                    case .photoCapture(let capture): checkActions(capture.onCapture, fieldPath + "/capture/onCapture")
+                    case .camera(.detect(let detect)): checkActions(detect.onValue, fieldPath + "/camera/onValue")
+                    case .camera(.photo(let photo)): checkActions(photo.onCapture, fieldPath + "/camera/onCapture")
                     default: break
                     }
                     checkFormFlowField(field, at: fieldPath, drafts: drafts, operations: operations)
@@ -546,8 +540,8 @@ extension ServerUICompositionCompiler {
         case .toggle: needsKey = true; expected = .boolean
         case .choice, .segmented: needsKey = true; expected = .choice
         case .date, .time, .datePresets(_, _): needsKey = true; expected = .date
-        case .barcodeScanner: needsKey = true; expected = .text
-        case .button, .note, .photoCapture: needsKey = false; expected = .text
+        case .camera(.detect): needsKey = true; expected = .text
+        case .button, .note, .camera(.photo): needsKey = false; expected = .text
         }
         let draft = field.key.flatMap { drafts[$0] }
         if needsKey, draft == nil { add(field.key == nil ? .missingRequired : .invalidReference, at + "/key") }
@@ -561,10 +555,10 @@ extension ServerUICompositionCompiler {
             if actions.isEmpty { add(.missingRequired, at + "/do") }
         case .note(let value):
             inspectFormFlowOperand(value, at: at + "/value", drafts: drafts, operations: operations)
-        case .barcodeScanner(let scanner):
-            if let armed = scanner.armedWhen { inspectFormFlowPredicate(armed, at: at + "/scanner/armedWhen", drafts: drafts, operations: operations) }
-        case .photoCapture(let capture):
-            let runs = capture.onCapture.compactMap { action -> String? in
+        case .camera(.detect(let detect)):
+            if let armed = detect.armedWhen { inspectFormFlowPredicate(armed, at: at + "/camera/armedWhen", drafts: drafts, operations: operations) }
+        case .camera(.photo(let photo)):
+            let runs = photo.onCapture.compactMap { action -> String? in
                 if case .run(let id) = action { id } else { nil }
             }
             let carriesInput = runs.contains { id in
@@ -575,7 +569,7 @@ extension ServerUICompositionCompiler {
                     return false
                 }) == true
             }
-            if runs.isEmpty || !carriesInput { add(.invalidValue, at + "/capture/onCapture") }
+            if runs.isEmpty || !carriesInput { add(.invalidValue, at + "/camera/onCapture") }
         default: break
         }
     }

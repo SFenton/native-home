@@ -182,8 +182,8 @@ struct ServerUIFormFlowEvaluationTests {
                 engine.set(try #require(value["key"]?.string), try #require(value["value"]))
             } else if let press = event["press"]?.string {
                 Task { @MainActor [weak engine] in await engine?.press(press) }
-            } else if let scan = event["scan"]?.string {
-                Task { @MainActor [weak engine] in await engine?.scan(scan) }
+            } else if let value = event["detect"]?.string {
+                Task { @MainActor [weak engine] in await engine?.detect(value) }
             } else if let capture = event["capture"]?.string {
                 Task { @MainActor [weak engine] in await engine?.capture(capture) }
             } else if let clear = event["clear"]?.string {

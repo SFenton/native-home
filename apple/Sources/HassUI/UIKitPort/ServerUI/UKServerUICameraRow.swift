@@ -3,16 +3,27 @@ import HassCore
 import HassDesign
 import UIKit
 
-// MARK: - Photo capture row
+// MARK: - Camera row
 
-/// A model-agnostic photo field with a full-width shutter and off-main data URL encoding.
+/// A form camera row whose live hardware lifecycle is coordinated with form visibility and disposal.
 @MainActor
-final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraControl {
-    private let configuration: ServerUIFormFlow.Capture
+protocol UKFormCameraControl: UKFormCameraGeometryHost {
+    /// Updates whether the row is currently visible in the form's rendered sections.
+    func setRowVisible(_ visible: Bool)
+    /// Immediately cancels any pending start and stops live camera hardware.
+    func stopCamera()
+}
+
+/// The form camera: it reads values from the feed or, with a shutter below the card, takes a photo and encodes it off the main thread.
+@MainActor
+final class UKServerUICameraRow: UIView, UKFormCameraControl {
+    private let configuration: ServerUIFormFlow.Camera
+    private let label: String
     let camera: FormCameraController
-    private let onCapture: (String) -> Void
-    private let finder: UKScanViewfinder
-    private let column: UKScanCameraColumn
+    private let armed: () -> Bool
+    private let onOutput: (String) -> Void
+    private let finder: UKCameraViewfinder
+    private let column: UKCameraColumn
     private let bag = UKObservationBag()
     private var cameraTask: Task<Void, Never>?
     private var detachStopTask: Task<Void, Never>?
@@ -20,14 +31,21 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraControl {
     private var active = false
     private var rowVisible = true
 
-    init(configuration: ServerUIFormFlow.Capture, identifier: String,
+    /// - Parameters:
+    ///   - label: What VoiceOver calls the feed.
+    ///   - armed: Whether a camera that reads values may look for one now.
+    ///   - onOutput: Receives a value read from the feed, or the photo as a JPEG data URL.
+    init(configuration: ServerUIFormFlow.Camera, label: String, identifier: String,
          camera: FormCameraController = FormCameraController(),
-         onCapture: @escaping (String) -> Void) {
+         armed: @escaping () -> Bool = { true }, onOutput: @escaping (String) -> Void) {
         self.configuration = configuration
+        self.label = label
         self.camera = camera
-        self.onCapture = onCapture
-        finder = UKScanViewfinder(symbol: "camera", label: "Live photo camera feed", step: .photo)
-        column = UKScanCameraColumn(finder: finder)
+        self.armed = armed
+        self.onOutput = onOutput
+        finder = UKCameraViewfinder(label: label)
+        let photo: ServerUIFormFlow.Photo? = if case .photo(let photo) = configuration { photo } else { nil }
+        column = UKCameraColumn(finder: finder, showsShutter: photo != nil)
         super.init(frame: .zero)
         finder.holdSpinnersStill(UKDesign.animationsPaused)
         finder.accessibilityIdentifier = identifier
@@ -35,10 +53,17 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraControl {
             self?.ukRemeasureContainers(includingSelf: true)
             self?.setNeedsLayout()
         }
-        column.showManual(title: configuration.shutterLabel, identifier: identifier + ".shutter") { [weak self] in
-            self?.capture()
+        if let photo {
+            column.showShutter(title: photo.shutterLabel, identifier: identifier + ".shutter") { [weak self] in self?.capture() }
+            finder.onSimulate = { [weak self] in self?.capture() }
+        } else {
+            finder.onSimulate = { [weak camera] in _ = camera?.simulate() }
+            camera.onValue = { [weak self] value in
+                guard let self else { return }
+                UKTapFeedback.confirmation()
+                self.onOutput(value)
+            }
         }
-        finder.onSimulate = { [weak self] in self?.capture() }
         addSubview(column)
         column.ukPin(to: self)
         bag.observe(track: { [weak self] in
@@ -65,19 +90,21 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraControl {
         }
     }
 
-    /// Enables the shutter and camera after the authored field predicate allows interaction.
+    /// Updates the authored enabled predicate and arming in place.
     func update(enabled: Bool) {
-        active = enabled
+        active = enabled && armed()
         syncCamera()
         render()
     }
 
     func setRowVisible(_ visible: Bool) {
+        let reappearing = visible && !rowVisible
         rowVisible = visible
         if !visible {
             stopCamera()
             return
         }
+        if reappearing { camera.resumeDetection() }
         syncCamera()
         render()
     }
@@ -100,7 +127,10 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraControl {
     }
 
     private var mode: FormCameraController.Mode {
-        .photo(maxSide: CGFloat(configuration.maxSide), quality: CGFloat(configuration.quality))
+        switch configuration {
+        case .detect(let detect): .detect(formats: detect.formats, cooldown: .milliseconds(detect.cooldownMilliseconds))
+        case .photo(let photo): .photo(maxSide: CGFloat(photo.maxSide), quality: CGFloat(photo.quality))
+        }
     }
 
     private func syncCamera() {
@@ -125,32 +155,32 @@ final class UKServerUIPhotoCaptureRow: UIView, UKFormCameraControl {
             let data = await self.camera.capturePhoto()
             if let data {
                 let base64 = await Task.detached(priority: .userInitiated) { data.base64EncodedString() }.value
-                self.onCapture("data:image/jpeg;base64," + base64)
+                self.onOutput("data:image/jpeg;base64," + base64)
             }
             self.captureTask = nil
             self.syncCamera()
             self.render()
         }
-        column.setManualEnabled(false)
+        column.setShutterEnabled(false)
     }
 
     private func render() {
-        let status: UKScanViewfinder.Status = switch camera.status {
+        let status: UKCameraViewfinder.Status = switch camera.status {
         case .ready: .ready
         case .starting, .off: .loading("Starting camera…")
         case .failed(let message): .failed(message)
         }
+        let ready = active && camera.status == .ready
+        let activityText: String? = if ready, case .detect(let detect) = configuration { detect.activityText } else { nil }
         finder.apply(.init(
-            step: .photo,
             source: camera.source,
-            symbol: "camera",
-            label: "Live photo camera feed",
-            simulateTitle: "Simulate Photo",
+            label: label,
             status: status,
+            activityText: activityText,
             offersSettings: FormCameraController.offersSettings(camera.status),
             preview: camera.previewSession
         ))
-        column.setManualEnabled(active && camera.status == .ready && captureTask == nil)
+        column.setShutterEnabled(ready && captureTask == nil)
     }
 
     func applyGeometry(in scroller: UIScrollView, before footer: UIView?) -> Bool {

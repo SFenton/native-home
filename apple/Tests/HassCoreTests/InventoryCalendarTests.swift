@@ -77,13 +77,6 @@ struct InventoryCalendarTests {
         #expect(calendar.isoString(date) == "2026-03-07")
     }
 
-    @Test func addingMonthsClampsToTheMonthEnd() {
-        #expect(calendar.isoString(calendar.adding(months: 1, to: InventoryFixtures.date(2026, 1, 31))) == "2026-02-28")
-        #expect(calendar.isoString(calendar.adding(months: 1, to: InventoryFixtures.date(2024, 1, 31))) == "2024-02-29")
-        #expect(calendar.isoString(calendar.adding(months: 12, to: InventoryFixtures.date(2026, 10, 11))) == "2027-10-11")
-        #expect(calendar.isoString(calendar.adding(months: -1, to: InventoryFixtures.date(2026, 3, 31))) == "2026-02-28")
-    }
-
     // MARK: InventoryFormat
 
     @Test func quantityHasNoTrailingZeros() {

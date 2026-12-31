@@ -20,7 +20,6 @@ public struct ComponentGallery {
         case householdSettings = "household-settings"
         case climate
         case floatingActions = "floating-actions"
-        case inventory
         case formFlow = "form-flow"
         case chores
         case settings

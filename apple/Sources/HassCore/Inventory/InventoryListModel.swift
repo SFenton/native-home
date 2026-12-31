@@ -277,31 +277,11 @@ public final class InventoryModels {
         self.calendar = calendar
     }
 
-    /// The client the pages and Scan Item share.
-    public var everShelf: EverShelfClient { client }
-
     /// The model for a page, created once.
     public func model(for space: InventorySpace) -> InventoryListModel {
         if let model = models[space] { return model }
         let model = InventoryListModel(space: space, client: client, calendar: calendar)
         models[space] = model
         return model
-    }
-
-    /// Refreshes every loaded page concurrently after Scan Item adds stock.
-    public func refreshLoaded(excluding space: InventorySpace? = nil) async throws {
-        let loaded = models.filter { key, model in key != space && model.phase == .content }.map(\.value)
-        let tasks = loaded.map { model in Task { @MainActor in try await model.refresh() } }
-        var firstFailure: (any Error)?
-        for task in tasks {
-            do { _ = try await task.value }
-            catch { if firstFailure == nil { firstFailure = error } }
-        }
-        if let firstFailure { throw firstFailure }
-    }
-
-    /// Refreshes loaded pages best-effort for callers that have no retry surface.
-    public func refreshLoaded() async {
-        try? await refreshLoaded(excluding: nil)
     }
 }

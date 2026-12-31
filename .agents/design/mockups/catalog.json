@@ -3865,14 +3865,13 @@
       "id": "scan-item-sheet",
       "kind": "modal",
       "area": "inventory",
-      "title": "Add Item scanner (barcode, expiry, review)",
+      "title": "Add Item (code, expiry, review)",
       "path": "modals/inventory/scan-item-sheet",
       "sources": [
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlowFactory.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Camera/UKScanViewfinder.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow.swift",
+        "apple/Sources/HassUI/UIKitPort/Features/Camera/UKCameraViewfinder.swift",
         "apple/Sources/HassUI/Features/Camera/FormCamera.swift",
         "apple/Sources/HassCore/ServerUIFormFlow/ServerUIFormFlowEngine.swift"
       ],
@@ -7457,8 +7456,7 @@
       "path": "components/forms/form-flow-controls",
       "sources": [
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift"
       ],

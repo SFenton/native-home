@@ -162,7 +162,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     /// Re-measures the body and the column bar after a layout pass.
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if formView?.hostsScanCamera == true { formView?.applyScanCameraGeometry() }
+        if formView?.hostsCamera == true { formView?.applyCameraGeometry() }
         if nodesRest, view.window != nil { wakeNodes() }
         if keyboardBodyLimit != nil { formView?.requestInitialFocus() }
         nodes.values.compactMap { $0.view as? UKServerUIPinnedActions }.forEach { $0.layoutChanged() }
