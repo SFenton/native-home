@@ -377,34 +377,36 @@ final class ServerUIPreviewTests: XCTestCase {
         XCTAssertNil(context.connection, "Configured actions cannot reach the raw connection")
         XCTAssertNil(context.session)
         XCTAssertTrue(context.valuesPending)
-        let sources = try ServerUIRendererFixture.publication(ServerUIRendererFixture.liveJSON()).document.dataSources
+        let sources = try ServerUIRendererFixture.publication().document.dataSources
         let bindings = UKServerUIBindings(sources: sources, context: context)
-        let box = store.entity("alarm_control_panel.demo_panel")
-        store.replaceAll([EntityState(entityId: box.id, state: "armed_home")])
+        let box = store.entity("switch.demo_lamp")
+        func shown() -> String? { bindings.powers["source-power"]?.projection(entityID: box.id, symbol: "power").text }
+        store.replaceAll([EntityState(entityId: box.id, state: "on")])
         XCTAssertFalse(context.valuesPending)
-        XCTAssertEqual(bindings.alarms["source-panel"]?.projection.state, "armed_home")
+        XCTAssertEqual(shown(), "On")
         live.lifecycle.stop()
         XCTAssertTrue(store.entity(box.id) === box)
-        XCTAssertEqual(bindings.alarms["source-panel"]?.projection.state, "armed_home")
-        store.apply([EntityState(entityId: box.id, state: "disarmed")])
-        XCTAssertEqual(bindings.alarms["source-panel"]?.projection.state, "disarmed")
+        XCTAssertEqual(shown(), "On")
+        store.apply([EntityState(entityId: box.id, state: "off")])
+        XCTAssertEqual(shown(), "Off")
     }
 
     func testReadOnlyCallerFailsWithoutChangingLiveStateOrReportingSuccess() async throws {
         let store = EntityStore()
-        store.replaceAll([EntityState(entityId: "alarm_control_panel.demo_panel", state: "disarmed")])
+        store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "off")])
         let live = try UKServerUIPreviewLiveData(configuration: .init(server: "https://home.example.com", accountID: "demo"),
                                                credential: "test-only-token", directory: directory, store: store)
-        let publication = try ServerUIRendererFixture.publication(ServerUIRendererFixture.liveJSON())
+        let publication = try ServerUIRendererFixture.publication()
         let bindings = UKServerUIBindings(sources: publication.document.dataSources, context: live.context)
-        let alarm = try XCTUnwrap(bindings.alarms["source-panel"])
-        XCTAssertEqual(alarm.projection.spec.phase, .ready, "Read-only design keeps production control geometry")
-        let ticket = try alarm.reserve()
-        try alarm.execute(ticket)
-        await alarm.completion?.value
+        let power = try XCTUnwrap(bindings.powers["source-power"])
+        func projection() -> UKServerUIPowerSource.Projection { power.projection(entityID: "switch.demo_lamp", symbol: "power") }
+        XCTAssertEqual(projection().spec.phase, .ready, "Read-only design keeps production control geometry")
+        try power.perform(entityID: "switch.demo_lamp", spec: projection().spec)
+        let settled = await HostedPage.settle { !power.hasPendingIntent }
+        XCTAssertTrue(settled)
         XCTAssertEqual(live.caller.blockedCommands, 1)
-        XCTAssertTrue(alarm.projection.failed)
-        XCTAssertEqual(store.value("alarm_control_panel.demo_panel")?.state, "disarmed")
+        XCTAssertTrue(projection().failed)
+        XCTAssertEqual(store.value("switch.demo_lamp")?.state, "off")
         do {
             _ = try await live.caller.callServiceWithResponse("script", "demo_run", data: [:])
             XCTFail("The response-bearing command path accepted a live mutation")

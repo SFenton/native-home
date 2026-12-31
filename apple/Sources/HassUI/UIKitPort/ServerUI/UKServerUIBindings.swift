@@ -25,7 +25,6 @@ final class UKServerUIBindings {
     let context: UKContext
     private(set) var definitions: [String: D.Source]
     private(set) var powers: [String: UKServerUIPowerSource]
-    private(set) var alarms: [String: UKServerUIAlarmSource]
     private(set) var weather: [String: UKServerUIWeatherSource] = [:]
     private(set) var lights: [String: ServerUIHomeLightSource] = [:]
     private var homeLightActions: OptimisticActions?
@@ -86,12 +85,6 @@ final class UKServerUIBindings {
             if case .powerToggle = $0 { return ($0.id, UKServerUIPowerSource(context: context)) }
             return nil
         })
-        alarms = Dictionary(uniqueKeysWithValues: sources.compactMap {
-            if case .alarmMode(_, let entityID) = $0 {
-                return ($0.id, UKServerUIAlarmSource(entityID: entityID, context: context))
-            }
-            return nil
-        })
         let climateController = context.caller.map {
             ClimateController(store: context.store, caller: $0, configuredEntityIds: Self.climateTargets(sources))
         }
@@ -130,7 +123,6 @@ final class UKServerUIBindings {
         }
         // A dependency change can retarget an otherwise identical model descriptor.
         if !changed.isEmpty, powers.values.contains(where: \.hasPendingIntent)
-            || alarms.values.contains(where: \.hasPendingIntent)
             || lights.values.contains(where: \.hasPendingIntent)
             || climates.values.contains(where: \.hasPendingIntent)
             || devices.values.contains(where: \.hasPendingIntent)
@@ -159,11 +151,6 @@ final class UKServerUIBindings {
             guard case .powerToggle = source else { return nil }
             let retained = definitions[source.id] == source ? powers[source.id] : nil
             return (source.id, retained ?? UKServerUIPowerSource(context: context))
-        })
-        alarms = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
-            guard case .alarmMode(_, let entityID) = source else { return nil }
-            let retained = definitions[source.id] == source ? alarms[source.id] : nil
-            return (source.id, retained ?? UKServerUIAlarmSource(entityID: entityID, context: context))
         })
         devices = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
             guard case .roomDevice(_, let descriptor) = source, let caller = context.caller ?? context.connection else { return nil }
@@ -560,17 +547,6 @@ final class UKServerUIBindings {
             case "isOn": return state.spec.phase == .unavailable ? .unavailable : .ready(.bool(state.spec.isOn == true))
             default: return .unavailable
             }
-        case .alarmMode:
-            guard read.path == ["phase"], let alarm = alarms[read.sourceId] else { return .unavailable }
-            let phase = alarm.projection.spec.phase
-            return .ready(.string(context.valuesPending ? "loading" : phase == .ready ? "ready" : phase == .inFlight ? "inFlight" : "unavailable"))
-        case .securityDoor:
-            // The door's phase comes from the entity alone: the tile that shows it is a `state-tile` (`ServerUIDoorLowering`).
-            guard read.path == ["phase"], case .securityDoor(_, let entityID, _)? = definitions[read.sourceId] else { return .unavailable }
-            if context.valuesPending { return .ready(.string("loading")) }
-            let live = context.store.entity(entityID).state
-            let sendable = context.caller != nil && context.connection.map({ SecurityScreen.canSend($0.status) }) != false
-            return .ready(.string(sendable && !ScreenshotPrivacy.isRedacting && live?.isUnavailable == false ? "ready" : "unavailable"))
         case .climate:
             guard read.path.count == 1, let climate = climates[read.sourceId] else { return .unavailable }
             if read.path != ["phase"] {

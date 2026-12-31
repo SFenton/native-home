@@ -454,10 +454,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
 
         try bindings.validateReplacement(candidate.document.dataSources)
-        if candidate.document.navigation != publication.document.navigation,
-           bindings.alarms.values.contains(where: \.hasPendingIntent) {
-            throw blocked()
-        }
         if candidate.document != publication.document,
            bindings.climates.values.contains(where: \.hasPendingIntent) {
             throw blocked("/document/pages")
@@ -563,23 +559,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         for (id, action) in targets(publication.document) where next[id] != action {
             if bindings.hasPendingDomainIntent(action.sourceId) { throw blocked("/document/dataSources") }
         }
-        let nextAlarms = alarmTiles(candidate)
-        for (id, attachment) in alarmTiles(publication.document) where nextAlarms[id] != attachment {
-            if let sourceID = attachment.tile.alarm?.sourceId, bindings.alarms[sourceID]?.hasPendingIntent == true {
-                throw blocked("/document/dataSources")
-            }
-        }
-        let nextSecurity = securityControls(candidate)
-        for (id, attachment) in securityControls(publication.document) where nextSecurity[id] != attachment {
-            let source: String
-            switch attachment.component {
-            case .alarmPanel(let panel): source = panel.sourceId
-            default: continue
-            }
-            if bindings.alarms[source]?.hasPendingIntent == true {
-                throw blocked("/document/dataSources")
-            }
-        }
         let nextDevices = deviceControls(candidate)
         let sourceChanged = candidate.dataSources != publication.document.dataSources
         for (id, attachment) in deviceControls(publication.document) where nextDevices[id] != attachment || sourceChanged {
@@ -644,29 +623,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return result
     }
 
-    private struct SecurityAttachment: Equatable {
-        let surfaceID: String
-        let component: D.Component
-    }
-
-    private func securityControls(_ document: D) -> [String: SecurityAttachment] {
-        var result: [String: SecurityAttachment] = [:]
-        func visit(_ components: [D.Component], surfaceID: String) {
-            for component in components {
-                switch component {
-                case .alarmPanel:
-                    result[component.node.id] = .init(surfaceID: surfaceID, component: component)
-                default: break
-                }
-                visit(component.childComponents, surfaceID: surfaceID)
-            }
-        }
-        for surface in document.surfaces {
-            visit(surface.components, surfaceID: surface.id)
-        }
-        return result
-    }
-
     private enum DeviceDefinition: Equatable {
         case roomDevice(ServerUIRoomDeviceControl)
         case humidifierNumber(ServerUIDialHumidifierNumber)
@@ -702,11 +658,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return result
     }
 
-    private struct AlarmAttachment: Equatable {
-        let surfaceID: String
-        let tile: D.NavigationTile
-    }
-
     private struct CameraAttachment: Equatable {
         let surfaceID: String
         let sourceID: String
@@ -732,24 +683,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         for surface in document.surfaces {
             visit(surface.components, surfaceID: surface.id, ancestry: [])
-        }
-        return result
-    }
-
-    private func alarmTiles(_ document: D) -> [String: AlarmAttachment] {
-        var result: [String: AlarmAttachment] = [:]
-        func visit(_ components: [D.Component], surfaceID: String) {
-            for component in components {
-                switch component {
-                case .navigationTile(let tile) where tile.alarm != nil:
-                    result[tile.node.id] = AlarmAttachment(surfaceID: surfaceID, tile: tile)
-                default: break
-                }
-                visit(component.childComponents, surfaceID: surfaceID)
-            }
-        }
-        for surface in document.surfaces {
-            visit(surface.components, surfaceID: surface.id)
         }
         return result
     }
@@ -2558,81 +2491,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if let page = topAuthoredModalPage {
             modal?.isModalInPresentation = nativeExitGate?.blocksExit(page) == true
         }
-    }
-
-    /// Runs an alarm panel mode change and reports any failure through ``onError``.
-    func activateAlarmPanel(_ panel: D.AlarmPanel, mode: String, expected: TileActionSpec,
-                            from page: UKServerUIPage, source: UIView) {
-        do { try performAlarmPanel(panel, mode: mode, expected: expected, from: page, source: source) }
-        catch let error as UKServerUIRendererError { onError(error) }
-        catch { onError(blocked()) }
-    }
-
-    /// Validates an alarm panel mode change against the published document and sends it; throws when the document no longer agrees.
-    func performAlarmPanel(_ panel: D.AlarmPanel, mode: String, expected: TileActionSpec,
-                           from page: UKServerUIPage, source: UIView) throws {
-        let attachment = SecurityAttachment(surfaceID: page.surfaceID, component: .alarmPanel(panel))
-        guard senderStack(page) != nil, !isBusy, activeAlert == nil, panel.modes.contains(where: { $0.state == mode }),
-              securityControls(publication.document)[panel.node.id] == attachment,
-              let model = bindings.alarms[panel.sourceId] else { throw blocked() }
-        let ticket = try model.reserveMode(mode, expected: expected, confirmation: panel.confirmation.spec)
-        try runAlarm(ticket, model: model, identifier: panel.node.id, from: page, source: source) { [weak self] in
-            guard let self else { return false }
-            return self.bindings.alarms[panel.sourceId] === model
-                && self.securityControls(self.publication.document)[panel.node.id] == attachment
-        }
-    }
-
-    /// The navigation body never reaches this boundary. Only the configured provider disc does.
-    func activateAlarm(_ tile: D.NavigationTile, expected: TileActionSpec, from page: UKServerUIPage, source: UIView) {
-        do { try performAlarm(tile, expected: expected, from: page, source: source) }
-        catch let error as UKServerUIRendererError { onError(error) }
-        catch { onError(blocked()) }
-    }
-
-    /// Sends an alarm tile's intent once its ticket and the published document agree.
-    func performAlarm(_ tile: D.NavigationTile, expected: TileActionSpec, from page: UKServerUIPage, source: UIView) throws {
-        guard senderStack(page) != nil, !isBusy, activeAlert == nil,
-              alarmTiles(publication.document)[tile.node.id] == AlarmAttachment(surfaceID: page.surfaceID, tile: tile),
-              let binding = tile.alarm,
-              let model = bindings.alarms[binding.sourceId] else { throw blocked() }
-        let ticket = try model.reserve(expected: expected)
-        try runAlarm(ticket, model: model, identifier: tile.node.id, from: page, source: source) { [weak self, weak page] in
-            guard let self, let page else { return false }
-            return self.bindings.alarms[binding.sourceId] === model
-                && self.alarmTiles(self.publication.document)[tile.node.id] == AlarmAttachment(surfaceID: page.surfaceID, tile: tile)
-        }
-    }
-
-    private func runAlarm(_ ticket: UKServerUIAlarmSource.Ticket, model: UKServerUIAlarmSource, identifier: String,
-                          from page: UKServerUIPage, source: UIView, attached: @escaping () -> Bool) throws {
-        guard let confirmation = ticket.spec.confirmation else {
-            try model.execute(ticket)
-            return
-        }
-        guard page.view.window != nil else { model.cancel(ticket); throw blocked() }
-        let revision = publication.revision
-        let alert = UIAlertController(title: confirmation.title, message: confirmation.message,
-                                      preferredStyle: confirmation.style == .dialog ? .actionSheet : .alert)
-        let confirm = UIAlertAction(title: confirmation.confirmVerb, style: confirmation.isDestructive ? .destructive : .default) { [weak self, weak page] _ in
-            defer { model.cancel(ticket) }
-            guard let self else { return }
-            do {
-                guard let page, self.senderStack(page) != nil, self.publication.revision == revision,
-                      attached()
-                else { throw self.blocked() }
-                try model.execute(ticket)
-            } catch let error as UKServerUIRendererError { self.onError(error) }
-            catch { self.onError(self.blocked()) }
-        }
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in model.cancel(ticket) })
-        alert.addAction(confirm)
-        if !confirmation.isDestructive { alert.preferredAction = confirm }
-        if let popover = alert.popoverPresentationController {
-            popover.sourceView = source
-            popover.sourceRect = source.bounds
-        }
-        page.ukPresent(alert, identifiers: [confirmation.confirmVerb: identifier + ".confirm", "Cancel": identifier + ".cancel"])
     }
 
     // MARK: - Authored service calls

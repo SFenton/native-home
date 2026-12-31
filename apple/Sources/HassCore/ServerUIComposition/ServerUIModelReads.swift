@@ -69,7 +69,6 @@ enum ServerUIModelReads {
         case .vacuum: ["stateText": .string, "batteryText": .string, "phase": .string]
         case .householdAwayStatus: ["mode": .string, "state": .string, "phase": .string]
         case .camera: ["stateText": .string, "phase": .string]
-        case .alarmMode, .securityDoor: ["phase": .string]
         case .appState(_, let topic): ServerUIAppState.fields(topic)
         default: nil
         }

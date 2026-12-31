@@ -106,9 +106,6 @@ Owner, 2026-10-18: "make sure background color changes are animated, and that ev
 | **RoomDevices** `BathroomFanRoomTile` | power, lock | `GlassTile` | Inherits | `GlassTileFace` (fan lane owns the layout) | — |
 | **Rooms** cards, Quick Links | active, alarm fill | `GlassTile` | Inherits | `GlassTileFace` (fillRGB is part of the key) | — |
 | **Rooms** `RoomChip` | filled | `StatusChipButton` | OK | — | — |
-| **Security** tiles | open/closed, locked/jammed | `GlassTile` | Inherits | `GlassTileFace`; lock glyph `.symbolEffect(.replace)` | `SecurityTilesTests` |
-| **Security** `AlarmModeButton` | selected, mode | Fill and ink jump | Fix | `state` (the selected fill carries `.tintedGlassEdge`, which fades with it) | `SecuritySystemSheetTests` |
-| **Security** `AlarmPanel` | alarm state, triggered | Overlay jumps | Fix | `state` (no pulse: the triggered colour holds steady) | `SecuritySystemSheetTests` |
 | **Settings** `HouseholdActionTile`, `VehicleDoorsTile`, `GlassStateTile` | active | `GlassTile` | Inherits | `GlassTileFace` | — |
 | **Settings** `AppIconChoiceButton` | selected | Check jumps | Fix | `quick` | `AppIconTests` |
 | **Settings** `SettingsLinkRow`, `FeedbackAttachmentTile` | none | — | Static | — | — |
@@ -169,7 +166,6 @@ Every row above is built except the ones marked **open**. The audit name is what
 | `InventoryRow` | Done: selected wash | `InventoryRow` | needs an `InventoryModels` | open |
 | `PowerButton` (`RemoteButtonIcon`) | Done | `RemoteButtonIcon` | needs a `MediaRemoteController` | open |
 | `GrillControls` flame badge, `DeviceStatusPill` | Done | `GrillControls`, `DeviceStatusPill` | `MotionComponentsTests` | `deviceStatusPill` |
-| `AlarmModeButton`, `AlarmPanel` | Done: fill, ink, triggered wash (steady, no pulse) | `AlarmModeButton`, `AlarmPanel` | `MotionComponentsTests` | `alarmMode` |
 | `AppIconChoiceButton` | Done: ring | `AppIconChoiceButton` | `MotionComponentsTests` | open |
 | `DayPicker`, `SprinklerRow` | Done | `DayPicker`, `SprinklerRow` | `MotionComponentsTests` | `dayPicker`, `sprinklerRow` |
 | `VacationChecklistRow` | Done | `VacationChecklistRow` | `MotionComponentsTests` | `vacationChecklistRow` |

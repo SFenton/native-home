@@ -13,6 +13,11 @@ import UIKit
 @MainActor
 final class UKSymbolPartView: UIView, UKStackMeasuring {
     private let imageView = UIImageView()
+    /// The circle behind the symbol (`sh.symbol-disc@1`), hidden without one.
+    private let disc = UIView()
+    private var discDiameter: CGFloat? { applied?.disc.map { CGFloat($0.size / size.points) * drawnPoints } }
+    /// The circle's colour and frame now, for tests.
+    var drawnDisc: (color: UIColor?, frame: CGRect)? { applied?.disc == nil ? nil : (disc.backgroundColor, disc.frame) }
     /// The symbol name drawn now.
     private(set) var name = ""
     /// How many times the image was built, for tests that a tick which changes nothing builds none.
@@ -33,6 +38,8 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
     override init(frame: CGRect) {
         super.init(frame: frame)
         imageView.contentMode = .scaleAspectFit
+        disc.isUserInteractionEnabled = false
+        addSubview(disc)
         addSubview(imageView)
         isUserInteractionEnabled = false
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UKSymbolPartView, _) in
@@ -55,6 +62,8 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
         rendering = value.rendering
         trim = value.trim
         imageView.tintColor = value.tint.map(UKStyledText.color) ?? .label
+        disc.isHidden = value.disc == nil
+        disc.backgroundColor = value.disc.map { UKStyledText.color($0.fill) }
         switch value.accessibility {
         case .hidden:
             isAccessibilityElement = false
@@ -102,6 +111,7 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
     }
 
     override var intrinsicContentSize: CGSize {
+        if let discDiameter { return CGSize(width: ceil(discDiameter), height: ceil(discDiameter)) }
         guard let image = imageView.image else { return CGSize(width: drawnPoints, height: drawnPoints) }
         return CGSize(width: ceil(image.size.width - inset), height: ceil(image.size.height))
     }
@@ -115,7 +125,12 @@ final class UKSymbolPartView: UIView, UKStackMeasuring {
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         let drawn = max(0, natural.width - inset)
         let midX = rtl ? bounds.width - drawn / 2 : drawn / 2
-        let center = CGPoint(x: midX - (rtl ? -inset : inset) / 2, y: bounds.midY)
+        var center = CGPoint(x: midX - (rtl ? -inset : inset) / 2, y: bounds.midY)
+        if let discDiameter {
+            disc.frame = CGRect(x: rtl ? bounds.width - discDiameter : 0, y: (bounds.height - discDiameter) / 2, width: discDiameter, height: discDiameter)
+            disc.layer.cornerRadius = discDiameter / 2
+            center = CGPoint(x: disc.frame.midX, y: disc.frame.midY)
+        }
         let transform = imageView.transform
         imageView.transform = .identity
         imageView.bounds = CGRect(origin: .zero, size: natural)

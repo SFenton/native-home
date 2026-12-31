@@ -46,6 +46,7 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
     var onActivate: (() -> Void)?
 
     private let surface = UIView()
+    private let ground: TileSurface
     private var moduleSurface: UKModuleView?
     private var lines: [UIView] = []
     /// The surface drawn now, so an observation tick that changes nothing does not rebuild it.
@@ -63,8 +64,10 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
         override func accessibilityActivate() -> Bool { activate?() ?? false }
     }
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    /// - Parameter surface: Where the stack sits, which picks the look of its module surface.
+    init(surface ground: TileSurface = .page) {
+        self.ground = ground
+        super.init(frame: .zero)
         surface.isUserInteractionEnabled = false
         insertSubview(surface, at: 0)
         addAction(UIAction { [weak self] _ in _ = self?.activate() }, for: .touchUpInside)
@@ -161,7 +164,7 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
         guard let value else { return }
         switch value {
         case .module(let density):
-            let module = UKModuleView(density == .dense ? .dense : .thin)
+            let module = UKModuleView(density == .dense ? .dense : .thin, surface: ground)
             module.isUserInteractionEnabled = false
             insertSubview(module, aboveSubview: surface)
             moduleSurface = module

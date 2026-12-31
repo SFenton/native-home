@@ -211,7 +211,7 @@ struct ServerUIStateStyleTests {
     }
 
     @Test func noOverridesLeavesTheStyleUntouched() {
-        #expect(StateStyle.alarm.applying([]) == StateStyle.alarm)
+        #expect(StateStyle.lock.applying([]) == StateStyle.lock)
     }
 
     // MARK: Defaults of the colour layer

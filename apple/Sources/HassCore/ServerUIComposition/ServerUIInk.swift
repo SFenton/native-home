@@ -36,6 +36,9 @@ public struct ServerUIInk: Equatable, Sendable {
     /// Creates an ink that is `color` in both appearances.
     public init(_ color: Color) { self.init(light: color, dark: color) }
 
+    /// The ink `rule` picks now, or this one without a rule (`sh.ink-rules@1`).
+    public func ruled(_ rule: ServerUIConditional<ServerUIInk>?, in environment: some ServerUIReading) -> ServerUIInk { rule?.resolve(environment) ?? self }
+
     /// The colour for an appearance.
     public func color(isDark: Bool) -> Color { isDark ? dark : light }
 }

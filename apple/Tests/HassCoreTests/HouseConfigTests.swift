@@ -46,8 +46,6 @@ struct HouseConfigTests {
     @Test func sectionsAreWhatTheFacadesRead() {
         let demo = DemoHouse.config
         #expect(demo.home.cameras == HomeConfig.cameras)
-        #expect(demo.security.controlTiles == SecurityConfig.controlTiles)
-        #expect(demo.security.alarmEntityId == SecurityConfig.alarmEntityId)
         #expect(demo.climate.rooms == ClimateConfig.rooms)
         #expect(demo.customLights.lights == CustomLightsConfig.lights)
         #expect(demo.food.spaces == FoodConfig.spaces)
@@ -56,7 +54,6 @@ struct HouseConfigTests {
         #expect(demo.household.presenceRooms == HouseholdSettingsConfig.Admin.presenceRooms)
         #expect(demo.media.remotes == MediaRemotes.all)
         #expect(demo.media.pageSections == MediaPageConfig.sections)
-        #expect(demo.security.garageDoors == ["left": SecurityConfig.leftGarageDoorEntityId, "right": SecurityConfig.rightGarageDoorEntityId])
         #expect(demo.roomDevices.bathroomFans == BathroomFanConfig.all)
         #expect(demo.sprinklers.controllers == SprinklersConfig.controllers)
         #expect(demo.vacation.checklist == Vacation.checklist)
@@ -234,7 +231,6 @@ struct HouseConfigTests {
         let demo = DemoHouse.config
         let fanPowers = Set(demo.roomDevices.bathroomFans.map(\.powerEntityId))
         #expect(Set(demo.rooms.shared.bathroomFanSheets.keys) == fanPowers)
-        #expect(demo.security.garageDoors.count == 2)
     }
 
     // MARK: - Envelope

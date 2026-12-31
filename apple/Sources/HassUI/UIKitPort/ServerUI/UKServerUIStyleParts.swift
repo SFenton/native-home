@@ -33,7 +33,9 @@ enum UKServerUIStyleParts {
             guard let page, let action = stack.action else { return }
             page.renderer?.activate(action, from: page, source: view)
         }
-        view.apply(stack, members: shown, label: label, spokenValue: value, isEnabled: enabled)
+        var drawn = stack
+        if stack.fillRule != nil || stack.borderRule != nil { drawn.surface = stack.drawnSurface(in: renderer.reader()) }
+        view.apply(drawn, members: shown, label: label, spokenValue: value, isEnabled: enabled)
     }
 
     /// Binds a symbol part: the symbol its rule picks from state (the last one while the rule loads), its turn and its label.
@@ -53,7 +55,10 @@ enum UKServerUIStyleParts {
             shown = symbol
             var label: String?
             if case .image(let slot) = part.accessibility { label = words(slot, name: "label", memories: memories, in: renderer, fallback: part.node.title) }
-            view.apply(part, label: label)
+            var drawn = part
+            drawn.tint = part.tint?.ruled(part.tintRule, in: reader)
+            if let disc = part.disc { drawn.disc?.fill = disc.fill.ruled(disc.fillRule, in: reader) }
+            view.apply(drawn, label: label)
             view.show(name: ServerUISymbolFallback.resolve(symbol.name))
             if let rotate = part.rotate, case .value(.number(let degrees)) = rotate.evaluate(reader) { view.turn(by: degrees) }
             else if part.rotate != nil { view.turn(by: 0) }

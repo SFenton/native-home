@@ -226,7 +226,7 @@ struct StateGoldenTests {
             if item.fixedBy != nil { fixed += item.ids.count }
         }
         // The counts the PR reports; a flipped or added entry changes them and this fails until the numbers are restated.
-        #expect(byClass == ["native": 31, "fixture": 7])
+        #expect(byClass == ["native": 31, "fixture": 5])
         #expect(fixed == 24)
         #expect(Self.expected.allSatisfy { $0.fixedBy == nil || $0.fixedBy == "state-text-core" })
     }

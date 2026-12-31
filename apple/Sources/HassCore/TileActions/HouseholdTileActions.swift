@@ -25,7 +25,7 @@ public enum HouseholdTileActions {
     /// The provider kind of a configured Settings tile that is not a switch: the vehicle's Doors a ``TileActionKind/lock``, a
     /// reading shows state only. A switch is named by its control kind (``kind(of:)-(HouseholdSettingsTarget.Kind)``).
     public static func kind(of tile: HouseholdSettingsConfig.Tile) -> TileActionKind {
-        tile.entityId == SecurityConfig.vehicleLockEntityId ? .lock : .none
+        tile.entityId == HouseholdSettingsConfig.Vehicle.lockEntityId ? .lock : .none
     }
 
     /// A non-switch Settings tile's class: no tile here opens anything, so it acts or it reads.
@@ -65,6 +65,6 @@ public enum HouseholdTileActions {
 
     // MARK: - Car Doors
 
-    /// The vehicle's door lock: the lock disc (Unlock, Lock), the same provider as the Security page's Car tile.
-    public static var doors: StateStyleActions { StateStyleActions(.lock, entityId: SecurityConfig.vehicleLockEntityId) }
+    /// The vehicle's door lock: the lock disc (Unlock, Lock).
+    public static var doors: StateStyleActions { StateStyleActions(.lock, entityId: HouseholdSettingsConfig.Vehicle.lockEntityId) }
 }

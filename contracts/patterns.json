@@ -1913,6 +1913,7 @@
               "legacy"
             ],
             "Vehicle": [
+              "lockEntityId",
               "tiles"
             ],
             "MasterBedroom": [
@@ -1959,7 +1960,6 @@
               "expiringSoonEntityId",
               "foodSpaceEntityIds",
               "items",
-              "securityEntityId",
               "totalItemsEntityId"
             ],
             "RecipeServiceData": [
@@ -1995,20 +1995,6 @@
               "all",
               "toggleScript"
             ],
-            "SecurityConfig": [
-              "alarmEntityId",
-              "controlTiles",
-              "frontDoorLockEntityId",
-              "leftGarageDoorEntityId",
-              "rightGarageDoorEntityId",
-              "showsVehicleSection",
-              "vehicleLockEntityId",
-              "vehicleTiles"
-            ],
-            "SecurityPage": [
-              "chips",
-              "doorTiles"
-            ],
             "Source": [
               "fortnite",
               "off",
@@ -2025,12 +2011,6 @@
               "defaultStartTime",
               "lowBatteryPercent",
               "visibilityEntityId"
-            ],
-            "UKSecurityStatusRail": [
-              "chips"
-            ],
-            "UKSecurityViewController": [
-              "doorTiles"
             ],
             "Vacation": [
               "checklist",

@@ -90,7 +90,8 @@
       "title": "Security",
       "path": "pages/security/security",
       "sources": [
-        "apple/Sources/HassUI/Features/Security/SecurityScreen.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift"
       ],
       "docs": [
         ".agents/pages/security/spec.md",
@@ -131,7 +132,8 @@
       "owner": "security-climate",
       "mockup": "pages/security/security/security.html",
       "status": "shipped",
-      "weight": 3
+      "weight": 3,
+      "composition": "published"
     },
     {
       "id": "climate",
@@ -1683,7 +1685,8 @@
       "title": "Disarm the Security System? (alert)",
       "path": "modals/security/disarm-confirm-alert",
       "sources": [
-        "apple/Sources/HassUI/Features/Security/SecuritySystemSheet.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift"
       ],
       "docs": [
         ".agents/pages/security/ios.md"
@@ -1710,7 +1713,8 @@
       "status": "shipped",
       "presentation": "alert",
       "note": "Destructive red Disarm plus Cancel; message 'Doors and motion stop triggering the alarm.'",
-      "weight": 0.5
+      "weight": 0.5,
+      "composition": "published"
     },
     {
       "id": "security-system-sheet",
@@ -1719,7 +1723,8 @@
       "title": "Security System sheet (alarm card)",
       "path": "modals/security/security-system-sheet",
       "sources": [
-        "apple/Sources/HassUI/Features/Security/SecuritySystemSheet.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift"
       ],
       "docs": [
         ".agents/pages/security/ios.md"
@@ -1757,7 +1762,8 @@
       "status": "shipped",
       "presentation": "sheet (page, fitted)",
       "deviceNote": "Page sheet on iPad; same AlarmPanel appears inline on the Security page.",
-      "weight": 2
+      "weight": 2,
+      "composition": "published"
     },
     {
       "id": "climate-automation-details",
@@ -4151,7 +4157,8 @@
       "title": "Quick Links: Security System detail",
       "path": "modals/shell/quick-links-security-system",
       "sources": [
-        "apple/Sources/HassUI/Features/Security/SecuritySystemSheet.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift"
       ],
       "docs": [],
       "patterns": [],
@@ -4176,7 +4183,8 @@
       "status": "shipped",
       "presentation": "push inside sheet",
       "note": "Reuses SecurityControls; same alarm alert.",
-      "weight": 1
+      "weight": 1,
+      "composition": "published"
     },
     {
       "id": "sign-out-alert",
@@ -4695,7 +4703,8 @@
       "title": "Alarm card (badge, mode, four mode buttons)",
       "path": "components/security/alarm-panel",
       "sources": [
-        "apple/Sources/HassUI/Features/Security/SecuritySystemSheet.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift"
       ],
       "docs": [
         ".agents/pages/security/ios.md",
@@ -4729,7 +4738,8 @@
       "owner": "security-climate",
       "mockup": "components/security/alarm-panel/alarm-panel.html",
       "status": "shipped",
-      "weight": 1
+      "weight": 1,
+      "composition": "published"
     },
     {
       "id": "security-door-tiles",
@@ -4738,7 +4748,7 @@
       "title": "Door tiles (lock, garage door)",
       "path": "components/security/security-door-tiles",
       "sources": [
-        "apple/Sources/HassCore/ServerUIComposition/ServerUIDoorLowering.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift"
       ],
       "docs": [

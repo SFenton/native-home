@@ -27,6 +27,17 @@ extension ServerUICompositionCompiler {
         return try .init(inkColor(c))
     }
 
+    /// An ink slot that may follow a rule (`sh.ink-rules@1`): the ink without the rule (its `otherwise`), and the rule.
+    mutating func ruledInk(_ c: Cursor) throws -> (ink: ServerUIInk, rule: ServerUIConditional<ServerUIInk>?) {
+        guard try c.s("type") == "conditional" else { return try (ink(c), nil) }
+        require("rules"); require("ink-rules")
+        let otherwise = try ink(c.field("otherwise"))
+        let cases = try c.field("cases").array().map {
+            try ServerUIConditional<ServerUIInk>.Case(when: predicate($0.field("when")), then: ink($0.field("then")))
+        }
+        return (otherwise, .init(cases: cases, otherwise: otherwise))
+    }
+
     // MARK: Text
 
     /// The look fields of a text and the ids they need (`sh.text-style@1`): a style the older six do not name, or any of `font`, `ink`,
@@ -49,7 +60,7 @@ extension ServerUICompositionCompiler {
                 look.scale = try .init(points: points, relativeTo: scale.e("relativeTo"), maxPoints: cap)
             }
         }
-        if props.value["ink"] != nil { look.ink = try ink(props.field("ink")) }
+        if props.value["ink"] != nil { (look.ink, look.inkRule) = try ruledInk(props.field("ink")) }
         if props.value["lines"] != nil { look.lines = try props.i("lines") }
         look.align = try props.value["align"] == nil ? nil : props.e("align")
         look.overflow = try props.value["overflow"] == nil ? nil : props.e("overflow")
@@ -99,7 +110,7 @@ extension ServerUICompositionCompiler {
             value.collapse = rule
         }
         if props.value["dividers"] != nil { value.dividers = try line(props.field("dividers")) }
-        if props.value["surface"] != nil { value.surface = try stackSurface(props.field("surface")) }
+        if props.value["surface"] != nil { try stackSurface(props.field("surface"), into: &value) }
         if props.value["actionScope"] != nil {
             require("stack-background-action")
             value.actionScope = try props.e("actionScope")
@@ -134,14 +145,22 @@ extension ServerUICompositionCompiler {
 
     private func line(_ c: Cursor) throws -> ServerUIStack.Line { try .init(ink: ink(c.field("ink")), width: c.n("width")) }
 
-    private func stackSurface(_ c: Cursor) throws -> ServerUIStack.Surface {
-        if try c.s("type") == "module" { return try .module(density: c.e("density")) }
+    private mutating func stackSurface(_ c: Cursor, into value: inout ServerUIStack) throws {
+        if try c.s("type") == "module" { value.surface = try .module(density: c.e("density")); return }
         var radius: Double?
         if c.value["radius"] != nil {
             let item = try c.field("radius")
             if try item.s("type") == "points" { radius = try item.n("value") }
         }
-        return try .fill(ink(c.field("fill")), border: c.value["border"] == nil ? nil : line(c.field("border")), radius: radius)
+        let fill = try ruledInk(c.field("fill"))
+        var border: ServerUIStack.Line?
+        value.fillRule = fill.rule
+        if c.value["border"] != nil {
+            let item = try c.field("border"), ink = try ruledInk(item.field("ink"))
+            border = try .init(ink: ink.ink, width: item.n("width"))
+            value.borderRule = ink.rule
+        }
+        value.surface = .fill(fill.ink, border: border, radius: radius)
     }
 
     /// A stack's `a11y` and `action`: what each word means with the other, and that nothing inside takes a tap of its own.
@@ -173,7 +192,10 @@ extension ServerUICompositionCompiler {
     /// A `shape`: a capsule, a rectangle or a circle of one colour. Decoration, so it has no accessibility field.
     mutating func shapeComponent(_ node: D.Node, props: Cursor) throws -> D.Component {
         require("stack"); require("text-style")
-        return try .shape(.init(node: node, form: props.e("form"), width: props.n("width"), height: props.n("height"), fill: ink(props.field("fill"))))
+        let fill = try ruledInk(props.field("fill"))
+        var part = try ServerUIShapePart(node: node, form: props.e("form"), width: props.n("width"), height: props.n("height"), fill: fill.ink)
+        part.fillRule = fill.rule
+        return .shape(part)
     }
 
     /// A `symbol`: a symbol drawn on its own (`sh.symbol-part@1`).
@@ -196,7 +218,13 @@ extension ServerUICompositionCompiler {
         // A multicolor symbol draws its own colours: a tint is for a monochrome one.
         if props.value["tint"] != nil {
             if rendering == .multicolor { add(.invalidCombination, props.path("tint")) }
-            part.tint = try ink(props.field("tint"))
+            let tint = try ruledInk(props.field("tint"))
+            (part.tint, part.tintRule) = (tint.ink, tint.rule)
+        }
+        if props.value["disc"] != nil {
+            require("symbol-disc")
+            let item = try props.field("disc"), fill = try ruledInk(item.field("fill"))
+            part.disc = try .init(size: item.n("size"), fill: fill.ink, fillRule: fill.rule)
         }
         part.trim = try props.value["trim"] == nil ? .none : props.e("trim")
         if props.value["rotate"] != nil {

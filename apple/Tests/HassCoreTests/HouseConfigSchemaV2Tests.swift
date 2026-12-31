@@ -91,13 +91,6 @@ struct HouseConfigSchemaV2Tests {
         }
     }
 
-    @Test func garageDoorsAreReadByRole() {
-        HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            #expect(SecurityConfig.leftGarageDoorEntityId == DemoHouse.config.security.garageDoors["left"])
-            #expect(SecurityConfig.rightGarageDoorEntityId == DemoHouse.config.security.garageDoors["right"])
-        }
-    }
-
     @Test func sourceSelectActionsReadTheDocumentsGraphs() throws {
         HouseConfigSource.$scoped.withValue(DemoHouse.source) {
             let select = DemoHouse.config.media.sourceSelect

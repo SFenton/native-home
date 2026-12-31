@@ -4482,15 +4482,6 @@
       "note": "A navigation tile fill that follows a condition: a case is an exact fill, never clamped."
     },
     {
-      "file": "reject/rules-conditional-alarm-fill.json",
-      "outcome": "reject",
-      "note": "An alarm appearance is a keyed state table and stays literal: a conditional fill is refused there.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/alarm/states/0/appearance/fill/blue"
-      }
-    },
-    {
       "file": "reject/rules-conditional-no-otherwise.json",
       "outcome": "reject",
       "note": "A conditional look has an otherwise.",
@@ -4722,15 +4713,6 @@
       "issue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/value/from/sourceId"
-      }
-    },
-    {
-      "file": "reject/bound-color-on-alarm-fill.json",
-      "outcome": "reject",
-      "note": "A keyed state table stays literal: an alarm appearance takes no bound color.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/alarm/states/0/appearance/fill/blue"
       }
     },
     {
@@ -6385,15 +6367,6 @@
       "file": "reject/rgba-ink-bound-color.json",
       "outcome": "reject",
       "note": "An ink is an exact colour or a pair: an entity's colour is not one.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/ink/type"
-      }
-    },
-    {
-      "file": "reject/rgba-ink-conditional.json",
-      "outcome": "reject",
-      "note": "An ink is not chosen by a rule.",
       "issue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/ink/type"
@@ -11060,17 +11033,6 @@
       "pending": true
     },
     {
-      "file": "reject/pending-profile-badges-badge-door-tile.json",
-      "outcome": "reject",
-      "note": "A door tile with a count.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
       "file": "reject/pending-profile-badges-badge-room-card.json",
       "outcome": "reject",
       "note": "A room card with a count.",
@@ -11596,7 +11558,7 @@
     {
       "file": "reject/profile-badges-badge-nodes-capability-not-declared.json",
       "outcome": "reject",
-      "note": "A badge on a door tile whose manifest does not list `sh.badge-nodes@1` does not match the document.",
+      "note": "A badge on a tile whose manifest does not list `sh.badge-nodes@1` does not match the document.",
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
@@ -17773,6 +17735,61 @@
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/personalization"
+      }
+    },
+    {
+      "file": "accept/ink-rules-every-slot.json",
+      "outcome": "accept",
+      "note": "A stack, its border, a symbol, its disc, a text and a shape each take their color from a rule."
+    },
+    {
+      "file": "accept/ink-rules-template-card.json",
+      "outcome": "accept",
+      "note": "The Security System template the Library places: grouped, ruled parts inside a saved component, pointed at one entity."
+    },
+    {
+      "file": "reject/ink-rules-missing-source.json",
+      "outcome": "reject",
+      "note": "A color rule reads a source the document has.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/surface/fill/cases/0/when/sourceId"
+      }
+    },
+    {
+      "file": "reject/ink-rules-nested.json",
+      "outcome": "reject",
+      "note": "A rule gives a color, never another rule.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/surface/fill/cases/0/then/type"
+      }
+    },
+    {
+      "file": "reject/ink-rules-dividers.json",
+      "outcome": "reject",
+      "note": "The line between children keeps one color.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/props/dividers/ink/type"
+      }
+    },
+    {
+      "file": "reject/ink-rules-disc-too-large.json",
+      "outcome": "reject",
+      "note": "A disc is at most 160 points across.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/disc/size"
+      }
+    },
+    {
+      "file": "reject/ink-rules-undeclared.json",
+      "outcome": "reject",
+      "note": "A color rule must declare its capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
       }
     }
   ]

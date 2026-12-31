@@ -102,7 +102,7 @@ struct RoomsTests {
     @Test func sprinklersShowOnlyWhenEnabled() {
         #expect(!QuickLinks.visible { _ in "off" }.contains { $0.id == "sprinklers" })
         #expect(QuickLinks.visible { $0 == SprinklersConfig.visibilityEntityId ? "on" : nil }.contains { $0.id == "sprinklers" })
-        #expect(QuickLinks.visible { _ in nil }.count == 6)
+        #expect(QuickLinks.visible { _ in nil }.count == 5)
     }
 
     @Test func foodSubtitleUsesTheTotalElseTheSpaces() {
@@ -111,12 +111,6 @@ struct RoomsTests {
         let spaces = Dictionary(uniqueKeysWithValues: QuickLinks.foodSpaceEntityIds.map { ($0, "1") })
         #expect(QuickLinks.allFoodSubtitle { spaces[$0] } == "\(QuickLinks.foodSpaceEntityIds.count) \(QuickLinks.foodSpaceEntityIds.count == 1 ? "Item" : "Items") • 0 Expiring Soon")
         #expect(QuickLinks.allFoodSubtitle { _ in nil } == "0 Items • 0 Expiring Soon")
-    }
-
-    @Test func securityLooksFollowTheAlarm() {
-        #expect(QuickLinks.securityAppearance("armed_away").icon == "mdi:shield")
-        #expect(QuickLinks.securityAppearance("disarmed").icon == "mdi:shield-off")
-        #expect(QuickLinks.securityAppearance("triggered").icon == "mdi:shield-alert")
     }
 
     @Test func groceriesSubtitleCountsItems() {
@@ -198,7 +192,5 @@ struct RoomsTests {
         #expect(RoomFormat.compact(e("sensor.demo_a", "unavailable")) == "Unavailable")
         #expect(RoomFormat.compact(e("binary_sensor.demo_motion", "on")) == "Active")
         #expect(RoomFormat.compact(e("binary_sensor.demo_motion", "off")) == "Clear")
-        #expect(RoomFormat.isActive(e("alarm_control_panel.demo_home", "armed_away")))
-        #expect(!RoomFormat.isActive(e("alarm_control_panel.demo_home", "disarmed")))
     }
 }

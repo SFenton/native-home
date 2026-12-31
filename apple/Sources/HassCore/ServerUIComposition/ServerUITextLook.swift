@@ -52,6 +52,8 @@ public struct ServerUITextLook: Equatable, Sendable {
     public var scale: Scale?
     /// The colour of the words, or `nil` for the style's own ink.
     public var ink: ServerUIInk?
+    /// The rule that picks the ink from state, or `nil` for the exact one (`sh.ink-rules@1`).
+    public var inkRule: ServerUIConditional<ServerUIInk>?
     /// The most lines; `0` is as many as it needs. `nil` is the style's own.
     public var lines: Int?
     /// The alignment, or `nil` for the leading edge.

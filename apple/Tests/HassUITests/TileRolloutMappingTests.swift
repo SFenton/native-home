@@ -38,10 +38,6 @@ struct TileRolloutMappingTests {
 
     // MARK: Words
 
-    @Test func theAlarmDiscAsksWithTheSecuritySheetsWords() {
-        #expect(TileActionSpec.Confirmation(AlertCopy.disarm) == StateStyle.alarmDisarmConfirmation)
-    }
-
     @Test func anAlertCopySpecKeepsItsRole() {
         let signOut = TileActionSpec.Confirmation(AlertCopy.signOut)
         #expect(signOut.isDestructive && signOut.confirmVerb == "Sign Out" && signOut.style == .alert)

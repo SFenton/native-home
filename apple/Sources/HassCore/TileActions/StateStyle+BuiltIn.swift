@@ -60,31 +60,6 @@ extension StateStyle {
                               errorWords: "Didn't Respond"),
         togglesDisc: true)
 
-    /// The alarm: Arm Home while disarmed, Disarm (asked first) while armed. Disarm stays tappable through arming, pending and
-    /// triggered; only disarming ignores taps. `pending` warns and `triggered` is an error.
-    public static let alarm = StateStyle(
-        id: "alarm", name: "Alarm", domain: "alarm_control_panel", actionId: "alarm",
-        rules: [
-            StateRule(["disarmed"], .resting, action: armHome),
-            StateRule(["armed_home", "armed_away", "armed_night", "armed_vacation", "armed_custom_bypass"], .resting, active: true, action: disarm),
-            StateRule(["arming"], .inProgress, active: true, action: disarm),
-            StateRule(["pending"], .warning, active: true, action: disarm),
-            StateRule(["disarming"], .inProgress, action: StateAction(verb: "Arm Home", symbol: "shield.lefthalf.filled",
-                                                                       service: "alarm_arm_home", isTappable: false)),
-            StateRule(["triggered"], .error, active: true, action: disarm),
-            StateRule(["unavailable", "unknown"], .unknown, glyph: "shield.lefthalf.filled",
-                      action: StateAction(verb: "Arm Home", symbol: "shield.lefthalf.filled", service: "alarm_arm_home", isTappable: false)),
-        ],
-        request: nil)
-
-    /// The question asked before the alarm disarms (the same words as the Security sheet's alert).
-    public static let alarmDisarmConfirmation = TileActionSpec.Confirmation(
-        title: "Disarm the Security System?", message: "Doors and motion stop triggering the alarm.", confirmVerb: "Disarm")
-
-    private static let armHome = StateAction(verb: "Arm Home", symbol: "shield.lefthalf.filled", service: "alarm_arm_home")
-    private static let disarm = StateAction(verb: "Disarm", symbol: "shield.slash", service: "alarm_disarm",
-                                            confirmation: alarmDisarmConfirmation)
-
     /// The glyph of a docked robot: the house, as the reference derives it.
     public static let robotDockedGlyph = "house"
     /// The glyph of a robot in any other state, and of one that cannot be read.
@@ -121,7 +96,7 @@ extension StateStyle {
         rules: [StateRule(["off"], .resting), StateRule(["on"], .resting, active: true), StateRule(["unavailable", "unknown"], .unknown)])
 
     /// Every built-in style, in the library's order.
-    public static let builtIn: [StateStyle] = [garageDoor, lock, blind, alarm, robot, detector, notice, `switch`]
+    public static let builtIn: [StateStyle] = [garageDoor, lock, blind, robot, detector, notice, `switch`]
 
     /// The built-in style with `id`.
     public static func builtIn(id: String) -> StateStyle? { builtIn.first { $0.id == id } }

@@ -65,9 +65,6 @@ final class GalleryServiceRecorder: HassServiceCalling {
             }
         case ("homeassistant", "toggle"):
             if let target { set(target, store.value(target)?.state == "on" ? "off" : "on") }
-        case ("alarm_control_panel", _):
-            // The Quick Links Security System disc: Arm Home becomes Disarm and back, as the panel answers.
-            if let target, let mode = SecurityConfig.alarmModes.first(where: { $0.service == service }) { set(target, mode.state) }
         case ("climate", "set_hvac_mode"):
             if let target, let mode = data["hvac_mode"] as? String { set(target, mode) }
         case ("climate", "set_fan_mode"):

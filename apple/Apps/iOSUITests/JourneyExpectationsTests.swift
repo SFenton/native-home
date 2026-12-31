@@ -60,7 +60,7 @@ final class JourneyExpectationsTests: XCTestCase {
         let file = Data(#"{"values": {"climateHub": "climate.demo_override"}}"#.utf8)
         let expectations = try JourneyExpectations.current(for: .signedIn, environment: [JourneyExpectations.fileVariable: "/private/file"], contents: { _ in file })
         XCTAssertEqual(expectations[.climateHub], "climate.demo_override")
-        XCTAssertNil(expectations.values[.securityAlarm])
+        XCTAssertNil(expectations.values[.vacationMode])
     }
 
     func testPrivateFileOverridesOnlyTheKeysItNames() throws {
@@ -68,7 +68,7 @@ final class JourneyExpectationsTests: XCTestCase {
         let expectations = try JourneyExpectations.current(for: .signedIn, environment: [JourneyExpectations.fileVariable: "/private/file"], contents: { _ in file })
         XCTAssertFalse(expectations.isDemo)
         XCTAssertEqual(try expectations.value(.climateHub), "climate.demo_override")
-        XCTAssertThrowsError(try expectations.value(.securityAlarm)) { XCTAssertTrue($0 is XCTSkip, "\($0)") }
+        XCTAssertThrowsError(try expectations.value(.vacationMode)) { XCTAssertTrue($0 is XCTSkip, "\($0)") }
     }
 
     func testUnreadablePrivateFileSkips() {

@@ -9,9 +9,7 @@ extension UKServerUIBindings {
     /// Visibility never removes a control while its canonical provider still owns a command.
     func roomVisible(_ component: D.Component) -> Bool {
         switch component {
-        case .navigationTile(let tile):
-            if let alarm = tile.alarm, alarms[alarm.sourceId]?.hasPendingIntent == true { return true }
-            return roomVisible(tile.roomVisibility)
+        case .navigationTile(let tile): return roomVisible(tile.roomVisibility)
         case .roomCard(let card), .roomChip(let card):
             if let power = card.power, powers[power.sourceId]?.hasPendingIntent == true { return true }
             return roomVisible(card.visibility)
@@ -29,10 +27,8 @@ extension UKServerUIBindings {
         }) { return true }
         switch component {
         case .roomOverviewTile(let tile): return tile.powerSourceId.flatMap { lights[$0]?.hasPendingIntent } == true
-        case .alarmPanel(let panel): return alarms[panel.sourceId]?.hasPendingIntent == true
         case .climate(let control): return climates[control.props.sourceId]?.hasPendingIntent == true
         case .roomCard(let card), .roomChip(let card): return card.power.map { powers[$0.sourceId]?.hasPendingIntent == true } ?? false
-        case .navigationTile(let tile): return tile.alarm.map { alarms[$0.sourceId]?.hasPendingIntent == true } ?? false
         default: return component.childComponents.contains(where: roomHasPendingCommand)
         }
     }

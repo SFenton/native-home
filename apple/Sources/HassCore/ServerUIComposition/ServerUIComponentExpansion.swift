@@ -144,7 +144,8 @@ struct ServerUIComponentExpansion {
 
     // MARK: - Shared walks
 
-    /// `node` with each child (and each tab's and area's child) run through `visit`, given the child's pointer.
+    /// `node` with each child (and each tab's and area's child) run through `visit`, given the child's pointer. A stack's own names for its
+    /// children follow them.
     static func mapChildren(_ node: JSONValue, at pointer: String, _ visit: (JSONValue, String) -> JSONValue) -> JSONValue {
         guard case .object(var object) = node else { return node }
         func list(_ value: JSONValue?, at path: String) -> JSONValue? {
@@ -162,9 +163,31 @@ struct ServerUIComponentExpansion {
                 })
             }
         } else if let children = list(object["children"], at: "\(pointer)/children") {
+            if node["type"]?.string == "stack", let props = object["props"] {
+                object["props"] = following(children, from: node["children"]?.array ?? [], in: props)
+            }
             object["children"] = children
         }
         return .object(object)
+    }
+
+    /// A stack's `props` with the ids that name its children (its groups, and what a collapse measures) following the children from `before`
+    /// to `after`.
+    private static func following(_ after: JSONValue, from before: [JSONValue], in props: JSONValue) -> JSONValue {
+        guard case .object(var changed) = props, changed["groups"] != nil || changed["collapse"] != nil, let after = after.array else { return props }
+        let ids = Dictionary(zip(before, after).compactMap { old, new in old["id"]?.string.flatMap { id in new["id"].map { (id, $0) } } }, uniquingKeysWith: { first, _ in first })
+        func renamed(_ value: JSONValue, _ key: String) -> JSONValue {
+            guard case .object(var object) = value, let listed = object[key]?.array else { return value }
+            object[key] = .array(listed.map { $0.string.flatMap { ids[$0] } ?? $0 })
+            return .object(object)
+        }
+        func grouped(_ value: JSONValue) -> JSONValue {
+            guard case .object(var object) = value, let groups = object["groups"]?.array else { return value }
+            object["groups"] = .array(groups.map { renamed($0, "children") })
+            return .object(object)
+        }
+        if let collapse = changed["collapse"] { changed["collapse"] = grouped(renamed(collapse, "fits")) }
+        return grouped(.object(changed))
     }
 
     /// The node `reference` stands for while it cannot be expanded (a missing entry, or a reference inside a body): a blank text node with

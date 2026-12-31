@@ -148,6 +148,10 @@ public struct ServerUIStack: Equatable, Sendable {
     public var dividers: Line?
     /// What draws under the children, or `nil` for nothing.
     public var surface: Surface?
+    /// The rule that picks a fill surface's colour from state, or `nil` for the exact one (`sh.ink-rules@1`).
+    public var fillRule: ServerUIConditional<ServerUIInk>?
+    /// The rule that picks the border's colour, or `nil` for the exact one (`sh.ink-rules@1`).
+    public var borderRule: ServerUIConditional<ServerUIInk>?
     /// What a tap runs, or `nil` when the stack is not a button.
     public var action: ServerUICompositionDocument.Action?
     /// A background action exposes a single button on the first visible child and leaves the children readable.
@@ -164,6 +168,13 @@ public struct ServerUIStack: Equatable, Sendable {
     public func dividerCount(shown: Int) -> Int {
         guard dividers != nil else { return 0 }
         return max(0, max(groups?.count ?? shown, collapse?.groups?.count ?? 0) - 1)
+    }
+
+    /// The surface with the colours its rules give now.
+    public func drawnSurface(in environment: some ServerUIReading) -> Surface? {
+        guard case .fill(let fill, var border, let radius)? = surface else { return surface }
+        if let ink = border?.ink { border?.ink = ink.ruled(borderRule, in: environment) }
+        return .fill(fill.ruled(fillRule, in: environment), border: border, radius: radius)
     }
 
     /// Creates a stack.
@@ -194,6 +205,8 @@ public struct ServerUIShapePart: Equatable, Sendable {
     public var height: Double
     /// The colour of the shape.
     public var fill: ServerUIInk
+    /// The rule that picks the colour from state, or `nil` for the exact one (`sh.ink-rules@1`).
+    public var fillRule: ServerUIConditional<ServerUIInk>?
 
     init(node: ServerUICompositionDocument.Node, form: Form, width: Double, height: Double, fill: ServerUIInk) {
         self.node = node
@@ -226,6 +239,15 @@ public struct ServerUISymbolPart: Equatable, Sendable {
             self.maxScale = maxScale
         }
     }
+    /// A circle behind the symbol, centred on it and scaled with it (`sh.symbol-disc@1`).
+    public struct Disc: Equatable, Sendable {
+        /// The diameter, in points, at the default text size.
+        public var size: Double
+        /// The colour of the circle.
+        public var fill: ServerUIInk
+        /// The rule that picks the colour from state, or `nil` for the exact one (`sh.ink-rules@1`).
+        public var fillRule: ServerUIConditional<ServerUIInk>?
+    }
     /// How the symbol takes colour.
     public enum Rendering: String, CaseIterable, Sendable { case multicolor, monochrome }
     /// Whether the empty space before the symbol's ink is removed so symbols of different widths line up.
@@ -250,6 +272,10 @@ public struct ServerUISymbolPart: Equatable, Sendable {
     public var rendering: Rendering
     /// The colour of a monochrome symbol, or `nil` for the label colour.
     public var tint: ServerUIInk?
+    /// The rule that picks the tint from state, or `nil` for the exact one (`sh.ink-rules@1`).
+    public var tintRule: ServerUIConditional<ServerUIInk>?
+    /// The circle behind the symbol, or `nil` for none.
+    public var disc: Disc?
     /// Whether the empty space before the glyph is trimmed.
     public var trim: Trim
     /// The turn in degrees, clockwise, as an operand that gives a number.

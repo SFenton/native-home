@@ -7190,20 +7190,6 @@ extension DemoHouse {
    },
    {
     "action": {
-     "detail": "security-system",
-     "type": "detail"
-    },
-    "entityId": "alarm_control_panel.demo_alarm_control_panel_1",
-    "icon": "mdi:shield-outline",
-    "id": "security-system",
-    "status": {
-     "entityState": {}
-    },
-    "title": "Security System",
-    "tone": "neutral"
-   },
-   {
-    "action": {
      "path": "food",
      "type": "navigate"
     },
@@ -7278,48 +7264,7 @@ extension DemoHouse {
  },
  "schema": 2,
  "security": {
-  "alarmEntityId": "alarm_control_panel.demo_alarm_control_panel_1",
-  "controlTiles": [
-   {
-    "entityId": "alarm_control_panel.demo_alarm_control_panel_1",
-    "icon": "mdi:shield-outline",
-    "kind": "alarm",
-    "title": "Security System"
-   },
-   {
-    "entityId": "lock.demo_lock_2",
-    "icon": "mdi:lock",
-    "kind": "lock",
-    "title": "Front Door"
-   },
-   {
-    "entityId": "cover.demo_garage_door_1",
-    "icon": "mdi:garage",
-    "kind": "garageDoor",
-    "title": "Left Door"
-   },
-   {
-    "entityId": "cover.demo_garage_door_2",
-    "icon": "mdi:garage",
-    "kind": "garageDoor",
-    "title": "Right Door"
-   }
-  ],
-  "entryLockEntityId": "lock.demo_lock_2",
-  "garageDoors": {
-   "left": "cover.demo_garage_door_1",
-   "right": "cover.demo_garage_door_2"
-  },
-  "showsVehicleSection": false,
-  "vehicleLockEntityId": "lock.demo_lock_1",
-  "vehicleTiles": [
-   {
-    "entityId": "lock.demo_lock_1",
-    "icon": "mdi:car-door-lock",
-    "kind": "vehicle",
-    "title": "Doors"
-   }
-  ]
+  "vehicleLockEntityId": "lock.demo_lock_1"
  },
  "sprinklers": {
   "controllers": [

@@ -88,13 +88,6 @@ enum AlertCopy {
         confirm: Action(title: "Turn Off", role: .plain)
     )
 
-    /// Disarming the alarm: chosen just now, so plain and bold.
-    static let disarm = Spec(
-        title: "Disarm the Security System?",
-        message: "Doors and motion stop triggering the alarm.",
-        confirm: Action(title: "Disarm", role: .plain)
-    )
-
     /// Leaving the drawn area for room selection, from the Use Rooms tile, a room tile and the map (owner, 2026-10-28:
     /// "Use Rooms", not "Switch to Rooms").
     static let switchToRooms = Spec(

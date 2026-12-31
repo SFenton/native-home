@@ -1,5 +1,5 @@
 /* AlarmPanel and AlarmModeButton: the Security System card (the sheet's body, the Security page's first tile, the Quick Links detail).
- * apple/Sources/HassUI/Features/Security/SecuritySystemSheet.swift (AlarmPanel, AlarmModeButton), HassCore/Config/SecurityConfig.swift. Direction G mockup n3.
+ * apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift draws it; the Studio's Security System template builds it. Direction G mockup n3.
  * A header (a 44 pt badge in the mode's family fill with a filled white glyph, the mode as a fact in 22 bold, "Security System · Since 6:12 PM" under it), then four mode buttons in
  * this order: Disarm, Home, Away, Night (a grid of 64 pt scaled minimum, 4 columns, equal heights; one column cannot happen before AX sizes). The chosen mode is a filled tile in its colour
  * (Home #1565C0, Away #C62828, Night #7B1FA2, Disarmed #2A732E) with tinted glass's sheen and rim; the others are the tertiary fill. Triggered tints the card #D70015 at 42% dark / 16% light and
@@ -31,8 +31,8 @@
       h('div.modes', MODES.map(function (m) { return AlarmModeButton({ state: m[0], label: m[1], symbol: m[2], fam: m[3], selected: st === m[0], onAlarm: st === 'triggered', disabled: unavailable }); })));
     return el;
   }
-  Mock.register('AlarmModeButton', AlarmModeButton, { source: 'apple/Sources/HassUI/Features/Security/SecuritySystemSheet.swift', props: '{state, label, symbol, fam, selected, onAlarm, disabled}',
+  Mock.register('AlarmModeButton', AlarmModeButton, { source: 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift', props: '{state, label, symbol, fam, selected, onAlarm, disabled}',
     variants: MODES.map(function (m) { return { id: m[0], label: m[1] + ' selected', props: { state: m[0], label: m[1], symbol: m[2], fam: m[3], selected: true } }; }), states: [{ id: 'idle', label: 'Unselected', props: { state: 'armed_home', label: 'Home', symbol: 'house', fam: 'sec-home' } }] });
-  Mock.register('AlarmPanel', AlarmPanel, { source: 'apple/Sources/HassUI/Features/Security/SecuritySystemSheet.swift', props: '{state, since, surface}',
+  Mock.register('AlarmPanel', AlarmPanel, { source: 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift', props: '{state, since, surface}',
     variants: ['armed_home', 'armed_away', 'armed_night', 'disarmed', 'triggered', 'arming', 'unavailable', 'hidden'].map(function (s) { return { id: s, label: s, props: { state: s } }; }) });
 })();

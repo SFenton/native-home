@@ -17,11 +17,6 @@ public extension HouseConfig.SourceSelectRemote {
     static let requiredRevertRoles: Set<String> = ["launcher", "server", "tv", "pc", "console", "consoleOff", "sync"]
 }
 
-public extension HouseConfig.SecuritySection {
-    /// Roles `garageDoors` must carry.
-    static let requiredGarageDoorRoles: Set<String> = ["left", "right"]
-}
-
 extension HouseConfig {
     /// Throws ``DecodeError/malformed(_:)`` naming each role-keyed map that lacks a role the app reads.
     func validateRoles() throws {
@@ -30,7 +25,6 @@ extension HouseConfig {
             ("media.sourceSelect.entityIds", Set(select.entityIds.keys), SourceSelectRemote.requiredEntityRoles),
             ("media.sourceSelect.sources", Set(select.sources.keys), SourceSelectRemote.requiredSourceRoles),
             ("media.sourceSelect.revertSeconds", Set(select.revertSeconds.keys), SourceSelectRemote.requiredRevertRoles),
-            ("security.garageDoors", Set(security.garageDoors.keys), SecuritySection.requiredGarageDoorRoles),
         ]
         let missing = checks.compactMap { check -> String? in
             let absent = check.need.subtracting(check.have)

@@ -92,22 +92,10 @@ public extension HouseConfig {
         public var cameras: [HomeConfig.Camera]
     }
 
-    /// The Security page (`SecurityConfig`).
+    /// Entities other pages read. The rest of the document's `security` keys are ignored: that page is authored in Studio.
     struct SecuritySection: Codable, Hashable, Sendable {
-        /// The alarm panel.
-        public var alarmEntityId: String
-        /// The entry lock the Security page leads with.
-        public var entryLockEntityId: String
-        /// Garage door covers by role (`left`, `right`).
-        public var garageDoors: [String: String]
         /// The vehicle's door lock.
         public var vehicleLockEntityId: String
-        /// Whether the Vehicle section shows.
-        public var showsVehicleSection: Bool
-        /// The control tiles, in order.
-        public var controlTiles: [SecurityConfig.Tile]
-        /// The vehicle tiles.
-        public var vehicleTiles: [SecurityConfig.Tile]
     }
 
     /// The Climate page (`ClimateConfig`).

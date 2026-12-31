@@ -143,16 +143,6 @@ struct ColorFamilyTests {
         }
     }
 
-    @Test func alarmStatesPickTheirSecurityFamily() {
-        #expect(ColorFamily.security(alarmState: "armed_home") == .securityHome)
-        #expect(ColorFamily.security(alarmState: "armed_away") == .securityAway)
-        #expect(ColorFamily.security(alarmState: "armed_night") == .securityNight)
-        #expect(ColorFamily.security(alarmState: "disarmed") == .securityDisarmed)
-        #expect(ColorFamily.security(alarmState: "triggered") == .securityTriggered)
-        #expect(ColorFamily.security(alarmState: "arming") == nil)
-        #expect(ColorFamily.security(alarmState: nil) == nil)
-    }
-
     @Test func mixBlendsEachChannel() {
         #expect(ColorFamily.mix(0xFFFFFF, 0x000000, 1) == 0xFFFFFF)
         #expect(ColorFamily.mix(0xFFFFFF, 0x000000, 0) == 0x000000)

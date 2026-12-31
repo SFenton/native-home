@@ -1,8 +1,8 @@
 import Foundation
 
-/// A ``StateStyle`` as a tile's action provider: the one disc a door, a lock or the alarm offers, decided from entity state alone.
+/// A ``StateStyle`` as a tile's action provider: the one disc a door or a lock offers, decided from entity state alone.
 ///
-/// It replaces the fixed shapes `CoverActions`, `LockActions` and `AlarmModeActions`, which the parity tests (`StateStyleParityTests`)
+/// It replaces the fixed shapes `CoverActions` and `LockActions`, which the parity tests (`StateStyleParityTests`)
 /// proved the styles equal to before they were deleted. The spec's id is the style's ``StateStyle/actionId`` in every state, so the disc is one
 /// view whose glyph and label change and the symbol transition survives. Feedback is ``TileActionSpec/Feedback/tracked``: the moving state
 /// comes from the entity (or the controller), so the spec carries no intents. A state the style gives no action offers the unavailable disc.

@@ -4,7 +4,7 @@ import HassTestSupport
 import Testing
 
 /// Lane L of the tile rollout: the Home overview Lights room power disc (item 12), the catalog's classes for lights, Custom Lights and
-/// Quick Links (items 9 to 11 and 17), and the Quick Links Security System disc.
+/// Quick Links (items 9 to 11 and 17).
 @Suite(.demoHouse)
 struct RoomLightsPowerActionsTests {
     let kitchen = RoomGroups.allLights.first { $0.room == "Kitchen" }!
@@ -102,34 +102,9 @@ struct LightsRolloutCatalogTests {
         }
     }
 
-    @Test func onlySecuritySystemCarriesAnAlarmDiscAndEveryQuickLinkOpensSomething() {
+    @Test func everyQuickLinkOpensSomethingAndCarriesNoDisc() {
         for link in QuickLinks.items {
-            let expected: TileActionKind = link.id == "security-system" ? .alarmMode : .none
-            #expect(TileActionCatalog.kind(of: link) == expected, Comment(rawValue: link.id))
-            #expect(TileActionCatalog.classification(of: link) == .navigation(actionCount: expected.restingActionCount), Comment(rawValue: link.id))
+            #expect(TileActionCatalog.classification(of: link) == .navigation(actionCount: 0), Comment(rawValue: link.id))
         }
-    }
-}
-
-@Suite(.demoHouse)
-struct SecuritySystemQuickLinkDiscTests {
-    func spec(_ state: String?) -> TileActionSpec {
-        StateStyleActions(.alarm, entityId: SecurityConfig.alarmEntityId).actions(for: state.map { EntityState(entityId: QuickLinks.securityEntityId, state: $0) })[0]
-    }
-
-    @Test func disarmedOffersArmHomeAndArmedOffersAConfirmedDisarm() {
-        #expect(spec("disarmed").verb == "Arm Home" && spec("disarmed").confirmation == nil)
-        #expect(spec("disarmed").call?.service == "alarm_arm_home" && spec("disarmed").call?.target == QuickLinks.securityEntityId)
-        for armed in ["armed_home", "armed_away", "armed_night", "triggered"] {
-            #expect(spec(armed).verb == "Disarm" && spec(armed).confirmation == StateStyle.alarmDisarmConfirmation, Comment(rawValue: armed))
-            #expect(spec(armed).call?.service == "alarm_disarm", Comment(rawValue: armed))
-        }
-    }
-
-    @Test func onlyDisarmingIsInFlightAndUnavailableDims() {
-        for delay in ["arming", "pending"] { #expect(spec(delay).phase == .ready, Comment(rawValue: delay)) }
-        #expect(spec("disarming").phase == .inFlight)
-        #expect(spec("arming").verb == "Disarm" && spec("disarming").verb == "Arm Home")
-        #expect(spec(nil).phase == .unavailable && spec("unavailable").phase == .unavailable)
     }
 }
