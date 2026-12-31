@@ -1,26 +1,26 @@
 import Foundation
 
-/// Pure geometry decisions for the scan camera row.
-public enum ScanCameraGeometry {
+/// Pure geometry decisions for the form camera row.
+public enum FormCameraGeometry {
     public struct Input: Equatable {
         public var landscape: Bool
         public var rowWidth: CGFloat
         public var usesFullWidth: Bool
         public var rowTopAtRest: CGFloat
         public var clearBottom: CGFloat
-        public var manualHeight: CGFloat
+        public var shutterHeight: CGFloat
         public var displayScale: CGFloat
         public var floorKey: [CGFloat]
 
         public init(landscape: Bool, rowWidth: CGFloat, usesFullWidth: Bool,
-                    rowTopAtRest: CGFloat, clearBottom: CGFloat, manualHeight: CGFloat,
+                    rowTopAtRest: CGFloat, clearBottom: CGFloat, shutterHeight: CGFloat,
                     displayScale: CGFloat, floorKey: [CGFloat]) {
             self.landscape = landscape
             self.rowWidth = rowWidth
             self.usesFullWidth = usesFullWidth
             self.rowTopAtRest = rowTopAtRest
             self.clearBottom = clearBottom
-            self.manualHeight = manualHeight
+            self.shutterHeight = shutterHeight
             self.displayScale = displayScale
             self.floorKey = floorKey
         }
@@ -40,7 +40,7 @@ public enum ScanCameraGeometry {
     public static func resolve(_ input: Input, floor: (CGFloat) -> CGFloat) -> Output {
         let multiplier: CGFloat = input.landscape ? 9.0 / 16.0 : 5.0 / 4.0
         let maximumWidth = min(400, input.rowWidth)
-        let available = max(0, input.clearBottom - input.rowTopAtRest - input.manualHeight - HassTokens.Spacing.l)
+        let available = max(0, input.clearBottom - input.rowTopAtRest - input.shutterHeight - HassTokens.Spacing.l)
         var cap = max(min(400, available, maximumWidth * multiplier), floor(maximumWidth))
         for _ in 0..<6 {
             let width = input.usesFullWidth

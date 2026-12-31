@@ -1,29 +1,30 @@
 {
   "format": 1,
-  "name": "form-flow-scanner-armed",
-  "note": "A scan is ignored when its key is set; within cooldown a fresh scan is ignored too.",
+  "name": "form-flow-camera-armed",
+  "note": "A detected value is ignored when its key is set; within cooldown a fresh value is ignored too.",
   "subject": {
     "formflow": {
       "draft": [
         {
-          "key": "barcode",
+          "key": "code",
           "kind": "text"
         }
       ],
       "steps": [
         {
-          "id": "scan",
+          "id": "camera",
           "groups": [
             {
               "id": "main",
               "fields": [
                 {
-                  "key": "barcode",
-                  "label": "Barcode",
-                  "control": "barcode-scanner",
-                  "scanner": {
-                    "symbologies": [
-                      "ean-13"
+                  "key": "code",
+                  "label": "Camera",
+                  "control": "camera",
+                  "camera": {
+                    "type": "detect",
+                    "formats": [
+                      "org.iso.QRCode"
                     ],
                     "cooldownMs": 800,
                     "armedWhen": {
@@ -34,7 +35,7 @@
                           "type": "read",
                           "from": {
                             "type": "draft",
-                            "key": "barcode"
+                            "key": "code"
                           },
                           "as": "string",
                           "missing": "unavailable"
@@ -56,7 +57,7 @@
                   "do": [
                     {
                       "type": "set",
-                      "key": "barcode",
+                      "key": "code",
                       "value": {
                         "type": "clear"
                       }
@@ -138,18 +139,18 @@
     "events": [
       {
         "set": {
-          "key": "barcode",
+          "key": "code",
           "value": "Existing"
         }
       },
       {
-        "scan": "First"
+        "detect": "First"
       },
       {
         "press": "clear"
       },
       {
-        "scan": "Second"
+        "detect": "Second"
       },
       {
         "settle": "resolve"
@@ -158,13 +159,13 @@
         "press": "clear"
       },
       {
-        "scan": "Third"
+        "detect": "Third"
       },
       {
         "tick": 900
       },
       {
-        "scan": "Fourth"
+        "detect": "Fourth"
       },
       {
         "settle": "resolve"
@@ -172,12 +173,12 @@
     ],
     "snapshots": [
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {
-          "barcode": "Existing"
+          "code": "Existing"
         },
         "touched": [
-          "barcode"
+          "code"
         ],
         "ops": {
           "resolve": "idle"
@@ -188,18 +189,18 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false
       },
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {
-          "barcode": "Existing"
+          "code": "Existing"
         },
         "touched": [
-          "barcode"
+          "code"
         ],
         "ops": {
           "resolve": "idle"
@@ -210,13 +211,13 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false
       },
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {},
         "touched": [],
         "ops": {
@@ -228,18 +229,18 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false
       },
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {
-          "barcode": "Second"
+          "code": "Second"
         },
         "touched": [
-          "barcode"
+          "code"
         ],
         "ops": {
           "resolve": "running"
@@ -256,18 +257,18 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false
       },
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {
-          "barcode": "Second"
+          "code": "Second"
         },
         "touched": [
-          "barcode"
+          "code"
         ],
         "ops": {
           "resolve": "succeeded"
@@ -278,13 +279,13 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false
       },
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {},
         "touched": [],
         "ops": {
@@ -296,13 +297,13 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false
       },
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {},
         "touched": [],
         "ops": {
@@ -314,13 +315,13 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false
       },
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {},
         "touched": [],
         "ops": {
@@ -332,18 +333,18 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false
       },
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {
-          "barcode": "Fourth"
+          "code": "Fourth"
         },
         "touched": [
-          "barcode"
+          "code"
         ],
         "ops": {
           "resolve": "running"
@@ -360,18 +361,18 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false
       },
       {
-        "step": "scan",
+        "step": "camera",
         "draft": {
-          "barcode": "Fourth"
+          "code": "Fourth"
         },
         "touched": [
-          "barcode"
+          "code"
         ],
         "ops": {
           "resolve": "succeeded"
@@ -382,7 +383,7 @@
         "busy": false,
         "canSubmit": true,
         "visibleFields": [
-          "barcode",
+          "code",
           "clear"
         ],
         "done": false

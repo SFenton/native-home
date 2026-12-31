@@ -688,14 +688,12 @@
   {
    "prefix": "apple/Sources/HassUI/Features/Bedroom/BedSideSheet",
    "swift": [],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Bedroom/BedroomComponents",
    "swift": [],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Bedroom/BedDial",
@@ -779,8 +777,7 @@
   {
    "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageSheets",
    "swift": [],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Chores/TodoDraftStore",
@@ -838,8 +835,7 @@
   {
    "prefix": "apple/Sources/HassUI/Features/Climate/ClimateComponents",
    "swift": [],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/CustomLights",
@@ -883,8 +879,7 @@
    "swift": [
     "Food"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Food/RecipeFilters.swift",
@@ -943,12 +938,7 @@
    "swift": [
     "Inventory"
    ],
-   "journeys": [
-    "ScanItemJourneyTests"
-   ],
-   "layout_journeys": [
-    "ScanItemJourneyTests"
-   ]
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Inventory/InventoryScreen.swift",
@@ -982,22 +972,16 @@
    "prefix": "apple/Sources/HassUI/Features/Camera/",
    "swift": [
     "FormCamera",
-    "ScanCamera",
-    "Inventory",
-    "ScanItem",
     "ServerUIFormFlow"
    ],
    "journeys": [
-    "ScanItemJourneyTests",
     "FormFlowJourneyTests"
    ],
    "layout_journeys": [
-    "ScanItemJourneyTests",
     "FormFlowJourneyTests"
    ],
    "hosted": [
-    "UKHostedSharedScanTests",
-    "ScanCameraHostedTests",
+    "FormCameraHostedTests",
     "UKServerUIFormFlowHostedTests"
    ]
   },
@@ -1005,21 +989,16 @@
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Camera/",
    "swift": [
     "FormCamera",
-    "ScanCamera",
-    "Inventory",
-    "ScanItem"
+    "ServerUIFormFlow"
    ],
    "journeys": [
-    "ScanItemJourneyTests",
     "FormFlowJourneyTests"
    ],
    "layout_journeys": [
-    "ScanItemJourneyTests",
     "FormFlowJourneyTests"
    ],
    "hosted": [
-    "UKHostedSharedScanTests",
-    "ScanCameraHostedTests",
+    "FormCameraHostedTests",
     "UKServerUIFormFlowHostedTests"
    ]
   },
@@ -1079,8 +1058,7 @@
    "swift": [],
    "journeys": [
     "LightAppearanceRoomDeviceSheetJourneyTests"
-   ],
-   "layout_journeys": []
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/Features/RoomDevices/HumidifierSchedulesTab",
@@ -1105,16 +1083,14 @@
    "swift": [
     "RoomOverview"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Rooms/RoomSupport",
    "swift": [
     "RoomOverview"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Security",
@@ -1244,8 +1220,7 @@
    "swift": [
     "Vacuum"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumComponents",
@@ -1358,15 +1333,9 @@
   {
    "prefix": "apple/Sources/HassCore/Inventory",
    "swift": [
-    "Inventory",
-    "ScanItem"
+    "Inventory"
    ],
-   "journeys": [
-    "ScanItemJourneyTests"
-   ],
-   "layout_journeys": [
-    "ScanItemJourneyTests"
-   ]
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassCore/Lights",
@@ -1734,22 +1703,19 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/",
    "swift": [],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/",
    "swift": [],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Food/",
    "swift": [
     "Food"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Home/",
@@ -1759,15 +1725,9 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Inventory/",
    "swift": [
-    "Inventory",
-    "ScanItem"
+    "Inventory"
    ],
-   "journeys": [
-    "ScanItemJourneyTests"
-   ],
-   "layout_journeys": [
-    "ScanItemJourneyTests"
-   ]
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/",
@@ -1782,8 +1742,7 @@
    "swift": [
     "RoomOverview"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Settings/",
@@ -1843,8 +1802,7 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/UKClimateSheet",
    "swift": [],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKLocation",
@@ -1905,40 +1863,35 @@
     "iphone",
     "duo",
     "ipad"
-   ],
-   "layout_journeys": []
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKDynamicGrid",
    "swift": [
     "DynamicGrid"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKHouseholdParts",
    "swift": [
     "DynamicGrid"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/UKRoomsBinding",
    "swift": [
     "DynamicGrid"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKFoldColumns",
    "swift": [
     "FoldColumnsTests"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/App/Layout/FoldColumns",
@@ -1946,8 +1899,7 @@
     "FoldColumnsTests",
     "HomeColumnsTests"
    ],
-   "journeys": [],
-   "layout_journeys": []
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassCore/Connection/ServiceCall",
@@ -2010,14 +1962,9 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Inventory/",
    "hosted": [
-    "UKHostedSharedScanTests"
+    "ServerUIBootstrapHostedTests"
    ],
-   "journeys": [
-    "ScanItemJourneyTests"
-   ],
-   "layout_journeys": [
-    "ScanItemJourneyTests"
-   ]
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/",
@@ -2321,7 +2268,7 @@
     "SystemDeviceStatusSourceHostedTests",
     "CameraAudioHostedTests",
     "WebRTCCameraPeerHostedTests",
-    "ScanCameraHostedTests",
+    "FormCameraHostedTests",
     "ScrollCostDriverHostedTests",
     "LaunchCostProbeHostedTests",
     "FramePacingHostedTests"
@@ -2476,7 +2423,7 @@
     "SystemDeviceStatusSourceHostedTests",
     "CameraAudioHostedTests",
     "WebRTCCameraPeerHostedTests",
-    "ScanCameraHostedTests",
+    "FormCameraHostedTests",
     "ScrollCostDriverHostedTests",
     "LaunchCostProbeHostedTests",
     "FramePacingHostedTests"
@@ -2846,7 +2793,6 @@
    "swift": [
     "ServerUIFormFlowEngineTests",
     "ServerUIFormFlowEvaluationTests",
-    "ServerUIFormFlowParityTests",
     "ServerUIFormFlowCompilerTests"
    ],
    "journeys": []
@@ -2994,39 +2940,18 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIScan",
-   "swift": [
-    "Inventory",
-    "ScanItem"
-   ],
-   "journeys": [
-    "ScanItemJourneyTests"
-   ],
-   "layout_journeys": [
-    "ScanItemJourneyTests"
-   ],
-   "hosted": [
-    "UKHostedSharedScanTests",
-    "ServerUIBootstrapHostedTests"
-   ]
-  },
-  {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView",
    "swift": [
     "Inventory",
-    "ScanItem",
     "ServerUIFormFlow"
    ],
    "journeys": [
-    "ScanItemJourneyTests",
     "FormFlowJourneyTests"
    ],
    "layout_journeys": [
-    "ScanItemJourneyTests",
     "FormFlowJourneyTests"
    ],
    "hosted": [
-    "UKHostedSharedScanTests",
     "ServerUIShellRendererTests",
     "UKServerUIFormFlowHostedTests"
    ]
@@ -3034,17 +2959,10 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecordProviders",
    "swift": [
-    "Inventory",
-    "ScanItem"
+    "Inventory"
    ],
-   "journeys": [
-    "ScanItemJourneyTests"
-   ],
-   "layout_journeys": [
-    "ScanItemJourneyTests"
-   ],
+   "journeys": [],
    "hosted": [
-    "UKHostedSharedScanTests",
     "ServerUIBootstrapHostedTests"
    ]
   },
@@ -3052,7 +2970,6 @@
    "prefix": "apple/Tests/HassCoreTests/InventoryTestSupport.swift",
    "swift": [
     "Inventory",
-    "ScanItem",
     "EverShelfClientTests"
    ],
    "journeys": []
@@ -3074,23 +2991,7 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow",
-   "swift": [
-    "ServerUIFormFlow",
-    "FormCamera"
-   ],
-   "journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "layout_journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "hosted": [
-    "UKServerUIFormFlowHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow",
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow",
    "swift": [
     "ServerUIFormFlow",
     "FormCamera"

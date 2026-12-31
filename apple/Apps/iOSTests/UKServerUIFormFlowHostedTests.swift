@@ -8,6 +8,9 @@ import XCTest
 /// The generic authored form rows: retained chrome, live busy/completion states, camera geometry and all-family accessibility.
 @MainActor
 final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
+    private static let detect = ServerUIFormFlow.Camera.detect(.init(formats: ["demo.format"], cooldownMilliseconds: 800, onValue: []))
+    private static let photo = ServerUIFormFlow.Camera.photo(.init(maxSide: 1600, quality: 0.8, shutterLabel: "Read Date", onCapture: []))
+
     private struct Screen {
         let renderer: UKServerUIRenderer
         let window: UIWindow
@@ -64,7 +67,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         defer { UKFormAnnouncements.sink = nil }
         for width in [393.0, 466.0, 1024.0] {
             let screen = try await screen(size: CGSize(width: width, height: 900))
-            await screen.session.scan("12345")
+            await screen.session.detect("12345")
             let statusAppeared = await FeatureHost.settleAsync(until: {
                 FeatureHost.view("formflow.status", in: screen.page.view) != nil
             })
@@ -107,7 +110,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         busyWindow.isHidden = true
 
         let screen = try await screen(size: CGSize(width: 393, height: 852))
-        await screen.session.scan("12345")
+        await screen.session.detect("12345")
         await screen.session.press("primary")
         let backAppeared = await FeatureHost.settleAsync(until: {
             screen.page.navigationItem.leftBarButtonItem?.accessibilityIdentifier == "formflow.back"
@@ -118,7 +121,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         XCTAssertTrue(shutter.accessibilityTraits.contains(.button))
         await screen.session.capture("data:image/jpeg;base64,AAA=")
         await screen.session.press("primary")
-        XCTAssertFalse(screen.page.formView?.hostsScanCamera == true, "review has no active camera step")
+        XCTAssertFalse(screen.page.formView?.hostsCamera == true, "review has no active camera step")
         try await screen.session.save()
         let doneAppeared = await FeatureHost.settleAsync(until: {
             FeatureHost.view("formflow.done.state", in: screen.page.view) != nil
@@ -138,11 +141,9 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
             let footer = UKFormStepFooter()
             footer.update(primaryTitle: "Next", primaryEnabled: true,
                           secondaryTitle: "Skip", secondaryEnabled: true)
-            let row = UKServerUIBarcodeScannerRow(
-                configuration: .init(symbologies: [.ean13], cooldownMilliseconds: 800, armedWhen: nil, onValue: []),
-                identifier: "formflow.test.camera",
-                camera: FormCameraController(source: .simulated),
-                armed: { true }, onScan: { _ in }
+            let row = UKServerUICameraRow(
+                configuration: Self.detect, label: "Camera", identifier: "formflow.test.camera",
+                camera: FormCameraController(source: .simulated), onOutput: { _ in }
             )
             host.view.addSubview(scroller)
             scroller.addSubview(row)
@@ -160,7 +161,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
             row.update(enabled: true)
             XCTAssertTrue(row.applyGeometry(in: scroller, before: footer))
             host.view.layoutIfNeeded()
-            let finder = try XCTUnwrap(FeatureHost.view("formflow.test.camera", in: host.view) as? UKScanViewfinder)
+            let finder = try XCTUnwrap(FeatureHost.view("formflow.test.camera", in: host.view) as? UKCameraViewfinder)
             let footerFrame = footer.convert(footer.bounds, to: host.view)
             let scrollerFrame = scroller.convert(scroller.bounds, to: host.view)
             let visibleFooterInput = try XCTUnwrap(finder.geometryInput(in: scroller, before: footer))
@@ -225,33 +226,27 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         for photo in [false, true] {
             var stops = 0
             let live = FormCameraController.LiveHarness(
-                start: { _, _, _ in },
+                start: { _, _ in },
                 stop: { stops += 1 },
                 capturePhoto: { _, _ in Data([0xFF, 0xD8]) },
-                setOnBarcode: { _ in },
-                resumeScanning: {}
+                setOnValue: { _ in },
+                resumeDetection: {}
             )
             let camera = FormCameraController(source: .live, live: live)
-            let row: UIView = photo
-                ? UKServerUIPhotoCaptureRow(
-                    configuration: .init(maxSide: 1600, quality: 0.8, shutterLabel: "Read Date", onCapture: []),
-                    identifier: "formflow.expiry.photo", camera: camera, onCapture: { _ in }
-                )
-                : UKServerUIBarcodeScannerRow(
-                    configuration: .init(symbologies: [.ean13], cooldownMilliseconds: 800, armedWhen: nil, onValue: []),
-                    identifier: "formflow.barcode.barcode", camera: camera, armed: { true }, onScan: { _ in }
-                )
+            let row = UKServerUICameraRow(
+                configuration: photo ? Self.photo : Self.detect, label: "Camera", identifier: "formflow.test.camera",
+                camera: camera, onOutput: { _ in }
+            )
             let host = UIViewController()
             host.view.addSubview(row)
             row.frame = CGRect(x: 16, y: 16, width: 361, height: 500)
             let window = HostedPage.show(host, size: CGSize(width: 393, height: 852))
-            (row as? UKServerUIBarcodeScannerRow)?.update(enabled: true)
-            (row as? UKServerUIPhotoCaptureRow)?.update(enabled: true)
+            row.update(enabled: true)
             FeatureHost.settle(0.1)
             let before = stops
             row.removeFromSuperview()
             FeatureHost.settle(0.1)
-            XCTAssertEqual(stops, before + 1, photo ? "photo row stops once off-window" : "barcode row stops once off-window")
+            XCTAssertEqual(stops, before + 1, photo ? "a photo camera stops once off-window" : "a reading camera stops once off-window")
             window.isHidden = true
         }
     }
@@ -259,7 +254,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
     func testBusyExitAlertUsesTheAuthoredConfirmationLabel() async throws {
         let screen = try await screen(size: CGSize(width: 393, height: 852), hang: "add",
                                        confirmLabel: "End Operation")
-        await screen.session.scan("12345")
+        await screen.session.detect("12345")
         await screen.session.press("primary")
         await screen.session.capture("data:image/jpeg;base64,AAA=")
         await screen.session.press("primary")
@@ -289,14 +284,14 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
 
     func testStepFooterRemainsHittableAfterBlockingOperationFinishes() async throws {
         let screen = try await screen(size: CGSize(width: 393, height: 852), variant: "timeout", timeoutMS: 150)
-        let scanning = Task { await screen.session.scan("12345") }
+        let detecting = Task { await screen.session.detect("12345") }
         let becameBusy = await FeatureHost.settleAsync(until: { screen.session.isBusy })
         XCTAssertTrue(becameBusy)
         screen.page.refreshChrome()
         screen.page.view.layoutIfNeeded()
         XCTAssertNil(FeatureHost.view("formflow.primary", in: screen.page.view)?.window,
                      "no step footer is mounted while a blocking operation runs")
-        await scanning.value
+        await detecting.value
         let ready = await FeatureHost.settleAsync(until: {
             !screen.session.isBusy && FeatureHost.view("formflow.primary", in: screen.page.view)?.window != nil
         })
@@ -342,31 +337,25 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
             var stops = 0
             var resumeStart: CheckedContinuation<Void, Never>?
             let live = FormCameraController.LiveHarness(
-                start: { _, _, _ in
+                start: { _, _ in
                     starts += 1
                     await withCheckedContinuation { continuation in resumeStart = continuation }
                 },
                 stop: { stops += 1 },
                 capturePhoto: { _, _ in Data([0xFF, 0xD8]) },
-                setOnBarcode: { _ in },
-                resumeScanning: {}
+                setOnValue: { _ in },
+                resumeDetection: {}
             )
             let camera = FormCameraController(source: .live, live: live)
-            let row: UIView = photo
-                ? UKServerUIPhotoCaptureRow(
-                    configuration: .init(maxSide: 1600, quality: 0.8, shutterLabel: "Read Date", onCapture: []),
-                    identifier: "formflow.expiry.photo", camera: camera, onCapture: { _ in }
-                )
-                : UKServerUIBarcodeScannerRow(
-                    configuration: .init(symbologies: [.ean13], cooldownMilliseconds: 800, armedWhen: nil, onValue: []),
-                    identifier: "formflow.barcode.barcode", camera: camera, armed: { true }, onScan: { _ in }
-                )
+            let row = UKServerUICameraRow(
+                configuration: photo ? Self.photo : Self.detect, label: "Camera", identifier: "formflow.test.camera",
+                camera: camera, onOutput: { _ in }
+            )
             let host = UIViewController()
             host.view.addSubview(row)
             row.frame = CGRect(x: 16, y: 16, width: 361, height: 500)
             let window = HostedPage.show(host, size: CGSize(width: 393, height: 852))
-            (row as? UKServerUIBarcodeScannerRow)?.update(enabled: true)
-            (row as? UKServerUIPhotoCaptureRow)?.update(enabled: true)
+            row.update(enabled: true)
             let started = await FeatureHost.settleAsync(until: { resumeStart != nil })
             XCTAssertTrue(started)
             // Simulate a self-sizing collection cell detaching and immediately reattaching mid-start.
@@ -375,10 +364,10 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
             resumeStart?.resume()
             resumeStart = nil
             let ready = await FeatureHost.settleAsync(until: { camera.status == .ready })
-            XCTAssertTrue(ready, photo ? "photo camera must reach ready after transient detach" : "barcode camera must reach ready after transient detach")
+            XCTAssertTrue(ready, photo ? "a photo camera must reach ready after transient detach" : "a reading camera must reach ready after transient detach")
             XCTAssertEqual(starts, 1)
             XCTAssertEqual(stops, 0)
-            (row as? any UKFormCameraControl)?.stopCamera()
+            row.stopCamera()
             window.isHidden = true
         }
     }
@@ -400,7 +389,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         screen.window.isHidden = true
     }
 
-    func testScanAgainReturnsFromManualEntryToBarcodeCamera() async throws {
+    func testTheCameraReturnsAfterManualEntry() async throws {
         let screen = try await screen(size: CGSize(width: 393, height: 852))
         XCTAssertTrue(FeatureHost.press("formflow.barcode.manualName", in: screen.page.view))
         let manualShown = await FeatureHost.settleAsync(until: {
@@ -411,7 +400,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         let cameraReturned = await FeatureHost.settleAsync(until: {
             FeatureHost.view("formflow.barcode.barcode", in: screen.page.view) != nil
         })
-        XCTAssertTrue(cameraReturned, "tapping Scan Barcode Again must return to the barcode scanner")
+        XCTAssertTrue(cameraReturned, "tapping Scan Barcode Again must return to the camera")
         XCTAssertEqual(screen.session.engine.draft["manual"], .bool(false))
         screen.window.isHidden = true
     }
@@ -419,7 +408,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
     func testConfirmingBusyExitAlertDismissesModal() async throws {
         let screen = try await screen(size: CGSize(width: 393, height: 852), hang: "add",
                                        confirmLabel: "End Operation")
-        await screen.session.scan("12345")
+        await screen.session.detect("12345")
         await screen.session.press("primary")
         await screen.session.capture("data:image/jpeg;base64,AAA=")
         await screen.session.press("primary")
@@ -438,5 +427,154 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         save.cancel()
         _ = await save.result
         screen.window.isHidden = true
+    }
+
+    // MARK: Camera geometry
+
+    private func finder(in screen: Screen) throws -> UKCameraViewfinder {
+        try XCTUnwrap(HostedPage.descendants(of: screen.page.view).compactMap { $0 as? UKCameraViewfinder }.first)
+    }
+
+    /// The card matches the geometry resolved from the current layout, and its controls clear the pill inside it.
+    private func assertCameraFits(_ screen: Screen, _ pose: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        let root: UIView = screen.page.view
+        root.layoutIfNeeded()
+        let tolerance = 1 / max(1, screen.window.traitCollection.displayScale)
+        let finder = try finder(in: screen)
+        let scroller = try XCTUnwrap(screen.page.pageScroll)
+        let footer = (screen.session as any UKServerUIFormSessionViews).footerView(forwardAction: {})?.clearanceAnchor
+        let input = try XCTUnwrap(finder.geometryInput(in: scroller, before: footer), pose, file: file, line: line)
+        let output = FormCameraGeometry.resolve(input, floor: finder.minimumCardHeight(forWidth:))
+        XCTAssertEqual(finder.bounds.height, output.cap, accuracy: tolerance, "\(pose): the card matches \(input)", file: file, line: line)
+        let simulate = try XCTUnwrap(FeatureHost.view("formCamera.simulate", in: finder))
+        let pill = try XCTUnwrap(FeatureHost.view("formCamera.activity", in: finder))
+        let buttonBottom = simulate.convert(simulate.bounds, to: finder).maxY
+        XCTAssertLessThanOrEqual(buttonBottom, pill.frame.minY, "\(pose): the pill overlaps Simulate", file: file, line: line)
+        XCTAssertLessThanOrEqual(pill.frame.maxY, finder.bounds.maxY + tolerance, "\(pose): the pill leaves the card", file: file, line: line)
+    }
+
+    private func resize(_ screen: Screen, to size: CGSize) async {
+        screen.window.frame = CGRect(origin: .zero, size: size)
+        screen.window.setNeedsLayout()
+        screen.window.layoutIfNeeded()
+        screen.page.view.setNeedsLayout()
+        screen.page.view.layoutIfNeeded()
+        await FeatureHost.settleAsync(0.4)
+    }
+
+    func testCameraGeometrySurvivesRotationAndAX5() async throws {
+        setenv("FENTON_FORM_CAMERA", "simulated", 1)
+        defer { unsetenv("FENTON_FORM_CAMERA") }
+        let poses: [(name: String, portrait: CGSize, landscape: CGSize?)] = [
+            ("phone", CGSize(width: 390, height: 844), nil),
+            ("folded", CGSize(width: 466, height: 678), CGSize(width: 678, height: 466)),
+            ("iPad", CGSize(width: 1024, height: 1366), CGSize(width: 1366, height: 1024)),
+        ]
+        for pose in poses {
+            let screen = try await screen(size: pose.portrait)
+            defer { screen.window.isHidden = true }
+            await FeatureHost.settleAsync(0.4)
+            try assertCameraFits(screen, pose.name)
+            let portrait = try finder(in: screen).bounds.size
+            if let landscape = pose.landscape {
+                await resize(screen, to: landscape)
+                try assertCameraFits(screen, pose.name + " landscape")
+                await resize(screen, to: pose.portrait)
+                try assertCameraFits(screen, pose.name + " restored")
+                let restored = try finder(in: screen).bounds.size
+                XCTAssertEqual(restored.width, portrait.width, accuracy: 0.5, "\(pose.name): width returns after rotation")
+                XCTAssertEqual(restored.height, portrait.height, accuracy: 0.5, "\(pose.name): height returns after rotation")
+            }
+            screen.window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            screen.window.updateTraitsIfNeeded()
+            await resize(screen, to: pose.portrait)
+            try assertCameraFits(screen, pose.name + " AX5")
+        }
+    }
+
+    func testRubberBandOffsetDoesNotFreezeTheCameraHeight() async throws {
+        let screen = try await screen(size: CGSize(width: 678, height: 466))
+        defer { screen.window.isHidden = true }
+        await FeatureHost.settleAsync(0.5)
+        let finder = try finder(in: screen)
+        let scroller = try XCTUnwrap(screen.page.pageScroll)
+        let height = finder.row.preferredHeight
+        let resting = -scroller.adjustedContentInset.top
+        let bottom = max(resting, scroller.contentSize.height - scroller.bounds.height + scroller.adjustedContentInset.bottom)
+        for offset in [bottom + 40, resting] {
+            scroller.setContentOffset(CGPoint(x: 0, y: offset), animated: false)
+            screen.page.view.setNeedsLayout()
+            screen.page.view.layoutIfNeeded()
+            await FeatureHost.settleAsync(0.4)
+            XCTAssertEqual(finder.row.preferredHeight, height, accuracy: 0.5, "scrolling to \(offset) changed the camera's height")
+        }
+    }
+
+    func testIdleCameraGeometryDoesNotWrite() async throws {
+        let screen = try await screen(size: CGSize(width: 466, height: 678))
+        defer { screen.window.isHidden = true }
+        await FeatureHost.settleAsync(0.5)
+        let finder = try finder(in: screen)
+        let writes = finder.geometryApplyCount, passes = finder.geometryLayoutPassCount
+        await FeatureHost.settleAsync(1)
+        XCTAssertEqual(finder.geometryApplyCount, writes, "an idle camera performs no geometry writes")
+        XCTAssertLessThanOrEqual(finder.geometryLayoutPassCount - passes, 4, "an idle camera does not sustain a layout-pass loop")
+        screen.page.view.setNeedsLayout()
+        screen.page.view.layoutIfNeeded()
+        XCTAssertEqual(finder.geometryApplyCount, writes, "a forced layout remains idempotent")
+    }
+
+    func testTheRefusedCameraFitsItsSettingsButtonAtAX5() throws {
+        for size in [CGSize(width: 466, height: 678), CGSize(width: 1024, height: 1366)] {
+            let host = UIViewController()
+            let scroller = UIScrollView()
+            let finder = UKCameraViewfinder(label: "Camera")
+            finder.apply(.init(source: .live, label: "Camera", status: .failed(FormCameraController.deniedMessage), offersSettings: true))
+            let column = UKCameraColumn(finder: finder, showsShutter: false)
+            host.view.addSubview(scroller)
+            scroller.addSubview(column)
+            let window = HostedPage.show(host, size: size)
+            defer { window.isHidden = true }
+            window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            window.updateTraitsIfNeeded()
+            scroller.frame = host.view.bounds
+            for _ in 0..<3 {
+                column.frame = CGRect(x: 16, y: 16, width: min(600, size.width - 32), height: column.minimumHeight)
+                host.view.layoutIfNeeded()
+                _ = finder.applyGeometry(in: scroller, before: nil)
+            }
+            host.view.layoutIfNeeded()
+            let settings = try XCTUnwrap(FeatureHost.view("formCamera.openSettings", in: finder))
+            XCTAssertFalse(settings.isHidden)
+            XCTAssertLessThanOrEqual(settings.convert(settings.bounds, to: finder).maxY, finder.bounds.maxY, "Open Settings fits at \(size)")
+        }
+    }
+
+    func testInlineAlertAccessibilityStackingIsOptIn() throws {
+        let message = "A long form status that wraps instead of truncating at the largest accessibility text size."
+        let warning = UKInlineAlertView(message, severity: .warning)
+        let error = UKInlineAlertView(message, severity: .error)
+        let formStatus = UKInlineAlertView(message, severity: .info, stacksAtAccessibilitySizes: true)
+        let host = UIViewController()
+        for (index, alert) in [warning, error, formStatus].enumerated() {
+            alert.frame = CGRect(x: 0, y: CGFloat(index * 40), width: 180, height: 20)
+            host.view.addSubview(alert)
+        }
+        let window = HostedPage.show(host, size: CGSize(width: 220, height: 180))
+        defer { window.isHidden = true }
+        host.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        host.view.layoutIfNeeded()
+
+        let warningStack = try XCTUnwrap(HostedPage.descendants(of: warning).compactMap { $0 as? UIStackView }.first)
+        let errorStack = try XCTUnwrap(HostedPage.descendants(of: error).compactMap { $0 as? UIStackView }.first)
+        let formStack = try XCTUnwrap(HostedPage.descendants(of: formStatus).compactMap { $0 as? UIStackView }.first)
+        XCTAssertEqual(warningStack.axis, .horizontal, "existing warning consumers keep their default layout")
+        XCTAssertEqual(errorStack.axis, .horizontal, "existing error consumers keep their default layout")
+        XCTAssertEqual(formStack.axis, .vertical, "a form status alone opts into accessibility-size stacking")
+
+        let warningText = try XCTUnwrap(HostedPage.descendants(of: warning).compactMap { $0 as? UILabel }.first)
+        let formText = try XCTUnwrap(HostedPage.descendants(of: formStatus).compactMap { $0 as? UILabel }.first)
+        XCTAssertEqual(warningText.numberOfLines, 0, "the existing multiline label remains unchanged")
+        XCTAssertEqual(formText.numberOfLines, 0)
     }
 }

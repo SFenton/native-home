@@ -494,11 +494,11 @@ final class WebRTCCameraPeerHostedTests: XCTestCase {
     }
 }
 
-// MARK: - Scan camera
+// MARK: - Form camera
 
-/// The still photo of the printed date is shrunk before it goes to EverShelf; a small one and a non-image pass through.
+/// A still photo is shrunk before a form sends it; a small one and a non-image pass through.
 @MainActor
-final class ScanCameraHostedTests: XCTestCase {
+final class FormCameraHostedTests: XCTestCase {
     private func jpeg(_ side: CGFloat) -> Data {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

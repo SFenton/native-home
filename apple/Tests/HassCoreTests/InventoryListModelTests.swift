@@ -10,52 +10,6 @@ import Testing
 struct InventoryListModelTests {
     typealias Row = EverShelfFixtureServer.Row
 
-    @MainActor
-    private final class RefreshGateCaller: EverShelfCalling {
-        private(set) var calls: [String] = []
-        private(set) var blockedLists = 0
-        private var holdsLists = false
-        private var continuations: [CheckedContinuation<Void, Never>] = []
-        private var blockedWaiters: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
-
-        func holdNextLists() {
-            holdsLists = true
-            blockedLists = 0
-        }
-
-        func waitForBlockedLists(_ count: Int) async {
-            guard blockedLists < count else { return }
-            await withCheckedContinuation { blockedWaiters.append((count, $0)) }
-        }
-
-        func releaseLists() {
-            holdsLists = false
-            let pending = continuations
-            continuations.removeAll()
-            pending.forEach { $0.resume() }
-        }
-
-        func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
-            _ = try await callServiceForResponse(domain, service, data: data)
-        }
-
-        func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable]) async throws -> JSONValue {
-            if service == "list_inventory" {
-                let location = JSONValue(any: data["location"] ?? "").string ?? ""
-                calls.append(location)
-                if holdsLists {
-                    blockedLists += 1
-                    let ready = blockedWaiters.filter { blockedLists >= $0.count }
-                    blockedWaiters.removeAll { blockedLists >= $0.count }
-                    ready.forEach { $0.continuation.resume() }
-                    await withCheckedContinuation { continuations.append($0) }
-                }
-                return .object(["inventory": .array([])])
-            }
-            return .null
-        }
-    }
-
     let calendar = InventoryFixtures.calendar()
 
     private func makeServer() -> EverShelfFixtureServer {
@@ -493,38 +447,8 @@ struct InventoryListModelTests {
         let fridge = models.model(for: .fridge)
         #expect(models.model(for: .fridge) === fridge)
         #expect(models.model(for: .pantry) !== fridge)
-        #expect(models.everShelf === client)
         #expect(fridge.space == .fridge)
         #expect(fridge.calendar.today == calendar.today)
-    }
-
-    @Test func refreshLoadedOnlyRefreshesLoadedPages() async {
-        let server = makeServer()
-        let models = InventoryModels(client: EverShelfClient(caller: server), calendar: calendar)
-        let fridge = models.model(for: .fridge)
-        let pantry = models.model(for: .pantry)
-        await fridge.load()
-        server.rows.removeAll { $0.id == 1 }
-        await models.refreshLoaded()
-        #expect(server.calls == ["evershelf.list_inventory location=frigo", "evershelf.list_inventory location=frigo"])
-        #expect(pantry.phase == .loading)
-        #expect(fridge.items.count == 2)
-    }
-
-    @Test func loadedPageRefreshesRunConcurrently() async throws {
-        let caller = RefreshGateCaller()
-        let models = InventoryModels(client: EverShelfClient(caller: caller), calendar: calendar)
-        let fridge = models.model(for: .fridge)
-        let pantry = models.model(for: .pantry)
-        await fridge.load()
-        await pantry.load()
-        caller.holdNextLists()
-        let refresh = Task { try await models.refreshLoaded(excluding: .freezer) }
-        try await withTimeout(.seconds(30)) { await caller.waitForBlockedLists(2) }
-        #expect(caller.blockedLists == 2, "both loaded pages started before either answer was released")
-        caller.releaseLists()
-        try await refresh.value
-        #expect(caller.calls.suffix(2).sorted() == ["dispensa", "frigo"])
     }
 
     @Test func compositionProviderKeepsKeysAndAppliesOnlyCommittedDrafts() async throws {

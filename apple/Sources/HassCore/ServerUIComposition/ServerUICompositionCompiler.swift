@@ -1876,14 +1876,7 @@ struct ServerUICompositionCompiler {
                     require("conditions")
                 }
                 let flow = try formFlow(props.field("flow"))
-                let usesBarcode = flow.steps.flatMap(\.groups).flatMap(\.fields).contains { field in
-                    if case .barcodeScanner = field.control { true } else { false }
-                }
-                let usesPhoto = flow.steps.flatMap(\.groups).flatMap(\.fields).contains { field in
-                    if case .photoCapture = field.control { true } else { false }
-                }
-                if usesBarcode { require("barcode-scanner") }
-                if usesPhoto { require("photo-capture") }
+                if flow.usesCamera { require("form-camera") }
                 if flow.steps.contains(where: { step in
                     step.groups.contains(where: { $0.visibleWhen != nil || $0.fields.contains(where: { $0.visibleWhen != nil }) })
                 }) { require("visible-when") }
@@ -1905,8 +1898,8 @@ struct ServerUICompositionCompiler {
                     case .time: control = .time
                     case .percent: control = .percent
                     case .segmented: control = .segmented
-                    case .barcodeScanner: control = .scanCamera
-                    case .button, .note, .photoCapture: return nil
+                    case .camera(.detect): control = .camera
+                    case .button, .note, .camera(.photo): return nil
                     }
                     let options = source.options?.map { D.LocalField.Option(id: $0.value, label: $0.label) } ?? []
                     return D.Form.Field(key: key, label: field.label, control: control, options: options)

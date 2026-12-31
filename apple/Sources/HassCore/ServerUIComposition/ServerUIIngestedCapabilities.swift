@@ -153,8 +153,8 @@ public enum ServerUIIngestedCapabilities {
     /// the page is on top, and `navigation.tabsVisibility: "root-only"` hides the navigator on a pushed page.
     public static let pageChrome: [String] = ["sh.page-chrome-hide@1", "sh.tabs-visibility@1"]
 
-    /// Multi-step authored forms and their native camera rows (lane `form-flow`).
-    public static let formFlow: [String] = ["sh.form-flow@1", "sh.barcode-scanner@1", "sh.photo-capture@1"]
+    /// Multi-step authored forms and their camera fields (lane `form-flow`).
+    public static let formFlow: [String] = ["sh.form-flow@1", "sh.form-camera@1"]
 
     /// Every ingested capability, in lane order.
     public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + boundHumidifierBoolean + boundHumidifierChoice + boundHumidifierTimer + humidifierFaultAlert + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow }

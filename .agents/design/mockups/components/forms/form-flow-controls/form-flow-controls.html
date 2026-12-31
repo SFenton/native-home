@@ -25,14 +25,14 @@
   Mock.mount(Object.assign(base, {
     kind: 'component', id: 'form-flow-controls', title: 'Form-flow controls', area: 'design', status: 'shipped',
     summary: 'Native rows for authored multi-step forms: barcode and photo cameras, date presets, field actions, notes, blocking progress, step footers, status alerts and completion. Each stays value-and-closure based; the server flow owns state and Home Assistant operations.',
-    source: ['apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKFormDatePresetsView.swift', 'apple/Sources/HassUI/UIKitPort/Features/Inventory/UKFormRows.swift'],
+    source: ['apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKFormDatePresetsView.swift', 'apple/Sources/HassUI/UIKitPort/Features/Inventory/UKFormRows.swift'],
     spec: ['.agents/patterns/server-ui-form-flow.md', '.agents/patterns/modal-sheet.md'],
     patterns: ['server-ui-form-flow', 'modal-sheet', 'option-picker', 'info-box'],
     hig: ['Buttons', 'Progress indicators', 'Pickers', 'Privacy', 'Dynamic Type', 'Accessibility'],
     entities: [], kitComponents: ['PrimaryButton', 'InlineAlert'],
     devices: ['iphone', 'duo-folded', 'duo-unfolded-portrait', 'duo-unfolded-landscape', 'ipad-portrait', 'ipad-landscape'],
     states: Object.assign({}, base.states, {
-      'default': { title: 'Barcode scanner, armed', render: sw([{ label: 'Scanner', node: function () { return camera('Simulate Scan', 'Looking for a Barcode'); } }]) },
+      'default': { title: 'Camera, detecting', render: sw([{ label: 'Camera', node: function () { return camera('Simulate Scan', 'Looking for a Barcode'); } }]) },
       'camera-starting': { title: 'Camera starting', render: sw([{ label: 'Starting', node: function () { return camera('Starting camera…', 'Starting camera…'); } }]) },
       'camera-denied': { title: 'Camera permission denied', render: sw([{ label: 'Denied', node: function () { return panel([camera('Simulate Scan', 'Camera access is off. Allow it in Settings.', true), K.PrimaryButton({ title: 'Open Settings', secondary: true })]); } }]) },
       'camera-unavailable': { title: 'Camera unavailable', render: sw([{ label: 'Unavailable', node: function () { return camera('unavailable', 'Camera unavailable. Enter the details manually.', true); } }]) },

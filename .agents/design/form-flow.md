@@ -6,11 +6,12 @@
 
 A `form` node has either the existing provider props or one strict `props.flow`. The two variants are mutually exclusive; `presentation` and raw publication `fallback` are invalid with a flow. Native gives a flow form the reserved provider id `form-flow:<node-id>`, flattens bound fields into its existing form record, and keeps the `success` action limited to `back`, `dismiss` or `dismiss-then-push`.
 
-`sh.form-flow@1` owns the flow grammar, actions, operands and predicates. `sh.barcode-scanner@1` is required for a barcode field and `sh.photo-capture@1` for capture. Conditions, visibility, enablement and ordinary operand capabilities retain their existing ids. Pending Studio publications are lowered to an authored provider `fallback`; the native reader rejects `fallback` as an unknown field.
+`sh.form-flow@1` owns the flow grammar, actions, operands and predicates. `sh.form-camera@1` is required for a `camera` field. Conditions, visibility, enablement and ordinary operand capabilities retain their existing ids. Pending Studio publications are lowered to an authored provider `fallback`; the native reader rejects `fallback` as an unknown field.
 
 - **Draft.** One to 32 scalar keys: `text`, `number`, `boolean`, `date` or `choice`. A text may declare `maxLength`; a number may declare bounds; a choice requires options.
 - **Steps.** One to eight steps, each with up to eight groups and 12 fields per group. A step action list ends in exactly one `next`, `goto` or `submit`.
-- **Fields.** Native input controls, `date-presets`, `button`, `note`, `barcode-scanner` and `photo-capture`. Controls bind to compatible scalar drafts; duplicate bindings are allowed when field ids differ.
+- **Fields.** Native input controls, `date-presets`, `button`, `note` and `camera`. Controls bind to compatible scalar drafts; duplicate bindings are allowed when field ids differ.
+- **Camera.** One control with two types. `detect` binds a text draft and runs `onValue` for each value read; `formats` holds the platform's own metadata type names (for example `org.iso.QRCode`), passed through unread, so a new format needs no app or Studio release. `photo` has no key and hands `onCapture` a JPEG `input`. The field label is the feed's VoiceOver label.
 - **Operations.** Up to 16 `domain.service` calls. Each has a 1–60 second timeout, `response` or `fire` kind, `blocking` or `background` mode, data, failure copy and optional target, assigns, `then`, status, reuse and idempotency policy.
 - **Submit.** Names one blocking operation, optional `ensure`, a prerequisite predicate and copy, completion copy, and at most eight provider or pipeline refresh targets.
 - **Exit.** Each operation may override whether a busy close cancels or confirms. A flow may also confirm when the draft changed.
@@ -19,7 +20,7 @@ A `form` node has either the existing provider props or one strict `props.flow`.
 
 Flow-only reads use tagged JSON: `read.from.type` may be `draft`, `result` or `input`. `step` supplies the number, count or id; `touched` and `operation` are predicates. Ordinary tagged operands compose unchanged, so sources, viewer values, dates and literals still follow the shared expression grammar.
 
-These forms are rejected outside `props.flow`. `draft[].initial` may read only open-time sources, viewer values, clocks and parameters. `input` is legal only in the data of an operation run by `photo-capture`. `item`, `index`, `control` and `clock: now-second` do not enter a form flow.
+These forms are rejected outside `props.flow`. `draft[].initial` may read only open-time sources, viewer values, clocks and parameters. `input` is legal only in the data of an operation run by a photo camera's `onCapture`. `item`, `index`, `control` and `clock: now-second` do not enter a form flow.
 
 ## Runtime decisions
 

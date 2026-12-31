@@ -183,7 +183,7 @@ public final class ServerUIFormFlowEngine {
     @ObservationIgnored private let fingerprintInput: Fingerprinter
     @ObservationIgnored private let countBytes: ByteCounter
     private var stepIndex = 0
-    @ObservationIgnored private var lastScanAt = Date.distantPast
+    @ObservationIgnored private var lastDetectedAt = Date.distantPast
 
     private static let logger = Logger(subsystem: "com.sfenton.home", category: "form-flow")
 
@@ -383,33 +383,31 @@ public final class ServerUIFormFlowEngine {
         }
     }
 
-    /// Accepts a decoded barcode when the active scanner is armed.
-    public func scan(_ code: String) async {
+    /// Accepts a value the camera read when the active camera is armed.
+    public func detect(_ value: String) async {
         await awaitOpen()
-        guard !closed,
-              let field = flow.steps[stepIndex].groups.flatMap(\.fields).first(where: {
-                  if case .barcodeScanner = $0.control { true } else { false }
-              }),
-              let key = field.key,
-              case let .barcodeScanner(scanner) = field.control,
+        let field = flow.steps[stepIndex].groups.flatMap(\.fields).lazy.compactMap { field -> (String, ServerUIFormFlow.Detect)? in
+            if let key = field.key, case let .camera(.detect(detect)) = field.control { (key, detect) } else { nil }
+        }.first
+        guard !closed, let (key, detect) = field,
               !ServerUIFormFlowData.present(draft[key] ?? .null),
-              host.now().timeIntervalSince(lastScanAt) >= Double(scanner.cooldownMilliseconds) / 1_000,
-              scanner.armedWhen.map({ $0.evaluate(reading(input: nil)) == .yes }) ?? true else { return }
-        lastScanAt = host.now()
-        _ = assignDraft(key, value: .string(code), byUser: true)
+              host.now().timeIntervalSince(lastDetectedAt) >= Double(detect.cooldownMilliseconds) / 1_000,
+              detect.armedWhen.map({ $0.evaluate(reading(input: nil)) == .yes }) ?? true else { return }
+        lastDetectedAt = host.now()
+        _ = assignDraft(key, value: .string(value), byUser: true)
         status = nil
         error = nil
-        await runActions(scanner.onValue, byUser: true)
+        await runActions(detect.onValue, byUser: true)
     }
 
-    /// Supplies a photo data URL to the active capture field's actions.
+    /// Supplies a photo data URL to the active camera's actions.
     public func capture(_ dataURL: String) async {
         await awaitOpen()
-        let capture = flow.steps[stepIndex].groups.flatMap(\.fields).compactMap { field -> ServerUIFormFlow.Capture? in
-            if case let .photoCapture(value) = field.control { value } else { nil }
+        let photo = flow.steps[stepIndex].groups.flatMap(\.fields).lazy.compactMap { field -> ServerUIFormFlow.Photo? in
+            if case let .camera(.photo(photo)) = field.control { photo } else { nil }
         }.first
-        guard !closed, let capture else { return }
-        await runActions(capture.onCapture, byUser: true, input: .string(dataURL))
+        guard !closed, let photo else { return }
+        await runActions(photo.onCapture, byUser: true, input: .string(dataURL))
     }
 
     /// Whether the active navigation has a previous visit.

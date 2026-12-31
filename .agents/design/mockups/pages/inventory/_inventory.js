@@ -2,10 +2,10 @@
  *   pages/inventory/inventory-space, modals/inventory/*, components/inventory/*, and the design components that this batch owns.
  * Everything here is a LOCAL helper (AUTHORING.md: "if the kit lacks a component, add a local helper and list it in notes as promote to kit"):
  *   - SF Symbol stand-ins the kit lacks (basket, barcode.viewfinder, keyboard, chevron.forward ...): promote to kit/lib/symbols.js
- *   - Mock.inv.row / list / page / editor / scan builders for Features/Inventory (InventoryRow, InventoryScreen, InventoryItemEditor, ScanItemSheet)
+ *   - Mock.inv.row / list / page / editor / scan builders for Features/Inventory (InventoryRow, InventoryScreen, InventoryItemEditor) and the authored Add Item flow
  *   - Mock.inv.alertField (an alert with a text field), Mock.inv.askSheet (confirmationDialog), Mock.inv.swatch (component mockup swatch),
  *     Mock.inv.embed (a scaled device frame inside a component mockup)
- * Sources: apple/Sources/HassUI/Features/Inventory/*, apple/Sources/HassCore/Inventory/{InventoryCatalog,InventoryEditorModel,ScanItemModel}.swift.
+ * Sources: apple/Sources/HassUI/Features/Inventory/*, apple/Sources/HassCore/Inventory/{InventoryCatalog,InventoryEditorModel}.swift.
  * Fixture data = EverShelfFixtureServer.sample (synthetic rows, dates relative to today = Fri Oct 23 2026, the kit's clock).
  */
 (function () {
@@ -444,7 +444,7 @@
     return { title: 'Filter Inventory', subtitle: shown + ' of ' + cards.length + (cards.length === 1 ? ' Item' : ' Items'), detent: o.detent || 'fitted', size: 'form', leading: 'cancel', trailing: 'confirm', confirm: { title: 'Apply', enabled: sel !== 'all' }, content: content };
   };
 
-  /* ------------------------------------------------------------------ Add Item (ScanItemSheet) */
+  /* ------------------------------------------------------------------ Add Item (authored form flow) */
   var QUICK = ['In 3 Days', 'In 1 Week', 'In 1 Month', 'In 6 Months', 'In 1 Year'];
   var LOCS = ['Pantry', 'Fridge', 'Freezer', 'Spice Rack', 'Cabinet', 'Library'];
   function optRows(titles, sel) { return h('div.ui-form', { style: { background: 'var(--sheet-cell)' } }, titles.map(function (t) { return h('button.ui-optrow' + (t === sel ? '.sel' : ''), { type: 'button', 'aria-pressed': t === sel ? 'true' : 'false', style: { minHeight: '52px' } }, h('span.tx', h('span', t)), h('span.ck', { html: I('checkmark', { weight: 2.4 }) })); })); }

@@ -1191,13 +1191,6 @@ enum ServerUICompositionShape {
                 }
             } else {
                 visit(value, provider)
-                if case .array(let fields)? = props["fields"] {
-                    for (index, field) in fields.enumerated() {
-                        if field["control"] == .string("barcode-scanner") || field["control"] == .string("photo-capture") {
-                            issue(.invalidCombination, "\(pointer)/fields/\(index)/control")
-                        }
-                    }
-                }
             }
         case .formOperand(let initial):
             var parser = ServerUIExpressionParser(formFlow: true, formFlowInitial: initial,

@@ -5,7 +5,7 @@
 Status: **decided 2026-10-24 (owner picked O2)**, built on `claude/wonderful-fermat-528916`. Proposal ([propose-first](../workflow/propose-first.md)), mockup and echo/failure simulator: [controller-bound-controls.html](mockups/proposals/controller-bound-controls/controller-bound-controls.html). 
 ## Built
 
-`HassDesign/ControllerControls.swift`: `ControllerBinding.make/action`, `ControllerToggle`, `ActionToggle`, `ControllerStepper`, `ControllerPicker`; tests in `ControllerControlsTests`. Migrated: Sprinklers, Humidifier (timer, display, schedules), Climate (toggle row, Predictive Comfort, HubPicker), Vacuums (autoClean, setting picker), BedAlarmToggle, WakeLight (row, link, defaults, `setKind`), Scan and Inventory Prepared Food, MediaRemote switches. **Left on purpose:** the BedSide scope sheet `isPresented` forwarder, and group C draft transforms other than `kindBinding` (WakeLight name and date, bed toggles, schedule editor, ScanItem name and quantity): local state is the truth there, so they are not controller forwarders; a follow-up can move them onto the draft types. Rule: a hand-built `Binding(get:set:)` that forwards to a controller is a review finding; use these controls.
+`HassDesign/ControllerControls.swift`: `ControllerBinding.make/action`, `ControllerToggle`, `ActionToggle`, `ControllerStepper`, `ControllerPicker`; tests in `ControllerControlsTests`. Migrated: Sprinklers, Humidifier (timer, display, schedules), Climate (toggle row, Predictive Comfort, HubPicker), Vacuums (autoClean, setting picker), BedAlarmToggle, WakeLight (row, link, defaults, `setKind`), Inventory Prepared Food, MediaRemote switches. **Left on purpose:** the BedSide scope sheet `isPresented` forwarder, and group C draft transforms other than `kindBinding` (WakeLight name and date, bed toggles, schedule editor): local state is the truth there, so they are not controller forwarders; a follow-up can move them onto the draft types. Rule: a hand-built `Binding(get:set:)` that forwards to a controller is a review finding; use these controls.
 
 ## Finding
 
@@ -16,8 +16,8 @@ The closures read controller state that already includes the optimistic overlay 
 | Group | Sites | Answer |
 |---|---|---|
 | A. Controller-forward | Sprinkler Rain Delay, Smart Watering, programs; Humidifier timer and Display; Vacuum autoClean; Climate Predictive Comfort and HubPicker; BedAlarmToggle; WakeLight row toggle and defaults; BedSide scope sheet | shared `ControllerToggle`/`ControllerStepper`/`ControllerPicker` |
-| B. Value-ignoring | Humidifier schedules enabled, `ClimateToggleRow`, autoClean, Scan Prepared Food, MediaRemote | `ActionToggle(isOn:, action:)` |
-| C. Local draft transforms | WakeLight editor name, date, bed toggles, `kindBinding`; Humidifier schedule editor; ScanItem name and quantity | fix at the draft/model (`draft.setKind`, `dateValue`, `@Bindable` model properties); `SegmentedChoice` needs no Binding |
+| B. Value-ignoring | Humidifier schedules enabled, `ClimateToggleRow`, autoClean, MediaRemote | `ActionToggle(isOn:, action:)` |
+| C. Local draft transforms | WakeLight editor name, date, bed toggles, `kindBinding`; Humidifier schedule editor | fix at the draft/model (`draft.setKind`, `dateValue`, `@Bindable` model properties); `SegmentedChoice` needs no Binding |
 | D. Async-gated | `InventoryItemEditor.preparedBinding` | `ActionToggle`; reads the batch, stays off until the prompt confirms |
 
 ## Options

@@ -316,7 +316,7 @@ enum UKTapFeedback {
     static func step() { selection.selectionChanged() }
     /// A call that failed (`TapFeedback.failure`).
     static func failure() { notification.notificationOccurred(.error) }
-    /// A scan or other input that was read (`TapFeedback.confirmation`).
+    /// Input that was read (`TapFeedback.confirmation`).
     static func confirmation() { notification.notificationOccurred(.success) }
 }
 

@@ -15589,14 +15589,14 @@
       "note": "Date presets cover days and months and run a follow-up action."
     },
     {
-      "file": "accept/barcode-scanner-basic.json",
+      "file": "accept/form-camera-detect.json",
       "outcome": "accept",
-      "note": "A flow barcode scanner declares symbologies, cooldown, arming and onValue actions."
+      "note": "A detecting camera passes platform format ids through and declares cooldown, activity text, arming and onValue actions."
     },
     {
-      "file": "accept/photo-capture-basic.json",
+      "file": "accept/form-camera-photo.json",
       "outcome": "accept",
-      "note": "Photo capture runs an operation whose data reads the scoped input image."
+      "note": "A photo camera runs an operation whose data reads the scoped input image."
     },
     {
       "file": "reject/form-flow-provider-and-flow.json",
@@ -16040,75 +16040,93 @@
       }
     },
     {
-      "file": "reject/barcode-scanner-outside-flow.json",
+      "file": "reject/form-camera-outside-flow.json",
       "outcome": "reject",
-      "note": "A barcode scanner cannot stand on a provider form.",
+      "note": "A camera cannot stand on a provider form.",
       "issue": {
-        "code": "invalid_combination",
+        "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/fields/0/control"
       }
     },
     {
-      "file": "reject/barcode-scanner-missing-config.json",
+      "file": "reject/form-camera-missing-config.json",
       "outcome": "reject",
-      "note": "A barcode scanner requires scanner settings.",
+      "note": "A camera field requires camera settings.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/scanner"
+        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/camera"
       }
     },
     {
-      "file": "reject/barcode-scanner-unknown-symbology.json",
+      "file": "reject/form-camera-config-on-text.json",
       "outcome": "reject",
-      "note": "Barcode symbologies come from the closed capability list.",
+      "note": "Camera settings stand only on a camera field.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/camera"
+      }
+    },
+    {
+      "file": "reject/form-camera-unknown-type.json",
+      "outcome": "reject",
+      "note": "A camera detects a value or takes a photo.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/scanner/symbologies/0"
+        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/camera/type"
       }
     },
     {
-      "file": "reject/barcode-scanner-cooldown-range.json",
+      "file": "reject/form-camera-no-formats.json",
       "outcome": "reject",
-      "note": "Barcode cooldown starts at 250 milliseconds.",
+      "note": "A detecting camera names at least one format.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/camera/formats"
+      }
+    },
+    {
+      "file": "reject/form-camera-cooldown-range.json",
+      "outcome": "reject",
+      "note": "Camera cooldown starts at 250 milliseconds.",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/scanner/cooldownMs"
+        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/camera/cooldownMs"
       }
     },
     {
-      "file": "reject/barcode-scanner-bound-non-text.json",
+      "file": "reject/form-camera-bound-non-text.json",
       "outcome": "reject",
-      "note": "A barcode scanner binds a text draft key.",
+      "note": "A detecting camera binds a text draft key.",
       "issue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/control"
       }
     },
     {
-      "file": "reject/photo-capture-with-key.json",
+      "file": "reject/form-camera-photo-with-key.json",
       "outcome": "reject",
-      "note": "Photo capture never binds a draft key.",
+      "note": "A photo camera never binds a draft key.",
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/key"
       }
     },
     {
-      "file": "reject/photo-capture-no-run.json",
+      "file": "reject/form-camera-photo-no-run.json",
       "outcome": "reject",
       "note": "Capture actions include a run operation.",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/capture/onCapture"
+        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/camera/onCapture"
       }
     },
     {
-      "file": "reject/photo-capture-size-range.json",
+      "file": "reject/form-camera-photo-size-range.json",
       "outcome": "reject",
       "note": "Photo maximum side stops at 2048.",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/capture/maxSide"
+        "pointer": "/document/pages/2/components/0/props/flow/steps/0/groups/0/fields/0/camera/maxSide"
       }
     },
     {

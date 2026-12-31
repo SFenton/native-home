@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "form-flow-add-item-manual",
-  "note": "Manual Add Item skips the scanner and carries mode manual with no barcode.",
+  "note": "Manual Add Item skips the camera and carries mode manual with no barcode.",
   "subject": {
     "formflow": {
       "draft": [
@@ -257,17 +257,18 @@
               "fields": [
                 {
                   "key": "barcode",
-                  "label": "Barcode",
-                  "control": "barcode-scanner",
-                  "scanner": {
-                    "symbologies": [
-                      "ean-13",
-                      "ean-8",
-                      "upc-e",
-                      "upc-a",
-                      "code-128"
+                  "label": "Live barcode camera feed",
+                  "control": "camera",
+                  "camera": {
+                    "type": "detect",
+                    "formats": [
+                      "org.gs1.EAN-13",
+                      "org.gs1.EAN-8",
+                      "org.gs1.UPC-E",
+                      "org.iso.Code128"
                     ],
                     "cooldownMs": 800,
+                    "activityText": "Looking for a Barcode",
                     "onValue": [
                       {
                         "type": "run",
@@ -702,9 +703,10 @@
               "fields": [
                 {
                   "id": "photo",
-                  "label": "Expiration Date",
-                  "control": "photo-capture",
-                  "capture": {
+                  "label": "Live expiration date camera feed",
+                  "control": "camera",
+                  "camera": {
+                    "type": "photo",
                     "maxSide": 1600,
                     "quality": 0.8,
                     "shutterLabel": "Read Expiration Date",

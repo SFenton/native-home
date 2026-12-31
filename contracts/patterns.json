@@ -13,8 +13,8 @@
       "reason": "Generic Optional-to-Bool binding helper; not a UI behavior."
     },
     {
-      "glob": "apple/Sources/HassDesign/ScanCameraGeometry.swift",
-      "reason": "Pure scan-sheet geometry shared by the native and server forms; it is feature math, not a reusable UI behavior."
+      "glob": "apple/Sources/HassDesign/FormCameraGeometry.swift",
+      "reason": "Pure camera-card geometry of the server forms; it is feature math, not a reusable UI behavior."
     },
     {
       "glob": "apple/Sources/HassDesign/AppIconArtwork.swift",
@@ -2677,8 +2677,8 @@
         "form flow",
         "ServerUIFormFlow",
         "sh.form-flow",
-        "barcode scanner",
-        "photo capture",
+        "form camera",
+        "sh.form-camera",
         "formflow"
       ],
       "web": [],
@@ -2701,8 +2701,7 @@
       "owns": [
         "apple/Sources/HassCore/ServerUIFormFlow/**",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlow*.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBarcodeScannerRow.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPhotoCaptureRow.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift"
       ],

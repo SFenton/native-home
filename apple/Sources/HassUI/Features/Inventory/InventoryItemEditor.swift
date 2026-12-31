@@ -38,9 +38,6 @@ extension InventoryEditorModel {
         await savePrepared()
     }
 
-    /// Under the editor's first group and the Add Item review's details (mockups n6-item-editor, n6-scan-review).
-    static let preparedFoodNote = "Prepared Food marks an item that does not need classification."
-
     /// Puts every batch's drafts back (Reset Changes).
     func resetChanges() {
         for batch in changedBatches { reset(batch) }

@@ -6071,7 +6071,7 @@
    "item": "scan-item-sheet",
    "itemKind": "modal",
    "area": "inventory",
-   "title": "Add Item scanner (barcode, expiry, review)",
+   "title": "Add Item (code, expiry, review)",
    "devices": [
     "iphone",
     "duo",
@@ -6090,7 +6090,7 @@
     ],
     "reference": {
      "launch": "--gallery-fixture",
-     "route": "Inventory space > Add Item (scanner)",
+     "route": "Inventory space > Add Item",
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Food & Recipes",
@@ -6123,7 +6123,7 @@
    "item": "scan-item-sheet",
    "itemKind": "modal",
    "area": "inventory",
-   "title": "Add Item scanner (barcode, expiry, review)",
+   "title": "Add Item (code, expiry, review)",
    "devices": [
     "iphone",
     "duo",
@@ -6141,7 +6141,7 @@
     ],
     "reference": {
      "launch": "--gallery-fixture",
-     "route": "Inventory space > Add Item (scanner)",
+     "route": "Inventory space > Add Item",
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Food & Recipes",

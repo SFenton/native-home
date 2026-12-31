@@ -48,7 +48,7 @@ public enum ServerUIFormFlowHostError: Error, Equatable, Sendable, LocalizedErro
 public protocol ServerUIFormFlowHost: AnyObject {
     /// Calls one Home Assistant service operation.
     func call(_ request: ServerUIFormFlowCallRequest) async throws -> JSONValue
-    /// The wall date and time used by calendar actions and scanner cooldowns.
+    /// The wall date and time used by calendar actions and camera cooldowns.
     func now() -> Date
     /// The wall-clock time zone used by calendar actions.
     var timeZone: TimeZone { get }

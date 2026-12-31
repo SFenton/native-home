@@ -155,10 +155,10 @@ public final class ServerUIFormFlowSession {
     /// Dispatches a primary, secondary, Back, preset or field-button action.
     public func press(_ target: String) async { await engine.press(target) }
 
-    /// Dispatches a decoded barcode to the active scanner field.
-    public func scan(_ code: String) async { await engine.scan(code) }
+    /// Dispatches a value the camera read to the active camera field.
+    public func detect(_ value: String) async { await engine.detect(value) }
 
-    /// Dispatches a JPEG data URL to the active photo-capture field.
+    /// Dispatches a JPEG data URL to the active camera field.
     public func capture(_ dataURL: String) async { await engine.capture(dataURL) }
 
     /// Returns the engine's exact exit decision.

@@ -59,7 +59,7 @@ final class UKServerUIPreviewFixtureCaller: HassServiceResponding {
 
 /// Canonical todo and inventory fixtures share the preview's entity boxes; unknown services fail explicitly.
 @MainActor @Observable
-final class UKServerUIPreviewFixtureRecords: TodoServicing, HassServiceCatalog {
+final class UKServerUIPreviewFixtureRecords: TodoServicing {
     enum Failure: Error, LocalizedError {
         case unsupportedService
         var errorDescription: String? { "This service is not supported by the isolated gallery." }
@@ -102,15 +102,6 @@ final class UKServerUIPreviewFixtureRecords: TodoServicing, HassServiceCatalog {
 
     func requireCurrent() throws {
         guard isCurrent else { throw CancellationError() }
-    }
-
-
-    func serviceNames() async throws -> Set<String> {
-        try requireCurrent()
-        return [
-            "evershelf.list_inventory", "evershelf.resolve_barcode", "evershelf.prepare_scanned_product",
-            "evershelf.suggest_location", "evershelf.read_expiry_image", "evershelf.add_scanned_item",
-        ]
     }
 
     func todoItems(entityId: String) async throws -> [TodoItem] {

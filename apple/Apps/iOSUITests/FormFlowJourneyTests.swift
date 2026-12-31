@@ -10,7 +10,6 @@ final class FormFlowJourneyTests: JourneyTestCase {
         let app = FentonHomeApp.makeApp()
         app.launchEnvironment["FENTON_FORM_FLOW_TEST"] = owner
         app.launchEnvironment["FENTON_GALLERY"] = "form-flow"
-        app.launchEnvironment["FENTON_SCAN_CAMERA"] = "simulated"
         app.launchEnvironment["FENTON_FORM_CAMERA"] = "simulated"
         if let variant { app.launchEnvironment["FENTON_FORMFLOW_VARIANT"] = variant }
         if let hang { app.launchEnvironment["FENTON_GALLERY_HANG"] = hang }
@@ -19,7 +18,7 @@ final class FormFlowJourneyTests: JourneyTestCase {
         let started = startApp(app)
         XCTAssertTrue(element("formflow.barcode.barcode", in: started).appears(timeout: 20),
                       "The form-flow gallery did not open: \(started.debugDescription)")
-        XCTAssertTrue(element("scan.simulate", in: started).appears(timeout: 10),
+        XCTAssertTrue(element("formCamera.simulate", in: started).appears(timeout: 10),
                       "The simulated camera did not settle: \(started.debugDescription)")
         settleScreen(timeout: 5)
         return started
@@ -83,7 +82,7 @@ final class FormFlowJourneyTests: JourneyTestCase {
     }
 
     private func resolveBarcode(_ app: XCUIApplication) {
-        tap("scan.simulate", in: app)
+        tap("formCamera.simulate", in: app)
         XCTAssertTrue(element("formflow.status", in: app).appears(timeout: 10))
         XCTAssertTrue(element("formflow.barcode.name", in: app).appears(timeout: 10))
     }
@@ -130,7 +129,7 @@ final class FormFlowJourneyTests: JourneyTestCase {
 
     func testCancelDuringHungLookupClosesWithoutStopWaitingPrompt() {
         let app = openFlow(hang: "resolve")
-        tap("scan.simulate", in: app)
+        tap("formCamera.simulate", in: app)
         XCTAssertTrue(element("formflow.busy", in: app).appears(timeout: 5))
         let cancel = app.buttons["sheet.cancel"]
         XCTAssertTrue(cancel.wait(for: \.isEnabled, toEqual: true, timeout: 5))
@@ -154,14 +153,14 @@ final class FormFlowJourneyTests: JourneyTestCase {
 
     func testTimeoutShowsStatusAndRescanRetry() {
         let app = openFlow(variant: "timeout", timeoutMS: 400)
-        tap("scan.simulate", in: app)
+        tap("formCamera.simulate", in: app)
         let status = element("formflow.status", in: app)
         XCTAssertTrue(status.appears(timeout: 10))
         XCTAssertTrue(status.label.contains("Unable to resolve barcode"), status.label)
         tap("formflow.barcode.scanAgain", in: app)
         XCTAssertTrue(element("formflow.barcode.barcode", in: app).appears(timeout: 10))
         Thread.sleep(forTimeInterval: 1.0)
-        tap("scan.simulate", in: app)
+        tap("formCamera.simulate", in: app)
         XCTAssertTrue(element("formflow.barcode.name", in: app).appears(timeout: 10))
     }
 
@@ -191,7 +190,7 @@ final class FormFlowJourneyTests: JourneyTestCase {
         let app = openFlow()
         resolveBarcode(app)
         tap("formflow.barcode.scanAgain", in: app)
-        tap("scan.simulate", in: app)
+        tap("formCamera.simulate", in: app)
         XCTAssertFalse(element("formflow.busy", in: app).waitForExistence(timeout: 0.9),
                        "the same barcode is suppressed during the authored cooldown")
     }

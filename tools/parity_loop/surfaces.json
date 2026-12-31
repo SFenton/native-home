@@ -1183,10 +1183,7 @@
         "candidate": null,
         "reference": null
       },
-      "gallery_page": "inventory",
-      "gallery_variables": {
-        "FENTON_GALLERY_SPACE": "pantry"
-      },
+      "gallery_page": null,
       "id": "inventory-space",
       "in_scope": true,
       "kind": "page",
@@ -4193,10 +4190,10 @@
       },
       "routes": {
         "candidate": "scan-inventory-* (6)",
-        "reference": "Inventory space > Add Item (scanner)"
+        "reference": "Inventory space > Add Item"
       },
       "state_tags": [],
-      "title": "Add Item scanner (barcode, expiry, review)",
+      "title": "Add Item (code, expiry, review)",
       "writes_on_reach": false
     },
     {

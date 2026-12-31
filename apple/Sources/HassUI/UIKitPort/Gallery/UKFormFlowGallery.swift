@@ -85,10 +85,10 @@ enum UKFormFlowGallery {
         document["modals"] = modals
         root["document"] = document
         root["capabilities"] = [
-            "sh.actions.navigation@1", "sh.backdrop@1", "sh.barcode-scanner@1",
+            "sh.actions.navigation@1", "sh.backdrop@1",
             "sh.chrome@1", "sh.collection@1", "sh.composition@1", "sh.conditions@1",
-            "sh.enabled-when@1", "sh.form-flow@1", "sh.form@1", "sh.operands@1", "sh.page@1",
-            "sh.photo-capture@1", "sh.primary-button@1", "sh.rules@1", "sh.sheet@1", "sh.shell@1", "sh.symbols@1",
+            "sh.enabled-when@1", "sh.form-camera@1", "sh.form-flow@1", "sh.form@1", "sh.operands@1", "sh.page@1",
+            "sh.primary-button@1", "sh.rules@1", "sh.sheet@1", "sh.shell@1", "sh.symbols@1",
             "sh.visible-when@1"
         ].sorted()
         return try JSONSerialization.data(withJSONObject: root, options: [.sortedKeys])

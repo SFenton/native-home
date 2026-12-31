@@ -4,7 +4,7 @@ import Foundation
 
 /// An EverShelf storage location (`location` in EverShelf's API; Italian keys from upstream).
 ///
-/// Web: `EVERSHELF_ADD_LOCATIONS` and `ScanItemCameraSheet.tsx` `EVERSHELF_LOCATIONS`
+/// Web: `EVERSHELF_ADD_LOCATIONS`
 /// (`ha-sfenton-react-dash@9ac2a46:src/components/hass/EverShelfInventoryPanel.tsx:148`).
 public enum StorageLocation: String, CaseIterable, Hashable, Sendable, Identifiable {
     case pantry = "dispensa"
@@ -79,12 +79,6 @@ public enum InventorySpace: String, CaseIterable, Hashable, Sendable, Identifiab
         case .cabinet: "mdi:cupboard"
         }
     }
-
-    /// Where Scan Item starts: the page's own location, else the pantry (`EVERSHELF_DEFAULT_LOCATION`).
-    public var defaultScanLocation: StorageLocation { location ?? .pantry }
-
-    /// Whether Scan Item is defaulting to this page's location (changes the hint copy).
-    public var hasOwnScanLocation: Bool { location != nil }
 }
 
 // MARK: - Item

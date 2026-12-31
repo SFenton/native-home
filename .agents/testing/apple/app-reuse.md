@@ -67,7 +67,7 @@ A `fresh: true` launch goes through `app.launch()` directly. A new test in these
 
 - **`XCUIAccessibilityAuditIssue.element` costs about 2.1 s when it cannot resolve** (it retries twice, 1 s apiece, then returns nil). One `ChoresSubPages` run had 10 such issues ("Contrast failed for UILabel", later accepted as element-less) = 21 s of the 62 s; a resolvable element costs 20-30 ms. The retry cannot be shortened from a test, and the verdict for an element-less issue differs from a resolved one, so the read is not skipped. Everything the audit does with a resolved element is already one snapshot.
 - **The `uitest.generation` wait is not the cost it looks like.** The log's `Checking existence of "uitest.generation"` lines are 6 to 7 checks per reset at about 75 ms: 0.4 s of that is the deliberate blank interval (sheets and alerts gone), the rest check latency. A reset is about 0.55 s. Do not shorten `blankInterval` without proving a sheet and an alert are dismissed (the Security disarm alert).
-- The other `Checking existence` lines (`TabBar`, `Done`, `Close`, `Cancel`, `scan.back`, `login.submit`) are the element-less branch of `isSystemDrawn`, 20-40 ms each, not reset waits.
+- The other `Checking existence` lines (`TabBar`, `Done`, `Close`, `Cancel`, `formflow.back`, `login.submit`) are the element-less branch of `isSystemDrawn`, 20-40 ms each, not reset waits.
 
 ## Not a reuse effect: the iPad Chores audit's "+ Add Task" (2026-11-03)
 

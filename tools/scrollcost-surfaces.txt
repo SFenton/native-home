@@ -17,7 +17,6 @@ Chores (long house)|FENTON_GALLERY=chores FENTON_GALLERY_CLEAN=1 FENTON_GALLERY_
 Settings|FENTON_GALLERY=settings FENTON_GALLERY_CLEAN=1
 Food hub|FENTON_GALLERY=food FENTON_GALLERY_ROUTE=hub
 Recipes|FENTON_GALLERY=food FENTON_GALLERY_ROUTE=recipes
-Pantry|FENTON_GALLERY=inventory FENTON_GALLERY_SPACE=pantry FENTON_GALLERY_CLEAN=1
 Media|FENTON_GALLERY=media-page FENTON_GALLERY_CLEAN=1 FENTON_GALLERY_OFFLINE=1
 Admin settings|FENTON_GALLERY=household-settings FENTON_GALLERY_HOUSEHOLD=admin FENTON_GALLERY_CLEAN=1
 Weather card short label|FENTON_GALLERY=weather FENTON_GALLERY_WEATHER_FILL=1600
@@ -68,8 +67,7 @@ Live Sprinklers|LIVE=1 FENTON_SCROLLCOST_OPEN=sprinklers
 Live Vacuums|LIVE=1 FENTON_SCROLLCOST_OPEN=vacuums
 Live Food hub|LIVE=1 FENTON_OPEN_FOOD=hub
 Live Recipes|LIVE=1 FENTON_OPEN_FOOD=recipes
-Live Pantry|LIVE=1 FENTON_OPEN_INVENTORY=pantry
-
+Live 
 # Layer A/B (`--section layers`; `--section all` skips it): the same page with one layer turned off (`FENTON_PERF_DISABLE`,
 # `HassDesign/PerfSwitches.swift`). The simulator shows what a layer costs the main thread; what it costs the GPU needs the
 # same surfaces on a phone (`--device`, `--disable`).

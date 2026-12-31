@@ -40,7 +40,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
     var engine: ServerUIFormFlowEngine { flow.engine }
 
     func press(_ target: String) async { await flow.press(target) }
-    func scan(_ code: String) async { await flow.scan(code) }
+    func detect(_ value: String) async { await flow.detect(value) }
     func capture(_ dataURL: String) async { await flow.capture(dataURL) }
 
     var groups: [ServerUIFormGroup] {
@@ -109,9 +109,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
     func advance() throws { Task { await flow.press("primary") } }
     func retreat() throws { Task { await flow.press("__flow-back__") } }
 
-    var hostsCameraViewfinder: Bool { currentFields.contains {
-        switch $0.control { case .barcodeScanner, .photoCapture: true; default: false }
-    } }
+    var hostsCameraViewfinder: Bool { currentFields.contains(where: \.control.isCamera) }
     var backIdentifier: String { "formflow.back" }
     var backWhileBusyExits: Bool { true }
     var confirmationIdentifier: String? { "formflow.primary" }
@@ -128,22 +126,23 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
                  report: @escaping (any Error) -> Void) -> UKServerUIFormControl? {
         guard let authored = presentedField(id: field.key) else { return nil }
         switch authored.control {
-        case let .barcodeScanner(scanner):
-            let row = UKServerUIBarcodeScannerRow(
-                configuration: scanner, identifier: identifier,
+        case let .camera(camera):
+            let armedWhen: ServerUIPredicate? = if case .detect(let detect) = camera { detect.armedWhen } else { nil }
+            let row = UKServerUICameraRow(
+                configuration: camera, label: field.label, identifier: identifier,
                 armed: { [weak self] in
                     guard let self else { return false }
-                    return scanner.armedWhen.map(self.flow.engine.evaluate) ?? true
-                }, onScan: { [weak self] code in
-                    Task { await self?.flow.scan(code) }
+                    return armedWhen.map(self.flow.engine.evaluate) ?? true
+                }, onOutput: { [weak self] output in
+                    Task {
+                        switch camera {
+                        case .detect: await self?.flow.detect(output)
+                        case .photo: await self?.flow.capture(output)
+                        }
+                    }
                 })
             return UKServerUIFormControl(view: row, measuresInnerView: true,
-                                          updatesOnEveryRender: scanner.armedWhen != nil) { _, enabled in row.update(enabled: enabled) }
-        case let .photoCapture(capture):
-            let row = UKServerUIPhotoCaptureRow(configuration: capture, identifier: identifier) { [weak self] dataURL in
-                Task { await self?.flow.capture(dataURL) }
-            }
-            return UKServerUIFormControl(view: row, measuresInnerView: true) { _, enabled in row.update(enabled: enabled) }
+                                         updatesOnEveryRender: armedWhen != nil) { _, enabled in row.update(enabled: enabled) }
         case let .datePresets(presets, _):
             let row = UKFormDatePresetsView(presets: presets, identifier: identifier,
                 selected: { [weak self] index in self?.flow.presetSelected(fieldId: field.key, presetIndex: index) == true },
@@ -241,7 +240,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         case .percent: .percent
         case .segmented: .segmented
         case .datePresets: .date
-        case .barcodeScanner, .photoCapture: .scanCamera
+        case .camera: .camera
         case .button, .note: .text
         }
         let draft = field.key.flatMap { key in flow.engine.flow.draft.first { $0.key == key } }

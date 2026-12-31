@@ -185,15 +185,15 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         controls[identifier]?.updateCount
     }
 
-    var hostsScanCamera: Bool {
+    var hostsCamera: Bool {
         controls.values.contains {
             $0.view is any UKFormCameraGeometryHost && $0.view.window != nil && !$0.view.isHidden && $0.view.alpha > 0
         } || (session as? any UKServerUIFormSessionViews)?.hostsCameraViewfinder == true
     }
 
     /// Applies camera geometry synchronously from the page's layout pass.
-    func applyScanCameraGeometry() {
-        guard hostsScanCamera, let form, let scroller = page?.pageScroll else { return }
+    func applyCameraGeometry() {
+        guard hostsCamera, let form, let scroller = page?.pageScroll else { return }
         let cameras = controls.values.compactMap { control -> (view: UIView, host: any UKFormCameraGeometryHost)? in
             guard control.view.window != nil, !control.view.isHidden, control.view.alpha > 0,
                   let host = control.view as? any UKFormCameraGeometryHost else { return nil }
@@ -522,7 +522,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                         focusField = control.textField
                         submitOnReturn = presentation?.submitOnReturn == true
                     }
-                    if control.measuresInnerView || value.control == .scanCamera {
+                    if control.measuresInnerView || value.control == .camera {
                         rows.append(.init(id: controlKey, .clear { control.view }, measuresInnerView: true))
                     }
                     else { rows.append(.init(id: controlKey, .custom { control.view })) }
@@ -830,7 +830,7 @@ final class UKServerUIFormControl {
                 applyUpdate = { _, _ in }
                 report(UKServerUIRendererError(code: .unavailableSource, pointer: "/document/forms"))
             }
-        case .scanCamera:
+        case .camera:
             view = UKServerUIRejected.view("camera session")
             applyUpdate = { _, _ in }
             report(UKServerUIRendererError(code: .unavailableSource, pointer: "/document/forms"))

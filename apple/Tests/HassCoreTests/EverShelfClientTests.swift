@@ -38,22 +38,6 @@ struct EverShelfClientTests {
 
     // MARK: listInventory
 
-    #if DEBUG
-    @Test func galleryTimeoutOverrideAppliesToEveryService() {
-        let key = "FENTON_EVERSHELF_TIMEOUT_MS"
-        let previous = getenv(key).map { String(cString: $0) }
-        setenv(key, "125", 1)
-        defer {
-            if let previous { setenv(key, previous, 1) }
-            else { unsetenv(key) }
-        }
-        let timeouts = EverShelfClient.Timeouts.gallery
-        #expect(timeouts == .init(list: .milliseconds(125), page: .milliseconds(125), resolve: .milliseconds(125),
-                                 prepare: .milliseconds(125), suggest: .milliseconds(125), readExpiry: .milliseconds(125),
-                                 add: .milliseconds(125)))
-    }
-    #endif
-
     @Test func listsOneLocation() async throws {
         let server = makeServer()
         let response = try await EverShelfClient(caller: server).listInventory(location: .fridge)
@@ -279,40 +263,24 @@ struct EverShelfClientTests {
         #expect(server.calls == ["evershelf.add_to_shopping name=Eggs quantity=1"])
     }
 
-    // MARK: Scan Item services
+    // MARK: Transport
 
-    @Test func everyResponseServiceCarriesItsDeadline() async throws {
+    @Test func listReadsCarryTheirDeadlines() async throws {
         let caller = InventoryStubCaller()
         caller.responses["list_inventory"] = .object(["inventory": .array([])])
-        caller.responses["resolve_barcode"] = .object(["found": .bool(false)])
-        caller.responses["prepare_scanned_product"] = .object(["success": .bool(true)])
-        caller.responses["suggest_location"] = .object(["success": .bool(true)])
-        caller.responses["read_expiry_image"] = .object(["success": .bool(true)])
-        caller.responses["add_scanned_item"] = .object(["success": .bool(true)])
-        let deadlines = EverShelfClient.Timeouts(list: .seconds(1), page: .seconds(2), resolve: .seconds(3),
-                                                 prepare: .seconds(4), suggest: .seconds(5), readExpiry: .seconds(6), add: .seconds(7))
-        let client = EverShelfClient(caller: caller, timeouts: deadlines)
+        let client = EverShelfClient(caller: caller, timeouts: .init(list: .seconds(1), page: .seconds(2)))
         _ = try await client.listInventory(location: nil)
         #expect(caller.timeouts["list_inventory"] == .seconds(1))
         _ = try await client.pageItems(location: nil, query: "")
-        _ = try await client.resolveBarcode("1")
-        _ = try await client.prepareScannedProduct([:])
-        _ = try await client.suggestLocation([:])
-        _ = try await client.readExpiryImage(dataURL: "data:image/jpeg;base64,AA")
-        try await client.addScannedItem([:], location: .pantry)
-        #expect(caller.timeouts == [
-            "list_inventory": .seconds(2), "resolve_barcode": .seconds(3),
-            "prepare_scanned_product": .seconds(4), "suggest_location": .seconds(5),
-            "read_expiry_image": .seconds(6), "add_scanned_item": .seconds(7),
-        ])
+        #expect(caller.timeouts["list_inventory"] == .seconds(2))
     }
 
     @Test func timeoutMapsToCommandTimeout() async {
         let caller = InventoryStubCaller()
-        caller.neverAnswers = ["resolve_barcode"]
-        let client = EverShelfClient(caller: caller, timeouts: .init(resolve: .milliseconds(30)))
-        await #expect(throws: CommandTimeout(command: "evershelf.resolve_barcode")) {
-            _ = try await client.resolveBarcode("1")
+        caller.neverAnswers = ["list_inventory"]
+        let client = EverShelfClient(caller: caller, timeouts: .init(list: .milliseconds(30)))
+        await #expect(throws: CommandTimeout(command: "evershelf.list_inventory")) {
+            _ = try await client.listInventory(location: nil)
         }
     }
 
@@ -323,99 +291,9 @@ struct EverShelfClientTests {
         #expect(legacy.responses == 1)
     }
 
-    @Test func resolvesBarcodes() async throws {
-        let server = makeServer()
-        let client = EverShelfClient(caller: server)
-        let found = try await client.resolveBarcode("0123456789012")
-        #expect(found["found"] == .bool(true))
-        #expect(found["product"]?["name"] == .string("Greek Yogurt"))
-        #expect(server.calls.last == "evershelf.resolve_barcode barcode=0123456789012")
-
-        let missing = try await client.resolveBarcode("999")
-        #expect(missing["found"] == .bool(false))
-        #expect(missing["barcode"] == .string("999"))
-    }
-
-    @Test func preparesScannedProducts() async throws {
-        let server = makeServer()
-        let client = EverShelfClient(caller: server)
-        let fresh = try await client.prepareScannedProduct(["name": .string("Yogurt")])
-        #expect(fresh["success"] == .bool(true))
-        #expect(fresh["id"] == .number(901))
-        #expect(fresh["product_fingerprint"] == .string(String(repeating: "a", count: 64)))
-        #expect(server.calls.last == "evershelf.prepare_scanned_product name=Yogurt")
-
-        let known = try await client.prepareScannedProduct(["name": .string("Yogurt"), "product_id": .number(501)])
-        #expect(known["id"] == .number(501))
-    }
-
-    @Test func suggestsLocations() async throws {
-        let server = makeServer()
-        let payload = try await EverShelfClient(caller: server).suggestLocation(["name": .string("Milk"), "mode": .string("manual")])
-        #expect(payload["location"] == .string("frigo"))
-        #expect(payload["source"] == .string("history_barcode"))
-        #expect(server.calls.last == "evershelf.suggest_location mode=manual name=Milk")
-    }
-
-    @Test func readsExpiryImagesAndShortensTheLoggedImage() async throws {
-        let server = makeServer()
-        let url = "data:image/jpeg;base64," + String(repeating: "A", count: 40)
-        let payload = try await EverShelfClient(caller: server).readExpiryImage(dataURL: url)
-        #expect(payload["expiry_date"] == .string("2030-01-15"))
-        #expect(server.calls.last == "evershelf.read_expiry_image image=" + String(url.prefix(24)) + "…")
-    }
-
-    @Test func addsScannedItems() async throws {
-        let server = makeServer()
-        try await EverShelfClient(caller: server).addScannedItem(
-            ["name": .string("Yogurt"), "location": .string("frigo"), "quantity": .number(2), "prepared_food": .bool(true)],
-            location: .fridge
-        )
-        let yogurt = try #require(server.rows.last)
-        #expect(yogurt.name == "Yogurt")
-        #expect(yogurt.id == 6)
-        #expect(yogurt.quantity == 2)
-        #expect(yogurt.preparedFood)
-        #expect(yogurt.expiryDate == nil)
-    }
-
-    @Test func addScannedItemThrowsTheServersMessage() async {
-        let server = makeServer()
-        let client = EverShelfClient(caller: server)
-        await #expect(throws: EverShelfClient.Failure("Missing name or location")) {
-            try await client.addScannedItem(["name": .string("Yogurt")], location: .fridge)
-        }
-        #expect(server.rows.count == 5)
-    }
-
-    @Test func addScannedItemFailureFallbacks() async throws {
-        let stub = InventoryStubCaller()
-        let client = EverShelfClient(caller: stub)
-        stub.responses["add_scanned_item"] = .object(["success": .bool(false), "error": .string("duplicate")])
-        await #expect(throws: EverShelfClient.Failure("duplicate")) { try await client.addScannedItem([:], location: .fridge) }
-        stub.responses["add_scanned_item"] = .object(["success": .bool(false)])
-        await #expect(throws: EverShelfClient.Failure("Could not add this item to Freezer.")) { try await client.addScannedItem([:], location: .freezer) }
-        stub.responses["add_scanned_item"] = .object(["ok": .bool(true)])
-        try await client.addScannedItem([:], location: .freezer)
-    }
-
-    @Test func emptyAnswersThrowTheServicesMessage() async {
-        let client = EverShelfClient(caller: InventoryStubCaller())
-        await #expect(throws: EverShelfClient.Failure("Barcode lookup did not return a response.")) { _ = try await client.resolveBarcode("1") }
-        await #expect(throws: EverShelfClient.Failure("The product could not be prepared.")) { _ = try await client.prepareScannedProduct([:]) }
-        await #expect(throws: EverShelfClient.Failure("Storage suggestion did not return a response.")) { _ = try await client.suggestLocation([:]) }
-        await #expect(throws: EverShelfClient.Failure("Expiration reader did not return a response.")) { _ = try await client.readExpiryImage(dataURL: "x") }
-        await #expect(throws: EverShelfClient.Failure("Could not add this item to Pantry.")) { try await client.addScannedItem([:], location: .pantry) }
-    }
-
     @Test func serviceResponseEnvelopeIsUnwrapped() async throws {
         let stub = InventoryStubCaller()
         let client = EverShelfClient(caller: stub)
-        stub.responses["resolve_barcode"] = .object(["service_response": .object(["found": .bool(true)])])
-        #expect(try await client.resolveBarcode("1") == .object(["found": .bool(true)]))
-        #expect(stub.calls.last?.name == "evershelf.resolve_barcode")
-        #expect(stub.calls.last?.data["barcode"] == .string("1"))
-
         stub.responses["list_inventory"] = .object(["service_response": .object([
             "inventory": .array([.object(["inventory_id": .number(3), "name": .string("Jam")])]),
         ])])

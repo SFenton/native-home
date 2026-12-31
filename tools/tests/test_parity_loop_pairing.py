@@ -111,12 +111,11 @@ class GalleryVariableTests(Base):
 # MARK: - Change 2: the pairings
 
 class PairingTests(unittest.TestCase):
-    def test_the_five_corrected_pairings(self) -> None:
+    def test_the_corrected_pairings(self) -> None:
         expected = {
             "room-master-bedroom": ("rooms", {"FENTON_GALLERY_ROOM": "bedroom-1", "FENTON_GALLERY_CLEAN": "1"}),
             "room-page": ("rooms", {"FENTON_GALLERY_ROOM": "living-room"}),
             "household-guests": ("household-settings", {"FENTON_GALLERY_HOUSEHOLD": "guests"}),
-            "inventory-space": ("inventory", {"FENTON_GALLERY_SPACE": "pantry"}),
             "vacation-chooser": ("vacation", None),
         }
         for sid, (page, variables) in expected.items():

@@ -76,7 +76,7 @@ extension ServerUICompositionShape {
     private static let formFlowField: Shape = object([
         "id": .optional(id), "key": .optional(flowDraftKey), "label": label,
         "control": .choice(["text", "multiline", "number", "toggle", "choice", "date", "time", "percent", "segmented",
-                             "date-presets", "button", "note", "barcode-scanner", "photo-capture"]),
+                             "date-presets", "button", "note", "camera"]),
         "placeholder": .optional(label), "required": .optional(.bool),
         "visibleWhen": .optional(.formPredicate), "enabledWhen": .optional(.formPredicate),
         "value": .optional(.formOperand(initial: false)),
@@ -85,16 +85,19 @@ extension ServerUICompositionShape {
         "also": .optional(array(formFlowAction, 2)),
         "do": .optional(array(formFlowAction, 6, minimum: 1)),
         "role": .optional(.choice(["default", "destructive"])),
-        "scanner": .optional(object([
-            "symbologies": array(.choice(["ean-13", "ean-8", "upc-e", "upc-a", "code-128", "code-39", "qr", "data-matrix"]),
-                                ServerUIFormFlow.Limits.symbologies, minimum: 1),
-            "cooldownMs": .rangedNumber(250, 5000, integer: true),
-            "armedWhen": .optional(.formPredicate), "onValue": array(formFlowAction, 6)
-        ])),
-        "capture": .optional(object([
-            "maxSide": .rangedNumber(640, 2048, integer: true),
-            "quality": .rangedNumber(0.3, 0.95, integer: false),
-            "shutterLabel": .text(40, blank: false), "onCapture": array(formFlowAction, 6, minimum: 1)
+        "camera": .optional(.variant("type", [
+            "detect": object([
+                "type": fixed("detect"),
+                "formats": array(.text(80, blank: false), ServerUIFormFlow.Limits.cameraFormats, minimum: 1),
+                "cooldownMs": .rangedNumber(250, 5000, integer: true), "activityText": .optional(.text(80, blank: false)),
+                "armedWhen": .optional(.formPredicate), "onValue": array(formFlowAction, 6)
+            ]),
+            "photo": object([
+                "type": fixed("photo"),
+                "maxSide": .rangedNumber(640, 2048, integer: true),
+                "quality": .rangedNumber(0.3, 0.95, integer: false),
+                "shutterLabel": .text(40, blank: false), "onCapture": array(formFlowAction, 6, minimum: 1)
+            ])
         ]))
     ])
 
@@ -239,8 +242,7 @@ extension ServerUICompositionShape {
                         ])),
                         "fields": array(object(["key": id, "label": label,
                             "control": .choice(["text", "multiline", "number", "toggle", "choice",
-                                                 "date", "time", "weekdays", "attachment", "options", "percent", "segmented", "scan-camera", "schedule-date-time",
-                                                 "barcode-scanner", "photo-capture"]),
+                                                 "date", "time", "weekdays", "attachment", "options", "percent", "segmented", "schedule-date-time"]),
                             "value": .optional(id),
                             "options": .optional(array(object(["id": id, "label": label]), 64, minimum: 1))]), 32, minimum: 1)]),
                     flow: formFlowShape

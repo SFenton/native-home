@@ -68,7 +68,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Add Item scanner (barcode, expiry, review)](inventory/scan-item-sheet/scan-item-sheet.html) | `scan-item-sheet` | shipped | iphone, duo, ipad | from `inventory-space` |
+| [Add Item (code, expiry, review)](inventory/scan-item-sheet/scan-item-sheet.html) | `scan-item-sheet` | shipped | iphone, duo, ipad | from `inventory-space` |
 | [Delete item from the space? (confirmation dialog)](inventory/inventory-delete-dialog/inventory-delete-dialog.html) | `inventory-delete-dialog` | shipped | iphone, duo, ipad | from `inventory-space` |
 | [Filter Inventory (filter sheet)](inventory/inventory-filter-sheet/inventory-filter-sheet.html) | `inventory-filter-sheet` | shipped | iphone, duo, ipad | from `inventory-space` |
 | [Item editor (batches, expiry, quantity)](inventory/inventory-item-editor/inventory-item-editor.html) | `inventory-item-editor` | shipped | iphone, duo, ipad | from `inventory-space`; opens `inventory-quantity-prompt` |

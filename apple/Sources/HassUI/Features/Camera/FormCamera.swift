@@ -7,47 +7,11 @@ import AVFoundation
 import UIKit
 #endif
 
-// MARK: - Barcode input
+// MARK: - Detection
 
-/// A barcode format the form camera can read.
-enum BarcodeSymbology: CaseIterable, Equatable, Sendable {
-    case ean13, ean8, upce, upcA, code128, code39, itf14, qr, dataMatrix
-
-    static let grocery: [BarcodeSymbology] = [.ean13, .ean8, .upce, .upcA, .code128, .code39, .itf14]
-
-    init(_ symbology: ServerUIFormFlow.Symbology) {
-        self = switch symbology {
-        case .ean13: .ean13
-        case .ean8: .ean8
-        case .upcE: .upce
-        case .upcA: .upcA
-        case .code128: .code128
-        case .code39: .code39
-        case .qr: .qr
-        case .dataMatrix: .dataMatrix
-        }
-    }
-
-    /// Deduplicates symbologies onto AVFoundation's metadata vocabulary while preserving order (`.upcA` shares `.ean13`).
-    static func captureSymbologies(for symbologies: [BarcodeSymbology]) -> [BarcodeSymbology] {
-        symbologies.reduce(into: []) { result, symbology in
-            let canonical: BarcodeSymbology = symbology == .upcA ? .ean13 : symbology
-            if !result.contains(canonical) { result.append(canonical) }
-        }
-    }
-
-    /// Removes the EAN-13 prefix zero for UPC-A-only scans and rejects non-UPC-A 13-digit numeric EAN-13 codes.
-    static func normalize(_ code: String, for symbologies: [BarcodeSymbology]) -> String? {
-        guard symbologies.contains(.upcA), !symbologies.contains(.ean13), code.count == 13,
-              code.allSatisfy(\.isNumber) else { return code }
-        guard code.first == "0" else { return nil }
-        return String(code.dropFirst())
-    }
-}
-
-/// A pure, queue-owned barcode cooldown used by both live and simulated cameras.
-struct BarcodeThrottle: Sendable {
-    private var lastCode: String?
+/// A pure, queue-owned cooldown used by both live and simulated cameras.
+struct DetectionThrottle: Sendable {
+    private var lastValue: String?
     private var lastDelivery: ContinuousClock.Instant?
     private var suppressUntil: ContinuousClock.Instant?
 
@@ -57,100 +21,87 @@ struct BarcodeThrottle: Sendable {
         self.cooldown = cooldown
     }
 
-    /// Accepts a new code, or the same code once its cooldown has elapsed.
-    mutating func accept(_ code: String, at now: ContinuousClock.Instant) -> Bool {
+    /// Accepts a new value, or the same value once its cooldown has elapsed.
+    mutating func accept(_ value: String, at now: ContinuousClock.Instant) -> Bool {
         if let suppressUntil, now < suppressUntil { return false }
-        if let lastDelivery, code == lastCode, now < lastDelivery.advanced(by: cooldown) { return false }
-        lastCode = code
+        if let lastDelivery, value == lastValue, now < lastDelivery.advanced(by: cooldown) { return false }
+        lastValue = value
         lastDelivery = now
         return true
     }
 
-    /// Ignores every barcode for one cooldown after the person explicitly asks to scan again.
-    mutating func resumeScanning(at now: ContinuousClock.Instant) {
+    /// Ignores every value for one cooldown, so a camera that comes back does not reread what is still in view.
+    mutating func resumeDetection(at now: ContinuousClock.Instant) {
         suppressUntil = now.advanced(by: cooldown)
     }
 }
 
 // MARK: - Form camera
 
-/// Runs a form camera without depending on the model that consumes a barcode or photo.
+/// Runs a form camera without knowing what consumes the value or photo.
 @MainActor
 @Observable
 final class FormCameraController {
     /// The camera operation requested by a form control.
     enum Mode: Equatable, Sendable {
         case off
-        case barcode(symbologies: [BarcodeSymbology], cooldown: Duration)
+        case detect(formats: [String], cooldown: Duration)
         case photo(maxSide: CGFloat, quality: CGFloat)
     }
 
     /// The available camera implementation.
     enum Source: Equatable, Sendable { case live, simulated, unavailable }
 
-    /// The camera lifecycle state exposed to model-agnostic controls.
+    /// The camera lifecycle state exposed to form controls.
     enum Status: Equatable, Sendable { case off, starting, ready, failed(String) }
 
     /// The live-camera operations an injected host test replaces without a physical device.
     struct LiveHarness {
-        var start: (Bool, [BarcodeSymbology], Duration) async throws -> Void
+        var start: ([String]?, Duration) async throws -> Void
         var stop: () -> Void
         var capturePhoto: (CGFloat, CGFloat) async throws -> Data
-        var setOnBarcode: (@escaping @Sendable (String) -> Void) -> Void
-        var resumeScanning: () -> Void
+        var setOnValue: (@escaping @Sendable (String) -> Void) -> Void
+        var resumeDetection: () -> Void
 
-        init(start: @escaping (Bool, [BarcodeSymbology], Duration) async throws -> Void,
+        init(start: @escaping ([String]?, Duration) async throws -> Void,
              stop: @escaping () -> Void,
              capturePhoto: @escaping (CGFloat, CGFloat) async throws -> Data,
-             setOnBarcode: @escaping (@escaping @Sendable (String) -> Void) -> Void,
-             resumeScanning: @escaping () -> Void) {
+             setOnValue: @escaping (@escaping @Sendable (String) -> Void) -> Void,
+             resumeDetection: @escaping () -> Void) {
             self.start = start
             self.stop = stop
             self.capturePhoto = capturePhoto
-            self.setOnBarcode = setOnBarcode
-            self.resumeScanning = resumeScanning
+            self.setOnValue = setOnValue
+            self.resumeDetection = resumeDetection
         }
 
-        init(start: @escaping (Bool) async throws -> Void,
-             stop: @escaping () -> Void,
-             capturePhoto: @escaping () async throws -> Data,
-             setOnBarcode: @escaping (@escaping @Sendable (String) -> Void) -> Void,
-             resumeScanning: @escaping () -> Void) {
-            self.init(
-                start: { barcodes, _, _ in try await start(barcodes) },
-                stop: stop,
-                capturePhoto: { _, _ in try await capturePhoto() },
-                setOnBarcode: setOnBarcode,
-                resumeScanning: resumeScanning
-            )
-        }
     }
 
     private struct MissingLiveCamera: Error {}
 
     let source: Source
-    /// Barcode the simulated camera reads (`FENTON_GALLERY_BARCODE`, default the fixture yogurt).
-    let simulatedBarcode: String
+    /// The value the simulated camera reads (`FENTON_FORM_CAMERA_VALUE`).
+    let simulatedValue: String
     private(set) var mode: Mode = .off
     private(set) var status: Status = .off
 
-    /// Receives decoded barcodes in both live and simulated mode.
-    @ObservationIgnored var onBarcode: ((String) -> Void)?
+    /// Receives values read from the feed in both live and simulated mode.
+    @ObservationIgnored var onValue: ((String) -> Void)?
 
     #if os(iOS)
     @ObservationIgnored let box = CaptureSessionBox()
     #endif
     @ObservationIgnored private let live: LiveHarness?
-    @ObservationIgnored private var barcodeThrottle = BarcodeThrottle()
+    @ObservationIgnored private var throttle = DetectionThrottle()
     @ObservationIgnored private var liveGeneration = 0
     @ObservationIgnored private var startToken = 0
 
     /// Creates a camera controller using the selected source and optional live test implementation.
     init(source: Source = FormCameraController.defaultSource,
-         simulatedBarcode: String = ProcessInfo.processInfo.environment["FENTON_GALLERY_BARCODE"] ?? "0123456789012",
+         simulatedValue: String = ProcessInfo.processInfo.environment["FENTON_FORM_CAMERA_VALUE"] ?? "0123456789012",
          live: LiveHarness? = nil) {
         self.source = source
-        self.simulatedBarcode = simulatedBarcode
+        self.simulatedValue = simulatedValue
         self.live = live
     }
 
@@ -162,8 +113,7 @@ final class FormCameraController {
     /// Resolves a camera source from the supplied launch environment.
     static func source(for environment: [String: String]) -> Source {
         #if DEBUG
-        if environment["FENTON_FORM_CAMERA"] == "simulated"
-            || environment["FENTON_SCAN_CAMERA"] == "simulated" { return .simulated }
+        if environment["FENTON_FORM_CAMERA"] == "simulated" { return .simulated }
         #endif
         #if os(iOS) && !targetEnvironment(simulator)
         return AVCaptureDevice.default(for: .video) == nil ? .unavailable : .live
@@ -180,18 +130,13 @@ final class FormCameraController {
         status == .failed(deniedMessage)
     }
 
-    /// Whether a failure message came from the camera permission refusal.
-    static func offersSettings(_ message: String) -> Bool {
-        message == deniedMessage
-    }
-
     #if os(iOS)
     /// The live preview's one AVFoundation session; injected harnesses do not own a preview.
     var previewSession: AVCaptureSession? { live == nil ? box.session : nil }
     #endif
 
-    /// Synchronizes the camera to the form control's requested operation.
-    func sync(mode: Mode) async {
+    /// Starts the requested operation, or stops the camera for `.off`.
+    func start(_ mode: Mode) async {
         select(mode: mode)
         guard case .off = mode else {
             status = .starting
@@ -208,12 +153,7 @@ final class FormCameraController {
         stop()
     }
 
-    /// Starts the requested operation, for callers that do not use the compatibility adapter.
-    func start(_ mode: Mode) async {
-        await sync(mode: mode)
-    }
-
-    /// Synchronously arms the simulated camera so a tap on `scan.simulate` cannot outpace an async start Task.
+    /// Synchronously arms the simulated camera so a tap on `formCamera.simulate` cannot outpace an async start Task.
     func startSimulated(_ mode: Mode) {
         guard source == .simulated else { return }
         guard case .off = mode else {
@@ -236,23 +176,21 @@ final class FormCameraController {
         #endif
     }
 
-    /// Starts a fresh barcode cooldown after the person explicitly asks to scan again.
-    func resumeScanning() {
-        barcodeThrottle.resumeScanning(at: .now)
-        if let live { live.resumeScanning() }
+    /// Starts a fresh cooldown when the row comes back, so the camera does not reread what is still in view.
+    func resumeDetection() {
+        throttle.resumeDetection(at: .now)
+        if let live { live.resumeDetection() }
         #if os(iOS)
-        if live == nil, source == .live { box.resumeScanning() }
+        if live == nil, source == .live { box.resumeDetection() }
         #endif
     }
 
-    /// Simulates one barcode scan when the requested mode is barcode capture.
+    /// Delivers one simulated value when the requested mode reads values.
     @discardableResult
     func simulate() -> String? {
-        guard case let .barcode(symbologies, _) = mode,
-              let barcode = BarcodeSymbology.normalize(simulatedBarcode, for: symbologies),
-              barcodeThrottle.accept(barcode, at: .now) else { return nil }
-        onBarcode?(barcode)
-        return barcode
+        guard case .detect = mode, throttle.accept(simulatedValue, at: .now) else { return nil }
+        onValue?(simulatedValue)
+        return simulatedValue
     }
 
     /// Captures one JPEG using the current photo settings.
@@ -288,19 +226,11 @@ final class FormCameraController {
         }
     }
 
-    /// Selects a mode without starting hardware; used by the temporary ``ScanCameraController`` adapter.
-    func select(mode: Mode) {
+    private func select(mode: Mode) {
         self.mode = mode
-        if case let .barcode(_, cooldown) = mode,
-           barcodeThrottle.cooldown != cooldown {
-            barcodeThrottle = BarcodeThrottle(cooldown: cooldown)
+        if case let .detect(_, cooldown) = mode, throttle.cooldown != cooldown {
+            throttle = DetectionThrottle(cooldown: cooldown)
         }
-    }
-
-    /// Returns the configured fixture image while the simulated controller is in photo mode.
-    func simulatedPhoto() -> Data? {
-        guard case .photo = mode else { return nil }
-        return Self.simulatedPhoto
     }
 
     private static let simulatedPhoto = Data([0xFF, 0xD8, 0xFF, 0xD9])
@@ -327,32 +257,24 @@ final class FormCameraController {
             }
         }
         #endif
-        let delivery: @Sendable (String) -> Void = { [weak self] code in
-            Task { @MainActor [weak self] in self?.deliverBarcode(code) }
+        let delivery: @Sendable (String) -> Void = { [weak self] value in
+            Task { @MainActor [weak self] in self?.deliver(value) }
         }
         do {
-            let symbologies: [BarcodeSymbology]
+            let formats: [String]?
             let cooldown: Duration
-            let barcodes: Bool
             switch mode {
-            case let .barcode(configuredSymbologies, configuredCooldown):
-                symbologies = configuredSymbologies
-                cooldown = configuredCooldown
-                barcodes = true
-            case .photo:
-                symbologies = BarcodeSymbology.grocery
-                cooldown = .milliseconds(800)
-                barcodes = false
-            case .off:
-                return
+            case let .detect(authored, authoredCooldown): (formats, cooldown) = (authored, authoredCooldown)
+            case .photo: (formats, cooldown) = (nil, .milliseconds(800))
+            case .off: return
             }
             if let live {
-                live.setOnBarcode(delivery)
-                try await live.start(barcodes, symbologies, cooldown)
+                live.setOnValue(delivery)
+                try await live.start(formats, cooldown)
             } else {
                 #if os(iOS)
-                box.setOnBarcode(delivery)
-                try await box.start(barcodes: barcodes, symbologies: symbologies, cooldown: cooldown)
+                box.setOnValue(delivery)
+                try await box.start(formats: formats, cooldown: cooldown)
                 #else
                 throw MissingLiveCamera()
                 #endif
@@ -366,117 +288,9 @@ final class FormCameraController {
         }
     }
 
-    private func deliverBarcode(_ code: String) {
-        guard case let .barcode(symbologies, _) = mode,
-              let barcode = BarcodeSymbology.normalize(code, for: symbologies) else { return }
-        if source == .simulated,
-           !barcodeThrottle.accept(barcode, at: .now) { return }
-        onBarcode?(barcode)
-    }
-}
-
-// MARK: - Legacy adapter
-
-/// Compatibility adapter for the legacy Add Item model, retained until that sheet is migrated.
-@MainActor
-@Observable
-final class ScanCameraController {
-    typealias Source = FormCameraController.Source
-    typealias LiveHarness = FormCameraController.LiveHarness
-
-    private static let barcodeMode = FormCameraController.Mode.barcode(
-        symbologies: BarcodeSymbology.grocery,
-        cooldown: .milliseconds(800)
-    )
-    private static let photoMode = FormCameraController.Mode.photo(maxSide: 1600, quality: 0.8)
-
-    @ObservationIgnored private let form: FormCameraController
-
-    let source: Source
-    /// Barcode the simulated camera reads (`FENTON_GALLERY_BARCODE`, default the fixture yogurt).
-    let simulatedBarcode: String
-    var status: FormCameraController.Status { form.status }
-
-    init(source: Source = ScanCameraController.defaultSource,
-         simulatedBarcode: String = ProcessInfo.processInfo.environment["FENTON_GALLERY_BARCODE"] ?? "0123456789012",
-         live: LiveHarness? = nil) {
-        self.source = source
-        self.simulatedBarcode = simulatedBarcode
-        form = FormCameraController(source: source, simulatedBarcode: simulatedBarcode, live: live)
-    }
-
-    static var defaultSource: Source { FormCameraController.defaultSource }
-    static var unavailableMessage: String { FormCameraController.unavailableMessage }
-    static var deniedMessage: String { FormCameraController.deniedMessage }
-    static func offersSettings(_ status: ScanItemModel.CameraStatus) -> Bool {
-        status == .failed(FormCameraController.deniedMessage)
-    }
-
-    #if os(iOS)
-    /// The live preview's one AVFoundation session; injected harnesses do not own a preview.
-    var previewSession: AVCaptureSession? { form.previewSession }
-    #endif
-
-    /// Starts the camera `model` wants, or stops it when it wants none.
-    func sync(with model: ScanItemModel) async {
-        guard let wanted = model.wantedCamera else {
-            stop()
-            return
-        }
-        form.onBarcode = { [weak model] code in
-            Task { @MainActor in await model?.didDetectBarcode(code) }
-        }
-        model.cameraWillStart()
-        await form.sync(mode: wanted == .barcode ? Self.barcodeMode : Self.photoMode)
-        switch form.status {
-        case .ready:
-            model.cameraDidStart()
-        case let .failed(message):
-            model.cameraDidFail(message)
-        case .off, .starting:
-            break
-        }
-    }
-
-    /// Stops the camera and invalidates an in-flight live start.
-    func stop() { form.stop() }
-
-    /// Starts a fresh barcode cooldown after the person asks to scan again.
-    func resumeScanning() { form.resumeScanning() }
-
-    /// The simulated camera's Simulate Scan / capture button.
-    func simulate(on model: ScanItemModel) async {
-        switch model.step {
-        case .barcode:
-            if case .off = form.mode { form.select(mode: Self.barcodeMode) }
-            let callback = form.onBarcode
-            form.onBarcode = nil
-            let barcode = form.simulate()
-            form.onBarcode = callback
-            if let barcode { await model.didDetectBarcode(barcode) }
-        case .expiry:
-            form.select(mode: Self.photoMode)
-            if let jpeg = form.simulatedPhoto() { await model.readExpiry(jpeg: jpeg) }
-        default:
-            break
-        }
-    }
-
-    /// Photographs the printed date and sends it to EverShelf.
-    func captureExpiry(for model: ScanItemModel) async {
-        switch source {
-        case .simulated:
-            await simulate(on: model)
-        case .live:
-            form.select(mode: Self.photoMode)
-            if let jpeg = await form.capturePhoto() {
-                await model.readExpiry(jpeg: jpeg)
-            } else {
-                model.cameraDidFail(Self.unavailableMessage)
-            }
-        case .unavailable:
-            break
-        }
+    private func deliver(_ value: String) {
+        guard case .detect = mode else { return }
+        onValue?(value)
     }
 }
 
@@ -486,7 +300,7 @@ final class ScanCameraController {
 /// The capture session, configured and driven on its own queue.
 final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataOutputObjectsDelegate, AVCapturePhotoCaptureDelegate {
     let session = AVCaptureSession()
-    private let queue = DispatchQueue(label: "fenton.scan.camera")
+    private let queue = DispatchQueue(label: "fenton.form.camera")
     private let metadata = AVCaptureMetadataOutput()
     private let photo = AVCapturePhotoOutput()
     private var configured = false
@@ -494,8 +308,8 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
     private var photoTimeout: DispatchWorkItem?
     private var photoMaxSide: CGFloat = 1600
     private var photoQuality: CGFloat = 0.8
-    private var onBarcode: (@Sendable (String) -> Void)?
-    private var barcodeThrottle = BarcodeThrottle()
+    private var onValue: (@Sendable (String) -> Void)?
+    private var throttle = DetectionThrottle()
 
     private let captureTimeout: Duration
 
@@ -505,32 +319,26 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
         self.captureTimeout = captureTimeout
     }
 
-    func setOnBarcode(_ callback: @escaping @Sendable (String) -> Void) {
-        queue.async { self.onBarcode = callback }
+    func setOnValue(_ callback: @escaping @Sendable (String) -> Void) {
+        queue.async { self.onValue = callback }
     }
 
-    func resumeScanning() {
-        queue.async { self.barcodeThrottle.resumeScanning(at: .now) }
+    func resumeDetection() {
+        queue.async { self.throttle.resumeDetection(at: .now) }
     }
 
-    func start(barcodes: Bool,
-               symbologies: [BarcodeSymbology] = BarcodeSymbology.grocery,
-               cooldown: Duration = .milliseconds(800)) async throws {
+    /// Runs the session, reading the authored formats this device knows; `nil` reads none.
+    func start(formats: [String]?, cooldown: Duration) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             queue.async {
                 do {
                     try self.configure()
-                    if self.barcodeThrottle.cooldown != cooldown {
-                        self.barcodeThrottle = BarcodeThrottle(cooldown: cooldown)
+                    if self.throttle.cooldown != cooldown {
+                        self.throttle = DetectionThrottle(cooldown: cooldown)
                     }
-                    let types: [AVMetadataObject.ObjectType]
-                    if barcodes {
-                        types = BarcodeSymbology.captureSymbologies(for: symbologies)
-                            .map(\.objectType)
-                            .filter(self.metadata.availableMetadataObjectTypes.contains)
-                    } else {
-                        types = []
-                    }
+                    let types = Set(formats ?? []).map(AVMetadataObject.ObjectType.init(rawValue:))
+                        .filter(self.metadata.availableMetadataObjectTypes.contains)
+                    guard formats == nil || !types.isEmpty else { throw CaptureError.unavailable }
                     self.metadata.metadataObjectTypes = types
                     if !self.session.isRunning { self.session.startRunning() }
                     continuation.resume()
@@ -604,10 +412,10 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
     // MARK: - Delegates
 
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
-        guard let code = objects.lazy.compactMap({ ($0 as? AVMetadataMachineReadableCodeObject)?.stringValue }).first else { return }
-        let accepted = barcodeThrottle.accept(code, at: .now)
-        guard accepted, let onBarcode else { return }
-        DispatchQueue.main.async { onBarcode(code) }
+        guard let value = objects.lazy.compactMap({ ($0 as? AVMetadataMachineReadableCodeObject)?.stringValue }).first else { return }
+        let accepted = throttle.accept(value, at: .now)
+        guard accepted, let onValue else { return }
+        DispatchQueue.main.async { onValue(value) }
     }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
@@ -636,22 +444,6 @@ final class CaptureSessionBox: NSObject, @unchecked Sendable, AVCaptureMetadataO
         format.scale = 1
         let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
         return resized.jpegData(compressionQuality: min(1, max(0, quality))) ?? data
-    }
-}
-
-private extension BarcodeSymbology {
-    var objectType: AVMetadataObject.ObjectType {
-        switch self {
-        case .ean13: .ean13
-        case .ean8: .ean8
-        case .upce: .upce
-        case .upcA: .ean13
-        case .code128: .code128
-        case .code39: .code39
-        case .itf14: .itf14
-        case .qr: .qr
-        case .dataMatrix: .dataMatrix
-        }
     }
 }
 

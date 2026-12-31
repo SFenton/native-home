@@ -97,7 +97,7 @@ targets:
         # Export compliance: the app only uses the system's standard HTTPS/TLS (and Home Assistant's websocket over it),
         # which is exempt, so App Store Connect never asks about encryption (`.agents/platforms/apple/testflight.md`).
         ITSAppUsesNonExemptEncryption: false
-        NSCameraUsageDescription: Scan item barcodes and printed expiration dates to add groceries to your inventory.
+        NSCameraUsageDescription: Forms in your home's layout use the camera to read codes and take photos.
         NSPhotoLibraryAddUsageDescription: Save camera snapshots to your photo library.
         # Location reports Home and Away to Home Assistant (`.agents/platforms/apple/location.md`).
         NSLocationWhenInUseUsageDescription: S+H shares your location with Home Assistant to know when you're home or away.

@@ -6,8 +6,8 @@ import UIKit
 
 // MARK: - Camera status
 
-/// What the Add Item camera is doing, on a dark capsule over the feed with an inline arc (``CameraStatusPill``; mockup n6-scan-item:
-/// "Looking for a Barcode"). Content over the camera, not navigation, so a material rather than glass.
+/// What the camera is doing, on a dark capsule over the feed with an inline arc. Content over the camera, not navigation, so a material
+/// rather than glass.
 final class UKCameraStatusPill: UIView {
     private let label = UILabel()
     private let arc = UKArcSpinnerView(.compact, label: "")
@@ -50,7 +50,7 @@ final class UKCameraStatusPill: UIView {
         ])
         isAccessibilityElement = true
         accessibilityTraits = .updatesFrequently
-        accessibilityIdentifier = "scan.cameraActivity"
+        accessibilityIdentifier = "formCamera.activity"
     }
 
     @available(*, unavailable)
@@ -118,52 +118,34 @@ final class UKCameraStatusPill: UIView {
 
 /// The camera card (26 pt corners, on the sheet ground) with its status pill: the live feed, the simulated viewfinder, or the camera's
 /// status.
-final class UKScanViewfinder: UIView {
-    // MARK: - Model-agnostic presentation
+final class UKCameraViewfinder: UIView {
+    // MARK: - Presentation
 
-    /// A model-free camera presentation consumed by form-flow camera rows.
-    enum Step: Equatable {
-        case barcode, photo
-
-        /// Preserves the legacy `"expiry"` row identifier for photo mode until M4 retires the old sheet.
-        var rawValue: String { self == .barcode ? "barcode" : "expiry" }
-    }
-
-    /// Generic camera state shown by the card.
+    /// The camera state shown by the card.
     enum Status: Equatable { case ready, loading(String), failed(String) }
 
     /// Everything the viewfinder needs to render without knowing a form model.
     struct Configuration: Equatable {
-        let step: Step
         let source: FormCameraController.Source
-        let symbol: String
         let label: String
-        let simulateTitle: String
         let status: Status
         let activityText: String?
         let offersSettings: Bool
         let preview: AVCaptureSession?
 
         static func == (lhs: Self, rhs: Self) -> Bool {
-            lhs.step == rhs.step
-                && lhs.source == rhs.source
-                && lhs.symbol == rhs.symbol
+            lhs.source == rhs.source
                 && lhs.label == rhs.label
-                && lhs.simulateTitle == rhs.simulateTitle
                 && lhs.status == rhs.status
                 && lhs.activityText == rhs.activityText
                 && lhs.offersSettings == rhs.offersSettings
                 && lhs.preview === rhs.preview
         }
 
-        init(step: Step, source: FormCameraController.Source, symbol: String, label: String,
-             simulateTitle: String, status: Status, activityText: String? = nil,
+        init(source: FormCameraController.Source, label: String, status: Status, activityText: String? = nil,
              offersSettings: Bool = false, preview: AVCaptureSession? = nil) {
-            self.step = step
             self.source = source
-            self.symbol = symbol
             self.label = label
-            self.simulateTitle = simulateTitle
             self.status = status
             self.activityText = activityText
             self.offersSettings = offersSettings
@@ -171,15 +153,12 @@ final class UKScanViewfinder: UIView {
         }
     }
 
-    var onManual: () -> Void = {}
     var onSimulate: () -> Void = {}
     /// Asks the owning form to remeasure after a camera, text-size, or geometry change.
     var onGeometryNeedsUpdate: () -> Void = {}
-    private(set) var step: Step
     /// The row the form holds: the card, capped at 400 pt and centred.
-    let row = UKScanCameraRow()
+    let row = UKCameraCardRow()
 
-    private var feedLabel: String
     private var appliedConfiguration: Configuration?
     private let preview = CameraPreview.PreviewView()
     private let simulated = UIStackView()
@@ -204,13 +183,12 @@ final class UKScanViewfinder: UIView {
     #endif
 
     private struct GeometryKey: Equatable {
-        let input: ScanCameraGeometry.Input
+        let input: FormCameraGeometry.Input
         let floor: FloorSignature
         let contentSize: CGSize
     }
 
     private struct FloorSignature: Equatable {
-        let step: Step
         let simulatedHidden: Bool
         let statusText: String?
         let pillHidden: Bool
@@ -220,17 +198,15 @@ final class UKScanViewfinder: UIView {
         let contentSizeCategory: UIContentSizeCategory
     }
 
-    init(symbol: String, label: String, step: Step) {
-        feedLabel = label
-        self.step = step
+    init(label: String) {
         super.init(frame: .zero)
         accessibilityLabel = label
         backgroundColor = .black
         layer.cornerRadius = HassTokens.Radius.module
         layer.cornerCurve = .continuous
         clipsToBounds = true
-        accessibilityIdentifier = "scan.camera"
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UKScanViewfinder, _) in
+        accessibilityIdentifier = "formCamera.card"
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: UKCameraViewfinder, _) in
             view.onGeometryNeedsUpdate()
         }
 
@@ -240,15 +216,15 @@ final class UKScanViewfinder: UIView {
         preview.accessibilityLabel = label
         addSubview(preview)
 
-        simulatedIcon.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 56))
+        simulatedIcon.image = UIImage(systemName: "viewfinder", withConfiguration: UIImage.SymbolConfiguration(pointSize: 56))
         simulatedIcon.tintColor = UIColor.white.withAlphaComponent(0.8)
         simulatedIcon.isAccessibilityElement = false
         var prominent = UIButton.Configuration.borderedProminent()
-        prominent.title = step == .barcode ? "Simulate Scan" : "Simulate Photo"
+        prominent.title = "Simulate"
         prominent.baseBackgroundColor = UKDesignInk.actionFill
         simulateButton.configuration = prominent
         simulateButton.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
-        simulateButton.accessibilityIdentifier = "scan.simulate"
+        simulateButton.accessibilityIdentifier = "formCamera.simulate"
         simulateButton.addAction(UIAction { [weak self] _ in self?.onSimulate() }, for: .touchUpInside)
         simulated.axis = .vertical
         simulated.alignment = .center
@@ -274,7 +250,7 @@ final class UKScanViewfinder: UIView {
         bordered.title = "Open Settings"
         bordered.baseForegroundColor = .white
         settings.configuration = bordered
-        settings.accessibilityIdentifier = "scan.openSettings"
+        settings.accessibilityIdentifier = "formCamera.openSettings"
         settings.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         settings.addAction(UIAction { _ in
             if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -284,7 +260,7 @@ final class UKScanViewfinder: UIView {
         status.alignment = .center
         status.spacing = HassTokens.Spacing.s
         status.isAccessibilityElement = true
-        status.accessibilityIdentifier = "scan.cameraStatus"
+        status.accessibilityIdentifier = "formCamera.status"
         statusStack.axis = .vertical
         statusStack.alignment = .center
         statusStack.spacing = HassTokens.Spacing.s
@@ -295,10 +271,9 @@ final class UKScanViewfinder: UIView {
         addSubview(statusStack)
         addSubview(pill)
         pill.isHidden = true
-        pill.accessibilityIdentifier = "scan.cameraPill"
+        pill.accessibilityIdentifier = "formCamera.activity"
 
-        // The card's row: portrait like the mockup's 4:5, capped on wide sheets, where a full-width feed pushed the manual-entry button
-        // under the pinned footer.
+        // The card's row: portrait 4:5, capped on wide sheets, where a full-width feed pushed the rows below it under the pinned footer.
         translatesAutoresizingMaskIntoConstraints = false
         rowHeightConstraint = row.heightAnchor.constraint(equalToConstant: 400)
         row.setContentHuggingPriority(.required, for: .vertical)
@@ -342,7 +317,6 @@ final class UKScanViewfinder: UIView {
         geometryLayoutPassCount += 1
         #endif
         let floor = FloorSignature(
-            step: step,
             simulatedHidden: simulated.isHidden,
             statusText: statusText.text,
             pillHidden: pill.isHidden,
@@ -355,7 +329,7 @@ final class UKScanViewfinder: UIView {
         if key == lastGeometry { return false }
         lastGeometry = key
 
-        let output = ScanCameraGeometry.resolve(input, floor: minimumCardHeight(forWidth:))
+        let output = FormCameraGeometry.resolve(input, floor: minimumCardHeight(forWidth:))
         var changed = false
         if abs(aspectConstraint.multiplier - output.multiplier) > 0.001 {
             aspectConstraint.isActive = false
@@ -377,13 +351,13 @@ final class UKScanViewfinder: UIView {
             row.preferredHeight = output.cap
             changed = true
         }
-        if (row.superview as? UKScanCameraColumn)?.consumeMinimumHeightChange() == true {
+        if (row.superview as? UKCameraColumn)?.consumeMinimumHeightChange() == true {
             changed = true
         }
         if changed {
             invalidateIntrinsicContentSize()
             row.invalidateIntrinsicContentSize()
-            (row.superview as? UKScanCameraColumn)?.remeasureMinimumHeight()
+            (row.superview as? UKCameraColumn)?.remeasureMinimumHeight()
             row.superview?.invalidateIntrinsicContentSize()
             ukRemeasureContainers()
             #if DEBUG
@@ -394,9 +368,9 @@ final class UKScanViewfinder: UIView {
         return changed
     }
 
-    func geometryInput(in scroller: UIScrollView, before footer: UIView?) -> ScanCameraGeometry.Input? {
+    func geometryInput(in scroller: UIScrollView, before footer: UIView?) -> FormCameraGeometry.Input? {
         guard let window, row.bounds.width > 0, scroller.bounds.height > 0 else { return nil }
-        let manualHeight = (row.superview as? UKScanCameraColumn)?.manualHeight ?? HassTokens.minTarget
+        let shutterHeight = (row.superview as? UKCameraColumn)?.shutterHeight ?? HassTokens.minTarget
         let rowTopAtRest = row.convert(.zero, to: scroller).y + scroller.adjustedContentInset.top
         let scrollerTopInWindow = scroller.convert(scroller.bounds.origin, to: nil).y
         let clearBottom: CGFloat
@@ -407,14 +381,14 @@ final class UKScanViewfinder: UIView {
         }
         let displayScale = max(1, traitCollection.displayScale)
         guard rowTopAtRest.isFinite, clearBottom.isFinite, clearBottom > 0,
-              manualHeight.isFinite, displayScale.isFinite else { return nil }
-        return ScanCameraGeometry.Input(
+              shutterHeight.isFinite, displayScale.isFinite else { return nil }
+        return FormCameraGeometry.Input(
             landscape: window.bounds.width > window.bounds.height,
             rowWidth: row.bounds.width,
             usesFullWidth: traitCollection.ukIsAccessibilitySize,
             rowTopAtRest: rowTopAtRest,
             clearBottom: clearBottom,
-            manualHeight: manualHeight,
+            shutterHeight: shutterHeight,
             displayScale: displayScale,
             floorKey: []
         )
@@ -438,11 +412,10 @@ final class UKScanViewfinder: UIView {
         userOwnsScroll = true
     }
 
-    private func revealIfNeeded(in scroller: UIScrollView, input: ScanCameraGeometry.Input, key: GeometryKey) {
-        if step != revealedFor?.floor.step { userOwnsScroll = false }
+    private func revealIfNeeded(in scroller: UIScrollView, input: FormCameraGeometry.Input, key: GeometryKey) {
         guard !userOwnsScroll, !traitCollection.ukIsAccessibilitySize,
               !scroller.isTracking, !scroller.isDragging, !scroller.isDecelerating,
-              key != revealedFor, let column = row.superview as? UKScanCameraColumn else { return }
+              key != revealedFor, let column = row.superview as? UKCameraColumn else { return }
 
         let minimumOffset = -scroller.adjustedContentInset.top
         let maximumOffset = max(
@@ -454,7 +427,7 @@ final class UKScanViewfinder: UIView {
         guard minimumOffset.isFinite, maximumOffset.isFinite,
               columnBottomInFrame.isFinite, scroller.contentOffset.y.isFinite else { return }
         let baseBottom = columnBottomInFrame + scroller.contentOffset.y - minimumOffset
-        let offset = ScanCameraGeometry.revealOffset(
+        let offset = FormCameraGeometry.revealOffset(
             current: minimumOffset,
             columnBottomInFrame: baseBottom,
             clearBottom: input.clearBottom,
@@ -566,90 +539,15 @@ final class UKScanViewfinder: UIView {
         }
     }
 
-    /// What the running camera is doing, for the pill over the feed: "Looking for a Barcode" while scanning, "Looking Up Product" while a
-    /// barcode resolves, "Reading Expiration Date" while a photo is read.
-    private func activity(_ model: ScanItemModel) -> String? {
-        guard model.step == .barcode, model.cameraStatus == .ready,
-              model.lookupStatus == .idle || model.lookupStatus == .scanning else { return nil }
-        return "Looking for a Barcode"
-    }
-
-    private func configure(for step: ScanItemModel.Step) {
-        let viewfinderStep: Step = step == .barcode ? .barcode : .photo
-        self.step = viewfinderStep
-        let barcode = viewfinderStep == .barcode
-        feedLabel = barcode ? "Live item scan camera feed" : "Live expiration date camera feed"
-        accessibilityLabel = feedLabel
-        preview.accessibilityLabel = feedLabel
-        simulated.accessibilityLabel = feedLabel
-        simulatedIcon.image = UIImage(systemName: barcode ? "barcode.viewfinder" : "camera",
-                                      withConfiguration: UIImage.SymbolConfiguration(pointSize: 56))
-        simulateButton.configuration?.title = barcode ? "Simulate Scan" : "Simulate Photo"
-    }
-
-    func update(model: ScanItemModel, camera: ScanCameraController) {
-        appliedConfiguration = nil
-        configure(for: model.step)
-        switch camera.source {
-        case .live:
-            preview.isHidden = false
-            if preview.previewLayer.session !== camera.previewSession { preview.previewLayer.session = camera.previewSession }
-            simulated.isHidden = true
-        case .simulated:
-            preview.isHidden = true
-            simulated.isHidden = false
-        case .unavailable:
-            preview.isHidden = true
-            simulated.isHidden = true
-        }
-        let status = model.cameraStatus
-        statusStack.isHidden = status == .ready
-        if status != .ready {
-            if case let .failed(message) = status {
-                statusIcon.isHidden = false
-                statusArc.isHidden = true
-                statusText.text = message
-            } else {
-                statusIcon.isHidden = true
-                statusArc.isHidden = false
-                statusText.text = "Starting camera…"
-            }
-            statusSummary?.accessibilityLabel = statusText.text
-            settings.isHidden = !ScanCameraController.offersSettings(status)
-        }
-        if let text = activity(model) {
-            pill.show(text)
-            pill.isHidden = false
-        } else {
-            pill.isHidden = true
-        }
-        setNeedsLayout()
-        ukRemeasureContainers(includingSelf: true)
-        onGeometryNeedsUpdate()
-    }
     // MARK: - Configuration application
 
-    /// Creates a viewfinder whose presentation is independent of a form model.
-    convenience init(configuration: Configuration) {
-        self.init(symbol: configuration.symbol, label: configuration.label, step: configuration.step)
-        apply(configuration)
-    }
-
-    /// Applies a camera presentation that is independent of `ScanItemModel`.
+    /// Applies a camera presentation, changing only what differs.
     func apply(_ configuration: Configuration) {
         guard appliedConfiguration != configuration else { return }
         appliedConfiguration = configuration
-        step = configuration.step
-        feedLabel = configuration.label
         accessibilityLabel = configuration.label
         preview.accessibilityLabel = configuration.label
         simulated.accessibilityLabel = configuration.label
-        simulatedIcon.image = UIImage(
-            systemName: configuration.symbol,
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 56)
-        )
-        simulateButton.configuration?.title = configuration.simulateTitle
-
         let previewSession: AVCaptureSession?
         switch configuration.source {
         case .live:
@@ -698,6 +596,220 @@ final class UKScanViewfinder: UIView {
         setNeedsLayout()
         ukRemeasureContainers(includingSelf: true)
         onGeometryNeedsUpdate()
+    }
+}
+
+// MARK: - Card and shutter
+
+/// The shutter under the camera, in the action tint.
+final class UKCameraShutterButton: UIButton {
+    /// Runs the action the camera row owns.
+    var onAction: () -> Void
+
+    init(title: String, identifier: String, action: @escaping () -> Void) {
+        onAction = action
+        super.init(frame: .zero)
+        var configuration = UIButton.Configuration.plain()
+        configuration.title = title
+        configuration.image = UIImage(systemName: "camera")
+        configuration.imagePadding = HassTokens.Spacing.s
+        configuration.baseForegroundColor = UKDesignInk.action
+        configuration.titleLineBreakMode = .byWordWrapping
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            let paragraph = NSMutableParagraphStyle()
+            paragraph.lineBreakMode = .byWordWrapping
+            paragraph.hyphenationFactor = 0
+            paragraph.usesDefaultHyphenation = false
+            attributes.paragraphStyle = paragraph
+            return attributes
+        }
+        self.configuration = configuration
+        accessibilityIdentifier = identifier
+        accessibilityLabel = title
+        accessibilityTraits = .button
+        addAction(UIAction { [weak self] _ in self?.onAction() }, for: .touchUpInside)
+        translatesAutoresizingMaskIntoConstraints = false
+        heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
+        updateImagePlacement()
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (button: UKCameraShutterButton, _) in
+            button.updateImagePlacement()
+            (button.superview as? UKCameraColumn)?.remeasureMinimumHeight()
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private func updateImagePlacement() {
+        guard var configuration else { return }
+        configuration.imagePlacement = traitCollection.ukIsAccessibilitySize ? .top : .leading
+        self.configuration = configuration
+    }
+}
+
+/// Lays out the camera and its optional shutter as one intrinsically sized form row.
+final class UKCameraColumn: UIView {
+    private let finder: UKCameraViewfinder
+    private let showsShutter: Bool
+    private let shutter = UKCameraShutterButton(title: "", identifier: "", action: {})
+    private var onShutter: () -> Void = {}
+    private var measuredMinimumHeight: CGFloat = 0
+    private var reportedLayoutSize: CGSize?
+    private var minimumHeightRevision = 1
+    private var consumedMinimumHeightRevision = 0
+
+    init(finder: UKCameraViewfinder, showsShutter: Bool = true) {
+        self.finder = finder
+        self.showsShutter = showsShutter
+        super.init(frame: .zero)
+        finder.row.translatesAutoresizingMaskIntoConstraints = true
+        shutter.translatesAutoresizingMaskIntoConstraints = true
+        shutter.isHidden = !showsShutter
+        addSubview(finder.row)
+        addSubview(shutter)
+        shutter.onAction = { [weak self] in self?.onShutter() }
+        measuredMinimumHeight = minimumHeight
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (column: UKCameraColumn, _) in
+            column.remeasureMinimumHeight()
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// The laid-out shutter height, without measuring during a geometry pass.
+    var shutterHeight: CGFloat { showsShutter ? max(HassTokens.minTarget, shutter.bounds.height) : 0 }
+
+    /// The row's complete height, including the shutter, at the card's current width.
+    var minimumHeight: CGFloat {
+        let width = finder.row.bounds.width > 0 ? finder.row.bounds.width : 400
+        let buttonHeight = shutter.systemLayoutSizeFitting(
+            CGSize(width: width, height: 0), withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
+        return finder.row.preferredHeight + (showsShutter ? max(HassTokens.minTarget, buttonHeight) : 0)
+    }
+
+    /// Changes the action below the camera without rebuilding the row that owns the running camera.
+    func showShutter(title: String, identifier: String, action: @escaping () -> Void) {
+        shutter.configuration?.title = title
+        shutter.accessibilityIdentifier = identifier
+        shutter.accessibilityLabel = title
+        onShutter = action
+        remeasureMinimumHeight()
+    }
+
+    /// Updates the optional action's enabled state in place.
+    func setShutterEnabled(_ enabled: Bool) {
+        shutter.isEnabled = enabled
+        shutter.alpha = enabled ? 1 : 0.4
+    }
+
+    /// Refreshes the exact form-row height after the camera or shutter changes its text metrics.
+    func remeasureMinimumHeight() {
+        let height = minimumHeight
+        guard abs(measuredMinimumHeight - height) > 0.5 else { return }
+        measuredMinimumHeight = height
+        minimumHeightRevision += 1
+        invalidateIntrinsicContentSize()
+        invalidateHostingCell()
+        ukRemeasureContainers(includingSelf: true)
+        finder.onGeometryNeedsUpdate()
+    }
+
+    private func invalidateHostingCell() {
+        var owner: UIView? = superview
+        var hostingCell: UICollectionViewCell?
+        var collection: UICollectionView?
+        while let current = owner {
+            if hostingCell == nil, let cell = current as? UICollectionViewCell { hostingCell = cell }
+            if let found = current as? UICollectionView { collection = found; break }
+            owner = current.superview
+        }
+        guard let hostingCell, let collection else { return }
+        (hostingCell as? UKFormListCell)?.setMeasuredInnerHeight(measuredMinimumHeight)
+        if let path = collection.indexPath(for: hostingCell) {
+            let invalidation = UICollectionViewLayoutInvalidationContext()
+            invalidation.invalidateItems(at: [path])
+            collection.collectionViewLayout.invalidateLayout(with: invalidation)
+        } else {
+            collection.collectionViewLayout.invalidateLayout()
+        }
+        collection.setNeedsLayout()
+    }
+
+    /// Tells the form that this row's self-sized height changed since its last geometry pass.
+    func consumeMinimumHeightChange() -> Bool {
+        remeasureMinimumHeight()
+        guard consumedMinimumHeightRevision != minimumHeightRevision else { return false }
+        consumedMinimumHeightRevision = minimumHeightRevision
+        return true
+    }
+
+    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: minimumHeight) }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize { CGSize(width: size.width, height: minimumHeight) }
+
+    override func systemLayoutSizeFitting(
+        _ targetSize: CGSize,
+        withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
+        verticalFittingPriority: UILayoutPriority
+    ) -> CGSize {
+        var size = super.systemLayoutSizeFitting(
+            targetSize,
+            withHorizontalFittingPriority: horizontalFittingPriority,
+            verticalFittingPriority: verticalFittingPriority
+        )
+        size.width = targetSize.width.isFinite ? targetSize.width : size.width
+        size.height = max(minimumHeight, size.height.isFinite ? size.height : 0)
+        return size
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        remeasureMinimumHeight()
+        let cameraHeight = finder.row.preferredHeight
+        finder.row.frame = CGRect(x: 0, y: 0, width: bounds.width, height: cameraHeight)
+        let buttonHeight = showsShutter ? max(HassTokens.minTarget, shutter.systemLayoutSizeFitting(
+            CGSize(width: bounds.width, height: 0),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height) : 0
+        shutter.frame = CGRect(x: 0, y: cameraHeight, width: bounds.width, height: buttonHeight)
+        remeasureMinimumHeight()
+        if bounds.width > 0, reportedLayoutSize == nil
+            || abs(bounds.width - (reportedLayoutSize?.width ?? 0)) > 0.5
+            || abs(bounds.height - (reportedLayoutSize?.height ?? 0)) > 0.5 {
+            reportedLayoutSize = bounds.size
+            finder.onGeometryNeedsUpdate()
+        }
+    }
+}
+
+/// The camera portion of ``UKCameraColumn``; its intrinsic height is set by the owning form geometry.
+final class UKCameraCardRow: UIView {
+    /// The camera card height chosen by the form viewport and its content floor.
+    var preferredHeight: CGFloat = 400 {
+        didSet {
+            guard preferredHeight != oldValue else { return }
+            invalidateIntrinsicContentSize()
+            superview?.invalidateIntrinsicContentSize()
+        }
+    }
+
+    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: preferredHeight) }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize { CGSize(width: size.width, height: preferredHeight) }
+
+    override func systemLayoutSizeFitting(_ targetSize: CGSize, withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
+                                          verticalFittingPriority: UILayoutPriority) -> CGSize {
+        var size = super.systemLayoutSizeFitting(
+            targetSize, withHorizontalFittingPriority: horizontalFittingPriority,
+            verticalFittingPriority: verticalFittingPriority
+        )
+        size.height = max(size.height.isFinite ? size.height : 0, preferredHeight)
+        return size
     }
 }
 
