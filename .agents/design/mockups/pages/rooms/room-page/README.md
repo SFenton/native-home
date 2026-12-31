@@ -3,7 +3,7 @@
 > **What:** the config-driven room page: status rail then titled sections in a responsive grid, one template for sixteen rooms. **Read when:** you change a room page, a card or chip, or add a room.
 
 - Mockup: [room-page.html](room-page.html) · status shipped (action and navigation tiles, #186) · reviewed 2026-10-23 (author draft; skill reviewers replace it)
-- Source: `apple/Sources/HassUI/` RoomScreen.swift; RoomTiles.swift; RoomSupport.swift; BathroomFanRoomTile.swift; RoomDeviceRouting.swift (Features/Rooms); HassCore/Rooms/RoomsConfig.swift, RoomController.swift
+- Source: `apple/Sources/HassUI/` RoomScreen.swift; RoomTiles.swift; RoomSupport.swift; BathroomFanRoomTile.swift; RoomDeviceRouting.swift (Features/Rooms); HassCore/Rooms/RoomsConfig.swift, RoomCardPresentation.swift
 - Spec: .agents/pages/rooms/spec.md, ios.md · Patterns: status-rail, entity-tile, dynamic-grid, room-device-sheets, room-overview-sheet
 - States covered: default (Living Room), loading, refreshing, empty (Hallway), error, offline, reconnecting (+ was), long-text (Media Room), header-long-title (North Hallway, collapsed), ax5, placeholder, active, window-armed, lead-row, fan-on-timed, fan-unavailable, music-room, office, back-deck, garage
 - Motion: tile optimistic flip, chip colour, glyph replace, fan countdown; transitions: card to sheet, chip to sheet, Quick Links to room (push), Back

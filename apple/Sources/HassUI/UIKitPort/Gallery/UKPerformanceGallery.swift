@@ -151,7 +151,6 @@ final class UKChipRailWorkloadViewController: UIViewController {
         states += [
             EntityState(entityId: SecurityConfig.alarmEntityId, state: "armed_home"),
         ]
-        states += HomeFixtures.statusChipStates
         return states
     }
 }

@@ -47,27 +47,6 @@
    "old": "RoomFormat"
   },
   {
-   "id": "room-climate",
-   "family": "room-card",
-   "room_kind": "climate",
-   "node_types": [
-    "room-card"
-   ],
-   "domain": "climate",
-   "state_sets": [
-    "climate"
-   ],
-   "variants": [
-    {
-     "selector": "default",
-     "attributes": {}
-    }
-   ],
-   "free_text": null,
-   "evaluator": "room-text",
-   "old": "RoomFormat"
-  },
-  {
    "id": "room-contact",
    "family": "room-card",
    "room_kind": "contact",

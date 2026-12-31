@@ -42,7 +42,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Home](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `room-overview-lights`, `room-overview-climate`, `room-overview-occupancy`, `room-overview-contacts`, `security-system-sheet`, `camera-viewer`, `weather-sheet` |
+| [Home](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `room-overview-lights`, `room-overview-occupancy`, `room-overview-contacts`, `security-system-sheet`, `camera-viewer`, `weather-sheet` |
 
 ## inventory (1)
 

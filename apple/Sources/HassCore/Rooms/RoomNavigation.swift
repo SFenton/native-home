@@ -23,11 +23,6 @@ public struct RoomNavigationItem: Hashable, Sendable, Identifiable, Codable {
 /// Source: `ha-sfenton-react-dash@9ac2a46:src/constants/atAGlance.ts:324` (`AREA_ITEMS`),
 /// `src/components/hass/RoomNavigationGrid.tsx`, `roomAccessRanking.ts`.
 public enum RoomNavigation {
-    /// The script that counts a room visit (`ROOM_ACCESS_INCREMENT_SCRIPT_ENTITY_ID`).
-    public static var accessIncrementScript: String {
-        HouseConfigSource.active.read { $0.rooms.grid.accessIncrementScript } ?? ""
-    }
-
     /// Rooms in configured order: the server's document.
     public static var items: [RoomNavigationItem] { HouseConfigSource.active.read { $0.rooms.grid.items } ?? [] }
 
@@ -55,11 +50,6 @@ public enum RoomNavigation {
     }
 
     /// The call that counts a visit when a room is opened from the grid (web `RoomNavigationGrid.handleNavigate`).
-    public static func accessIncrementCall(for item: RoomNavigationItem) -> ServiceCall {
-        accessIncrementCall(accessKey: item.accessKey, scriptEntityId: accessIncrementScript)
-    }
-
-    /// The same intent over injected configuration, with no global house lookup.
     public static func accessIncrementCall(accessKey: String, scriptEntityId: String) -> ServiceCall {
         ServiceCall("script", "turn_on", target: scriptEntityId,
                     data: ["variables": .object(["room": .string(accessKey)])])

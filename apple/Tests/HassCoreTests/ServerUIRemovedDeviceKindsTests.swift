@@ -36,6 +36,28 @@ import Testing
         return (bytes, pointer)
     }
 
+    /// The home fixture with one more room card, last on its first page; the pointer names it.
+    private static func withRoomCard(kind: String, entityId: String) throws -> (bytes: Data, pointer: String) {
+        var pointer = ""
+        let bytes = try corpus("fixture-home-domains") { root in
+            var document = try #require(root["document"] as? [String: Any])
+            var pages = try #require(document["pages"] as? [[String: Any]])
+            var nodes = try #require(pages[0]["components"] as? [[String: Any]])
+            pointer = "/document/pages/0/components/\(nodes.count)"
+            nodes.append(["id": "demo-card", "title": "Demo Card", "type": "room-card", "layout": ["span": 1],
+                          "icon": ["type": "sf-symbol", "name": "fan", "rendering": "canonical", "unavailable": "fallback"],
+                          "binding": ["sourceId": "demo-card-source", "projection": "room-state@1"],
+                          "props": ["kind": kind, "showState": true, "subtitleSourceIds": [String](), "activeStates": [String](),
+                                    "disabledStates": [String](), "stateLabels": [String]()]])
+            pages[0]["components"] = nodes
+            document["pages"] = pages
+            document["dataSources"] = try #require(document["dataSources"] as? [[String: Any]])
+                + [["id": "demo-card-source", "kind": "ha-entity", "entityId": ["type": "literal", "value": entityId]]]
+            root["document"] = document
+        }
+        return (bytes, pointer)
+    }
+
     private static func homeStatus(_ inputs: [String: Any]) -> [String: Any] {
         let base: [String: Any] = ["projection": "entity", "format": "room", "awayEntityIds": [String](),
                                    "entityIds": [["type": "literal", "value": "sensor.demo_level"]]]
@@ -55,28 +77,58 @@ import Testing
         #expect(throws: E(.unknownField, pointer + "/inputs/secondaryEntityId")) { try P.decode(bytes) }
     }
 
-    @Test func aRoomChipKeepsItsColourSourceButNotTheAirOne() throws {
+    /// `family-room-chip` with its one room chip's props changed.
+    private static func roomChip(_ change: (inout [String: Any]) -> Void) throws -> Data {
+        try corpus("family-room-chip") { root in
+            var document = try #require(root["document"] as? [String: Any])
+            var pages = try #require(document["pages"] as? [[String: Any]])
+            var nodes = try #require(pages[0]["components"] as? [[String: Any]])
+            var children = try #require(nodes[0]["children"] as? [[String: Any]])
+            try #require(children[1]["type"] as? String == "room-chip")
+            var props = try #require(children[1]["props"] as? [String: Any])
+            change(&props)
+            children[1]["props"] = props
+            nodes[0]["children"] = children
+            pages[0]["components"] = nodes
+            document["pages"] = pages
+            root["document"] = document
+        }
+    }
+
+    private static let chipProps = "/document/pages/0/components/0/children/1/props"
+
+    @Test(arguments: ["colorSourceId", "aqiSourceId"])
+    func aRoomChipHasNoReadingSourcesOfItsOwn(_ key: String) throws {
         func chip(_ extra: [String]) throws -> Data {
-            try Self.corpus("family-room-chip") { root in
-                var document = try #require(root["document"] as? [String: Any])
-                var pages = try #require(document["pages"] as? [[String: Any]])
-                var nodes = try #require(pages[0]["components"] as? [[String: Any]])
-                var children = try #require(nodes[0]["children"] as? [[String: Any]])
-                try #require(children[1]["type"] as? String == "room-chip")
-                var props = try #require(children[1]["props"] as? [String: Any])
-                var sources: [String: Any] = ["colorSourceId": "source-state", "awaySourceIds": [String](), "pluralContacts": false]
+            try Self.roomChip { props in
+                var sources: [String: Any] = ["awaySourceIds": [String](), "pluralContacts": false]
                 for key in extra { sources[key] = "source-state" }
                 props["chipSources"] = sources
-                children[1]["props"] = props
-                nodes[0]["children"] = children
-                pages[0]["components"] = nodes
-                document["pages"] = pages
-                root["document"] = document
             }
         }
         #expect(throws: Never.self) { try P.decode(chip([])) }
-        #expect(throws: E(.unknownField, "/document/pages/0/components/0/children/1/props/chipSources/aqiSourceId")) {
-            try P.decode(chip(["aqiSourceId"]))
+        #expect(throws: E(.unknownField, "\(Self.chipProps)/chipSources/\(key)")) { try P.decode(chip([key])) }
+    }
+
+    @Test func theClimateProjectionAndItsColourEntityAreRefused() throws {
+        let (projection, pointer) = try Self.adding(Self.homeStatus(["projection": "climate"]))
+        #expect(throws: E(.unknownVariant, pointer + "/inputs/projection")) { try P.decode(projection) }
+        let (colour, colourPointer) = try Self.adding(Self.homeStatus(["colorEntityId": ["type": "literal", "value": "input_text.demo_colour"]]))
+        #expect(throws: E(.unknownField, colourPointer + "/inputs/colorEntityId")) { try P.decode(colour) }
+    }
+
+    /// `climate` named a temperature sensor; the vent is a cover with a kind of its own, and stays.
+    @Test func theClimateKindIsRefusedOnChipsAndCardsWhileTheVentStays() throws {
+        #expect(throws: E(.unknownVariant, Self.chipProps + "/kind")) { try P.decode(Self.roomChip { $0["kind"] = "climate" }) }
+        #expect(throws: Never.self) { try P.decode(Self.roomChip { $0["kind"] = "vent" }) }
+        let (card, pointer) = try Self.withRoomCard(kind: "climate", entityId: "sensor.demo_card")
+        #expect(throws: E(.unknownVariant, pointer + "/props/kind")) { try P.decode(card) }
+        #expect(throws: Never.self) { try P.decode(Self.withRoomCard(kind: "vent", entityId: "cover.demo_card").bytes) }
+    }
+
+    @Test func theClimateActionToneIsRefused() throws {
+        #expect(throws: E(.unknownField, Self.chipProps + "/climateActionTone")) {
+            try P.decode(Self.roomChip { $0["climateActionTone"] = true })
         }
     }
 
@@ -116,14 +168,23 @@ import Testing
         return try JSONSerialization.data(withJSONObject: root)
     }
 
-    /// The two lists the app stopped reading, whatever they hold: ignored, so a house document that still carries them loads as if it did not.
+    /// The lists and keys the app stopped reading, whatever they hold: ignored, so a house document that still carries them loads as if it did not.
     @Test func leftoverListsInAHouseDocumentAreIgnored() throws {
         let bytes = try Self.house { root in
             var rooms = try #require(root["rooms"] as? [String: Any]), devices = try #require(root["roomDevices"] as? [String: Any])
-            #expect(rooms["airQualityRooms"] == nil && devices["airPurifiers"] == nil, "the app no longer writes them")
+            #expect(["airQualityRooms", "climateGroups"].allSatisfy { rooms[$0] == nil } && devices["airPurifiers"] == nil, "the app no longer writes them")
+            rooms["climateGroups"] = [["title": "Demo Room", "entityId": "input_text.demo_range", "colorEntityId": "input_text.demo_c",
+                                       "items": [["title": "Demo Sensor", "entityId": "sensor.demo_t", "climateActionTone": true]]]]
             rooms["airQualityRooms"] = [["title": "Demo Room", "aqiEntityId": "sensor.demo_a", "colorEntityId": "input_text.demo_c",
                                          "pm25EntityId": "sensor.demo_b"]]
             devices["airPurifiers"] = [["roomTitle": "Demo Room", "pm25EntityId": "sensor.demo_b"]]
+            var pages = try #require(rooms["pages"] as? [[String: Any]]), sections = try #require(pages[0]["sections"] as? [[String: Any]])
+            var cards = try #require(sections[0]["cards"] as? [[String: Any]])
+            #expect(cards[0]["climateActionTone"] == nil)
+            cards[0]["climateActionTone"] = true
+            sections[0]["cards"] = cards
+            pages[0]["sections"] = sections
+            rooms["pages"] = pages
             root["rooms"] = rooms
             root["roomDevices"] = devices
         }
@@ -131,7 +192,7 @@ import Testing
     }
 
     /// The status chip names a sheet and a tone the app no longer has, so it must leave the house document before this app is installed.
-    @Test(arguments: [("sheet", "airQuality"), ("tone", "air")])
+    @Test(arguments: [("sheet", "airQuality"), ("tone", "air"), ("sheet", "climate"), ("tone", "climate")])
     func aStatusChipNamingARemovedSheetOrToneRefusesTheHouseDocument(_ key: String, _ value: String) throws {
         let bytes = try Self.house { root in
             var home = try #require(root["home"] as? [String: Any])
@@ -143,24 +204,25 @@ import Testing
         #expect(throws: (any Error).self) { try HouseConfig.decode(bytes) }
     }
 
+    /// A room card of the removed kind refuses the house document too, so those cards go before this app is installed.
+    @Test func aRoomCardOfTheRemovedClimateKindRefusesTheHouseDocument() throws {
+        let bytes = try Self.house { root in
+            var rooms = try #require(root["rooms"] as? [String: Any])
+            var pages = try #require(rooms["pages"] as? [[String: Any]]), sections = try #require(pages[0]["sections"] as? [[String: Any]])
+            var cards = try #require(sections[0]["cards"] as? [[String: Any]])
+            cards[0]["kind"] = "climate"
+            sections[0]["cards"] = cards
+            pages[0]["sections"] = sections
+            rooms["pages"] = pages
+            root["rooms"] = rooms
+        }
+        #expect(throws: (any Error).self) { try HouseConfig.decode(bytes) }
+    }
+
     // MARK: What stays
 
     @Test func theRoomCardOfKindAirCompilesAndResolvesAsBefore() throws {
-        let bytes = try Self.corpus("fixture-home-domains") { root in
-            var document = try #require(root["document"] as? [String: Any])
-            var pages = try #require(document["pages"] as? [[String: Any]])
-            var nodes = try #require(pages[0]["components"] as? [[String: Any]])
-            nodes.append(["id": "demo-card", "title": "Demo Fan", "type": "room-card", "layout": ["span": 1],
-                          "icon": ["type": "sf-symbol", "name": "fan", "rendering": "canonical", "unavailable": "fallback"],
-                          "binding": ["sourceId": "demo-fan", "projection": "room-state@1"],
-                          "props": ["kind": "air", "showState": true, "subtitleSourceIds": [String](), "activeStates": [String](),
-                                    "disabledStates": [String](), "stateLabels": [String]()]])
-            pages[0]["components"] = nodes
-            document["pages"] = pages
-            document["dataSources"] = try #require(document["dataSources"] as? [[String: Any]])
-                + [["id": "demo-fan", "kind": "ha-entity", "entityId": ["type": "literal", "value": "fan.demo_card"]]]
-            root["document"] = document
-        }
+        let bytes = try Self.withRoomCard(kind: "air", entityId: "fan.demo_card").bytes
         let publication = try P.decode(bytes)
         guard case .roomCard(let definition)? = publication.document.pages[0].surface.components.last else {
             Issue.record("Expected a room card"); return
@@ -189,6 +251,52 @@ import Testing
         func viewerPersonState() -> ServerUIReadResult { .unavailable }
         var viewer: ServerUIViewer? { nil }
         var controlValue: JSONValue? { nil }
+    }
+
+    private static func all(_ components: [ServerUICompositionDocument.Component]) -> [ServerUICompositionDocument.Component] {
+        components.flatMap { [$0] + all($0.childComponents) }
+    }
+
+    /// What the generic reading and the bound colour read: one sensor with its unit, and one text entity that holds a colour.
+    private struct Reading: ServerUIReading {
+        var state: String
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult {
+            let known = state != "unknown" && state != "unavailable"
+            return switch (sourceId, path) {
+            case ("temp", ["state"]) where known, ("hc-status-climate-color", ["state"]) where known: .value(.string(state))
+            case ("temp", ["attributes", "unit_of_measurement"]): .value(.string("°F"))
+            default: .unavailable
+            }
+        }
+        func readRaw(sourceId: String) -> ServerUIReadResult { .value(.string(state)) }
+        func viewerPersonState() -> ServerUIReadResult { .unavailable }
+        var viewer: ServerUIViewer? { nil }
+        var controlValue: JSONValue? { nil }
+    }
+
+    /// A state tile's subtitle cuts the reading to one place, keeps the sensor's own unit and says why there is no number.
+    @Test(arguments: [("71.89", "71.8°F"), ("68.12", "68.1°F"), ("70", "70.0°F"), ("-3.78", "-3.7°F"),
+                      ("unknown", "Unknown"), ("unavailable", "Unavailable")])
+    func aStateTileDrawsATruncatedReadingWithItsUnit(_ state: String, _ line: String) throws {
+        let pages = try P.decode(Self.corpus("grammar-state-tile-reading-with-unit") { _ in }).document.pages
+        let tile = try #require(pages.flatMap { Self.all($0.surface.components) }.compactMap { component in
+            if case .stateTile(let tile) = component, tile.node.id == "reading" { tile } else { nil }
+        }.first)
+        let subtitle = try #require(tile.parts.subtitle)
+        #expect(ServerUIStringResolver.resolve(subtitle, read: { _ in .unavailable }, in: Reading(state: state)) == .value(.string(line)))
+    }
+
+    /// The climate chip is an `entity` status with a bound colour; the colour is clamped, and text that is no colour gives the fallback.
+    @Test func aStatusChipTakesItsFillFromABoundColour() throws {
+        let home = try P.decode(Self.corpus("fixture-home-domains") { _ in }).document.pages[0]
+        let chip = try #require(Self.all(home.surface.components).compactMap { component in
+            if case .statusChip(let chip) = component, chip.node.id == "hc-chip-2" { chip } else { nil }
+        }.first)
+        let clamped = ServerUIColorText.clamped(try #require(ServerUIColorText.parse("rgb(0, 200, 120)")), role: .fill)
+        #expect(chip.fallback.resolve(in: Reading(state: "rgb(0, 200, 120)")).fill
+                == .solidRGB(red: clamped.red, green: clamped.green, blue: clamped.blue))
+        #expect(chip.fallback.resolve(in: Reading(state: "unavailable")).fill == chip.fallback.fill)
+        #expect(chip.fallback.resolve(in: Reading(state: "71.4")).fill == chip.fallback.fill)
     }
 
     /// Two selects and a fan speed authored with nothing device-specific; the second select shows in one mode and the speed in the other.

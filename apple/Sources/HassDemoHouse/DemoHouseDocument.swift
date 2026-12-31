@@ -929,14 +929,6 @@ extension DemoHouse {
     "tone": "security"
    },
    {
-    "colorEntityId": "input_text.demo_color_1",
-    "entityId": "input_text.demo_input_text_1",
-    "icon": "mdi:thermometer",
-    "sheet": "climate",
-    "title": "Climate",
-    "tone": "climate"
-   },
-   {
     "entityId": "binary_sensor.demo_contact_2",
     "icon": "mdi:door",
     "sheet": "contacts",
@@ -4782,335 +4774,6 @@ extension DemoHouse {
   ]
  },
  "rooms": {
-  "climateGroups": [
-   {
-    "colorEntityId": "input_text.demo_living_room_color_2",
-    "entityId": "input_text.demo_living_room_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_living_room_color_3",
-      "contactCount": 1,
-      "entityId": "sensor.demo_living_room_temperature_1",
-      "title": "Back Wall"
-     },
-     {
-      "colorEntityId": "input_text.demo_living_room_color_4",
-      "contactCount": 1,
-      "entityId": "sensor.demo_living_room_temperature_2",
-      "title": "Bar"
-     },
-     {
-      "colorEntityId": "input_text.demo_living_room_color_5",
-      "contactCount": 1,
-      "entityId": "sensor.demo_living_room_temperature_3",
-      "title": "Kitchen Wall"
-     },
-     {
-      "colorEntityId": "input_text.demo_living_room_color_6",
-      "contactCount": 1,
-      "entityId": "sensor.demo_living_room_temperature_4",
-      "title": "Fireplace"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_living_room_1",
-      "title": "Vents"
-     }
-    ],
-    "room": "Living Room"
-   },
-   {
-    "colorEntityId": "input_text.demo_guest_room_color_2",
-    "entityId": "input_text.demo_guest_room_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_guest_room_presence_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_guest_room_temperature_1",
-      "title": "Presence"
-     },
-     {
-      "colorEntityId": "input_text.demo_guest_room_color_3",
-      "contactCount": 1,
-      "entityId": "sensor.demo_guest_room_temperature_2",
-      "title": "Closet"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_guest_room_vent_1",
-      "title": "Vent"
-     }
-    ],
-    "room": "Guest Room"
-   },
-   {
-    "colorEntityId": "input_text.demo_bedroom_1_color_2",
-    "entityId": "input_text.demo_bedroom_1_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_bedroom_1_color_3",
-      "contactCount": 1,
-      "entityId": "sensor.demo_bedroom_1_temperature_1",
-      "title": "Window"
-     },
-     {
-      "colorEntityId": "input_text.demo_bedroom_1_color_4",
-      "contactCount": 1,
-      "entityId": "sensor.demo_bedroom_1_temperature_2",
-      "title": "Bed"
-     },
-     {
-      "colorEntityId": "input_text.demo_bedroom_1_color_5",
-      "contactCount": 1,
-      "entityId": "sensor.demo_bedroom_1_temperature_3",
-      "title": "Bathroom"
-     },
-     {
-      "colorEntityId": "input_text.demo_bedroom_1_color_6",
-      "contactCount": 1,
-      "entityId": "sensor.demo_bedroom_1_temperature_4",
-      "title": "Closet"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_bedroom_1_1",
-      "title": "Vents"
-     }
-    ],
-    "room": "Bedroom 1"
-   },
-   {
-    "colorEntityId": "input_text.demo_gym_color_1",
-    "entityId": "input_text.demo_gym_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_gym_presence_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_gym_temperature_1",
-      "title": "Presence"
-     },
-     {
-      "colorEntityId": "input_text.demo_gym_color_2",
-      "contactCount": 1,
-      "entityId": "sensor.demo_hallway_temperature_1",
-      "title": "Door"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_gym_vent_1",
-      "title": "Vent"
-     }
-    ],
-    "room": "Gym"
-   },
-   {
-    "colorEntityId": "input_text.demo_hallway_color_1",
-    "entityId": "input_text.demo_hallway_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_entryway_color_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_entryway_temperature_1",
-      "title": "Entry"
-     },
-     {
-      "colorEntityId": "input_text.demo_gym_color_2",
-      "contactCount": 1,
-      "entityId": "sensor.demo_hallway_temperature_1",
-      "title": "Guest Room"
-     },
-     {
-      "colorEntityId": "input_text.demo_office_color_2",
-      "contactCount": 1,
-      "entityId": "sensor.demo_hallway_temperature_2",
-      "title": "Office"
-     }
-    ],
-    "room": "Hallway"
-   },
-   {
-    "colorEntityId": "input_text.demo_office_color_3",
-    "entityId": "input_text.demo_office_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_office_color_2",
-      "contactCount": 1,
-      "entityId": "sensor.demo_hallway_temperature_2",
-      "title": "Door"
-     },
-     {
-      "colorEntityId": "input_text.demo_office_presence_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_office_temperature_1",
-      "title": "Presence"
-     },
-     {
-      "colorEntityId": "input_text.demo_office_color_4",
-      "contactCount": 1,
-      "entityId": "sensor.demo_office_temperature_2",
-      "title": "Closet"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_office_vent_1",
-      "title": "Vent"
-     }
-    ],
-    "room": "Office"
-   },
-   {
-    "colorEntityId": "input_text.demo_kitchen_color_1",
-    "entityId": "input_text.demo_kitchen_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_kitchen_presence_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_kitchen_temperature_1",
-      "title": "Kitchen"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_kitchen_vent_1",
-      "title": "Vent"
-     }
-    ],
-    "room": "Kitchen"
-   },
-   {
-    "colorEntityId": "input_text.demo_dining_room_color_1",
-    "entityId": "input_text.demo_dining_room_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_dining_room_presence_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_dining_room_temperature_1",
-      "title": "Presence"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_dining_room_vent_1",
-      "title": "Vent"
-     }
-    ],
-    "room": "Dining Room"
-   },
-   {
-    "colorEntityId": "input_text.demo_studio_color_2",
-    "entityId": "input_text.demo_studio_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_kitchenette_color_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_kitchenette_temperature_1",
-      "title": "Kitchenette"
-     },
-     {
-      "colorEntityId": "input_text.demo_studio_color_3",
-      "contactCount": 1,
-      "entityId": "sensor.demo_studio_temperature_1",
-      "title": "North Wall"
-     },
-     {
-      "colorEntityId": "input_text.demo_studio_color_4",
-      "contactCount": 1,
-      "entityId": "sensor.demo_studio_temperature_2",
-      "title": "Door"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_studio_vent_1",
-      "title": "Vent"
-     }
-    ],
-    "room": "Studio"
-   },
-   {
-    "colorEntityId": "input_text.demo_media_room_color_2",
-    "entityId": "input_text.demo_media_room_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_media_room_presence_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_media_room_temperature_1",
-      "title": "Presence"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_media_room_1",
-      "title": "Vents"
-     }
-    ],
-    "room": "Media room"
-   },
-   {
-    "colorEntityId": "input_text.demo_north_hallway_color_1",
-    "entityId": "input_text.demo_north_hallway_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_north_hallway_color_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_north_hallway_temperature_1",
-      "title": "Presence"
-     }
-    ],
-    "room": "North Hallway"
-   },
-   {
-    "colorEntityId": "input_text.demo_color_3",
-    "entityId": "input_text.demo_input_text_3",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_presence_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_temperature_2",
-      "title": "Presence"
-     },
-     {
-      "colorEntityId": "input_text.demo_color_4",
-      "contactCount": 1,
-      "entityId": "sensor.demo_temperature_3",
-      "title": "Entry"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_vent_1",
-      "title": "Vent"
-     }
-    ],
-    "room": "Guest Bathroom"
-   },
-   {
-    "colorEntityId": "input_text.demo_bathroom_1_color_1",
-    "entityId": "input_text.demo_bathroom_1_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_bathroom_1_presence_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_bathroom_1_temperature_1",
-      "title": "Presence"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "cover.demo_bathroom_1_vent_1",
-      "title": "Vent"
-     }
-    ],
-    "room": "Bathroom 1"
-   },
-   {
-    "colorEntityId": "input_text.demo_front_door_color_1",
-    "entityId": "input_text.demo_front_door_door_1",
-    "items": [
-     {
-      "colorEntityId": "input_text.demo_entryway_color_1",
-      "contactCount": 1,
-      "entityId": "sensor.demo_front_door_temperature_1",
-      "title": "Front Door"
-     }
-    ],
-    "room": "Entryway"
-   }
-  ],
   "contactGroups": [
    {
     "items": [
@@ -5788,7 +5451,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_living_room_item_1",
       "icon": "mdi:lightbulb-group",
@@ -5804,23 +5466,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_living_room_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-living-room",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_living_room_contact_1",
       "icon": "mdi:window-closed",
@@ -5840,7 +5485,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_living_room_1",
         "icon": "mdi:air-filter",
@@ -5867,7 +5511,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "select.demo_living_room_mode_1",
         "icon": "mdi:fan",
@@ -5896,7 +5539,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "vacuum.demo_vacuum_1",
         "icon": "mdi:robot-vacuum",
@@ -5922,7 +5564,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "media_player.demo_living_room_1",
         "icon": "mdi:remote",
@@ -5964,7 +5605,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_guest_room_item_1",
       "icon": "mdi:lightbulb-group",
@@ -5980,23 +5620,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_guest_room_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-guest-room",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_guest_room_contact_1",
       "icon": "mdi:window-closed",
@@ -6016,7 +5639,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_guest_room_vent_1",
         "icon": "mdi:air-filter",
@@ -6038,7 +5660,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "select.demo_guest_room_mode_1",
         "icon": "mdi:fan",
@@ -6071,7 +5692,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_bedroom_1_1",
       "icon": "mdi:lightbulb-group",
@@ -6087,23 +5707,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_bedroom_1_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-bedroom-1",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_bedroom_1_contact_1",
       "icon": "mdi:window-closed",
@@ -6123,7 +5726,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "sensor.demo_bedroom_1_light_1",
         "icon": "mdi:weather-sunset-up",
@@ -6151,12 +5753,11 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": true,
         "disabledStates": [],
         "entityId": "climate.demo_climate_1",
         "icon": "mdi:bed",
         "isFullWidth": false,
-        "kind": "climate",
+        "kind": "appliance",
         "modalItems": [],
         "resident": "resident_1",
         "residentLabel": {
@@ -6171,12 +5772,11 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": true,
         "disabledStates": [],
         "entityId": "climate.demo_climate_2",
         "icon": "mdi:bed",
         "isFullWidth": false,
-        "kind": "climate",
+        "kind": "appliance",
         "modalItems": [],
         "resident": "resident_2",
         "residentLabel": {
@@ -6204,7 +5804,6 @@ extension DemoHouse {
          "paused",
          "playing"
         ],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "media_player.demo_bedroom_1_1",
         "icon": "mdi:television-classic",
@@ -6229,7 +5828,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_bedroom_1_1",
         "icon": "mdi:air-filter",
@@ -6256,7 +5854,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "select.demo_bedroom_1_mode_1",
         "icon": "mdi:fan",
@@ -6276,7 +5873,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "switch.demo_power_1",
         "icon": "mdi:air-humidifier",
@@ -6308,7 +5904,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_gym_light_item_1",
       "icon": "mdi:lightbulb",
@@ -6324,23 +5919,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_gym_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-gym",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_gym_contact_1",
       "icon": "mdi:window-closed",
@@ -6360,7 +5938,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_gym_vent_1",
         "icon": "mdi:air-filter",
@@ -6395,7 +5972,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_hallway_1",
       "icon": "mdi:lightbulb-group",
@@ -6408,22 +5984,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Lights"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_hallway_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-hallway",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
      }
     ],
     "sections": [],
@@ -6434,7 +5994,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_office_light_item_1",
       "icon": "mdi:lightbulb",
@@ -6450,23 +6009,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_office_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-office",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_office_2",
       "icon": "mdi:window-closed",
@@ -6486,7 +6028,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_office_vent_1",
         "icon": "mdi:air-filter",
@@ -6508,7 +6049,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "select.demo_office_mode_1",
         "icon": "mdi:fan",
@@ -6570,7 +6110,6 @@ extension DemoHouse {
          "type": "remote"
         },
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "input_boolean.demo_power_2",
         "icon": "mdi:controller",
@@ -6624,7 +6163,6 @@ extension DemoHouse {
          "type": "remote"
         },
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "input_boolean.demo_power_3",
         "icon": "mdi:controller",
@@ -6658,7 +6196,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_kitchen_item_1",
       "icon": "mdi:lightbulb-group",
@@ -6674,23 +6211,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_kitchen_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-kitchen",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_kitchen_contact_1",
       "icon": "mdi:door",
@@ -6723,7 +6243,6 @@ extension DemoHouse {
           "pause"
          ]
         },
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "select.demo_program_1",
         "icon": "mdi:dishwasher",
@@ -6751,7 +6270,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_kitchen_vent_1",
         "icon": "mdi:air-filter",
@@ -6786,7 +6304,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_dining_room_switch_1",
       "icon": "mdi:lightbulb",
@@ -6802,23 +6319,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_dining_room_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-dining-room",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_dining_room_contact_1",
       "icon": "mdi:door",
@@ -6838,7 +6338,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_dining_room_vent_1",
         "icon": "mdi:air-filter",
@@ -6873,7 +6372,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_back_deck_item_1",
       "icon": "mdi:lightbulb-group",
@@ -6889,7 +6387,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_back_deck_1",
       "icon": "mdi:door",
@@ -6909,7 +6406,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [
          "off",
          "unavailable",
@@ -6947,7 +6443,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_studio_1",
       "icon": "mdi:lightbulb-group",
@@ -6963,23 +6458,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_studio_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-studio",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_studio_contact_1",
       "icon": "mdi:door",
@@ -6999,7 +6477,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_studio_vent_1",
         "icon": "mdi:air-filter",
@@ -7021,7 +6498,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "select.demo_mode_2",
         "icon": "mdi:fan",
@@ -7050,7 +6526,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "media_player.demo_studio_1",
         "icon": "mdi:remote",
@@ -7173,7 +6648,6 @@ extension DemoHouse {
          "Game Console",
          "Game"
         ],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "sensor.demo_studio_source_1",
         "icon": "mdi:gamepad",
@@ -7301,7 +6775,6 @@ extension DemoHouse {
         "activeStates": [
          "Server"
         ],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "sensor.demo_studio_source_1",
         "icon": "mdi:server",
@@ -7428,7 +6901,6 @@ extension DemoHouse {
         "activeStates": [
          "Computer"
         ],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "sensor.demo_studio_source_1",
         "icon": "mdi:desktop-classic",
@@ -7478,7 +6950,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "vacuum.demo_vacuum_2",
         "icon": "mdi:robot-vacuum",
@@ -7508,7 +6979,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_media_room_1",
       "icon": "mdi:lightbulb-group",
@@ -7524,23 +6994,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_media_room_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-media-room",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_media_room_contact_1",
       "icon": "mdi:door",
@@ -7560,7 +7013,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_media_room_1",
         "icon": "mdi:air-filter",
@@ -7587,7 +7039,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "select.demo_media_room_mode_1",
         "icon": "mdi:fan",
@@ -7616,7 +7067,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "media_player.demo_media_player_2",
         "icon": "mdi:projector",
@@ -7650,7 +7100,6 @@ extension DemoHouse {
          "type": "remote"
         },
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "input_boolean.demo_switch_1",
         "icon": "mdi:gamepad",
@@ -7683,7 +7132,6 @@ extension DemoHouse {
          "type": "remote"
         },
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "input_boolean.demo_input_boolean_5",
         "icon": "mdi:television",
@@ -7753,7 +7201,6 @@ extension DemoHouse {
          "type": "remote"
         },
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "input_boolean.demo_power_1",
         "icon": "mdi:projector",
@@ -7779,7 +7226,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "vacuum.demo_vacuum_3",
         "icon": "mdi:robot-vacuum",
@@ -7809,7 +7255,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_north_hallway_light_item_1",
       "icon": "mdi:lightbulb",
@@ -7825,23 +7270,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_north_hallway_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-north-hallway",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_garage_contact_1",
       "icon": "mdi:door",
@@ -7864,7 +7292,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_garage_1",
       "icon": "mdi:door",
@@ -7884,7 +7311,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "input_boolean.demo_input_boolean_6",
         "icon": "mdi:washing-machine",
@@ -7899,7 +7325,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "input_boolean.demo_input_boolean_7",
         "icon": "mdi:tumble-dryer",
@@ -7923,7 +7348,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "control": "garage-door",
         "disabledStates": [],
         "entityId": "cover.demo_garage_door_1",
@@ -7939,7 +7363,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "control": "garage-door",
         "disabledStates": [],
         "entityId": "cover.demo_garage_door_2",
@@ -7968,7 +7391,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_switch_1",
       "icon": "mdi:lightbulb",
@@ -7981,22 +7403,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Light"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_input_text_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-overview",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
      }
     ],
     "sections": [
@@ -8004,7 +7410,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "control": "bathroom-fan",
         "disabledStates": [],
         "entityId": "switch.demo_fan_1",
@@ -8021,7 +7426,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_vent_1",
         "icon": "mdi:air-filter",
@@ -8046,7 +7450,6 @@ extension DemoHouse {
          "type": "flip"
         },
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "switch.demo_switch_2",
         "icon": "mdi:heat-wave",
@@ -8081,7 +7484,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "light.demo_bathroom_1_switch_1",
       "icon": "mdi:lightbulb",
@@ -8094,22 +7496,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Light"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_input_text_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-overview",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
      }
     ],
     "sections": [
@@ -8117,7 +7503,6 @@ extension DemoHouse {
       "cards": [
        {
         "activeStates": [],
-        "climateActionTone": false,
         "control": "bathroom-fan",
         "disabledStates": [],
         "entityId": "switch.demo_bathroom_1_fan_1",
@@ -8134,7 +7519,6 @@ extension DemoHouse {
        },
        {
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "cover.demo_bathroom_1_vent_1",
         "icon": "mdi:air-filter",
@@ -8159,7 +7543,6 @@ extension DemoHouse {
          "type": "flip"
         },
         "activeStates": [],
-        "climateActionTone": false,
         "disabledStates": [],
         "entityId": "switch.demo_bathroom_1_switch_1",
         "icon": "mdi:heat-wave",
@@ -8194,7 +7577,6 @@ extension DemoHouse {
     "overviewCards": [
      {
       "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "switch.demo_entryway_light_1",
       "icon": "mdi:lightbulb",
@@ -8210,23 +7592,6 @@ extension DemoHouse {
      },
      {
       "activeStates": [],
-      "climateActionTone": false,
-      "disabledStates": [],
-      "entityId": "input_text.demo_front_door_door_1",
-      "icon": "mdi:thermometer",
-      "isFullWidth": false,
-      "kind": "climate",
-      "modalItems": [],
-      "sheet": "climate-overview",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Climate"
-     },
-     {
-      "activeStates": [],
-      "climateActionTone": false,
       "disabledStates": [],
       "entityId": "binary_sensor.demo_front_door_contact_1",
       "icon": "mdi:door",

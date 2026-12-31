@@ -2,7 +2,7 @@
 
 > **What:** how the renderer draws room pages and Quick Links. **Read when:** changing the published room pages or `HassCore/Rooms`.
 
-Rooms are composed from the publication ([architecture](../../platforms/apple/architecture.md#server-driven-root)): `ServerUIRooms` (Core) and `UKServerUIRooms` (renderer) draw each configured room with `UKRoomSectionContent`; cards keep `RoomCardDisplay.resolve`, `RoomTileFace`, `UKGlassTileView` and the canonical power provider. `RoomController` (HassCore) owns reads and service calls.
+Rooms are composed from the publication ([architecture](../../platforms/apple/architecture.md#server-driven-root)): `ServerUIRooms` (Core) and `UKServerUIRooms` (renderer) draw each configured room with `UKRoomSectionContent`; cards keep `RoomCardDisplay.resolve`, `RoomTileFace`, `UKGlassTileView` and the canonical power provider.
 
 - **Entry.** Quick Links is a toolbar button (HIG: Toolbars) on every room; in regular width (iPad, unfolded Duo) section roots show the floating glass circle instead ([ipados](../../design/apple/ipados.md)). Its sheet holds its own stack; page links push after the sheet dismisses so the push never races the dismissal.
 - **Layout.** Single page in every pose; the section grid goes to two columns when the window is wide (minimum cell 340 pt, at most 2). The Living Room's Air Purifier takes its section's full width on iPad. The Quick Links sheet scrolls on the folded Duo because Security System takes a row ([action-tiles](../../patterns/action-tiles.md)).

@@ -16,12 +16,11 @@ extension ServerUICompositionShape {
         object([
             "id": id, "kind": fixed("model"), "model": fixed("home-status@1"),
             "inputs": object([
-                "projection": .choice(["lights", "climate", "contacts", "entity"]),
+                "projection": .choice(["lights", "contacts", "entity"]),
                 "format": .choice(["summary", "room", "item", "detail"]),
                 "entityIds": array(literalEntity, 128),
                 "rangeEntityId": .optional(literalEntity),
                 "alarmEntityId": .optional(literalEntity), "awayEntityIds": array(literalEntity, 16),
-                "colorEntityId": .optional(literalEntity),
                 "members": .optional(array(object([
                     "entityId": literalEntity, "title": title,
                     "contactCount": .number(1, 128, integer: true), "contactKind": .choice(["door", "window"])

@@ -1074,6 +1074,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 : publication.document.pages.first(where: { $0.id == id })?.surface
                     ?? publication.document.levels.first(where: { $0.id == id })?.surface
                     ?? publication.document.modals.first(where: { $0.id == id })?.surface
+            // A sheet's content carries its own subtitle, whether it is the root or pushed inside another sheet (`sh.sheet-modal-push@1`).
+            let subtitle = presentation == nil ? nil : depth == 0 ? modalDefinition?.presentation.subtitle
+                : publication.document.modals.first { $0.id == id }?.presentation.subtitle
             guard let surface else {
                 // The catalog and the navigation diverged: keep the last good stacks rather than trap.
                 onError(UKServerUIRendererError(code: .differentDocument, pointer: "/document/pages"))
@@ -1083,7 +1086,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                page.surfaceID == id, desired.count == depth {
                 if updateBodies {
                     page.update(surface, inheritedGroups: inherited, close: close,
-                                authoredSheetSubtitle: depth == 0 ? modalDefinition?.presentation.subtitle : nil)
+                                authoredSheetSubtitle: subtitle)
                 }
                 desired.append(page)
             } else {
@@ -1091,7 +1094,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                     depth: depth, inheritedGroups: inherited, close: close, renderer: self,
                     columnPlaceholder: presentation == nil ? publication.document.pages.first { $0.id == id }?.columnPlaceholder : nil,
                     weatherModeScope: weatherModeScope,
-                    authoredSheetSubtitle: depth == 0 ? modalDefinition?.presentation.subtitle : nil))
+                    authoredSheetSubtitle: subtitle))
             }
         }
         if presentation == nil {

@@ -213,11 +213,14 @@ extension ServerUICompositionCompiler {
     }
 
     /// Reads the ground independently of ink; projected faces never enter this ordinary-tile path.
-    func tileGround(_ c: Cursor) -> ServerUITileGround {
+    mutating func tileGround(_ c: Cursor) throws -> ServerUITileGround {
+        var rules = ServerUIRuleDecoder(scope: repeatScope)
+        let off = c.value["offFill"].flatMap { rules.fill($0, at: c.path("offFill")) }
+        let disabled = c.value["disabledFill"].flatMap { rules.fill($0, at: c.path("disabledFill")) }
+        try absorb(rules)
         var ground = ServerUITileGround()
-        ground.offFill = tileTint("offFill", in: c)
-        ground.disabledFill = tileTint("disabledFill", in: c)
-        ground.isDeclared = ground.offFill != nil || ground.disabledFill != nil
+        (ground.offFill, ground.offRule) = (off?.0, off?.1)
+        (ground.disabledFill, ground.disabledRule) = (disabled?.0, disabled?.1)
         return ground
     }
 

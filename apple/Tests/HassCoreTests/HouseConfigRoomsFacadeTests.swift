@@ -11,12 +11,10 @@ struct HouseConfigRoomsFacadeTests {
     private static func changedHouse() -> HouseConfig {
         var config = DemoHouse.config
         config.rooms.lightGroups = [RoomGroup("Demo Room", entityId: "light.demo_demo", [RoomGroupItem("Lamp", "light.demo_lamp")])]
-        config.rooms.climateGroups = [RoomGroup("Demo Room", entityId: "input_text.demo_range", [RoomGroupItem("Probe", "sensor.demo_t")])]
         config.rooms.contactGroups = [RoomGroup("Demo Room", [RoomGroupItem("Door", "binary_sensor.demo_door")])]
         config.rooms.pages = Array(config.rooms.pages.prefix(2))
         config.rooms.shared.wakeLightPage = HouseConfig.WakeLightPage(sheet: "demo-sheet", title: "Demo Alarms", sectionTitle: "Demo Section")
         config.rooms.shared.dishwasherProgramEntityId = "select.demo_dishwasher"
-        config.rooms.grid.accessIncrementScript = "script.demo_access"
         config.rooms.grid.items = Array(config.rooms.grid.items.prefix(3))
         config.rooms.quickLinks = Array(config.rooms.quickLinks.prefix(2))
         return config
@@ -25,7 +23,6 @@ struct HouseConfigRoomsFacadeTests {
     @Test func withoutADocumentEveryFlippedValueIsEmpty() {
         HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
             #expect(RoomGroups.allLights.isEmpty)
-            #expect(RoomGroups.allClimate.isEmpty)
             #expect(RoomGroups.allContacts.isEmpty)
             #expect(RoomGroups.lights(room: "Gym") == nil)
             #expect(RoomOverview.lightEntityIds.isEmpty)
@@ -34,7 +31,6 @@ struct HouseConfigRoomsFacadeTests {
             #expect(RoomsConfig.WakeLight.title.isEmpty)
             #expect(RoomsConfig.dishwasherProgramEntityId.isEmpty)
             #expect(RoomNavigation.items.isEmpty)
-            #expect(RoomNavigation.accessIncrementScript.isEmpty)
             #expect(QuickLinks.items.isEmpty)
         }
     }
@@ -53,12 +49,10 @@ struct HouseConfigRoomsFacadeTests {
         let source = HouseConfigSource()
         source.set(Self.changedHouse())
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(RoomGroups.allLights.map(\.room) == ["Demo Room"])
             #expect(RoomGroups.lights(room: "Demo Room")?.entityId == "light.demo_demo")
             #expect(RoomGroups.lights(room: "Gym") == nil)
-            #expect(RoomGroups.climate(room: "Demo Room")?.items.first?.entityId == "sensor.demo_t")
             #expect(RoomGroups.contacts(room: "Demo Room")?.items.first?.entityId == "binary_sensor.demo_door")
-            #expect(RoomOverview.groups(.lights).map(\.room) == ["Demo Room"])
+            #expect(RoomGroups.allLights.map(\.room) == ["Demo Room"])
             #expect(RoomOverview.lightEntityIds == ["light.demo_lamp"])
             #expect(RoomOverview.contactEntityIds == ["binary_sensor.demo_door"])
             #expect(RoomsConfig.pages.count == 2)
@@ -68,7 +62,6 @@ struct HouseConfigRoomsFacadeTests {
             #expect(RoomsConfig.WakeLight.title == "Demo Alarms")
             #expect(RoomsConfig.WakeLight.sectionTitle == "Demo Section")
             #expect(RoomsConfig.dishwasherProgramEntityId == "select.demo_dishwasher")
-            #expect(RoomNavigation.accessIncrementScript == "script.demo_access")
             #expect(RoomNavigation.items.count == 3)
             #expect(RoomNavigation.item(for: RoomNavigation.items.first?.path ?? "") != nil)
             #expect(RoomNavigation.ranked { _ in nil }.count == 3)

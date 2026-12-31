@@ -1,8 +1,8 @@
-/* Room overview helpers: shared by the five overview sheets, the pushed room detail and the two tile component mockups (batch room-overview).
+/* Room overview helpers: shared by the overview sheets, the pushed room detail and the two tile component mockups (batch room-overview).
  * Loaded with <script src="../_room-overview-data.js"> then this file, after kit.js. Not part of the kit: "promote to kit" items are listed in each mockup's notes.
  *
  * It ports, as data and small functions, what HassCore does for these sheets so the mockups show what the code draws today:
- *   HassCore/Rooms/RoomOverview.swift  (titles, sections, card subtitles, detail sections, climate range text, sheet subtitle)
+ *   HassCore/Rooms/RoomOverview.swift  (titles, sections, card subtitles, detail sections, sheet subtitle)
  *   HassCore/Rooms/RoomFormat.swift    (Detected / Clear, Open / Closed, "Door Open", "2 Windows Open", AQI summary)
  *   HassUI/Common/RoomOverview/*.swift (RoomOverviewSheet, Grid, Tile, AirQualityRoomTile, RoomGroupDetail(+Page), LightGroupTile, Style)
  *

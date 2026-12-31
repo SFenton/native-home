@@ -68,7 +68,7 @@
         source: 'StatusChipBackground (StatusRail.swift); status-rail.md "Animation"', reduce: 'cross-fade at 0.2 s',
         play: function (stage) { var c = stage.querySelector('.ui-chip[data-chip="Lights"]'); if (!c) return Promise.resolve(); var f = c.style.getPropertyValue('--cf'), g = c.style.getPropertyValue('--cg'); c.classList.remove('filled'); c.style.setProperty('--cf', 'rgba(28,28,30,.66)'); c.style.setProperty('--cg', 'var(--g-secondary-on-module)'); c.querySelector('.su').textContent = 'All Off'; return Mock.sleep(Mock.anim.ms.state() + 300).then(function () { c.classList.add('filled'); c.style.setProperty('--cf', f); c.style.setProperty('--cg', g); c.querySelector('.su').textContent = '1 On'; return Mock.sleep(Mock.anim.ms.state() + 300); }); } },
       { id: 'chip-climate', what: 'The Climate chip follows the temperature: 68 to 80 degrees blends its fill', token: 'state 0.6 s ease-in-out on the fill and glyph', state: 'climate',
-        source: 'StatusChipAppearance.climate, ChipTint.fromWeb', reduce: 'cross-fade at 0.2 s',
+        source: 'a bound-color fill, ServerUIColorText.clamped', reduce: 'cross-fade at 0.2 s',
         play: function (stage) { var c = stage.querySelector('.ui-chip[data-chip="Climate"]'); if (!c) return Promise.resolve(); var t = C.climate('78–82°F', 80).tint, f = c.style.getPropertyValue('--cf'), g = c.style.getPropertyValue('--cg'); c.style.setProperty('--cf', t.fill); c.style.setProperty('--cg', t.glyph); c.querySelector('.su').textContent = '78–82°F'; return Mock.sleep(Mock.anim.ms.state() + 300).then(function () { c.style.setProperty('--cf', f); c.style.setProperty('--cg', g); return Mock.sleep(Mock.anim.ms.state() + 300); }); } },
     ],
     transitions: [
@@ -102,7 +102,7 @@
     notes: [
       'loading: the first sign-in draws the chip with its name and a soft pulsing bar where the state goes (kit state "pending"; 0.35 to 1 over 1.4 s, still at 65% under Reduce Motion).',
       'The kit keeps the state on one line (white-space nowrap); in the app the caption can wrap when a chip is offered less width than its text (a wrapping rail on a narrow window).',
-      'The AQI colours in the air-quality state are the standard AQI palette as a stand-in for what input_text.demo_color_3 holds; the chip colour maths is the real ChipTint.fromWeb.',
+      'The AQI colours in the air-quality state are the standard AQI palette as a stand-in for what input_text.demo_color_3 holds; the chip colour maths is the real ServerUIColorText clamp.',
       'Glyphs are the kit\'s SF Symbol stand-ins.',
     ],
     changelog: [{ date: '2026-10-23', note: 'First pass: every family and computed colour, neutral, inert, redacted, long text, contrast table and AX5.' }, { date: '2026-12-05', note: 'Matched the shipped chip-only Lights glyph and dark Power fill.' }],

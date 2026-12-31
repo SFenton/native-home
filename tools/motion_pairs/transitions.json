@@ -6,17 +6,17 @@
   "tools/parity_loop/surfaces.json",
   ".agents/patterns/*.md"
  ],
- "count": 226,
+ "count": 224,
  "byKind": {
   "alert": 7,
-  "control": 91,
+  "control": 90,
   "dialog": 7,
   "flow": 20,
   "full-screen-cover": 1,
   "policy": 13,
   "push": 23,
   "push-in-sheet": 14,
-  "sheet": 40,
+  "sheet": 39,
   "tab-switch": 10
  },
  "proposalsSkipped": 54,
@@ -2433,7 +2433,6 @@
    "trigger": {
     "from": [
      "room-overview-lights",
-     "room-overview-climate",
      "room-overview-occupancy",
      "room-overview-contacts"
     ],
@@ -2486,7 +2485,6 @@
    "trigger": {
     "from": [
      "room-overview-lights",
-     "room-overview-climate",
      "room-overview-occupancy",
      "room-overview-contacts"
     ],
@@ -2512,103 +2510,6 @@
    },
    "expect": {
     "text": "brightness drag: tile lifts, bubble, haptic tick every 10%",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "room-overview-climate",
-   "itemKind": "modal",
-   "area": "home",
-   "title": "Climate overview",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "room-overview-sheet",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "room-overview-climate:sheet",
-   "kind": "sheet",
-   "presentation": "sheet (page, large; chip sheet)",
-   "trigger": {
-    "from": [
-     "home"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Home status chip: Climate (large sheet)",
-     "steps": [
-      "Home",
-      "manual: Status rail: Climate chip"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "hc-overview-climate",
-     "steps": [
-      "Home",
-      "manual: Status rail: Climate chip"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "room-overview-climate",
-   "itemKind": "modal",
-   "area": "home",
-   "title": "Climate overview",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "room-overview-sheet",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "room-overview-climate:control-1",
-   "kind": "control",
-   "trigger": {
-    "from": [
-     "home"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Home status chip: Climate (large sheet)",
-     "steps": [
-      "Home",
-      "manual: Status rail: Climate chip"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "hc-overview-climate",
-     "steps": [
-      "Home",
-      "manual: Status rail: Climate chip"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "room tiles push a detail page inside the sheet: plain push, no zoom (owner 2026-10-22)",
     "tokens": [],
     "seconds": [],
     "cut": false

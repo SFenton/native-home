@@ -12,7 +12,7 @@ Owner: "modals should have standards across all modals." Every modal in the app 
 4. **Grabber.** Visible on a resizable sheet; hidden on a `.full` sheet elsewhere (one detent); shown by the Duo full-height rule; hidden while a draft or a save blocks dismissal (`DragIndicator.visibility`, `prefersGrabberVisible`).
 5. **Close.** Circle-X at the top trailing edge, `.primaryAction`, no text "Done" (`SheetCloseItem` / `UKSheetItems.close`); on the folded Duo it is in the rail like every sheet's (`closeStaysInBar` does not apply where the full-height rule holds). A form that saves has Cancel (circle-X, leading) and Save (filled check, trailing); a pushed page keeps Close beside Back.
 6. **Title and subtitle.** Inline Title Case on the system bar (HIG Navigation and search). Use `SheetSubtitle` / `UKSheetSubtitle` (iOS 26+).
-   `sh.sheet-subtitle@1` enables bounded authored text on the root only. `UKServerUIPage` resolves form, record, then authored root;
+   `sh.sheet-subtitle@1` enables bounded authored text on a modal, drawn whether the modal is the root or pushed inside another sheet; pages and levels have none. `UKServerUIPage` resolves form, record, then authored text;
    explicit empty clears. Hold the same binding through loading and unavailable `keep`; reset on dismissal or binding changes.
 7. **Ground.** Use adaptive grouped ground; `.dark` only over photos, gradients or video. Forms inherit ground; footers use primary ink without fill.
    Full-bleed backdrops use `setSheetBackdrop(_:ground:)` / `ignoresSafeArea`.

@@ -2775,6 +2775,11 @@
       "note": "Choices for one device: a mode select, and per mode a second select or a fan speed shown by visibleWhen."
     },
     {
+      "file": "accept/grammar-state-tile-reading-with-unit.json",
+      "outcome": "accept",
+      "note": "A sensor tile whose subtitle cuts the state to one decimal place and adds the sensor's own unit, and says Unknown or Unavailable instead of a number."
+    },
+    {
       "file": "accept/grammar-bound-button.json",
       "outcome": "accept",
       "note": "A bound button with a confirmation and no control value."
@@ -17568,6 +17573,16 @@
       "note": "A library body declares the capability even when unused."
     },
     {
+      "file": "accept/tile-ground-bound-color.json",
+      "outcome": "accept",
+      "note": "A ground can follow the color an entity holds as text."
+    },
+    {
+      "file": "accept/tile-ground-conditional.json",
+      "outcome": "accept",
+      "note": "A ground can follow a rule."
+    },
+    {
       "file": "accept/tile-ground-absent-needs-no-capability.json",
       "outcome": "accept",
       "note": "No authored ground needs no new capability."
@@ -17591,21 +17606,12 @@
       }
     },
     {
-      "file": "reject/tile-ground-conditional.json",
+      "file": "reject/tile-ground-bound-color-standard-fallback.json",
       "outcome": "reject",
-      "note": "A conditional fill is not an exact solid ground.",
+      "note": "A bound ground falls back to an exact color.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/offFill/type"
-      }
-    },
-    {
-      "file": "reject/tile-ground-bound-color.json",
-      "outcome": "reject",
-      "note": "A bound color is not an exact solid ground.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/disabledFill/type"
+        "pointer": "/document/pages/2/components/0/disabledFill/fallback/type"
       }
     },
     {

@@ -51,7 +51,6 @@
       "presentedFrom": [],
       "presents": [
         "room-overview-lights",
-        "room-overview-climate",
         "room-overview-occupancy",
         "room-overview-contacts",
         "security-system-sheet",
@@ -1503,7 +1502,6 @@
       ],
       "presentedFrom": [
         "room-overview-lights",
-        "room-overview-climate",
         "room-overview-occupancy",
         "room-overview-contacts"
       ],
@@ -1530,55 +1528,6 @@
       "status": "shipped",
       "presentation": "push inside sheet",
       "weight": 1
-    },
-    {
-      "id": "room-overview-climate",
-      "kind": "modal",
-      "area": "home",
-      "title": "Climate overview",
-      "path": "modals/home/room-overview-climate",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift"
-      ],
-      "docs": [
-        ".agents/patterns/room-overview-sheet.md",
-        ".agents/pages/home/ios.md"
-      ],
-      "patterns": [
-        "room-overview-sheet",
-        "modal-sheet"
-      ],
-      "presentedFrom": [
-        "home"
-      ],
-      "presents": [
-        "room-group-detail"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "room temperatures",
-        "vents",
-        "live ranges wrap without claiming more tracks",
-        "unavailable rooms",
-        "ax5"
-      ],
-      "motionHint": [
-        "room tiles push a detail page inside the sheet: plain push, no zoom (owner 2026-10-22)"
-      ],
-      "inFlight": null,
-      "owner": "room-overview",
-      "mockup": "modals/home/room-overview-climate/room-overview-climate.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large; chip sheet)",
-      "deviceNote": "Up to four scaled tracks in the sheet. Long readings wrap; AX5 uses fewer, wider tracks.",
-      "weight": 3
     },
     {
       "id": "room-overview-contacts",

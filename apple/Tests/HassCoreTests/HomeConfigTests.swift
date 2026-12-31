@@ -32,15 +32,9 @@ struct HomeConfigTests {
         #expect(HomeConfig.summary(for: chip(.contacts)) { _ in nil } == "All Closed")
     }
 
-    @Test func climateShowsItsText() {
-        let id = chip(.climate).entityId
-        #expect(HomeConfig.summary(for: chip(.climate)) { [id: EntityState(entityId: id, state: "68 - 72°F")][$0] } == "68 - 72°F")
-    }
-
-    /// Four chips in web order; every chip but Security opens a room overview.
+    /// The house document's chips, in web order.
     @Test func chipsMatchTheWebRail() {
-        #expect(HomeConfig.statusChips.map(\.title) == ["Lights", "Security", "Climate", "Contact Sensors"])
-        #expect(HomeConfig.ChipSheet.allCases.filter { $0.overview == nil } == [.security])
+        #expect(HomeConfig.statusChips.map(\.title) == ["Lights", "Security", "Contact Sensors"])
     }
 
     @Test func unavailableChip() {

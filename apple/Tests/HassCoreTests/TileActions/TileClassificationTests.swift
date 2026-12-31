@@ -30,21 +30,6 @@ struct TileClassificationTests {
 
     // MARK: Configs
 
-    @Test func everyConfiguredTileClassifiesAndAgreesWithItsEntry() {
-        let entries = TileActionCatalog.allConfiguredTiles
-        #expect(entries.count > 50)
-        #expect(Set(entries.map(\.id)).count == entries.count, "entry ids are unique")
-        for entry in entries {
-            let expected = TileClassification.classify(hasDestination: entry.hasDestination, actions: entry.kind.restingActionCount)
-            #expect(entry.classification == expected, "\(entry.id)")
-            // No tile is both inert and a button, and an inert tile has neither a destination nor an action.
-            #expect(entry.classification.isInert != entry.classification.isButton, "\(entry.id)")
-            if entry.classification.isInert { #expect(!entry.hasDestination && entry.kind == .none, "\(entry.id)") }
-            if case .action = entry.classification { #expect(!entry.hasDestination, "\(entry.id)") }
-            if case .navigation = entry.classification { #expect(entry.hasDestination, "\(entry.id)") }
-        }
-    }
-
     @Test func roomCardsAgreeWithTheirInteraction() {
         for page in RoomsConfig.pages {
             for card in page.sections.flatMap(\.cards) {

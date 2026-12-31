@@ -11,7 +11,6 @@ public enum ServerUIHomeStatus {
         public let spoken: String
         public let active: Bool
         public let unavailable: Bool
-        public let color: RoomColor?
         /// How many members are active (lit, open); `nil` when that cannot be said (loading, redacted, every member
         /// missing, or a projection with no notion of active). Read as `count` (`sh.home-status-counts@1`).
         public var count: Int?
@@ -46,23 +45,14 @@ public enum ServerUIHomeStatus {
         let unavailableWord = words?.unavailable ?? c.labels.unavailable
         func value(_ state: String, _ text: String, active: Bool = false, unavailable: Bool = false,
                    spoken: String? = nil) -> Value {
-            let color: RoomColor?
-            if unavailable || ["loading", "empty", "hidden"].contains(state) { color = nil }
-            else if c.projection == .climate && c.format != .item {
-                color = ChipWebColor.climate(colorText: c.colorEntityId.flatMap(read)?.state, rangeText: text)
-            } else { color = nil }
-            return Value(state: state, text: text, spoken: spoken ?? text, active: active, unavailable: unavailable, color: color)
+            Value(state: state, text: text, spoken: spoken ?? text, active: active, unavailable: unavailable)
         }
         if redacted { return value("hidden", c.labels.hidden) }
         if pending { return value("loading", c.labels.loading) }
         if c.entityIds.isEmpty { return value("empty", c.labels.empty) }
         let entities = c.entityIds.map(read)
         let missing = entities.count { $0?.isUnavailable ?? true }
-        let climateGroup = c.projection == .climate && (c.format == .room || c.format == .detail)
-        let hasClimateRange = c.projection == .climate && !climateGroup && c.rangeEntityId.flatMap(read)?.isUnavailable == false
-        guard missing < entities.count || hasClimateRange || climateGroup else {
-            return value("unavailable", unavailableWord, unavailable: true)
-        }
+        guard missing < entities.count else { return value("unavailable", unavailableWord, unavailable: true) }
         // A partial sensor set cannot vouch for a closed/off house.
         let group = RoomGroup("", entityId: c.rangeEntityId, c.entityIds.map { id in
             guard let member = c.members.first(where: { $0.entityId == id }) else { return RoomGroupItem("", id) }
@@ -111,23 +101,9 @@ public enum ServerUIHomeStatus {
                 case .unavailable: "unavailable"
                 }
             } else { state = active ? "active" : "idle" }
-        case .climate:
-            active = c.format == .item && entities.first.flatMap { $0 }?.domain == "cover"
-                && ClimateLogic.isVentOpen(entities.first ?? nil)
-            if c.format == .item {
-                text = RoomOverview.climateText(entities.first ?? nil)
-                state = active ? "active" : "idle"
-            } else if c.format == .summary {
-                guard let id = c.rangeEntityId ?? c.entityIds.first, let state = safeRead(id)?.state else {
-                    return value("unavailable", unavailableWord, unavailable: true)
-                }
-                text = state
-            } else {
-                text = RoomOverview.climateSubtitle(group, read: read)
-            }
         }
         let spoken: String
-        if missing > 0 && c.format == .room && (c.projection == .contacts || climateGroup) && unavailableWord == "Unavailable" {
+        if missing > 0 && c.format == .room && c.projection == .contacts && unavailableWord == "Unavailable" {
             spoken = RoomOverview.addingUnavailableSensorCount(missing, to: text)
         } else {
             spoken = missing > 0 ? "\(text), \(missing) \(unavailableWord)" : text

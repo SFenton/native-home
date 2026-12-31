@@ -1,17 +1,8 @@
 import Foundation
 
-/// Classifies every configured tile (rooms, security, media, guest toggles) from what its config carries, using
+/// Classifies a configured tile (rooms, security, media, guest toggles) from what its config carries, using
 /// ``TileClassification``. The mapping from entity or control to ``TileActionKind`` is the only knowledge added here.
 public enum TileActionCatalog {
-    /// One configured tile and what it is.
-    public struct Entry: Equatable, Sendable, Identifiable {
-        /// `rooms.living-room.Fan`, `security.cover.demo_garage_door_1`, ...
-        public var id: String
-        public var hasDestination: Bool
-        public var kind: TileActionKind
-        public var classification: TileClassification
-    }
-
     // MARK: - Mapping
 
     /// The provider kind of a room card: its control first, then its action, then its kind.
@@ -115,64 +106,5 @@ public enum TileActionCatalog {
     /// A Quick Links tile: every one opens a page or a detail (and carries the chevron), the alarm with its disc.
     public static func classification(of link: QuickLink) -> TileClassification {
         .classify(hasDestination: true, actions: kind(of: link).restingActionCount)
-    }
-
-    // MARK: - Whole configs
-
-    /// Every tile in `RoomsConfig` (page sections; the overview chips are not tiles), `SecurityConfig`, the Media page,
-    /// the media remotes, Quick Links, the Lights overview's room cards, the Custom Lights page and the guest toggles.
-    public static var allConfiguredTiles: [Entry] {
-        var entries: [Entry] = []
-        for page in RoomsConfig.pages {
-            for section in page.sections {
-                for card in section.cards {
-                    entries.append(Entry(id: "rooms.\(page.id).\(section.title).\(card.id)", hasDestination: card.sheet != nil,
-                                         kind: kind(of: card), classification: classification(of: card)))
-                }
-            }
-        }
-        for tile in SecurityConfig.controlTiles + SecurityConfig.vehicleTiles {
-            entries.append(Entry(id: "security.\(tile.entityId)", hasDestination: tile.kind == .alarm, kind: kind(of: tile),
-                                 classification: classification(of: tile)))
-        }
-        for card in MediaPageConfig.cards {
-            entries.append(Entry(id: "media.\(card.id)", hasDestination: card.remote != nil, kind: kind(of: card),
-                                 classification: classification(of: card)))
-        }
-        for remote in MediaRemotes.all {
-            for device in remote.devices {
-                entries.append(Entry(id: "remote.\(remote.id).\(device.title)", hasDestination: false,
-                                     kind: device.action == nil ? .none : .command, classification: classification(of: device)))
-            }
-        }
-        for link in QuickLinks.items {
-            entries.append(Entry(id: "quicklinks.\(link.id)", hasDestination: true, kind: kind(of: link), classification: classification(of: link)))
-        }
-        for group in RoomGroups.allLights {
-            entries.append(Entry(id: "lights.overview.\(group.room)", hasDestination: true, kind: .roomLightsPower,
-                                 classification: classification(ofLightsRoom: group)))
-        }
-        for light in CustomLightsConfig.lights {
-            entries.append(Entry(id: "customLights.\(light.entityId)", hasDestination: true, kind: .power,
-                                 classification: classification(ofLightOpensDetails: true)))
-        }
-        for toggle in HomeConfig.guestToggles {
-            entries.append(Entry(id: "guest.\(toggle.entityId)", hasDestination: false, kind: .power, classification: classification(of: toggle)))
-        }
-        // The household Settings pages (audit items 18 to 25): Guest Controls reuses the guest toggles above.
-        let switches = HouseholdSettingsConfig.Admin.securityTiles + HouseholdSettingsConfig.Admin.relayTiles
-            + HouseholdSettingsConfig.Admin.showSpecificTiles + HouseholdSettingsConfig.Admin.autoResetTiles
-            + [HouseholdSettingsConfig.SpecialDeviceModes.highAqiTile]
-        for tile in switches {
-            entries.append(Entry(id: "settings.\(tile.entityId)", hasDestination: false, kind: HouseholdTileActions.kind(of: .toggle),
-                                 classification: HouseholdTileActions.classification(of: .toggle)))
-        }
-        for tile in HouseholdSettingsConfig.Vehicle.tiles {
-            entries.append(Entry(id: "settings.\(tile.entityId)", hasDestination: false, kind: HouseholdTileActions.kind(of: tile),
-                                 classification: HouseholdTileActions.classification(of: tile)))
-        }
-        entries.append(Entry(id: "settings.\(HouseholdSettingsConfig.Admin.powerRecoveryAutomation)", hasDestination: false,
-                             kind: .momentaryCommand, classification: HouseholdTileActions.powerRecoveryClassification))
-        return entries
     }
 }

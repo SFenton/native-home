@@ -8,16 +8,6 @@ import Testing
 @MainActor
 @Suite(.demoHouse)
 struct RoomsTests {
-    func controller(_ id: String, _ states: [String: String], attributes: [String: [String: JSONValue]] = [:])
-        -> (RoomController, EntityStore, RecordingCaller, ManualScheduler)
-    {
-        let store = makeStore(states, attributes: attributes)
-        let caller = RecordingCaller()
-        let scheduler = ManualScheduler()
-        let page = RoomsConfig.page(id: id)!
-        return (RoomController(page: page, store: store, caller: caller, scheduler: scheduler), store, caller, scheduler)
-    }
-
     func card(_ page: String, _ title: String) -> RoomCard {
         RoomsConfig.page(id: page)!.allCards.first { $0.title == title }!
     }
@@ -30,7 +20,7 @@ struct RoomsTests {
         #expect(tones[.air] == .air && tones[.contact] == .contact)
         #expect(tones[.vacuum] == .vacuum && tones[.media] == .media && tones[.power] == .power)
         #expect(tones[.grill] == .warning && tones[.appliance] == .neutral && tones[.laundry] == .neutral)
-        #expect(tones[.climate] == .climate && tones[.vent] == .climate && tones[.fan] == .climate && tones[.humidifier] == .climate)
+        #expect(tones[.vent] == .climate && tones[.fan] == .climate && tones[.humidifier] == .climate)
     }
 
     @Test func residentsAreFoundByTheirHomeAssistantUserId() {
@@ -55,12 +45,6 @@ struct RoomsTests {
         for page in RoomsConfig.pages {
             #expect(RoomNavigation.item(for: page.id)?.title == page.title, "\(page.id)")
             #expect(Set(page.allCards.map(\.id)).count == page.allCards.count, "\(page.id) has duplicate card ids")
-        }
-    }
-
-    @Test func everyRemoteAPageUsesExists() {
-        for page in RoomsConfig.pages {
-            for id in page.remoteIds { #expect(MediaRemotes.config(id: id) != nil, "\(page.id) → \(id)") }
         }
     }
 
@@ -111,17 +95,6 @@ struct RoomsTests {
         #expect(RoomNavigation.accessCount("unavailable") == 0)
         #expect(RoomNavigation.accessCount("-2") == 0)
         #expect(RoomNavigation.accessCount("7") == 7)
-    }
-
-    @Test func openingARoomCountsTheVisit() async {
-        let caller = RecordingCaller()
-        let item = RoomNavigation.item(for: "studio")!
-        #expect(item.accessCounterEntityId == "counter.demo_studio_1")
-        try? await caller.call(RoomNavigation.accessIncrementCall(for: item))
-        #expect(caller.calls.first?.domain == "script")
-        #expect(caller.calls.first?.service == "turn_on")
-        #expect(caller.calls.first?.data["entity_id"] == "script.demo_script_2")
-        #expect(caller.calls.first?.data["variables"]?.contains("studio") == true)
     }
 
     // MARK: Quick Links
@@ -220,36 +193,9 @@ struct RoomsTests {
         #expect(RoomFormat.cardState(card, EntityState(entityId: id, state: "unknown")) == "Waiting for reading")
     }
 
-    @Test(.demoHouse) func unitsAndTemperatures() {
+    @Test(.demoHouse) func unitsJoinTheReading() {
         let humidity = EntityState(entityId: "sensor.demo_h", state: "45", attributes: ["unit_of_measurement": .string("%")])
         #expect(RoomFormat.withUnit(humidity) == "45%")
-        #expect(RoomFormat.temperature(EntityState(entityId: "sensor.demo_t", state: "70", attributes: ["unit_of_measurement": .string("°F")])) == "70°F")
-    }
-
-    @Test func directClimateSubtitleKeepsAuthoredPrecisionAndOtherSources() {
-        func text(_ state: String, unit: String, kind: RoomCardKind = .climate, source: String = "primary",
-                  attributes: [String: JSONValue] = [:]) -> String {
-            var reading = EntityState(entityId: "sensor.fixture", state: state, attributes: attributes)
-            reading.attributes["unit_of_measurement"] = .string(unit)
-            return RoomFormat.roomCardSourceSubtitle(reading, kind: kind, primarySourceId: "primary", subtitleSourceId: source)
-        }
-        #expect(text("71.89", unit: "°F") == "71.8°F")
-        #expect(text("-12.39", unit: "°C") == "-12.3°C")
-        #expect(text("-0.01", unit: "°C") == "-0.0°C")
-        #expect(text("7", unit: "") == "7.0")
-        #expect(text("71.89", unit: "°F", source: "external") == "71.89°F")
-        #expect(text("71.89", unit: "°F", kind: .air) == "71.89°F")
-        #expect(text("54.32", unit: "%") == "54.32%")
-        #expect(text("54.32", unit: "", attributes: ["device_class": .string("humidity")]) == "54.32")
-        for key in ["display_precision", "suggested_display_precision", "precision"] {
-            #expect(text("71.890", unit: "°F", attributes: [key: .string(" 2 ")]) == "71.890°F")
-        }
-        #expect(text("71.89", unit: "°F", attributes: ["display_precision": .number(2.5)]) == "71.8°F")
-        #expect(text("unknown", unit: "°F") == "Unknown")
-        #expect(text("unavailable", unit: "°F") == "Unavailable")
-        #expect(text("low", unit: "°C") == "Low°C")
-        #expect(text("low°C", unit: "°C") == "Low°C")
-        #expect(text("comfortable", unit: "") == "Comfortable")
     }
 
     @Test func contactSummariesNameWhatIsOpen() {
@@ -269,209 +215,6 @@ struct RoomsTests {
 
     // MARK: Cards
 
-    @Test func lightCardsDimWhileOff() {
-        let (room, store, _, _) = controller("kitchen", ["light.demo_kitchen_item_1": "off"])
-        let lights = card("kitchen", "Lights")
-        #expect(room.display(lights).isOff)
-        #expect(room.display(lights).subtitle == "Off")
-        #expect(room.display(lights).semantics == .modal)
-        set(store, "light.demo_kitchen_item_1", "on")
-        #expect(!room.display(lights).isOff)
-    }
-
-    @Test func unavailableCardsAreDisabled() {
-        let (room, _, caller, _) = controller("guest-bathroom", [:])
-        let towel = card("guest-bathroom", "Towel Rack")
-        let display = room.display(towel)
-        #expect(display.isUnavailable)
-        #expect(!display.isEnabled)
-        #expect(room.tap(towel) == .none)
-        #expect(caller.calls.isEmpty)
-    }
-
-    @Test func flipShowsTheNewStateAtOnceAndRollsBackOnFailure() async {
-        let id = "switch.demo_switch_2"
-        let (room, _, caller, scheduler) = controller("guest-bathroom", [id: "off"])
-        let towel = card("guest-bathroom", "Towel Rack")
-        #expect(room.tap(towel) == .ran)
-        #expect(room.display(towel).semantics == .toggle(isOn: true), "Optimistic on before Home Assistant answers")
-        #expect(room.displayedState(id) == "on")
-        await room.waitForCalls()
-        scheduler.fireAll()
-        #expect(room.displayedState(id) == "off", "Gives way to live state when never confirmed")
-
-        caller.failNext = true
-        #expect(room.tap(towel) == .ran)
-        #expect(room.displayedState(id) == "on")
-        await room.waitForCalls()
-        #expect(room.displayedState(id) == "off", "A failed call rolls back without waiting for the timer")
-        #expect(room.isFailed(towel), "and the tile shows its failed face")
-        scheduler.fireAll()
-        #expect(!room.isFailed(towel))
-    }
-
-    @Test func flipFollowsALiveRevert() async {
-        let id = "switch.demo_switch_2"
-        let (room, store, _, _) = controller("guest-bathroom", [id: "off"])
-        room.tap(card("guest-bathroom", "Towel Rack"))
-        await room.waitForCalls()
-        // Something else turned it back off: any live change clears the optimistic value.
-        set(store, id, "unavailable")
-        for _ in 0..<5 { await Task.yield() }
-        #expect(room.displayedState(id) == "unavailable")
-    }
-
-    @Test func towelRackUsesExplicitTurnOnAndOff() async {
-        let id = "switch.demo_switch_2"
-        let (room, store, caller, _) = controller("guest-bathroom", [id: "off"])
-        let towel = card("guest-bathroom", "Towel Rack")
-        #expect(room.display(towel).semantics == .toggle(isOn: false))
-        #expect(room.tap(towel) == .ran)
-        await room.waitForCalls()
-        set(store, id, "on")
-        #expect(room.display(towel).background == towel.stateColors["on"])
-        #expect(room.tap(towel) == .ran)
-        await room.waitForCalls()
-        #expect(caller.calls.map(\.service) == ["turn_on", "turn_off"])
-        #expect(caller.calls.allSatisfy { $0.domain == "switch" && $0.data["entity_id"] == id })
-    }
-
-    @Test func pcCardsPressTheMatchingButton() async {
-        let (room, store, caller, _) = controller("office", ["input_boolean.demo_power_2": "off", "input_text.demo_power_1": "Off"])
-        let pc = card("office", "Alex's PC")
-        #expect(room.display(pc).subtitle == "Off")
-        room.tap(pc)
-        await room.waitForCalls()
-        set(store, "input_boolean.demo_power_2", "on")
-        room.tap(pc)
-        await room.waitForCalls()
-        #expect(caller.calls.map(\.data["entity_id"]) == ["input_button.demo_input_button_8", "input_button.demo_input_button_7"])
-    }
-
-    @Test func personalTitlesFollowTheViewer() {
-        let (room, _, _, _) = controller("office", [:])
-        let pc = card("office", "Alex's PC")
-        #expect(room.display(pc, viewer: .resident1).title == "Your PC")
-        #expect(room.display(pc, viewer: .resident2).title.hasSuffix("'s PC"), "Another viewer sees the owner's name")
-        #expect(room.display(pc).title.hasSuffix("'s PC"))
-        let bed = card("bedroom-1", "Sam's Bed")
-        #expect(bed.title(for: .resident2) == "Your Side")
-        #expect(bed.title(for: .resident1) == "\(Resident.resident2.name)'s Side")
-    }
-
-    @Test func bedsTakeTheirClimateActionWash() {
-        let id = "climate.demo_climate_1"
-        let (room, _, _, _) = controller("bedroom-1", [id: "heat_cool"], attributes: [id: ["hvac_action": .string("heating")]])
-        #expect(room.display(card("bedroom-1", "Alex's Bed")).background == RoomColor(136, 64, 26, opacity: 0.6))
-    }
-
-    @Test func musicRoomSourcesShareTheRemotesOptimisticState() async {
-        typealias M = MediaRemotes.MusicRoom
-        let (room, _, caller, _) = controller("studio", [M.controlEntityId: "on", M.activeMediaSourceEntityId: M.Source.server])
-        let xbox = card("studio", "Game Console")
-        #expect(room.display(xbox).semantics == .selection(isSelected: false))
-        #expect(room.tap(xbox) == .ran)
-        await room.waitForCalls()
-        #expect(!caller.calls.isEmpty)
-        #expect(room.remote("studio-remote") != nil)
-    }
-
-    // MARK: Chips
-
-    @Test func pluralContactChipsReadAllClosed() {
-        let (room, store, _, _) = controller("garage", ["binary_sensor.demo_garage_1": "off"])
-        let doors = card("garage", "Doors")
-        #expect(room.chip(doors).summary == "All Closed")
-        set(store, "binary_sensor.demo_garage_1", "on")
-        #expect(room.chip(doors).summary == "Open")
-        #expect(room.chip(doors).icon == "mdi:door-open")
-    }
-
-    /// Owner, 2026-10-16: a contact chip says whether the house is closed, open with someone home, open while away, or open
-    /// while the system is armed; the alarm outranks being away.
-    @Test func roomContactChipsFollowTheHouse() {
-        let (room, store, _, _) = controller("garage", ["binary_sensor.demo_garage_1": "off"])
-        let doors = card("garage", "Doors")
-        #expect(room.chip(doors).contact == .allClosed)
-        set(store, "binary_sensor.demo_garage_1", "on")
-        #expect(room.chip(doors).contact == .openHome)
-        set(store, ClimateConfig.homeAwayEntityId, "Away")
-        #expect(room.chip(doors).contact == .openAway)
-        set(store, SecurityConfig.alarmEntityId, "armed_night")
-        #expect(room.chip(doors).contact == .openArmed)
-        set(store, SecurityConfig.alarmEntityId, "disarmed")
-        set(store, ClimateConfig.homeAwayEntityId, "Home")
-        #expect(room.chip(doors).contact == .openHome)
-        set(store, "binary_sensor.demo_garage_1", "unavailable")
-        #expect(room.chip(doors).contact == .unavailable)
-        #expect(room.chip(card("garage", "Doors")).webColor == nil)
-    }
-
-    @Test(.demoHouse) func roomClimateChipsCarryTheWebColour() {
-        // The colour helper is named from the range helper (`_climate_range` to `_climate_color`), so the card here uses an id
-        // shaped that way.
-        let (room, store, _, _) = controller("living-room", [:])
-        let climate = RoomCard("Climate", "input_text.demo_room_climate_range", icon: "mdi:thermometer", kind: .climate)
-        let lights = card("living-room", "Lights")
-        #expect(room.chip(climate).webColor == nil, "No helper and no range: the family navy")
-        set(store, climate.entityId, "70.0°F - 74.0°F")
-        #expect(room.chip(climate).webColor == RoomOverview.colorFromTemperature(72), "The gradient at the range's mean")
-        set(store, "input_text.demo_room_climate_color", "rgba(158, 209, 46, 1)")
-        #expect(room.chip(climate).webColor == RoomColor(158, 209, 46), "The helper wins")
-        #expect(room.chip(lights).webColor == nil)
-    }
-
-    // MARK: Sheets
-
-    @Test(.demoHouse) func sheetsRouteByKind() {
-        let (living, _, _, _) = controller("living-room", [:])
-        let page = RoomsConfig.page(id: "living-room")!
-        func sheet(_ title: String) -> RoomSheetContent { living.sheet(for: page.allCards.first { $0.title == title }!) }
-        #expect(sheet("Living Room Remote") == .mediaRemote(id: "living-room-streamer"))
-        if case .lights = sheet("Lights") {} else { Issue.record("Lights sheet") }
-        if case .items = sheet("Vents") {} else { Issue.record("Vents sheet") }
-        #expect(sheet("Main Floor") == .device(.vacuum(entityId: "vacuum.demo_vacuum_1")))
-
-        let (bedroom, _, _, _) = controller("bedroom-1", [:])
-        #expect(bedroom.sheet(for: card("bedroom-1", "Alex's Bed"))
-            == .device(.bed(sheet: "alexs-bed", climateEntityId: "climate.demo_climate_1")))
-        #expect(bedroom.sheet(for: card("bedroom-1", "Humidifier")) == .device(.humidifier(powerEntityId: HumidifierConfig.all[0].powerEntityId)))
-        #expect(bedroom.sheet(for: card("bedroom-1", RoomsConfig.WakeLight.title))
-            == .device(.wakeLight(statusEntityId: MasterBedroom.wakeLight.statusEntityId)))
-
-        let (bath, _, _, _) = controller("guest-bathroom", [:])
-        #expect(bath.sheet(for: card("guest-bathroom", "Fan")) == .device(.bathroomFan(powerEntityId: BathroomFanConfig.all[0].powerEntityId)))
-        #expect(bath.sheet(for: card("guest-bathroom", "Towel Rack")) == .fallback)
-    }
-
-    @Test func sheetTitlesAndSubtitles() {
-        let (living, store, _, _) = controller("living-room", [:])
-        #expect(living.sheetTitle(for: card("living-room", "Lights")) == "Living Room Lights")
-        #expect(living.sheetTitle(for: card("living-room", "Main Floor")) == "Living Room: Robot Vacuum")
-        #expect(living.sheetSubtitle(for: card("living-room", "Lights")) == nil)
-        let climate = card("living-room", "Climate")
-        set(store, climate.entityId, "70 - 72")
-        #expect(living.sheetSubtitle(for: climate) == "70 - 72")
-    }
-
-    @Test(.demoHouse) func deviceFallbacksListEveryEntityOnce() {
-        let (living, _, _, _) = controller("living-room", [:])
-        #expect(living.fallbackEntityIds(for: card("living-room", "Air Purifier")) == [
-            "sensor.demo_living_room_1", "select.demo_living_room_mode_1", "fan.demo_living_room_1",
-        ])
-    }
-
-    @Test func roomsWithoutContactGroupsOpenEveryContact() {
-        let (garage, _, _, _) = controller("garage", [:])
-        let doors = card("garage", "Doors")
-        let content = garage.sheet(for: doors)
-        if RoomGroups.contacts(room: "Garage") == nil {
-            #expect(content == .allContacts)
-        } else if case .contacts = content {} else {
-            Issue.record("Garage doors sheet")
-        }
-    }
-
     // MARK: Residents and visits
 
     @Test func residentsResolveFromTheSignedInUser() {
@@ -490,31 +233,6 @@ struct RoomsTests {
         }
         let item = RoomModalItem("Vent 1", "cover.demo_living_room_vent_1", icon: "mdi:air-filter")
         #expect(item.id == "cover.demo_living_room_vent_1Vent 1")
-    }
-
-    @Test func sheetTilesSendExplicitCommands() async {
-        let (room, _, caller, _) = controller("living-room", [:])
-        room.send(LightControl.flip("light.demo_living_room_item_1", shownOn: true))
-        await room.waitForCalls()
-        #expect(caller.calls.map(\.service) == ["turn_off"])
-        #expect(caller.calls.first?.data["entity_id"] == "light.demo_living_room_item_1")
-    }
-
-    @Test func openingARoomFromTheGridCountsAVisit() async {
-        let caller = RecordingCaller()
-        RoomController.recordVisit(RoomNavigation.item(for: "kitchen")!, caller: caller)
-        for _ in 0..<200 where caller.calls.isEmpty { await Task.yield() }
-        #expect(caller.calls.map { "\($0.domain).\($0.service)" } == ["script.turn_on"])
-        #expect(caller.calls.first?.data["entity_id"] == RoomNavigation.accessIncrementScript)
-        #expect(caller.calls.first?.data["variables"]?.contains("kitchen") == true)
-    }
-
-    @Test func aFailedVisitCountIsLoggedAndDoesNotSurface() async {
-        let caller = RecordingCaller()
-        caller.failNext = true
-        RoomController.recordVisit(RoomNavigation.item(for: "kitchen")!, caller: caller)
-        for _ in 0..<200 where caller.calls.isEmpty { await Task.yield() }
-        #expect(caller.calls.count == 1)
     }
 
     @Test func accessCountsParseLikeTheWeb() {
@@ -544,23 +262,5 @@ struct RoomsTests {
         #expect(RoomFormat.contact(e("binary_sensor.demo_door", "ajar")) == "Ajar")
         #expect(RoomFormat.isActive(e("alarm_control_panel.demo_home", "armed_away")))
         #expect(!RoomFormat.isActive(e("alarm_control_panel.demo_home", "disarmed")))
-        #expect(RoomFormat.temperature(e("sensor.demo_t", "unavailable")) == "Unavailable")
-        #expect(RoomFormat.temperature(e("sensor.demo_t", "71.2", ["unit_of_measurement": .string("°F")])) == "71.2°F")
-        #expect(RoomFormat.temperature(nil) == "Unavailable")
-        #expect(RoomFormat.temperature(e("sensor.demo_t", "21")) == "21")
-    }
-
-    @Test func bedWashesFollowEveryClimateAction() {
-        let bed = card("bedroom-1", "Alex's Bed")
-        func wash(_ action: String?, state: String = "heat_cool", presence: String? = nil) -> RoomColor? {
-            let attributes: [String: JSONValue] = action.map { ["hvac_action": .string($0)] } ?? [:]
-            return RoomFormat.background(bed, EntityState(entityId: bed.entityId, state: state, attributes: attributes),
-                                         presence: presence.map { EntityState(entityId: "binary_sensor.demo_bed_presence", state: $0) })
-        }
-        #expect(wash("cooling") == RoomColor(25, 84, 130, opacity: 0.6))
-        #expect(wash("idle") == RoomColor(229, 57, 53, opacity: 0.6))
-        #expect(wash(nil, state: "off", presence: "on") == RoomColor(0, 150, 136, opacity: 0.6))
-        #expect(wash(nil, state: "off", presence: "off") == nil)
-        #expect(RoomFormat.background(bed, nil, presence: nil) == nil)
     }
 }

@@ -13,6 +13,6 @@ Climate is composed from the publication ([architecture](../../platforms/apple/a
   - Toggles are system switches. Predictive Comfort sends `switch.turn_on` or `turn_off`, and "Current Prediction" shows while it is on.
   - Eco options are checkmark rows; tracking rooms are checkmark buttons with On and Off values; metrics are read-only.
 - **Rooms tab.** A grid of room tiles in the Rooms grid's palette with the room glyph, the name, and temperature and occupancy as the state ("70.9°F · Occupied").
-- **Room modal.** It shows the room's dial, then its vents as read-only Vents-family tiles: filled while open, the position as the state ("Open · 50%"), unavailable dimmed. The web's vents are read-only too (`ClimateCard`, `DashboardViewPage.tsx`), so no vent control opens. Missing selects or disabled tracking show an inline alert. HIG: Toggles, Lists.
+- **Room modal.** It shows the room's dial, then its vents as read-only Vents-family tiles: filled while open, the state in words ("Open", "Closing"), unavailable dimmed. The web's vents are read-only too (`ClimateCard`, `DashboardViewPage.tsx`), so no vent control opens. Missing selects or disabled tracking show an inline alert. HIG: Toggles, Lists.
 - **Dials** reuse the canonical thermostat dial ([thermostat-dial](../../patterns/thermostat-dial.md)): page size for Whole Home, modal size in a room. HIG: Accessibility, VoiceOver (adjustable handles).
 - The page and sheet columns cap at 720 pt on iPad. HIG: Layout, readable width.

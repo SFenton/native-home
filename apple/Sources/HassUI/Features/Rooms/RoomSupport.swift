@@ -62,16 +62,13 @@ struct RoomTileFace: Equatable {
     /// Light cards that are really power devices (the towel rack's heat wave): bright yellow, not the lit tile.
     static let powerIcons: Set<String> = ["mdi:heat-wave"]
 
-    /// The family a kind of card belongs to. Thermostats and bed sides change family with their action
-    /// (``resolve(_:entity:display:running:)``);
-    /// `.neutral` here is only what an unavailable climate card draws.
+    /// The family a kind of card belongs to. A power icon wins over a light kind.
     static func family(_ kind: RoomCardKind, icon: String) -> ColorFamily {
         switch kind {
         case .light, .wakeLight: powerIcons.contains(icon) ? .power : .lights
         case .air, .fan: .air
         case .vent: .vents
         case .humidifier: .water
-        case .climate: .neutral
         case .contact: .contact
         case .vacuum, .appliance, .laundry: .cleaning
         case .media: .media
@@ -83,8 +80,8 @@ struct RoomTileFace: Equatable {
     /// The face for a card in its current state.
     /// - Parameters:
     ///   - card: The room card.
-    ///   - entity: The entity the card shows now (``RoomController/displayEntity(_:)``).
-    ///   - display: The controller's display for the card; a toggle keeps its on/off reading so VoiceOver's value
+    ///   - entity: The entity the card shows now.
+    ///   - display: The card's display; a toggle keeps its on/off reading so VoiceOver's value
     ///     and the face agree.
     ///   - running: The card shows its running alternate (the dishwasher mid-cycle).
     static func resolve(_ card: RoomCard, entity: EntityState?, display: RoomCardDisplay, running: Bool = false) -> RoomTileFace {
@@ -98,12 +95,6 @@ struct RoomTileFace: Equatable {
         case .air:
             // The purifier card reads its fan mode, set whenever it runs; the air quality card is a reading.
             return RoomTileFace(family: family, isActive: entity?.domain != "sensor" && entity?.state != "off")
-        case .climate:
-            // Heating and cooling fill with the dial's colours (web `climateActionTone`); idle and off stay dark but
-            // keep a family glyph: Heating in heat mode, else Cooling (`ThermostatTileFace`).
-            let action = entity.map { $0.attributes["hvac_action"]?.string ?? $0.state } ?? ""
-            let face = ThermostatTileFace.thermostat(action: action, mode: entity?.state)
-            return RoomTileFace(family: face.family, isActive: face.isActive)
         case .vacuum:
             return RoomTileFace(family: family, isActive: on || entity?.state == "cleaning")
         case .wakeLight:

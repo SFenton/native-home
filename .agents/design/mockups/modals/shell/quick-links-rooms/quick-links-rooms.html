@@ -23,7 +23,7 @@
   Mock.mount({
     kind: 'modal', id: 'quick-links-rooms', title: 'Quick Links: Rooms grid', area: 'shell', status: 'shipped',
     summary: 'The Rooms tile of Quick Links pushes this level inside the sheet: all sixteen rooms as solid-colour tiles, the most visited first. Opening a room counts the visit, closes the sheet and pushes the room page.',
-    source: ['apple/Sources/HassDesign/RoomPalette.swift', 'apple/Sources/HassCore/Rooms/RoomNavigation.swift', 'apple/Sources/HassCore/Rooms/RoomController.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileFaceView.swift', 'apple/Sources/HassDesign/TileLayout.swift'],
+    source: ['apple/Sources/HassDesign/RoomPalette.swift', 'apple/Sources/HassCore/Rooms/RoomNavigation.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRooms.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileFaceView.swift', 'apple/Sources/HassDesign/TileLayout.swift'],
     spec: ['.agents/pages/rooms/ios.md', '.agents/pages/rooms/spec.md', '.agents/design/direction-g.md', '.agents/patterns/entity-tile.md'],
     patterns: ['modal-sheet', 'entity-tile', 'dynamic-grid', 'motion'],
     hig: ['Sheets', 'Toolbars', 'Color', 'Typography', 'Dynamic Type', 'Accessibility'],
@@ -72,7 +72,7 @@
         { rule: 'Layout: grids adapt to width and text size', verdict: 'pass', note: 'DynamicGridLayout, up to four columns, scaled 140 pt minimum, equal heights (QuickLinksSheet.swift:229-242).', by: 'apple-hig skill' },
       ],
       swiftui: [
-        { rule: 'Fire-and-forget calls should surface or log failure', verdict: 'pass', note: 'Already fixed: RoomController.recordVisit logs the failure (visitLog.error). RoomController.send now logs too.', by: 'swiftui-pro skill' },
+        { rule: 'Fire-and-forget calls should surface or log failure', verdict: 'pass', note: 'The visit call is fire-and-forget and logs its failure.', by: 'swiftui-pro skill' },
         { rule: 'Order should not change under the reader', verdict: 'pass', note: 'Fixed: RoomNavigationGrid keeps the order taken on appear (@State order, QuickLinksSheet.swift).', by: 'swiftui-pro skill' },
         { rule: 'Group a grid for assistive tech with a name', verdict: 'pass', note: '.accessibilityElement(children: .contain) and label "Rooms" (QuickLinksSheet.swift:243-244).', by: 'swiftui-pro skill' },
       ],

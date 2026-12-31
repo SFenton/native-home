@@ -4,7 +4,7 @@ import Foundation
 
 /// What a room card represents (web `RoomSourceKind`, `ha-sfenton-react-dash@9ac2a46:src/constants/roomPages.ts:22`).
 public enum RoomCardKind: String, Hashable, Sendable, CaseIterable, Codable {
-    case air, appliance, climate, contact, fan, grill, humidifier, laundry, light, media, power, vacuum, vent
+    case air, appliance, contact, fan, grill, humidifier, laundry, light, media, power, vacuum, vent
     case wakeLight = "wake-light"
 
     /// The tile tone (web `toneForSourceKind`, `DashboardViewPage.tsx:500`).
@@ -12,7 +12,7 @@ public enum RoomCardKind: String, Hashable, Sendable, CaseIterable, Codable {
         switch self {
         case .light, .wakeLight: .light
         case .air: .air
-        case .climate, .vent, .fan, .humidifier: .climate
+        case .vent, .fan, .humidifier: .climate
         case .contact: .contact
         case .vacuum: .vacuum
         case .media: .media
@@ -135,8 +135,6 @@ public struct RoomCard: Hashable, Sendable, Identifiable, Codable {
     public var stateLabels: [String: String] = [:]
     /// Background washes by state (towel racks).
     public var stateColors: [String: RoomColor] = [:]
-    /// Tint the card by the climate entity's `hvac_action` (Eight Sleep beds).
-    public var climateActionTone = false
     public var alternate: RoomCardAlternate?
     public var control: RoomCardControl?
     /// The entity the sheet is about when it differs from ``entityId``.
@@ -158,13 +156,6 @@ public struct RoomCard: Hashable, Sendable, Identifiable, Codable {
         self.icon = icon
         self.kind = kind
         self.sheet = sheet
-    }
-
-    /// The card's title for the signed-in resident: "Your Side" / "Sam's PC" (web `personalizedRoomCardTitle`).
-    public func title(for viewer: HouseholdResident?) -> String {
-        guard let viewer, let resident, let residentLabel else { return title }
-        if resident == viewer { return residentLabel == .bedSide ? "Your Side" : "Your PC" }
-        return residentLabel == .bedSide ? "\(resident.name)'s Side" : "\(resident.name)'s PC"
     }
 
     /// Whether tapping does anything at all.
@@ -239,18 +230,4 @@ public struct RoomPage: Hashable, Sendable, Identifiable, Codable {
 
     /// Every card in the rail and the sections.
     public var allCards: [RoomCard] { overviewCards + sections.flatMap(\.cards) }
-
-    /// Remotes the page talks to: media cards' sheets, app launchers and the optimistic remote.
-    public var remoteIds: [String] {
-        var ids: [String] = []
-        func add(_ id: String?) { if let id, !ids.contains(id) { ids.append(id) } }
-        add(optimisticRemoteId)
-        for section in sections {
-            if case let .appLaunch(remoteId) = section.layout { add(remoteId) }
-        }
-        for card in allCards where card.kind == .media {
-            if let sheet = card.sheet, MediaRemotes.config(id: sheet) != nil { add(sheet) }
-        }
-        return ids
-    }
 }

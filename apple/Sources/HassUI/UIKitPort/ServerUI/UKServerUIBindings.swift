@@ -290,25 +290,6 @@ final class UKServerUIBindings {
         }
     }
 
-    /// Shell binds navigation copy over exactly the sources its overview tiles use.
-    func homeOverviewSubtitle(_ kind: RoomOverviewKind, sourceIds: [String]) throws -> String? {
-        guard [.lights, .contacts].contains(kind), !sourceIds.isEmpty, Set(sourceIds).count == sourceIds.count else {
-            throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
-        }
-        var groups: [RoomGroup] = []
-        for id in sourceIds {
-            guard case .homeStatus(_, let config) = definitions[id], config.format == .room,
-                  config.projection.rawValue == kind.rawValue else {
-                throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
-            }
-            groups.append(RoomGroup("", entityId: config.rangeEntityId, config.entityIds.map { RoomGroupItem("", $0) }))
-        }
-        for id in sourceIds {
-            if let value = status(id), ["loading", "unavailable", "hidden", "empty"].contains(value.state) { return value.text }
-        }
-        return RoomOverview.sheetSubtitle(kind, groups: groups, read: homeEntity)
-    }
-
     private func homeEntity(_ id: String) -> EntityState? {
         let entity = context.store.entity(id).state
         return entity?.isUnavailable == false ? entity?.showing(homeLightActions?.shown(id)) : entity

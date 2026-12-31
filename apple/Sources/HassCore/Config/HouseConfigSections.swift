@@ -418,8 +418,6 @@ public extension HouseConfig {
     struct RoomsSection: Codable, Hashable, Sendable {
         /// Every room's lights.
         public var lightGroups: [RoomGroup]
-        /// Every room's temperatures and vents.
-        public var climateGroups: [RoomGroup]
         /// Every room's doors and windows.
         public var contactGroups: [RoomGroup]
         /// The room pages, in order.

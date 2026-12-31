@@ -29,15 +29,6 @@ struct GalleryHouseTests {
         }
     }
 
-    @Test func statusChipReadingsFollowTheChipsOfTheInstalledHouse() {
-        HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            let chips = HomeConfig.statusChips
-            let states = HomeFixtures.statusChipStates
-            #expect(!states.isEmpty)
-            #expect(states.allSatisfy { state in chips.contains { $0.entityId == state.entityId } }, "each reading belongs to a chip")
-        }
-    }
-
     @Test func galleryFixturesNeverIndexAShortHouseList() {
         // A document with no fans or rooms must not trap a gallery fixture.
         var bare = DemoHouse.config
