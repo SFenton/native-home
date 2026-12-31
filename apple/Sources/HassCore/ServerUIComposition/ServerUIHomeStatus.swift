@@ -91,13 +91,11 @@ public enum ServerUIHomeStatus {
                 text = active ? "\(count)\(c.labels.countSuffix)" : c.labels.idle
             }
             if c.projection == .contacts {
-                let contact = ContactChipState.resolve(isOpen: active, alarmState: c.alarmEntityId.flatMap(read)?.state,
-                                                       isAway: c.awayEntityIds.contains { read($0)?.state == "on" })
+                let contact = ContactChipState.resolve(isOpen: active, isAway: c.awayEntityIds.contains { read($0)?.state == "on" })
                 state = switch contact {
                 case .allClosed: "idle"
                 case .openHome: "open-home"
                 case .openAway: "open-away"
-                case .openArmed: "open-armed"
                 case .unavailable: "unavailable"
                 }
             } else { state = active ? "active" : "idle" }

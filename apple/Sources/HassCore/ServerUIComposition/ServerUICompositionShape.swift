@@ -379,10 +379,6 @@ enum ServerUICompositionShape {
                     "id": id, "kind": fixed("model"), "model": fixed("power-toggle@1"),
                     "inputs": object(["entityId": value(literal: .text(160, blank: false))])
                 ]),
-                "alarm-mode@1": object([
-                    "id": id, "kind": fixed("model"), "model": fixed("alarm-mode@1"),
-                    "inputs": object(["entityId": literalEntity])
-                ]),
                 "household-away-status@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("household-away-status@1"),
                     "inputs": object(["entityId": literalEntity])
@@ -400,10 +396,6 @@ enum ServerUICompositionShape {
                             "historyEntityId": literalEntity
                         ]), 32, minimum: 1)
                     ])
-                ]),
-                "security-door@1": object([
-                    "id": id, "kind": fixed("model"), "model": fixed("security-door@1"),
-                    "inputs": object(["entityId": literalEntity, "kind": .choice(["lock", "garage"])])
                 ]),
                 "profile-account@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("profile-account@1")
@@ -493,7 +485,7 @@ enum ServerUICompositionShape {
             "visibility": .optional(roomVisibility),
             "alternate": .optional(object(["when": roomVisibility, "sourceId": id, "showState": .bool,
                                            "subtitleSourceIds": array(id, 16)])),
-            "chipSources": .optional(object(["alarmSourceId": .optional(id), "homeAwaySourceId": .optional(id),
+            "chipSources": .optional(object(["homeAwaySourceId": .optional(id),
                                              "awaySourceIds": array(id, 16), "pluralContacts": .bool])),
             "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),
             "stateColors": .optional(array(object(["state": .text(160, blank: false), "fill": solidSlot]), 32)),
@@ -573,21 +565,6 @@ enum ServerUICompositionShape {
     static let enabledWhen: Shape = {
         object(["condition": predicate, "whenUnknown": .choice(ServerUIEnabledUnknown.allCases.map(\.rawValue))])
     }()
-    static let alarmAppearance: Shape = {
-        object(["icon": symbol, "fill": solidFill, "text": title])
-    }()
-    static let alarmNavigation: Shape = {
-        object([
-            "sourceId": id, "projection": fixed("alarm-navigation@1"),
-            "states": array(object([
-                "state": .choice(["disarmed", "armed_home", "armed_away", "armed_night", "armed_vacation",
-                                  "armed_custom_bypass", "triggered", "arming", "pending", "disarming"]),
-                "appearance": alarmAppearance
-            ]), 10),
-            "fallback": alarmAppearance, "loadingText": title, "unavailableText": title,
-            "errorText": title, "hiddenText": title
-        ])
-    }()
     static let push: Shape = {
         object(["type": fixed("push"), "pageId": id, "arguments": arguments,
                 "origin": fixed("sender"), "duplicate": fixed("reuse-nearest")])
@@ -660,8 +637,6 @@ enum ServerUICompositionShape {
                 "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)
             ]),
             "weather-panel": node("weather-panel", ["props": weatherProps, "action": .optional(homeNavigationAction)]),
-            "alarm-panel": node("alarm-panel", ["props": alarmPanelProps]),
-            "door-tile": node("door-tile", ["props": doorTileProps]),
             "climate-control": node("climate-control", ["props": climateProps, "action": .optional(homeNavigationAction)]),
             "dial-control": .dialControl(
                 ordinary: dialControlNode(base, title: "dial-control"),
@@ -697,7 +672,7 @@ enum ServerUICompositionShape {
                     "value": textValue(.text(16_384, blank: true)),
                     "style": .choice(ServerUICompositionDocument.TextStyle.allCases.map(\.rawValue)),
                     "unavailableText": .text(16_384, blank: false)
-                ].merging(textLookFields(adaptiveTicker: true)) { _, rhs in rhs })
+                ].merging(textLookFields(adaptiveTicker: true, ruled: true)) { _, rhs in rhs })
             ]),
             "account-header": node("account-header", [
                 "binding": object(["sourceId": id, "projection": fixed("profile-account@1")]),
@@ -752,7 +727,6 @@ enum ServerUICompositionShape {
                     "family": .choice(["neutral", "lights", "groceries", "chore-resident-1", "chore-resident-2", "chore-unassigned", "chore-home"]),
                     "selected": .choice(["navigation-path", "none"]), "titleProviderId": .optional(id),
                     "subtitle": textValue(.text(2_000, blank: true)),
-                    "alarm": .optional(alarmNavigation),
                     "roomVisibility": .optional(roomVisibility),
                     "presentation": .optional(object([
                         "layout": .choice(["standard", "anchored-bottom"]),

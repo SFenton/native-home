@@ -78,7 +78,7 @@ struct LockActionsTests {
 
     @Test func stateTextCoversEveryShownState() {
         for state in ["locked", "unlocked", "locking", "unlocking", "jammed", "open"] {
-            #expect(provider.stateTextCandidates.contains(SecurityConfig.stateText(state)))
+            #expect(provider.stateTextCandidates.contains(StateText.titleCase(state)))
         }
     }
 }

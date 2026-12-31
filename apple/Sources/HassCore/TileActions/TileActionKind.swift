@@ -28,8 +28,6 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
     case bedSidePower
     /// ``HotFlashActions``: Hot Flash Mode's snowflake and stop disc.
     case hotFlash
-    /// ``StateStyleActions`` over the alarm style: Quick Links Security System, Arm Home or Disarm.
-    case alarmMode
     /// ``SprinklerActions``: Stop Watering on a controller card.
     case sprinkler
     /// ``RoomLightsPowerActions``: a Home overview Lights room card's room power disc.
@@ -42,7 +40,7 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
         switch self {
         case .none: 0
         case .lock, .garageDoor, .power, .mediaRemote, .command, .momentaryCommand, .sourceSelect, .scriptPower, .bedSidePower,
-             .hotFlash, .alarmMode, .sprinkler, .selection, .roomLightsPower: 1
+             .hotFlash, .sprinkler, .selection, .roomLightsPower: 1
         case .bathroomFan, .vacuum: 2
         }
     }

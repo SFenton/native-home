@@ -78,8 +78,6 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
     @Test func wordsAreHomeAssistantsStateNamesUnlessGiven() {
         #expect(StateStyle.title("armed_home") == "Armed Home")
         #expect(StateStyle.title("opening") == "Opening")
-        let alarm = StateStyle.alarm.resolve(entity("alarm_control_panel.demo_x", "armed_night"), entityId: "alarm_control_panel.demo_x")
-        #expect(alarm.words == "Armed Night")
         #expect(StateStyle.title(nil) == "Unavailable")
     }
 }
@@ -117,10 +115,10 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
 @Suite(.demoHouse) struct BuiltInStyleTests {
     private let id = "cover.demo_garage_door_1"
 
-    @Test func thereAreEightBuiltInStylesWithUniqueIds() {
-        #expect(StateStyle.builtIn.map(\.id) == ["garage-door", "lock", "blind", "alarm", "robot", "detector", "notice", "switch"])
-        #expect(Set(StateStyle.builtIn.map(\.id)).count == 8)
-        #expect(StateStyle.builtIn(id: "alarm") == StateStyle.alarm && StateStyle.builtIn(id: "nope") == nil)
+    @Test func thereAreSevenBuiltInStylesWithUniqueIds() {
+        #expect(StateStyle.builtIn.map(\.id) == ["garage-door", "lock", "blind", "robot", "detector", "notice", "switch"])
+        #expect(Set(StateStyle.builtIn.map(\.id)).count == 7)
+        #expect(StateStyle.builtIn(id: "lock") == StateStyle.lock && StateStyle.builtIn(id: "nope") == nil)
     }
 
     @Test func garageDoorClassesAndGlyphs() {
@@ -184,19 +182,16 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
         #expect(cls("paused") == .warning && cls("returning") == .inProgress && cls("error") == .error)
     }
 
-    @Test func theThreeWarningsAreClassedWarning() {
+    @Test func theTwoWarningsAreClassedWarning() {
         let lock = StateStyle.lock.resolve(entity("lock.demo_x", "open"), entityId: "lock.demo_x")
-        let alarm = StateStyle.alarm.resolve(entity("alarm_control_panel.demo_x", "pending"), entityId: "alarm_control_panel.demo_x")
         let robot = StateStyle.robot.resolve(entity("vacuum.demo_x", "paused"), entityId: "vacuum.demo_x")
-        for warning in [lock, alarm, robot] {
+        for warning in [lock, robot] {
             #expect(warning.stateClass == .warning && warning.indicator == .pulse)
         }
-        #expect(lock.action?.isTappable == true && alarm.action?.verb == "Disarm", "a warning that offers an action keeps it")
+        #expect(lock.action?.isTappable == true, "a warning that offers an action keeps it")
     }
 
-    @Test func jammedAndTriggeredAreErrors() {
+    @Test func aJammedLockIsAnError() {
         #expect(StateStyle.lock.resolve(entity("lock.demo_x", "jammed"), entityId: "lock.demo_x").stateClass == .error)
-        let triggered = StateStyle.alarm.resolve(entity("a.demo_x", "triggered"), entityId: "a.demo_x")
-        #expect(triggered.stateClass == .error && triggered.indicator == .wiggle && triggered.action?.verb == "Disarm")
     }
 }

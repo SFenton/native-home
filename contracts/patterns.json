@@ -1834,6 +1834,7 @@
             "ClimateConfig": [
               "awayModeEntityId",
               "contactSensors",
+              "contactSensorsEntityId",
               "coolColorHex",
               "ecoAwayEntityId",
               "ecoAwayThermostatEntityId",
@@ -1917,6 +1918,7 @@
               "legacy"
             ],
             "Vehicle": [
+              "lockEntityId",
               "tiles"
             ],
             "MasterBedroom": [
@@ -1963,7 +1965,6 @@
               "expiringSoonEntityId",
               "foodSpaceEntityIds",
               "items",
-              "securityEntityId",
               "totalItemsEntityId"
             ],
             "RecipeServiceData": [
@@ -2001,21 +2002,6 @@
               "all",
               "toggleScript"
             ],
-            "SecurityConfig": [
-              "alarmEntityId",
-              "contactSensorsEntityId",
-              "controlTiles",
-              "frontDoorLockEntityId",
-              "leftGarageDoorEntityId",
-              "rightGarageDoorEntityId",
-              "showsVehicleSection",
-              "vehicleLockEntityId",
-              "vehicleTiles"
-            ],
-            "SecurityPage": [
-              "chips",
-              "doorTiles"
-            ],
             "Source": [
               "fortnite",
               "off",
@@ -2032,12 +2018,6 @@
               "defaultStartTime",
               "lowBatteryPercent",
               "visibilityEntityId"
-            ],
-            "UKSecurityStatusRail": [
-              "chips"
-            ],
-            "UKSecurityViewController": [
-              "doorTiles"
             ],
             "Vacation": [
               "checklist",

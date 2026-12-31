@@ -63,11 +63,10 @@ public enum RoomFormat {
         ["on", "open"].contains(entity?.state ?? "")
     }
 
-    /// `isActiveState`: alarm panels are active unless disarmed; others when on, open, playing, recording, home,
+    /// `isActiveState`: when on, open, playing, recording, home,
     /// heat or cool. (Narrower than `EntityState.isActive`, which the Home rail uses.)
     public static func isActive(_ entity: EntityState?) -> Bool {
         guard let entity else { return false }
-        if entity.domain == "alarm_control_panel" { return entity.state != "disarmed" }
         return ["on", "open", "playing", "recording", "home", "heat", "cool"].contains(entity.state)
     }
 

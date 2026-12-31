@@ -1,6 +1,6 @@
 import Foundation
 
-/// Classifies a configured tile (rooms, security, media, guest toggles) from what its config carries, using
+/// Classifies a configured tile (rooms, media, guest toggles) from what its config carries, using
 /// ``TileClassification``. The mapping from entity or control to ``TileActionKind`` is the only knowledge added here.
 public enum TileActionCatalog {
     // MARK: - Mapping
@@ -42,25 +42,11 @@ public enum TileActionCatalog {
         card.sheet.flatMap(MasterBedroom.bed(id:))
     }
 
-    /// The provider kind of a Security tile.
-    public static func kind(of tile: SecurityConfig.Tile) -> TileActionKind {
-        switch tile.kind {
-        case .alarm: .none
-        case .lock, .vehicle: .lock
-        case .garageDoor: .garageDoor
-        }
-    }
-
     // MARK: - Classification
 
     /// A room card: a sheet is its destination.
     public static func classification(of card: RoomCard) -> TileClassification {
         .classify(hasDestination: card.sheet != nil, actions: kind(of: card).restingActionCount)
-    }
-
-    /// A Security tile: the alarm opens its sheet (its actions follow with the owner's go), locks and doors act.
-    public static func classification(of tile: SecurityConfig.Tile) -> TileClassification {
-        .classify(hasDestination: tile.kind == .alarm, actions: kind(of: tile).restingActionCount)
     }
 
     /// The provider kind of a Media page device tile (a Music Room source chooses; Switch and SHIELD are tracked power discs).
@@ -98,13 +84,8 @@ public enum TileActionCatalog {
         .classify(hasDestination: true, actions: TileActionKind.roomLightsPower.restingActionCount)
     }
 
-    /// The provider kind of a Quick Links tile (audit item 17): Security System carries Arm Home / Disarm; the rest only open.
-    public static func kind(of link: QuickLink) -> TileActionKind {
-        link.id == "security-system" ? .alarmMode : .none
-    }
-
-    /// A Quick Links tile: every one opens a page or a detail (and carries the chevron), the alarm with its disc.
+    /// A Quick Links tile: every one opens a page or a detail (and carries the chevron).
     public static func classification(of link: QuickLink) -> TileClassification {
-        .classify(hasDestination: true, actions: kind(of: link).restingActionCount)
+        .classify(hasDestination: true, actions: 0)
     }
 }

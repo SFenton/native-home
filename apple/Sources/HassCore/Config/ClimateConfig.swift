@@ -29,7 +29,7 @@ public enum ClimateConfig {
     /// Automatic Thermostat: Home Assistant's thermostat control.
     public static var integrationEntityId: String { read { $0.integrationEntityId } ?? "" }
     /// The aggregate contact sensor; the Open Contact Sensors section shows only while it is on.
-    public static var contactSensorsEntityId: String { SecurityConfig.contactSensorsEntityId }
+    public static var contactSensorsEntityId: String { HouseConfigSource.active.read { $0.security.contactSensorsEntityId } ?? "" }
 
     // MARK: - Automation
 

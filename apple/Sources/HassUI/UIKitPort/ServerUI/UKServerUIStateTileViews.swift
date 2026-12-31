@@ -69,7 +69,7 @@ enum UKServerUIStateTileViews {
         let look = UKStateTileLooks.look(resolution, request: request, icon: glyph, text: words, isActive: resolution.isActive,
                                          hasDisc: spec != nil)
         let isUnknown = request.isUnknown || look.stateClass == .unknown
-        let hasDisc = spec != nil && (!isUnknown || style.keepsDiscWhenUnknown)
+        let hasDisc = spec != nil && !isUnknown
         var model: UKGlassTileModel
         if hasDisc {
             model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: leading, family: .neutral,
@@ -101,9 +101,6 @@ enum UKServerUIStateTileViews {
         UKServerUITileInk.apply(tile.ground, to: &model)
         // The state's own icon colour (`sh.state-style-glyph-tint@1`) beats the tile's static tint; it draws on the same faces (`AuthoredTileInk`).
         if let tint = resolution.glyphTint { model.glyphTint = AppearanceFill(light: tint, dark: resolution.glyphTintDark ?? tint) }
-        // A state that is not active draws the unlit face and no fill; its authored colour inks the disc's glyph instead. A tile's own
-        // `discGlyphTint` (`sh.tile-ink@1`) is the author's word for the tile and wins.
-        if model.discGlyphTint == nil, let ink = resolution.discGlyph { model.discGlyphTint = AppearanceFill(ink) }
         return Face(model: model, spec: spec, hidesAuthoredLine: hidden && style.hiddenWords != nil)
     }
 

@@ -196,18 +196,6 @@ struct JourneyExpectations {
         /// Vehicle charge-status sensor.
         case householdVehicleCharge
 
-        // Security
-        /// The security alarm panel.
-        case securityAlarm
-        /// The entry lock.
-        case securityFrontDoorLock
-        /// Left garage door.
-        case securityGarageLeft
-        /// Right garage door.
-        case securityGarageRight
-        /// Vehicle door lock shown on the Security page.
-        case securityVehicleLock
-
         // Vacation
         /// The vacation-mode boolean.
         case vacationMode
@@ -409,12 +397,6 @@ struct JourneyExpectations {
         .householdGuestThird: "input_boolean.demo_media_room_1",
         .householdVehicleDoors: "lock.demo_lock_1",
         .householdVehicleCharge: "sensor.demo_sensor_16",
-        // Security
-        .securityAlarm: "alarm_control_panel.demo_alarm_control_panel_1",
-        .securityFrontDoorLock: "lock.demo_lock_2",
-        .securityGarageLeft: "cover.demo_garage_door_1",
-        .securityGarageRight: "cover.demo_garage_door_2",
-        .securityVehicleLock: "lock.demo_lock_1",
         // Vacation
         .vacationMode: "input_boolean.demo_mode_3",
         // Vacuums

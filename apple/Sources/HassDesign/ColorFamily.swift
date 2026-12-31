@@ -218,19 +218,6 @@ public enum ColorFamily: String, CaseIterable, Sendable {
         }
     }
 
-    /// The security family for an alarm panel state (web `alarmColor`), or nil while it is arming, pending or
-    /// unknown.
-    public static func security(alarmState: String?) -> ColorFamily? {
-        switch alarmState {
-        case "armed_home": .securityHome
-        case "armed_away": .securityAway
-        case "armed_night": .securityNight
-        case "disarmed": .securityDisarmed
-        case "triggered": .securityTriggered
-        default: nil
-        }
-    }
-
     /// Mixes two `0xRRGGBB` colours: `amount` of `a`, the rest `b`.
     static func mix(_ a: UInt32, _ b: UInt32, _ amount: Double) -> UInt32 {
         func channel(_ shift: UInt32) -> UInt32 {

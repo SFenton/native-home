@@ -53,7 +53,6 @@ struct HouseLayoutColdLaunchTests {
             let demo = DemoHouse.config
             #expect(HomeConfig.statusChips == demo.home.statusChips && !HomeConfig.statusChips.isEmpty)
             #expect(HomeConfig.cameras == demo.home.cameras)
-            #expect(SecurityConfig.controlTiles == demo.security.controlTiles)
             #expect(ClimateConfig.rooms == demo.climate.rooms)
             #expect(RoomsConfig.pages == demo.rooms.pages && !RoomsConfig.pages.isEmpty)
             #expect(RoomNavigation.items == demo.rooms.grid.items)
@@ -96,7 +95,7 @@ struct HouseLayoutColdLaunchTests {
         #expect(state(source, store) == .skeleton)
         HouseConfigSource.$scoped.withValue(source) {
             #expect(HomeConfig.statusChips.isEmpty && RoomsConfig.pages.isEmpty && MediaRemotes.all.isEmpty)
-            #expect(SecurityConfig.alarmEntityId.isEmpty && ChoresConfig.people.isEmpty)
+            #expect(ChoresConfig.people.isEmpty)
         }
     }
 }

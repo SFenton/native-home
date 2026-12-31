@@ -148,9 +148,6 @@ final class UKChipRailWorkloadViewController: UIViewController {
         states += RoomOverview.contactEntityIds.enumerated().map {
             EntityState(entityId: $1, state: $0 == 0 ? "on" : "off")
         }
-        states += [
-            EntityState(entityId: SecurityConfig.alarmEntityId, state: "armed_home"),
-        ]
         return states
     }
 }

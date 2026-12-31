@@ -4,7 +4,7 @@ import Observation
 import HassTestSupport
 import Testing
 
-/// The flipped facades (`HomeConfig`, `SecurityConfig`, weather, cameras) read the loaded house document and answer
+/// The flipped facades (`HomeConfig`, weather, cameras) read the loaded house document and answer
 /// empty values without one. Every test scopes its own ``HouseConfigSource`` so parallel suites never see its document.
 @MainActor
 struct HouseConfigSourceTests {
@@ -15,14 +15,8 @@ struct HouseConfigSourceTests {
         config.home.weatherEntityId = "weather.demo_demo"
         config.home.guestToggles = [HomeConfig.GuestToggle(title: "Demo Room", entityId: "input_boolean.demo_demo", icon: "mdi:bed")]
         config.home.cameras = [HomeConfig.Camera(title: "Demo Cam", entityId: "camera.demo_demo", rtcStreamId: "demo", aspectRatio: 2)]
-        config.security.alarmEntityId = "alarm_control_panel.demo_demo"
-        config.security.entryLockEntityId = "lock.demo_entry"
-        config.security.garageDoors = ["left": "cover.demo_a", "right": "cover.demo_b"]
         config.security.vehicleLockEntityId = "lock.demo_car"
         config.security.contactSensorsEntityId = "binary_sensor.demo_contacts"
-        config.security.showsVehicleSection = true
-        config.security.controlTiles = [SecurityConfig.Tile(title: "Demo Lock", entityId: "lock.demo_entry", icon: "mdi:lock", kind: .lock)]
-        config.security.vehicleTiles = [SecurityConfig.Tile(title: "Demo Car", entityId: "lock.demo_car", icon: "mdi:car", kind: .vehicle)]
         return config
     }
 
@@ -34,15 +28,8 @@ struct HouseConfigSourceTests {
             #expect(HomeConfig.weatherEntityId.isEmpty)
             #expect(HomeConfig.guestToggles.isEmpty)
             #expect(HomeConfig.cameras.isEmpty)
-            #expect(SecurityConfig.alarmEntityId.isEmpty)
-            #expect(SecurityConfig.frontDoorLockEntityId.isEmpty)
-            #expect(SecurityConfig.leftGarageDoorEntityId.isEmpty)
-            #expect(SecurityConfig.rightGarageDoorEntityId.isEmpty)
-            #expect(SecurityConfig.vehicleLockEntityId.isEmpty)
-            #expect(SecurityConfig.contactSensorsEntityId.isEmpty)
-            #expect(SecurityConfig.showsVehicleSection == false)
-            #expect(SecurityConfig.controlTiles.isEmpty)
-            #expect(SecurityConfig.vehicleTiles.isEmpty)
+            #expect(HouseholdSettingsConfig.Vehicle.lockEntityId.isEmpty)
+            #expect(ClimateConfig.contactSensorsEntityId.isEmpty)
             #expect(WeatherEntities.weather.isEmpty)
         }
     }
@@ -57,27 +44,8 @@ struct HouseConfigSourceTests {
             #expect(WeatherEntities.weather == "weather.demo_demo")
             #expect(HomeConfig.guestToggles == house.home.guestToggles)
             #expect(HomeConfig.cameras == house.home.cameras)
-            #expect(SecurityConfig.alarmEntityId == "alarm_control_panel.demo_demo")
-            #expect(QuickLinks.securityEntityId == "alarm_control_panel.demo_demo")
-            #expect(SecurityConfig.frontDoorLockEntityId == "lock.demo_entry")
-            #expect(SecurityConfig.leftGarageDoorEntityId == "cover.demo_a")
-            #expect(SecurityConfig.rightGarageDoorEntityId == "cover.demo_b")
-            #expect(SecurityConfig.vehicleLockEntityId == "lock.demo_car")
-            #expect(SecurityConfig.contactSensorsEntityId == "binary_sensor.demo_contacts")
-            #expect(SecurityConfig.showsVehicleSection)
-            #expect(SecurityConfig.controlTiles == house.security.controlTiles)
-            #expect(SecurityConfig.vehicleTiles == house.security.vehicleTiles)
-        }
-    }
-
-    @Test func aDocumentWithOneGarageDoorLeavesTheRightDoorEmpty() {
-        var house = Self.changedHouse()
-        house.security.garageDoors = ["left": "cover.demo_only"]
-        let source = HouseConfigSource()
-        source.set(house)
-        HouseConfigSource.$scoped.withValue(source) {
-            #expect(SecurityConfig.leftGarageDoorEntityId == "cover.demo_only")
-            #expect(SecurityConfig.rightGarageDoorEntityId.isEmpty)
+            #expect(HouseholdSettingsConfig.Vehicle.lockEntityId == "lock.demo_car")
+            #expect(ClimateConfig.contactSensorsEntityId == "binary_sensor.demo_contacts")
         }
     }
 
@@ -115,7 +83,7 @@ struct HouseConfigSourceTests {
         // An equal document is not a change.
         HouseConfigSource.$scoped.withValue(source) {
             withObservationTracking {
-                _ = SecurityConfig.alarmEntityId
+                _ = HomeConfig.cameras
             } onChange: {
                 fired.bump()
             }

@@ -92,9 +92,7 @@ enum ServerUIRendererFixture {
         var root = try self.json()
         var sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
         sources += try XCTUnwrap(json("""
-            [{"id":"source-panel","kind":"model","model":"alarm-mode@1",
-              "inputs":{"entityId":{"type":"literal","value":"alarm_control_panel.demo_panel"}}},
-             {"id":"source-stock","kind":"model","model":"inventory-summary@1",
+            [{"id":"source-stock","kind":"model","model":"inventory-summary@1",
               "inputs":{"totalEntityId":{"type":"literal","value":"sensor.demo_total"},
                         "expiringEntityId":{"type":"literal","value":"sensor.demo_expiry"},
                         "spaceEntityIds":[{"type":"literal","value":"sensor.demo_space"}]},
@@ -102,25 +100,11 @@ enum ServerUIRendererFixture {
                         "loadingText":"Reading stock","unavailableText":"Stock unavailable"}}]
             """).array)
         root = try changing(root, path: "/document/dataSources", to: .array(sources))
-        let props = "/document/pages/0/components/0/children/1/props"
-        root = try changing(root, path: props + "/selected", to: .string("none"))
-        root = try changing(root, path: props + "/subtitle", to: json(#"{"type":"literal","value":""}"#))
-        root = try changing(root, path: props + "/alarm", to: json("""
-            {"sourceId":"source-panel","projection":"alarm-navigation@1",
-             "states":[
-               {"state":"disarmed","appearance":{"icon":{"type":"sf-symbol","name":"shield.slash",
-                 "rendering":"canonical","unavailable":"reject"},"fill":{"type":"solid-rgb","red":67,"green":160,"blue":71},"text":"At rest"}},
-               {"state":"armed_home","appearance":{"icon":{"type":"sf-symbol","name":"shield.lefthalf.filled",
-                 "rendering":"canonical","unavailable":"reject"},"fill":{"type":"solid-rgb","red":30,"green":136,"blue":229},"text":"Guarding"}}],
-             "fallback":{"icon":{"type":"sf-symbol","name":"shield","rendering":"canonical","unavailable":"reject"},
-               "fill":{"type":"solid-rgb","red":84,"green":110,"blue":122},"text":"Panel"},
-             "loadingText":"Reading panel","unavailableText":"Panel unavailable","errorText":"No response","hiddenText":"Private"}
-            """))
         root = try changing(root, path: "/document/pages/2/components/0/props/value", to: json("""
             {"type":"read","from":{"type":"source","sourceId":"source-stock","path":["stateText"]},"as":"string","missing":"unavailable"}
             """))
         let capabilities = ServerUICompositionPublication.firstSliceCapabilities
-            + ["sh.alarm-mode@1", "sh.inventory-summary@1", "sh.tile-presentation@1"]
+            + ["sh.inventory-summary@1"]
         return try changing(root, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
     }
 }
@@ -172,36 +156,6 @@ final class ServerUISettingsLinkTests: XCTestCase {
 // MARK: - Configured live adapter lifetimes
 
 @MainActor
-private final class ServerUIDelayedCaller: HassServiceCalling {
-    var calls: [String] = []
-    var targets: [String?] = []
-    private var continuation: CheckedContinuation<Void, Error>?
-    private var started: CheckedContinuation<Void, Never>?
-    struct Failure: Error {}
-
-    func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
-        calls.append("\(domain).\(service)")
-        targets.append(data["entity_id"] as? String)
-        try await withCheckedThrowingContinuation { continuation in
-            self.continuation = continuation
-            started?.resume()
-            started = nil
-        }
-    }
-
-    func waitForStart() async {
-        if continuation != nil { return }
-        await withCheckedContinuation { started = $0 }
-    }
-
-    func complete(failing: Bool = false) {
-        let continuation = continuation
-        self.continuation = nil
-        if failing { continuation?.resume(throwing: Failure()) } else { continuation?.resume() }
-    }
-}
-
-@MainActor
 final class ServerUILiveAdaptersTests: XCTestCase {
     func testSupportingTextUsesCanonicalTypeAndInkAcrossFamiliesAndTextSizes() throws {
         for size in [CGSize(width: 390, height: 844), CGSize(width: 466, height: 678), CGSize(width: 820, height: 1180)] {
@@ -245,179 +199,10 @@ final class ServerUILiveAdaptersTests: XCTestCase {
         }
     }
 
-    private let panel = "alarm_control_panel.demo_panel"
-
     override func tearDown() async throws {
         HostedPage.hideTracked()
         HostedPage.resetGlobals()
         try await super.tearDown()
-    }
-
-    private func liveHost(caller: any HassServiceCalling, state: String = "disarmed") throws -> (UKServerUIRenderer, UIWindow) {
-        let store = EntityStore()
-        store.replaceAll([EntityState(entityId: panel, state: state)])
-        let host = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(ServerUIRendererFixture.liveJSON()),
-                                          context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop())
-        let size = HostedPage.inScene(CGSize(width: 390, height: 844))
-        let window = HostedPage.show(host, size: size)
-        HostedPage.wait(0.1)
-        return (host, window)
-    }
-
-    func testTrackedNetworkLifetimePinsSourceAndComponentWithoutAnOptimisticOverlay() async throws {
-        let caller = ServerUIDelayedCaller()
-        defer { caller.complete() }
-        // The flap guard's release is fired by hand below, so no clock decides when the held error shows.
-        let flapGuard = HandScheduler()
-        UKStateTileTransition.schedulerOverride = flapGuard
-        let (host, window) = try liveHost(caller: caller)
-        defer { window.isHidden = true }
-        let root = try ServerUIRendererFixture.root(host)
-        let tile = try XCTUnwrap(root.nodes["node-open-echo"]?.view as? UKGlassTileView)
-        let source = try XCTUnwrap(host.bindings.alarms["source-panel"])
-        let disc = try XCTUnwrap(tile.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-        disc.sendActions(for: .touchUpInside)
-        await caller.waitForStart()
-        XCTAssertEqual(caller.calls, ["alarm_control_panel.alarm_arm_home"])
-        XCTAssertEqual(caller.targets, [panel])
-        XCTAssertTrue(source.hasPendingIntent)
-        XCTAssertFalse(try XCTUnwrap(source.actions).isPending(panel), "Tracked alarm network lifetime has no optimistic override.")
-        XCTAssertEqual(source.projection.spec.phase, .inFlight)
-        XCTAssertThrowsError(try source.reserve())
-
-        var candidate = try ServerUIRendererFixture.liveJSON()
-        candidate = try ServerUIRendererFixture.changing(candidate, path: "/document/dataSources/2/inputs/entityId/value", to: .string("alarm_control_panel.demo_other"))
-        XCTAssertThrowsError(try host.validateUpdate(ServerUIRendererFixture.publication(candidate)))
-        candidate = try ServerUIRendererFixture.liveJSON()
-        let children = try XCTUnwrap(candidate["document"]?["pages"]?.array?[0]["components"]?.array?[0]["children"]?.array)
-        candidate = try ServerUIRendererFixture.changing(candidate, path: "/document/pages/0/components/0/children", to: .array([children[0]]))
-        XCTAssertThrowsError(try host.validateUpdate(ServerUIRendererFixture.publication(candidate)))
-        candidate = try ServerUIRendererFixture.changing(candidate, path: "/document/pages/1/components", to: .array([children[1]]))
-        XCTAssertThrowsError(try host.validateUpdate(ServerUIRendererFixture.publication(candidate)), "Moving the same ID to a different sender surface is not a harmless rebinding.")
-        candidate = try ServerUIRendererFixture.liveJSON()
-        candidate = try ServerUIRendererFixture.changing(candidate, path: "/document/pages/0/components/0/children/1/action/pageId", to: .string("page-lattice"))
-        XCTAssertThrowsError(try host.validateUpdate(ServerUIRendererFixture.publication(candidate)))
-
-        let completion = source.completion
-        caller.complete(failing: true)
-        await completion?.value
-        XCTAssertFalse(source.hasPendingIntent)
-        XCTAssertTrue(source.projection.failed)
-        // The flap guard holds the whole look, an error included, until the in-progress look has shown for 1.0 s
-        // (.agents/design/state-styled-tile.md, Flap guard: "An error waits too."). The release is a MainActor task, so the test must
-        // suspend to let it run; spinning the run loop inside this MainActor test body never would.
-        await HostedPage.settle { !flapGuard.pending.isEmpty || tile.model.subtitle == "No response" }
-        flapGuard.fire()
-        XCTAssertTrue(tile.model.isError)
-        XCTAssertEqual(tile.model.subtitle, "No response")
-        try host.validateUpdate(ServerUIRendererFixture.publication(candidate))
-    }
-
-    /// Runs on the parent's iPhone, Duo and iPad hosted families: body and disc are separate accessible controls.
-    func testNavigationBodyNeverSendsAnAlarmCommandAndLiveAppearanceKeepsTheTile() throws {
-        let caller = HostedCaller(), (host, window) = try liveHost(caller: caller)
-        defer { window.isHidden = true }
-        let root = try ServerUIRendererFixture.root(host)
-        let tile = try XCTUnwrap(root.nodes["node-open-echo"]?.view as? UKGlassTileView)
-        XCTAssertEqual(tile.model.fillRGB, 0x43a047)
-        XCTAssertEqual(tile.model.subtitle, "At rest")
-        host.pageContext.store.apply([EntityState(entityId: panel, state: "armed_home")])
-        HostedPage.until { tile.model.subtitle == "Guarding" }
-        XCTAssertEqual(tile.model.fillRGB, 0x1e88e5)
-        XCTAssertEqual(tile.model.symbol, "shield.lefthalf.filled")
-        let disc = try XCTUnwrap(tile.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-        XCTAssertEqual(disc.accessibilityLabel, "Disarm Inspect Sample")
-        XCTAssertTrue(disc.accessibilityTraits.contains(.button))
-        let body = try XCTUnwrap(tile.accessibilityElements?.first as? UKTileAccessibilityElement)
-        XCTAssertTrue(body.accessibilityActivate())
-        XCTAssertTrue(caller.calls.isEmpty)
-        XCTAssertNil(FeatureHost.alert(on: root))
-        XCTAssertEqual(host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last, "page-echo")
-        XCTAssertTrue(root.nodes["node-open-echo"]?.view === tile)
-    }
-
-    func testDisarmRequiresProviderConfirmationCancellationAndExecutionRevalidation() async throws {
-        let caller = HostedCaller(), (host, window) = try liveHost(caller: caller, state: "armed_home")
-        defer { window.isHidden = true }
-        let root = try ServerUIRendererFixture.root(host)
-        let tile = try XCTUnwrap(root.nodes["node-open-echo"]?.view as? UKGlassTileView)
-        let source = try XCTUnwrap(host.bindings.alarms["source-panel"])
-        func disc() throws -> UKTileActionDisc {
-            try XCTUnwrap(tile.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-        }
-        try disc().sendActions(for: .touchUpInside)
-        var alert = try XCTUnwrap(FeatureHost.alert(on: root))
-        let firstPresented = await FeatureHost.settleAsync(until: { !alert.isBeingPresented })
-        XCTAssertTrue(firstPresented)
-        XCTAssertEqual(alert.title, StateStyle.alarmDisarmConfirmation.title)
-        XCTAssertEqual(alert.message, StateStyle.alarmDisarmConfirmation.message)
-        XCTAssertTrue(caller.calls.isEmpty)
-        XCTAssertTrue(source.hasPendingIntent)
-        let cancelled = try XCTUnwrap(source.confirmation)
-        XCTAssertThrowsError(try host.validateUpdate(ServerUIRendererFixture.publication(ServerUIRendererFixture.liveJSON())))
-        let replacement = try ServerUIRendererFixture.changing(ServerUIRendererFixture.liveJSON(),
-            path: "/document/dataSources/2/inputs/entityId/value", to: .string("alarm_control_panel.demo_other"))
-        XCTAssertThrowsError(try host.bindings.validateReplacement(ServerUIRendererFixture.publication(replacement).document.dataSources))
-        XCTAssertTrue(FeatureHost.answer(alert, "Cancel"))
-        XCTAssertFalse(source.hasPendingIntent)
-        XCTAssertThrowsError(try source.execute(cancelled))
-        let cancelDismissed = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: root) == nil })
-        XCTAssertTrue(cancelDismissed)
-
-        var failures: [UKServerUIRendererError] = []
-        host.onError = { failures.append($0) }
-        try disc().sendActions(for: .touchUpInside)
-        alert = try XCTUnwrap(FeatureHost.alert(on: root))
-        let secondPresented = await FeatureHost.settleAsync(until: { !alert.isBeingPresented })
-        XCTAssertTrue(secondPresented)
-        host.pageContext.store.apply([EntityState(entityId: panel, state: "disarmed")])
-        let disarmed = await FeatureHost.settleAsync(until: { tile.model.subtitle == "At rest" })
-        XCTAssertTrue(disarmed)
-        XCTAssertTrue(FeatureHost.answer(alert, "Disarm"))
-        XCTAssertFalse(source.hasPendingIntent)
-        XCTAssertTrue(caller.calls.isEmpty, "A stale Disarm question must not turn into Arm Home.")
-        XCTAssertEqual(failures.last?.code, .unavailableSource)
-        let staleDismissed = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: root) == nil })
-        XCTAssertTrue(staleDismissed)
-
-        host.pageContext.store.apply([EntityState(entityId: panel, state: "armed_home")])
-        let armed = await FeatureHost.settleAsync(until: { tile.model.subtitle == "Guarding" })
-        XCTAssertTrue(armed)
-        try disc().sendActions(for: .touchUpInside)
-        alert = try XCTUnwrap(FeatureHost.alert(on: root))
-        let thirdPresented = await FeatureHost.settleAsync(until: { !alert.isBeingPresented })
-        XCTAssertTrue(thirdPresented)
-        XCTAssertTrue(FeatureHost.answer(alert, "Disarm"))
-        let completion = try XCTUnwrap(source.completion)
-        await completion.value
-        XCTAssertEqual(caller.calls, ["alarm_control_panel.alarm_disarm"])
-        XCTAssertEqual(caller.data.first?["entity_id"] as? String, panel)
-    }
-
-    func testUnavailableAndLoadingAlarmDiscCannotSendButNavigationStaysEnabled() throws {
-        let caller = HostedCaller(), (host, window) = try liveHost(caller: caller, state: "unavailable")
-        defer { window.isHidden = true }
-        let root = try ServerUIRendererFixture.root(host)
-        let tile = try XCTUnwrap(root.nodes["node-open-echo"]?.view as? UKGlassTileView)
-        let source = try XCTUnwrap(host.bindings.alarms["source-panel"])
-        XCTAssertEqual(tile.model.subtitle, "Panel unavailable")
-        XCTAssertTrue(tile.isEnabled)
-        XCTAssertThrowsError(try source.reserve())
-        let disc = try XCTUnwrap(tile.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-        XCTAssertFalse(disc.isEnabled)
-        XCTAssertTrue(caller.calls.isEmpty)
-        let store = EntityStore()
-        let loading = UKServerUIAlarmSource(entityID: panel, context: UKContext(store: store, caller: caller).with { $0.valuesPending = true })
-        XCTAssertThrowsError(try loading.reserve())
-        store.replaceAll([EntityState(entityId: panel, state: "arming")])
-        XCTAssertEqual(loading.projection.spec.phase, .ready)
-        XCTAssertEqual(loading.projection.spec.verb, "Disarm")
-        store.apply([EntityState(entityId: panel, state: "pending")])
-        XCTAssertEqual(loading.projection.spec.phase, .ready)
-        store.apply([EntityState(entityId: panel, state: "disarming")])
-        XCTAssertEqual(loading.projection.spec.phase, .inFlight)
-        let readOnly = UKServerUIAlarmSource(entityID: panel, context: UKContext(store: store))
-        XCTAssertThrowsError(try readOnly.reserve())
     }
 
     func testInventoryUsesLiveBoxesExplicitUnavailableCopyAndOnlyTheSelectedCountInputs() throws {

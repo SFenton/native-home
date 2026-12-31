@@ -339,58 +339,6 @@ struct HotFlashActionsTests {
     }
 }
 
-// MARK: - Alarm
-
-@Suite(.demoHouse)
-struct AlarmModeActionsTests {
-    let provider = StateStyleActions(.alarm, entityId: SecurityConfig.alarmEntityId)
-    private let panel = SecurityConfig.alarmEntityId
-
-    private func spec(_ state: String?) throws -> TileActionSpec {
-        let specs = provider.actions(for: state.map { entity(panel, $0) })
-        assertContract(specs)
-        #expect(specs.count == 1 && specs[0].id == "alarm", "Arm Home morphs into Disarm")
-        return specs[0]
-    }
-
-    @Test func disarmedOffersArmHomeWithNoQuestion() throws {
-        let s = try spec("disarmed")
-        #expect(s.verb == "Arm Home" && s.symbol == "shield.lefthalf.filled" && s.phase == .ready && s.confirmation == nil)
-        #expect(s.call == ServiceCall("alarm_control_panel", "alarm_arm_home", target: panel) && s.feedback == .tracked)
-    }
-
-    @Test(arguments: ["armed_home", "armed_away", "armed_night", "armed_vacation", "armed_custom_bypass", "triggered"])
-    func armedOffersAConfirmedDisarm(_ state: String) throws {
-        let s = try spec(state)
-        #expect(s.verb == "Disarm" && s.symbol == "shield.slash" && s.phase == .ready)
-        #expect(s.call == ServiceCall("alarm_control_panel", "alarm_disarm", target: panel))
-        let ask = try #require(s.confirmation)
-        #expect(ask.title == "Disarm the Security System?" && ask.message == "Doors and motion stop triggering the alarm.")
-        #expect(ask.confirmVerb == "Disarm" && !ask.isDestructive && ask.style == .alert, "plain and bold, as the sheet's alert")
-    }
-
-    @Test func theExitAndEntryDelaysKeepDisarmTappableAndDisarmingSpins() throws {
-        for state in ["arming", "pending"] {
-            let s = try spec(state)
-            #expect(s.phase == .ready && s.verb == "Disarm" && s.confirmation != nil, "pending is the entry delay: Disarm must stay tappable")
-        }
-        let disarming = try spec("disarming")
-        #expect(disarming.phase == .inFlight && disarming.verb == "Arm Home")
-    }
-
-    @Test(arguments: [nil, "unavailable", "unknown"] as [String?])
-    func unavailableDimsInPlace(_ state: String?) throws {
-        let s = try spec(state)
-        #expect(s.phase == .unavailable && s.verb == "Arm Home" && s.confirmation == nil)
-    }
-
-    @Test func theConfirmationMatchesTheSecuritySheetsWords() {
-        #expect(StateStyle.alarmDisarmConfirmation.confirmVerb == SecurityConfig.disarmMode.buttonTitle)
-        #expect(provider.entityId == SecurityConfig.alarmEntityId)
-        #expect(provider.stateTextCandidates.contains("Armed Home") && provider.stateTextCandidates.contains("Triggered"))
-    }
-}
-
 // MARK: - Sprinklers
 
 @Suite(.demoHouse)
@@ -486,11 +434,10 @@ struct RolloutRegistrationTests {
         #expect(TileActionKind.scriptPower.restingActionCount == ScriptPowerActions.all[0].actions(for: nil).count)
         #expect(TileActionKind.bedSidePower.restingActionCount == BedSidePowerActions(MasterBedroom.bed(.left)).actions(for: nil).count)
         #expect(TileActionKind.hotFlash.restingActionCount == HotFlashActions(MasterBedroom.bed(.left)).actions(for: nil).count)
-        #expect(TileActionKind.alarmMode.restingActionCount == StateStyleActions(.alarm, entityId: SecurityConfig.alarmEntityId).actions(for: nil).count)
         #expect(TileActionKind.sprinkler.restingActionCount == SprinklerActions(SprinklersConfig.controllers[1]).actions(for: nil).count)
         #expect(TileActionKind.selection.restingActionCount == 1)
         #expect(TileActionKind.roomLightsPower.restingActionCount == 1)
-        #expect(TileActionKind.allCases.count == 17)
+        #expect(TileActionKind.allCases.count == 16)
     }
 
     @Test(.demoHouse) func theMediaPageMapsSourcesAndScriptedDevices() {

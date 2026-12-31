@@ -22,7 +22,7 @@ struct HouseholdTileActionsTests {
         #expect(HouseholdTileActions.kind(of: .presence) == .none && HouseholdTileActions.classification(of: .presence) == .state)
         #expect(HouseholdTileActions.kind(of: .powerRecovery) == .momentaryCommand
                 && HouseholdTileActions.classification(of: .powerRecovery) == HouseholdTileActions.powerRecoveryClassification)
-        for tile in Config.Vehicle.tiles where tile.entityId != SecurityConfig.vehicleLockEntityId {
+        for tile in Config.Vehicle.tiles where tile.entityId != HouseholdSettingsConfig.Vehicle.lockEntityId {
             #expect(HouseholdTileActions.kind(of: tile) == .none && HouseholdTileActions.classification(of: tile) == .state, Comment(rawValue: tile.title))
         }
         #expect(switches.count == 1 + 1 + 2 + 14 + 1, "Auto-Lock, Relay, two Show Specific, 14 Auto-Reset rooms, High AQI")
@@ -48,7 +48,7 @@ struct HouseholdTileActionsTests {
     @Test func vehicleDoorsActsWithTheLockDiscAndPowerRecoveryIsMomentary() {
         let doors = Config.Vehicle.tiles.first { $0.title == "Doors" }!
         #expect(HouseholdTileActions.kind(of: doors) == .lock && HouseholdTileActions.classification(of: doors) == .action(1))
-        #expect(HouseholdTileActions.doors.entityId == SecurityConfig.vehicleLockEntityId)
+        #expect(HouseholdTileActions.doors.entityId == HouseholdSettingsConfig.Vehicle.lockEntityId)
         #expect(HouseholdTileActions.powerRecoveryClassification == .action(1))
     }
 
@@ -97,7 +97,7 @@ struct HouseholdTileActionsTests {
 
     @Test func theDoorsLockOffersUnlockWhenLockedAndLockWhenUnlockedOrJammed() {
         func spec(_ state: String) -> TileActionSpec {
-            HouseholdTileActions.doors.actions(for: EntityState(entityId: SecurityConfig.vehicleLockEntityId, state: state))[0]
+            HouseholdTileActions.doors.actions(for: EntityState(entityId: HouseholdSettingsConfig.Vehicle.lockEntityId, state: state))[0]
         }
         #expect(spec("locked").verb == "Unlock" && spec("locked").call?.service == "unlock")
         #expect(spec("unlocked").verb == "Lock" && spec("unlocked").call?.service == "lock" && spec("unlocked").isOn == true)

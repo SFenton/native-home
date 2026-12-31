@@ -500,9 +500,7 @@ import Testing
         var root = try fixture()
         var sources = try #require(root["document"]?["dataSources"]?.array)
         sources += try #require(value("""
-            [{"id":"source-panel","kind":"model","model":"alarm-mode@1",
-              "inputs":{"entityId":{"type":"literal","value":"alarm_control_panel.demo_panel"}}},
-             {"id":"source-stock","kind":"model","model":"inventory-summary@1",
+            [{"id":"source-stock","kind":"model","model":"inventory-summary@1",
               "inputs":{"totalEntityId":{"type":"literal","value":"sensor.demo_total"},
                         "expiringEntityId":{"type":"literal","value":"sensor.demo_expiry"},
                         "spaceEntityIds":[{"type":"literal","value":"sensor.demo_space"}]},
@@ -510,22 +508,11 @@ import Testing
                         "loadingText":"Reading stock","unavailableText":"Stock unavailable"}}]
             """).array)
         root = try changing(root, "/document/dataSources", .array(sources))
-        let props = grid + "/children/1/props"
-        root = try changing(root, props + "/selected", .string("none"))
-        root = try changing(root, props + "/subtitle", value(#"{"type":"literal","value":""}"#))
-        root = try changing(root, props + "/alarm", value("""
-            {"sourceId":"source-panel","projection":"alarm-navigation@1",
-             "states":[{"state":"disarmed","appearance":{"icon":{"type":"sf-symbol","name":"shield.slash",
-               "rendering":"canonical","unavailable":"reject"},"fill":{"type":"solid-rgb","red":67,"green":160,"blue":71},"text":"At rest"}}],
-             "fallback":{"icon":{"type":"sf-symbol","name":"shield","rendering":"canonical","unavailable":"reject"},
-               "fill":{"type":"solid-rgb","red":84,"green":110,"blue":122},"text":"Panel"},
-             "loadingText":"Reading panel","unavailableText":"Panel unavailable","errorText":"No response","hiddenText":"Private"}
-            """))
         root = try changing(root, text, value("""
             {"type":"read","from":{"type":"source","sourceId":"source-stock","path":["stateText"]},"as":"string","missing":"unavailable"}
             """))
         return try changing(root, "/capabilities", .array((P.firstSliceCapabilities
-            + ["sh.alarm-mode@1", "sh.inventory-summary@1", "sh.tile-presentation@1"]).sorted().map(JSONValue.string)))
+            + ["sh.inventory-summary@1"]).sorted().map(JSONValue.string)))
     }
 
     @Test func todoCountsHaveClosedShapeAndExactCapability() throws {
@@ -554,18 +541,11 @@ import Testing
         try expect(changing(root, text + "/from/path", .array([.string("count")])), .invalidReference, text + "/from/path")
     }
 
-    @Test func configuredAlarmAndInventoryCompileWithoutFeatureIdentityDispatch() throws {
+    @Test func configuredInventoryCompilesWithoutFeatureIdentityDispatch() throws {
         let publication = try decode(liveFixture())
-        guard case .alarmMode(_, let target) = publication.document.dataSources[2],
-              case .inventorySummary(_, let summary) = publication.document.dataSources[3],
-              case .grid(let grid) = publication.document.pages[0].surface.components[0],
-              case .navigationTile(let tile) = grid.children[1] else { Issue.record("Expected live adapters"); return }
-        #expect(target == "alarm_control_panel.demo_panel")
+        guard case .inventorySummary(_, let summary) = publication.document.dataSources[2] else { Issue.record("Expected a live adapter"); return }
         #expect(summary.spaceEntityIds == ["sensor.demo_space"])
         #expect(summary.singular == "Unit")
-        #expect(tile.alarm?.sourceId == "source-panel")
-        #expect(tile.alarm?.states.first?.appearance.text == "At rest")
-        #expect(tile.action == .push(.init(pageId: "page-echo", arguments: .init(), origin: .sender, duplicate: .reuseNearest)))
         try expect(changing(liveFixture(), "/capabilities", .array(P.firstSliceCapabilities.map(JSONValue.string))),
                    .capabilityManifestMismatch, "/capabilities")
     }
@@ -614,37 +594,20 @@ import Testing
         try expect(changing(root, text + "/as", .string("boolean")), .bindingType, text + "/as")
     }
 
-    @Test func liveAdaptersRejectWrongTypesTargetsUnknownFieldsAndAmbiguousAppearances() throws {
-        let root = try liveFixture(), alarm = grid + "/children/1/props/alarm"
+    @Test func liveAdaptersRejectWrongTypesTargetsAndUnknownFields() throws {
+        let root = try liveFixture(), stock = "/document/dataSources/2"
         for (path, replacement, code) in [
-            ("/document/dataSources/2/inputs/entityId/value", JSONValue.string("switch.demo_panel"), E.Code.invalidCombination),
-            ("/document/dataSources/3/inputs/totalEntityId/value", .string("sensor.demo_total\n"), .invalidValue),
-            ("/document/dataSources/3/inputs/spaceEntityIds", .array([]), .limitExceeded),
-            ("/document/dataSources/3/labels/singular", .string(" "), .invalidValue),
-            ("/document/dataSources/3/labels/expression", .string("return 12"), .unknownField),
-            (alarm + "/sourceId", .string("source-power"), .bindingType),
-            (alarm + "/sourceId", .string("source-missing"), .invalidReference),
-            (alarm + "/fallback/fill/red", .number(256), .limitExceeded),
-            (alarm + "/states/0/state", .string("any"), .unknownVariant),
-            (grid + "/children/1/props/selected", .string("navigation-path"), .invalidCombination),
-            (grid + "/children/1/props/subtitle", .object(["type": .string("literal"), "value": .string("Frozen")]), .invalidCombination),
-            (power + "/action/sourceId", .string("source-panel"), .invalidCombination),
+            (stock + "/inputs/totalEntityId/value", JSONValue.string("sensor.demo_total\n"), E.Code.invalidValue),
+            (stock + "/inputs/spaceEntityIds", .array([]), .limitExceeded),
+            (stock + "/labels/singular", .string(" "), .invalidValue),
+            (stock + "/labels/expression", .string("return 12"), .unknownField),
+            (power + "/action/sourceId", .string("source-stock"), .invalidCombination),
             (text + "/from/path", .array([.string("isOn")]), .invalidReference),
             (text + "/as", .string("entity-id"), .bindingType)
         ] {
             try expect(changing(root, path, replacement), code, path)
         }
-        try expect(changing(root, "/document/dataSources/3/labels/unavailableText", nil), .missingRequired,
-                   "/document/dataSources/3/labels/unavailableText")
-        try expect(changing(root, grid + "/children/1/props/presentation", value("""
-            {"layout":"anchored-bottom","titleLines":2,"fill":{"type":"solid-rgb","red":1,"green":2,"blue":3}}
-            """)), .invalidCombination, grid + "/children/1/props/presentation/fill")
-        let state = try #require(root["document"]?["pages"]?.array?[0]["components"]?.array?[0]["children"]?.array?[1]["props"]?["alarm"]?["states"]?.array?.first)
-        try expect(changing(root, alarm + "/states", .array([state, state])), .invalidCombination, alarm + "/states/1/state")
-        let readTarget = try value("""
-            {"type":"read","from":{"type":"source","sourceId":"source-entity","path":["attributes","target"]},"as":"entity-id","missing":"unavailable"}
-            """)
-        #expect(throws: E.self) { try decode(changing(root, "/document/dataSources/2/inputs/entityId", readTarget)) }
+        try expect(changing(root, stock + "/labels/unavailableText", nil), .missingRequired, stock + "/labels/unavailableText")
     }
 
     @Test func authoredTilePresentationIsTypedAndRequiresExactCapability() throws {

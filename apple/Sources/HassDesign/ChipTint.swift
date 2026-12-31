@@ -38,12 +38,10 @@ public struct ChipTint: Equatable, Sendable {
 
     /// Everything shut: the contact family's soft green (`#3B523E`) with its green glyph.
     public static let contactClosed = ChipTint(fill: 0x3B523E, glyph: 0x7ED787)
-    /// Open while someone is home and the system is off: a darkened `#FFB340` warning amber.
+    /// Open while someone is home: a darkened `#FFB340` warning amber.
     public static let contactOpenHome = ChipTint(fill: 0x8A5200, glyph: 0xFFC25C)
     /// Open while the household is away: the web's window-open coral.
     public static let contactOpenAway = ChipTint(fill: 0xB23A26, glyph: 0xFFD2C8)
-    /// Open while the system is armed: the triggered red.
-    public static let contactOpenArmed = ChipTint(fill: 0xD70015, glyph: 0xFFFFFF)
 
     /// The chip's top highlight opacity (`StatusChipStyle`).
     public static let highlight = 0.12

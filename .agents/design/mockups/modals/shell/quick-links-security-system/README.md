@@ -3,7 +3,7 @@
 > **What:** the alarm card pushed inside Quick Links (SecurityControls), or the state alone without a connection. **Read when:** you change the Quick Links security detail or the shared alarm card.
 
 - Mockup: [quick-links-security-system.html](quick-links-security-system.html) · shipped · reviewed 2026-10-23 (author draft; skill reviewers replace it)
-- Source: `apple/Sources/HassUI/` Features/Rooms/QuickLinksSheet.swift; Features/Security/SecuritySystemSheet.swift; HassCore/Config/SecurityConfig.swift
+- Source: `apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift`, `apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift` (the publication authors the layout; the Studio's Security System template builds the card, see [state-styles](../../../../state-styles.md#cards-built-from-parts))
 - Spec: .agents/pages/security/spec.md, ios.md, rooms/ios.md · Patterns: modal-sheet, optimistic-actions
 - States covered: default, loading (arming), error (unavailable), offline, disarmed, armed-away/night, triggered, state-only, disarm-confirm, medium/large/fitted (large only), ax5; dark and light
 - Motion: mode select; transitions: push in, disarm alert

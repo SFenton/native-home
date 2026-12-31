@@ -71,7 +71,6 @@ public struct QuickLink: Hashable, Sendable, Identifiable, Codable {
     /// In-sheet pages (web `QuickAccessModalPage`).
     public enum Detail: String, Hashable, Sendable, Codable {
         case rooms
-        case securitySystem = "security-system"
     }
 
     /// How the subtitle is computed (web `status`).
@@ -102,8 +101,6 @@ public struct QuickLink: Hashable, Sendable, Identifiable, Codable {
 public enum QuickLinks {
     /// The sheet's title (`shell.json` `quickLinks.title`).
     public static let title = "Quick Links"
-    /// The alarm panel the Security System tile reflects.
-    public static var securityEntityId: String { SecurityConfig.alarmEntityId }
 
     /// The tiles: the server's document (none without one).
     public static var items: [QuickLink] { HouseConfigSource.active.read { $0.rooms.quickLinks } ?? [] }
@@ -126,18 +123,6 @@ public enum QuickLinks {
         let items = total != 0 ? total : foodSpaceEntityIds.map(count).reduce(0, +)
         let expiring = count(expiringSoonEntityId)
         return "\(items) \(items == 1 ? "Item" : "Items") • \(expiring) Expiring Soon"
-    }
-
-    /// The Security System tile's look for an alarm state (web `securityState.ts`).
-    public static func securityAppearance(_ state: String?) -> (icon: String, color: RoomColor) {
-        switch state {
-        case "armed_away": ("mdi:shield", RoomColor(229, 57, 53))
-        case "armed_home": ("mdi:shield-home", RoomColor(30, 136, 229))
-        case "armed_night": ("mdi:shield-moon", RoomColor(142, 36, 170))
-        case "disarmed": ("mdi:shield-off", RoomColor(67, 160, 71))
-        case "triggered": ("mdi:shield-alert", RoomColor(229, 57, 53))
-        default: ("mdi:shield-outline", RoomColor(84, 110, 122))
-        }
     }
 
     /// Tiles shown for the current states: those without a visibility entity, or whose entity is `on`.

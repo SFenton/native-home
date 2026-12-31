@@ -9,7 +9,6 @@ public extension ServerUICompositionDocument {
         public let format: Format
         public let entityIds: [String]
         public let rangeEntityId: String?
-        public let alarmEntityId: String?
         public let awayEntityIds: [String]
         public let labels: Labels
         public var members: [Member] = []

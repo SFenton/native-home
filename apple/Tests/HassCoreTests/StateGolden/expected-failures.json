@@ -76,8 +76,6 @@
   "fixedBy": null,
   "reason": "The old oracle is the provider's stateTextCandidates list, an index and not truth; it lacks these words (Opening, Armed Custom Bypass, Unknown). The old tile's real words for them need an old-UI probe.",
   "ids": {
-   "style-alarm.default.armed-custom-bypass": "Armed Custom Bypass",
-   "style-alarm.default.unknown": "Unknown",
    "style-garage-door.features-0.unknown": "Unknown",
    "style-garage-door.features-8.unknown": "Unknown",
    "style-lock.default.opening": "Opening",

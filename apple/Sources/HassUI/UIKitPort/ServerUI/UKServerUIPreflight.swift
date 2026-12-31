@@ -144,14 +144,6 @@ enum UKServerUIPreflight {
             case .statusChip(let chip): try status(chip, at: path + "/props")
             case .roomOverviewTile(let tile): try status(tile.chip, at: path + "/props")
             case .weatherPanel, .deviceControl: break
-            case .alarmPanel(let panel):
-                try symbol(panel.fallback.icon, at: path + "/props/fallback/icon")
-                for (index, mode) in panel.modes.enumerated() {
-                    try symbol(mode.icon, at: path + "/props/modes/\(index)/icon")
-                }
-                for (index, state) in panel.states.enumerated() {
-                    try symbol(state.appearance.icon, at: path + "/props/states/\(index)/appearance/icon")
-                }
             case .climate(let control):
                 let choices = (control.props.choices ?? []).enumerated().map { ($0.element.icon, path + "/props/choices/\($0.offset)/icon") }
                 let modes = (control.props.hub?.modes ?? []).enumerated().map { ($0.element.icon, path + "/props/hub/modes/\($0.offset)/icon") }
@@ -233,12 +225,6 @@ enum UKServerUIPreflight {
             case .roomNavigationGrid: break
             case .navigationTile(let tile):
                 try symbol(tile.icon, at: path + "/icon")
-                if let alarm = tile.alarm {
-                    try symbol(alarm.fallback.icon, at: path + "/props/alarm/fallback/icon")
-                    for (index, state) in alarm.states.enumerated() {
-                        try symbol(state.appearance.icon, at: path + "/props/alarm/states/\(index)/appearance/icon")
-                    }
-                }
             case .actionTile(let tile): try symbol(tile.icon, at: path + "/icon")
             case .stateTile(let tile):
                 try symbol(tile.icon, at: path + "/icon")

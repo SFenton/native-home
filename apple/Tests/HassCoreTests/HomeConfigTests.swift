@@ -34,16 +34,6 @@ struct HomeConfigTests {
 
     /// The house document's chips, in web order.
     @Test func chipsMatchTheWebRail() {
-        #expect(HomeConfig.statusChips.map(\.title) == ["Lights", "Security", "Contact Sensors"])
-    }
-
-    @Test func unavailableChip() {
-        #expect(HomeConfig.summary(for: chip(.security)) { _ in nil } == "Unavailable")
-    }
-
-    @Test func securitySummaryIsReadable() {
-        let id = chip(.security).entityId
-        let states = [id: EntityState(entityId: id, state: "armed_away")]
-        #expect(HomeConfig.summary(for: chip(.security)) { states[$0] } == "Armed Away")
+        #expect(HomeConfig.statusChips.map(\.title) == ["Lights", "Contact Sensors"])
     }
 }

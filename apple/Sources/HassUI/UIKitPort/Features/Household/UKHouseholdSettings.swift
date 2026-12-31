@@ -75,7 +75,7 @@ enum UKHouseholdTiles {
             let failed = actions?.isFailed(tile.entityId) ?? false
             let specs = HouseholdTileActions.doors.actions(for: shown)
             var model = UKGlassTileModel(
-                title: tile.title, subtitle: unavailable ? "Unavailable" : failed ? "Didn't Respond" : SecurityConfig.stateText(value),
+                title: tile.title, subtitle: unavailable ? "Unavailable" : failed ? "Didn't Respond" : StateText.titleCase(value),
                 symbol: specs.first?.symbol ?? "lock.fill", tint: UKHouseholdTint.settingsControl, isActive: !unavailable && value != "locked",
                 isUnavailable: unavailable, isError: value == "jammed" || failed,
                 behavior: TileBehavior(HouseholdTileActions.classification(of: tile), primary: StateStyle.lock.actionId), actions: specs.items,

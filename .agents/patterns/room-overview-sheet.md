@@ -27,7 +27,7 @@ Web source: `ha-sfenton-react-dash@f5a7bf9:src/pages/AtAGlancePage.tsx:247-1077`
 
 ## Consumers
 
-Home (`HomeScreen` chip sheets), Security (`SecurityPage` Contact Sensors chip), room pages (`RoomSheetBody` lights, contacts, and the all-rooms contact sheet for Back Deck and Garage).
+Home (`HomeScreen` chip sheets), a published page's Contact Sensors chip, room pages (`RoomSheetBody` lights, contacts, and the all-rooms contact sheet for Back Deck and Garage).
 
 ## Configured UIKit consumers
 

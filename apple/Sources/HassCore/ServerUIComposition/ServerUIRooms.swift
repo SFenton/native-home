@@ -75,7 +75,6 @@ extension ServerUICompositionDocument {
     }
     /// The authored room chip sources.
     public struct RoomChipSources: Equatable, Sendable {
-        public let alarmSourceId: String?
         public let homeAwaySourceId: String?
         public let awaySourceIds: [String]
         public let pluralContacts: Bool

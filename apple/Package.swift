@@ -72,7 +72,7 @@ let package = Package(
                 "ServerUICameraFixture.json", "ServerUICompositionFixture.json", "ServerUIDeviceProvidersFixture.json",
                 "ServerUIHomeDomainsFixture.json", "ServerUIHomeFixture.json", "ServerUIPresentationFixture.json",
                 "ServerUIRecordsFixture.json", "ServerUIRemoteFixture.json", "ServerUIRoomsFixture.json",
-                "ServerUISecurityNodes.json", "ServerUIShellAtomsFixture.json", "ServerUIShellFixture.json",
+                "ServerUIShellAtomsFixture.json", "ServerUIShellFixture.json",
                 "ServerUITodoP003Publication.json", "ServerUIVacuumDescriptorFixture.json",
             ]
         ),

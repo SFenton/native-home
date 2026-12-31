@@ -15,14 +15,12 @@ struct ChipTintTests {
         assertReads(.contactClosed, "closed")
         assertReads(.contactOpenHome, "open at home")
         assertReads(.contactOpenAway, "open away")
-        assertReads(.contactOpenArmed, "open armed")
     }
 
     @Test func contactStatesAreVisiblyDifferent() {
-        let fills = [ChipTint.contactClosed, .contactOpenHome, .contactOpenAway, .contactOpenArmed].map(\.fill)
-        #expect(Set(fills).count == 4)
+        let fills = [ChipTint.contactClosed, .contactOpenHome, .contactOpenAway].map(\.fill)
+        #expect(Set(fills).count == 3)
         #expect(ChipTint.contactClosed.fill == ColorFamily.contact.spec.fill, "All closed is the contact family's soft green")
-        #expect(ChipTint.contactOpenArmed.fill == ColorFamily.securityTriggered.spec.fill, "Armed and open is the triggered red")
         #expect(ChipTint.contactOpenAway.fill == 0xB23A26, "Away and open is the web's window-open coral")
     }
 

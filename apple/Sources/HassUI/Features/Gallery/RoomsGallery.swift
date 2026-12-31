@@ -68,7 +68,6 @@ enum RoomsFixtures {
         for (index, item) in RoomNavigation.items.enumerated() {
             add(item.accessCounterEntityId, "\([4, 1, 2, 9, 7, 0, 12, 5, 1, 3][index % 10])")
         }
-        add(QuickLinks.securityEntityId, "armed_home")
         add(SprinklersConfig.visibilityEntityId, "on")
         add(QuickLinks.totalItemsEntityId, "42")
         add(QuickLinks.expiringSoonEntityId, "3")

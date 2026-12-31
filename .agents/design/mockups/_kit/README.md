@@ -30,8 +30,8 @@ Call a component as `Mock.components.<Name>(props)` (returns a DOM node) or `var
 | `TabBar`, `NavigationFlyout` | HassUI/App/MainTabView.swift, Shell/NavigationFlyout.swift | `selected badges orientation` | five tabs, Chores badge (the number, never 9+), vertical rail |
 | `ReconnectingArc`, `OfflineChip` | HassUI/App/Shell/ReconnectingArc.swift, OfflineChip.swift | `on` / `text` | visible, hidden; offline |
 | `ScheduleDateFields`, `FormField`, `FormSection` | HassDesign/ScheduleDateFields.swift, FormSectionText.swift | `fields` / `label value kind on` / `header footer fields` | text, value, toggle, stepper |
-| `Alert`, `AlertField` | HassUI/Features/Security/SecuritySystemSheet.swift | `title message buttons stacked field ctx` | destructive + cancel, one button, three stack (and every alert at AX5); with a text field |
-| `AlarmPanel`, `AlarmModeButton` | HassUI/Features/Security/SecuritySystemSheet.swift | `state since surface` | five modes, arming, unavailable, hidden (privacy redaction) |
+| `Alert`, `AlertField` | HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift | `title message buttons stacked field ctx` | destructive + cancel, one button, three stack (and every alert at AX5); with a text field |
+| `AlarmPanel`, `AlarmModeButton` | HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift | `state since surface` | five modes, arming, unavailable, hidden (privacy redaction) |
 | `WeatherCard`, `WeatherCardHeader`, `WeatherGlyph` | HassUI/Features/Home/Weather/ | `condition temp hi lo glyph pending hours page narrow ctx` | short, long (ticker), unavailable, pending (`--`, static hours), 7 glyphs; 24 hours in pages with page dots and, on regular width, Previous and Next |
 | `ConfirmationDialog` (= `ActionSheet`) | SwiftUI `.confirmationDialog` | `title message buttons variant anchor dark ctx` | action sheet + Cancel card (compact), popover without Cancel (regular) |
 | `ContentUnavailableView` | SwiftUI `ContentUnavailableView` | `symbol title description action stack` | plain, prominent or plain action, page-level |

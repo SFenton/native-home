@@ -9,14 +9,13 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
 
 // MARK: - Parity with the retired fixed shapes
 
-/// The fixed shapes `CoverActions`, `LockActions` and `AlarmModeActions` were deleted once these tables matched them state for state. Each row is
+/// The fixed shapes `CoverActions` and `LockActions` were deleted once these tables matched them state for state. Each row is
 /// what the shape returned (its own doc table, run against the styles with the shapes still in the tree before they were removed): verb, glyph,
 /// service, whether the disc reports on, and the phase. The styles must keep giving it, so a change to a style that moves a glyph, a word, a
 /// call or a tap rule fails here (`.agents/design/state-styles.md`, Parity with the fixed shapes).
 @Suite(.demoHouse) struct StateStyleParityTests {
     private let door = "cover.demo_garage_door_1"
     private let lockId = "lock.demo_front"
-    private var panel: String { SecurityConfig.alarmEntityId }
 
     private struct Row {
         var state: String?
@@ -100,10 +99,10 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
         ])
     }
 
-    @Test func lockServicesFollowTheSecurityConfigsRule() {
+    @Test func lockServicesFollowTheRestingState() {
         for state in ["locked", "unlocked", "open", "locking", "unlocking"] {
             let spec = StateStyle.lock.spec(for: entity(lockId, state), entityId: lockId)
-            #expect(spec?.call?.service == SecurityConfig.lockService(for: state), Comment(rawValue: state))
+            #expect(spec?.call?.service == (state == "unlocked" || state == "open" || state == "unlocking" ? "lock" : "unlock"), Comment(rawValue: state))
         }
     }
 
@@ -112,49 +111,16 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
         for state in ["locked", "unlocked", "open", "jammed"] { #expect(StateStyle.lock.spec(for: entity(lockId, state), entityId: lockId)?.phase == .ready) }
     }
 
-    // MARK: Alarm
-
-    @Test func alarmMatchesAlarmModeActions() {
-        let arm = Row(state: "disarmed", verb: "Arm Home", symbol: "shield.lefthalf.filled", service: "alarm_arm_home", isOn: nil, phase: .ready)
-        func disarm(_ state: String) -> Row { Row(state: state, verb: "Disarm", symbol: "shield.slash", service: "alarm_disarm", isOn: nil, phase: .ready) }
-        var rows = [arm]
-        for state in ["armed_home", "armed_away", "armed_night", "armed_vacation", "armed_custom_bypass", "triggered", "arming", "pending"] { rows.append(disarm(state)) }
-        rows.append(Row(state: "disarming", verb: "Arm Home", symbol: "shield.lefthalf.filled", service: "alarm_arm_home", isOn: nil, phase: .inFlight))
-        for state in ["unavailable", "unknown"] as [String?] + [nil] {
-            rows.append(Row(state: state, verb: "Arm Home", symbol: "shield.lefthalf.filled", service: "alarm_arm_home", isOn: nil, phase: .unavailable))
-        }
-        check(.alarm, panel, rows)
-    }
-
-    @Test func alarmServicesAndQuestionComeFromTheSecurityConfig() throws {
-        #expect(SecurityConfig.alarmModes[0].service == "alarm_arm_home" && SecurityConfig.disarmMode.service == "alarm_disarm")
-        let disarm = try #require(StateStyle.alarm.spec(for: entity(panel, "armed_home"), entityId: panel))
-        #expect(disarm.confirmation == StateStyle.alarmDisarmConfirmation)
-        #expect(disarm.confirmation?.confirmVerb == SecurityConfig.disarmMode.buttonTitle)
-        for state in ["disarmed", "disarming", "unavailable"] {
-            #expect(StateStyle.alarm.spec(for: entity(panel, state), entityId: panel)?.confirmation == nil, "only Disarm asks first")
-        }
-    }
-
-    @Test func disarmStaysTappableThroughArmingAndPendingAndDisarmingIgnoresTaps() throws {
-        for state in ["arming", "pending", "armed_home", "triggered"] {
-            let spec = try #require(StateStyle.alarm.spec(for: entity(panel, state), entityId: panel))
-            #expect(spec.verb == "Disarm" && spec.phase == .ready, Comment(rawValue: state))
-        }
-        #expect(StateStyle.alarm.spec(for: entity(panel, "disarming"), entityId: panel)?.phase == .inFlight)
-    }
-
     // MARK: The two recorded differences
 
     /// The arc stands in the disc's place with the disc hidden, where the fixed shapes drew it inside the disc. So the arc shows exactly
     /// where the fixed disc was in flight, and in no state whose tap does something.
     @Test func theArcShowsExactlyWhereTheFixedDiscWasInFlight() {
         let inFlight: [(StateStyle, String, [String])] = [
-            (.lock, lockId, ["locking", "unlocking"]), (.alarm, panel, ["disarming"]), (.garageDoor, door, []),
+            (.lock, lockId, ["locking", "unlocking"]), (.garageDoor, door, []),
         ]
         let ready: [(StateStyle, String, [String])] = [
             (.lock, lockId, ["locked", "unlocked", "open", "jammed", "unavailable"]),
-            (.alarm, panel, ["disarmed", "armed_home", "arming", "pending", "triggered", "unavailable"]),
             (.garageDoor, door, ["closed", "open", "opening", "closing", "unavailable"]),
         ]
         for (style, id, states) in inFlight {
@@ -165,19 +131,17 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
         }
     }
 
-    /// Alarm `pending` and lock `open` draw the warning face; the fixed shapes drew the resting face.
-    @Test func alarmPendingAndLockOpenDrawTheWarningFace() {
-        let alarm = StateStyle.alarm.resolve(entity(panel, "pending"), entityId: panel)
+    /// Lock `open` draws the warning face; the fixed shape drew the resting face.
+    @Test func lockOpenDrawsTheWarningFace() {
         let lock = StateStyle.lock.resolve(entity(lockId, "open"), entityId: lockId)
-        #expect(alarm.stateClass == .warning && lock.stateClass == .warning)
+        #expect(lock.stateClass == .warning)
         // Everything else about the disc is the fixed shape's: the verb, the glyph, the call.
-        #expect(alarm.action?.verb == "Disarm" && lock.action?.verb == "Lock" && lock.glyph == "lock.open")
+        #expect(lock.action?.verb == "Lock" && lock.glyph == "lock.open")
     }
 
-    @Test func noOtherStateOfTheThreeStylesIsAWarning() {
+    @Test func noOtherStateOfTheTwoStylesIsAWarning() {
         let others: [(StateStyle, [String])] = [
             (.lock, ["locked", "unlocked", "locking", "unlocking", "jammed", "unavailable"]),
-            (.alarm, ["disarmed", "armed_home", "arming", "disarming", "triggered", "unavailable"]),
             (.garageDoor, ["closed", "open", "opening", "closing", "unavailable"]),
         ]
         for (style, states) in others {
@@ -198,9 +162,9 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
         }
     }
 
-    /// A state Home Assistant adds later reads as unknown, with an action that does nothing: inert is safer than a stale Lock or Disarm.
+    /// A state Home Assistant adds later reads as unknown, with an action that does nothing: inert is safer than a stale Lock.
     @Test func aStateTheBuiltInStyleDoesNotListFallsToUnknownWithAnInertAction() throws {
-        for (style, id) in [(StateStyle.lock, lockId), (.alarm, panel), (.garageDoor, door)] {
+        for (style, id) in [(StateStyle.lock, lockId), (.garageDoor, door)] {
             let resolved = style.resolve(entity(id, "demo_new_state"), entityId: id)
             #expect(resolved.stateClass == .unknown, Comment(rawValue: style.id))
             #expect(resolved.action?.isTappable == false, Comment(rawValue: style.id))

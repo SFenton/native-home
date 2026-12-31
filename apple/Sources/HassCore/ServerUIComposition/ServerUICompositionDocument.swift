@@ -73,7 +73,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case canonicalSheet = "canonical-sheet@1"
         case localStack = "local-stack@1"
         case backdropBlur = "backdrop-blur"
-        case alarmNavigation = "alarm-navigation@1"
     }
 
     /// Whether the shell draws dark only or follows the system appearance.
@@ -403,8 +402,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public static let powerEntityDomains = ["switch", "input_boolean"]
         case haEntity(id: String, entityId: EntityValue)
         case powerToggle(id: String, entityId: EntityValue)
-        case alarmMode(id: String, entityId: String)
-        case securityDoor(id: String, entityId: String, kind: DoorKind)
         case householdAwayStatus(id: String, entityId: String)
         case inventorySummary(id: String, configuration: InventorySummary)
         case homeStatus(id: String, configuration: HomeStatus)
@@ -431,9 +428,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public var id: String {
             switch self {
             case .haEntity(let id, _), .powerToggle(let id, _),
-                 .alarmMode(let id, _), .inventorySummary(let id, _),
+                 .inventorySummary(let id, _),
                  .homeStatus(let id, _), .homeWeather(let id, _), .homeLight(let id, _, _),
-                 .securityDoor(let id, _, _), .climate(let id, _), .todoCounts(let id, _),
+                 .climate(let id, _), .todoCounts(let id, _),
                  .roomNavigation(let id, _), .roomDevice(let id, _), .deviceProvider(let id, _), .bedroom(let id, _, _),
                  .mediaRemote(let id, _), .sprinklerState(let id, _), .vacuum(let id, _),
                  .inventoryList(let id, _), .todoCollection(let id, _), .householdAwayStatus(let id, _),
@@ -443,8 +440,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public var entityId: EntityValue? {
             switch self {
             case .haEntity(_, let value), .powerToggle(_, let value): value
-            case .alarmMode(_, let value), .securityDoor(_, let value, _),
-                 .householdAwayStatus(_, let value): .literal(value)
+            case .householdAwayStatus(_, let value): .literal(value)
             case .inventorySummary, .todoCounts, .roomNavigation, .roomDevice, .deviceProvider, .bedroom,
                  .mediaRemote, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .settingsProvider, .appState, .pipeline: nil
             case .homeStatus, .homeWeather: nil
@@ -654,7 +650,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             return (light, dark)
         }
     }
-    /// A tile that navigates: its symbol, family, subtitle, optional alarm disc and the action it runs.
+    /// A tile that navigates: its symbol, family, subtitle and the action it runs.
     public struct NavigationTile: Equatable, Sendable {
         public let node: Node
         public let icon: Symbol
@@ -662,32 +658,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let selected: Policy
         public let subtitle: StringValue
         public let presentation: TilePresentation?
-        public let alarm: AlarmNavigation?
         public let action: Action
         public var roomVisibility: RoomVisibility? = nil
         public var titleProviderId: String? = nil
-    }
-    /// Canonical alarm disc beside a navigation body. Service, verb and confirmation remain provider-owned.
-    public struct AlarmNavigation: Equatable, Sendable {
-        public let sourceId: String
-        public let projection: Policy
-        public let states: [AlarmStateAppearance]
-        public let fallback: AlarmAppearance
-        public let loadingText: String
-        public let unavailableText: String
-        public let errorText: String
-        public let hiddenText: String
-    }
-    /// The alarm appearance for one alarm state.
-    public struct AlarmStateAppearance: Equatable, Sendable {
-        public let state: String
-        public let appearance: AlarmAppearance
-    }
-    /// How the alarm disc looks in one state: symbol, fill and text.
-    public struct AlarmAppearance: Equatable, Sendable {
-        public let icon: Symbol
-        public let fill: TileFill
-        public let text: String
     }
     /// A tile that toggles a data source: its symbol, binding, family and the power action.
     public struct ActionTile: Equatable, Sendable {
@@ -742,7 +715,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case collection(Collection), form(Form), recipePart(RecipePart), pinnedActions(PinnedActions)
         case statusChip(StatusChip), statusRail(StatusRail), roomOverviewTile(RoomOverviewTile)
         case weatherPanel(WeatherPanel)
-        case alarmPanel(AlarmPanel)
         case climate(ServerUIClimateControl)
         case roomCard(RoomCard), roomChip(RoomCard), roomSection(RoomSection), roomNavigationGrid(RoomNavigationGrid)
         case roomDeviceControl(ServerUIRoomDeviceControl)
@@ -786,7 +758,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .statusRail(let value): value.node
             case .roomOverviewTile(let value): value.chip.node
             case .weatherPanel(let value): value.node
-            case .alarmPanel(let value): value.node
             case .climate(let value): value.node
             case .settingsLink(let value): value.node
             case .settingsControl(let value): value.node

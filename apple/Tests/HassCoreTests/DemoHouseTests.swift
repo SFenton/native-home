@@ -42,7 +42,6 @@ struct DemoHouseTests {
 
     @Test func keepsTheShapesTheAppExercises() {
         let config = DemoHouse.config
-        #expect(config.security.garageDoors.count >= 2)
         #expect(config.bedroom.beds.count == 2)
         #expect(config.vacuums.vacuums.count >= 2)
         #expect(config.sprinklers.controllers.count >= 2)
@@ -146,14 +145,14 @@ struct DemoHouseTests {
         for id in expected { #expect(store.value(id) != nil, "no state for \(id)") }
         #expect(Set(store.allValues.keys) == expected)
         #expect(expected.contains { $0.hasPrefix("schedule.") })
-        #expect(store.value(DemoHouse.config.security.entryLockEntityId)?.state == "locked")
+        #expect(store.value(DemoHouse.config.security.vehicleLockEntityId)?.state == "locked")
     }
 
     @Test func scopesFacadesToTheDemoHouse() {
-        let demoAlarm = DemoHouse.config.security.alarmEntityId
-        let seen = HouseConfigSource.$scoped.withValue(DemoHouse.source) { SecurityConfig.alarmEntityId }
-        #expect(seen == demoAlarm)
-        let unscoped = HouseConfigSource.$scoped.withValue(HouseConfigSource()) { SecurityConfig.alarmEntityId }
+        let demoWeather = DemoHouse.config.home.weatherEntityId
+        let seen = HouseConfigSource.$scoped.withValue(DemoHouse.source) { HomeConfig.weatherEntityId }
+        #expect(seen == demoWeather)
+        let unscoped = HouseConfigSource.$scoped.withValue(HouseConfigSource()) { HomeConfig.weatherEntityId }
         #expect(unscoped.isEmpty, "Without a document the facade answers empty, never house data")
     }
 

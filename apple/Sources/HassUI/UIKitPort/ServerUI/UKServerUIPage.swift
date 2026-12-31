@@ -734,10 +734,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     let selection = weatherModeScope?.selection(for: panel.sourceId) ?? source.modeSelection
                     view.bind(panel, source: source, modeSelection: selection, action: action)
                 }
-            case .alarmPanel(let panel):
-                if let view = entry.view as? UKAlarmPanelControl {
-                    UKServerUISecurityViews.bind(panel, view: view, bag: entry.bag, page: self, renderer: renderer)
-                }
             case .stateTile(let tile):
                 UKServerUIStateTileViews.bind(tile, entry: entry, page: self, renderer: renderer,
                                               feedbackSources: feedbackSources)
@@ -899,9 +895,11 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     let memories = entry.textMemories
                     view.isSectionTitle = text.style == .sectionTitle
                     view.style = UKServerUIPreflight.textStyle(text.style)
-                    view.look = text.look
                     entry.bag.observe { [weak view, weak renderer] in
                         guard let renderer else { return }
+                        var look = text.look
+                        look.ink = look.ink?.ruled(look.inkRule, in: renderer.reader())
+                        view?.look = look
                         view?.apply(memories.string(text.value, slot: "value", bindings: renderer.bindings), unavailable: text.unavailableText)
                     }
                 }
@@ -1086,7 +1084,15 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         }
                     }
                 }
-            case .shape(let shape): (entry.view as? UKShapeView)?.apply(shape)
+            case .shape(let shape):
+                if let view = entry.view as? UKShapeView {
+                    entry.bag.observe { [weak view, weak renderer] in
+                        guard let renderer else { return }
+                        var shown = shape
+                        shown.fill = shape.fill.ruled(shape.fillRule, in: renderer.reader())
+                        view?.apply(shown)
+                    }
+                }
             case .symbol(let part):
                 if let view = entry.view as? UKSymbolPartView { UKServerUIStyleParts.bind(part, view: view, entry: entry, renderer: renderer) }
             case .chart(let chart):
@@ -1229,7 +1235,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                 }
             case .navigationTile(let tile):
                 if let view = entry.view as? UKGlassTileView {
-                    var first = true
                     let memories = entry.textMemories
                     var shownFill: D.TileFill?
                     entry.bag.observe { [weak self, weak view, weak renderer] in
@@ -1261,47 +1266,11 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                                      kind: .navigate, identifier: tile.node.id)
                         model.fillDarkRGB = fillDarkRGB
                         model.bodyHint = tile.presentation?.bodyHint
-                        var alarmSpec: TileActionSpec?
-                        if let alarm = tile.alarm, let provider = renderer.bindings.alarms[alarm.sourceId] {
-                            let projection = provider.projection
-                            let redacting = ScreenshotPrivacy.isRedacting
-                            let appearance = redacting ? alarm.fallback
-                                : alarm.states.first(where: { $0.state == projection.state })?.appearance ?? alarm.fallback
-                            model.symbol = redacting ? tile.icon.drawn : appearance.icon.drawn
-                            if case .solidRGB(let red, let green, let blue) = appearance.fill {
-                                model.fillRGB = UInt32(red) << 16 | UInt32(green) << 8 | UInt32(blue)
-                            }
-                            model.subtitle = redacting ? alarm.hiddenText
-                                : self.context.valuesPending ? alarm.loadingText
-                                : projection.failed ? alarm.errorText
-                                : EntityState.isUnavailable(projection.state) ? alarm.unavailableText : appearance.text
-                            model.isError = !redacting && projection.failed
-                            if !redacting, self.context.caller != nil {
-                                alarmSpec = projection.spec
-                                // The renderer owns the immutable ticket before showing the provider's question.
-                                model.actions = [projection.spec.with(confirmation: nil)].items
-                                model.stateCandidates = alarm.states.map(\.appearance.text)
-                                    + [alarm.fallback.text, alarm.loadingText, alarm.unavailableText, alarm.errorText, alarm.hiddenText]
-                            }
-                            model.reapplyGeneration = self.context.store.reapplyGeneration
-                            let resolution = StateStyle.alarm.resolve(
-                                EntityState(entityId: provider.entityID, state: projection.state ?? "unavailable"), entityId: provider.entityID)
-                            let look = UKStateTileLooks.look(
-                                resolution, request: .init(isInFlight: projection.spec.phase == .inFlight, failed: !redacting && projection.failed,
-                                                           isUnknown: redacting || self.context.valuesPending || EntityState.isUnavailable(projection.state)),
-                                icon: model.symbol, text: model.subtitle ?? "", isActive: model.isActive, hasDisc: !model.actions.isEmpty)
-                            model.look = look
-                            model.isWarning = look.stateClass == .warning
-                        }
-                        view.configure(model, environment: environment, animated: tile.alarm != nil && !first,
+                        view.configure(model, environment: environment, animated: false,
                                        action: { [weak self, weak view] in
                             guard let self else { return }
                             self.renderer?.activate(tile.action, from: self, source: view)
-                        }, perform: { [weak self, weak view] id in
-                            guard let self, let view, id == StateStyle.alarm.actionId, let alarmSpec else { return }
-                            self.renderer?.activateAlarm(tile, expected: alarmSpec, from: self, source: view)
                         })
-                        first = false
                         view.ukRemeasureContainers()
                     }
                 }
@@ -1691,7 +1660,7 @@ final class UKServerUINode {
         case infoBox, statusPill, pagedRow
         case collection, form, recipePart, pinnedActions
         case statusChip, statusRail, roomOverviewTile, weatherPanel
-        case alarmPanel, stateTile, stateTileWithFeedback, climate, roomCard, roomChip, roomSection, roomNavigationGrid
+        case stateTile, stateTileWithFeedback, climate, roomCard, roomChip, roomSection, roomNavigationGrid
         case roomDeviceControl, deviceControl, bedroom, dialBedSideTarget, vacuum, cameraTile, cameraVideo, cameraControls, cameraViewer
         case bootstrapMessage, notificationBanner, overlay, stack, shape, symbol, repeatNode, chart, linearGauge, dial, dialControl, arcTrack
     }
@@ -1750,10 +1719,6 @@ final class UKServerUINode {
         case .roomOverviewTile(let tile):
             view = UKGlassTileView(model: UKGlassTileModel(title: tile.chip.node.title, symbol: tile.chip.fallback.icon.drawn, isActive: false))
         case .weatherPanel(let panel): view = UKServerUIWeatherPanel(panel)
-        case .alarmPanel(let panel):
-            view = UKAlarmPanelControl(surface: surface, modes: UKServerUISecurityViews.modes(panel),
-                                      headerIdentifier: panel.node.id + ".state", modeIdentifierPrefix: panel.node.id + ".mode",
-                                      failureIdentifier: panel.node.id + ".failure")
         case .stateTile(let tile):
             if case .wakeFace = tile.binding {
                 view = UKServerUIStateTileWithFeedback(tile)
@@ -1780,7 +1745,7 @@ final class UKServerUINode {
                 onEnable: {}, onDismiss: {})
         case .bootstrapMessage: view = UKServerUIBootstrapMessage()
         case .overlay: view = UKServerUIOverlayView()
-        case .stack: view = UKStackView()
+        case .stack: view = UKStackView(surface: surface)
         case .repeatNode: view = UKRepeatView()
         case .shape: view = UKShapeView()
         case .symbol: view = UKSymbolPartView()
@@ -1876,7 +1841,6 @@ final class UKServerUINode {
         case .statusRail: .statusRail
         case .roomOverviewTile: .roomOverviewTile
         case .weatherPanel: .weatherPanel
-        case .alarmPanel: .alarmPanel
         case .stateTile(let tile):
             if case .wakeFace = tile.binding { .stateTileWithFeedback } else { .stateTile }
         case .settingsLink: .settingsLink

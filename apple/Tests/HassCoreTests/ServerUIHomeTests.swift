@@ -15,7 +15,7 @@ struct ServerUIHomeTests {
     private func configuration(_ projection: D.HomeStatus.Projection, ids: [String] = ["light.demo_a", "light.demo_b"],
                                format: D.HomeStatus.Format = .summary) -> D.HomeStatus {
         .init(projection: projection, format: format, entityIds: ids, rangeEntityId: nil,
-              alarmEntityId: "alarm_control_panel.demo_panel", awayEntityIds: ["input_boolean.demo_away"],
+              awayEntityIds: ["input_boolean.demo_away"],
               labels: .init(idle: "Idle", active: "Detected", countSuffix: " Active", loading: "Reading",
                             unavailable: "Unavailable", empty: "No members", hidden: "Hidden"))
     }
@@ -122,13 +122,10 @@ struct ServerUIHomeTests {
         #expect(noClear.unavailable && noClear.text == "Unavailable" && noClear.spoken == "Unavailable")
     }
 
-    @Test(arguments: [
-        ("disarmed", "off", "open-home"), ("disarmed", "on", "open-away"),
-        ("armed_home", "on", "open-armed"), ("triggered", "off", "open-armed")
-    ])
-    func contactsUseInjectedContextAndArmedPrecedence(_ alarm: String, _ away: String, _ expected: String) {
+    @Test(arguments: [("off", "open-home"), ("on", "open-away")])
+    func contactsUseTheInjectedAwayContext(_ away: String, _ expected: String) {
         let value = ServerUIHomeStatus.project(configuration(.contacts, ids: ["binary_sensor.demo_door"])) { id in
-            EntityState(entityId: id, state: id.hasPrefix("alarm_") ? alarm : id.hasPrefix("input_boolean.") ? away : "on")
+            EntityState(entityId: id, state: id.hasPrefix("input_boolean.") ? away : "on")
         }
         #expect(value.state == expected)
         #expect(value.active)

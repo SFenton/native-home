@@ -355,27 +355,6 @@
    "old": null
   },
   {
-   "id": "style-alarm",
-   "family": "state-style",
-   "style": "alarm",
-   "node_types": [
-    "state-tile"
-   ],
-   "domain": "alarm_control_panel",
-   "state_sets": [
-    "alarm_control_panel"
-   ],
-   "variants": [
-    {
-     "selector": "default",
-     "attributes": {}
-    }
-   ],
-   "free_text": null,
-   "evaluator": "style",
-   "old": "AlarmModeActions"
-  },
-  {
    "id": "style-robot",
    "family": "state-style",
    "style": "robot",
@@ -535,7 +514,6 @@
  "node_types_unregistered": [
   "account-header",
   "action-tile",
-  "alarm-panel",
   "bedroom-control",
   "bootstrap-message",
   "camera-controls",
@@ -543,7 +521,6 @@
   "camera-video",
   "camera-viewer",
   "climate-control",
-  "door-tile",
   "info-box",
   "navigation-tile",
   "notification-permission-banner",

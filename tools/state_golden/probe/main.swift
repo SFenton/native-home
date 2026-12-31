@@ -36,7 +36,6 @@ func provider(_ name: String, entityId: String) -> (any TileActionProviding)? {
     switch name {
     case "LockActions": LockActions(entityId: entityId)
     case "CoverActions": CoverActions(entityId: entityId)
-    case "AlarmModeActions": AlarmModeActions(entityId: entityId)
     case "VacuumActions": VacuumActions(entityId: entityId)
     default: nil
     }

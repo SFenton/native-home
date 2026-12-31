@@ -152,6 +152,8 @@ public enum HouseholdSettingsConfig {
         public static let sectionTitle = "Charge Status"
         /// The page's tiles: the document's `household.vehicleTiles`.
         public static var tiles: [Tile] { HouseConfigSource.active.read { $0.household.vehicleTiles } ?? [] }
+        /// The vehicle's door lock.
+        public static var lockEntityId: String { HouseConfigSource.active.read { $0.security.vehicleLockEntityId } ?? "" }
     }
 
     // MARK: - Every icon

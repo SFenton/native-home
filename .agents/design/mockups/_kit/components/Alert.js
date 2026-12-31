@@ -14,7 +14,7 @@
     return h('div.ui-alert' + (p.stacked || bs.length > 2 || ctx.axSize ? '.stacked' : '') + (p.field ? '.has-field' : ''), { role: 'alertdialog', 'aria-label': p.title, 'aria-modal': 'true' }, h('div.bd', h('div.ti', p.title), p.message ? h('div.ms', p.message) : null, p.field ? field(p.field) : null),
       h('div.btns', bs.map(function (b) { return h('button' + (b.role === 'destructive' ? '.destructive' : ''), { type: 'button', style: b.role === 'cancel' ? { fontWeight: 600 } : null }, b.title); })));
   }
-  Mock.register('Alert', Alert, { source: 'apple/Sources/HassUI/Features/Security/SecuritySystemSheet.swift', props: '{title, message, buttons, stacked, field, ctx}',
+  Mock.register('Alert', Alert, { source: 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift', props: '{title, message, buttons, stacked, field, ctx}',
     variants: [{ id: 'destructive', label: 'Destructive + Cancel', props: { title: 'Disarm the Security System?', message: 'Doors and motion stop triggering the alarm.', buttons: [{ title: 'Cancel', role: 'cancel' }, { title: 'Disarm' }] } },
       { id: 'single', label: 'One button (a failure notice)', props: { title: 'Sign Out couldn\u2019t complete. Try again.', buttons: [{ title: 'OK', role: 'cancel' }] } },
       { id: 'stacked', label: 'Three buttons stack', props: { title: 'Switch Vacuum?', message: 'The robot is cleaning.', buttons: [{ title: 'Switch Now', role: 'destructive' }, { title: 'Finish Cleaning First' }, { title: 'Cancel', role: 'cancel' }] } }] });

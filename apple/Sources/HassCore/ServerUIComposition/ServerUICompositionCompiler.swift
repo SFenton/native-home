@@ -46,10 +46,8 @@ struct ServerUICompositionCompiler {
     private var forecastSourcesBySurface: [String: Set<String>] = [:]
     var weatherRecordRefs: [(recordSet: ServerUIRepeat.RecordSet, sourceID: String, pointer: String)] = []
     private var powerRefs: [(String, String, Issue.Code, Bool)] = []
-    private var alarmRefs: [(String, String)] = []
     private var homeRefs: [(String, String, String)] = []
     private var homePowerRefs: [(String, String, String)] = []
-    private var doorRefs: [(String, D.DoorKind, String)] = []
     private var climateRefs: [(control: ServerUIClimateControl, propsAt: String, sourceAt: String, menusAt: String?)] = []
     private var dialTemperatureRefs: [(String, String)] = []
     private var roomRefs: [(String, String, Bool)] = []
@@ -77,10 +75,6 @@ struct ServerUICompositionCompiler {
     private var localFields: [D.LocalField] = []
     /// The document's decoded style library, which `state-tile` nodes check their bindings against.
     private var stateLibrary: ServerUIStateStyleLibrary?
-    /// The `security-door@1` sources by id, read from the raw document before any component compiles (`door-tile` lowers to a state tile).
-    private var doorSources: [String: ServerUIDoorLowering.Source] = [:]
-    /// The saved styles `door-tile` nodes lowered to; they join the document's library.
-    private var loweredStyles: [ServerUIStateStyleLibrary.Entry] = []
     private var localActions: [(String, D.LocalValue, String)] = []
     var continuousLocalRefs: [(String, String, (Double, Double, Double)?)] = []
     var continuousLiterals: [(String, D.LocalValue, String)] = []
@@ -148,7 +142,6 @@ struct ServerUICompositionCompiler {
 
     private mutating func compile(_ root: Cursor, capabilities: [String], accepting known: Set<String>,
                                   documentCanonical: String?) throws -> ServerUICompositionPublication {
-        doorSources = ServerUIDoorLowering.sources(in: root.value["document"]?["dataSources"])
         for source in root.value["document"]?["dataSources"]?.array ?? [] {
             if let id = source["id"]?.string, rawSources[id] == nil { rawSources[id] = source }
         }
@@ -349,7 +342,7 @@ struct ServerUICompositionCompiler {
             assets: assets, liveActivities: activities, localState: localFields,
             bootstrap: c.value["bootstrap"].map { try bootstrap(Cursor($0, c.path("bootstrap"))) },
             extensions: extensions,
-            stateStyles: loweredStyles.isEmpty ? stateLibrary : ServerUIStateStyleLibrary(entries: (stateLibrary?.entries ?? []) + loweredStyles),
+            stateStyles: stateLibrary,
             levels: levels, declaresSheetLevels: c.value["levels"] != nil
         )
     }
@@ -659,7 +652,6 @@ struct ServerUICompositionCompiler {
             return try .homeStatus(id: id, configuration: .init(
                 projection: projection, format: format, entityIds: ids,
                 rangeEntityId: optionalHomeEntity(inputs, "rangeEntityId"),
-                alarmEntityId: optionalHomeEntity(inputs, "alarmEntityId", domains: ["alarm_control_panel"]),
                 awayEntityIds: away,
                 labels: .init(idle: labels.s("idle"), active: labels.s("active"), countSuffix: labels.s("countSuffix"),
                               loading: labels.s("loading"), unavailable: labels.s("unavailable"),
@@ -780,15 +772,6 @@ struct ServerUICompositionCompiler {
                               photosTitle: labels.s("photosTitle"), photosMessage: labels.s("photosMessage"),
                               settings: labels.s("settings"), cancel: labels.s("cancel"))
             ))
-        }
-        if model == "alarm-mode@1" {
-            require("alarm-mode")
-            return try .alarmMode(id: id, entityId: literalEntity(c.field("inputs").field("entityId"), domain: "alarm_control_panel"))
-        }
-        if model == "security-door@1" {
-            require("security-door")
-            let inputs = try c.field("inputs"), kind: D.DoorKind = try inputs.e("kind")
-            return try .securityDoor(id: id, entityId: literalEntity(inputs.field("entityId"), domain: kind == .lock ? "lock" : "cover"), kind: kind)
         }
         if model == "sprinkler-state@1" {
             require("sprinkler-state")
@@ -1626,13 +1609,13 @@ struct ServerUICompositionCompiler {
         }
         let chipSources = try props.value["chipSources"].map { _ -> D.RoomChipSources in
             let c = try props.field("chipSources")
-            for key in ["alarmSourceId", "homeAwaySourceId"] {
+            for key in ["homeAwaySourceId"] {
                 if let id = try c.optionalString(key) { roomRefs.append((id, c.path(key), false)) }
             }
             let away = try c.field("awaySourceIds").array().map { item in
                 let id = try item.string(); roomRefs.append((id, item.pointer, false)); return id
             }
-            return try .init(alarmSourceId: c.optionalString("alarmSourceId"), homeAwaySourceId: c.optionalString("homeAwaySourceId"),
+            return try .init(homeAwaySourceId: c.optionalString("homeAwaySourceId"),
                              awaySourceIds: away, pluralContacts: c.b("pluralContacts"))
         }
         let personalization = try props.value["personalization"].map { _ -> D.RoomPersonalization in
@@ -2127,49 +2110,6 @@ struct ServerUICompositionCompiler {
                                              unavailableText: props.s("unavailableText"), errorText: props.s("errorText"),
                                              staleText: props.s("staleText"), rowAction: parts.rowAction,
                                              refreshable: parts.refreshable, emptyMessage: parts.emptyMessage))
-        case "alarm-panel":
-            require("alarm-panel"); require("alarm-mode"); require("bindings")
-            let source = try props.s("sourceId")
-            alarmRefs.append((source, props.path("sourceId")))
-            let modes = try props.field("modes").array()
-            uniqueStates(modes)
-            let states = try props.field("states").array()
-            uniqueStates(states)
-            let confirmation = try props.field("confirmation")
-            return try .alarmPanel(.init(
-                node: node, sourceId: source,
-                modes: modes.map { try .init(state: $0.s("state"), label: $0.s("label"), hint: $0.s("hint"),
-                                             icon: symbol($0.field("icon")), fill: solidFill($0.field("fill"))) },
-                states: states.map { try .init(state: $0.s("state"), appearance: alarmAppearance($0.field("appearance"))) },
-                fallback: alarmAppearance(props.field("fallback")), subtitle: props.s("subtitle"),
-                sincePrefix: props.s("sincePrefix"), separator: props.s("separator"), loadingText: props.s("loadingText"),
-                unavailableText: props.s("unavailableText"), hiddenText: props.s("hiddenText"), errorText: props.s("errorText"),
-                pendingText: props.s("pendingText"),
-                confirmation: .init(title: confirmation.s("title"), message: confirmation.s("message"),
-                                    confirmLabel: confirmation.s("confirmLabel"), cancelLabel: confirmation.s("cancelLabel")),
-                triggeredWash: solidFill(props.field("triggeredWash"))
-            ))
-        case "door-tile":
-            require("security-door"); require("bindings"); require("tiles")
-            let source = try props.s("sourceId"), kind: D.DoorKind = try props.e("kind")
-            doorRefs.append((source, kind, props.path("sourceId")))
-            let states = try props.field("states").array()
-            uniqueStates(states)
-            let allowed = kind == .lock
-                ? Set(["locked", "unlocked", "locking", "unlocking", "open", "jammed"])
-                : Set(["closed", "open", "opening", "closing"])
-            for state in states where try !allowed.contains(state.s("state")) { add(.invalidCombination, state.path("state")) }
-            let lowered = try ServerUIDoorLowering.lower(.init(
-                node: node, sourceId: source, kind: kind,
-                states: states.map { try .init(state: $0.s("state"), appearance: alarmAppearance($0.field("appearance")),
-                                              active: $0.b("active"), error: $0.b("error")) },
-                fallback: alarmAppearance(props.field("fallback")), loadingText: props.s("loadingText"),
-                hiddenText: props.s("hiddenText"), unavailableText: props.s("unavailableText"), errorText: props.s("errorText"),
-                sendingOpenText: props.s("sendingOpenText"), sendingCloseText: props.s("sendingCloseText"),
-                openLabel: props.s("openLabel"), closeLabel: props.s("closeLabel"), reverseLabel: props.s("reverseLabel")
-            ), entityId: doorSources[source]?.entityId ?? "")
-            if !loweredStyles.contains(where: { $0.style.id == lowered.style.style.id }) { loweredStyles.append(lowered.style) }
-            return .stateTile(lowered.tile)
         case "climate-control":
             require("bindings"); require("climate-source")
             let configuration = try JSONDecoder().decode(ServerUIClimateControl.Properties.self, from: JSONEncoder().encode(props.value))
@@ -2431,33 +2371,9 @@ struct ServerUICompositionCompiler {
             } else {
                 presentation = nil
             }
-            let alarm: D.AlarmNavigation?
-            if props.value["alarm"] != nil {
-                require("alarm-mode"); require("bindings")
-                let a = try props.field("alarm"), sourceId = try a.s("sourceId")
-                alarmRefs.append((sourceId, a.path("sourceId")))
-                if try props.s("family") != "neutral" { add(.invalidCombination, props.path("family")) }
-                if selected != .none { add(.invalidCombination, props.path("selected")) }
-                if let presentation, presentation.fill != .standard || presentation.fillRule != nil {
-                    add(.invalidCombination, props.path("presentation") + "/fill")
-                }
-                let subtitle = try props.field("subtitle")
-                if subtitle.value["type"] != .string("literal") || subtitle.value["value"] != .string("") {
-                    add(.invalidCombination, subtitle.pointer)
-                }
-                var states: Set<String> = []
-                let appearances = try a.field("states").array().map { s -> D.AlarmStateAppearance in
-                    let state = try s.s("state")
-                    if !states.insert(state).inserted { add(.invalidCombination, s.path("state")) }
-                    return try .init(state: state, appearance: alarmAppearance(s.field("appearance")))
-                }
-                alarm = try .init(sourceId: sourceId, projection: a.e("projection"), states: appearances,
-                                  fallback: alarmAppearance(a.field("fallback")), loadingText: a.s("loadingText"),
-                                  unavailableText: a.s("unavailableText"), errorText: a.s("errorText"), hiddenText: a.s("hiddenText"))
-            } else { alarm = nil }
             return try .navigationTile(.init(
                 node: node, icon: symbol(c.field("icon")), family: props.e("family"), selected: selected,
-                subtitle: stringValue(props.field("subtitle")), presentation: presentation, alarm: alarm, action: intent,
+                subtitle: stringValue(props.field("subtitle")), presentation: presentation, action: intent,
                 roomVisibility: roomVisibility(props, key: "roomVisibility"), titleProviderId: props.optionalString("titleProviderId")
             ))
         case "state-tile":
@@ -2617,23 +2533,6 @@ struct ServerUICompositionCompiler {
         bedroomRefs.append((sourceId, [provider], pointer))
     }
 
-    private mutating func alarmAppearance(_ c: Cursor) throws -> D.AlarmAppearance {
-        return try .init(icon: symbol(c.field("icon")),
-                         fill: solidFill(c.field("fill")), text: c.s("text"))
-    }
-
-    private func solidFill(_ c: Cursor) throws -> D.TileFill {
-        try .solidRGB(red: c.i("red"), green: c.i("green"), blue: c.i("blue"))
-    }
-
-    private mutating func uniqueStates(_ values: [Cursor]) {
-        var seen: Set<String> = []
-        for value in values {
-            if case .string(let state)? = value.value["state"], !seen.insert(state).inserted {
-                add(.invalidCombination, value.path("state"))
-            }
-        }
-    }
     private mutating func statusAppearance(_ c: Cursor) throws -> D.StatusAppearance {
         var rules = ServerUIRuleDecoder(scope: repeatScope)
         let icon = try rules.symbol(c.field("icon").value, at: c.path("icon"))
@@ -2824,10 +2723,6 @@ struct ServerUICompositionCompiler {
                 add(code, pointer)
             }
         }
-        for (id, pointer) in alarmRefs {
-            guard let source = sources[id] else { add(.invalidReference, pointer); continue }
-            if case .alarmMode = source {} else { add(.bindingType, pointer) }
-        }
         for (id, model, pointer) in homeRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
             let matches: Bool = switch source {
@@ -2847,10 +2742,6 @@ struct ServerUICompositionCompiler {
                 || (status.rangeEntityId ?? status.entityIds.first) != target {
                 add(.invalidCombination, pointer)
             }
-        }
-        for (id, kind, pointer) in doorRefs {
-            guard let source = sources[id] else { add(.invalidReference, pointer); continue }
-            if case .securityDoor(_, _, let sourceKind) = source, sourceKind == kind {} else { add(.bindingType, pointer) }
         }
         for (id, pointer) in visibilityRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
@@ -3041,11 +2932,10 @@ struct ServerUICompositionCompiler {
                 }
             case .inventoryList, .todoCollection:
                 add(.invalidReference, pointer + "/from/path")
-            case .alarmMode, .inventorySummary, .securityDoor, .todoCounts,
+            case .inventorySummary, .todoCounts,
                  .vacuum, .householdAwayStatus, .camera:
                 let fields: [String]
                 switch source {
-                case .alarmMode, .securityDoor: fields = ["phase"]
                 case .vacuum: fields = ["stateText", "batteryText", "phase"]
                 case .householdAwayStatus: fields = ["phase", "mode", "state"]
                 default: fields = ["stateText", "phase"]

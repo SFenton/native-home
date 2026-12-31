@@ -17,9 +17,7 @@ Decision: [action-navigation-tiles](../design/action-navigation-tiles.md) (owner
 - **Choice indicator (selection tiles).** A choice is `TileActionItem.selection` (`TileSelection`: `.single(isSelected:)` a check, `.ordered(position:)` the 1-based number): see the Selection face under Rollout foundations. The vacuum's Rooms and Auto-Clean tiles (`VacuumChoiceTile`, #210) use it; use it for any multi-select grid instead of a switch or checkmark row.
  **Accessibility:** a single-action tile is one element (the disc hidden only when it repeats the body exactly); otherwise the body plus each disc as a button labelled "verb title"; identifiers `<tile-id>.action.<spec.id>`.
 
-Configured security uses these primitives: `UKAlarmPanelControl` and `UKAlarmModeButton.Value` are value and closure presentation.
-`UKServerUIAlarmSource` owns the confirmation tickets and network lifetime.
-A door is a lowered `state-tile` ([state-styles](../design/state-styles.md#doors-lowered-to-the-state-tile)), never generic power.
+A door, a lock and the Security System card are authored from generic parts ([state-styles](../design/state-styles.md#cards-built-from-parts)).
 The source and its authored control stay pinned during a pending command.
 Mode order, copy and appearance are authored; service selection and the Disarm confirmation are native policy.
 
@@ -36,7 +34,6 @@ Decision: [Rollout to every page](../design/action-navigation-tiles.md#rollout-t
   | `ScriptPowerActions` | Handheld Console, Media Room Streamer (`ScriptPowerActions.all`, the document's `media.scriptPowerDevices`) | toggle-styled `power` | **tracked** | see below |
   | `BedSidePowerActions` | bed sides on the room page | toggle-styled `power` | optimistic | turning off carries a destructive **dialog** "Turn off <Name>'s Bed?"; no `call` (the bed controller's `setPower(on:)` owns the effect); `isReadOnly` (a Solo Trip traveler) dims it |
   | `HotFlashActions` | Hot Flash Mode in the bed sheet | `snowflake` → `stop.fill`, not toggle-styled | optimistic | one id `hot_flash`, labels "Start/Cancel Hot Flash Mode"; body and disc both cancel; the bed controller also commits power on start |
-  | `AlarmModeActions` | Quick Links Security System | `shield.lefthalf.filled` "Arm Home" → `shield.slash` "Disarm" | tracked | Disarm carries `AlarmModeActions.disarmConfirmation` (= `AlertCopy.disarm`); only `disarming` is in flight; `arming` and `pending` (the exit and entry delays) keep a tappable Disarm |
   | `SprinklerActions` | sprinkler controller card | `stop.fill` "Stop Watering" | momentary | ready while a valve is `open` / `opening`, **dimmed in place** while idle; `actions(for: SprinklerSnapshot)` picks the active valve |
   | `SelectionActions` (not a provider) | vacuum rooms, Solo Trip travelers | builders `single(isSelected:)`, `ordered(position:)` | optimistic | the choice lives in a controller that already owns it, so there is no entity to read and no `call`: the body and the disc both run the feature's own toggle |
 
@@ -86,7 +83,6 @@ Adopted in `UIKitPort/Features/Rooms/CustomLights`, the Quick Links sheet and `C
 | Dimmable light (`BrightnessTile`, no `onOpen`; the Custom Light sheet) | action + `power` | `BrightnessTile` is now a `GlassTile` with the drag laid over its body (`tileBodyOverlay`, `tileAdjustable`), so the disc is the pattern's; tap = power, horizontal drag = brightness, VoiceOver adjusts by 10 |
 | Custom Lights page tiles | navigation + `power` | the same tile with `onOpen`: glyph, text, the disc left of the chevron; two tracks wide; **no disc while unavailable** (the mockup's choice, as today) |
 | Home overview Lights room cards | navigation + room `power` | `RoomLightsPowerActions` (HassCore; not a `TileActionProviding`: it reads many entities): on = any light on; the call is one `turn_on` / `turn_off` on the room's group light (what the room's lights sheet makes for the whole room; web `toggleEntityId`); optimistic on the group and every light |
-| Quick Links Security System | navigation + `alarm` | `AlarmModeActions`: Arm Home while disarmed, Disarm (confirmed with `AlertCopy.disarm`) while armed, the arc only while disarming (Disarm stays tappable through the exit and entry delays); **no disc while screenshots are redacted** (its verb and glyph would give the mode away) and none without a caller |
 | Vents (Climate room detail, room card sheet, group detail) | read-only | already `kind: .state`; held by tests, nothing changed |
 
 A tile with discs takes its identifier from `tileIdentifier` (a `.accessibilityIdentifier` set from outside is inherited by the disc and replaces its own): `LightGroupTile` and `BrightnessTile` take it as a parameter. A navigation tile with a disc has no VoiceOver hint (a hint set from outside would also be read on the disc); `OpensHint` adds one to those without. `BrightnessTile`'s old `brightness.power` identifier is `<tile-id>.action.power`.

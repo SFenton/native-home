@@ -24,10 +24,15 @@ extension ServerUICompositionShape {
     /// before keep ``exactSolid``.
     static let inkSlot: Shape = .variant("type", ["solid-rgb": solidFill, "rgba": rgbaFill, "solid-appearance": inkAppearance])
 
+    /// An ink, or one chosen by rule (`sh.ink-rules@1`): the slots of a text, a shape, a symbol, and a stack's fill and border.
+    static let ruledInkSlot: Shape = .variant("type", [
+        "solid-rgb": solidFill, "rgba": rgbaFill, "solid-appearance": inkAppearance, "conditional": conditional(inkSlot)
+    ])
+
     // MARK: Text
 
     /// The fields a text carries beyond its value and style (`sh.text-style@1`), each optional.
-    static func textLookFields(adaptiveTicker: Bool = false) -> [String: Shape] {
+    static func textLookFields(adaptiveTicker: Bool = false, ruled: Bool = false) -> [String: Shape] {
         let overflow = ServerUITextLook.Overflow.allCases.filter { adaptiveTicker || $0 != .tickerWrap }
         return [
             "font": .optional(object([
@@ -38,7 +43,7 @@ extension ServerUICompositionShape {
                     "maxPoints": .optional(.number(8, 240, integer: false))
                 ]))
             ])),
-            "ink": .optional(inkSlot), "lines": .optional(.number(0, 12, integer: true)),
+            "ink": .optional(ruled ? ruledInkSlot : inkSlot), "lines": .optional(.number(0, 12, integer: true)),
             "align": .optional(.choice(ServerUITextLook.Align.allCases.map(\.rawValue))),
             "overflow": .optional(.choice(overflow.map(\.rawValue)))
         ]
@@ -71,7 +76,7 @@ extension ServerUICompositionShape {
         "surface": .optional(.variant("type", [
             "module": object(["type": fixed("module"), "density": .choice(ServerUIStack.Density.allCases.map(\.rawValue))]),
             "fill": object([
-                "type": fixed("fill"), "fill": inkSlot, "border": .optional(line),
+                "type": fixed("fill"), "fill": ruledInkSlot, "border": .optional(object(["ink": ruledInkSlot, "width": .number(0.5, 4, integer: false)])),
                 "radius": .optional(.variant("type", [
                     "token": object(["type": fixed("token"), "name": fixed("tile")]),
                     "points": object(["type": fixed("points"), "value": .number(0, 64, integer: false)])
@@ -98,7 +103,7 @@ extension ServerUICompositionShape {
             ]),
             "shape": node("shape", [
                 "props": object(["form": .choice(ServerUIShapePart.Form.allCases.map(\.rawValue)),
-                                 "width": .number(1, 1_024, integer: false), "height": .number(1, 1_024, integer: false), "fill": inkSlot])
+                                 "width": .number(1, 1_024, integer: false), "height": .number(1, 1_024, integer: false), "fill": ruledInkSlot])
             ]),
             "symbol": node("symbol", [
                 "props": object([
@@ -106,7 +111,8 @@ extension ServerUICompositionShape {
                     "size": object(["points": .number(8, 160, integer: false),
                                     "relativeTo": .optional(.choice(ServerUITextSize.allCases.map(\.rawValue))),
                                     "maxScale": .optional(.number(1, 4, integer: false))]),
-                    "rendering": .choice(ServerUISymbolPart.Rendering.allCases.map(\.rawValue)), "tint": .optional(inkSlot),
+                    "rendering": .choice(ServerUISymbolPart.Rendering.allCases.map(\.rawValue)), "tint": .optional(ruledInkSlot),
+                    "disc": .optional(object(["size": .number(8, 160, integer: false), "fill": ruledInkSlot])),
                     "trim": .optional(.choice(ServerUISymbolPart.Trim.allCases.map(\.rawValue))), "rotate": .optional(operand)
                 ]),
                 "a11y": .variant("element", [

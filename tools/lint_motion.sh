@@ -49,7 +49,7 @@ COMPONENT_FILES = [
     "HassUI/Features/CustomLights/CustomLightsScreen.swift", "HassUI/Features/CustomLights/CustomLightSheet.swift",
     "HassUI/Features/Home/Weather/WeatherBarChart.swift", "HassUI/Features/Inventory/InventoryRow.swift",
     "HassUI/Features/RoomDevices/HumidifierSheet.swift",
-    "HassUI/Features/Security/SecuritySystemSheet.swift", "HassUI/Features/Settings/AppIcon/AppIconChoiceButton.swift",
+    "HassUI/Features/Settings/AppIcon/AppIconChoiceButton.swift",
     "HassUI/Features/Sprinklers/SprinklerControllerSheet.swift", "HassUI/Features/Vacation/VacationModeScreen.swift",
     "HassUI/Features/Vacuums/VacuumControlsTab.swift", "HassUI/Features/Vacuums/VacuumRoomsTab.swift", "HassUI/Features/Vacuums/VacuumAutoCleanTab.swift",
     "HassUI/Features/Vacuums/VacuumActionsTab.swift", "HassUI/Features/Vacuums/VacuumInfoTab.swift", "HassUI/Features/Vacuums/VacuumAreaEditor.swift",

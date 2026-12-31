@@ -36,7 +36,6 @@ Each row lists state: class, lit or unlit, disc glyph. Words are Home Assistant'
 |---|---|---|
 | Garage door (`CoverActions`) | Garage door | Glyphs, words, the family fill, lockout, acknowledgement, settle and error-hold times, the error haptic, Stop or Reverse while moving |
 | Lock (`LockActions`) | Lock | Glyphs, words, the lit face while unlocked or unlocking, taps ignored while locking and unlocking, the jammed face |
-| Security System (`AlarmModeActions`) | Alarm | Arm Home and Disarm glyphs, the confirmation before Disarm, taps ignored only while disarming, Disarm tappable through arming and pending |
 
 - The garage tile's 1 s "Sending" feedback is the tile's flap guard, not an authored time. No controller times it: the phase leaves `sending` when the call is acknowledged, and `UKStateTileTransition` holds the look.
 - `StateStyleActions` is the provider over a style. `StateStyleParityTests` hold the fixed shapes' tables as golden rows and compare each built-in style with them state for state.
@@ -64,16 +63,14 @@ Each row lists state: class, lit or unlit, disc glyph. Words are Home Assistant'
 - The preview shows the tile at iPhone, iPhone Duo and iPad widths; picking a state plays the app's transition and prints the VoiceOver value.
 - For a Home Assistant lifecycle the Studio asks for the script and the error timer, checks that both exist and warns when one is missing. It installs nothing.
 
-## Doors lowered to the state tile
+## Cards built from parts
 
-`door-tile` (`sh.security-door@1`) is a decodable alias: the compiler rewrites each node into a `state-tile` over the built-in `garage-door` or `lock` style, plus a saved style named `<node id>.door` in the document's library (`ServerUIDoorLowering`, `docs` pattern: [action-tiles](../patterns/action-tiles.md)). Nothing else draws a door.
+The app has no kind for a door, a lock or an alarm. A door is a `state-tile` the maker styles in the Studio. The Security System card is a Studio template: a stack with a badge, two lines of text and a row of `button-card`s, each with its own entity, call, confirmation and colors. A maker adds, removes and rewires its buttons like any other part.
 
-- **Per state:** the authored icon, words and `active` and `error` flags become that state's rule, and the colour is the face fill when `active` and the disc glyph's ink when not (`discGlyph`, never authored); a state the door did not author reads as its fallback appearance and is not lit.
-- **Words and verbs:** the open, close and reverse labels are the disc's verbs; the sending texts are `pendingWords`; `errorText` is `errorWords`; `hiddenText` is the style's `hiddenWords` (`sh.state-style-fills@1`).
-- **Loading:** `loadingText` is an `expr` subtitle that reads the door source's `phase` and speaks only while it says `loading`. The source needs no Swift of its own: its `phase` is `loading`, `ready` or `unavailable` from the entity.
-- **Request:** a tap shows the state it asked for (`opening`, `closing`, `locking`, `unlocking`) from the style's `pendingStates`, which are the app's own feedback and never authored.
-- **Kept:** a dimmed disc while the entity cannot be read (`keepsDiscWhenUnknown`) and a disc on-state that differs from the tile's lit face (`StateRule.discOn`), neither authorable.
-- **Proof:** `ServerUIDoorEquivalenceHostedTests` compares every state and request phase with the golden the bespoke atom drew, `fill` revised to none for states that are not active (`apple/Apps/iOSTests/Fixtures/ServerUIDoorGolden.json`); `ServerUIDoorLoweringTests` holds the tables.
+- **Colors that follow state (`sh.ink-rules@1`):** a text's `ink`, a shape's `fill`, a symbol's `tint` and `disc.fill`, and a stack's `surface.fill` and `surface.border.ink` take an ink or a rule of inks; the first case that holds wins. The button that matches the state lights up this way. A change cross-fades on `state`.
+- **A symbol on a disc (`sh.symbol-disc@1`):** `disc` is a circle of 8 to 160 points behind the symbol, centred on it and scaled with it.
+- **Kept children:** a stack's `groups` and `collapse` name its children; an expanded saved component renames both together.
+- **Tests:** `ServerUIInkRulesTests`, `ServerUIInkRulesHostedTests`, and the shared `ink-rules-*` corpus.
 
 ## Tile ink and cell fit
 

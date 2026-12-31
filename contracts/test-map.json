@@ -1125,16 +1125,6 @@
    "layout_journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Security",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Security/SecuritySystemSheet",
-   "swift": [],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/Features/Settings",
    "swift": [],
    "journeys": [
@@ -1317,7 +1307,6 @@
     "ChoresConfig",
     "FoodConfig",
     "VacationConfig",
-    "SecurityConfig",
     "ChipRules",
     "ClimateLogic",
     "ClimateController",
@@ -1839,11 +1828,6 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Security/",
-   "swift": [],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Setup/",
    "swift": [
     "SetupFlow"
@@ -1969,7 +1953,6 @@
   {
    "prefix": "apple/Sources/HassCore/Connection/ServiceCall",
    "swift": [
-    "SecurityConfig",
     "HouseholdSettings",
     "MediaRemote",
     "OptimisticActions",
@@ -2066,12 +2049,6 @@
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/Sprinklers/",
    "hosted": [
     "UKHostedSprinkler*Tests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Security/",
-   "hosted": [
-    "ServerUISecurityHostedTests"
    ]
   },
   {
@@ -2717,7 +2694,6 @@
     "ServerUIPartsHostedTests",
     "ServerUIBedroomTilesHostedTests",
     "ServerUIDeviceGapHostedTests",
-    "ServerUIDoorEquivalenceHostedTests",
     "UKHostedSliderPowerSpinTests"
    ]
   },
@@ -2808,12 +2784,12 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIDoorLowering",
+   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIInk",
    "swift": [
-    "ServerUIDoorLoweringTests"
+    "ServerUIInkRules"
    ],
    "hosted": [
-    "ServerUIDoorEquivalenceHostedTests"
+    "ServerUIInkRulesHostedTests"
    ],
    "journeys": []
   },
@@ -2833,28 +2809,6 @@
    "swift": [
     "ServerUIVacuum",
     "VacuumLoweringSymbolTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIAlarmSource",
-   "swift": [
-    "ServerUISecurity",
-    "StateStyle"
-   ],
-   "hosted": [
-    "ServerUISecurityHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUISecurityViews",
-   "swift": [
-    "ServerUISecurity",
-    "StateStyle"
-   ],
-   "hosted": [
-    "ServerUISecurityHostedTests"
    ],
    "journeys": []
   },

@@ -160,6 +160,55 @@ import Testing
         #expect(throws: E(.unknownVariant, "/document/pages/0/components/0/props/control")) { try P.decode(bytes) }
     }
 
+    // MARK: The security system kinds
+
+    /// The home fixture with `node` as the last component of its first page; the pointer names it.
+    private static func withNode(_ node: [String: Any]) throws -> (bytes: Data, pointer: String) {
+        var pointer = ""
+        let bytes = try corpus("fixture-home-domains") { root in
+            var document = try #require(root["document"] as? [String: Any])
+            var pages = try #require(document["pages"] as? [[String: Any]])
+            var nodes = try #require(pages[0]["components"] as? [[String: Any]])
+            pointer = "/document/pages/0/components/\(nodes.count)"
+            nodes.append(node.merging(["id": "old", "title": "Old", "layout": ["span": 1]]) { $1 })
+            pages[0]["components"] = nodes
+            document["pages"] = pages
+            root["document"] = document
+        }
+        return (bytes, pointer)
+    }
+
+    private static var shield: [String: Any] { ["type": "sf-symbol", "name": "shield", "rendering": "canonical", "unavailable": "fallback"] }
+    private static var look: [String: Any] { ["icon": shield, "fill": ["type": "solid-rgb", "red": 1, "green": 2, "blue": 3], "text": "Off"] }
+
+    @Test(arguments: ["alarm-panel", "door-tile"])
+    func theSecurityNodesAreRefused(_ type: String) throws {
+        let (bytes, pointer) = try Self.withNode(["type": type, "props": ["sourceId": "x", "states": [String](), "fallback": Self.look]])
+        #expect(throws: E(.unknownVariant, pointer + "/type")) { try P.decode(bytes) }
+    }
+
+    @Test(arguments: [("alarm-mode@1", "sh.alarm-mode@1"), ("security-door@1", "sh.security-door@1")])
+    func theSecurityModelsAndTheirCapabilitiesAreRefused(_ model: String, _ capability: String) throws {
+        let source: [String: Any] = ["id": "old", "kind": "model", "model": model, "inputs": ["entityId": ["type": "literal", "value": "lock.demo_old"]]]
+        let (bytes, pointer) = try Self.adding(source)
+        #expect(throws: E(.unknownVariant, pointer + "/model")) { try P.decode(bytes) }
+        let declared = try Self.adding(source, capabilities: [capability]).bytes
+        let error = try #require(throws: E.self) { try P.decode(declared) }
+        #expect(error.code == .unsupportedCapability && error.capability == capability)
+        #expect(!P.supportedCapabilities.contains("sh.alarm-panel@1"))
+    }
+
+    @Test func theAlarmFieldsOfOtherPartsAreRefused() throws {
+        let (status, statusPointer) = try Self.adding(Self.homeStatus(["alarmEntityId": ["type": "literal", "value": "sensor.demo_second"]]))
+        #expect(throws: E(.unknownField, statusPointer + "/inputs/alarmEntityId")) { try P.decode(status) }
+        let chip = try Self.roomChip { $0["chipSources"] = ["alarmSourceId": "source-state", "awaySourceIds": [String](), "pluralContacts": false] }
+        #expect(throws: E(.unknownField, "\(Self.chipProps)/chipSources/alarmSourceId")) { try P.decode(chip) }
+        let (tile, tilePointer) = try Self.withNode(["type": "navigation-tile", "icon": Self.shield, "props": [
+            "family": "neutral", "selected": "none", "subtitle": ["type": "literal", "value": ""], "alarm": ["sourceId": "x", "states": [String](), "fallback": Self.look]],
+            "action": ["type": "push", "pageId": "page-home", "arguments": [String: Any](), "origin": "sender", "duplicate": "reuse-nearest"]])
+        #expect(throws: E(.unknownField, tilePointer + "/props/alarm")) { try P.decode(tile) }
+    }
+
     // MARK: House document
 
     private static func house(_ change: (inout [String: Any]) throws -> Void) throws -> Data {
@@ -191,8 +240,20 @@ import Testing
         #expect(try HouseConfig.decode(bytes) == DemoHouse.config)
     }
 
+    /// The alarm and door keys the Security screen once read. The Studio's layout names both now.
+    @Test func leftoverSecurityKeysInAHouseDocumentAreIgnored() throws {
+        let bytes = try Self.house { root in
+            var section = try #require(root["security"] as? [String: Any])
+            #expect(["alarmEntityId", "garageDoors"].allSatisfy { section[$0] == nil }, "the app no longer writes them")
+            section["alarmEntityId"] = "alarm_control_panel.demo_old"
+            section["garageDoors"] = [["title": "Demo Door", "entityId": "cover.demo_old"]]
+            root["security"] = section
+        }
+        #expect(try HouseConfig.decode(bytes) == DemoHouse.config)
+    }
+
     /// The status chip names a sheet and a tone the app no longer has, so it must leave the house document before this app is installed.
-    @Test(arguments: [("sheet", "airQuality"), ("tone", "air"), ("sheet", "climate"), ("tone", "climate")])
+    @Test(arguments: [("sheet", "airQuality"), ("tone", "air"), ("sheet", "climate"), ("tone", "climate"), ("sheet", "security"), ("tone", "security")])
     func aStatusChipNamingARemovedSheetOrToneRefusesTheHouseDocument(_ key: String, _ value: String) throws {
         let bytes = try Self.house { root in
             var home = try #require(root["home"] as? [String: Any])

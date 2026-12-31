@@ -62,13 +62,6 @@ struct TileClassificationTests {
         for card in garage { #expect(TileActionCatalog.classification(of: card) == .action(1)) }
     }
 
-    @Test func securityTiles() {
-        for tile in SecurityConfig.controlTiles + SecurityConfig.vehicleTiles {
-            let expected: TileClassification = tile.kind == .alarm ? .navigation(actionCount: 0) : .action(1)
-            #expect(TileActionCatalog.classification(of: tile) == expected, "\(tile.title)")
-        }
-    }
-
     @Test func mediaTiles() {
         for card in MediaPageConfig.cards {
             let result = TileActionCatalog.classification(of: card)

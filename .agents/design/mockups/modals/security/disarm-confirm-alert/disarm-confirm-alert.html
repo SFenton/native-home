@@ -29,7 +29,7 @@
   Mock.mount({
     kind: 'modal', id: 'disarm-confirm-alert', title: 'Disarm the Security System? (alert)', area: 'security', status: 'shipped',
     summary: 'The confirmation that always precedes Disarm: a system alert with a red Disarm and Cancel. Arming never asks. The alert is attached to the alarm card, so it appears over the Security System sheet or straight over the Security page.',
-    source: ['apple/Sources/HassUI/Features/Security/SecuritySystemSheet.swift', 'apple/Sources/HassCore/Config/SecurityConfig.swift', 'apple/Sources/HassUI/Features/Security/SecurityScreen.swift'],
+    source: ['apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift'],
     spec: ['.agents/pages/security/ios.md', '.agents/pages/security/spec.md', '.agents/design/direction-g.md'],
     patterns: ['modal-sheet', 'optimistic-actions'],
     hig: ['Alerts', 'Color', 'Dynamic Type'],

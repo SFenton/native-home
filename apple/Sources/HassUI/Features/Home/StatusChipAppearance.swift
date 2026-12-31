@@ -20,8 +20,6 @@ struct StatusChipAppearance: Equatable {
     /// A contact chip's glyphs.
     static let doorClosedSymbol = "door.left.hand.closed"
     static let doorOpenSymbol = "door.left.hand.open"
-    /// The alert glyph on an open door while the system is armed.
-    static let alertSymbol = "exclamationmark.triangle"
 
     // MARK: - Contact
 
@@ -32,7 +30,6 @@ struct StatusChipAppearance: Equatable {
         case .allClosed: .contactClosed
         case .openHome: .contactOpenHome
         case .openAway: .contactOpenAway
-        case .openArmed: .contactOpenArmed
         }
     }
 
@@ -42,7 +39,6 @@ struct StatusChipAppearance: Equatable {
         case .unavailable: fallback
         case .allClosed: doorClosedSymbol
         case .openHome, .openAway: doorOpenSymbol
-        case .openArmed: alertSymbol
         }
     }
 
@@ -55,7 +51,7 @@ struct StatusChipAppearance: Equatable {
 
     // MARK: - Home
 
-    /// A Home or Security chip.
+    /// A Home chip.
     /// - Parameters:
     ///   - chip: The chip's config.
     ///   - read: Looks up an entity's current state.
@@ -65,9 +61,6 @@ struct StatusChipAppearance: Equatable {
         switch chip.tone {
         case .light:
             return StatusChipAppearance(symbol: symbol, family: .lights, isFilled: entity?.isActive ?? false)
-        case .security:
-            let family = ColorFamily.security(alarmState: entity?.state)
-            return StatusChipAppearance(symbol: symbol, family: family, isFilled: family != nil)
         case .contact:
             let state = ContactChipState.current(isOpen: RoomOverview.openContactCount(read: read) > 0, read: read)
             return contact(state, fallbackSymbol: symbol)

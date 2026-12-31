@@ -403,11 +403,10 @@ class HouseFacadeGuardTests(unittest.TestCase):
 
     def test_flags_one_line_static_lets_across_every_batch(self):
         for line in (
-            "    static let chips = HomeConfig.statusChips.filter { $0.sheet == .security }",
+            "    static let chips = HomeConfig.statusChips.filter { $0.sheet == .lights }",
             "    public static let weather = HomeConfig.weatherEntityId",
-            "    public static let contactSensorsEntityId = SecurityConfig.contactSensorsEntityId",
-            "    static let doors: [SecurityConfig.Tile] = SecurityConfig.controlTiles",
-            "    public static let securityEntityId = QuickLinks.securityEntityId",
+            "    public static let contactSensorsEntityId = ClimateConfig.contactSensorsEntityId",
+            "    public static let items = QuickLinks.items",
             "    static let weather = WeatherEntities.weather",
             "    static let hub = ClimateConfig.hubEntityId",
             "    static let beds = MasterBedroom.beds",
@@ -430,7 +429,7 @@ class HouseFacadeGuardTests(unittest.TestCase):
 
     def test_flags_a_multi_line_initializer(self):
         source = ("enum A {\n    static let tiles: [Tile] = [\n        .init(title: \"Doors\",\n"
-                  "              entityId: SecurityConfig.vehicleLockEntityId),\n    ]\n}\n")
+                  "              entityId: ClimateConfig.hubEntityId),\n    ]\n}\n")
         self.assertEqual(self.flagged(source), [2])
         chained = "    static let ids = FoodConfig.spaces\n        .map(\\.entityId)\n"
         self.assertEqual(self.flagged(chained), [1])

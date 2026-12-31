@@ -113,7 +113,7 @@ import Testing
 
     private func configuration(_ projection: D.HomeStatus.Projection, ids: [String]) -> D.HomeStatus {
         .init(projection: projection, format: .summary, entityIds: ids, rangeEntityId: nil,
-              alarmEntityId: nil, awayEntityIds: [],
+              awayEntityIds: [],
               labels: .init(idle: "Idle", active: "Detected", countSuffix: " On", loading: "Reading",
                             unavailable: "Unavailable", empty: "None", hidden: "Hidden"))
     }
