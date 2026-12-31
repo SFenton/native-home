@@ -2193,18 +2193,6 @@
    }
   },
   {
-   "name": "RoomOverviewStyle",
-   "kind": "enum",
-   "file": "apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift",
-   "pattern": "room-overview-sheet",
-   "tests": {
-    "swift": [
-     "RoomOverview"
-    ],
-    "journeys": []
-   }
-  },
-  {
    "name": "ScreenshotPrivacy",
    "kind": "enum",
    "file": "apple/Sources/HassUI/Common/ScreenshotPrivacy.swift",

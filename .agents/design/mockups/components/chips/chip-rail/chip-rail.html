@@ -56,7 +56,7 @@
       'hinge: state "hinge" and the in-context Duo frame show the scrolling rail crossing the fold (was: stopping 24 pt short); "hinge-wrap" keeps the 24 pt gap for a wrapped accessibility-size rail.',
       'scroll (every width): the scroller is UIKit (HostedHorizontalScroll); the mockup rail scrolls natively; its leading edge is the 16 pt margin.',
       'FlowLayout uses: ChipRail (regular), the vacuum sheet\'s status chips and room-order capsules (VacuumOrderChip, spacing 6), and RecipeDetail\'s ChipFlow (secondary capsules). They are drawn here as stand-ins of those views; the vacuum and recipe batches own their sheets.',
-      'Chip colours (Lights amber, Security mode fill, Climate gradient, AQI, Occupancy, Contact) come from StatusChipAppearance; see the Home mockup for every chip state.',
+      'Chip colours (Lights amber, Security mode fill, Climate gradient, AQI, Occupancy, Contact) come from the document; see the Home mockup for every chip state.',
     ],
     changelog: [{ date: '2026-10-23', note: 'First pass: scroll, wrap, hinge gap, FlowLayout uses, in context on iPhone, iPad and unfolded Duo, AX5.' }, { date: '2026-10-26', note: 'In flight (fix/duo-tabbar-chip-rail, owner): one scrolling row on every width, across the hinge; wrap only at accessibility sizes; the hinge gap applies to a wrapped rail only.' }],
   });

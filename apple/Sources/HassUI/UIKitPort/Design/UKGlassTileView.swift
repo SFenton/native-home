@@ -163,7 +163,8 @@ struct UKGlassTileModel {
         if isError { return subtitle ?? "Error" }
         // A tile built from action items speaks its state line; the toggle semantics live on the discs.
         if kind == .toggle { return usesItems ? (subtitle ?? (isActive ? "On" : "Off")) : (isActive ? "On" : "Off") }
-        return subtitle ?? ""
+        // A styled tile whose author left its line blank still says the state its glyph and fill show.
+        return subtitle ?? look?.text ?? ""
     }
 
     /// The state line as its own text element reads: a line break (two-line tiles) reads as a pause, and the audit finds no raw break in a label.

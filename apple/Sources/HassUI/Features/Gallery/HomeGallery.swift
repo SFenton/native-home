@@ -21,9 +21,8 @@ enum HomeFixtures {
         add(WeatherFixtures.states(
             condition: environment["FENTON_GALLERY_WEATHER_CONDITION"] ?? "rainy", night: environment["FENTON_GALLERY_WEATHER_NIGHT"] == "1",
             airQuality: environment["FENTON_GALLERY_WEATHER_NOAQI"] != "1"))
-        // Every third light on, so the Lights chip fills and the overview has rooms in both sections.
-        add(RoomOverview.lightEntityIds.enumerated().map { EntityState(entityId: $1, state: $0.isMultiple(of: 3) ? "on" : "off") })
-        add(RoomOverview.contactEntityIds.enumerated().map { EntityState(entityId: $1, state: $0 == 0 ? "on" : "off") })
+        // Every third light on, so the overview has rooms in both sections.
+        add(RoomGroups.allLights.flatMap(\.items).enumerated().map { EntityState(entityId: $1.entityId, state: $0.isMultiple(of: 3) ? "on" : "off") })
         for toggle in HomeConfig.guestToggles {
             let on = environment["FENTON_GALLERY_GUESTS"] != "0" && toggle.entityId == HomeConfig.guestToggles.first?.entityId
             byId[toggle.entityId] = EntityState(entityId: toggle.entityId, state: on ? "on" : "off")

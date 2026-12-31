@@ -203,7 +203,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         XCTAssertTrue(caller.calls.isEmpty)
     }
 
-    func testUnavailableRoomStillOpensItsReadOnlyContactDetail() throws {
+    func testUnavailableRoomStillOpensItsReadOnlyDetail() throws {
         let caller = HostedCaller()
         let host = try host(caller: caller)
         let window = HostedPage.show(host, size: HostedPage.inScene(HostedPage.phoneSize))
@@ -222,13 +222,9 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         XCTAssertGreaterThan(nextRoom.frame.minX, originalTrack.minX)
         XCTAssertEqual(nextRoom.frame.minY, originalTrack.minY, accuracy: 0.1)
 
-        host.pageContext.store.apply([
-            EntityState(entityId: "binary_sensor.demo_entity_78", state: "on"),
-            EntityState(entityId: "binary_sensor.demo_entity_289", state: "unavailable")
-        ])
-        XCTAssertTrue(HostedPage.until { nextRoom.accessibilityValue == "1 Window Open, 1 sensor unavailable" })
+        host.pageContext.store.apply([EntityState(entityId: "binary_sensor.demo_entity_78", state: "on")])
+        XCTAssertTrue(HostedPage.until { nextRoom.model.subtitle == "on" }, "with no authored words the tile says the entity's own state")
         XCTAssertTrue(overview.nodes["hc-contacts-demo-room-2-tile"]?.view === nextRoom)
-        XCTAssertNil(nextRoom.model.subtitle)
 
         host.pageContext.store.apply([EntityState(entityId: "binary_sensor.demo_entity_77", state: "unavailable")])
         XCTAssertTrue(HostedPage.until { room.accessibilityValue == "Unavailable" })

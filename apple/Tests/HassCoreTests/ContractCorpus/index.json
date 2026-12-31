@@ -16176,9 +16176,9 @@
       "note": "A lights room overview: on for a room with one light, count for more, off and unavailable."
     },
     {
-      "file": "accept/state-words-overview-contacts-unavailable.json",
+      "file": "accept/state-words-overview-entity-unavailable.json",
       "outcome": "accept",
-      "note": "A contacts overview takes only the unavailable word: its other phrases are computed (\"2 Doors Open\")."
+      "note": "An overview that is not a lights room takes only the unavailable word: it draws its entity's own state."
     },
     {
       "file": "accept/state-words-max-length-brightness.json",
@@ -16227,18 +16227,18 @@
       }
     },
     {
-      "file": "reject/state-words-overview-contacts-on.json",
+      "file": "reject/state-words-overview-entity-on.json",
       "outcome": "reject",
-      "note": "A contacts overview computes its phrases: \"on\" is a key it cannot draw.",
+      "note": "An entity overview draws the state itself: \"on\" is a key it cannot draw.",
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/words/on"
       }
     },
     {
-      "file": "reject/state-words-overview-contacts-off.json",
+      "file": "reject/state-words-overview-entity-off.json",
       "outcome": "reject",
-      "note": "A contacts overview has no \"off\" either.",
+      "note": "An entity overview has no \"off\" either.",
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/words/off"

@@ -39,6 +39,8 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
     var isCurrent: Bool { recordService.isCurrent }
     private(set) var copiedVersion: String?
     private var iconName: String?
+    private let flows = UKServerUIFlowWindows()
+    private let flowWindow = UUID()
     private let name: String
     private let defaults: UserDefaults
     private let defaultsName = "ServerUIPreviewFixtures-" + UUID().uuidString
@@ -171,8 +173,14 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
         }
     }
 
-    func collections() throws -> [String: ServerUIRowCollection] {
-        var result: [String: ServerUIRowCollection] = [:]
+    /// The document's Data Flows over the fixture house (a service call or a live feed is refused, as nothing here has a server), and the
+    /// performance providers' lists.
+    func collections(for document: ServerUICompositionDocument) throws -> [String: ServerUIRowCollection] {
+        let entities = UKServerUIProductionProviders.entitySources(of: document)
+        var result = flows.collections(for: document, window: flowWindow, start: true, hostKey: entities) {
+            UKServerUIProductionProviders.flowHost(store: store, feed: nil, entitySources: entities, user: { nil }, appState: nil,
+                                                   call: { _, _, _, _, _ in throw UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery") })
+        }
         for case let provider as UKServerUIPerformanceProvider in settings.values {
             for (key, value) in provider.collections {
                 let id = "performance-" + key

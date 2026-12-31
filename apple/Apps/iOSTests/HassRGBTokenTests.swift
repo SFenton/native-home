@@ -35,7 +35,7 @@ final class HassRGBTokenTests: XCTestCase {
         let tint: [(String, Color, HassRGB)] = [
             ("light", T.Tint.light, T.RGB.Tint.light), ("security", T.Tint.security, T.RGB.Tint.security),
             ("climate", T.Tint.climate, T.RGB.Tint.climate), ("success", T.Tint.success, T.RGB.Tint.success),
-            ("contact", T.Tint.contact, T.RGB.Tint.contact), ("air", T.Tint.air, T.RGB.Tint.air),
+            ("air", T.Tint.air, T.RGB.Tint.air),
             ("vacuum", T.Tint.vacuum, T.RGB.Tint.vacuum), ("warning", T.Tint.warning, T.RGB.Tint.warning),
             ("slate", T.Tint.slate, T.RGB.Tint.slate), ("heat", T.Tint.heat, T.RGB.Tint.heat),
             ("cool", T.Tint.cool, T.RGB.Tint.cool), ("water", T.Tint.water, T.RGB.Tint.water),

@@ -342,6 +342,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         super.init(nibName: nil, bundle: nil)
         tabBag.logicTally = bindings.logicTally
         bindings.readerProvider = { [unowned self] in self.reader() }
+        bindings.flowCollection = { [weak self] in self?.collections[$0] }
         nativeExitGate = .init(blocksExit: { [weak self] page in
             guard let self else { return true }
             return self.attachedSettingsProviders(from: page).contains(where: \.blocksExit)

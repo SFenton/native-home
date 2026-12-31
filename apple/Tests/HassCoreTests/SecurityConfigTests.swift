@@ -9,7 +9,6 @@ struct SecurityConfigTests {
     @Test func tilesMatchTheWebInOrder() {
         #expect(SecurityConfig.controlTiles.map(\.title) == ["Security System", "Front Door", "Left Door", "Right Door"])
         #expect(SecurityConfig.controlTiles.map(\.kind) == [.alarm, .lock, .garageDoor, .garageDoor])
-        #expect(SecurityConfig.controlTiles[0].entityId == HomeConfig.statusChips.first { $0.sheet == .security }?.entityId)
         #expect(SecurityConfig.vehicleTiles.map(\.entityId) == ["lock.demo_lock_1"])
         #expect(!SecurityConfig.showsVehicleSection, "The web hides the Vehicle section")
         let ids = (SecurityConfig.controlTiles + SecurityConfig.vehicleTiles).map(\.id)

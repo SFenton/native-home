@@ -52,6 +52,15 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
         #expect(style.resolve(entity("switch.demo_x", "unavailable"), entityId: "switch.demo_x").words == "Gone")
     }
 
+    @Test func unavailableAndUnknownMayHaveTheirOwnWords() {
+        let style = StateStyle(id: "t", name: "T", domain: "sensor", actionId: "t", rules: [
+            StateRule(["on"], .resting), StateRule(["unavailable"], .unknown, words: "Offline"), StateRule(["unknown"], .unknown, words: "Not Known"),
+        ])
+        #expect(style.resolve(entity("sensor.demo_x", "unavailable"), entityId: "sensor.demo_x").words == "Offline")
+        #expect(style.resolve(entity("sensor.demo_x", "unknown"), entityId: "sensor.demo_x").words == "Not Known")
+        #expect(style.resolve(nil, entityId: "sensor.demo_x").words == "Offline", "a missing entity is unavailable")
+    }
+
     @Test func aMapWithNoActionGainsNoDisc() {
         let style = StateStyle(id: "t", name: "T", domain: "sensor", actionId: "t", rules: [StateRule(["home"], .resting)])
         #expect(style.resolve(entity("sensor.demo_x", "unavailable"), entityId: "sensor.demo_x").action == nil)

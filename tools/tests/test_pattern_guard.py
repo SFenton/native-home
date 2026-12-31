@@ -403,9 +403,8 @@ class HouseFacadeGuardTests(unittest.TestCase):
 
     def test_flags_one_line_static_lets_across_every_batch(self):
         for line in (
-            "    static let chips = HomeConfig.statusChips.filter { $0.sheet == .security }",
+            "    static let chips = HomeConfig.cameras.filter { $0.isWide }",
             "    public static let weather = HomeConfig.weatherEntityId",
-            "    public static let contactSensorsEntityId = SecurityConfig.contactSensorsEntityId",
             "    static let doors: [SecurityConfig.Tile] = SecurityConfig.controlTiles",
             "    public static let securityEntityId = QuickLinks.securityEntityId",
             "    static let weather = WeatherEntities.weather",
@@ -440,8 +439,8 @@ class HouseFacadeGuardTests(unittest.TestCase):
 
     def test_allows_computed_vars_comments_and_other_reads(self):
         for source in (
-            "    static var chips: [HomeConfig.StatusChip] { HomeConfig.statusChips }\n",
-            "    static let tint = HomeConfig.ChipTone.light\n",
+            "    static var cameras: [HomeConfig.Camera] { HomeConfig.cameras }\n",
+            "    static let tint = HomeConfig.Tone.light\n",
             "    static let title = \"Quick Links\"\n",
             "    static let id = 1 // was Vacation.modeEntityId\n",
             "    /// static let mode = Vacation.modeEntityId\n",

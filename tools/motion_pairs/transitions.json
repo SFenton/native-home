@@ -6,17 +6,17 @@
   "tools/parity_loop/surfaces.json",
   ".agents/patterns/*.md"
  ],
- "count": 224,
+ "count": 222,
  "byKind": {
   "alert": 7,
-  "control": 90,
+  "control": 89,
   "dialog": 7,
   "flow": 20,
   "full-screen-cover": 1,
   "policy": 13,
   "push": 23,
   "push-in-sheet": 14,
-  "sheet": 39,
+  "sheet": 38,
   "tab-switch": 10
  },
  "proposalsSkipped": 54,
@@ -2433,8 +2433,7 @@
    "trigger": {
     "from": [
      "room-overview-lights",
-     "room-overview-occupancy",
-     "room-overview-contacts"
+     "room-overview-occupancy"
     ],
     "reference": {
      "launch": "--gallery-fixture",
@@ -2447,7 +2446,7 @@
     },
     "native": {
      "launch": "--server-ui-preview",
-     "route": "device-group-{light,climate,contact,occupancy}-N (57 modals) and hc-*-detail pages",
+     "route": "device-group-{light,climate,occupancy}-N (57 modals) and hc-*-detail pages",
      "steps": [
       "Home",
       "Status rail chip",
@@ -2485,8 +2484,7 @@
    "trigger": {
     "from": [
      "room-overview-lights",
-     "room-overview-occupancy",
-     "room-overview-contacts"
+     "room-overview-occupancy"
     ],
     "reference": {
      "launch": "--gallery-fixture",
@@ -2499,7 +2497,7 @@
     },
     "native": {
      "launch": "--server-ui-preview",
-     "route": "device-group-{light,climate,contact,occupancy}-N (57 modals) and hc-*-detail pages",
+     "route": "device-group-{light,climate,occupancy}-N (57 modals) and hc-*-detail pages",
      "steps": [
       "Home",
       "Status rail chip",
@@ -2510,105 +2508,6 @@
    },
    "expect": {
     "text": "brightness drag: tile lifts, bubble, haptic tick every 10%",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "room-overview-contacts",
-   "itemKind": "modal",
-   "area": "home",
-   "title": "Contact Sensors overview",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "room-overview-sheet",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "room-overview-contacts:sheet",
-   "kind": "sheet",
-   "presentation": "sheet (page, large; chip sheet)",
-   "trigger": {
-    "from": [
-     "home",
-     "security"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Home status chip: Contacts (large sheet)",
-     "steps": [
-      "Home",
-      "manual: Status rail: Contacts chip"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "hc-overview-contacts",
-     "steps": [
-      "Home",
-      "manual: Status rail: Contacts chip"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "room-overview-contacts",
-   "itemKind": "modal",
-   "area": "home",
-   "title": "Contact Sensors overview",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "room-overview-sheet",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "room-overview-contacts:control-1",
-   "kind": "control",
-   "trigger": {
-    "from": [
-     "home",
-     "security"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Home status chip: Contacts (large sheet)",
-     "steps": [
-      "Home",
-      "manual: Status rail: Contacts chip"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "hc-overview-contacts",
-     "steps": [
-      "Home",
-      "manual: Status rail: Contacts chip"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "room tiles push a detail page inside the sheet: plain push, no zoom (owner 2026-10-22)",
     "tokens": [],
     "seconds": [],
     "cut": false

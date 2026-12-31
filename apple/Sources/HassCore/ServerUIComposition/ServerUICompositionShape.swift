@@ -493,8 +493,6 @@ enum ServerUICompositionShape {
             "visibility": .optional(roomVisibility),
             "alternate": .optional(object(["when": roomVisibility, "sourceId": id, "showState": .bool,
                                            "subtitleSourceIds": array(id, 16)])),
-            "chipSources": .optional(object(["alarmSourceId": .optional(id), "homeAwaySourceId": .optional(id),
-                                             "awaySourceIds": array(id, 16), "pluralContacts": .bool])),
             "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),
             "stateColors": .optional(array(object(["state": .text(160, blank: false), "fill": solidSlot]), 32)),
             "action": .optional(navigationAction), "power": .optional(roomPowerAction)
@@ -656,7 +654,7 @@ enum ServerUICompositionShape {
             "status-chip": node("status-chip", ["props": object(statusProps), "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)]),
             "status-rail": node("status-rail", ["props": object([:]), "children": array(.component, 20)]),
             "room-overview-tile": node("room-overview-tile", [
-                "props": object(statusProps.merging(["hidesContactSubtitle": .bool, "powerSourceId": .optional(id), "words": .optional(stateWords)])),
+                "props": object(statusProps.merging(["powerSourceId": .optional(id), "words": .optional(stateWords)])),
                 "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)
             ]),
             "weather-panel": node("weather-panel", ["props": weatherProps, "action": .optional(homeNavigationAction)]),
@@ -786,7 +784,7 @@ enum ServerUICompositionShape {
                     "binding": object(["sourceId": id, "projection": fixed("status-overview@1")]),
                     "props": object([
                         "overviewFace": object(statusProps.filter { $0.key != "sourceId" }.merging([
-                            "hidesContactSubtitle": .bool, "powerSourceId": .optional(id),
+                            "powerSourceId": .optional(id),
                             "action": .optional(ruledHomeNavigationAction)
                         ])),
                         "words": .optional(stateWords)

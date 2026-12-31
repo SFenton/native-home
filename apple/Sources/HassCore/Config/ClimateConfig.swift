@@ -28,8 +28,6 @@ public enum ClimateConfig {
     public static var vacationModeEntityId: String { Vacation.modeEntityId }
     /// Automatic Thermostat: Home Assistant's thermostat control.
     public static var integrationEntityId: String { read { $0.integrationEntityId } ?? "" }
-    /// The aggregate contact sensor; the Open Contact Sensors section shows only while it is on.
-    public static var contactSensorsEntityId: String { SecurityConfig.contactSensorsEntityId }
 
     // MARK: - Automation
 
@@ -107,21 +105,6 @@ public enum ClimateConfig {
 
     /// The room with `key`, if any.
     public static func room(key: String) -> Room? { rooms.first { $0.key == key } }
-
-    // MARK: - Contact sensors
-
-    /// One contact sensor in the Open Contact Sensors section.
-    public struct ContactSensor: Identifiable, Hashable, Sendable, Codable {
-        public var entityId: String
-        public var title: String
-        public var id: String { entityId }
-
-        /// A window icon when the title names a window, else a door (web `OpenContactSensorCard`).
-        public var isWindow: Bool { title.lowercased().contains("window") }
-    }
-
-    /// `THERMOSTAT_CONTACT_SENSORS`: `CONTACT_GROUPS` (`atAGlance.ts:707`) with group-prefixed titles.
-    public static var contactSensors: [ContactSensor] { read { $0.contactSensors } ?? [] }
 
     // MARK: - Copy
 

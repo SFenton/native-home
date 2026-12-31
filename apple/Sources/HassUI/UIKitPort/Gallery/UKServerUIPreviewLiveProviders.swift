@@ -14,7 +14,7 @@ import UIKit
 /// feedback provider, a to-do, inventory or recipe collection, a data flow, a media remote or a bedroom was refused whole
 /// (`unavailable_source`). This type builds each of those the way ``UKServerUIProductionProviders`` does, through the same static
 /// builders (``UKServerUIHouseholdProviders``, ``UKServerUIRecordProviders``, ``UKServerUIProductionProviders/bedroomProviders(_:store:caller:canEdit:)``,
-/// ``UKServerUIProductionProviders/flowHost(connection:entitySources:user:appState:call:)`` and the rest), so the two cannot drift. The
+/// ``UKServerUIProductionProviders/flowHost(store:feed:entitySources:user:appState:call:)`` and the rest), so the two cannot drift. The
 /// differences are the ones the preview's read-only rule forces and nothing else:
 ///
 /// - Every write goes through ``UKServerUIPreviewReadOnlyServices``, which passes reads (to-do items, schedules, the current user)
@@ -251,7 +251,8 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
     /// The host every Data Flow of this preview runs on: the production host over the preview's connection, whose service call is refused.
     func flowHost(entitySources: [String: String]) -> ServerUIFlowHost {
         let services = services
-        return UKServerUIProductionProviders.flowHost(connection: live.connection, entitySources: entitySources,
+        return UKServerUIProductionProviders.flowHost(store: live.connection.store,
+            feed: HassFlowFeed(connection: live.connection), entitySources: entitySources,
             user: { [weak self] in self?.user }, appState: nil, call: { _, _, _, _, _ in try services.rejectFlowCall() })
     }
 

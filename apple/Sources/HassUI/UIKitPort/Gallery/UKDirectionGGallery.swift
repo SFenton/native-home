@@ -121,8 +121,8 @@ final class UKDirectionGViewController: UIViewController {
             ("Security", "Armed Home", "shield.lefthalf.filled", .securityHome, true),
             ("Climate", "68–71°", "thermometer.medium", .climate, true),
             ("Guest Mode", "On", "person", .success, true),
-            ("Contact Sensors", "Back Deck Open", "door.left.hand.open", .contact, true),
-            ("Doors", "All Closed", "door.left.hand.closed", .contact, false),
+            ("Back Deck", "Back Deck Open", "door.left.hand.open", .success, true),
+            ("Doors", "All Closed", "door.left.hand.closed", .success, false),
         ]
         let chips = specs.map { title, summary, symbol, family, active -> UKGalleryChipView in
             let chip = UKGalleryChipView(title: title, summary: summary, symbol: symbol, family: family, isActive: active, tint: nil)
@@ -163,7 +163,7 @@ final class UKDirectionGViewController: UIViewController {
         let dishwasher = UKGlassTileView(model: UKGlassTileModel(title: "Dishwasher", subtitle: "Washing · 40%", symbol: "dishwasher", family: .cleaning,
                                                                 isActive: true, progress: 0.4, identifier: "g.tile.Dishwasher"))
         dishwasher.action = { [weak self] in self?.lastAction = "tile Dishwasher" }
-        let garage = UKGlassTileView(model: UKGlassTileModel(title: "Garage Door", subtitle: "Didn't Respond", symbol: "door.garage.closed", family: .contact,
+        let garage = UKGlassTileView(model: UKGlassTileModel(title: "Garage Door", subtitle: "Didn't Respond", symbol: "door.garage.closed", family: .success,
                                                             isActive: false, isError: true, identifier: "g.tile.Garage Door"))
         garage.action = { [weak self] in self?.lastAction = "tile Garage Door" }
         let unassigned = UKGlassTileView(model: UKGlassTileModel(title: "Unassigned Device", subtitle: "On", symbol: "switch.2", tint: UIColor.systemTeal,
@@ -178,7 +178,7 @@ final class UKDirectionGViewController: UIViewController {
             tile("Towel Rack", "On", "powerplug", .power, true),
             dishwasher,
             tile("Bedroom 1 Closet", "On", "lightbulb", .lights, true),
-            tile("Back Deck Door", "Open", "door.left.hand.open", .contact, true),
+            tile("Back Deck Door", "Open", "door.left.hand.open", .success, true),
             garage,
             tile("Sprinklers", "Next Run 6:00 AM", "sprinkler.and.droplets", .water, false),
             unassigned,
@@ -417,7 +417,7 @@ final class UKFinishSampleGrid: UIView, UKGridMeasuring {
             sample("Bath Fan", "Off", "fan", .air, false),
             sample("Towel Rack", "On", "powerplug", .power, true),
             sample("Thermostat", "Heating to 68°", "thermometer.medium", .heating, true),
-            UKGridItem(UKGlassTileView(model: UKGlassTileModel(title: "Garage Door", subtitle: "Didn't Respond", symbol: "door.garage.closed", family: .contact,
+            UKGridItem(UKGlassTileView(model: UKGlassTileModel(title: "Garage Door", subtitle: "Didn't Respond", symbol: "door.garage.closed", family: .success,
                                                                isActive: false, isError: true, identifier: "g.finish.\(finish.rawValue).Garage Door"), environment: environment)),
             UKGridItem(UKGlassTileView(model: UKGlassTileModel(title: "Kitchen", symbol: "stove", family: .neutral, fillRGB: RoomPalette.fill(at: 6),
                                                                isActive: false, kind: .navigate, identifier: "g.finish.\(finish.rawValue).Kitchen"), environment: environment)),

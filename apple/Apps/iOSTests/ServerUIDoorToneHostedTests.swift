@@ -21,7 +21,7 @@ import XCTest
 final class ServerUIDoorToneHostedTests: XCTestCase {
     private static let widths: [CGFloat] = [393, 466, 834]
     /// The Doors and windows family's fill, the web's soft green (`direction-g.md`, family table): the tone the shipped app fills an open door with.
-    private static let contactFill: UInt32 = 0x3B523E
+    private static let doorFill: UInt32 = 0x3B523E
     private static let dangerRed: UInt32 = 0xE53935
 
     override func tearDown() async throws {
@@ -111,16 +111,16 @@ final class ServerUIDoorToneHostedTests: XCTestCase {
             XCTAssertGreaterThan(danger.red, 140, "red face (\(width))")
             XCTAssertLessThan(danger.green, 90)
 
-            let (green, greenWindow) = try host(json(authoring: ["demo-garage-control": ["open": Self.contactFill]]), width: width)
+            let (green, greenWindow) = try host(json(authoring: ["demo-garage-control": ["open": Self.doorFill]]), width: width)
             defer { greenWindow.isHidden = true }
             let greenTile = try tile(green, "demo-garage-control")
             await show("open", entity: "cover.demo_unit", words: "Open", in: green, greenTile)
-            XCTAssertEqual(greenTile.model.fillRGB, Self.contactFill, "the authored Doors and windows tone (\(width))")
+            XCTAssertEqual(greenTile.model.fillRGB, Self.doorFill, "the authored Doors and windows tone (\(width))")
             XCTAssertTrue(greenTile.model.isActive, "still lit: the door is open")
-            let contact = try facePixel(greenTile, in: greenWindow)
-            XCTAssertGreaterThan(contact.green, contact.red + 8, "dark green face (\(width))")
-            XCTAssertGreaterThan(contact.green, contact.blue + 5)
-            XCTAssertLessThan(contact.red, 100, "dark, not the bright green of a disarm button")
+            let greenPixel = try facePixel(greenTile, in: greenWindow)
+            XCTAssertGreaterThan(greenPixel.green, greenPixel.red + 8, "dark green face (\(width))")
+            XCTAssertGreaterThan(greenPixel.green, greenPixel.blue + 5)
+            XCTAssertLessThan(greenPixel.red, 100, "dark, not the bright green of a disarm button")
             XCTAssertEqual(greenTile.model.subtitle, "Open", "the words are the same whatever the tone")
         }
     }
@@ -128,7 +128,7 @@ final class ServerUIDoorToneHostedTests: XCTestCase {
     /// The tone is the map's, never the entity's: the lock tile authored the same way draws the same face for "unlocked", and a state the
     /// map leaves red (a jammed lock, an error) stays red beside it.
     func testTheToneFollowsTheMapForAnyEntityAndAnErrorStaysRed() async throws {
-        let authored = ["demo-lock-control": ["unlocked": Self.contactFill], "demo-garage-control": ["open": Self.contactFill]]
+        let authored = ["demo-lock-control": ["unlocked": Self.doorFill], "demo-garage-control": ["open": Self.doorFill]]
         let (renderer, window) = try host(json(authoring: authored), width: 393)
         defer { window.isHidden = true }
         let lock = try tile(renderer, "demo-lock-control"), garage = try tile(renderer, "demo-garage-control")
@@ -149,7 +149,7 @@ final class ServerUIDoorToneHostedTests: XCTestCase {
     func testTheWordsAndTheDiscAreTheSameUnderEitherToneAtEveryFamilyWidth() async throws {
         for width in Self.widths {
             var spoken: [String] = []
-            for authored in [[String: [String: UInt32]](), ["demo-garage-control": ["open": Self.contactFill]]] {
+            for authored in [[String: [String: UInt32]](), ["demo-garage-control": ["open": Self.doorFill]]] {
                 let (renderer, window) = try host(json(authoring: authored), width: width)
                 defer { window.isHidden = true }
                 let view = try tile(renderer, "demo-garage-control")

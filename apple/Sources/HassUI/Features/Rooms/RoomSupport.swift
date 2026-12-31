@@ -11,7 +11,6 @@ extension RoomTone {
         case .light: HassTokens.Tint.light
         case .air: HassTokens.Tint.air
         case .climate: HassTokens.Tint.climate
-        case .contact: HassTokens.Tint.contact
         case .vacuum: HassTokens.Tint.vacuum
         case .media: RemoteStyle.media
         case .power: HassTokens.Tint.success
@@ -28,7 +27,6 @@ extension RoomTone {
         case .light: .lights
         case .air: .air
         case .climate: .climate
-        case .contact: .contact
         case .vacuum: .cleaning
         case .media: .media
         case .power: .power
@@ -69,7 +67,6 @@ struct RoomTileFace: Equatable {
         case .air, .fan: .air
         case .vent: .vents
         case .humidifier: .water
-        case .contact: .contact
         case .vacuum, .appliance, .laundry: .cleaning
         case .media: .media
         case .power: .power
@@ -100,7 +97,7 @@ struct RoomTileFace: Equatable {
         case .wakeLight:
             // Fills while a wake is running (ramping, holding, snoozed), not whenever an alarm is armed.
             return RoomTileFace(family: family, isActive: WakeLight.fillsTile(statusState: entity?.state))
-        case .vent, .humidifier, .contact, .appliance, .laundry:
+        case .vent, .humidifier, .appliance, .laundry:
             return RoomTileFace(family: family, isActive: on)
         }
     }

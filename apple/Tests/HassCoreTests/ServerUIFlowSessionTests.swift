@@ -74,6 +74,51 @@ struct ServerUIFlowSessionTests {
 
     struct Boom: Error {}
 
+    // MARK: One record or value
+
+    /// A flow over two held lights that counts the ones that are on.
+    private static func countFlow(record: Bool) throws -> ServerUIFlow {
+        let count = """
+        {"id": "count", "op": "\(record ? "map" : "count")"\(record ? #", "fields": {"id": {"type": "item", "path": ["entityId"]}, "state": {"type": "item", "path": ["state"]}}"# : "")}
+        """
+        return try decode("""
+        {"title": "Lit", "parameters": [],
+         "request": {"type": "entities", "entityIds": [{"type": "literal", "value": "light.demo_den"}, {"type": "literal", "value": "light.demo_hall"}], "attributes": []},
+         "steps": [{"id": "lit", "op": "filter", "where": {"type": "compare", "op": "eq", "left": {"type": "item", "path": ["state"]}, "right": {"type": "literal", "value": "on"}}},
+                   \(count)\(record ? #", {"id": "one", "op": "first"}"# : "")],
+         "output": {"kind": "\(record ? "record" : "scalar")"},
+         "schema": \(record ? #"{"kind": "object", "fields": {"id": {"shape": {"kind": "string"}}, "state": {"shape": {"kind": "string"}}}}"# : #"{"kind": "number"}"#)}
+        """)
+    }
+
+    @Test func aReadFollowsTheOneValueAFlowGives() async throws {
+        let store = EntityStore()
+        store.replaceAll([EntityState(entityId: "light.demo_den", state: "on"), EntityState(entityId: "light.demo_hall", state: "off")])
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: try Self.countFlow(record: false), collection: collection, host: .init(held: { id in
+            store.entity(id).state.map { .init(state: $0.state, attributes: $0.attributes) }
+        }))
+        #expect(collection.read(["value"]) == .loading)
+        session.start()
+        #expect(await eventually { collection.read(["value"]) == .value(.number(1)) })
+        store.apply([EntityState(entityId: "light.demo_hall", state: "on")])
+        #expect(await eventually { collection.read(["value"]) == .value(.number(2)) })
+        #expect(collection.read(["missing"]) == .unavailable)
+    }
+
+    @Test func aRecordIsReadByFieldAndAnAnswerOfNothingIsUnavailable() async throws {
+        let store = EntityStore()
+        store.replaceAll([EntityState(entityId: "light.demo_den", state: "on"), EntityState(entityId: "light.demo_hall", state: "off")])
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: try Self.countFlow(record: true), collection: collection, host: .init(held: { id in
+            store.entity(id).state.map { .init(state: $0.state, attributes: $0.attributes) }
+        }))
+        session.start()
+        #expect(await eventually { collection.read(["id"]) == .value(.string("light.demo_den")) })
+        store.apply([EntityState(entityId: "light.demo_den", state: "off")])
+        #expect(await eventually { collection.read(["id"]) == .unavailable })
+    }
+
     // MARK: Subscriptions
 
     @Test func aPushFillsTheCollectionAndTheNextPushReplacesIt() async throws {
@@ -175,16 +220,6 @@ struct ServerUIFlowSessionTests {
         await session.refresh()
         #expect(collection.phase == .ready)
         #expect(collection.rows.map(\.title) == ["One", "Two"])
-    }
-
-    @Test func aFlowThatGivesNoRowsIsUnavailable() throws {
-        let flow = try Self.decode("""
-        {"title": "n", "parameters": [], "request": {"type": "none", "value": {"type": "literal", "value": 1}}, "steps": [],
-         "output": {"kind": "scalar"}, "schema": {"kind": "number"}}
-        """)
-        let collection = ServerUIRowCollection()
-        ServerUIFlowSession(flow: flow, collection: collection, host: .init()).start()
-        #expect(collection.phase == .unavailable)
     }
 
     // MARK: A corpus document's own flow

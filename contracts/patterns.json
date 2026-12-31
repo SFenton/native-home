@@ -1197,28 +1197,26 @@
       "title": "Room overview sheet",
       "status": "current",
       "doc": ".agents/patterns/room-overview-sheet.md",
-      "summary": "the room-by-room sheets behind Home's Lights and Contact Sensors chips, and the room detail they push.",
+      "summary": "the room-by-room sheets behind Home's Lights chip, and the room detail they push.",
       "keywords": [
         "room overview",
         "lights sheet",
-        "contact sensors",
         "room detail"
       ],
       "web": [
         "src/pages/AtAGlancePage.tsx",
-        "LightsSheet",
-        "ContactSheet"
+        "LightsSheet"
       ],
       "canonical": {
         "apple": [
           {
-            "path": "apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift",
-            "symbol": "RoomOverviewStyle"
+            "path": "apple/Sources/HassCore/Rooms/RoomOverview.swift",
+            "symbol": "RoomOverview"
           }
         ]
       },
       "owns": [
-        "apple/Sources/HassUI/Common/RoomOverview/**"
+        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift"
       ],
       "guards": [],
       "related": {
@@ -1833,7 +1831,6 @@
             ],
             "ClimateConfig": [
               "awayModeEntityId",
-              "contactSensors",
               "coolColorHex",
               "ecoAwayEntityId",
               "ecoAwayThermostatEntityId",
@@ -1897,7 +1894,6 @@
               "guestToggleRules",
               "guestToggles",
               "lightGroups",
-              "statusChips",
               "weatherEntityId"
             ],
             "HouseholdAway": [
@@ -1982,7 +1978,6 @@
               "xboxOff"
             ],
             "RoomGroups": [
-              "allContacts",
               "allLights"
             ],
             "RoomNavigation": [
@@ -1990,7 +1985,6 @@
               "paletteIndex"
             ],
             "RoomOverview": [
-              "contactEntityIds",
               "lightEntityIds"
             ],
             "RoomsConfig": [
@@ -2003,7 +1997,6 @@
             ],
             "SecurityConfig": [
               "alarmEntityId",
-              "contactSensorsEntityId",
               "controlTiles",
               "frontDoorLockEntityId",
               "leftGarageDoorEntityId",

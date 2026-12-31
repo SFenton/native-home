@@ -19,7 +19,7 @@
 | [swipe-row.md](swipe-row.md) | `HassUI/UIKitPort/Design/UKSwipeActions.swift` | none (custom swipe row on a plain stack, iOS 18+; the List's swipe actions on iOS 17) |
 | [scroll-frame-rate.md](scroll-frame-rate.md) | `HassUI/UIKitPort/Foundation/UKScrollRate.swift` | none (no app refresh-rate request while scrolling; scroll surfaces report to ScrollActivity) |
 | [status-rail.md](status-rail.md) | `HassUI/UIKitPort/Design/UKLayoutViews.swift` | `src/components/hass/StatusRail.tsx` |
-| [room-overview-sheet.md](room-overview-sheet.md) | `HassUI/Common/RoomOverview/RoomOverviewStyle.swift` | `src/pages/AtAGlancePage.tsx` (`LightsSheet`, `OccupancySheet`, `ContactSheet`, …) |
+| [room-overview-sheet.md](room-overview-sheet.md) | `HassCore/Rooms/RoomOverview.swift` | `src/pages/AtAGlancePage.tsx` (`LightsSheet`, `OccupancySheet`, …) |
 | [modal-sheet.md](modal-sheet.md) | `HassUI/UIKitPort/Design/UKHassModal.swift`, `HassUI/Common/ModalTabBar.swift` | `src/components/core/ModalSheet.tsx`, `ModalTabNav.tsx` |
 | [scroll-fit.md](scroll-fit.md) | `HassUI/UIKitPort/App/Page/UKScrollFit.swift` | none (native scroll behavior) |
 | [modal-inventory.md](modal-inventory.md) | `HassUI/UIKitPort/App/Page/UKShellSheet.swift` | none |

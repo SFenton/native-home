@@ -132,35 +132,19 @@ struct ServerUIHomeDomainsTests {
         }
     }
 
-    @Test func authoredContactMetadataMustMatchMembershipAndVisibilityRequiresAReadableModel() throws {
-        let original = try #require(JSONSerialization.jsonObject(with: Self.fixture()) as? [String: Any])
-        for invalidVisibility in [false, true] {
-            var root = original
-            var document = try #require(root["document"] as? [String: Any])
-            var sources = try #require(document["dataSources"] as? [[String: Any]])
-            if invalidVisibility {
-                let index = try #require(sources.firstIndex { $0["id"] as? String == "hc-guests-status" })
-                sources[index] = ["id": "hc-guests-status", "kind": "model", "model": "power-toggle@1",
-                                  "inputs": ["entityId": ["type": "literal", "value": "switch.demo_guest"]]]
-            } else {
-                let index = try #require(sources.firstIndex {
-                    ($0["inputs"] as? [String: Any])?["members"] != nil
-                })
-                var inputs = try #require(sources[index]["inputs"] as? [String: Any])
-                var members = try #require(inputs["members"] as? [[String: Any]])
-                members[0]["entityId"] = ["type": "literal", "value": "binary_sensor.demo_not_a_member"]
-                inputs["members"] = members
-                sources[index]["inputs"] = inputs
-            }
-            document["dataSources"] = sources
-            root["document"] = document
-            do {
-                _ = try ServerUICompositionPublication.decode(JSONSerialization.data(withJSONObject: root))
-                Issue.record("Invalid metadata or visibility source accepted")
-            } catch let error as ServerUICompositionError {
-                #expect(error.code == (invalidVisibility ? .bindingType : .invalidCombination))
-            }
+    @Test func visibilityRequiresAReadableModel() throws {
+        var root = try #require(JSONSerialization.jsonObject(with: Self.fixture()) as? [String: Any])
+        var document = try #require(root["document"] as? [String: Any])
+        var sources = try #require(document["dataSources"] as? [[String: Any]])
+        let index = try #require(sources.firstIndex { $0["id"] as? String == "hc-guests-status" })
+        sources[index] = ["id": "hc-guests-status", "kind": "model", "model": "power-toggle@1",
+                          "inputs": ["entityId": ["type": "literal", "value": "switch.demo_guest"]]]
+        document["dataSources"] = sources
+        root["document"] = document
+        let error = try #require(throws: ServerUICompositionError.self) {
+            try ServerUICompositionPublication.decode(JSONSerialization.data(withJSONObject: root))
         }
+        #expect(error.code == .bindingType)
     }
 
     @Test func privateProductionRecipeCompilesWhenExplicitlySupplied() throws {

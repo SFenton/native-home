@@ -113,7 +113,6 @@ import Testing
 
     private func configuration(_ projection: D.HomeStatus.Projection, ids: [String]) -> D.HomeStatus {
         .init(projection: projection, format: .summary, entityIds: ids, rangeEntityId: nil,
-              alarmEntityId: nil, awayEntityIds: [],
               labels: .init(idle: "Idle", active: "Detected", countSuffix: " On", loading: "Reading",
                             unavailable: "Unavailable", empty: "None", hidden: "Hidden"))
     }
@@ -136,15 +135,12 @@ import Testing
     @Test func loadingAndRedactedHaveNoCountAndAnEmptyStatusCountsZero() {
         let ids = ["light.demo_a"]
         #expect(ServerUIHomeStatus.project(configuration(.lights, ids: ids), pending: true) { _ in nil }.count == nil)
-        #expect(ServerUIHomeStatus.project(configuration(.contacts, ids: ids), redacted: true) { _ in nil }.count == nil)
+        #expect(ServerUIHomeStatus.project(configuration(.lights, ids: ids), redacted: true) { _ in nil }.count == nil)
         let empty = ServerUIHomeStatus.project(configuration(.lights, ids: [])) { _ in nil }
         #expect(empty.count == 0 && empty.total == 0 && empty.unavailableCount == 0)
     }
 
-    @Test func contactsCountOpenMembersAndAProjectionWithNoNotionOfActiveHasNoCount() {
-        let ids = ["binary_sensor.demo_a", "binary_sensor.demo_b"]
-        let open = ServerUIHomeStatus.project(configuration(.contacts, ids: ids)) { EntityState(entityId: $0, state: $0 == ids[0] ? "on" : "off") }
-        #expect(open.count == 1)
+    @Test func aProjectionWithNoNotionOfActiveHasNoCount() {
         let reading = ServerUIHomeStatus.project(configuration(.entity, ids: ["sensor.demo_a"])) { EntityState(entityId: $0, state: "70") }
         #expect(reading.count == nil && reading.total == 1)
     }
