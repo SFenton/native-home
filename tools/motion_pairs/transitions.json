@@ -6,17 +6,17 @@
   "tools/parity_loop/surfaces.json",
   ".agents/patterns/*.md"
  ],
- "count": 222,
+ "count": 219,
  "byKind": {
   "alert": 7,
-  "control": 89,
+  "control": 88,
   "dialog": 7,
   "flow": 20,
   "full-screen-cover": 1,
   "policy": 13,
   "push": 23,
-  "push-in-sheet": 14,
-  "sheet": 38,
+  "push-in-sheet": 13,
+  "sheet": 37,
   "tab-switch": 10
  },
  "proposalsSkipped": 54,
@@ -1270,7 +1270,7 @@
    "item": "room-master-bedroom",
    "itemKind": "page",
    "area": "bedroom",
-   "title": "Bedroom 1 room page (beds, wake light, humidifier)",
+   "title": "Bedroom 1 room page (beds, wake light)",
    "devices": [
     "iphone",
     "duo",
@@ -1287,7 +1287,7 @@
     "from": [],
     "reference": {
      "launch": "--gallery-fixture",
-     "route": "Master bedroom page (beds, wake light, humidifier)",
+     "route": "Master bedroom page (beds, wake light)",
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Rooms",
@@ -4286,157 +4286,6 @@
    "reduceMotion": "motion.md section 8"
   },
   {
-   "item": "humidifier-activity-editor",
-   "itemKind": "modal",
-   "area": "room-devices",
-   "title": "Humidifier activity editor (pushed)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [],
-   "status": "shipped",
-   "id": "humidifier-activity-editor:push-in-sheet",
-   "kind": "push-in-sheet",
-   "presentation": "push inside sheet",
-   "trigger": {
-    "from": [
-     "humidifier-sheet"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Humidifier sheet > Schedules > an activity (push)",
-     "steps": [
-      "Master Bedroom",
-      "Humidifier tile",
-      "Schedules tab",
-      "an activity"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": null,
-     "steps": [
-      "Master Bedroom",
-      "Humidifier tile",
-      "Schedules tab",
-      "an activity"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system push-in-sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "humidifier-sheet",
-   "itemKind": "modal",
-   "area": "room-devices",
-   "title": "Humidifier sheet (Controls, Schedules, Info)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "room-device-sheets",
-    "thermostat-dial",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "humidifier-sheet:sheet",
-   "kind": "sheet",
-   "presentation": "sheet (page, large, tabs)",
-   "trigger": {
-    "from": [
-     "room-page",
-     "room-master-bedroom"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Room page > humidifier tile (tabs Controls, Schedules, Info)",
-     "steps": [
-      "Master Bedroom",
-      "Humidifier tile"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-modal-humidifier-N",
-     "steps": [
-      "Master Bedroom",
-      "Humidifier tile"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "humidifier-sheet",
-   "itemKind": "modal",
-   "area": "room-devices",
-   "title": "Humidifier sheet (Controls, Schedules, Info)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "room-device-sheets",
-    "thermostat-dial",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "humidifier-sheet:control-1",
-   "kind": "control",
-   "trigger": {
-    "from": [
-     "room-page",
-     "room-master-bedroom"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Room page > humidifier tile (tabs Controls, Schedules, Info)",
-     "steps": [
-      "Master Bedroom",
-      "Humidifier tile"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-modal-humidifier-N",
-     "steps": [
-      "Master Bedroom",
-      "Humidifier tile"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "tab switch is a cut; dial follows target",
-    "tokens": [],
-    "seconds": [],
-    "cut": true
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
    "item": "bed-alarm-day-page",
    "itemKind": "modal",
    "area": "bedroom",
@@ -4737,7 +4586,7 @@
    "item": "schedule-delete-dialog",
    "itemKind": "modal",
    "area": "bedroom",
-   "title": "Delete alarm or activity? (confirmation dialogs)",
+   "title": "Delete alarm? (confirmation dialogs)",
    "devices": [
     "iphone",
     "duo",
@@ -4751,12 +4600,11 @@
    "trigger": {
     "from": [
      "wake-light-editor",
-     "bed-alarm-editor",
-     "humidifier-activity-editor"
+     "bed-alarm-editor"
     ],
     "reference": {
      "launch": "--gallery-fixture",
-     "route": "Alarm or activity editor > Delete (confirmation)",
+     "route": "Alarm editor > Delete (confirmation)",
      "steps": [
       "an alarm editor",
       "Delete"

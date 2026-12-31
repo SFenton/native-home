@@ -686,20 +686,6 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         }
     }
 
-    func testAScheduleUpdateIsRefusedWhileScheduleReadsStillGoOut() async throws {
-        try await drive { rig in
-            let read = Task { try? await rig.supply.schedules.listSchedules() }
-            let listed = await FeatureHost.settleAsync(until: {
-                rig.mock.pendingRequests.contains { $0.request.type.command == "schedule/list" }
-            })
-            XCTAssertTrue(listed, "\(rig.family): a schedule read reaches the connection")
-            read.cancel()
-            do { _ = try await rig.supply.schedules.updateSchedule(["name": "synthetic"]); XCTFail("\(rig.family): a schedule update went out") }
-            catch { XCTAssertEqual(error as? UKServerUIPreviewLiveData.Failure, .commandsDisabled, rig.family) }
-            await rig.assertRefused(1, "schedule update")
-        }
-    }
-
     // MARK: Hosted UX and accessibility
 
     func testCameraWeatherAndVacationCheckAreAcceptedAtIPhoneDuoAndIPadWidths() async throws {

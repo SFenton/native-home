@@ -276,7 +276,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          bedroomProviders: [String: UKServerUIBedroomProvider] = [:],
          remoteProviders: [String: ServerUIRemoteSession] = [:],
          deviceResponder: (any HassServiceResponding)? = nil,
-         scheduleStorage: (any HassScheduleStoring)? = nil,
          canEditBedroom: Bool = false,
          remoteArtwork: @escaping (String, String) -> URL? = { _, _ in nil },
          roomResidentId: @escaping () -> String? = { nil },
@@ -331,7 +330,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             $0.shell = environment
         }
         bindings = UKServerUIBindings(sources: publication.document.dataSources, context: pageContext,
-                                      scheduleStorage: scheduleStorage,
                                       bedroomProviders: prepared.bedrooms, bedroomRegistry: prepared.bedroomRegistry,
                                       remoteProviders: prepared.remotes,
                                       deviceProviders: prepared.domain,
@@ -623,21 +621,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return result
     }
 
-    private enum DeviceDefinition: Equatable {
-        case roomDevice(ServerUIRoomDeviceControl)
-        case humidifierNumber(ServerUIDialHumidifierNumber)
-
-        var sourceId: String {
-            switch self {
-            case .roomDevice(let control): control.sourceId
-            case .humidifierNumber(let control): control.sourceId
-            }
-        }
-    }
-
     private struct DeviceAttachment: Equatable {
         let surfaceID: String
-        let control: DeviceDefinition
+        let control: ServerUIRoomDeviceControl
     }
 
     private func deviceControls(_ document: D) -> [String: DeviceAttachment] {
@@ -646,9 +632,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             for component in components {
                 switch component {
                 case .roomDeviceControl(let control):
-                    result[control.node.id] = DeviceAttachment(surfaceID: surfaceID, control: .roomDevice(control))
-                case .dialHumidifierNumber(let control):
-                    result[control.node.id] = DeviceAttachment(surfaceID: surfaceID, control: .humidifierNumber(control))
+                    result[control.node.id] = DeviceAttachment(surfaceID: surfaceID, control: control)
                 default: break
                 }
                 visit(component.childComponents, surfaceID: surfaceID)

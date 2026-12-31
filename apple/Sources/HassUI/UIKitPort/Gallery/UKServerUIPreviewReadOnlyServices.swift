@@ -2,18 +2,18 @@
 import Foundation
 import HassCore
 
-// MARK: - Read-only record and schedule services
+// MARK: - Read-only record services
 
-/// The services the production record, schedule and device providers take, answered from the preview's one connection for reads
+/// The services the production record and device providers take, answered from the preview's one connection for reads
 /// and refused for everything else.
 ///
 /// The production route hands these providers a session-fenced caller (``UKServerUISessionCaller``). The preview has no session,
-/// so it hands the same providers this one instead: a to-do list and the schedules are plain websocket reads and pass through; every
-/// service call, with or without a response, an admin to-do upload and a schedule update end in
+/// so it hands the same providers this one instead: a to-do list is a plain websocket read and passes through; every
+/// service call, with or without a response, and an admin to-do upload end in
 /// ``UKServerUIPreviewLiveData/ReadOnlyCaller/reject()``, which counts the attempt and throws. A response-bearing service call is
 /// refused too, because the connection cannot tell a read from a write by its name.
 @MainActor
-final class UKServerUIPreviewReadOnlyServices: HassServiceResponding, TodoServicing, HassScheduleStoring {
+final class UKServerUIPreviewReadOnlyServices: HassServiceResponding, TodoServicing {
     private let connection: HassConnection
     private let caller: UKServerUIPreviewLiveData.ReadOnlyCaller
 
@@ -48,22 +48,10 @@ final class UKServerUIPreviewReadOnlyServices: HassServiceResponding, TodoServic
         try caller.reject()
     }
 
-    func updateSchedule(_ message: [String: JSONValue]) async throws -> HassSchedule {
-        try caller.reject()
-    }
-
     // MARK: Reads
 
     func todoItems(entityId: String) async throws -> [TodoItem] {
         try await connection.todoItems(entityId: entityId)
-    }
-
-    func listSchedules() async throws -> [HassSchedule] {
-        try await connection.listSchedules()
-    }
-
-    func userIsAdmin() async throws -> Bool {
-        try await connection.userIsAdmin()
     }
 
     /// The record providers ask for a bearer to upload with; the preview never has one to give.

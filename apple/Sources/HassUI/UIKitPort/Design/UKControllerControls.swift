@@ -87,6 +87,7 @@ public final class UKControllerStepper: UIView {
     private var shown: Int
     private lazy var fullLabelWidth = label.widthAnchor.constraint(equalTo: row.widthAnchor)
 
+    /// The row around it shows `title`: the label is the value alone, and the buttons speak the title.
     public init(value: Int, in range: ClosedRange<Int>, step: Int, title: String? = nil, format: @escaping (Int) -> String = { "\($0)" },
                 send: @escaping (Int) -> Void) {
         self.range = range
@@ -139,7 +140,7 @@ public final class UKControllerStepper: UIView {
         shown = min(max(value, range.lowerBound), range.upperBound)
         let text = format(value)
         accessibilityValue = text
-        label.text = title.map { "\($0), \(text)" } ?? text
+        label.text = text
         updateButtons()
     }
 

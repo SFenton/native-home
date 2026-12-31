@@ -97,7 +97,7 @@ public enum ServerUIIngestedCapabilities {
     /// The authored control, provider-owned bed target, and opt-in formatting, system ink and typed command extensions.
     public static let dialControl: [String] = [
         "sh.dial-caption-context@1", "sh.dial-control@1", "sh.dial-system-ink@1",
-        "sh.dial-temperature-command@1", "sh.dial-bed-side-target@1", "sh.dial-humidifier-number@1"
+        "sh.dial-temperature-command@1", "sh.dial-bed-side-target@1"
     ]
 
     /// The canonical Climate faces carried by generic, model-bound nodes.
@@ -120,18 +120,6 @@ public enum ServerUIIngestedCapabilities {
     public static let weatherProjections = ["sh.weather-hourly-records@1", "sh.weather-summary-reads@1"]
     /// The existing remote app face carried by a typed Action Tile projection.
     public static let appLaunchTile = ["sh.app-launch-tile@1"]
-    /// Closed humidifier booleans carried by `bound-control`; Scheduling requires a newer reader.
-    public static let boundHumidifierBoolean: [String] = ["sh.bound-humidifier-boolean@1", "sh.bound-humidifier-scheduling@1"]
-
-    /// The typed choice projection is negotiated independently of the boolean controls.
-    public static let boundHumidifierChoice = ["sh.bound-humidifier-choice@1"]
-
-    /// The provider-owned Humidifier Timer carried by a bound Stepper.
-    public static let boundHumidifierTimer = ["sh.bound-humidifier-timer@1"]
-
-    /// The existing passive fault face carried by an Inline Alert.
-    public static let humidifierFaultAlert = ["sh.inline-alert-humidifier-fault@1"]
-
     /// The edge-logic operands (lane `ne-operands`): when an entity's state last changed (`last-changed`), the seconds between two moments and the clock to the
     /// second (`seconds-between`, `now-second`), a duration drawn as `30m`, `05:00`, `4:30` or `3 days`, and a number truncated toward zero.
     public static let edgeOperands: [String] = ["sh.entity-time@1", "sh.countdown@1", "sh.duration-format@1", "sh.math-truncate@1"]
@@ -157,5 +145,5 @@ public enum ServerUIIngestedCapabilities {
     public static let formFlow: [String] = ["sh.form-flow@1", "sh.form-camera@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + boundHumidifierBoolean + boundHumidifierChoice + boundHumidifierTimer + humidifierFaultAlert + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow }
 }

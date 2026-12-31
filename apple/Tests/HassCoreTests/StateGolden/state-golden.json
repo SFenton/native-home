@@ -1,4 +1,4 @@
-{"hassCoreTree": "956ae5e039dd7b53c6f2803f949a8021aab5a836", "pin": "4fe28061", "rowCount": 158, "schema": 1,"rows":{
+{"hassCoreTree": "956ae5e039dd7b53c6f2803f949a8021aab5a836", "pin": "4fe28061", "rowCount": 153, "schema": 1,"rows":{
 "room-air.default.0": {"active": false, "compact": "0", "text": "0µg/m³"},
 "room-air.default.42": {"active": false, "compact": "42", "text": "42µg/m³"},
 "room-air.default.12-5": {"active": false, "compact": "12.5", "text": "12.5µg/m³"},
@@ -20,11 +20,6 @@
 "room-grill.default.unavailable": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
 "room-grill.default.unknown": {"active": false, "compact": "Unknown", "text": "Unknown"},
 "room-grill.default.missing": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
-"room-humidifier.default.on": {"active": true, "compact": "On", "text": "On"},
-"room-humidifier.default.off": {"active": false, "compact": "Off", "text": "Off"},
-"room-humidifier.default.unavailable": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
-"room-humidifier.default.unknown": {"active": false, "compact": "Unknown", "text": "Unknown"},
-"room-humidifier.default.missing": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
 "room-laundry.default.unavailable": {"active": false, "compact": "Unavailable", "text": "Unavailable"},
 "room-laundry.default.unknown": {"active": false, "compact": "Unknown", "text": "Unknown"},
 "room-laundry.default.missing": {"active": false, "compact": "Unavailable", "text": "Unavailable"},

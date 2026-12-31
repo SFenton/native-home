@@ -159,7 +159,6 @@ enum UKServerUIPreflight {
                     try symbol(rail.lockedIcon, at: path + "/props/fanRail/lockedIcon")
                     try symbol(rail.unlockedIcon, at: path + "/props/fanRail/unlockedIcon")
                 }
-            case .dialHumidifierNumber: break
             case .vacuum(let control):
                 switch control.primitive {
                 case .command(_, let icon), .card(let icon, _, _), .target(_, let icon, _), .clearArea(let icon):
@@ -217,7 +216,7 @@ enum UKServerUIPreflight {
             case .boundControl(let control):
                 if let icon = control.icon { try symbol(icon, at: path + "/icon") }
             case .rowCollection(let collection):
-                if collection.projection == nil, collections[collection.providerId] == nil {
+                if collections[collection.providerId] == nil {
                     throw UKServerUIRendererError(code: .unavailableSource, pointer: path + "/props/providerId")
                 }
             case .roomSection(let section): try self.components(section.children, at: path + "/children", collections: collections)

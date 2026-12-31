@@ -6,7 +6,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Bedroom 1 room page (beds, wake light, humidifier)](bedroom/room-master-bedroom/room-master-bedroom.html) | `room-master-bedroom` | shipped | iphone, duo, ipad | opens `wake-light-sheet`, `bed-side-sheet`, `humidifier-sheet`, `media-remote-sheet` |
+| [Bedroom 1 room page (beds, wake light)](bedroom/room-master-bedroom/room-master-bedroom.html) | `room-master-bedroom` | shipped | iphone, duo, ipad | opens `wake-light-sheet`, `bed-side-sheet`, `media-remote-sheet` |
 
 ## chores (6)
 
@@ -67,7 +67,7 @@
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Kitchen room page (Groceries section)](rooms/room-kitchen/room-kitchen.html) | `room-kitchen` | shipped | iphone, duo, ipad | opens `room-card-sheet` |
-| [Room page (config-driven, 16 rooms)](rooms/room-page/room-page.html) | `room-page` | shipped | iphone, duo, ipad | opens `room-card-sheet`, `media-remote-sheet`, `quick-links`, `bathroom-fan-sheet`, `grill-sheet`, `humidifier-sheet`, `vacuum-sheet`, `wake-light-sheet`, `bed-side-sheet` |
+| [Room page (config-driven, 16 rooms)](rooms/room-page/room-page.html) | `room-page` | shipped | iphone, duo, ipad | opens `room-card-sheet`, `media-remote-sheet`, `quick-links`, `bathroom-fan-sheet`, `grill-sheet`, `vacuum-sheet`, `wake-light-sheet`, `bed-side-sheet` |
 
 ## security (1)
 

@@ -767,12 +767,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     }
                     view.update(control, source: renderer.bindings.devices[control.sourceId], context: context)
                 }
-            case .dialHumidifierNumber(let projection):
-                if let view = entry.view as? UKServerUIRoomDeviceAtom {
-                    view.update(projection,
-                                source: renderer.bindings.devices[projection.sourceId],
-                                context: context)
-                }
             case .bedroom(let control):
                 if let view = entry.view as? UKServerUIBedroomControl {
                     if let provider = bedroomProvider(control.sourceId) {
@@ -1205,11 +1199,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                            case .ready(let text) = memories.string(message, slot: "emptyMessage", bindings: bindings) { return text }
                         return nil
                     }
-                    if collection.projection == .humidifierActivities {
-                        view.bindScheduleActivities(collection, source: renderer.bindings.devices[collection.providerId],
-                                                    surface: context.surface, bag: entry.bag, emptyDetail: emptyDetail)
-                    } else if let model = renderer.collections[collection.providerId] {
-                        view.clearScheduleActivities()
+                    if let model = renderer.collections[collection.providerId] {
                         entry.bag.observe { [weak self, weak view] in
                             guard let self else { return }
                             var select: ((ServerUIRowItem) -> Void)?
@@ -1723,7 +1713,7 @@ final class UKServerUINode {
         case .roomChip: view = UKRoomChipView()
         case .roomSection: view = UKRoomSectionContent()
         case .roomNavigationGrid: view = UKServerUIRoomNavigationGrid()
-        case .roomDeviceControl, .dialHumidifierNumber: view = UKServerUIRoomDeviceAtom()
+        case .roomDeviceControl: view = UKServerUIRoomDeviceAtom()
         case .deviceControl: view = UKServerUIDeviceAtom()
         case .bedroom, .dialBedSideTarget: view = UKServerUIBedroomControl()
         case .vacuum: view = UKServerUIVacuumView()
@@ -1792,7 +1782,7 @@ final class UKServerUINode {
         switch component {
         case .settingsControl(let control): .settingsControl(control.kind)
         case .climate: .climate
-        case .roomDeviceControl, .dialHumidifierNumber: .roomDeviceControl
+        case .roomDeviceControl: .roomDeviceControl
         case .deviceControl: .deviceControl
         case .bedroom: .bedroom
         case .dialBedSideTarget: .dialBedSideTarget

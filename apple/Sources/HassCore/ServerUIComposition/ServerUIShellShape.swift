@@ -205,21 +205,12 @@ extension ServerUICompositionShape {
             "bound-control": .boundControl(
                 ordinary: boundControl,
                 climateToggle: boundClimateToggleNode(base),
-                climateMenus: boundClimateMenusNode(base),
-                humidifierChoice: boundHumidifierChoiceNode(base),
-                humidifierTimer: boundHumidifierTimerNode(base),
-                humidifierPowerSwitch: boundHumidifierBooleanNode(base, command: "power", capsule: false),
-                humidifierPowerCapsule: boundHumidifierBooleanNode(base, command: "power", capsule: true),
-                humidifierDisplaySwitch: boundHumidifierBooleanNode(base, command: "display", capsule: false),
-                humidifierDisplayCapsule: boundHumidifierBooleanNode(base, command: "display", capsule: true),
-                humidifierSchedulingSwitch: boundHumidifierBooleanNode(base, command: "scheduling", capsule: false),
-                humidifierSchedulingCapsule: boundHumidifierBooleanNode(base, command: "scheduling", capsule: true)),
+                climateMenus: boundClimateMenusNode(base)),
             "primary-button": node("primary-button", ["props": object([:]), "icon": .optional(symbol), "action": ruledAction,
                                                        "enabledWhen": .optional(enabledWhen)]),
             "row-collection": node("row-collection", [
                 "props": object(["providerId": id, "loadingText": title, "emptyText": title,
                                  "unavailableText": title, "errorText": title, "staleText": title,
-                                 "projection": .optional(.choice(["humidifier-activities@1"])),
                                  // The list's own parts (`sh.list-parts@1`), each optional.
                                  "rowAction": .optional(ruledAction), "refreshable": .optional(.bool),
                                  "emptyMessage": .optional(textValue(.text(2_000, blank: true)))])

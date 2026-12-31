@@ -24,7 +24,7 @@
 
 ## Sites
 
-Sign Out: `YourSummarySheet`, `HomeAssistantSettingsView` (the failure alert is a sibling of the Sign Out button so the button owns one presenter). Vacation, Solo Trip, the alarm, the vacuum Use Rooms and Use Area tiles (one presenter for room tiles and map), lights and diagnostics each present from their own sheet. Deletes confirm on the control that triggers them: the wake light and bed alarm editors, the humidifier schedules, the Delete Task button, a to-do row (confirm, immediate or unavailable) and an inventory row or batch.
+Sign Out: `YourSummarySheet`, `HomeAssistantSettingsView` (the failure alert is a sibling of the Sign Out button so the button owns one presenter). Vacation, Solo Trip, the alarm, the vacuum Use Rooms and Use Area tiles (one presenter for room tiles and map), lights and diagnostics each present from their own sheet. Deletes confirm on the control that triggers them: the wake light and bed alarm editors, the Delete Task button, a to-do row (confirm, immediate or unavailable) and an inventory row or batch.
 
 ## Guards
 

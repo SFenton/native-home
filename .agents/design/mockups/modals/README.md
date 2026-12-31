@@ -9,7 +9,7 @@
 | [Bed alarm day page (pushed)](bedroom/bed-alarm-day-page/bed-alarm-day-page.html) | `bed-alarm-day-page` | shipped | iphone, duo, ipad | from `bed-side-sheet` |
 | [Bed alarm editor (pushed)](bedroom/bed-alarm-editor/bed-alarm-editor.html) | `bed-alarm-editor` | shipped | iphone, duo, ipad | from `bed-side-sheet`; opens `schedule-delete-dialog` |
 | [Bed side sheet (Temperature, Special Modes, Alarms, Status)](bedroom/bed-side-sheet/bed-side-sheet.html) | `bed-side-sheet` | shipped | iphone, duo, ipad | from `room-master-bedroom`, `wake-light-sheet`; opens `bed-alarm-day-page`, `bed-alarm-editor`, `bed-temperature-scope-sheet`, `bed-power-off-dialog` |
-| [Delete alarm or activity? (confirmation dialogs)](bedroom/schedule-delete-dialog/schedule-delete-dialog.html) | `schedule-delete-dialog` | shipped | iphone, duo, ipad | from `wake-light-editor`, `bed-alarm-editor`, `humidifier-activity-editor` |
+| [Delete alarm? (confirmation dialogs)](bedroom/schedule-delete-dialog/schedule-delete-dialog.html) | `schedule-delete-dialog` | shipped | iphone, duo, ipad | from `wake-light-editor`, `bed-alarm-editor` |
 | [Tonight or All Nights?](bedroom/bed-temperature-scope-sheet/bed-temperature-scope-sheet.html) | `bed-temperature-scope-sheet` | shipped | iphone, duo, ipad | from `bed-side-sheet` |
 | [Turn off bed side? (confirmation dialog)](bedroom/bed-power-off-dialog/bed-power-off-dialog.html) | `bed-power-off-dialog` | shipped | iphone, duo, ipad | from `bed-side-sheet` |
 | [Wake alarm editor (pushed)](bedroom/wake-light-editor/wake-light-editor.html) | `wake-light-editor` | shipped | iphone, duo, ipad | from `wake-light-sheet`; opens `schedule-delete-dialog` |
@@ -87,14 +87,12 @@
 |---|---|---|---|---|
 | [Media remote sheet (Controls, Apps, Devices, Hue Sync)](media/media-remote-sheet/media-remote-sheet.html) | `media-remote-sheet` | shipped | iphone, duo, ipad | from `media`, `room-page`, `room-master-bedroom` |
 
-## room-devices (4)
+## room-devices (2)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Bathroom fan sheet](room-devices/bathroom-fan-sheet/bathroom-fan-sheet.html) | `bathroom-fan-sheet` | shipped | iphone, duo, ipad | from `room-page` |
 | [Grill (Grill Probe) sheet](room-devices/grill-sheet/grill-sheet.html) | `grill-sheet` | shipped | iphone, duo, ipad | from `room-page` |
-| [Humidifier activity editor (pushed)](room-devices/humidifier-activity-editor/humidifier-activity-editor.html) | `humidifier-activity-editor` | shipped | iphone, duo, ipad | from `humidifier-sheet` |
-| [Humidifier sheet (Controls, Schedules, Info)](room-devices/humidifier-sheet/humidifier-sheet.html) | `humidifier-sheet` | shipped | iphone, duo, ipad | from `room-page`, `room-master-bedroom`; opens `humidifier-activity-editor`, `schedule-delete-dialog` |
 
 ## rooms (1)
 

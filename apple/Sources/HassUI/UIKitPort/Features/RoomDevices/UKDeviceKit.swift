@@ -5,7 +5,7 @@ import UIKit
 
 // The pieces the Climate, Bedroom and Room Devices sheets share: a scrolling column on the sheet's ground, a host that lets a
 // hand-laid (frame-based) view live in an Auto Layout stack, titled sections, the grey and tinted capsule buttons and the
-// cards and rows of the device sheets (`RoomDeviceSheetChrome`, `DeviceSection`, `TintedCapsuleButtonStyle`, `BedroomStyle`).
+// cards and rows of the device sheets (`DeviceSection`, `TintedCapsuleButtonStyle`, `BedroomStyle`).
 
 // MARK: - Wrapping labels
 
@@ -574,112 +574,6 @@ extension UKSheetCardView: UKGridMeasuring {
     func gridHeight(forWidth width: CGFloat) -> CGFloat {
         ceil(systemLayoutSizeFitting(CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
                                      withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height)
-    }
-}
-
-// MARK: - Column scroll
-
-/// A scroll view holding one vertical stack, centred and capped at `maxWidth` with padding: `ScrollView { VStack }.frame(maxWidth:)
-/// .padding(.l)`.
-@MainActor
-final class UKColumnScroll: UIScrollView {
-    let stack = UIStackView()
-
-    init(maxWidth: CGFloat?, spacing: CGFloat, padding: CGFloat = HassTokens.Spacing.l) {
-        super.init(frame: .zero)
-        alwaysBounceVertical = false
-        stack.axis = .vertical
-        stack.spacing = spacing
-        stack.alignment = .fill
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        let fill = stack.widthAnchor.constraint(equalTo: frameLayoutGuide.widthAnchor, constant: -padding * 2)
-        fill.priority = UILayoutPriority(999)
-        var constraints = [
-            stack.topAnchor.constraint(equalTo: contentLayoutGuide.topAnchor, constant: padding),
-            stack.bottomAnchor.constraint(equalTo: contentLayoutGuide.bottomAnchor, constant: -padding),
-            stack.centerXAnchor.constraint(equalTo: frameLayoutGuide.centerXAnchor),
-            fill,
-        ]
-        if let maxWidth { constraints.append(stack.widthAnchor.constraint(lessThanOrEqualToConstant: maxWidth)) }
-        NSLayoutConstraint.activate(constraints)
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        UKWrapSync.sync(stack)
-    }
-}
-
-// MARK: - Hero and tabs
-
-/// A sheet page with a hero (dial, power, notices) above the tab content, or beside it where the window may split (`HumidifierLayout`,
-/// `MediaRemoteLayout`: iPad and the unfolded iPhone Duo in landscape): the hero in a leading column, the tab in a trailing one.
-/// The container carries `<base>.twoColumn` or `<base>.singleColumn`.
-@MainActor
-final class UKHeroTabsViewController: UKPaneViewController {
-    private let hero: UIView
-    private let tabs: UIView
-    private let base: String
-    private let usesTwoColumns: (CGSize, Bool, CGSize) -> Bool
-    private var twoColumns: Bool?
-    private var scrolls: [UIScrollView] = []
-    /// Called with the columns each time they are rebuilt (one or two by width), so the sheet's page can name its scroller.
-    var onScrollViewsChanged: (([UIScrollView]) -> Void)?
-
-    init(hero: UIView, tabs: UIView, identifierBase: String, usesTwoColumns: @escaping (CGSize, Bool, CGSize) -> Bool) {
-        self.hero = hero
-        self.tabs = tabs
-        base = identifierBase
-        self.usesTwoColumns = usesTwoColumns
-        super.init(nibName: nil, bundle: nil)
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func viewDidLoad() {
-        super.viewDidLoad()
-        view.isAccessibilityElement = false
-        view.accessibilityContainerType = .semanticGroup
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        // A sheet's own size class is compact on iPad, so the decision reads the window.
-        let window = view.window
-        let two = usesTwoColumns(window?.bounds.size ?? view.bounds.size, (window?.traitCollection ?? traitCollection).horizontalSizeClass == .regular, view.bounds.size)
-        if two != twoColumns { rebuild(two) }
-        if two {
-            let half = view.bounds.width / 2
-            scrolls.first?.frame = CGRect(x: 0, y: 0, width: half, height: view.bounds.height)
-            scrolls.last?.frame = CGRect(x: half, y: 0, width: half, height: view.bounds.height)
-        } else {
-            scrolls.first?.frame = view.bounds
-        }
-    }
-
-    private func rebuild(_ two: Bool) {
-        twoColumns = two
-        scrolls.forEach { $0.removeFromSuperview() }
-        hero.removeFromSuperview()
-        tabs.removeFromSuperview()
-        if two {
-            let left = UKColumnScroll(maxWidth: nil, spacing: HassTokens.Spacing.xl)
-            let right = UKColumnScroll(maxWidth: nil, spacing: HassTokens.Spacing.xl)
-            left.stack.addArrangedSubview(hero)
-            right.stack.addArrangedSubview(tabs)
-            scrolls = [left, right]
-        } else {
-            let single = UKColumnScroll(maxWidth: 640, spacing: HassTokens.Spacing.xl)
-            single.stack.addArrangedSubview(hero)
-            single.stack.addArrangedSubview(tabs)
-            scrolls = [single]
-        }
-        scrolls.forEach(view.addSubview)
-        view.accessibilityIdentifier = two ? "\(base).twoColumn" : "\(base).singleColumn"
-        onScrollViewsChanged?(scrolls)
     }
 }
 #endif

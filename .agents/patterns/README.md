@@ -49,7 +49,7 @@
 | [status-pill.md](status-pill.md) | `HassDesign/StatusPill.swift` | `src/components/core/StatusPill.tsx` |
 | [option-picker.md](option-picker.md) | `HassDesign/OptionPickerSheet.swift` | `src/components/core/OptionPickerDialog.tsx` |
 | [bedroom-devices.md](bedroom-devices.md) | `HassUI/Features/Bedroom/BedSideSheet.swift`, `HassUI/Features/Bedroom/WakeLightSheet.swift` | `src/components/hass/wakeLights/`, Bed in `DashboardViewPage.tsx` |
-| [room-device-sheets.md](room-device-sheets.md) | `HassUI/UIKitPort/Features/RoomDevices/UKRoomDeviceSheets.swift`, `HassUI/UIKitPort/Features/RoomDevices/UKRoomDeviceSheets.swift` | `src/components/hass/*ModalContent.tsx` (fan, humidifier, grill) |
+| [room-device-sheets.md](room-device-sheets.md) | `HassUI/UIKitPort/Features/RoomDevices/UKRoomDeviceSheets.swift`, `HassUI/UIKitPort/Features/RoomDevices/UKRoomDeviceSheets.swift` | `src/components/hass/*ModalContent.tsx` (fan, grill) |
 | [settings-section.md](settings-section.md) | `HassUI/UIKitPort/Design/UKSettingsSection.swift` | `src/components/core/SettingsSection.tsx` |
 | [derived-value.md](derived-value.md) | `HassCore/Derived/DerivedValue.swift` | none (web re-selects per consumer; native has Observation) |
 | [optimistic-actions.md](optimistic-actions.md) | `HassCore/Optimism/OptimisticActions.swift` | `src/hooks/useOptimisticState.ts`, `src/components/hass/optimisticActionState.ts` |

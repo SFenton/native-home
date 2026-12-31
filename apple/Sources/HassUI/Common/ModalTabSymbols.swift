@@ -16,14 +16,6 @@ enum ModalTabSymbols {
         }
     }
 
-    static func mdi(for tab: HumidifierTab) -> String {
-        switch tab {
-        case .controls: "mdi:air-humidifier" // :131
-        case .schedules: "mdi:calendar" // :137
-        case .info: "mdi:information-outline" // :143
-        }
-    }
-
     static func mdi(for tab: BedSideSheet.Tab) -> String {
         switch tab {
         case .temperature: "mdi:thermostat" // SLEEPYPOD_MODAL_TABS, :233
@@ -45,7 +37,6 @@ enum ModalTabSymbols {
 
     /// The SF Symbol for a section.
     static func symbol(for tab: MediaRemoteTab) -> String { SymbolMap.symbol(for: mdi(for: tab)) }
-    static func symbol(for tab: HumidifierTab) -> String { SymbolMap.symbol(for: mdi(for: tab)) }
     static func symbol(for tab: BedSideSheet.Tab) -> String { SymbolMap.symbol(for: mdi(for: tab)) }
     static func symbol(for tab: WakeLightSheet.Tab) -> String { SymbolMap.symbol(for: mdi(for: tab)) }
     static func symbol(for tab: ClimateConfig.Tab) -> String { SymbolMap.symbol(for: mdi(for: tab)) }

@@ -10,7 +10,7 @@ import Foundation
 ///
 /// | Style | Example | Rule (the shipped code it reproduces) |
 /// |---|---|---|
-/// | ``Style/compact`` | `30m`, `1h`, `1h 30m` | minutes round to the nearest whole minute (a tie away from zero); seconds round **up** to whole minutes, at least 1 (`HumidifierController.formatMinutes`, `formatSeconds`). No text for 0 or less, so the slot's fallback ("Off") draws |
+/// | ``Style/compact`` | `30m`, `1h`, `1h 30m` | minutes round to the nearest whole minute (a tie away from zero); seconds round **up** to whole minutes, at least 1. No text for 0 or less, so the slot's fallback ("Off") draws |
 /// | ``Style/clock`` | `05:00`, `01:00:00` | whole seconds rounded down, never below `00:00`; hours only from one hour (`BathroomFanController.formatRemaining`) |
 /// | ``Style/minutesSeconds`` | `4:30`, `75:00` | seconds rounded **up**, never below `0:00`; unbounded minutes (`BedFormat.countdown`) |
 /// | ``Style/span`` | `1 hour`, `3 days`, `3 weeks`, `2 months` | the size of the number: under a day in hours, under 21 days in days, under 60 days in weeks, else months of 30 days; the amount rounded (a tie away from zero), at least 1 (`TodoItem.dueLabel`) |

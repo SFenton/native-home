@@ -66,7 +66,6 @@ struct RoomTileFace: Equatable {
         case .light, .wakeLight: powerIcons.contains(icon) ? .power : .lights
         case .air, .fan: .air
         case .vent: .vents
-        case .humidifier: .water
         case .vacuum, .appliance, .laundry: .cleaning
         case .media: .media
         case .power: .power
@@ -97,7 +96,7 @@ struct RoomTileFace: Equatable {
         case .wakeLight:
             // Fills while a wake is running (ramping, holding, snoozed), not whenever an alarm is armed.
             return RoomTileFace(family: family, isActive: WakeLight.fillsTile(statusState: entity?.state))
-        case .vent, .humidifier, .appliance, .laundry:
+        case .vent, .appliance, .laundry:
             return RoomTileFace(family: family, isActive: on)
         }
     }

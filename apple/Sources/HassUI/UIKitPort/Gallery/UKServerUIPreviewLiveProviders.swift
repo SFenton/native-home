@@ -17,7 +17,7 @@ import UIKit
 /// ``UKServerUIProductionProviders/flowHost(store:feed:entitySources:user:appState:call:)`` and the rest), so the two cannot drift. The
 /// differences are the ones the preview's read-only rule forces and nothing else:
 ///
-/// - Every write goes through ``UKServerUIPreviewReadOnlyServices``, which passes reads (to-do items, schedules, the current user)
+/// - Every write goes through ``UKServerUIPreviewReadOnlyServices``, which passes reads (to-do items)
 ///   and refuses services, uploads and schedule updates.
 /// - A data flow's service call is refused; its feed and entity reads run.
 /// - Sign-out, Home Assistant's web pages and feedback filing are refused at the action, not at acceptance, so the rows still draw.
@@ -38,7 +38,6 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         let remotes: [String: ServerUIRemoteSession]
         let canEditBedroom: Bool
         let responder: any HassServiceResponding
-        let schedules: any HassScheduleStoring
         let account: any UKServerUIAccountProvider
         let shellHeader: UKServerUIShellHeaderSource
         let roomResidentId: @MainActor () -> String?
@@ -244,7 +243,7 @@ final class UKServerUIPreviewLiveProviders: UKServerUIAccountProvider {
         try UKServerUIProductionProviders.addPerformanceCollections(from: settings, to: &collections)
         let supplied = UKServerUIProductionProviders.supplementalProviders(for: publication, bedrooms: bedrooms, remotes: remotes)
         return Supply(settings: settings, records: records, collections: collections, bedrooms: supplied.bedrooms,
-                      remotes: supplied.remotes, canEditBedroom: user?.isAdmin == true, responder: services, schedules: services,
+                      remotes: supplied.remotes, canEditBedroom: user?.isAdmin == true, responder: services,
                       account: self, shellHeader: shellHeader, roomResidentId: { [weak self] in self?.roomResidentID })
     }
 

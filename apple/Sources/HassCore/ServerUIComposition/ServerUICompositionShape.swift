@@ -37,21 +37,11 @@ enum ServerUICompositionShape {
         case component
         case actionTile(power: Shape, appLaunch: Shape)
         case stateTile(ordinary: Shape, wake: Shape, room: Shape, overview: Shape, camera: Shape)
-        case statusPill(ordinary: Shape, humidifierInfo: Shape)
-        case inlineAlert(humidifier: Shape, climateAway: Shape)
-        case dialControl(ordinary: Shape, bedSideTarget: Shape, humidifierMist: Shape, humidifierTarget: Shape)
+        case dialControl(ordinary: Shape, bedSideTarget: Shape)
         case boundControl(
             ordinary: Shape,
             climateToggle: Shape,
-            climateMenus: Shape,
-            humidifierChoice: Shape,
-            humidifierTimer: Shape,
-            humidifierPowerSwitch: Shape,
-            humidifierPowerCapsule: Shape,
-            humidifierDisplaySwitch: Shape,
-            humidifierDisplayCapsule: Shape,
-            humidifierSchedulingSwitch: Shape,
-            humidifierSchedulingCapsule: Shape
+            climateMenus: Shape
         )
         case stateTileBinding
         /// An authored operand, predicate or `call-service` action, checked by ``ServerUIExpressionParser``.
@@ -360,7 +350,6 @@ enum ServerUICompositionShape {
                 ]),
                 "bathroom-fan@1": roomDeviceSource("bathroom-fan@1"),
                 "grill@1": roomDeviceSource("grill@1"),
-                "humidifier@1": roomDeviceSource("humidifier@1"),
                 "bedroom-provider@1": bedroomSource,
                 "media-remote-config@1": deviceProviderSource("media-remote-config@1"),
                 "bedroom-config@1": deviceProviderSource("bedroom-config@1"),
@@ -638,13 +627,9 @@ enum ServerUICompositionShape {
             "climate-control": node("climate-control", ["props": climateProps, "action": .optional(homeNavigationAction)]),
             "dial-control": .dialControl(
                 ordinary: dialControlNode(base, title: "dial-control"),
-                bedSideTarget: dialBedSideTargetNode(base),
-                humidifierMist: dialHumidifierNumberNode(base, command: "mist"),
-                humidifierTarget: dialHumidifierNumberNode(base, command: "target-humidity")),
+                bedSideTarget: dialBedSideTargetNode(base)),
             "room-device-control": roomDeviceControl,
-            "inline-alert": .inlineAlert(humidifier: humidifierFaultAlert, climateAway: climateAwayAlertNode(base)),
-            "humidifier-schedule-field": .unsupported("sh.humidifier-schedule-editor@1"),
-            "humidifier-schedule-activities": .unsupported("sh.collections@1"),
+            "inline-alert": climateAwayAlertNode(base),
             "remote-control": node("remote-control", [
                 "binding": object(["sourceId": id]), "props": remoteControl, "feedback": remoteFeedback
             ]),
@@ -708,14 +693,12 @@ enum ServerUICompositionShape {
                 "props": object(["message": textValue(.text(2_000, blank: true)), "tone": .choice(["neutral", "success"]),
                                  "unavailableText": label])
             ]),
-            "status-pill": .statusPill(
-                ordinary: node("status-pill", [
-                    "icon": symbol, "props": object([
-                        "value": textValue(.text(2_000, blank: true)), "detail": textValue(.text(2_000, blank: true)),
-                        "tone": toneSlot, "unavailableText": label
-                    ])
-                ]),
-                humidifierInfo: node("status-pill", humidifierInfoPillFields)),
+            "status-pill": node("status-pill", [
+                "icon": symbol, "props": object([
+                    "value": textValue(.text(2_000, blank: true)), "detail": textValue(.text(2_000, blank: true)),
+                    "tone": toneSlot, "unavailableText": label
+                ])
+            ]),
             "paged-row": node("paged-row", [
                 "props": object(["perPage": .number(1, 8, integer: true), "pageLabel": label, "showsIndicator": .bool]),
                 "children": array(.component, 100)
@@ -1015,16 +998,7 @@ enum ServerUICompositionShape {
                 }
             }
             visit(value, tile)
-        case .statusPill(let ordinary, let humidifierInfo):
-            let props = value["props"]
-            let projected = value["binding"] != nil || props?["labels"] != nil || props?["faultFeedback"] != nil
-            visit(value, projected ? humidifierInfo : ordinary)
-        case .inlineAlert(let humidifier, let climateAway):
-            let projection = value["binding"]?["projection"]
-            let isClimate = projection == .string("climate-away@1")
-                || (projection != .string("humidifier-fault@1") && value["props"]?["notice"] != nil)
-            visit(value, isClimate ? climateAway : humidifier)
-        case .dialControl(let ordinary, let bedSideTarget, let humidifierMist, let humidifierTarget):
+        case .dialControl(let ordinary, let bedSideTarget):
             guard let binding = value["binding"] else {
                 visit(value, ordinary)
                 return
@@ -1034,47 +1008,19 @@ enum ServerUICompositionShape {
             let projectionPath = ServerUICompositionJSON.pointer(bindingPath, "projection")
             guard let projection = binding["projection"] else { issue(.missingRequired, projectionPath); return }
             guard case .string(let projection) = projection else { issue(.invalidValue, projectionPath); return }
-            let dial: Shape
-            switch projection {
-            case "bed-side-target@1":
-                dial = bedSideTarget
-            case "humidifier-number@1":
-                let commandPath = ServerUICompositionJSON.pointer(bindingPath, "command")
-                guard let command = binding["command"] else { issue(.missingRequired, commandPath); return }
-                guard case .string(let command) = command else { issue(.invalidValue, commandPath); return }
-                switch command {
-                case "mist": dial = humidifierMist
-                case "target-humidity": dial = humidifierTarget
-                default: issue(.unknownVariant, commandPath); return
-                }
-            default:
-                issue(.unknownVariant, projectionPath); return
-            }
-            visit(value, dial)
+            guard projection == "bed-side-target@1" else { issue(.unknownVariant, projectionPath); return }
+            visit(value, bedSideTarget)
         case .boundControl(
             let ordinary,
             let climateToggle,
-            let climateMenus,
-            let humidifierChoice,
-            let humidifierTimer,
-            let humidifierPowerSwitch,
-            let humidifierPowerCapsule,
-            let humidifierDisplaySwitch,
-            let humidifierDisplayCapsule,
-            let humidifierSchedulingSwitch,
-            let humidifierSchedulingCapsule
+            let climateMenus
         ):
             guard let binding = value["binding"] else {
                 let props = value["props"]
                 let projectedClimate = props?["kind"] == .string("toggle")
                     && (props?["loadingText"] != nil || props?["errorText"] != nil)
                 let projectedMenus = props?["menus"] != nil
-                let projectedChoice = props?["kind"] == .string("choice")
-                    && (props?["labels"] != nil || props?["faultFeedback"] != nil)
-                let projectedTimer = props?["kind"] == .string("stepper")
-                    && (props?["labels"] != nil || props?["faultFeedback"] != nil)
-                let shape = projectedClimate ? climateToggle : projectedMenus ? climateMenus
-                    : projectedChoice ? humidifierChoice : projectedTimer ? humidifierTimer : ordinary
+                let shape = projectedClimate ? climateToggle : projectedMenus ? climateMenus : ordinary
                 visit(value, shape)
                 return
             }
@@ -1091,30 +1037,7 @@ enum ServerUICompositionShape {
                 visit(value, climateMenus)
                 return
             }
-            if projection == "humidifier-choice@1" {
-                visit(value, humidifierChoice)
-                return
-            }
-            if projection == "humidifier-timer@1" {
-                visit(value, humidifierTimer)
-                return
-            }
-            guard projection == "humidifier-boolean@1" else {
-                issue(.unknownVariant, projectionPath)
-                return
-            }
-            let commandPath = ServerUICompositionJSON.pointer(bindingPath, "command")
-            guard let command = binding["command"] else { issue(.missingRequired, commandPath); return }
-            guard case .string(let command) = command else { issue(.invalidValue, commandPath); return }
-            let capsule = value["props"]?["presentation"]?["type"] == .string("capsule")
-            let projected: Shape
-            switch command {
-            case "power": projected = capsule ? humidifierPowerCapsule : humidifierPowerSwitch
-            case "display": projected = capsule ? humidifierDisplayCapsule : humidifierDisplaySwitch
-            case "scheduling": projected = capsule ? humidifierSchedulingCapsule : humidifierSchedulingSwitch
-            default: issue(.unknownVariant, commandPath); return
-            }
-            visit(value, projected)
+            issue(.unknownVariant, projectionPath)
         case .stateTileBinding:
             let binding = value["projection"] != nil || value["sourceId"] != nil ? bedSideFaceBinding : stateStyleBinding
             visit(value, binding)

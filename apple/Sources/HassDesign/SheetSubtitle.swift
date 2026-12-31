@@ -18,7 +18,7 @@ public extension View {
     ///
     /// iOS 26 and later draw it as the system navigation subtitle, which follows the bar's Dynamic Type and Large
     /// Content Viewer rules. Earlier systems show the title alone (Design thread, 2026-10-15): a custom principal title
-    /// shrank instead of growing at AX5 and failed the humidifier audit (2026-10-13). Check ``SheetSubtitle/isShown``
+    /// shrank instead of growing at AX5 and failed the accessibility audit (2026-10-13). Check ``SheetSubtitle/isShown``
     /// where the subtitle carries a figure the sheet shows nowhere else.
     /// - Parameter subtitle: The line, or nil for none.
     @ViewBuilder

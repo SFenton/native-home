@@ -16,13 +16,6 @@ struct DesignTokensAndFieldsTests {
         #expect(ThermostatDialPalette.colorToken(for: .heat) != ThermostatDialPalette.colorToken(for: .cool))
     }
 
-    @Test func aDialConfigurationsColourKeyChangesWithItsThermalStatus() {
-        let idle = ThermostatDialConfiguration(title: "Hall", min: 45, max: 95, step: 0.5, current: 70, targets: .single(68), action: "idle")
-        let heating = ThermostatDialConfiguration(title: "Hall", min: 45, max: 95, step: 0.5, current: 70, targets: .single(68), action: "heating")
-        #expect(idle.colorKey != heating.colorKey)
-        #expect(idle.colorKey == idle.colorKey)
-    }
-
     @Test func aLitTileHasWhiteGlyphsAndAnOnDiscIsWhite() {
         let lit = TileActionInk.resolveTokens(face: .lit, isOn: false, family: nil)
         #expect(lit.glyph == .white)

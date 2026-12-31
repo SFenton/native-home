@@ -81,7 +81,7 @@ The UIKit app replaces the SwiftUI app, so every tile class and behaviour of the
 
 | Class | UIKit file |
 |---|---|
-| power on humidifier (navigation + power disc), source select, script power (Switch, Streamer), bed side power | `UKServerUIRooms` room cards and the Media page's cards |
+| source select, script power (Switch, Streamer), bed side power | `UKServerUIRooms` room cards and the Media page's cards |
 | room lights power | `UKRoomOverview` (Home overview Lights cards) |
 | alarm mode | the Security System navigation tile |
 | lights and switches | `UKRoomsBind.lightTile`, `UKLightGroupTileView`, `UKBrightnessTileView`, Custom Lights |

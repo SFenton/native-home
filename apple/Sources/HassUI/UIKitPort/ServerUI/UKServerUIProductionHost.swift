@@ -238,7 +238,7 @@ final class UKServerUIProductionHost: UIViewController {
             next = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
                 collections: collections, records: records, formFlowHost: formFlowHost,
                 bedroomProviders: bedrooms, remoteProviders: remotes,
-                deviceResponder: runtime.providers.caller, scheduleStorage: runtime.providers.caller,
+                deviceResponder: runtime.providers.caller,
                 canEditBedroom: canEditBedroom,
                 roomResidentId: { [weak providers = runtime.providers] in providers?.roomResidentID },
                 accountProvider: runtime.providers, settingsProviders: settings, shellHeader: runtime.providers.shellHeader)

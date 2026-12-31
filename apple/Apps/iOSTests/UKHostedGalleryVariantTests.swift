@@ -4,7 +4,7 @@ import XCTest
 @testable import HassUI
 
 /// Every gallery page in each fixture scenario the gallery offers (`FENTON_GALLERY_*`): the sheets that open at launch (climate,
-/// weather, bedroom, humidifier, media remote, vacuum, sprinklers, custom lights), the device scenarios (vacuum cleaning, error, dock,
+/// weather, bedroom, media remote, vacuum, sprinklers, custom lights), the device scenarios (vacuum cleaning, error, dock,
 /// bedroom ringing, alarm triggered, door open, vacation states) and the Home banner variants. A scenario that no longer builds or draws
 /// nothing is a regression in the pages and sheets behind it.
 @MainActor

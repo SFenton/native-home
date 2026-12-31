@@ -227,12 +227,6 @@ struct JourneyExpectations {
         case fanSecondScript
         /// The grill's Keep Warm switch.
         case grillKeepWarm
-        /// Script object id that sets the humidifier mist level.
-        case humidifierSetLevelScript
-        /// Humidifier warm-level number.
-        case humidifierWarmLevel
-        /// Humidifier power switch.
-        case humidifierPower
 
         // Rooms
         /// Room page id of the first bathroom fan's room.
@@ -413,9 +407,6 @@ struct JourneyExpectations {
         .fanFirstScript: "demo_guest_bathroom_fan_command",
         .fanSecondScript: "demo_bathroom_1_fan_command",
         .grillKeepWarm: "switch.demo_enabled_1",
-        .humidifierSetLevelScript: "demo_bedroom_1_humidifier_set_level",
-        .humidifierWarmLevel: "number.demo_level_2",
-        .humidifierPower: "switch.demo_power_1",
         // Rooms
         .roomsFirstFanRoom: "guest-bathroom",
         .roomsSecondFanRoom: "bathroom-1",

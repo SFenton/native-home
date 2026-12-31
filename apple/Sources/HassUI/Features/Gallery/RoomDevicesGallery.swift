@@ -10,7 +10,6 @@ import SwiftUI
 struct RoomDeviceFixture: Identifiable {
     enum Kind: Equatable {
         case fan(BathroomFanConfig)
-        case humidifier
         case grill
     }
 
@@ -30,7 +29,7 @@ struct RoomDeviceFixture: Identifiable {
 
     @MainActor
     static func all(now: Date = GalleryFixtureClock.shared.now) -> [RoomDeviceFixture] {
-        // The fans and humidifiers come from the house document by position, and a missing one is left out, never indexed: the first fan is off, the second locked with a timer.
+        // The fans come from the house document by position, and a missing one is left out, never indexed: the first fan is off, the second locked with a timer.
         var fixtures: [RoomDeviceFixture] = []
         let fans = BathroomFanConfig.all
         if let fan = fans.first {
@@ -40,12 +39,6 @@ struct RoomDeviceFixture: Identifiable {
         if let fan = fans.dropFirst().first {
             fixtures.append(RoomDeviceFixture(id: "fan-master", name: "Second Bathroom Fan (locked, timer)", kind: .fan(fan),
                                               states: fanStates(fan, power: "on", locked: true, pending: true, now: now)))
-        }
-        if HumidifierConfig.all.first != nil {
-            fixtures += [
-                RoomDeviceFixture(id: "humidifier", name: "Humidifier", kind: .humidifier, states: humidifierStates(power: "on", tankRemoved: false)),
-                RoomDeviceFixture(id: "humidifier-fault", name: "Humidifier (tank removed)", kind: .humidifier, states: humidifierStates(power: "on", tankRemoved: true)),
-            ]
         }
         fixtures.append(RoomDeviceFixture(id: "grill", name: "Grill", kind: .grill, states: grillStates))
         return fixtures
@@ -65,28 +58,6 @@ struct RoomDeviceFixture: Identifiable {
             entity(fan.deadlineEntityId, "2026-10-11 12:00:00", ["timestamp": .number(deadline.timeIntervalSince1970)]),
             // The running timer was started for 15 minutes (the entity's `duration`), so the sheet's bar is mostly full.
             entity(fan.timerEntityId, pending ? "active" : "idle", ["duration": .string("0:15:00")]),
-        ]
-    }
-
-    static func humidifierStates(power: String, tankRemoved: Bool) -> [EntityState] {
-        guard let h = HumidifierConfig.all.first else { return [] }
-        return [
-            entity(h.powerEntityId, power),
-            entity(h.modeEntityId, "Target Humidity"),
-            entity(h.mistLevelEntityId, "5.0"),
-            entity(h.targetHumidityEntityId, "50.0"),
-            entity(h.warmLevelEntityId, "1.0"),
-            entity(h.timerMinutesEntityId, "60.0"),
-            entity(h.timerRemainingEntityId, "3000"),
-            entity(h.displayEntityId, "on"),
-            entity(h.currentHumidityEntityId, "41", ["unit_of_measurement": .string("%")]),
-            entity(h.currentTemperatureEntityId, "70.2", ["unit_of_measurement": .string("°F")]),
-            entity(h.humidifyingEntityId, tankRemoved ? "off" : "on"),
-            entity(h.waterLowEntityId, "off"),
-            entity(h.tankRemovedEntityId, tankRemoved ? "on" : "off"),
-            entity(h.scheduleEnabledEntityId, "on"),
-            entity(h.scheduleEntityId, "off"),
-            entity(h.vacationModeEntityId, "off"),
         ]
     }
 
@@ -154,12 +125,6 @@ enum RoomDeviceGalleryEcho {
         case ("script", let script):
             if let fan = BathroomFanConfig.all.first(where: { $0.scriptService == script }) {
                 echoFan(fan, data, set: set, number: number)
-            } else if let h = HumidifierConfig.all.first(where: { $0.setLevelScriptService == script }), let level = number("level") {
-                set(h.powerEntityId, level > 0 ? "on" : "off")
-                if level > 0 { set(h.mistLevelEntityId, String(level)) }
-            } else if let h = HumidifierConfig.all.first(where: { $0.applyProfileScriptService == script }) {
-                set(h.powerEntityId, "on")
-                if let mode = data["mode"] as? String { set(h.modeEntityId, mode) }
             }
         default: break
         }
@@ -189,37 +154,5 @@ enum RoomDeviceGalleryEcho {
         default: break
         }
     }
-}
-
-// MARK: - Schedules
-
-/// An in-memory `schedule` helper with two activities.
-@MainActor
-final class GalleryScheduleStore: HassScheduleStoring {
-    private var schedule: HassSchedule
-
-    init(rules: [HumidifierScheduleRule] = GalleryScheduleStore.rules) {
-        schedule = HassSchedule(id: HumidifierConfig.all.first?.scheduleId ?? "schedule", name: "Humidifier",
-                                icon: "mdi:calendar-clock", days: HumidifierSchedule.days(from: rules))
-    }
-
-    static let rules = [
-        HumidifierScheduleRule(id: "night", label: "Night", days: [.sunday, .monday, .tuesday, .wednesday, .thursday],
-                               start: "22:00", end: "07:00", mode: .sleep, mistLevel: 4, targetHumidity: 50, warmLevel: 0, display: false),
-        HumidifierScheduleRule(id: "evening", label: "Evening", days: Weekday.allCases, start: "18:00", end: "21:30",
-                               mode: .targetHumidity, mistLevel: 6, targetHumidity: 45, warmLevel: 1, display: true),
-    ]
-
-    func listSchedules() async throws -> [HassSchedule] { [schedule] }
-
-    func updateSchedule(_ message: [String: JSONValue]) async throws -> HassSchedule {
-        try? await Task.sleep(for: .milliseconds(300))
-        var saved = message
-        saved["id"] = message["schedule_id"]
-        schedule = HassSchedule(json: .object(saved)) ?? schedule
-        return schedule
-    }
-
-    func userIsAdmin() async throws -> Bool { true }
 }
 #endif

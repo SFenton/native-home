@@ -856,9 +856,6 @@ final class ServerUIBootstrapHostedTests: XCTestCase {
         XCTAssertNil(renderer.artworkURL(providerID: id, appID: remote.controller.config.apps.first?.id ?? "missing"))
         let scopedOperations: [@MainActor () async throws -> Void] = [
             { _ = try await providers.caller.accessToken() },
-            { _ = try await providers.caller.listSchedules() },
-            { _ = try await providers.caller.updateSchedule([:]) },
-            { _ = try await providers.caller.userIsAdmin() },
             { _ = try await providers.caller.callServiceForResponse("evershelf", "inventory_list", data: [:]) },
             { _ = try await providers.caller.todoItems(entityId: "todo.demo_unit") },
             { try await providers.caller.uploadAdminTodo(.init(entityId: "todo.demo_unit", item: "Synthetic item", images: []),

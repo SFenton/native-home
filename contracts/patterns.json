@@ -1161,10 +1161,9 @@
       "title": "Room device sheets",
       "status": "current",
       "doc": ".agents/patterns/room-device-sheets.md",
-      "summary": "the device sheets opened from room tiles: bathroom fan, humidifier, grill.",
+      "summary": "the device sheets opened from room tiles: bathroom fan, grill.",
       "keywords": [
         "fan",
-        "humidifier",
         "grill",
         "bathroom",
         "device sheet"
@@ -1905,9 +1904,6 @@
             ],
             "HouseholdTileActions": [
               "doors"
-            ],
-            "HumidifierConfig": [
-              "all"
             ],
             "Inputs": [
               "legacy"

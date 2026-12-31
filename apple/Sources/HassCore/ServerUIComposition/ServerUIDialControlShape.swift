@@ -116,36 +116,4 @@ extension ServerUICompositionShape {
             "a11y": object(["label": dialBedSideText()])
         ]) { _, next in next })
     }
-
-    /// The closed humidifier projection: fixed provider commands, geometry and copy slots only.
-    static func dialHumidifierNumberNode(_ base: [String: Shape], command: String) -> Shape {
-        var labels: [String: Shape] = [
-            "action": title, "loading": title, "unavailable": title, "failed": title,
-            "footnote": .optional(.text(2_000, blank: false)),
-            "tankFault": .optional(title), "waterFault": .optional(title)
-        ]
-        if command == "mist" {
-            labels["off"] = title
-            labels["sleep"] = title
-        } else {
-            labels["invalidTarget"] = title
-            labels["highTarget"] = title
-        }
-        return object([
-            "id": base["id"]!, "title": base["title"]!, "type": fixed("dial-control"),
-            "layout": base["layout"]!,
-            "binding": object([
-                "projection": fixed("humidifier-number@1"),
-                "sourceId": id,
-                "command": fixed(command)
-            ]),
-            "props": object([
-                "labels": object(labels),
-                "faultFeedback": .optional(.choice(ServerUIRoomDeviceControl.FaultFeedback.allCases.map(\.rawValue))),
-                "presentation": .optional(object([
-                    "type": .choice(ServerUIRoomDeviceControl.Presentation.allCases.map(\.rawValue))
-                ]))
-            ])
-        ])
-    }
 }

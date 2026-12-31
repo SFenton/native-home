@@ -14,7 +14,7 @@ struct ServerUIDialControlTests {
     nonisolated static let cases = ServerUILayoutCorpusTests.allCases { $0.hasPrefix("dialctl-") }
 
     @Test func theCompleteContractHasEveryDialControlCase() {
-        #expect(Self.cases.count == 88)
+        #expect(Self.cases.count == 87)
     }
 
     @Test func contextualCaptionUsesTheDisplayedTupleAndLocale() throws {

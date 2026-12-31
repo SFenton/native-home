@@ -289,7 +289,6 @@ final class UKServerUIRowCollection: UKServerUIFittingView {
     private var order: [String] = []
     private var tappable = false
     private weak var model: ServerUIRowCollection?
-    private weak var humidifierSource: ServerUIRoomDeviceSource?
     /// Whether pulling the page runs the provider again (`refreshable`).
     private(set) var pullsToRefresh = false
 
@@ -308,45 +307,6 @@ final class UKServerUIRowCollection: UKServerUIFittingView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        loadScheduleActivities()
-    }
-
-    /// Projects the same retained schedule source as its switch without adding a list-specific request or action.
-    func bindScheduleActivities(_ value: ServerUICompositionDocument.RowCollection, source: ServerUIRoomDeviceSource?,
-                                surface: TileSurface, bag: UKObservationBag, emptyDetail: @escaping () -> String?) {
-        humidifierSource = source
-        let model = source?.scheduleActivityRows ?? ServerUIRowCollection()
-        var snapshot: (items: [ServerUIRowItem]?, phase: ServerUIRowCollection.Phase) = (nil, .unavailable)
-        var detail: String?
-        bag.observe(track: {
-            snapshot = source?.scheduleActivities ?? (nil, .unavailable)
-            detail = snapshot.phase == .ready && snapshot.items?.isEmpty == true ? emptyDetail() : nil
-        }, apply: { [weak self] in
-            do { try model.apply(snapshot.items, phase: snapshot.phase) }
-            catch {
-                NSLog("ServerUI humidifier activities exceeded the row collection contract")
-                do { try model.apply(nil, phase: .failed) }
-                catch { NSLog("ServerUI humidifier activities rejected the failure phase") }
-            }
-            self?.apply(value, model: model, surface: surface, emptyDetail: detail)
-        })
-        loadScheduleActivities()
-    }
-
-    /// A reused list node must not start a retired projection when it next enters a window.
-    func clearScheduleActivities() { humidifierSource = nil }
-
-    private func loadScheduleActivities() {
-        guard window != nil, let source = humidifierSource, !source.schedulesLoadRequested else { return }
-        Task { @MainActor [weak self, weak source] in
-            guard let self, let source, window != nil, humidifierSource === source else { return }
-            do { try await source.loadSchedulesIfNeeded() }
-            catch { NSLog("ServerUI humidifier schedule load rejected") }
-        }
-    }
 
     /// Runs the provider again, for the page's pull to refresh.
     func refresh() async { await model?.refresher?() }

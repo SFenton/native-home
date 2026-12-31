@@ -81,63 +81,6 @@ public enum ThermostatThermalStatus: String, Sendable {
 
 // MARK: - Non-temperature dials
 
-/// An sRGB color for dial parts, kept out of SwiftUI so the model stays plain values.
-public struct DialTint: Hashable, Sendable {
-    public var red: Double
-    public var green: Double
-    public var blue: Double
-    public var opacity: Double
-
-    /// Creates a color from 0–255 components (as the web's `rgba()` values are written).
-    public init(red: Double, green: Double, blue: Double, opacity: Double = 1) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-        self.opacity = opacity
-    }
-}
-
-/// A colored stretch of the ring between two values (web `CircularDialTrail`), e.g. a humidity comfort band.
-public struct DialTrail: Hashable, Sendable, Identifiable {
-    public var id: String
-    public var from: Double
-    public var to: Double
-    public var tint: DialTint
-
-    /// Creates a trail.
-    public init(id: String, from: Double, to: Double, tint: DialTint) {
-        self.id = id
-        self.from = from
-        self.to = to
-        self.tint = tint
-    }
-}
-
-/// How a dial that isn't a thermostat reads (web `SingleValueCircularDial` props). With one, the large number is
-/// the setpoint and follows the handle while dragging, the handle and marker take ``tint``, and VoiceOver speaks
-/// ``handleLabel`` and ``spokenUnit`` instead of temperatures.
-public struct DialValueStyle: Hashable, Sendable {
-    /// The handle, marker and accent color.
-    public var tint: DialTint
-    /// The handle's VoiceOver label, e.g. `Mist level`.
-    public var handleLabel: String
-    /// Spoken after the value (`percent`), or empty for a bare number.
-    public var spokenUnit: String
-    /// The readout's VoiceOver label.
-    public var readoutLabel: String
-    /// Colored stretches drawn under the handle.
-    public var trails: [DialTrail]
-
-    /// Creates a style.
-    public init(tint: DialTint, handleLabel: String, spokenUnit: String = "", readoutLabel: String, trails: [DialTrail] = []) {
-        self.tint = tint
-        self.handleLabel = handleLabel
-        self.spokenUnit = spokenUnit
-        self.readoutLabel = readoutLabel
-        self.trails = trails
-    }
-}
-
 // MARK: - Configuration
 
 /// Everything a ``ThermostatDial`` draws, as plain values. Callers map a climate entity into this
@@ -185,12 +128,10 @@ public struct ThermostatDialConfiguration: Equatable, Sendable {
     public var targetCaption: TargetCaption
     /// Forces the dimmed state on or off.
     public var inactiveOverride: Bool?
-    /// Makes this a single-value dial for something other than temperature (humidity, mist level).
-    public var valueStyle: DialValueStyle?
 
     // MARK: Non-temperature scales
 
-    /// How handle values are spoken and what the single handle is called, when there is no ``valueStyle``.
+    /// How handle values are spoken and what the single handle is called.
     public enum ValueScale: Equatable, Sendable {
         /// `72.5 degrees`; handle "<title> target temperature".
         case temperature
@@ -209,7 +150,7 @@ public struct ThermostatDialConfiguration: Equatable, Sendable {
         current: Double?, targets: ThermostatTargets?, action: String, unit: String = "°F",
         isUnavailable: Bool = false, isOff: Bool = false, isInteractive: Bool = true,
         actionTextOverride: String? = nil, primaryValueOverride: String? = nil, primaryUnitOverride: String?? = nil,
-        targetCaption: TargetCaption = .automatic, inactiveOverride: Bool? = nil, valueStyle: DialValueStyle? = nil
+        targetCaption: TargetCaption = .automatic, inactiveOverride: Bool? = nil
     ) {
         self.title = title
         self.min = min
@@ -227,7 +168,6 @@ public struct ThermostatDialConfiguration: Equatable, Sendable {
         self.primaryUnitOverride = primaryUnitOverride
         self.targetCaption = targetCaption
         self.inactiveOverride = inactiveOverride
-        self.valueStyle = valueStyle
     }
 
     // MARK: Derived
@@ -261,13 +201,12 @@ public struct ThermostatDialConfiguration: Equatable, Sendable {
         primaryValueOverride ?? (isUnavailable ? "--" : Self.compact(current))
     }
 
-    /// The large text for the displayed (possibly pending) setpoints: with a ``valueStyle`` or the
-    /// ``ValueScale/signedLevel`` scale it is the setpoint itself (`5`, `+3`), so it follows a drag;
-    /// ``primaryValueOverride`` still wins (`Off`, `Sleep`).
+    /// The large text for the displayed (possibly pending) setpoints: on the ``ValueScale/signedLevel`` scale it is the
+    /// setpoint itself (`+3`), so it follows a drag; ``primaryValueOverride`` still wins (`OFF`).
     public func primaryText(for targets: ThermostatTargets?) -> String {
-        guard valueStyle != nil || scale == .signedLevel, primaryValueOverride == nil else { return primaryText }
+        guard scale == .signedLevel, primaryValueOverride == nil else { return primaryText }
         guard !isUnavailable, case let .single(value)? = targets else { return "--" }
-        return valueStyle == nil ? Self.signedLevel(value) : Self.compact(value)
+        return Self.signedLevel(value)
     }
 
     /// The unit beside ``primaryText``, or `nil` to hide it.
@@ -300,8 +239,7 @@ public struct ThermostatDialConfiguration: Equatable, Sendable {
 
     /// The VoiceOver label for `handle`.
     public func accessibilityLabel(for handle: ThermostatTargets.Handle) -> String {
-        if let valueStyle { return valueStyle.handleLabel }
-        return switch handle {
+        switch handle {
         case .target: scale == .signedLevel ? "\(title) target level" : "\(title) target temperature"
         case .low: "\(title) heat to"
         case .high: "\(title) cool to"
@@ -313,28 +251,22 @@ public struct ThermostatDialConfiguration: Equatable, Sendable {
         "\(compact(value)) degrees"
     }
 
-    /// A handle's spoken value: a temperature, a signed level (`+3`), or the value with the style's unit
-    /// (`50 percent`, `5`).
+    /// A handle's spoken value: a temperature or a signed level (`+3`).
     public func spokenValue(_ value: Double) -> String {
-        guard let valueStyle else {
-            switch scale {
-            case .temperature: return Self.spokenTemperature(value)
-            case .signedLevel: return Self.signedLevel(value)
-            }
+        switch scale {
+        case .temperature: Self.spokenTemperature(value)
+        case .signedLevel: Self.signedLevel(value)
         }
-        return valueStyle.spokenUnit.isEmpty ? Self.compact(value) : "\(Self.compact(value)) \(valueStyle.spokenUnit)"
+    }
+
+    /// The readout's VoiceOver value: `set to 72.0°F`.
+    public func readoutAccessibilityValue(for targets: ThermostatTargets?) -> String {
+        caption(for: targets).map { "set to \($0)" } ?? ""
     }
 
     /// The readout's VoiceOver label: name, action and current temperature.
-    /// The readout's VoiceOver value: `set to 72.0°F`, or a value dial's caption as is.
-    public func readoutAccessibilityValue(for targets: ThermostatTargets?) -> String {
-        guard let caption = caption(for: targets) else { return "" }
-        return valueStyle == nil ? "set to \(caption)" : caption
-    }
-
     public var readoutAccessibilityLabel: String {
         if let readoutAccessibilityLabelOverride { return readoutAccessibilityLabelOverride }
-        if let valueStyle { return valueStyle.readoutLabel }
         let current = isUnavailable || self.current == nil ? "current temperature unknown" : "currently \(primaryText)\(primaryUnit ?? "")"
         return "\(title) thermostat, \(actionText), \(current)"
     }

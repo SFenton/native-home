@@ -52,15 +52,3 @@ public enum ThermostatDialPalette {
         }
     }
 }
-
-extension Color {
-    /// A dial tint as a SwiftUI color.
-    public init(_ tint: DialTint) {
-        self.init(.sRGB, red: tint.red / 255, green: tint.green / 255, blue: tint.blue / 255, opacity: tint.opacity)
-    }
-}
-
-extension ThermostatDialConfiguration {
-    /// What decides the marker's and handles' colours: the thermal status (heating, cooling, idle) and any value style.
-    public var colorKey: [AnyHashable] { [thermalStatus, valueStyle] }
-}

@@ -1047,33 +1047,6 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/RoomDevices/HumidifierDials",
-   "swift": [],
-   "journeys": [
-    "LightAppearanceRoomDeviceSheetJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/RoomDevices/HumidifierSheet",
-   "swift": [],
-   "journeys": [
-    "LightAppearanceRoomDeviceSheetJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/RoomDevices/HumidifierSchedulesTab",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/RoomDevices/RoomDeviceSheetChrome",
-   "swift": [],
-   "journeys": [
-    "RoomDevicesGrillJourneyTests",
-    "LightAppearanceRoomDeviceSheetJourneyTests"
-   ]
-  },
-  {
    "prefix": "apple/Sources/HassUI/Features/RoomDevices/BathroomFanSheet",
    "swift": [],
    "journeys": []
@@ -1255,8 +1228,7 @@
   {
    "prefix": "apple/Sources/HassCore/Climate",
    "swift": [
-    "Climate",
-    "Humidifier"
+    "Climate"
    ],
    "journeys": []
   },
@@ -1274,7 +1246,6 @@
     "HouseholdSettings",
     "MediaRemote",
     "GrillController",
-    "HumidifierController",
     "BathroomFan",
     "Vacuum",
     "ValetudoMap",

@@ -285,12 +285,10 @@ public extension HouseConfig {
         public var scriptPowerDevices: [ScriptPowerActions]?
     }
 
-    /// Room devices (`BathroomFanConfig`, `HumidifierConfig`, `GrillConfig`).
+    /// Room devices (`BathroomFanConfig`, `GrillConfig`).
     struct RoomDevicesSection: Codable, Hashable, Sendable {
         /// Bathroom fans.
         public var bathroomFans: [BathroomFanConfig]
-        /// Humidifiers.
-        public var humidifiers: [HumidifierConfig]
         /// Grills.
         public var grills: [GrillConfig]
     }
@@ -376,7 +374,7 @@ public extension HouseConfig {
         public var sectionTitle: String
     }
 
-    /// Room-page values shared between pages. Entity ids that other sections already hold (fans, humidifiers, garage
+    /// Room-page values shared between pages. Entity ids that other sections already hold (fans, garage
     /// doors, the wake light's status) are not repeated here.
     struct RoomShared: Codable, Hashable, Sendable {
         /// The sheet each bathroom fan opens, keyed by the fan's power entity id (`roomDevices.bathroomFans`).

@@ -22,7 +22,7 @@ Source: `ha-sfenton-react-dash@9ac2a46` `src/constants/roomPages.ts` (`ROOM_PAGE
 
 ## Sheets
 
-Resolution order follows `RoomSourceModal`: beds, media remotes, bathroom fan, humidifier, vacuum, wake light, dishwasher, fixed items (vents), the room's light / climate / contact groups (rooms without a contact group list every room's doors and windows), grill, else a fallback. Titles read "Kitchen Lights" for group sheets and "Living Room: Robot Vacuum" for devices. Device sheets come from their lanes (room device sheets, Vacuums); the dishwasher still lists the card's entities read-only until its lane lands.
+Resolution order follows `RoomSourceModal`: beds, media remotes, bathroom fan, vacuum, wake light, dishwasher, fixed items (vents), the room's light / climate / contact groups (rooms without a contact group list every room's doors and windows), grill, else a fallback. Titles read "Kitchen Lights" for group sheets and "Living Room: Robot Vacuum" for devices. Device sheets come from their lanes (room device sheets, Vacuums); the dishwasher still lists the card's entities read-only until its lane lands.
 
 ## Quick Links
 

@@ -1370,48 +1370,6 @@
    }
   },
   {
-   "name": "DialTint",
-   "kind": "struct",
-   "file": "apple/Sources/HassDesign/ThermostatDial/ThermostatDialModel.swift",
-   "pattern": "thermostat-dial",
-   "tests": {
-    "swift": [
-     "ThermostatDial"
-    ],
-    "journeys": [
-     "ThermostatDialJourneyTests"
-    ]
-   }
-  },
-  {
-   "name": "DialTrail",
-   "kind": "struct",
-   "file": "apple/Sources/HassDesign/ThermostatDial/ThermostatDialModel.swift",
-   "pattern": "thermostat-dial",
-   "tests": {
-    "swift": [
-     "ThermostatDial"
-    ],
-    "journeys": [
-     "ThermostatDialJourneyTests"
-    ]
-   }
-  },
-  {
-   "name": "DialValueStyle",
-   "kind": "struct",
-   "file": "apple/Sources/HassDesign/ThermostatDial/ThermostatDialModel.swift",
-   "pattern": "thermostat-dial",
-   "tests": {
-    "swift": [
-     "ThermostatDial"
-    ],
-    "journeys": [
-     "ThermostatDialJourneyTests"
-    ]
-   }
-  },
-  {
    "name": "ThermostatCommitGate",
    "kind": "struct",
    "file": "apple/Sources/HassDesign/ThermostatDial/ThermostatDialModel.swift",

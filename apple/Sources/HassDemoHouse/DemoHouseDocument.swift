@@ -4673,31 +4673,6 @@ extension DemoHouse {
     "stateEntityId": "sensor.demo_state_1",
     "title": "Grill Probe"
    }
-  ],
-  "humidifiers": [
-   {
-    "applyProfileScriptService": "demo_bedroom_1_humidifier_apply_profile",
-    "currentHumidityEntityId": "sensor.demo_humidity_1",
-    "currentTemperatureEntityId": "sensor.demo_temperature_1",
-    "displayEntityId": "switch.demo_switch_1",
-    "humidifyingEntityId": "binary_sensor.demo_binary_sensor_6",
-    "id": "bedroom-1-unit1",
-    "mistLevelEntityId": "number.demo_level_1",
-    "modeEntityId": "select.demo_mode_1",
-    "powerEntityId": "switch.demo_power_1",
-    "scheduleEnabledEntityId": "input_boolean.demo_bedroom_1_schedule_1",
-    "scheduleEntityId": "schedule.demo_bedroom_1_1",
-    "scheduleId": "demo_bedroom_1_humidifier",
-    "setLevelScriptService": "demo_bedroom_1_humidifier_set_level",
-    "tankRemovedEntityId": "binary_sensor.demo_binary_sensor_7",
-    "targetHumidityEntityId": "number.demo_humidity_1",
-    "timerMinutesEntityId": "number.demo_timer_1",
-    "timerRemainingEntityId": "sensor.demo_timer_1",
-    "title": "Bedroom 1 Humidifier",
-    "vacationModeEntityId": "input_boolean.demo_mode_3",
-    "warmLevelEntityId": "number.demo_level_2",
-    "waterLowEntityId": "binary_sensor.demo_binary_sensor_8"
-   }
   ]
  },
  "rooms": {
@@ -5588,24 +5563,6 @@ extension DemoHouse {
          "fan.demo_bedroom_1_1"
         ],
         "title": "Air Purifier"
-       },
-       {
-        "activeStates": [],
-        "disabledStates": [],
-        "entityId": "switch.demo_power_1",
-        "icon": "mdi:air-humidifier",
-        "isFullWidth": false,
-        "kind": "humidifier",
-        "modalItems": [],
-        "sheet": "humidifier-bedroom-1",
-        "showState": true,
-        "stateColors": {},
-        "stateLabels": {},
-        "subtitleEntityIds": [
-         "switch.demo_power_1",
-         "sensor.demo_humidity_1"
-        ],
-        "title": "Humidifier"
        }
       ],
       "layout": {

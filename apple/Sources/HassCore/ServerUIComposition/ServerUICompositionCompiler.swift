@@ -53,7 +53,6 @@ struct ServerUICompositionCompiler {
     private var roomRefs: [(String, String, Bool)] = []
     private var visibilityRefs: [(String, String)] = []
     private var deviceRefs: [(ServerUIRoomDeviceControl, String)] = []
-    private var humidifierActivityRefs: [(String, String)] = []
     private var providerControlRefs: [(ServerUIDeviceControl, String)] = []
     private var bedroomRefs: [(String, [ServerUIBedroomControl.ProviderKind], String)] = []
     private var titleSourceRefs: [(String, String)] = []
@@ -916,8 +915,7 @@ struct ServerUICompositionCompiler {
         let decoder = JSONDecoder()
         switch model {
         case "bathroom-fan@1": return try .fan(decoder.decode(BathroomFanConfig.self, from: data))
-        case "grill@1": return try .grill(decoder.decode(GrillConfig.self, from: data))
-        default: return try .humidifier(decoder.decode(HumidifierConfig.self, from: data))
+        default: return try .grill(decoder.decode(GrillConfig.self, from: data))
         }
     }
 
@@ -925,47 +923,17 @@ struct ServerUICompositionCompiler {
         let props = try c.field("props")
         let kind: ServerUIRoomDeviceControl.Kind = try props.e("control")
         require(String(kind.model.dropLast(2))); require("bindings")
-        if kind == .humidifierScheduling { require("humidifier-scheduling") }
-        let faultFeedback: ServerUIRoomDeviceControl.FaultFeedback? =
-            try props.value["faultFeedback"] == nil ? nil : props.e("faultFeedback")
-        let supportsSharedFeedback = kind.model == "humidifier@1" && kind != .humidifierFaultNotice
-        if faultFeedback != nil && !supportsSharedFeedback { add(.invalidCombination, props.path("faultFeedback")) }
-        if faultFeedback != nil || kind == .humidifierFaultNotice { require("humidifier-fault-notice") }
-        let presentation: ServerUIRoomDeviceControl.Presentation?
-        if props.value["presentation"] != nil {
-            require("room-device-presentation")
-            let p = try props.field("presentation")
-            presentation = try p.e("type")
-            if (presentation == .sectionHeading && kind != .humidifierTarget)
-                || (presentation == .capsule && kind != .humidifierPower) {
-                add(.invalidCombination, p.path("type"))
-            }
-        } else {
-            presentation = nil
-        }
-        let options: [ServerUIRoomDeviceControl.Option]
-        if kind == .humidifierFaultNotice {
-            if props.value["options"] != nil { add(.invalidCombination, props.path("options")) }
-            options = []
-        } else {
-            options = try props.field("options").array().map {
-                try .init(value: $0.s("value"), label: $0.s("label"), actionLabel: $0.optionalString("actionLabel"))
-            }
+        let options: [ServerUIRoomDeviceControl.Option] = try props.field("options").array().map {
+            try .init(value: $0.s("value"), label: $0.s("label"), actionLabel: $0.optionalString("actionLabel"))
         }
         validateDeviceOptions(options, kind: kind, at: props.path("options"))
-        for (field, present) in [("detailEntityId", kind == .grillDetail), ("info", kind == .humidifierInfo),
-                                  ("initialMinutes", kind == .fanTimer), ("modalId", kind == .fanRoom),
-                                  ("fanRail", kind == .fanRoom)] {
+        for (field, present) in [("detailEntityId", kind == .grillDetail), ("initialMinutes", kind == .fanTimer),
+                                  ("modalId", kind == .fanRoom), ("fanRail", kind == .fanRoom)] {
             if (props.value[field] != nil) != present { add(.invalidCombination, props.path(field)) }
         }
         let initial = try props.value["initialMinutes"] == nil ? nil : props.i("initialMinutes")
         if let initial, !options.contains(where: { $0.value == String(initial) }) { add(.invalidCombination, props.path("initialMinutes")) }
         let labels = try props.field("labels")
-        if faultFeedback == nil || !supportsSharedFeedback {
-            for field in ["tankFault", "waterFault"] where labels.value[field] == nil {
-                add(.missingRequired, labels.path(field))
-            }
-        }
         let rail: ServerUIRoomDeviceControl.FanRail?
         if props.value["fanRail"] != nil {
             let r = try props.field("fanRail")
@@ -977,16 +945,12 @@ struct ServerUICompositionCompiler {
         } else { rail = nil }
         let control = try ServerUIRoomDeviceControl(
             node: node, sourceId: c.field("binding").s("sourceId"), icon: symbol(c.field("icon")),
-            projectedAttachment: nil, control: kind,
-            family: props.e("family"), options: options,
+            control: kind, family: props.e("family"), options: options,
             labels: .init(loading: labels.s("loading"), unavailable: labels.s("unavailable"), failed: labels.s("failed"),
                           on: labels.s("on"), off: labels.s("off"), action: labels.s("action"),
-                          cancel: labels.s("cancel"), footnote: labels.s("footnote"),
-                          sleep: labels.s("sleep"), tankFault: labels.optionalString("tankFault"), waterFault: labels.optionalString("waterFault"),
-                          invalidTarget: labels.s("invalidTarget"), highTarget: labels.s("highTarget")),
-            presentation: presentation, faultFeedback: faultFeedback,
+                          cancel: labels.s("cancel"), footnote: labels.s("footnote")),
             detailEntityId: props.optionalString("detailEntityId"),
-            info: props.value["info"] == nil ? nil : props.e("info"), initialMinutes: initial,
+            initialMinutes: initial,
             modalId: props.optionalString("modalId"), fanRail: rail
         )
         if let id = control.modalId { modalRefs.append((id, props.path("modalId"))); require("actions.navigation") }
@@ -997,14 +961,7 @@ struct ServerUICompositionCompiler {
     private mutating func validateDeviceOptions(
         _ options: [ServerUIRoomDeviceControl.Option], kind: ServerUIRoomDeviceControl.Kind, at pointer: String
     ) {
-        let allowed: [String]
-        switch kind {
-        case .fanTimer: allowed = ["5", "10", "15", "20", "30", "60"]
-        case .humidifierMode: allowed = HumidifierMode.allCases.map(\.rawValue)
-        case .humidifierPresets: allowed = (1...9).map(String.init)
-        case .humidifierWarm: allowed = ["0", "1", "2", "3"]
-        default: allowed = []
-        }
+        let allowed = kind == .fanTimer ? ["5", "10", "15", "20", "30", "60"] : []
         if kind.hasOptions == options.isEmpty { add(.invalidCombination, pointer) }
         var seen: Set<String> = []
         for (index, option) in options.enumerated() {
@@ -1015,114 +972,6 @@ struct ServerUICompositionCompiler {
                 add(.invalidCombination, pointer + "/\(index)/actionLabel")
             }
         }
-    }
-
-    /// Preserves the legacy segmented section and its single validated provider intent.
-    private mutating func boundHumidifierChoice(_ c: Cursor, node: D.Node, props: Cursor) throws -> ServerUIRoomDeviceControl {
-        require("bound-control"); require("bound-humidifier-choice"); require("bindings"); require("humidifier")
-        let binding = try c.field("binding")
-        let command: ServerUIRoomDeviceControl.HumidifierChoice = try binding.e("command")
-        let options: [ServerUIRoomDeviceControl.Option] = try props.field("options").array().map {
-            try .init(value: $0.s("value"), label: $0.s("label"))
-        }
-        validateDeviceOptions(options, kind: command.control, at: props.path("options"))
-        let labels = try props.field("labels")
-        let feedback: ServerUIRoomDeviceControl.FaultFeedback? =
-            try props.value["faultFeedback"] == nil ? nil : props.e("faultFeedback")
-        if feedback != nil {
-            require("humidifier-fault-notice")
-        } else {
-            for field in ["tankFault", "waterFault"] where labels.value[field] == nil {
-                add(.missingRequired, labels.path(field))
-            }
-        }
-        let control = try ServerUIRoomDeviceControl(
-            node: node, sourceId: binding.s("sourceId"), icon: .init(name: "humidifier", rendering: .canonical, unavailable: .fallback),
-            projectedAttachment: .humidifierChoice(command), control: command.control, family: .water, options: options,
-            labels: .init(loading: labels.s("loading"), unavailable: labels.s("unavailable"), failed: labels.s("failed"),
-                          on: "", off: "", action: "", cancel: "", footnote: labels.optionalString("footnote") ?? "",
-                          sleep: "", tankFault: labels.optionalString("tankFault"), waterFault: labels.optionalString("waterFault"),
-                          invalidTarget: "", highTarget: ""),
-            presentation: nil, faultFeedback: feedback, detailEntityId: nil, info: nil, initialMinutes: nil,
-            modalId: nil, fanRail: nil
-        )
-        addDeviceReference(control, at: c.pointer)
-        return control
-    }
-
-    /// Keeps the existing Timer atom, so its interval, AX identity and typed command are unchanged.
-    private mutating func boundHumidifierTimer(_ c: Cursor, node: D.Node, props: Cursor) throws -> ServerUIRoomDeviceControl {
-        require("bound-control"); require("bound-humidifier-timer"); require("bindings"); require("humidifier")
-        let binding = try c.field("binding")
-        let labels = try props.field("labels")
-        let feedback: ServerUIRoomDeviceControl.FaultFeedback? =
-            try props.value["faultFeedback"] == nil ? nil : props.e("faultFeedback")
-        if feedback != nil {
-            require("humidifier-fault-notice")
-        } else {
-            for field in ["tankFault", "waterFault"] where labels.value[field] == nil {
-                add(.missingRequired, labels.path(field))
-            }
-        }
-        let control = try ServerUIRoomDeviceControl(
-            node: node, sourceId: binding.s("sourceId"), icon: .init(name: "timer", rendering: .canonical, unavailable: .fallback),
-            projectedAttachment: .humidifierTimer, control: .humidifierTimer, family: .water, options: [],
-            labels: .init(loading: labels.s("loading"), unavailable: labels.s("unavailable"), failed: labels.s("failed"),
-                          on: "", off: labels.s("off"), action: "", cancel: "", footnote: "", sleep: "",
-                          tankFault: labels.optionalString("tankFault"), waterFault: labels.optionalString("waterFault"),
-                          invalidTarget: "", highTarget: ""),
-            presentation: nil, faultFeedback: feedback, detailEntityId: nil, info: nil, initialMinutes: nil,
-            modalId: nil, fanRail: nil
-        )
-        addDeviceReference(control, at: c.pointer)
-        return control
-    }
-
-    /// Uses the same retained source, device-cell face and replacement guard as legacy Info.
-    private mutating func humidifierInfoPill(_ c: Cursor, node: D.Node, props: Cursor) throws -> ServerUIRoomDeviceControl {
-        require("status-pill-humidifier-info")
-        require("bindings")
-        require("humidifier")
-        let binding = try c.field("binding")
-        let labels = try props.field("labels")
-        let feedback: ServerUIRoomDeviceControl.FaultFeedback? =
-            try props.value["faultFeedback"] == nil ? nil : props.e("faultFeedback")
-        if feedback != nil {
-            require("humidifier-fault-notice")
-        } else {
-            for field in ["tankFault", "waterFault"] where labels.value[field] == nil {
-                add(.missingRequired, labels.path(field))
-            }
-        }
-        let control = try ServerUIRoomDeviceControl(
-            node: node, sourceId: binding.s("sourceId"), icon: symbol(c.field("icon")),
-            projectedAttachment: .humidifierInfo, control: .humidifierInfo, family: .water, options: [],
-            labels: .init(loading: labels.s("loading"), unavailable: labels.s("unavailable"), failed: "",
-                          on: "", off: "", action: "", cancel: "", footnote: "", sleep: "",
-                          tankFault: labels.optionalString("tankFault"), waterFault: labels.optionalString("waterFault"),
-                          invalidTarget: "", highTarget: ""),
-            presentation: nil, faultFeedback: feedback, detailEntityId: nil, info: binding.e("info"),
-            initialMinutes: nil, modalId: nil, fanRail: nil
-        )
-        addDeviceReference(control, at: c.pointer)
-        return control
-    }
-
-    /// Reuses the read-only notice, including its canonical banner, fault priority and collapse behavior.
-    private mutating func humidifierFaultAlert(_ c: Cursor, node: D.Node, props: Cursor) throws -> ServerUIRoomDeviceControl {
-        require("inline-alert-humidifier-fault"); require("bindings"); require("humidifier")
-        let labels = try props.field("labels")
-        let control = try ServerUIRoomDeviceControl(
-            node: node, sourceId: c.field("binding").s("sourceId"), icon: symbol(c.field("icon")),
-            projectedAttachment: .humidifierFault, control: .humidifierFaultNotice, family: .water, options: [],
-            labels: .init(loading: "", unavailable: "", failed: "", on: "", off: "", action: "", cancel: "",
-                          footnote: "", sleep: "", tankFault: labels.s("tankFault"), waterFault: labels.s("waterFault"),
-                          invalidTarget: "", highTarget: ""),
-            presentation: nil, faultFeedback: nil, detailEntityId: nil, info: nil, initialMinutes: nil,
-            modalId: nil, fanRail: nil
-        )
-        addDeviceReference(control, at: c.pointer)
-        return control
     }
 
     private mutating func projectedClimate(_ c: Cursor, node: D.Node, props: Cursor, kind: ServerUIClimateControl.Kind) throws -> D.Component {
@@ -1995,15 +1844,9 @@ struct ServerUICompositionCompiler {
             return try .infoBox(.init(node: node, message: stringValue(props.field("message")), tone: props.e("tone"),
                                       unavailableText: props.s("unavailableText")))
         case "inline-alert":
-            if c.value["binding"]?["projection"] == .string("climate-away@1") {
-                return try projectedClimate(c, node: node, props: props, kind: .notice)
-            }
-            return try .roomDeviceControl(humidifierFaultAlert(c, node: node, props: props))
+            return try projectedClimate(c, node: node, props: props, kind: .notice)
         case "status-pill":
             require("status-pill")
-            if c.value["binding"] != nil {
-                return try .roomDeviceControl(humidifierInfoPill(c, node: node, props: props))
-            }
             var rules = ServerUIRuleDecoder(scope: repeatScope)
             let tone = try rules.tone(props.field("tone").value, at: props.path("tone"))
             try absorb(rules)
@@ -2047,15 +1890,6 @@ struct ServerUICompositionCompiler {
             if c.value["binding"]?["projection"] == .string("climate-menus@1") {
                 return try projectedClimate(c, node: node, props: props, kind: .hub)
             }
-            if c.value["binding"]?["projection"] == .string("humidifier-choice@1") {
-                return try .roomDeviceControl(boundHumidifierChoice(c, node: node, props: props))
-            }
-            if c.value["binding"]?["projection"] == .string("humidifier-timer@1") {
-                return try .roomDeviceControl(boundHumidifierTimer(c, node: node, props: props))
-            }
-            if c.value["binding"] != nil {
-                return try .roomDeviceControl(boundHumidifierBoolean(c, node: node).roomDeviceControl)
-            }
             return try .boundControl(boundControl(c, node: node, props: props))
         case "primary-button":
             require("primary-button")
@@ -2066,16 +1900,8 @@ struct ServerUICompositionCompiler {
         case "row-collection":
             require("row-collection")
             let provider = try props.s("providerId")
-            let projection: D.RowCollection.Projection? = try props.value["projection"].map { _ in try props.e("projection") }
-            if projection == .humidifierActivities {
-                require("row-humidifier-activities")
-                humidifierActivityRefs.append((provider, props.path("providerId")))
-                for field in ["rowAction", "refreshable"] where props.value[field] != nil {
-                    add(.invalidCombination, props.path(field))
-                }
-            }
             let parts = try listParts(props)
-            return try .rowCollection(.init(node: node, providerId: provider, projection: projection,
+            return try .rowCollection(.init(node: node, providerId: provider,
                                              loadingText: props.s("loadingText"), emptyText: props.s("emptyText"),
                                              unavailableText: props.s("unavailableText"), errorText: props.s("errorText"),
                                              staleText: props.s("staleText"), rowAction: parts.rowAction,
@@ -2092,15 +1918,7 @@ struct ServerUICompositionCompiler {
             return .climate(control)
         case "dial-control":
             if c.value["binding"] != nil {
-                let binding = try c.field("binding")
-                switch try binding.s("projection") {
-                case "humidifier-number@1":
-                    return .dialHumidifierNumber(try dialHumidifierNumber(c, node: node))
-                case "bed-side-target@1":
-                    return .dialBedSideTarget(try dialBedSideTarget(c, node: node, props: props))
-                default:
-                    throw Issue(.unknownVariant, binding.path("projection"))
-                }
+                return .dialBedSideTarget(try dialBedSideTarget(c, node: node, props: props))
             }
             let control = try dialControl(c, node: node, props: props)
             if let command = control.temperatureCommand {
@@ -2737,10 +2555,6 @@ struct ServerUICompositionCompiler {
                !config.details.contains(where: { $0.entityId == control.detailEntityId }) {
                 add(.invalidReference, pointer + "/props/detailEntityId")
             }
-        }
-        for (id, pointer) in humidifierActivityRefs {
-            guard let source = sources[id] else { add(.invalidReference, pointer); continue }
-            if case .roomDevice(_, .humidifier) = source {} else { add(.bindingType, pointer) }
         }
         for (id, pointer) in titleSourceRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }

@@ -143,7 +143,6 @@
       "apple/Sources/HassUI/Features/Login/SignInStyle.swift",
       "apple/Sources/HassUI/Features/MediaRemote/MediaRemoteControls.swift",
       "apple/Sources/HassUI/Features/Notifications/NotificationPermission.swift",
-      "apple/Sources/HassUI/Features/RoomDevices/HumidifierDials.swift",
       "apple/Sources/HassUI/Features/Rooms/RoomSupport.swift",
       "apple/Sources/HassUI/Features/Settings/AppIcon/AppIconPlatform.swift",
       "apple/Sources/HassUI/Features/Settings/AppIcon/AppIconPreview.swift",

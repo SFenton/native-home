@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Shared plumbing for the room device controllers (bathroom fan, humidifier, grill): live reads
+/// Shared plumbing for the room device controllers (bathroom fan, grill): live reads
 /// from ``EntityStore``, an ``OptimisticOverlay`` over them, and service calls that undo their optimistic values
 /// when Home Assistant rejects them (web `useOptimisticState` + `callService`).
 @MainActor
@@ -18,30 +18,22 @@ public final class RoomDeviceCommands {
 
     private static let submissionFailureKey = "room-device-submission"
     private(set) var latestSubmissionID: UUID?
-    @ObservationIgnored private var latestCommits: [(String, Int)] = []
 
     /// A transport attempt, independent of which entity values it changed optimistically.
     @MainActor
     public struct Submission {
         fileprivate let commands: RoomDeviceCommands
         fileprivate let id: UUID
-        fileprivate let commits: [(String, Int)]
 
         /// True during the feedback interval if this exact attempt was refused.
         public var isFailed: Bool {
             commands.latestSubmissionID == id && commands.overlay.isFailed(RoomDeviceCommands.submissionFailureKey)
         }
-
-        /// True until the optimistic value owned by this attempt is confirmed, replaced, refused or expired.
-        public func isPending(_ entityID: String) -> Bool {
-            guard let (_, generation) = commits.first(where: { $0.0 == entityID }) else { return false }
-            return commands.overlay.isPending(entityID, generation: generation)
-        }
     }
 
     func submission(after previous: UUID?) -> Submission? {
         guard let id = latestSubmissionID, id != previous else { return nil }
-        return Submission(commands: self, id: id, commits: latestCommits)
+        return Submission(commands: self, id: id)
     }
 
     @ObservationIgnored private let caller: any HassServiceCalling
@@ -90,7 +82,6 @@ public final class RoomDeviceCommands {
         }
         let caller = caller
         let callId = UUID()
-        latestCommits = commits
         latestSubmissionID = callId
         overlay.clearFailure(Self.submissionFailureKey)
         activeCallCount += 1

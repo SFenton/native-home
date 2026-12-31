@@ -17,7 +17,7 @@
   var BED = stub('Your Side', 'Bed side sheet: Temperature, Schedule and Alarms tabs (Bedroom batch, modals/bedroom/bed-side-sheet).');
 
   Mock.mount({
-    kind: 'page', id: 'room-master-bedroom', title: 'Bedroom 1 room page (beds, wake light, humidifier)', area: 'bedroom', status: 'shipped',
+    kind: 'page', id: 'room-master-bedroom', title: 'Bedroom 1 room page (beds, wake light)', area: 'bedroom', status: 'shipped',
     summary: 'The Bedroom 1 swaps the generic card for the bedroom lane\'s tiles: a Wake-Light Alarms card, one Bed tile per bed side (personalised "Your Side"), the Streamer, and a Climate section with the humidifier. Four sections, two columns on wide windows.',
     source: ['apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift', 'apple/Sources/HassUI/Features/Bedroom/BedSideSheet.swift', 'apple/Sources/HassUI/Features/Bedroom/WakeLightSheet.swift', 'apple/Sources/HassCore/Rooms/RoomsConfig.swift', 'apple/Sources/HassCore/Bedroom/BedSideController.swift', 'apple/Sources/HassDesign/ThermostatTileFace.swift'],
     spec: ['.agents/patterns/bedroom-devices.md', '.agents/pages/rooms/ios.md', '.agents/pages/rooms/spec.md', '.agents/design/state-glyph-tint.md'],
@@ -110,7 +110,6 @@
       'Docs versus code: the catalog hint lists "alarm ringing" and "wake light armed" states. The room tile has neither: it prints the status sensor\'s state (Scheduled, Ramping, Snoozed...), and a ringing bed alarm shows in the bed sheet, not on the card. The journey test comment "one heating, one idle in heat mode" predates the level-based face: with a controller the second side is Cooling at -3 (BedroomFixtures).',
       'Bed tile subtitles follow BedSideController.tileSubtitle: "Heating • +3", "Cooling • -3", "Idle • 0", "Off", "Hot Flash Mode • Cooling", "<m:ss> Remaining", "Whole Bed • ..." and "Away · Read Only". Without a service-response caller (the debug gallery recorder falls back) the beds draw as generic climate cards.',
       'Sheets are the Bedroom batch\'s (modals/bedroom); the stub sheets here only show the presentation.',
-      'The humidifier card needs the app\'s connection to open its sheet (the gallery uses RoomDeviceFallback).',
     ],
     changelog: [{ date: '2026-11-20', note: 'Header: Back, Quick Links and Profile on every tab and in every window, as on every room page (page-base: a page carries the global chrome); the published page inherits the app toolbar.' }, { date: '2026-11-04', note: 'Wake-Light Alarms spans the Sleep & Wake section; the section grid gives one column on the unfolded Duo in portrait at every text size.' }, { date: '2026-11-03', note: 'partly folded Duo fold columns; state duo-part-fold.' }, { date: '2026-10-23', note: 'First pass: beds (heating, cooling, idle, off, hot flash, solo trip), wake light phases, Streamer, humidifier.' }],
   });

@@ -143,7 +143,6 @@ class GeneratorTests(unittest.TestCase):
     def test_scripts_include_the_bare_service_ids(self):
         bare = gen.bare_script_ids(self.export["document"])
         self.assertGreaterEqual(len(bare), 25)
-        self.assertNotIn("demo_bedroom_1_humidifier", bare)  # a schedule id, not a script
         for obj in bare:
             self.assertIn(obj, self.pkg.scripts)
         self.assertEqual(len(self.pkg.automations), 3)

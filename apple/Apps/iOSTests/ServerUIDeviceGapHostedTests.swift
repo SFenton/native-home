@@ -56,19 +56,6 @@ final class ServerUIDeviceGapHostedTests: XCTestCase {
         XCTAssertEqual(ServerUISymbolFallback.resolve("mdi:not-a-real-room-icon"), SymbolMap.fallback)
     }
 
-    func testRoomDeviceStatusPillDrawsTheResolvedSymbol() throws {
-        let symbol = "thermometer.medium"
-        let pill = UKDeviceStatusPill(item: .init(title: "Temperature", icon: symbol, value: "72°F", tone: .neutral))
-        let glyph = try XCTUnwrap(HostedPage.descendants(of: pill).compactMap { $0 as? UIImageView }.first)
-        let configuration = UIImage.SymbolConfiguration(font: UKFont.preferred(.body))
-        XCTAssertEqual(glyph.image, try XCTUnwrap(UIImage(systemName: symbol, withConfiguration: configuration)))
-
-        let fallback = Self.fallback
-        pill.update(.init(title: "Temperature", icon: fallback, value: "Unavailable", tone: .unavailable))
-        XCTAssertEqual(glyph.image, try XCTUnwrap(UIImage(systemName: fallback, withConfiguration: configuration)))
-        XCTAssertEqual(pill.accessibilityValue, "Unavailable")
-    }
-
     func testASymbolTheOSCannotDrawDrawsTheFallbackAndTheLayoutCommits() async throws {
         UKServerUIPreflight.override = facts(draws: { $0 == Self.fallback })
         let publication = try Fixture.publication()

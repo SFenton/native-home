@@ -732,7 +732,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case chart(ServerUIChart), linearGauge(ServerUILinearGauge)
         /// A circular gauge (`sh.dial@1`) and an arc with a marker (`sh.arc-track@1`).
         case dial(ServerUIDial), dialControl(ServerUIDialControl), dialBedSideTarget(ServerUIDialBedSideTarget)
-        case dialHumidifierNumber(ServerUIDialHumidifierNumber), arcTrack(ServerUIArcTrack)
+        case arcTrack(ServerUIArcTrack)
         public var node: Node {
             switch self {
             case .text(let value): value.node
@@ -786,7 +786,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .dial(let value): value.node
             case .dialControl(let value): value.node
             case .dialBedSideTarget(let value): value.node
-            case .dialHumidifierNumber(let value): value.node
             case .arcTrack(let value): value.node
             }
         }

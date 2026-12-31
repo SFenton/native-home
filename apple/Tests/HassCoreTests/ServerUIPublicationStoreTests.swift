@@ -158,8 +158,8 @@ private actor Gate {
         #expect(empty.document?.name == "Back")
     }
 
-    @Test(arguments: ["sh.bound-humidifier-boolean@1", "sh.bound-climate-toggle@1"])
-    func anOldReaderKeepsTheLastGoodWhenATypedToggleIsNotSupported(capability: String) async throws {
+    @Test func anOldReaderKeepsTheLastGoodWhenATypedToggleIsNotSupported() async throws {
+        let capability = "sh.bound-climate-toggle@1"
         let dir = F.directory()
         defer { try? FileManager.default.removeItem(at: dir) }
         let log = PreparationLog()

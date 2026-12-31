@@ -24,17 +24,10 @@ public enum TileActionCatalog {
         case nil: break
         }
         if card.kind == .vacuum { return .vacuum }
-        // A humidifier opens its sheet and carries a power disc (audit item 2); a bed side opens its sheet and
-        // carries a power disc with a confirmed off (item 4).
-        if powerEntityId(of: card) != nil { return .power }
+        // A bed side opens its sheet and carries a power disc with a confirmed off (item 4).
         if bedSide(of: card) != nil { return .bedSidePower }
         if card.kind == .media, let sheet = card.sheet, MediaRemotes.config(id: sheet) != nil { return .mediaRemote }
         return .none
-    }
-
-    /// The entity a humidifier card's power disc switches: its power switch. Nil for every other card.
-    public static func powerEntityId(of card: RoomCard) -> String? {
-        card.kind == .humidifier && card.sheet != nil ? card.entityId : nil
     }
 
     /// The bed side a room card shows, when the card opens a bed sheet.

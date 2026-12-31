@@ -45,7 +45,7 @@ Command policy (VacuumCard.tsx:406-476): none if primary unavailable; restricted
 - **Auto-Clean** (mdi:robot-vacuum-off, Main Floor only): "Disabled Auto-Clean Rooms" + description, 2-col checkboxes; on = skipped; `switch.turn_on/off`, optimistic 8 s.
 - **Actions** (`more`, mdi:flash; full mode, or minimal while dock cleaning/drying): "Dock Controls": Clean Mop Dock / Stop Dock Clean, Dry Mops / Stop Mop Drying (scripts; need docked, mop attached, `valetudo_vacuum_coordinator.dock_action` service), Empty Bin (`button.demo_button_3`). Alerts "Attach the mop pads..." / "...after Home Assistant restarts."
 - **Info** (mdi:information-outline): consumable durations use the sensor's `min` or `h` unit; unitless readings retain the historical minutes convention. Warn at 600 minutes or less, before rounding the displayed time; zero or less is due. An unfamiliar unit is shown as reported, without a time warning. Status readings use ok/alert rather than a duration threshold.
-- There is **no Schedules tab** for vacuums in source (Schedules exists only on the humidifier modal).
+- There is **no Schedules tab** for vacuums in source.
 
 Optimistic: vacuum state (8 s, clean start 30 s; clean is queued until pending setting intents confirm plus 650 ms quiet; fails with "The vacuum did not begin cleaning within 30 seconds." or the queued-canceled copy); selects/zones register intents confirmed by live state.
 

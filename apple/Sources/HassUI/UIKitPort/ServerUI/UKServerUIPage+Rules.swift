@@ -56,7 +56,6 @@ extension UKServerUIPage {
             case .boundControl(let control): ids.append(control.node.id)
             case .dialControl(let control): ids.append(control.node.id)
             case .dialBedSideTarget(let control): ids.append(control.node.id)
-            case .dialHumidifierNumber(let control): ids.append(control.node.id)
             default: break
             }
             component.childComponents.forEach(visit)

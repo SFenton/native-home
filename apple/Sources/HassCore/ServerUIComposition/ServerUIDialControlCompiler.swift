@@ -3,58 +3,6 @@ import Foundation
 // MARK: - Dial control compilation
 
 extension ServerUICompositionCompiler {
-    /// Compiles the closed humidifier number projection onto the existing room-device atom contract.
-    mutating func dialHumidifierNumber(_ c: Cursor, node: D.Node) throws -> ServerUIDialHumidifierNumber {
-        require("dial-control")
-        require("dial-humidifier-number")
-        require("bindings")
-        require("humidifier")
-        let binding = try c.field("binding")
-        let command: ServerUIDialHumidifierNumber.Command = try binding.e("command")
-        let props = try c.field("props")
-        let labels = try props.field("labels")
-        let faultFeedback: ServerUIRoomDeviceControl.FaultFeedback? =
-            try props.value["faultFeedback"] == nil ? nil : props.e("faultFeedback")
-        if faultFeedback != nil { require("humidifier-fault-notice") }
-        if faultFeedback == nil {
-            for field in ["tankFault", "waterFault"] where labels.value[field] == nil {
-                add(.missingRequired, labels.path(field))
-            }
-        }
-        let presentation: ServerUIRoomDeviceControl.Presentation?
-        if props.value["presentation"] != nil {
-            require("room-device-presentation")
-            let field = try props.field("presentation")
-            let value: ServerUIRoomDeviceControl.Presentation = try field.e("type")
-            if command != .targetHumidity || value != .sectionHeading {
-                add(.invalidCombination, field.path("type"))
-            }
-            presentation = value
-        } else {
-            presentation = nil
-        }
-        let control = try ServerUIDialHumidifierNumber(
-            node: node,
-            sourceId: binding.s("sourceId"),
-            command: command,
-            labels: .init(
-                action: labels.s("action"),
-                loading: labels.s("loading"),
-                unavailable: labels.s("unavailable"),
-                failed: labels.s("failed"),
-                footnote: labels.optionalString("footnote"),
-                off: command == .mist ? labels.s("off") : nil,
-                sleep: command == .mist ? labels.s("sleep") : nil,
-                invalidTarget: command == .targetHumidity ? labels.s("invalidTarget") : nil,
-                highTarget: command == .targetHumidity ? labels.s("highTarget") : nil,
-                tankFault: labels.optionalString("tankFault"),
-                waterFault: labels.optionalString("waterFault")),
-            presentation: presentation,
-            faultFeedback: faultFeedback)
-        addDeviceReference(control.roomDeviceControl, at: c.pointer)
-        return control
-    }
-
     /// Compiles the closed bed-side projection without admitting the generic dial's authored arithmetic or actions.
     mutating func dialBedSideTarget(_ c: Cursor, node: D.Node, props: Cursor) throws -> ServerUIDialBedSideTarget {
         require("dial-control")
