@@ -79,7 +79,7 @@ Pages are always dark-styled because they sit on the dimmed photo, the way Apple
 | Air | fans, purifiers, bath fans | `#2FD3C1` | `#006E62` (web air teal) |
 | Water | humidifiers, sprinklers | `#4CC9F0` | `#076C91` |
 | Success | done, on or in good order: a completed chore, a healthy reading, a guest staying | `#5BD16A` | `#2A732E` |
-| Doors and windows | contact sensors, garage | `#7ED787` | `#3B523E`, the web's soft green |
+| Doors and windows | garage doors, door tiles | `#7ED787` | `#3B523E`, the web's soft green |
 | Media | TVs, remotes, consoles, PCs, speakers | `#FF7AA8` | `#A03A61` (web media pink) |
 | Cleaning | vacuums, dishwasher, laundry | `#C88CFA` | `#7A3FB0`; progress is a lighter band from the leading edge |
 | Power | plugs, towel rack, chargers | `#FFD60A` | `#FFE45C` → `#FFD60A`, dark ink |
@@ -88,21 +88,12 @@ Pages are always dark-styled because they sit on the dimmed photo, the way Apple
 | Food (owner, 2026-10-16: "Food Spaces / All Food should have colours like the web") | Food hub tiles, always filled: Pantry `#855A25`, Fridge and All Recipes `#196B94`, Freezer `#2F4A9E`, Spice Rack `#AA4727`, Cabinet `#6A5F55`, All Food `#4A6B4E` | each a lightened tint of its fill | the web's tile colours (`ha-sfenton-react-dash@9ac2a46:src/constants/everShelfFood.ts:13-18`, `FoodHubPage.tsx:46,60`), nudged until white ink passes 4.5:1 and no two spaces read as one (≥ 30 apart in sRGB). The Freezer indigo sits near Vents and the Spice Rack near Cooking, as the web's own colours do; they never share a page |
 | Security | by mode, as on the web | white on the fill | Home `#1565C0`, Away `#C62828`, Night `#7B1FA2`, Disarmed `#2A732E`, Triggered `#D70015` |
 
-**Status chips follow the web** (owner, 2026-10-16: contact chips brought to web parity; one rule per chip, in `StatusChipAppearance` and `HassCore/Chips`):
+**Status chips follow the web** (owner, 2026-10-16):
 - Lights on: amber, orange glyph.
 - Security: filled with the mode colour, white glyph.
 - **A reading chip follows the house's colour.** Temperature, air quality and the like are not chip kinds: the maker binds a `status-chip` to the entity that holds the text and its fill to the entity that holds the colour (`bound-color`). The app scales that colour to 73% and darkens it until white reads at 4.5:1, also under the top highlight (`ServerUIColorText`); text that is no colour gives the authored fallback fill.
 - **Presence** is not a chip kind: the maker authors its glyph, fill and words per state in the Studio (`status-chip` on an entity).
-- **Contact Sensors reads the house** (owner, 2026-10-16: "need to decide all closed, open but we're home, open but we're away, open but security system is on"). The web draws this chip green when open and neutral when closed and has no house rule, so these are the planner's decisions. One rule, `ContactChipState`, shared by Home, every room rail and Security:
-
-| State | When | Fill | Glyph | State text |
-|---|---|---|---|---|
-| All closed | nothing open | soft contact green `#3B523E` | door closed, `#7ED787` | "All Closed" (a single sensor: "Closed") |
-| Open, home | something open, someone home, system not armed | warning amber `#8A5200` (the `#FFB340` warning, darkened for white text) | door open, `#FFC25C` | "<n> Open" |
-| Open, away | something open, household effectively away, system not armed | the web's window-open coral `#B23A26` | door open, `#FFD2C8` | "<n> Open" |
-| Open, armed | something open and the alarm is in any armed mode or triggered (outranks away) | triggered red `#D70015` | alert triangle, white | "<n> Open" |
-
-  "Away" is `ClimateLogic.isEffectivelyAway` (Whole Home mode, `sensor.demo_away_1`), the app's one home/away reading. The alert triangle keeps the armed state from resting on colour alone. The web's count text ("N Open") stays; the owner's "Back Deck Open" wording was an example, and the web has no per-sensor name here.
+- **Doors and windows** are not a chip kind either: Home Assistant decides what an open door means (someone home, everyone away, alarm set) and says so in an entity; the maker gives each answer its fill, glyph and words.
 - **Colour changes animate.** A chip's fill and glyph cross-fade when the colour changes or the chip turns on or off (a warmer house, a door opening, the alarm arming): 0.6 s ease-in-out, scoped to colour so the chip's width and glyph never slide. Reduce Motion allows the cross-fade (no movement), shortened to 0.2 s (`StatusChipStyle.colorAnimation`).
 
 **Security Doors are tiles** (owner, 2026-10-16): the Doors section is a grid of `GlassTile`s in the Doors and windows family (front-door lock, left and right garage doors; the car lock when shown), not rows. A tile is filled while the door is open, unlocked or moving and dark while closed or locked; a jammed lock or a failed garage command draws the red error face; garage doors keep their Sending, Opening, Closing and Error states. Same grid rules as room tiles: 140 pt scaled minimum width, equal heights, one column at accessibility sizes.
@@ -116,7 +107,7 @@ People have no colour of their own. **Rooms do** (owner reversal, 2026-10-16: "r
 - The raw web values are not usable as fills. Seven of the sixteen miss 4.5:1 with white once composited (North Hallway 2.9:1, Entryway 3.3:1, Living Room 3.6:1), and Media Room is `rgb(0 0 1)`, invisible on a dark tile.
 - So each room is moved to a lightness where white holds at least 4.7:1. Every fill is also at least 0.05 (OKLab) from every other room and from every colour family and security mode fill, so a room never reads as a device or an alarm state.
 - Media Room (web black) takes a deep plum and Bathroom 1 (web grey) a slate; neither has a hue to keep.
-- Room cards in the chip overview sheets (Lights, Contacts) are status tiles, not navigation, and keep their state faces.
+- Room cards in the chip overview sheets (Lights) are status tiles, not navigation, and keep their state faces.
 
 | Room | Fill | Room | Fill |
 |---|---|---|---|

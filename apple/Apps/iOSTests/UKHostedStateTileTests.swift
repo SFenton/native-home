@@ -270,7 +270,7 @@ final class UKHostedStateTileViewTests: XCTestCase {
         -> UKGlassTileModel {
         let item = TileActionItem(id: "door", verb: action ? "Stop" : "Reverse", symbol: action ? "stop.fill" : "arrow.uturn.down", isOn: true,
                                   phase: phase ?? (action ? .ready : .inFlight), feedback: .tracked)
-        var model = UKGlassTileModel(title: "Door", subtitle: words, symbol: "door.garage.open", family: .contact, isActive: true,
+        var model = UKGlassTileModel(title: "Door", subtitle: words, symbol: "door.garage.open", family: .success, isActive: true,
                                      isUnavailable: state == .unknown, behavior: .perform("door"), actions: [item], identifier: "tile")
         model.look = StateTileLook(icon: item.symbol, colour: .init(state, active: true), indicator: arc ? .arc : .none, text: words, hasAction: action)
         return model
@@ -458,8 +458,8 @@ final class UKHostedStateTileViewTests: XCTestCase {
     }
 
     func testAWarningDrawsTheDenseFaceInTheWarningInk() {
-        XCTAssertEqual(TileFaceStyle.resolve(family: .contact, isActive: true, isError: false, isWarning: true, isUnavailable: false), .warning)
-        XCTAssertEqual(TileFaceStyle.resolve(family: .contact, isActive: true, isError: true, isWarning: true, isUnavailable: false), .error, "a fault wins")
-        XCTAssertEqual(TileFaceStyle.resolve(family: .contact, isActive: true, isError: false, isWarning: true, isUnavailable: true), .off)
+        XCTAssertEqual(TileFaceStyle.resolve(family: .success, isActive: true, isError: false, isWarning: true, isUnavailable: false), .warning)
+        XCTAssertEqual(TileFaceStyle.resolve(family: .success, isActive: true, isError: true, isWarning: true, isUnavailable: false), .error, "a fault wins")
+        XCTAssertEqual(TileFaceStyle.resolve(family: .success, isActive: true, isError: false, isWarning: true, isUnavailable: true), .off)
     }
 }

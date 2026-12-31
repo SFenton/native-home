@@ -114,7 +114,7 @@ final class UKStateTileGalleryViewController: UIViewController {
         let item = TileActionItem(id: "door", verb: door.verb, symbol: door.disc, isOn: door.active, phase: phase, feedback: .tracked)
         let look = StateTileLook(icon: door.disc, colour: .init(door.stateClass, active: door.active),
                                  indicator: indicator(for: door.stateClass, hasAction: door.hasAction), text: door.words, hasAction: door.hasAction)
-        var model = UKGlassTileModel(title: "Door", subtitle: door.words, symbol: door.symbol, family: .contact, isActive: door.active,
+        var model = UKGlassTileModel(title: "Door", subtitle: door.words, symbol: door.symbol, family: .success, isActive: door.active,
                                      isUnavailable: unavailable, isError: door.stateClass == .error, behavior: .perform("door"), actions: [item],
                                      identifier: "stateTile.door")
         model.isWarning = door.stateClass == .warning

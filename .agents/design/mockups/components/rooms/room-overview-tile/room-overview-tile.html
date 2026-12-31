@@ -41,7 +41,7 @@
   Mock.mount({
     kind: 'component', id: 'room-overview-tile', title: 'Room overview tile (per room, per kind)', area: 'home', status: 'shipped', frame: false,
     summary: 'The card a room is in an overview sheet: its name, its state as words, a glyph, and a fill only while something is lit, occupied or open. Five kinds (Lights, Climate, Occupancy, Contact Sensors, Air Quality). Four kinds are buttons that push the room; Air Quality cards are read-only. Drawn on the sheet surface (these tiles never appear on a page); the Device control picks the size class.',
-    source: ['apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift', 'apple/Sources/HassUI/Common/RoomOverview/RoomOverviewStyle.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileFaceView.swift', 'apple/Sources/HassCore/Rooms/RoomOverview.swift', 'apple/Sources/HassCore/Rooms/RoomFormat.swift'],
+    source: ['apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlassTileFaceView.swift', 'apple/Sources/HassCore/Rooms/RoomOverview.swift', 'apple/Sources/HassCore/Rooms/RoomFormat.swift'],
     spec: ['.agents/patterns/room-overview-sheet.md', '.agents/patterns/entity-tile.md', '.agents/design/direction-g.md'],
     patterns: ['room-overview-sheet', 'entity-tile', 'dynamic-grid'],
     hig: ['Color', 'Accessibility', 'Typography'], entities: ['light.demo_living_room_item_1', 'binary_sensor.demo_living_room_presence_4', 'binary_sensor.demo_garage_contact_1', 'sensor.demo_living_room_2'],

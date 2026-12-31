@@ -1,7 +1,7 @@
 import SwiftUI
 
 public extension TileMinimumWidth {
-    /// The least width the text column of a tile is given, so a short title ("Lock") does not make a tile narrower than one disc
+    /// The least width the text column of a tile with controls is given, so a short title ("Lock") does not make a tile narrower than one disc
     /// and a glyph need (architecture: 96 pt of text, so a carried-glyph tile with one disc is 172 pt and two discs 228 pt).
     static let textFloor: CGFloat = 96
 
@@ -11,13 +11,14 @@ public extension TileMinimumWidth {
     /// tile draws one, the chevron's reserve on a navigation tile, the trailing strip and its gap to the text when the discs trail,
     /// and the padding on both sides. The text is the *widest possible* one (the title and the longest state a provider can
     /// show), so a live state change never changes the minimum and never re-spans the grid.
+    /// ``textFloor`` keeps trailing discs beside the text; a tile without discs asks only for its words.
     /// - Parameters:
     ///   - text: The widest single line of text, in points.
     ///   - glyphColumn: The leading glyph and its gap to the text, or 0 when none is drawn (a carried-glyph action tile, a stacked layout).
     ///   - chevron: The chevron's reserve, or 0.
     ///   - strip: The trailing strip and its gap to the text, or 0 when the discs sit below.
     static func width(text: CGFloat, glyphColumn: CGFloat, chevron: CGFloat, strip: CGFloat) -> CGFloat {
-        2 * HassTokens.Spacing.m + glyphColumn + max(text, textFloor) + chevron + strip
+        2 * HassTokens.Spacing.m + glyphColumn + max(text, strip > 0 ? textFloor : 0) + chevron + strip
     }
 
     /// Whether a tile resolved to `resolved` wide cannot show its text on one line: its minimum is wider (the grid capped it).

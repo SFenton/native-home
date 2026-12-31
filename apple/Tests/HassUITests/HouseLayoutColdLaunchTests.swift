@@ -51,7 +51,6 @@ struct HouseLayoutColdLaunchTests {
         // And it is the whole layout: every facade a page reads answers the saved document, not an empty value.
         HouseConfigSource.$scoped.withValue(source) {
             let demo = DemoHouse.config
-            #expect(HomeConfig.statusChips == demo.home.statusChips && !HomeConfig.statusChips.isEmpty)
             #expect(HomeConfig.cameras == demo.home.cameras)
             #expect(SecurityConfig.controlTiles == demo.security.controlTiles)
             #expect(ClimateConfig.rooms == demo.climate.rooms)
@@ -95,7 +94,7 @@ struct HouseLayoutColdLaunchTests {
         store.start()
         #expect(state(source, store) == .skeleton)
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(HomeConfig.statusChips.isEmpty && RoomsConfig.pages.isEmpty && MediaRemotes.all.isEmpty)
+            #expect(RoomsConfig.pages.isEmpty && MediaRemotes.all.isEmpty)
             #expect(SecurityConfig.alarmEntityId.isEmpty && ChoresConfig.people.isEmpty)
         }
     }

@@ -599,56 +599,6 @@ extension DemoHouse {
  },
  "climate": {
   "awayModeEntityId": "binary_sensor.demo_contact_1",
-  "contactSensors": [
-   {
-    "entityId": "binary_sensor.demo_front_door_contact_1",
-    "title": "Front Door"
-   },
-   {
-    "entityId": "binary_sensor.demo_office_contact_1",
-    "title": "Computer Window"
-   },
-   {
-    "entityId": "binary_sensor.demo_office_contact_2",
-    "title": "Office Window"
-   },
-   {
-    "entityId": "binary_sensor.demo_living_room_contact_1",
-    "title": "Living Room Window"
-   },
-   {
-    "entityId": "binary_sensor.demo_garage_contact_1",
-    "title": "Garage Door"
-   },
-   {
-    "entityId": "binary_sensor.demo_bedroom_1_contact_1",
-    "title": "Bedroom 1 Windows"
-   },
-   {
-    "entityId": "binary_sensor.demo_dining_room_contact_1",
-    "title": "Dining Room Door"
-   },
-   {
-    "entityId": "binary_sensor.demo_kitchen_contact_1",
-    "title": "Kitchen Door"
-   },
-   {
-    "entityId": "binary_sensor.demo_studio_contact_1",
-    "title": "Studio Door"
-   },
-   {
-    "entityId": "binary_sensor.demo_media_room_contact_1",
-    "title": "Media room Door"
-   },
-   {
-    "entityId": "binary_sensor.demo_guest_room_contact_1",
-    "title": "Guest Room Window"
-   },
-   {
-    "entityId": "binary_sensor.demo_gym_contact_1",
-    "title": "Gym Window"
-   }
-  ],
   "coolColorHex": 2920088,
   "ecoAwayEntityId": "select.demo_contact_1",
   "ecoAwayThermostatEntityId": "climate.demo_contact_1",
@@ -911,29 +861,6 @@ extension DemoHouse {
     "entityId": "input_boolean.demo_media_room_1",
     "icon": "mdi:projector",
     "title": "Media room"
-   }
-  ],
-  "statusChips": [
-   {
-    "entityId": "light.demo_light_1",
-    "icon": "mdi:lightbulb-group",
-    "sheet": "lights",
-    "title": "Lights",
-    "tone": "light"
-   },
-   {
-    "entityId": "alarm_control_panel.demo_alarm_control_panel_1",
-    "icon": "mdi:shield-outline",
-    "sheet": "security",
-    "title": "Security",
-    "tone": "security"
-   },
-   {
-    "entityId": "binary_sensor.demo_contact_2",
-    "icon": "mdi:door",
-    "sheet": "contacts",
-    "title": "Contact Sensors",
-    "tone": "contact"
    }
   ],
   "sunEntityId": "sun.demo_sun_1",
@@ -4774,123 +4701,6 @@ extension DemoHouse {
   ]
  },
  "rooms": {
-  "contactGroups": [
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_front_door_contact_1",
-      "title": "Front Door"
-     }
-    ],
-    "room": "Entryway"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_office_contact_1",
-      "title": "Computer Window"
-     },
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_office_contact_2",
-      "title": "Window"
-     }
-    ],
-    "room": "Office"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_living_room_contact_1",
-      "title": "Window"
-     }
-    ],
-    "room": "Living Room"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_garage_contact_1",
-      "title": "Garage Door"
-     }
-    ],
-    "room": "Garage"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 2,
-      "entityId": "binary_sensor.demo_bedroom_1_contact_1",
-      "title": "Side Windows"
-     }
-    ],
-    "room": "Bedroom 1"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_dining_room_contact_1",
-      "title": "Dining Room Door"
-     }
-    ],
-    "room": "Dining Room"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_kitchen_contact_1",
-      "title": "Kitchen Door"
-     }
-    ],
-    "room": "Kitchen"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_studio_contact_1",
-      "title": "Studio Door"
-     }
-    ],
-    "room": "Studio"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_media_room_contact_1",
-      "title": "Media room Door"
-     }
-    ],
-    "room": "Media room"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_guest_room_contact_1",
-      "title": "Window"
-     }
-    ],
-    "room": "Guest Room"
-   },
-   {
-    "items": [
-     {
-      "contactCount": 1,
-      "entityId": "binary_sensor.demo_gym_contact_1",
-      "title": "Window"
-     }
-    ],
-    "room": "Gym"
-   }
-  ],
   "grid": {
    "accessIncrementScript": "script.demo_script_2",
    "items": [
@@ -5109,22 +4919,18 @@ extension DemoHouse {
     "entityId": "light.demo_living_room_item_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_living_room_light_1",
       "title": "Front Left"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_living_room_light_2",
       "title": "Front Right"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_living_room_light_3",
       "title": "Back Left"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_living_room_light_4",
       "title": "Back Right"
      }
@@ -5135,12 +4941,10 @@ extension DemoHouse {
     "entityId": "light.demo_guest_room_item_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_guest_room_light_1",
       "title": "TV Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_guest_room_light_2",
       "title": "Bed Light"
      }
@@ -5151,34 +4955,28 @@ extension DemoHouse {
     "entityId": "light.demo_bedroom_1_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_bedroom_1_window_1",
       "title": "Window Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_bedroom_1_light_1",
       "title": "Bathroom Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_bedroom_1_door_1",
       "title": "Door Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_light_2",
       "resident": "resident_1",
       "title": "Alex Nightstand"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_light_3",
       "resident": "resident_2",
       "title": "Sam Nightstand"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_bedroom_1_light_2",
       "title": "Closet Light"
      }
@@ -5189,7 +4987,6 @@ extension DemoHouse {
     "entityId": "light.demo_bedroom_1_light_2",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_bedroom_1_light_2",
       "title": "Closet Light"
      }
@@ -5200,7 +4997,6 @@ extension DemoHouse {
     "entityId": "light.demo_gym_light_item_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_gym_light_item_1",
       "title": "Gym Light"
      }
@@ -5211,22 +5007,18 @@ extension DemoHouse {
     "entityId": "light.demo_hallway_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_hallway_light_1",
       "title": "Entry Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_hallway_light_2",
       "title": "Gym Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_guest_room_light_3",
       "title": "Guest Room Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_hallway_light_3",
       "title": "Office Light"
      }
@@ -5237,7 +5029,6 @@ extension DemoHouse {
     "entityId": "light.demo_office_light_item_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_office_light_item_1",
       "title": "Office Light"
      }
@@ -5248,22 +5039,18 @@ extension DemoHouse {
     "entityId": "light.demo_kitchen_item_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_kitchen_light_1",
       "title": "Table Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_kitchen_door_1",
       "title": "Door Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_kitchen_light_2",
       "title": "Counter Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_kitchen_light_3",
       "title": "Sink Light"
      }
@@ -5274,7 +5061,6 @@ extension DemoHouse {
     "entityId": "light.demo_dining_room_switch_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_dining_room_switch_1",
       "title": "Dining Room Light"
      }
@@ -5285,12 +5071,10 @@ extension DemoHouse {
     "entityId": "light.demo_back_deck_item_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_light_4",
       "title": "Patio Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_light_5",
       "title": "Couches Light"
      }
@@ -5301,52 +5085,42 @@ extension DemoHouse {
     "entityId": "light.demo_studio_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_studio_light_1",
       "title": "Fireplace Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_color_1",
       "title": "Window Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_color_2",
       "title": "Entry Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_color_3",
       "title": "Studio Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_color_4",
       "title": "Bathroom Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_color_5",
       "title": "Sofa Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_color_6",
       "title": "Server Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_color_7",
       "title": "TV Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_light_6",
       "title": "TV Left Light"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_light_7",
       "title": "TV Right Light"
      }
@@ -5357,32 +5131,26 @@ extension DemoHouse {
     "entityId": "light.demo_media_room_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_media_room_light_1",
       "title": "Front Screen"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_media_room_light_2",
       "title": "Front Right"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_media_room_light_3",
       "title": "Front Back"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_media_room_light_4",
       "title": "Rear Front"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_media_room_light_5",
       "title": "Rear Back"
      },
      {
-      "contactCount": 1,
       "entityId": "light.demo_media_room_light_6",
       "title": "Rear Right"
      }
@@ -5393,7 +5161,6 @@ extension DemoHouse {
     "entityId": "light.demo_north_hallway_light_item_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_north_hallway_light_item_1",
       "title": "North Hallway Light"
      }
@@ -5404,7 +5171,6 @@ extension DemoHouse {
     "entityId": "light.demo_switch_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_switch_1",
       "title": "Guest Bathroom Light"
      }
@@ -5415,7 +5181,6 @@ extension DemoHouse {
     "entityId": "light.demo_bathroom_1_switch_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_bathroom_1_switch_1",
       "title": "Bathroom 1 Light"
      }
@@ -5426,7 +5191,6 @@ extension DemoHouse {
     "entityId": "switch.demo_entryway_light_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "switch.demo_entryway_light_1",
       "title": "Entryway Light"
      }
@@ -5437,7 +5201,6 @@ extension DemoHouse {
     "entityId": "light.demo_garage_camera_1",
     "items": [
      {
-      "contactCount": 1,
       "entityId": "light.demo_garage_camera_1",
       "title": "Floodlight"
      }
@@ -5463,21 +5226,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Lights"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_living_room_contact_1",
-      "icon": "mdi:window-closed",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "window-living-room",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Window"
      }
     ],
     "sections": [
@@ -5617,21 +5365,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Lights"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_guest_room_contact_1",
-      "icon": "mdi:window-closed",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "window-guest-room",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Window"
      }
     ],
     "sections": [
@@ -5704,21 +5437,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Lights"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_bedroom_1_contact_1",
-      "icon": "mdi:window-closed",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "window-bedroom-1",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Window"
      }
     ],
     "sections": [
@@ -5916,21 +5634,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Light"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_gym_contact_1",
-      "icon": "mdi:window-closed",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "window-gym",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Window"
      }
     ],
     "sections": [
@@ -6006,21 +5709,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Light"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_office_2",
-      "icon": "mdi:window-closed",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "windows-office",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Windows"
      }
     ],
     "sections": [
@@ -6208,21 +5896,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Lights"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_kitchen_contact_1",
-      "icon": "mdi:door",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "door-kitchen",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Door"
      }
     ],
     "sections": [
@@ -6316,21 +5989,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Light"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_dining_room_contact_1",
-      "icon": "mdi:door",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "door-dining-room",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Door"
      }
     ],
     "sections": [
@@ -6384,21 +6042,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Lights"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_back_deck_1",
-      "icon": "mdi:door",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "doors-back-deck",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Doors"
      }
     ],
     "sections": [
@@ -6455,21 +6098,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Lights"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_studio_contact_1",
-      "icon": "mdi:door",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "door-studio",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Door"
      }
     ],
     "sections": [
@@ -6991,21 +6619,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Lights"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_media_room_contact_1",
-      "icon": "mdi:door",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "door-media-room",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Door"
      }
     ],
     "sections": [
@@ -7267,21 +6880,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Light"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_garage_contact_1",
-      "icon": "mdi:door",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "door-north-hallway",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Door"
      }
     ],
     "sections": [],
@@ -7289,23 +6887,7 @@ extension DemoHouse {
    },
    {
     "id": "garage",
-    "overviewCards": [
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_garage_1",
-      "icon": "mdi:door",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "doors-garage",
-      "showState": true,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Doors"
-     }
-    ],
+    "overviewCards": [],
     "sections": [
      {
       "cards": [
@@ -7353,7 +6935,7 @@ extension DemoHouse {
         "entityId": "cover.demo_garage_door_1",
         "icon": "mdi:garage",
         "isFullWidth": false,
-        "kind": "contact",
+        "kind": "appliance",
         "modalItems": [],
         "showState": true,
         "stateColors": {},
@@ -7368,7 +6950,7 @@ extension DemoHouse {
         "entityId": "cover.demo_garage_door_2",
         "icon": "mdi:garage",
         "isFullWidth": false,
-        "kind": "contact",
+        "kind": "appliance",
         "modalItems": [],
         "showState": true,
         "stateColors": {},
@@ -7589,21 +7171,6 @@ extension DemoHouse {
       "stateLabels": {},
       "subtitleEntityIds": [],
       "title": "Light"
-     },
-     {
-      "activeStates": [],
-      "disabledStates": [],
-      "entityId": "binary_sensor.demo_front_door_contact_1",
-      "icon": "mdi:door",
-      "isFullWidth": false,
-      "kind": "contact",
-      "modalItems": [],
-      "sheet": "door-entryway",
-      "showState": false,
-      "stateColors": {},
-      "stateLabels": {},
-      "subtitleEntityIds": [],
-      "title": "Door"
      }
     ],
     "sections": [],
@@ -7712,7 +7279,6 @@ extension DemoHouse {
  "schema": 2,
  "security": {
   "alarmEntityId": "alarm_control_panel.demo_alarm_control_panel_1",
-  "contactSensorsEntityId": "binary_sensor.demo_contact_2",
   "controlTiles": [
    {
     "entityId": "alarm_control_panel.demo_alarm_control_panel_1",

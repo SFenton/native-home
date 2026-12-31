@@ -9,23 +9,10 @@ public extension ServerUICompositionDocument {
         public let format: Format
         public let entityIds: [String]
         public let rangeEntityId: String?
-        public let alarmEntityId: String?
-        public let awayEntityIds: [String]
         public let labels: Labels
-        public var members: [Member] = []
-
-        /// Explicit physical metadata for grouped contacts; omitted members retain legacy inference.
-        public struct Member: Equatable, Sendable {
-            public let entityId: String
-            public let title: String
-            public let contactCount: Int
-            public let contactKind: ContactKind
-            /// The contact kind type.
-            public typealias ContactKind = RoomGroupItem.ContactKind
-        }
 
         /// The authored projection choices.
-        public enum Projection: String, Sendable { case lights, contacts, entity }
+        public enum Projection: String, Sendable { case lights, entity }
         /// The authored format choices.
         public enum Format: String, Sendable { case summary, room, item, detail }
         /// The authored labels.
@@ -70,7 +57,6 @@ public extension ServerUICompositionDocument {
     }
     struct RoomOverviewTile: Equatable, Sendable {
         public let chip: StatusChip
-        public let hidesContactSubtitle: Bool
         public var powerSourceId: String? = nil
         /// The words for its states (`sh.state-words@1`).
         public var words: ServerUIStateWords? = nil

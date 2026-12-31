@@ -11,7 +11,6 @@ struct HouseConfigSourceTests {
     /// The demo house with every flipped value changed.
     private static func changedHouse() -> HouseConfig {
         var config = DemoHouse.config
-        config.home.statusChips = [HomeConfig.StatusChip(title: "Demo", icon: "mdi:home", entityId: "sensor.demo_demo", tone: .light, sheet: .lights)]
         config.home.weatherEntityId = "weather.demo_demo"
         config.home.guestToggles = [HomeConfig.GuestToggle(title: "Demo Room", entityId: "input_boolean.demo_demo", icon: "mdi:bed")]
         config.home.cameras = [HomeConfig.Camera(title: "Demo Cam", entityId: "camera.demo_demo", rtcStreamId: "demo", aspectRatio: 2)]
@@ -19,7 +18,6 @@ struct HouseConfigSourceTests {
         config.security.entryLockEntityId = "lock.demo_entry"
         config.security.garageDoors = ["left": "cover.demo_a", "right": "cover.demo_b"]
         config.security.vehicleLockEntityId = "lock.demo_car"
-        config.security.contactSensorsEntityId = "binary_sensor.demo_contacts"
         config.security.showsVehicleSection = true
         config.security.controlTiles = [SecurityConfig.Tile(title: "Demo Lock", entityId: "lock.demo_entry", icon: "mdi:lock", kind: .lock)]
         config.security.vehicleTiles = [SecurityConfig.Tile(title: "Demo Car", entityId: "lock.demo_car", icon: "mdi:car", kind: .vehicle)]
@@ -30,7 +28,6 @@ struct HouseConfigSourceTests {
 
     @Test func withoutADocumentEveryFlippedValueIsEmpty() {
         HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
-            #expect(HomeConfig.statusChips.isEmpty)
             #expect(HomeConfig.weatherEntityId.isEmpty)
             #expect(HomeConfig.guestToggles.isEmpty)
             #expect(HomeConfig.cameras.isEmpty)
@@ -39,7 +36,6 @@ struct HouseConfigSourceTests {
             #expect(SecurityConfig.leftGarageDoorEntityId.isEmpty)
             #expect(SecurityConfig.rightGarageDoorEntityId.isEmpty)
             #expect(SecurityConfig.vehicleLockEntityId.isEmpty)
-            #expect(SecurityConfig.contactSensorsEntityId.isEmpty)
             #expect(SecurityConfig.showsVehicleSection == false)
             #expect(SecurityConfig.controlTiles.isEmpty)
             #expect(SecurityConfig.vehicleTiles.isEmpty)
@@ -52,7 +48,6 @@ struct HouseConfigSourceTests {
         let house = Self.changedHouse()
         source.set(house)
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(HomeConfig.statusChips == house.home.statusChips)
             #expect(HomeConfig.weatherEntityId == "weather.demo_demo")
             #expect(WeatherEntities.weather == "weather.demo_demo")
             #expect(HomeConfig.guestToggles == house.home.guestToggles)
@@ -63,7 +58,6 @@ struct HouseConfigSourceTests {
             #expect(SecurityConfig.leftGarageDoorEntityId == "cover.demo_a")
             #expect(SecurityConfig.rightGarageDoorEntityId == "cover.demo_b")
             #expect(SecurityConfig.vehicleLockEntityId == "lock.demo_car")
-            #expect(SecurityConfig.contactSensorsEntityId == "binary_sensor.demo_contacts")
             #expect(SecurityConfig.showsVehicleSection)
             #expect(SecurityConfig.controlTiles == house.security.controlTiles)
             #expect(SecurityConfig.vehicleTiles == house.security.vehicleTiles)

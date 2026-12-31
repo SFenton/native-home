@@ -3,8 +3,7 @@ import SwiftUI
 /// A status chip's computed look: its fill and glyph as `0xRRGGBB`, kept raw so tests can check contrast
 /// (`.agents/patterns/status-rail.md`, "Chip colours").
 ///
-/// Most chips take their colours from a ``ColorFamily`` (``init(family:)``). Contact Sensors take
-/// theirs from what is open and what the house is doing, and an authored chip from its own rule or entity color
+/// Most chips take their colours from a ``ColorFamily`` (``init(family:)``), and an authored chip from its own rule or entity color
 /// (`ServerUIColorText` clamps that one). White text always sits on ``fill``, so every fill keeps white at 4.5:1, including
 /// under the chip's top highlight (``liftedFill``), and its glyph at 3:1 (WCAG 1.4.11).
 public struct ChipTint: Equatable, Sendable {
@@ -33,17 +32,6 @@ public struct ChipTint: Equatable, Sendable {
 
     /// The ground under the chip's text near the top, where `StatusChipStyle` lays a 12% white highlight.
     public var liftedFill: UInt32 { ColorFamily.mix(0xFFFFFF, fill, Self.highlight) }
-
-    // MARK: - Contact states
-
-    /// Everything shut: the contact family's soft green (`#3B523E`) with its green glyph.
-    public static let contactClosed = ChipTint(fill: 0x3B523E, glyph: 0x7ED787)
-    /// Open while someone is home and the system is off: a darkened `#FFB340` warning amber.
-    public static let contactOpenHome = ChipTint(fill: 0x8A5200, glyph: 0xFFC25C)
-    /// Open while the household is away: the web's window-open coral.
-    public static let contactOpenAway = ChipTint(fill: 0xB23A26, glyph: 0xFFD2C8)
-    /// Open while the system is armed: the triggered red.
-    public static let contactOpenArmed = ChipTint(fill: 0xD70015, glyph: 0xFFFFFF)
 
     /// The chip's top highlight opacity (`StatusChipStyle`).
     public static let highlight = 0.12

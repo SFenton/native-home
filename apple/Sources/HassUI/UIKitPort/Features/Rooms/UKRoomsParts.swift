@@ -59,9 +59,9 @@ final class UKRoomChipView: UIControl {
 
     /// Shows the chip.
     /// - Parameter action: nil draws an inert chip, which is not a button.
-    func configure(title: String, summary: String, symbol: String, family: ColorFamily?, isActive: Bool, tint: ChipTint?,
+    func configure(title: String, summary: String, symbol: String, family: ColorFamily?, isActive: Bool,
                    action: (() -> Void)?, animated: Bool = true) {
-        let fill = StatusChipStyle.fillTint(family, isActive: isActive, tint: tint)
+        let fill = StatusChipStyle.fillTint(family, isActive: isActive, tint: nil)
         UKMotion.stateFade("StatusChip", view: self, animated: animated) { [self] in
             titleLabel.ukSetWrappedText(title)
             summaryLabel.ukSetWrappedText(summary)

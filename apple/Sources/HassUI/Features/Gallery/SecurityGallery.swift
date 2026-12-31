@@ -14,12 +14,6 @@ enum SecurityFixtures {
         case unavailable
         /// The alarm is sounding.
         case triggered
-        /// A door is open, someone is home and the system is off: the Contact Sensors chip's amber state.
-        case openHome
-        /// A door is open and the household is away: the coral state.
-        case openAway
-        /// A door is open while the system is armed: the red state with the alert glyph.
-        case openArmed
     }
 
     /// - Parameter unavailable: Report the alarm, locks and doors as `unavailable` (Home Assistant lost them).
@@ -38,19 +32,12 @@ enum SecurityFixtures {
         let since = GalleryFixtureClock.shared.now.addingTimeInterval(-40 * 60)
         let mode: String? = switch scenario {
         case .triggered: "triggered"
-        case .openHome, .openAway: "disarmed"
-        case .standard, .unavailable, .openArmed: nil
+        case .standard, .unavailable: nil
         }
-        var states = (scenario == .unavailable ? unavailableStates : states).map { entity in
+        return (scenario == .unavailable ? unavailableStates : states).map { entity in
             guard entity.entityId == SecurityConfig.alarmEntityId, scenario != .unavailable else { return entity }
             return EntityState(entityId: entity.entityId, state: mode ?? entity.state, attributes: entity.attributes, lastChanged: since)
         }
-        // The Contact Sensors chip counts the real sensors: the open scenarios open one and set the house around it.
-        if [.openHome, .openAway, .openArmed].contains(scenario) {
-            if let contact = RoomOverview.contactEntityIds.first { states.append(EntityState(entityId: contact, state: "on")) }
-            states.append(EntityState(entityId: ClimateConfig.homeAwayEntityId, state: scenario == .openAway ? "Away" : "Home"))
-        }
-        return states
     }
 
     /// ``states`` with every tile's entity reporting `unavailable`.
@@ -70,11 +57,6 @@ enum SecurityFixtures {
             EntityState(entityId: SecurityConfig.leftGarageDoorEntityId, state: "closed"),
             EntityState(entityId: SecurityConfig.rightGarageDoorEntityId, state: "open"),
             EntityState(entityId: SecurityConfig.vehicleLockEntityId, state: "locked"),
-            EntityState(entityId: SecurityConfig.contactSensorsEntityId, state: "on", attributes: [
-                "entity_id": .array([.string("binary_sensor.demo_front_door_contact"), .string("binary_sensor.demo_back_door_contact")]),
-            ]),
-            EntityState(entityId: "binary_sensor.demo_front_door_contact", state: "off", attributes: ["friendly_name": .string("Front Door")]),
-            EntityState(entityId: "binary_sensor.demo_back_door_contact", state: "on", attributes: ["friendly_name": .string("Back Door")]),
         ]
     }
 }

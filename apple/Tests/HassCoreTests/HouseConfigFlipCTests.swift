@@ -14,7 +14,6 @@ struct HouseConfigFlipCTests {
         config.climate.trackSelectCriticalOption = "Demo Option"
         config.climate.heatColorHex = 0x112233
         config.climate.rooms = [ClimateConfig.Room("Demo Room")]
-        config.climate.contactSensors = [.init(entityId: "binary_sensor.demo_demo", title: "Demo Door")]
         config.customLights.manualControlEntityId = "input_boolean.demo_manual"
         config.customLights.sectionTitle = "Demo Yard"
         config.customLights.fallbackModes = ["Demo Mode"]
@@ -38,8 +37,6 @@ struct HouseConfigFlipCTests {
             #expect(ClimateConfig.globalThermostatEntityId.isEmpty)
             #expect(ClimateConfig.heatColorHex == 0)
             #expect(ClimateConfig.rooms.isEmpty)
-            #expect(ClimateConfig.contactSensors.isEmpty)
-            #expect(ClimateConfig.contactSensorsEntityId.isEmpty)
             #expect(CustomLightsConfig.frontYardTitle.isEmpty)
             #expect(CustomLightsConfig.lights.isEmpty)
             #expect(BathroomFanConfig.all.isEmpty)
@@ -62,7 +59,6 @@ struct HouseConfigFlipCTests {
             #expect(ClimateConfig.heatColorHex == 0x112233)
             #expect(ClimateConfig.rooms == house.climate.rooms)
             #expect(ClimateConfig.roomClimateEntityIds == ["climate.thermostat_contact_sensors_demo_room_virtual_thermostat"])
-            #expect(ClimateConfig.contactSensors == house.climate.contactSensors)
             #expect(CustomLightsConfig.manualControlEntityId == "input_boolean.demo_manual")
             #expect(CustomLightsConfig.frontYardTitle == "Demo Yard")
             #expect(CustomLightsConfig.modes(nil) == ["Demo Mode"])
@@ -94,11 +90,4 @@ struct HouseConfigFlipCTests {
         }
     }
 
-    @Test func theSecurityContactSensorReadsThroughItsFacade() {
-        var house = DemoHouse.config
-        house.security.contactSensorsEntityId = "binary_sensor.demo_contacts"
-        Self.scoped(house) {
-            #expect(ClimateConfig.contactSensorsEntityId == "binary_sensor.demo_contacts")
-        }
-    }
 }

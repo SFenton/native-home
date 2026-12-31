@@ -11,7 +11,6 @@ extension HassTokens {
             public static let security = HassRGB(red: 0.90, green: 0.22, blue: 0.21)
             public static let climate = HassRGB(red: 0.10, green: 0.33, blue: 0.51)
             public static let success = HassRGB(red: 0.20, green: 0.76, blue: 0.57)
-            public static let contact = HassRGB(red: 0.98, green: 0.55, blue: 0.20)
             public static let air = HassRGB(red: 0.26, green: 0.63, blue: 0.28)
             public static let vacuum = HassRGB(red: 0.40, green: 0.33, blue: 0.80)
             public static let warning = HassRGB(red: 0.81, green: 0.45, blue: 0.15)

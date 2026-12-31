@@ -627,14 +627,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Common/RoomOverview",
-   "swift": [
-    "RoomOverview"
-   ],
-   "journeys": [],
-   "layout_journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/Common/ModalTabBar",
    "swift": [],
    "journeys": [
@@ -1296,13 +1288,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassCore/Chips",
-   "swift": [
-    "ChipRules"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassCore/Climate",
    "swift": [
     "Climate",
@@ -1313,12 +1298,10 @@
   {
    "prefix": "apple/Sources/HassCore/Config",
    "swift": [
-    "HomeConfig",
     "ChoresConfig",
     "FoodConfig",
     "VacationConfig",
     "SecurityConfig",
-    "ChipRules",
     "ClimateLogic",
     "ClimateController",
     "MediaPageConfig",

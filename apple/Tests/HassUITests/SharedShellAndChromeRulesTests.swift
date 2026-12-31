@@ -123,14 +123,6 @@ struct SharedShellAndChromeRulesTests {
         #expect(ModalTabSymbols.mdi(for: WakeLightSheet.Tab.defaults) == "mdi:tune-vertical")
     }
 
-    // MARK: Room overview
-
-    @Test func aContactGlyphTellsDoorFromWindowAndOpenFromClosed() {
-        #expect(RoomOverviewStyle.contactSymbol(window: true, open: true) != RoomOverviewStyle.contactSymbol(window: true, open: false))
-        #expect(RoomOverviewStyle.contactSymbol(window: false, open: true) != RoomOverviewStyle.contactSymbol(window: true, open: true))
-        #expect(RoomOverviewStyle.contactSymbol(window: false, open: false) != RoomOverviewStyle.contactSymbol(window: false, open: true))
-    }
-
     // MARK: Home arrival
 
     @MainActor @Test func theArrivalHidesHomeUntilRevealedAndFinishesRevealed() {
