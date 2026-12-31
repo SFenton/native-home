@@ -190,7 +190,7 @@
       acts: [{ id: 'lock', symbol: o.locked ? 'lock.fill' : 'lock.open', label: (o.locked ? 'Unlock' : 'Lock') + ' Fan', on: !!o.locked, dim: o.lockAvail === false }, { id: 'power', symbol: 'power', label: (lit ? 'Turn Off' : 'Turn On') + ' Fan', on: lit }] };
   };
 
-  /* ------------------------------------------------------------------ 5. chips (RoomChip, StatusChipAppearance.room) */
+  /* ------------------------------------------------------------------ 5. chips (RoomChip) */
   var CSYM = { closed: 'door.left.hand.closed', home: 'door.left.hand.open', away: 'door.left.hand.open', armed: 'exclamationmark.triangle' };
   var Ch = R.chip = {
     lights: function (title, on, sym, u) { return { title: title, summary: u ? 'Unavailable' : (on ? 'On' : 'Off'), symbol: sym || 'lightbulb.2', family: 'lights', isActive: !!on && !u }; },

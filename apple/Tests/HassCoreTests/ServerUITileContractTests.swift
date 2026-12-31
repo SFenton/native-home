@@ -139,7 +139,7 @@ struct ServerUITileContractTests {
         func refused(_ keys: Set<ServerUIStateWords.Key>) -> [String] { all.problems(allowed: keys).map { "\($0.code.rawValue):\($0.key.rawValue)" } }
         #expect(refused(ServerUIStateWords.brightnessKeys) == ["invalid_combination:on", "invalid_combination:count"])
         #expect(refused(ServerUIStateWords.overviewKeys(projection: "lights")) == ["invalid_combination:level"])
-        #expect(refused(ServerUIStateWords.overviewKeys(projection: "contacts")).count == 4)
+        #expect(refused(ServerUIStateWords.overviewKeys(projection: "entity")).count == 4)
     }
 
     @Test func tokensAreRequiredWhereTheyBelong() {
@@ -173,13 +173,13 @@ struct ServerUITileContractTests {
         let many = RoomGroup("Den", [RoomGroupItem("A", "light.demo_a"), RoomGroupItem("B", "light.demo_b"), RoomGroupItem("C", "light.demo_c")])
         let one = RoomGroup("Den", [RoomGroupItem("A", "light.demo_a")])
         let none = RoomGroup("Den", [RoomGroupItem("C", "light.demo_c")])
-        #expect(RoomOverview.cardSubtitle(.lights, many, read: read) == "2 On")
-        #expect(RoomOverview.cardSubtitle(.lights, one, read: read) == "On")
-        #expect(RoomOverview.cardSubtitle(.lights, none, read: read) == "Off")
+        #expect(RoomOverview.lightSubtitle(many, read: read) == "2 On")
+        #expect(RoomOverview.lightSubtitle(one, read: read) == "On")
+        #expect(RoomOverview.lightSubtitle(none, read: read) == "Off")
         let words = ServerUIStateWords(on: "Lit", off: "Dark", count: "{count} Lit")
-        #expect(RoomOverview.cardSubtitle(.lights, many, read: read, words: words) == "2 Lit")
-        #expect(RoomOverview.cardSubtitle(.lights, one, read: read, words: words) == "Lit")
-        #expect(RoomOverview.cardSubtitle(.lights, none, read: read, words: words) == "Dark")
+        #expect(RoomOverview.lightSubtitle(many, read: read, words: words) == "2 Lit")
+        #expect(RoomOverview.lightSubtitle(one, read: read, words: words) == "Lit")
+        #expect(RoomOverview.lightSubtitle(none, read: read, words: words) == "Dark")
     }
 
     // MARK: Ink

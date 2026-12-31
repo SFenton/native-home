@@ -675,23 +675,13 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         guard let self, let view, let renderer, let value = renderer.bindings.status(tile.chip.sourceId, words: tile.words) else { return }
                         let (appearance, text) = UKServerUIHomeViews.appearance(tile.chip, value: value, in: renderer.reader(), keeping: shown)
                         shown = appearance
-                        let suppressesContactSubtitle: Bool
-                        let family: ColorFamily
-                        if case .homeStatus(_, let config) = renderer.bindings.definitions[tile.chip.sourceId] {
-                            suppressesContactSubtitle = tile.hidesContactSubtitle && config.projection == .contacts
-                            family = switch config.projection {
-                            case .lights: .lights
-                            case .contacts: .contact
-                            case .entity: .neutral
-                            }
-                        } else { suppressesContactSubtitle = false; family = .neutral }
-                        let hiddenSubtitle = suppressesContactSubtitle
-                            && ["idle", "open-home", "open-away", "open-armed"].contains(value.state)
+                        var family: ColorFamily = .neutral
+                        if case .homeStatus(_, let config) = renderer.bindings.definitions[tile.chip.sourceId], config.projection == .lights { family = .lights }
                         let fillPair = UKServerUIHomeViews.pair(appearance.fill)
                         let fill = fillPair?.light
                         let previousLabel = view.accessibilityLabel
                         let previousValue = view.accessibilityValue
-                        var model = UKGlassTileModel(title: tile.chip.node.title, subtitle: hiddenSubtitle ? nil : text,
+                        var model = UKGlassTileModel(title: tile.chip.node.title, subtitle: text,
                                                      symbol: appearance.icon.drawn, family: family, fillRGB: fill,
                                                      isActive: value.active || fill != nil,
                                                      isUnavailable: value.unavailable, kind: tile.chip.action == nil ? .state : .navigate,
@@ -703,7 +693,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         let power = tile.powerSourceId.flatMap { renderer.bindings.lights[$0] }
                         let powerSpec = power?.roomPower(title: tile.chip.node.title)
                         // An Automatic width follows the words: the grid gives the tile the tracks they need and they stay on one line.
-                        if powerSpec != nil || tile.chip.node.hasAutomaticWidth { model.stateCandidates = [hiddenSubtitle ? "" : text] }
+                        if powerSpec != nil || tile.chip.node.hasAutomaticWidth { model.stateCandidates = [text] }
                         if var powerSpec {
                             powerSpec.isError = power?.isFailed == true
                             model.actions = [powerSpec].items

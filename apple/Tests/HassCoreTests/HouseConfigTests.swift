@@ -45,12 +45,10 @@ struct HouseConfigTests {
 
     @Test func sectionsAreWhatTheFacadesRead() {
         let demo = DemoHouse.config
-        #expect(demo.home.statusChips == HomeConfig.statusChips)
         #expect(demo.home.cameras == HomeConfig.cameras)
         #expect(demo.security.controlTiles == SecurityConfig.controlTiles)
         #expect(demo.security.alarmEntityId == SecurityConfig.alarmEntityId)
         #expect(demo.climate.rooms == ClimateConfig.rooms)
-        #expect(demo.climate.contactSensors == ClimateConfig.contactSensors)
         #expect(demo.customLights.lights == CustomLightsConfig.lights)
         #expect(demo.food.spaces == FoodConfig.spaces)
         #expect(demo.food.allFoodTint.green == FoodConfig.allFoodTint.green)
@@ -71,7 +69,7 @@ struct HouseConfigTests {
 
     @Test func demoSectionsAreNotEmpty() {
         let demo = DemoHouse.config
-        #expect(!demo.home.statusChips.isEmpty && !demo.home.cameras.isEmpty)
+        #expect(!demo.home.cameras.isEmpty)
         #expect(!demo.climate.rooms.isEmpty && !demo.customLights.lights.isEmpty)
         #expect(!demo.chores.people.isEmpty && !demo.chores.quickLinks.isEmpty)
         #expect(!demo.media.remotes.isEmpty && !demo.media.remoteIdByMediaPlayer.isEmpty)

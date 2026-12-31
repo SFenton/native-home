@@ -25,8 +25,6 @@ public enum SecurityConfig {
     }
     /// The car's door lock (the web's security vehicle tiles).
     public static var vehicleLockEntityId: String { read { $0.vehicleLockEntityId } ?? "" }
-    /// Contact sensor group the Contact Sensors chip summarizes.
-    public static var contactSensorsEntityId: String { read { $0.contactSensorsEntityId } ?? "" }
 
 
     /// The web hides the Vehicle section (a flag the web sets to false, SecurityDashboard.tsx:31); the native
@@ -67,7 +65,7 @@ public enum SecurityConfig {
 
     /// A tile's color role (web `TileTone` as chosen by `tileTone`, SecurityDashboard.tsx:59).
     public enum Tone: String, Sendable {
-        /// Closed, locked or disarmed (web `contact`, green).
+        /// Closed, locked or disarmed (green).
         case secure
         /// Armed or moving (web `security`, blue).
         case active

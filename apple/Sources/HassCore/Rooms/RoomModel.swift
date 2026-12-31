@@ -4,7 +4,7 @@ import Foundation
 
 /// What a room card represents (web `RoomSourceKind`, `ha-sfenton-react-dash@9ac2a46:src/constants/roomPages.ts:22`).
 public enum RoomCardKind: String, Hashable, Sendable, CaseIterable, Codable {
-    case air, appliance, contact, fan, grill, humidifier, laundry, light, media, power, vacuum, vent
+    case air, appliance, fan, grill, humidifier, laundry, light, media, power, vacuum, vent
     case wakeLight = "wake-light"
 
     /// The tile tone (web `toneForSourceKind`, `DashboardViewPage.tsx:500`).
@@ -13,7 +13,6 @@ public enum RoomCardKind: String, Hashable, Sendable, CaseIterable, Codable {
         case .light, .wakeLight: .light
         case .air: .air
         case .vent, .fan, .humidifier: .climate
-        case .contact: .contact
         case .vacuum: .vacuum
         case .media: .media
         case .power: .power
@@ -25,7 +24,7 @@ public enum RoomCardKind: String, Hashable, Sendable, CaseIterable, Codable {
 
 /// A tile's color family (web `GlassTile` tones).
 public enum RoomTone: String, Hashable, Sendable, Codable {
-    case light, air, climate, contact, vacuum, media, power, warning, neutral
+    case light, air, climate, vacuum, media, power, warning, neutral
 }
 
 /// A plain RGBA color so configs stay free of UI frameworks.

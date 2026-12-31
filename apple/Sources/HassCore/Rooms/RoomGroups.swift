@@ -1,25 +1,17 @@
 import Foundation
 
-/// One entity in a room's lights or contact group (web `EntityButtonConfig`).
+/// One entity in a room's lights group (web `EntityButtonConfig`).
 public struct RoomGroupItem: Hashable, Sendable, Identifiable, Codable {
     public var title: String
     public var entityId: String
-    /// How many physical sensors one contact entity stands for (two street windows on one sensor).
-    public var contactCount: Int
     /// The household member a nightstand belongs to.
     public var resident: HouseholdResident?
-    /// Explicit physical kind when authored; legacy house documents retain title/entity inference.
-    public var contactKind: ContactKind?
-    public enum ContactKind: String, Hashable, Sendable, Codable { case door, window }
     public var id: String { entityId + title }
 
-    public init(_ title: String, _ entityId: String, contactCount: Int = 1, resident: HouseholdResident? = nil,
-                contactKind: ContactKind? = nil) {
+    public init(_ title: String, _ entityId: String, resident: HouseholdResident? = nil) {
         self.title = title
         self.entityId = entityId
-        self.contactCount = contactCount
         self.resident = resident
-        self.contactKind = contactKind
     }
 
     /// "Your Nightstand" for the owner, "Sam Nightstand" for anyone else signed in (web `LightsSheet`).
@@ -29,7 +21,7 @@ public struct RoomGroupItem: Hashable, Sendable, Identifiable, Codable {
     }
 }
 
-/// A room's entity group, keyed by the room's title (web `LIGHT_GROUPS`, `CONTACT_GROUPS`,
+/// A room's entity group, keyed by the room's title (web `LIGHT_GROUPS`,
 /// `ha-sfenton-react-dash@9ac2a46:src/constants/atAGlance.ts:343-760`).
 public struct RoomGroup: Hashable, Sendable, Codable {
     /// The room this group belongs to (the web title without its " Lights" suffix).
@@ -51,11 +43,6 @@ public enum RoomGroups {
 
     /// The lights a room's Lights sheet shows (web `roomLightGroup`).
     public static func lights(room: String) -> RoomGroup? { allLights.first { $0.room == room } }
-    /// The doors and windows a room's contact sheet shows (web `roomContactGroup`).
-    public static func contacts(room: String) -> RoomGroup? { allContacts.first { $0.room == room } }
-
-    /// Every room's contact group, for the house-wide door sheet a room without its own group opens (Back Deck, Garage).
-    public static var allContacts: [RoomGroup] { HouseConfigSource.active.read { $0.rooms.contactGroups } ?? [] }
 
     /// Every room's lights in web order (`LIGHT_GROUPS`), as Home's Lights sheet lists them.
     public static var allLights: [RoomGroup] { HouseConfigSource.active.read { $0.rooms.lightGroups } ?? [] }

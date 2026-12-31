@@ -54,7 +54,7 @@ final class UKServerUIPreview: UIViewController {
              fixtures: UKServerUIPreviewFixtures? = nil, live: UKServerUIPreviewLiveProviders.Supply? = nil) throws {
             try fixtures?.prepare(publication, backdrop: backdrop)
             renderer = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
-                collections: live?.collections ?? fixtures?.collections() ?? [:],
+                collections: live?.collections ?? fixtures?.collections(for: publication.document) ?? [:],
                 records: live?.records ?? fixtures?.records ?? .init(),
                 bedroomProviders: live?.bedrooms ?? [:], remoteProviders: live?.remotes ?? [:],
                 deviceResponder: live?.responder ?? fixtures?.caller, scheduleStorage: live?.schedules,

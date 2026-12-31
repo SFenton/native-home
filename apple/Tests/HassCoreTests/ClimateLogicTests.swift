@@ -54,8 +54,6 @@ struct ClimateLogicTests {
         #expect(C.TrackingPage.allCases.map { $0.entityId(for: room) } == [room.trackEntityId, room.forceCriticalEntityId, room.occupiedOnlyEntityId])
         #expect(C.TrackingPage.allCases.map(\.openerDescription) == [C.Copy.selectedRoomsOpener, C.Copy.forceCritical, C.Copy.trackOnlyWhenOccupied])
         #expect(C.TrackingPage.allCases.map(\.pageDescription) == [C.Copy.trackSelected, C.Copy.forceCritical, C.Copy.trackOnlyWhenOccupied])
-        #expect(C.contactSensors.count == 12)
-        #expect(C.contactSensors.filter(\.isWindow).count == 6)
     }
 
     // MARK: Formatting
@@ -67,8 +65,6 @@ struct ClimateLogicTests {
         #expect(ClimateLogic.compactState(nil) == "Unavailable")
         #expect(ClimateLogic.compactState(EntityState(entityId: "switch.demo_x", state: "unavailable")) == "Unavailable")
         #expect(ClimateLogic.compactState(EntityState(entityId: "switch.demo_x", state: "on"), state: "off") == "Off")
-        #expect(ClimateLogic.compactState(EntityState(entityId: "binary_sensor.contact_test_demo", state: "on")) == "Open")
-        #expect(ClimateLogic.compactState(EntityState(entityId: "binary_sensor.contact_test_x", state: "off")) == "Closed")
         #expect(ClimateLogic.compactState(EntityState(entityId: "binary_sensor.demo_motion", state: "on")) == "Active")
         #expect(ClimateLogic.compactState(EntityState(entityId: "binary_sensor.demo_motion", state: "off")) == "Clear")
         #expect(ClimateLogic.compactState(EntityState(entityId: "light.demo_x", state: "on")) == "On")
@@ -154,22 +150,7 @@ struct ClimateLogicTests {
         #expect(!ClimateLogic.showsIntegrationWarning(lookup([:])))
     }
 
-    // MARK: Contacts and rooms
-
-    @Test func openContactsShowOnlyWhileTheAggregateIsOpen() {
-        let window = "binary_sensor.demo_office_contact_2"
-        let door = "binary_sensor.demo_front_door_contact_1"
-        #expect(ClimateLogic.openContactSensors(lookup([C.contactSensorsEntityId: "off", window: "on"])).isEmpty)
-        let open = ClimateLogic.openContactSensors(lookup([C.contactSensorsEntityId: "on", window: "on", door: "open"]))
-        #expect(open.map(\.title) == ["Front Door", "Office Window"])
-        #expect(open.map(\.isWindow) == [false, true])
-        #expect(ClimateLogic.contactState(EntityState(entityId: window, state: "on")) == "Open")
-        #expect(ClimateLogic.contactState(EntityState(entityId: window, state: "closed")) == "Closed")
-        #expect(ClimateLogic.contactState(EntityState(entityId: window, state: "unknown")) == "Unknown")
-        #expect(ClimateLogic.contactState(EntityState(entityId: window, state: "unavailable")) == "Unavailable")
-        #expect(ClimateLogic.contactState(EntityState(entityId: window, state: "tilted")) == "Tilted")
-        #expect(ClimateLogic.contactState(nil) == "Unavailable")
-    }
+    // MARK: Rooms
 
     @Test func roomSubtitleAndOccupancy() {
         let room = C.rooms[0]

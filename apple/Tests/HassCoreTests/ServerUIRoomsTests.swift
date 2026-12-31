@@ -192,7 +192,7 @@ import Testing
         #expect(throws: ServerUICompositionError.self) { try decode(value) }
     }
 
-    @Test func alternateDisplayDoesNotRetargetCommandsAndContactToneUsesEffectiveAwayPrecedence() throws {
+    @Test func alternateDisplayDoesNotRetargetCommands() throws {
         let value = try decode(fixture())
         guard case .roomSection(let section) = value.document.pages[0].surface.components[1],
               case .roomCard(var card) = section.children[0] else { throw FixtureError() }
@@ -201,11 +201,6 @@ import Testing
         #expect(ServerUIRooms.display(card) { .init(entityId: $0, state: "running") }.sourceId == "alternate")
         #expect(ServerUIRooms.display(card) { .init(entityId: $0, state: "unavailable") }.sourceId == card.sourceId)
         #expect(card.power == command)
-        let sources = D.RoomChipSources(alarmSourceId: nil,
-            homeAwaySourceId: "mode", awaySourceIds: ["fallback"], pluralContacts: true)
-        for (state, expected) in [("Home", false), ("Away", true), ("unknown", true), ("unavailable", true)] {
-            #expect(ServerUIRooms.isAway(sources) { .init(entityId: $0, state: $0 == "mode" ? state : "on") } == expected)
-        }
     }
 
     @Test func visitIntentPinsConfiguredTargetAndKeyWithoutHouseLookup() throws {

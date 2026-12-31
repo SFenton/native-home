@@ -404,8 +404,7 @@
                       "type": "standard"
                     }
                   },
-                  "announcement": "none",
-                  "hidesContactSubtitle": false
+                  "announcement": "none"
                 },
                 "action": {
                   "type": "push",
@@ -589,8 +588,7 @@
               "type": "literal",
               "value": "light.demo_study"
             }
-          ],
-          "awayEntityIds": []
+          ]
         },
         "labels": {
           "idle": "All Off",

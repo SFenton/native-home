@@ -16,7 +16,6 @@ public enum ClimateLogic {
         guard let entity else { return "Unavailable" }
         let state = override ?? entity.state
         if state == "unavailable" { return "Unavailable" }
-        if entity.entityId.hasPrefix("binary_sensor.contact") { return state == "on" ? "Open" : "Closed" }
         if entity.entityId.hasPrefix("binary_sensor.") { return state == "on" ? "Active" : "Clear" }
         if entity.entityId.hasPrefix("light.") { return state == "on" ? "On" : "Off" }
         if entity.domain == "sensor" || entity.domain == "input_text" { return state }
@@ -125,28 +124,7 @@ public enum ClimateLogic {
         lookup(ClimateConfig.integrationEntityId)?.state == "off"
     }
 
-    // MARK: - Contacts and rooms
-
-    /// `on` or `open` (web `isContactOpen`).
-    public static func isContactOpen(_ entity: EntityState?) -> Bool { entity?.state == "on" || entity?.state == "open" }
-
-    /// The open contact sensors, or none while the aggregate is closed (web `OpenContactSensorsSection`).
-    public static func openContactSensors(_ lookup: EntityLookup) -> [ClimateConfig.ContactSensor] {
-        guard isContactOpen(lookup(ClimateConfig.contactSensorsEntityId)) else { return [] }
-        return ClimateConfig.contactSensors.filter { isContactOpen(lookup($0.entityId)) }
-    }
-
-    /// `Open`, `Closed`, `Unknown`, `Unavailable` (web `formatContactEntityState`).
-    public static func contactState(_ entity: EntityState?) -> String {
-        guard let entity else { return "Unavailable" }
-        switch entity.state {
-        case "unavailable": return "Unavailable"
-        case "unknown": return "Unknown"
-        case "on", "open": return "Open"
-        case "off", "closed": return "Closed"
-        default: return StateText.titleCase(entity.state)
-        }
-    }
+    // MARK: - Rooms
 
     /// `on`, `active` or `occupied` (web `isOccupancyActive`).
     public static func isOccupied(_ entity: EntityState?) -> Bool {

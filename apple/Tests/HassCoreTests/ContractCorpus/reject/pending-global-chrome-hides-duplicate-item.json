@@ -680,8 +680,7 @@
               "type": "literal",
               "value": "light.demo_study"
             }
-          ],
-          "awayEntityIds": []
+          ]
         },
         "labels": {
           "idle": "All Off",

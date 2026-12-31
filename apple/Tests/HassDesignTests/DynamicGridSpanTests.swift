@@ -120,7 +120,7 @@ struct DynamicGridSpanTests {
         let short = TileMinimumWidth.width(title: "Fan", shown: nil, states: ["On", "Off"], typeSize: .large, glyphColumn: 0, chevron: 0, strip: 0)
         let long = TileMinimumWidth.width(title: "Fan", shown: nil, states: ["On", "Off", "Off in 00:00:00 and locked until further notice"],
                                           typeSize: .large, glyphColumn: 0, chevron: 0, strip: 0)
-        #expect(short == TileMinimumWidth.textFloor + 24, "short text is held to the floor")
+        #expect(short < TileMinimumWidth.textFloor + 24, "with no discs beside it, short text asks only for its own width")
         #expect(long > short)
     }
 
@@ -143,7 +143,8 @@ struct DynamicGridSpanTests {
 
     @Test func theMinimumIsAddedFromItsParts() {
         #expect(TileMinimumWidth.width(text: 150, glyphColumn: 42, chevron: 20, strip: 52) == CGFloat(288))
-        #expect(TileMinimumWidth.width(text: 10, glyphColumn: 0, chevron: 0, strip: 0) == 24 + TileMinimumWidth.textFloor)
+        #expect(TileMinimumWidth.width(text: 10, glyphColumn: 0, chevron: 0, strip: 0) == 34)
+        #expect(TileMinimumWidth.width(text: 10, glyphColumn: 0, chevron: 0, strip: 52) == 76 + TileMinimumWidth.textFloor)
     }
 
     @Test func aTileIsCappedWhenItsResolvedWidthIsNarrowerThanItsMinimum() {

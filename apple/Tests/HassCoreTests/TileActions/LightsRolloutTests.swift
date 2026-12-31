@@ -37,7 +37,7 @@ struct RoomLightsPowerActionsTests {
 
     @Test func theGroupLightOnAloneReadsOnAsTheCardDoes() {
         let provider = RoomLightsPowerActions(kitchen)
-        #expect(provider.isOn(read: read(on: ["light.demo_kitchen_item_1"])) == RoomOverview.isActive(.lights, kitchen, read: read(on: ["light.demo_kitchen_item_1"])))
+        #expect(provider.isOn(read: read(on: ["light.demo_kitchen_item_1"])) == RoomOverview.isActive(kitchen, read: read(on: ["light.demo_kitchen_item_1"])))
         #expect(provider.isOn(read: read(on: ["light.demo_kitchen_item_1"])))
     }
 

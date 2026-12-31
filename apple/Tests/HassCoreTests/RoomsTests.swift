@@ -17,7 +17,7 @@ struct RoomsTests {
     @Test func everyCardKindHasATone() {
         let tones = Dictionary(uniqueKeysWithValues: RoomCardKind.allCases.map { ($0, $0.tone) })
         #expect(tones[.light] == .light && tones[.wakeLight] == .light)
-        #expect(tones[.air] == .air && tones[.contact] == .contact)
+        #expect(tones[.air] == .air)
         #expect(tones[.vacuum] == .vacuum && tones[.media] == .media && tones[.power] == .power)
         #expect(tones[.grill] == .warning && tones[.appliance] == .neutral && tones[.laundry] == .neutral)
         #expect(tones[.vent] == .climate && tones[.fan] == .climate && tones[.humidifier] == .climate)
@@ -126,46 +126,10 @@ struct RoomsTests {
         #expect(RoomsConfig.Groceries.subtitle(count: nil) == "No groceries listed")
     }
 
-    // MARK: Contact card subtitle
-
-    @Test func contactCardSubtitleYieldsToAuthoredSubtitleOrShowState() {
-        let open = EntityState(entityId: "binary_sensor.contact_test_front", state: "on")
-        let closed = EntityState(entityId: "binary_sensor.contact_test_front", state: "off")
-        let unknown = EntityState(entityId: "binary_sensor.contact_test_front", state: "unknown")
-        let gone = EntityState(entityId: "binary_sensor.contact_test_front", state: "unavailable")
-        func line(_ e: EntityState, sources: Bool = false, show: Bool = false, action: Bool = false, power: Bool = false,
-                  authored: String? = "Authored") -> String? {
-            RoomFormat.contactCardSubtitle(authored: authored, entity: e, hasAction: action, hasPower: power,
-                                           hasSubtitleSources: sources, showState: show)
-        }
-        // Nothing authored: native's rule applies (blank for Open and Closed, words for Unavailable and Unknown).
-        #expect(line(open) == "")
-        #expect(line(closed) == "")
-        #expect(line(unknown) == "Unknown")
-        #expect(line(gone) == "Unavailable")
-        // A subtitle source, showState, an action or a power keeps the authored line.
-        #expect(line(open, sources: true) == "Authored")
-        #expect(line(open, show: true) == "Authored")
-        #expect(line(open, action: true) == "Authored")
-        #expect(line(open, power: true) == "Authored")
-        #expect(line(open, authored: nil) == "")
-    }
-
-    @Test func contactCardSpokenValueFollowsWhatIsDrawn() {
-        let open = EntityState(entityId: "binary_sensor.contact_test_front", state: "on")
-        let gone = EntityState(entityId: "binary_sensor.contact_test_front", state: "unavailable")
-        #expect(RoomFormat.contactCardSpokenValue(entity: open, drawn: "") == "Open")
-        #expect(RoomFormat.contactCardSpokenValue(entity: open, drawn: nil) == "Open")
-        #expect(RoomFormat.contactCardSpokenValue(entity: open, drawn: "Open") == "Open")
-        #expect(RoomFormat.contactCardSpokenValue(entity: open, drawn: "80 %") == "Open, 80 %")
-        #expect(RoomFormat.contactCardSpokenValue(entity: gone, drawn: "Unavailable") == "Unavailable")
-    }
-
     // MARK: Formatting
 
     @Test func compactStatesMatchTheWeb() {
         #expect(RoomFormat.compact(nil) == "Unavailable")
-        #expect(RoomFormat.compact(EntityState(entityId: "binary_sensor.contact_test_front", state: "on")) == "Open")
         #expect(RoomFormat.compact(EntityState(entityId: "binary_sensor.demo_motion", state: "off")) == "Clear")
         #expect(RoomFormat.compact(EntityState(entityId: "light.demo_kitchen_item_1", state: "on")) == "On")
         #expect(RoomFormat.compact(EntityState(entityId: "sensor.demo_temp", state: "71.2")) == "71.2")
@@ -174,12 +138,6 @@ struct RoomsTests {
         #expect(RoomFormat.compact(EntityState(entityId: "sensor.demo_bedroom_1_light_1", state: "6:45 AM")) == "6:45 AM")
         #expect(RoomFormat.compact(EntityState(entityId: "input_text.demo_input_text_2", state: "21-34")) == "21-34")
         #expect(RoomFormat.compact(EntityState(entityId: "vacuum.demo_x", state: "returning")) == "Returning")
-    }
-
-    @Test func contactWords() {
-        #expect(RoomFormat.contact(EntityState(entityId: "binary_sensor.demo_a", state: "on")) == "Open")
-        #expect(RoomFormat.contact(EntityState(entityId: "binary_sensor.demo_a", state: "off")) == "Closed")
-        #expect(RoomFormat.contact(EntityState(entityId: "binary_sensor.demo_a", state: "unknown")) == "Unknown")
     }
 
     @Test func cardDistinguishesUnknownFromUnavailableUnlessALabelIsAuthored() {
@@ -196,21 +154,6 @@ struct RoomsTests {
     @Test(.demoHouse) func unitsJoinTheReading() {
         let humidity = EntityState(entityId: "sensor.demo_h", state: "45", attributes: ["unit_of_measurement": .string("%")])
         #expect(RoomFormat.withUnit(humidity) == "45%")
-    }
-
-    @Test func contactSummariesNameWhatIsOpen() {
-        let group = RoomGroup("Test", entityId: "binary_sensor.test", [
-            RoomGroupItem("Front Door", "binary_sensor.demo_front"),
-            RoomGroupItem("Back Door", "binary_sensor.demo_back"),
-            RoomGroupItem("Window", "binary_sensor.demo_window"),
-        ])
-        func summary(_ open: Set<String>) -> String {
-            RoomFormat.contactSummary(group) { EntityState(entityId: $0, state: open.contains($0) ? "on" : "off") }
-        }
-        #expect(summary([]) == "All Closed")
-        #expect(summary(["binary_sensor.demo_front"]) == "1 Door Open")
-        #expect(summary(["binary_sensor.demo_front", "binary_sensor.demo_back"]) == "All Doors Open")
-        #expect(summary(["binary_sensor.demo_window", "binary_sensor.demo_front"]) == "Window Open, 1 Door Open")
     }
 
     // MARK: Cards
@@ -253,13 +196,8 @@ struct RoomsTests {
             EntityState(entityId: id, state: state, attributes: attributes)
         }
         #expect(RoomFormat.compact(e("sensor.demo_a", "unavailable")) == "Unavailable")
-        #expect(RoomFormat.compact(e("binary_sensor.contact_test_front_door", "on")) == "Open")
-        #expect(RoomFormat.compact(e("binary_sensor.contact_test_front_door", "off")) == "Closed")
         #expect(RoomFormat.compact(e("binary_sensor.demo_motion", "on")) == "Active")
         #expect(RoomFormat.compact(e("binary_sensor.demo_motion", "off")) == "Clear")
-        #expect(RoomFormat.contact(e("binary_sensor.demo_door", "unavailable")) == "Unavailable")
-        #expect(RoomFormat.contact(e("binary_sensor.demo_door", "unknown")) == "Unknown")
-        #expect(RoomFormat.contact(e("binary_sensor.demo_door", "ajar")) == "Ajar")
         #expect(RoomFormat.isActive(e("alarm_control_panel.demo_home", "armed_away")))
         #expect(!RoomFormat.isActive(e("alarm_control_panel.demo_home", "disarmed")))
     }

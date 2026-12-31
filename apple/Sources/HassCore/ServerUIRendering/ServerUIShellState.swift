@@ -171,11 +171,20 @@ public final class ServerUIRowCollection {
     private(set) public var rows: [ServerUIRowItem] = []
     /// Where the collection is in loading.
     private(set) public var phase: Phase = .loading
-    /// The records a `repeat` draws when the collection holds a records flow's answer (`sh.repeat@1`); last-good records survive like rows do.
+    /// The records a `repeat` draws when the collection holds a records flow's answer (`sh.repeat@1`), or the one record of a flow a `read`
+    /// names; last-good records survive like rows do.
     private(set) public var records: [JSONValue] = []
     /// How many records there are. It is written only when the count changes, so a view that watches it re-arranges its cells only then and a
     /// changed record does not.
     private(set) public var recordCount = 0
+
+    /// The field of the one record a flow gave (`{from: read}` of a record or single-value flow): loading until its first answer, and
+    /// unavailable when it gave nothing there. A later failure keeps the last answer.
+    public func read(_ path: [String]) -> ServerUIReadResult {
+        guard let record = records.first else { return phase == .loading ? .loading : .unavailable }
+        let value = ServerUIOperand.value(at: path, in: record)
+        return value == .null ? .unavailable : .value(value)
+    }
 
     /// Runs the provider again and returns when the new result is published, or `nil` when the collection has nothing to pull
     /// (`sh.list-parts@1` `refreshable`). A flow session sets it.

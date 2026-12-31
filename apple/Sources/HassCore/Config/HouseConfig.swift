@@ -38,7 +38,7 @@ public struct HouseConfig: Codable, Equatable, Sendable {
     public var home: HomeSection
     /// The Security page: alarm, locks, garage and vehicle tiles.
     public var security: SecuritySection
-    /// The Climate page: whole-home entities, rooms and contact sensors.
+    /// The Climate page: whole-home entities and rooms.
     public var climate: ClimateSection
     /// The Custom Lights page.
     public var customLights: CustomLightsSection

@@ -30,9 +30,9 @@ final class CopyTableTests: XCTestCase {
     }
 
     func testOverridePluralMembersAreChosenByCount() {
-        let table = CopyTable(overrides: ["copy.sample.contactsOpen_one": "One open", "copy.sample.contactsOpen_other": "{{count}} are open"])
-        XCTAssertEqual(table.text("copy.sample.contactsOpen", ["count": "1"], fallback: "?"), "One open")
-        XCTAssertEqual(table.text("copy.sample.contactsOpen", ["count": "4"], fallback: "?"), "4 are open")
+        let table = CopyTable(overrides: ["copy.sample.itemsOpen_one": "One open", "copy.sample.itemsOpen_other": "{{count}} are open"])
+        XCTAssertEqual(table.text("copy.sample.itemsOpen", ["count": "1"], fallback: "?"), "One open")
+        XCTAssertEqual(table.text("copy.sample.itemsOpen", ["count": "4"], fallback: "?"), "4 are open")
     }
 
     func testInlineBeatsOverrideAndCatalog() {

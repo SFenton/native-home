@@ -57,7 +57,7 @@
         "components": [{"id": "fixture-grid", "title": "Rooms", "type": "tile-grid", "layout": {"span": 1},
           "props": {"minimum": "tile@1", "maxColumns": 4, "spacing": {"type": "token", "name": "m"}, "equalRowHeights": true, "shortRow": "share", "fold": "container"},
           "children": [{"id": "fixture-room", "title": "Study", "type": "room-overview-tile", "layout": {"span": 1},
-            "props": {"sourceId": "fixture-status", "states": [], "fallback": {"icon": {"type": "sf-symbol", "name": "lightbulb", "rendering": "canonical", "unavailable": "reject"}, "fill": {"type": "standard"}}, "announcement": "none", "hidesContactSubtitle": false},
+            "props": {"sourceId": "fixture-status", "states": [], "fallback": {"icon": {"type": "sf-symbol", "name": "lightbulb", "rendering": "canonical", "unavailable": "reject"}, "fill": {"type": "standard"}}, "announcement": "none"},
             "action": {"type": "push", "pageId": "fixture-detail", "arguments": {}, "origin": "sender", "duplicate": "reuse-nearest"}}]
         }]
       },
@@ -74,7 +74,7 @@
       }
     ],
     "dataSources": [
-      {"id": "fixture-status", "kind": "model", "model": "home-status@1", "inputs": {"projection": "lights", "format": "summary", "entityIds": [{"type": "literal", "value": "light.demo_study"}], "awayEntityIds": []}, "labels": {"idle": "All Off", "active": "On", "countSuffix": " On", "loading": "Loading", "unavailable": "Unavailable", "empty": "No lights", "hidden": "Hidden"}},
+      {"id": "fixture-status", "kind": "model", "model": "home-status@1", "inputs": {"projection": "lights", "format": "summary", "entityIds": [{"type": "literal", "value": "light.demo_study"}]}, "labels": {"idle": "All Off", "active": "On", "countSuffix": " On", "loading": "Loading", "unavailable": "Unavailable", "empty": "No lights", "hidden": "Hidden"}},
       {"id": "fixture-weather", "kind": "model", "model": "home-weather@1", "inputs": {"weatherEntityId": {"type": "literal", "value": "weather.demo_forecast"}, "sunEntityId": {"type": "literal", "value": "sun.demo_sun"}, "airQualityEntityId": {"type": "literal", "value": "sensor.demo_aqi"}, "units": "source@1"}},
       {"id": "fixture-light-source", "kind": "model", "model": "home-light@1", "inputs": {"entityId": {"type": "literal", "value": "light.demo_study"}}}
     ],

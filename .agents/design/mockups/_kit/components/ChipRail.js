@@ -1,12 +1,12 @@
 /* ChipRail and StatusChip: the status rail under a page title. apple/Sources/HassDesign/ChipRail.swift, ChipRailLayout.swift, ChipTint.swift and
- * apple/Sources/HassUI/Features/Home/StatusRail.swift (StatusChipButton, StatusChipStyle, StatusChipAppearance). patterns/status-rail.md.
+ * apple/Sources/HassUI/Features/Home/StatusRail.swift (StatusChipButton, StatusChipStyle). patterns/status-rail.md.
  *
  * Chips are capsules at least 48 pt tall: glyph, title, one-line state; a filled chip draws its fill with a 12% top highlight and full white state text;
  * an idle chip is the neutral thin module. EVERY width scrolls them in one row across the whole page, over a hinge too (owner, 2026-10-26); only an accessibility
  * Dynamic Type size wraps them so every chip is in view; chips start at the leading margin always; a WRAPPED rail with a hinge stops 24 pt short of the fold (ChipRailMetrics.hingeGap).
  * Colours follow the web (direction-g.md "Status chips follow the web"): Lights amber with a lifted orange glyph and Power dark amber-gold; Security the mode fill; Climate follows the
  * temperature (the web gradient at the mean of the range, scaled to 73% and darkened until white reads 4.5:1); Air Quality the AQI colour (web teal while
- * unset: #006E63); Occupancy a person glyph, outline when clear, filled with the green only while detected; Contact Sensors read the house (ContactChipState).
+ * unset: #006E63); Occupancy a person glyph, outline when clear, filled with the green only while detected; Contact Sensors read what Home Assistant answers.
  * A fill or glyph colour change cross-fades in 0.6 s (0.2 s reduced), scoped to colour so the capsule never slides.
  *
  * StatusChip props: {title, summary, symbol, family?, isActive?, tint?:{fill,glyph}, dim?, pending?}
@@ -38,7 +38,7 @@
   }
   var tintVars = { closed: ['--chip-contact-closed-fill', '--chip-contact-closed-glyph'], home: ['--chip-contact-home-fill', '--chip-contact-home-glyph'], away: ['--chip-contact-away-fill', '--chip-contact-away-glyph'], armed: ['--chip-contact-armed-fill', '--chip-contact-armed-glyph'] };
 
-  /** StatusChipAppearance + HomeConfig.summary, as data. Each returns StatusChip props. */
+  /** The document's chip looks and words, as data. Each returns StatusChip props. */
   var secNames = { armed_home: ['Armed Home', 'sec-home'], armed_away: ['Armed Away', 'sec-away'], armed_night: ['Armed Night', 'sec-night'], disarmed: ['Disarmed', 'sec-disarmed'], triggered: ['Alarm Triggered', 'sec-triggered'], arming: ['Arming', null], unknown: ['Unknown', null] };
   Mock.chips = {
     lights: function (on) { return { title: 'Lights', summary: on ? on + ' On' : 'All Off', symbol: 'lightbulb.2', family: 'lights', isActive: on > 0 }; },
@@ -47,7 +47,7 @@
     /** range text like "68–72°F"; mean is the number the gradient is read at; colour overrides it (the helper input_text.demo_color_4). */
     climate: function (range, mean, color) { var rgb = color || gradient(mean); return { title: 'Climate', summary: range, symbol: 'thermometer.medium', family: 'climate', isActive: true, tint: fromWeb(rgb, [255, 204, 0]) }; },
     occupancy: function (detected) { return { title: 'Occupancy', summary: detected ? 'Detected' : 'Clear', symbol: 'person', family: 'occupancy', isActive: !!detected }; },
-    /** state: 'closed' | 'home' | 'away' | 'armed' (ContactChipState); n = number open. */
+    /** state: 'closed' | 'home' | 'away' | 'armed'; n = number open. */
     contacts: function (state, n) { var t = tintVars[state] || tintVars.closed; return { title: 'Contact Sensors', summary: state === 'closed' ? 'All Closed' : n + ' Open', symbol: state === 'closed' ? 'door.left.hand.closed' : (state === 'armed' ? 'exclamationmark.triangle' : 'door.left.hand.open'), family: 'contact', isActive: true, tint: { fill: 'var(' + t[0] + ')', glyph: 'var(' + t[1] + ')' } }; },
     /** aqi: "AQI 18–42 · PM2.5 4–9" is the web's summary; color is the AQI helper's rgb array (default web teal -> #006E63 chip). */
     airQuality: function (summary, color) { return { title: 'Air Quality', summary: summary, symbol: 'aqi.medium', family: 'air', isActive: true, tint: color ? fromWeb(color) : { fill: 'var(--chip-air-default)', glyph: 'var(--fam-air-glyph)' } }; },

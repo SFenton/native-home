@@ -22,7 +22,7 @@
           "label": "relative-time"
         },
         {
-          "ax_match": "(?i)weather|forecast|\u00b0",
+          "ax_match": "(?i)weather|forecast|°",
           "label": "weather"
         },
         {
@@ -90,7 +90,6 @@
       "state_tags": [
         "alarm:disarmed",
         "alarm:armed_away",
-        "contact:open",
         "lock:any"
       ],
       "title": "Security",
@@ -129,8 +128,7 @@
       "state_tags": [
         "climate:heat",
         "climate:cool",
-        "climate:off",
-        "contact:open"
+        "climate:off"
       ],
       "title": "Climate",
       "writes_on_reach": false
@@ -1558,55 +1556,13 @@
         ]
       },
       "routes": {
-        "candidate": "device-group-{light,climate,contact,occupancy}-N (57 modals) and hc-*-detail pages",
+        "candidate": "device-group-{light,climate,occupancy}-N (57 modals) and hc-*-detail pages",
         "reference": "Overview sheet row (push inside sheet)"
       },
       "state_tags": [
         "light:group"
       ],
       "title": "Room group detail (pushed in an overview sheet)",
-      "writes_on_reach": false
-    },
-    {
-      "area": "home",
-      "capture_class": "static",
-      "deep_link": {
-        "candidate": null,
-        "reference": null
-      },
-      "gallery_page": null,
-      "id": "room-overview-contacts",
-      "in_scope": true,
-      "kind": "modal",
-      "masks": [],
-      "native_reachable": true,
-      "presence": "both",
-      "reach": {
-        "candidate": [
-          {
-            "press": "Home"
-          },
-          {
-            "manual": "Status rail: Contacts chip"
-          }
-        ],
-        "reference": [
-          {
-            "press": "Home"
-          },
-          {
-            "manual": "Status rail: Contacts chip"
-          }
-        ]
-      },
-      "routes": {
-        "candidate": "hc-overview-contacts",
-        "reference": "Home status chip: Contacts (large sheet)"
-      },
-      "state_tags": [
-        "contact:open"
-      ],
-      "title": "Contact Sensors overview",
       "writes_on_reach": false
     },
     {
@@ -1714,7 +1670,7 @@
           "label": "relative-time"
         },
         {
-          "ax_match": "(?i)weather|forecast|\u00b0",
+          "ax_match": "(?i)weather|forecast|°",
           "label": "weather"
         }
       ],
