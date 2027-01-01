@@ -28,6 +28,58 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         strip.apply((0..<500).map { .init(row: .object([:]), key: "s:\($0)", index: $0, baseIndex: $0) })
         XCTAssertEqual(strip.collectionView(UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout()), numberOfItemsInSection: 0), 500)
     }
+    func testStripGeometryMatchesStudioColumns() {
+        let strip = UKServerUIRepeatStrip()
+        var props = ServerUIRepeatCollection(layout: .horizontalCarousel)
+        props.minItemWidth = 300; props.maxItemWidth = 600; props.peek = 0
+        strip.configure(props) { _ in UILabel() }
+        for (width, expected) in [(390.0, 1), (608.0, 2), (768.0, 2), (1024.0, 3)] {
+            strip.frame = .init(x: 0, y: 0, width: width, height: 164); strip.layoutIfNeeded()
+            XCTAssertEqual(strip.columns, expected)
+            XCTAssertGreaterThanOrEqual(strip.itemWidth, 300)
+        }
+        props.minItemWidth = 160; strip.configure(props) { _ in UILabel() }
+        for (width, expected) in [(390.0, 2), (768.0, 4), (1024.0, 6)] {
+            strip.frame = .init(x: 0, y: 0, width: width, height: 164); strip.layoutIfNeeded()
+            XCTAssertEqual(strip.columns, expected)
+        }
+    }
+    func testRendererNoMatchSurvivesInitialAndLaterPaging() throws {
+        let (renderer, collection) = try story(page: "w08-home", search: "zzzz", caller: HostedCaller())
+        collection.setPaging(failed: false, loading: false, action: {})
+        let window = HostedPage.show(renderer, size: CGSize(width: 390, height: 844)); defer { window.isHidden = true }
+        let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        let list = try XCTUnwrap((page.nodes["w08-list"]?.view as? UKRepeatView)?.collection)
+        XCTAssertEqual(list.stateText, "No matches")
+        list.paging(available: true, loading: true, failed: false)
+        XCTAssertEqual(list.stateText, "No matches")
+        collection.setPaging(failed: false, loading: true, action: {})
+        HostedPage.wait(0.2)
+        XCTAssertEqual(list.stateText, "No matches")
+        XCTAssertTrue(HostedPage.labels(in: list).contains("No matches"))
+        let reset = HostedPage.descendants(of: list).compactMap { $0 as? UIButton }.first { $0.title(for: .normal) == "Reset" }
+        XCTAssertNotNil(reset); XCTAssertFalse(reset?.isHidden ?? true)
+    }
+    func testRendererLoadingPlaceholderWithoutWordSurvivesPaging() throws {
+        var patch = try storyDocument()
+        let text = try JSONDecoder().decode(JSONValue.self, from: Data("""
+        {"id":"w08-loading","title":"Loading placeholder","type":"text","layout":{"span":1},"props":{"value":{"type":"literal","value":"Loading placeholder"},"style":"body","unavailableText":"Unavailable"}}
+        """.utf8))
+        // The fixture's repeat has one row; replace the dedicated loading template without changing that row.
+        let row = try XCTUnwrap(patch["pages"]?.array?.first?["components"]?.array?.first?["children"]?.array?.first)
+        patch = try ServerUIRendererFixture.changing(patch, path: "/pages/0/components/0/children", to: .array([row, text]))
+        patch = try ServerUIRendererFixture.changing(patch, path: "/pages/0/components/0/props/placeholder", to: .object(["count": .number(1)]))
+        let (renderer, collection) = try story(page: "w08-home", document: patch, caller: HostedCaller(), initial: nil)
+        collection.setPaging(failed: false, loading: true, action: {})
+        let window = HostedPage.show(renderer, size: CGSize(width: 390, height: 844)); defer { window.isHidden = true }
+        let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        let list = try XCTUnwrap((page.nodes["w08-list"]?.view as? UKRepeatView)?.collection)
+        XCTAssertNil(list.stateText)
+        XCTAssertTrue(HostedPage.labels(in: list).contains("Loading placeholder"))
+        list.paging(available: true, loading: false, failed: false)
+        HostedPage.wait(0.2)
+        XCTAssertTrue(HostedPage.labels(in: list).contains("Loading placeholder"))
+    }
     func testSlotRebindPendingIsolationAndCheckUndoOffset() {
         let pool = UKServerUIRepeatSlotPool { _ in UILabel() }
         let first = pool.bind(nil, row: .init(row: .object(["id": .string("a")]), key: "s:a", index: 0, baseIndex: 0)) as! UKServerUICellHost
@@ -172,104 +224,153 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
             window.isHidden = true
         }
     }
+    private func storyDocument() throws -> JSONValue {
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryFixture.json")
+        return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
+    }
+
+    private func story(page: String, document: JSONValue? = nil, search: String? = nil, caller: HostedCaller, initial: [JSONValue]? = []) throws -> (UKServerUIRenderer, ServerUIRowCollection) {
+        var root = try ServerUIRendererFixture.json()
+        root = try ServerUIRendererFixture.changing(root, path: "/document", to: document ?? storyDocument())
+        root = try ServerUIRendererFixture.changing(root, path: "/assetManifestSha256", to: .string("4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"))
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json")
+        var caps = try JSONDecoder().decode([String].self, from: Data(contentsOf: fixture))
+        caps.removeAll { ["sh.sheet@1", "sh.local-state-read@1", "sh.text-ops@1"].contains($0) }
+        if search != nil { caps += ["sh.local-state-read@1", "sh.text-ops@1"] }
+        if document?["pages"]?.array?.last?["id"]?.string == "w08-mixed",
+           document?["pages"]?.array?[4]["components"]?.array?.first?["props"]?["swipeActions"]?["leading"]?["actions"]?.array?.first?["id"]?.string == "yes" {
+            caps.removeAll { $0 == "sh.actions.navigation@1" }
+        }
+        if page == "w08-home", search != nil {
+            var predicate = try JSONDecoder().decode(JSONValue.self, from: Data("""
+            {"type":"compare","op":"eq","left":{"type":"text","op":"contains","of":{"type":"text","op":"lower","of":{"type":"item","path":["title"]}},"search":{"type":"text","op":"lower","of":{"type":"read","from":{"type":"local-state","stateId":"w08-search"},"as":"string","missing":"unavailable"}}},"right":{"type":"literal","value":true}}
+            """.utf8))
+            if document?["pages"]?.array?.first?["components"]?.array?.first?["props"]?["filters"] != nil {
+                let filter = try JSONDecoder().decode(JSONValue.self, from: Data("""
+                {"type":"any","of":[{"type":"compare","op":"eq","left":{"type":"read","from":{"type":"local-state","stateId":"w08-filter"},"as":"boolean","missing":"unavailable"},"right":{"type":"literal","value":false}},{"type":"compare","op":"eq","left":{"type":"item","path":["group"]},"right":{"type":"literal","value":"Alpha"}}]}
+                """.utf8))
+                predicate = .object(["type": .string("all"), "of": .array([predicate, filter])])
+            }
+            root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components/0/props/where", to: predicate)
+            root = try ServerUIRendererFixture.changing(root, path: "/document/localState/0/initial", to: .string(search ?? ""))
+        }
+        root = try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(caps.sorted().map(JSONValue.string)))
+        root = try ServerUIRendererFixture.changing(root, path: "/document/navigation/initialPageId", to: .string(page))
+        let collection = ServerUIRowCollection(); collection.maximumRecords = 500
+        if let initial { try collection.apply(records: initial.isEmpty ? rows(0..<30) : initial, phase: .ready) }
+        let renderer = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(root), context: UKContext(store: EntityStore(), caller: caller), backdrop: ServerUIRendererFixture.backdrop(), collections: ["w08-flow": collection])
+        return (renderer, collection)
+    }
+
+    private func rows(_ range: Range<Int>) -> [JSONValue] {
+        range.map { index in .object(["id": .string("row-\(index)"), "title": .string("Item \(index + 1)"), "group": .string(["Alpha", "Beta", "Gamma"][index % 3])]) }
+    }
+
+    private func capture(_ window: UIWindow, _ folder: URL, _ index: Int) throws {
+        window.layoutIfNeeded()
+        let format = UIGraphicsImageRendererFormat(); format.scale = 2
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        try XCTUnwrap(image.pngData()).write(to: folder.appendingPathComponent(String(format: "%02d.png", index)))
+    }
+
     func testGenuineVideo() throws {
         guard let directory = ProcessInfo.processInfo.environment["TANDEM_EVIDENCE_DIR"] ?? ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_EVIDENCE_DIR"],
               ProcessInfo.processInfo.environment["TANDEM_VIDEO"] == "1" || ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_VIDEO"] == "1" else { return }
         let out = URL(fileURLWithPath: directory).appendingPathComponent("after/native")
-        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        let start = Date()
-        var markers: [String: Double] = [:]
+        let start = Date(); var markers: [String: Double] = ["video-start": start.timeIntervalSince1970]
         for name in ["search-filter-sort", "check-undo", "swipe-both", "refresh-load-more", "carousel"] {
             markers[name] = Date().timeIntervalSince(start)
-            let host = UIViewController(), window = HostedPage.show(host, size: CGSize(width: 390, height: 844))
-            host.overrideUserInterfaceStyle = .dark; host.view.backgroundColor = .systemBackground
-            var props = ServerUIRepeatCollection(layout: name == "carousel" ? .horizontalCarousel : .list)
-            props.search = .init(stateId: "search", placeholder: "Search")
-            props.host = .page
-            props.pullToRefresh = true
-            if name == "carousel" { props.indicator = "pill-dots"; props.snap = "page"; props.buttons = "regular-width"; props.peek = 16 }
-            if name == "check-undo" { props.checkable = .init(checked: .exists(.literal(.null)), label: .literal(.string("Check item")), action: .setLocal(stateId: "filter", value: .boolean(true)), uncheck: nil, enabledWhen: nil) }
-            if name == "swipe-both" {
-                let mark = ServerUIRepeatCollection.Swipe(id: "leading", label: "Leading", symbol: .init(name: "circle", rendering: .canonical, unavailable: .fallback), tone: "positive", action: .back)
-                let remove = ServerUIRepeatCollection.Swipe(id: "trailing", label: "Trailing", symbol: .init(name: "trash", rendering: .canonical, unavailable: .fallback), tone: "destructive", action: .back)
-                props.leading = .init(fullSwipe: true, actions: [mark]); props.trailing = .init(fullSwipe: true, actions: [remove])
-            }
-            props.filters = [.init(stateId: "filter", label: "Filter")]
-            props.sort = .init(stateId: "sort", label: "Sort", orders: [], reverse: .init(stateId: "reverse", label: "Reverse"))
-            let list = UKServerUIRepeatCollection(layout: .list), strip = UKServerUIRepeatStrip()
-            let engine = ServerUIActionEngine(host: .init(call: { _ in try? await Task.sleep(for: .milliseconds(100)); return .null }))
-            let sequenceJSON = try JSONDecoder().decode(JSONValue.self, from: Data("""
-            {"type":"sequence","steps":[{"type":"call-service","domain":"demo","service":"records"}],"undo":{"message":{"type":"literal","value":"Item checked"},"action":{"steps":[{"type":"call-service","domain":"demo","service":"records"}]}}}
-            """.utf8))
-            let sequence = ServerUIActionSequence(evaluating: sequenceJSON)
-            let story = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryFixture.json")))
-            let flow = try XCTUnwrap(story["dataSources"]?.array?.first?["inputs"].flatMap { ServerUIFlowDecoder.decode($0, at: "").flow })
-            let flowRows = (0..<35).map { index in JSONValue.object(["id": .string("row-\(index)"), "title": .string("Item \(index + 1)"), "group": .string(["Alpha","Beta","Gamma"][index % 3])]) }
-            let flowCollection = ServerUIRowCollection(); flowCollection.maximumRecords = 500
-            let session = ServerUIFlowSession(flow: flow, collection: flowCollection, host: .init(call: { _, _, _, _, _ in try? await Task.sleep(for: .milliseconds(800)); return .object(["records": .array(flowRows), "next": .string("next")]) }))
-            session.start()
-            let build: (UKServerUICellScope) -> UIView = { scope in
-                let label = UILabel(); label.text = "Item \(scope.index + 1)"; label.textColor = .label; label.font = .preferredFont(forTextStyle: .body); return label
-            }
-            let rows = (0..<35).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
-            let fields = [ServerUICompositionDocument.LocalField(id: "filter", initial: .boolean(false), rule: .boolean),
-                          .init(id: "sort", initial: .string("name"), rule: .choice(options: [.init(id: "name", label: "Name"), .init(id: "date", label: "Date")])),
-                          .init(id: "reverse", initial: .boolean(false), rule: .boolean)]
-            list.configure(props, build: build); list.controls.configure(props, fields: fields, values: [:]); strip.configure(props, build: build); strip.apply(rows)
-            list.actions = { _, leading in (leading ? props.leading : props.trailing)?.actions ?? [] }
-            if name == "carousel" { host.view.addSubview(strip); strip.frame = .init(x: 16, y: 100, width: 358, height: 180) } else { host.view.addSubview(list); list.frame = host.view.bounds; list.apply(.init(rows: rows)) }
-            host.view.layoutIfNeeded()
-            if (name == "swipe-both" || name == "carousel") && (ProcessInfo.processInfo.environment["TANDEM_GESTURE_WAIT"] == "1" || ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_GESTURE_WAIT"] == "1") { HostedPage.wait(15) }
             let folder = out.appendingPathComponent(name); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let caller = HostedCaller(); let pageID = name == "carousel" ? "w08-carousel" : name == "check-undo" || name == "swipe-both" ? "w08-actions" : "w08-home"
+            var document = try storyDocument()
+            if name == "search-filter-sort" {
+                let filter = try JSONDecoder().decode(JSONValue.self, from: Data("""
+                {"stateId":"w08-filter","label":"Filter"}
+                """.utf8))
+                let sort = try JSONDecoder().decode(JSONValue.self, from: Data("""
+                {"stateId":"w08-sort","label":"Sort","orders":[{"option":"title","keys":[{"value":{"type":"item","path":["title"]},"kind":"text","direction":"ascending"}]},{"option":"group","keys":[{"value":{"type":"item","path":["group"]},"kind":"text","direction":"ascending"}]}]}
+                """.utf8))
+                document = try ServerUIRendererFixture.changing(document, path: "/pages/0/components/0/props/filters", to: .array([filter]))
+                document = try ServerUIRendererFixture.changing(document, path: "/pages/0/components/0/props/sort", to: sort)
+                let local = try XCTUnwrap(document["localState"]?.array)
+                let filterField = try JSONDecoder().decode(JSONValue.self, from: Data("""
+                {"id":"w08-filter","type":"boolean","initial":false}
+                """.utf8))
+                let sortField = try JSONDecoder().decode(JSONValue.self, from: Data("""
+                {"id":"w08-sort","type":"choice","initial":"title","options":[{"id":"title","label":"Title"},{"id":"group","label":"Group"}]}
+                """.utf8))
+                document = try ServerUIRendererFixture.changing(document, path: "/localState", to: .array(local + [filterField, sortField]))
+            }
+            if name == "swipe-both" {
+                let actions = try JSONDecoder().decode(JSONValue.self, from: Data("""
+                {"leading":{"actions":[{"id":"yes","label":"Yes","symbol":{"type":"sf-symbol","name":"circle","rendering":"canonical","unavailable":"fallback"},"tone":"positive","action":{"type":"sequence","steps":[{"type":"call-service","domain":"demo","service":"run","data":{"type":"object","fields":{"id":{"type":"item","path":["id"]}}}}],"undo":{"message":{"type":"literal","value":"Leading action"},"durationMs":30000,"action":{"steps":[{"type":"call-service","domain":"demo","service":"restore"}]}}}}]},"trailing":{"actions":[{"id":"remove","label":"Remove","symbol":{"type":"sf-symbol","name":"trash","rendering":"canonical","unavailable":"fallback"},"tone":"destructive","action":{"type":"sequence","steps":[{"type":"call-service","domain":"demo","service":"remove","data":{"type":"object","fields":{"id":{"type":"item","path":["id"]}}}}],"undo":{"message":{"type":"literal","value":"Trailing action"},"durationMs":30000,"action":{"steps":[{"type":"call-service","domain":"demo","service":"restore"}]}}}}]}}
+                """.utf8))
+                document = try ServerUIRendererFixture.changing(document, path: "/pages/4/components/0/props/swipeActions", to: actions)
+            }
+            if name == "refresh-load-more" {
+                document = try ServerUIRendererFixture.changing(document, path: "/pages/0/components/0/props/loadMore/trigger", to: .string("button"))
+            }
+            let (renderer, collection) = try story(page: pageID, document: document, search: name == "search-filter-sort" ? "" : nil, caller: caller, initial: rows(0..<30))
+            var session: ServerUIFlowSession?
+            var cursors: [String] = []
+            if name == "refresh-load-more" {
+                let flow = try XCTUnwrap(document["dataSources"]?.array?.first?["inputs"].flatMap { ServerUIFlowDecoder.decode($0, at: "").flow })
+                let host = ServerUIFlowHost(call: { _, _, _, data, _ in
+                    if let cursor = data["cursor"]?.string { cursors.append(cursor) }
+                    try? await Task.sleep(for: .milliseconds(450))
+                    let next = data["cursor"]?.string == "next"
+                    return .object(["records": .array(self.rows(next ? 30..<60 : 0..<30)), "next": next ? .null : .string("next")])
+                }, serviceResponse: { _, _ in "reads" })
+                session = .init(flow: flow, collection: collection, host: host)
+                session?.start()
+            }
+            let window = HostedPage.show(renderer, size: CGSize(width: 390, height: 844)); window.overrideUserInterfaceStyle = .dark
+            defer { window.isHidden = true }
+            defer { session?.stop() }
+            let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+            let id = name == "carousel" ? "w08-strip" : name == "check-undo" || name == "swipe-both" ? "w08-actions-list" : "w08-list"
+            let view = try XCTUnwrap(page.nodes[id]?.view as? UKRepeatView)
+            let list = view.collection
             for index in 0..<6 {
-                if name == "search-filter-sort" {
-                    list.controls.search.becomeFirstResponder()
-                    list.controls.search.text = ["", "I", "It", "Item", "", ""][index]
-                    list.controls.search.sendActions(for: .editingChanged)
-                    if index == 2 { list.controls.button("filter")?.sendActions(for: .touchUpInside) }
-                    if index == 3 { list.controls.button("reverse")?.sendActions(for: .touchUpInside) }
+                if name == "search-filter-sort", let list {
+                    let search = list.controls.search
+                    if index == 0 { search.becomeFirstResponder() }
+                    if index == 1 { search.text = "Item 1"; search.sendActions(for: .editingChanged) }
+                    if index == 2 { list.controls.button("w08-filter")?.sendActions(for: .touchUpInside) }
+                    if index == 3 { let menu = list.controls.button("w08-sort")?.menu; let action = menu?.children.compactMap { $0 as? UIAction }.first { $0.title == "Group" }; XCTAssertNotNil(action); action?.performWithSender(nil, target: nil) }
                     if index == 4 { list.controls.clearSearch() }
-                } else if name == "check-undo" {
-                    if index == 1 {
-                        list.checkAction = { [weak list] key, _ in
-                            Task { @MainActor in
-                                _ = await engine.sequence(sequence, controlKey: "w08-list#\(key)/check", visualSite: "w08-list#\(key)/check", toast: { message, label, duration, undo in
-                                    UKActionToastHost.shared.show(message, label: label, duration: duration, undo: { [weak list] in list?.restore(key); await undo() })
-                                })
-                            }
-                        }
-                        list.toggle("s:0")
-                    }
-                    if index == 3 {
-                        let button = HostedPage.descendants(of: window).compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "server-ui.action-toast.undo" }
-                        button?.sendActions(for: .touchUpInside)
-                    }
-                } else if name == "swipe-both" {
+                } else if name == "check-undo", let list {
+                    if index == 1 { list.toggle("s:row-0") }
+                    if index == 2 { XCTAssertFalse(list.displayedKeys.contains("s:row-0")) }
+                    if index == 3 { let button = HostedPage.descendants(of: window).compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "server-ui.action-toast.undo" }; XCTAssertNotNil(button); button?.sendActions(for: .touchUpInside) }
+                    if index == 4 { XCTAssertTrue(list.displayedKeys.contains("s:row-0")) }
+                } else if name == "swipe-both", let list {
                     if index == 1 || index == 3 {
-                        let action = UKSwipeAction(index == 1 ? "Leading" : "Trailing") { done in done(true) }
-                        list.swipe = { _, _ in UKSwipeAction.configuration([action]) }
-                        list.runSwipe = { key, leading, id in
-                            Task { @MainActor in _ = await engine.sequence(sequence, controlKey: "w08-list#\(key)/swipe/\(id)", visualSite: "w08-list#\(key)/swipe/\(id)", toast: { message, label, duration, undo in
-                                UKActionToastHost.shared.show(leading ? "Leading" : "Trailing", label: label, duration: duration, undo: undo)
-                            }) }
-                        }
-                        let custom = list.rowHost("s:0")?.accessibilityCustomActions?.first(where: { $0.name == (index == 1 ? "Leading" : "Trailing") })
-                        if let custom { _ = custom.actionHandler?(custom) }
+                        let host = try XCTUnwrap(list.rowHost("s:row-0"))
+                        let action = try XCTUnwrap(host.accessibilityCustomActions?.first { $0.name == (index == 1 ? "Yes" : "Remove") })
+                        XCTAssertTrue(action.actionHandler?(action) == true)
                     }
-                } else if name == "refresh-load-more" {
-                    if index == 1 { list.refreshAction = { await session.refresh() }; list.controller.collectionView.refreshControl?.sendActions(for: .valueChanged) }
-                    if index == 3 { list.controller.collectionView.setContentOffset(.init(x: 0, y: 500), animated: true) }
-                    if index == 4 { list.paging(available: true, loading: false, failed: false); list.apply(.init(rows: rows + [ServerUIRepeatEvaluation.Row(row: .object(["id": .string("35")]), key: "s:35", index: 35, baseIndex: 35)])) }
-                } else if index > 0 { strip.scroll(to: index) }
-                host.view.layoutIfNeeded(); HostedPage.wait(0.9)
-                let format = UIGraphicsImageRendererFormat(); format.scale = 2
-                let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-                try XCTUnwrap(image.pngData()).write(to: folder.appendingPathComponent(String(format: "%02d.png", index)))
+                    if index == 2 { XCTAssertTrue(caller.calls.contains("demo.run")) }
+                    if index == 4 { XCTAssertTrue(caller.calls.contains("demo.remove")); XCTAssertEqual(caller.data.last?["id"] as? String, "row-0") }
+                } else if name == "refresh-load-more", let list {
+                    if index == 1 { list.controller.collectionView.refreshControl?.sendActions(for: .valueChanged) }
+                    if index == 2 {
+                        let scroll = list.controller.collectionView
+                        scroll.setContentOffset(.init(x: 0, y: max(0, scroll.contentSize.height - scroll.bounds.height)), animated: true)
+                    }
+                    if index == 3 { let button = HostedPage.descendants(of: list).compactMap { $0 as? UIButton }.first { $0.title(for: .normal) == "Load More" }; XCTAssertNotNil(button); button?.sendActions(for: .touchUpInside) }
+                    if index == 5 { XCTAssertEqual(cursors, ["next"]); XCTAssertEqual(list.displayedKeys.count, 60) }
+                } else if name == "carousel", let strip = view.strip {
+                    if index == 1 || index == 3 { strip.scroll(to: index == 1 ? 1 : 2) }
+                    if index == 2 || index == 4 { XCTAssertEqual(strip.page, index == 2 ? 1 : 2) }
+                }
+                HostedPage.wait(index == 0 ? 0.6 : 0.9)
+                markers["\(name)-\(index)"] = Date().timeIntervalSince(start)
+                try capture(window, folder, index)
             }
             window.isHidden = true
         }
-        let data = try JSONEncoder().encode(markers)
-        try data.write(to: out.appendingPathComponent("video-markers.json"))
+        try JSONEncoder().encode(markers).write(to: out.appendingPathComponent("video-markers.json"))
     }
     func testMatchedStoryStills() throws {
         guard let directory = ProcessInfo.processInfo.environment["TANDEM_EVIDENCE_DIR"] ?? ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_EVIDENCE_DIR"] else { return }
@@ -281,6 +382,9 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
             for (suffix, size) in [("", CGSize(width: 390, height: 844)), ("-ipad", CGSize(width: 1024, height: 768))] {
                 if ProcessInfo.processInfo.environment["TANDEM_IPAD_ONLY"] == "1" || ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_IPAD_ONLY"] == "1" {
                     if suffix.isEmpty { continue }
+                }
+                if ProcessInfo.processInfo.environment["TANDEM_PHONE_ONLY"] == "1" || ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_PHONE_ONLY"] == "1" {
+                    if !suffix.isEmpty { continue }
                 }
                 var root = try ServerUIRendererFixture.json()
                 root = try ServerUIRendererFixture.changing(root, path: "/document", to: story)
@@ -322,12 +426,21 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
                 try collection.apply(records: rows, phase: .ready)
                 let publication = try ServerUIRendererFixture.publication(root)
                 let renderer = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()), backdrop: ServerUIRendererFixture.backdrop(), collections: ["w08-flow": collection])
-                let window = HostedPage.show(renderer, size: size, inScene: suffix.isEmpty)
+                let window = HostedPage.show(renderer, size: size)
                 window.overrideUserInterfaceStyle = name == "list-light-sheet" ? .light : .dark
                 if name == "list-light-sheet", let page = renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage {
                     try renderer.perform(.present(modalId: "w08-sheet", arguments: [:], ifPresented: .reject), from: page)
+                    renderer.modal?.overrideUserInterfaceStyle = .light
                 }
                 HostedPage.wait(0.4)
+                let shown = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+                if name == "carousel-pages", let strip = (shown.nodes["w08-strip"]?.view as? UKRepeatView)?.strip {
+                    XCTAssertGreaterThan(strip.bounds.height, 0); XCTAssertGreaterThan(strip.visibleCount, 0)
+                }
+                if name == "no-match", let list = (shown.nodes["w08-list"]?.view as? UKRepeatView)?.collection {
+                    XCTAssertTrue(HostedPage.labels(in: list).contains("No matches"))
+                }
+                if suffix.isEmpty == false { XCTAssertGreaterThan(window.bounds.width, 700) }
                 let format = UIGraphicsImageRendererFormat(); format.scale = 2
                 let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
                 try XCTUnwrap(image.pngData()).write(to: out.appendingPathComponent(name + suffix + ".png"))

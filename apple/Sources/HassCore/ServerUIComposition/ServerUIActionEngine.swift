@@ -382,7 +382,8 @@ public final class ServerUIActionEngine {
                          confirm: (@MainActor (JSONValue, String) async -> Bool)? = nil,
                          choose: (@MainActor (JSONValue, String) async -> String?)? = nil,
                          results priorResults: [String: JSONValue] = [:],
-                         states priorStates: [String: ServerUIFormFlow.Operation.State] = [:]) async -> ServerUIActionOutcome {
+                         states priorStates: [String: ServerUIFormFlow.Operation.State] = [:],
+                         reader: (any ServerUIReading)? = nil) async -> ServerUIActionOutcome {
         let site = visualSite ?? controlKey
         if isSending(controlKey) { return .init(.ignored) }
         let generation = (generations[controlKey] ?? 0) + 1
@@ -392,7 +393,7 @@ public final class ServerUIActionEngine {
         let owner = ServerUIOptimisticOwner(site, controlKey, generation)
         var owners = [owner]
         var shown = false
-        let reading = ActionReading(base: host.environment(), results: { results }, states: { operationStates })
+        let reading = ActionReading(base: reader ?? host.environment(), results: { results }, states: { operationStates })
         func resolvable(_ raw: JSONValue) -> Bool {
             if case .array(let values) = raw { return values.allSatisfy(resolvable) }
             guard case .object(let values) = raw else { return true }

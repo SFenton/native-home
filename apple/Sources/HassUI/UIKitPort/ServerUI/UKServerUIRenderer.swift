@@ -1621,6 +1621,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             case .sequence(let sequence):
                 let key = site ?? source?.accessibilityIdentifier ?? page.surfaceID
                 let visual = site ?? key
+                var reading = reader(control: control, controlValues: controlValues, page: page)
+                reading.capturedCell = Self.cellScope(of: source)
                 let presentation = page.presentationID.flatMap { id in navigation.snapshot.presentations.first(where: { $0.id == id }) }
                 let presentationID = presentation?.id
                 let frame = presentation.map { $0.frame(at: page.depth) }
@@ -1654,7 +1656,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self) != nil
                     }, choose: { [weak self, weak page] step, message in
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self)
-                    }) }
+                    }, reader: reading) }
                     if outcome.state == .failed { self.callRunner.recordFailure(visual) }
                     completion?(outcome.state == .succeeded)
                 }

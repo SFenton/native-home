@@ -2,6 +2,27 @@ import XCTest
 @testable import HassCore
 
 final class ServerUIActionEngineTests: XCTestCase {
+    private struct RowReading: ServerUIReading {
+        let item: JSONValue?
+        var viewer: ServerUIViewer? { nil }
+        func viewerPersonState() -> ServerUIReadResult { .unavailable }
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult { .unavailable }
+    }
+
+    @MainActor
+    func testSequenceUsesCapturedRowReader() async {
+        var sent: [JSONValue] = []
+        let engine = ServerUIActionEngine(host: .init { call in sent.append(call.data); return .null })
+        let item = JSONValue.object(["type": .string("item"), "path": .array([.string("id")])])
+        let data = JSONValue.object(["type": .string("object"), "fields": .object(["id": item])])
+        let steps: [JSONValue] = [.object(["type": .string("call-service"), "domain": .string("demo"), "service": .string("run"), "data": data])]
+        let sequence = ServerUIActionSequence(evaluating: .object(["steps": .array(steps)]))
+        let reader = RowReading(item: .object(["id": .string("row-0")]))
+        let outcome = await engine.sequence(sequence, controlKey: "row", reader: reader)
+        XCTAssertEqual(outcome.state, .succeeded)
+        XCTAssertEqual(sent, [.object(["id": .string("row-0")])])
+    }
+
     @MainActor
     func testCapturedOriginSurvivesDismissalDuringAwait() async {
         var current = "sheet-a:frame-0"

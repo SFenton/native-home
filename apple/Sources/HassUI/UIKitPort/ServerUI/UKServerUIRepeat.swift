@@ -161,7 +161,7 @@ final class UKRepeatView: UIView, UKGridMeasuring {
 
     private var definition: ServerUIRepeat?
     private(set) var collection: UKServerUIRepeatCollection?
-    private var strip: UKServerUIRepeatStrip?
+    private(set) var strip: UKServerUIRepeatStrip?
     var templateBuilder: (() -> UIView)?
     func collectionView(_ props: ServerUIRepeatCollection, build: @escaping (UKServerUICellScope) -> UIView) -> UKServerUIRepeatCollection? {
         if props.layout == .horizontalCarousel {
@@ -517,9 +517,9 @@ final class UKRepeatView: UIView, UKGridMeasuring {
     }
 
     func gridHeight(forWidth width: CGFloat) -> CGFloat {
-        guard let definition else { return 0 }
         if let collection { return collection.controller.embedded ? collection.gridHeight(forWidth: width) : 0 }
         if let strip { return strip.gridHeight(forWidth: width) }
+        guard let definition else { return 0 }
         syncPager(width: width)
         let note = footnote.isHidden ? 0 : ceil(footnote.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude)).height) + 4
         let wordHeight = wordHeight(forWidth: width)
@@ -542,10 +542,10 @@ final class UKRepeatView: UIView, UKGridMeasuring {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard let definition else { return }
         let width = bounds.width
         if let collection { collection.frame = bounds; return }
         if let strip { strip.frame = bounds; return }
+        guard let definition else { return }
         syncPager(width: width)
         let note = footnote.isHidden ? 0 : ceil(footnote.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude)).height)
         let wordHeight = wordHeight(forWidth: width)

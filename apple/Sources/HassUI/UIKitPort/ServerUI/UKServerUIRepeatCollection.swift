@@ -37,7 +37,9 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     private var truncatedText: String?
     private var effectiveLimit = 100
     private var phase: ServerUIRowCollection.Phase?
-    var placeholder: (() -> UIView)?
+    var placeholder: (() -> UIView)? {
+        didSet { if let last { reapply(last) } }
+    }
     private var props: ServerUIRepeatCollection?
     private var lastRows: [String: JSONValue] = [:]
     private var originals: [String: ServerUIRepeatEvaluation.Row] = [:]
@@ -76,7 +78,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     private var leading: [UKRecordCollectionItem] = []
     private var trailing: [UKRecordCollectionItem] = []
     private var last: ServerUIRepeatEvaluation?
-    func reapplySiblings() { if let last { apply(last) } }
+    func reapplySiblings() { if let last { reapply(last) } }
     init(layout: ServerUIRepeatCollection.Layout) {
         controller = .init(shape: layout == .grid ? .grid : .list)
         super.init(frame: .zero)
@@ -117,11 +119,14 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     func setPhase(_ value: ServerUIRowCollection.Phase?) { phase = value }
     func setSurface(_ surface: TileSurface) { self.surface = surface }
     func setState(words: ServerUIRepeat.Words, truncated: String?, limit: Int) { stateWords = words; truncatedText = truncated; effectiveLimit = limit }
+    private var showsPlaceholder: Bool { phase == .loading && keys.isEmpty && placeholder != nil }
+    private var showsState: Bool { state.text?.isEmpty == false || showsPlaceholder }
+    private func reapply(_ result: ServerUIRepeatEvaluation, cause: ListUpdateCause = .live) { apply(result, cause: cause, word: state.text) }
     func stateWord(phase: ServerUIRowCollection.Phase?, noMatch: Bool) -> String? {
         if noMatch { return props?.noMatchText }
         guard let words = stateWords else { return nil }
         switch phase {
-        case .loading: return words.loading
+        case .loading: return placeholder == nil ? words.loading : nil
         case .failed: return words.error
         case .unavailable: return words.unavailable
         case .stale: return words.stale
@@ -142,7 +147,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         let footerText = capped ? truncatedText : nil
         more.isHidden = capped
         self.footerText.text = footerText; self.footerText.isHidden = footerText == nil
-        controller.apply(.init(leading: leading + (hasControls ? [.controls] : []) + (word == nil ? [] : [.state]), groups: groups, showsFooter: (footerVisible || footerText != nil) && !capped || footerText != nil, trailing: trailing), changed: actualChanged, signatures: [.state: word ?? "", .footer: footerSignature + (footerText ?? "")], surface: surface, cause: cause)
+        controller.apply(.init(leading: leading + (hasControls ? [.controls] : []) + (showsState ? [.state] : []), groups: groups, showsFooter: (footerVisible || footerText != nil) && !capped || footerText != nil, trailing: trailing), changed: actualChanged, signatures: [.state: (word ?? "") + (showsPlaceholder ? ":placeholder" : ""), .footer: footerSignature + (footerText ?? "")], surface: surface, cause: cause)
         controls.showReset(result.noMatch)
         setNeedsLayout()
     }
@@ -154,7 +159,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         footerVisible = available || failed || loading
         more.setTitle(failed ? retry : loading ? "Loading…" : label, for: .normal)
         more.isEnabled = !loading
-        if let last { apply(last) }
+        if let last { reapply(last) }
     }
     func questionChanged(_ question: String, sourceCount: Int) {
         if question != lastQuestion { zeroAutoPages = 0; lastQuestion = question }
@@ -211,12 +216,13 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         checkAction(key, next)
         guard next else { return }
         if let row = rows[key] { originals[key] = row }
-        heldOffsets[key] = controller.collectionView.contentOffset
+        let scroll = controller.collectionView
+        heldOffsets[key] = .init(x: scroll.contentOffset.x, y: scroll.contentOffset.y <= 0 ? -scroll.adjustedContentInset.top : scroll.contentOffset.y)
         holds[key]?.cancel()
         holds[key] = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(UKMotion.reduceMotion ? 150 : 350))
             guard let self, !Task.isCancelled, let last = self.last else { return }
-            self.held.insert(key); self.controller.expectRemoval(of: [key]); self.apply(last, cause: .person)
+            self.held.insert(key); self.controller.expectRemoval(of: [key]); self.reapply(last, cause: .person)
         }
     }
     func restore(_ key: String) {
@@ -226,7 +232,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
             if !last.rows.contains(where: { $0.key == key }), let row = originals[key] {
                 last.rows.insert(row, at: min(row.index, last.rows.count))
             }
-            apply(last, cause: .person)
+            reapply(last, cause: .person)
             if let offset = heldOffsets.removeValue(forKey: key) {
                 for delay in [0.35, 0.55, 0.75] {
                     DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.controller.collectionView.setContentOffset(offset, animated: false) }
@@ -234,7 +240,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
             }
         }
     }
-    func fail(_ key: String) { holds[key]?.cancel(); held.remove(key); checkOverrides[key] = nil; controller.cancelExpectation(of: [key]); if let last { apply(last, cause: .live) } }
+    func fail(_ key: String) { holds[key]?.cancel(); held.remove(key); checkOverrides[key] = nil; controller.cancelExpectation(of: [key]); if let last { reapply(last, cause: .live) } }
     func recordSwipe(for key: String, leading: Bool) -> UISwipeActionsConfiguration? {
         guard key.hasPrefix("s:") || key.hasPrefix("n:") || key.hasPrefix("b:") else { return nil }
         let filtered = actions(key, leading)
@@ -261,7 +267,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     func auxiliaryView(for item: UKRecordCollectionItem) -> UIView? {
         switch item {
         case .controls: return controls
-        case .state: return phase == .loading && keys.isEmpty ? placeholder?() ?? state : state.text?.isEmpty == false ? state : nil
+        case .state: return showsPlaceholder ? placeholder?() : state.text?.isEmpty == false ? state : nil
         case .header(let id):
             guard let section = sections[id] else { return nil }
             if let header { return header(section) }

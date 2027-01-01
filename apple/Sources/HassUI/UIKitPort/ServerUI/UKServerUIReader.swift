@@ -62,6 +62,7 @@ struct UKServerUIReader: ServerUIReading {
     var controlValues: [String: JSONValue] = [:]
     var arguments: [String: JSONValue] = [:]
     var localValues: [String: JSONValue] = [:]
+    var capturedCell: UKServerUICellScope?
 
     init(bindings: UKServerUIBindings, viewerSource: UKServerUIViewerSource, runner: UKServerUICallRunner?, controlValue: JSONValue? = nil,
          controlValues: [String: JSONValue] = [:]) {
@@ -74,11 +75,11 @@ struct UKServerUIReader: ServerUIReading {
 
     /// The record of the repeat cell being drawn (`item` operands, `sh.repeat@1`); `nil` outside a cell. Reading it inside an observation
     /// follows the cell's own record, so one record changing re-runs only the expressions of its cell.
-    var item: JSONValue? { MainActor.assumeIsolated { bindings.cell?.record } }
+    var item: JSONValue? { MainActor.assumeIsolated { (capturedCell ?? bindings.cell)?.record } }
 
     /// The position of the repeat cell being drawn (`index` operands).
-    var index: Int? { MainActor.assumeIsolated { bindings.cell?.section == nil ? bindings.cell?.index : nil } }
-    var section: ServerUISectionScope? { MainActor.assumeIsolated { bindings.cell?.section } }
+    var index: Int? { MainActor.assumeIsolated { let cell = capturedCell ?? bindings.cell; return cell?.section == nil ? cell?.index : nil } }
+    var section: ServerUISectionScope? { MainActor.assumeIsolated { (capturedCell ?? bindings.cell)?.section } }
 
     var viewer: ServerUIViewer? {
         MainActor.assumeIsolated { viewerSource.viewer(in: bindings.context.store) }

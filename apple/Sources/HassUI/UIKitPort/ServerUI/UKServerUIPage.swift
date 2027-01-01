@@ -1050,6 +1050,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         let evaluation = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: records, environment: renderer.reader(page: self), limit: value.limit,
                             local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }), phase: renderer.flowCollection(value.providerId, page: self)?.phase.rawValue ?? "ready")
                         host?.setState(words: value.words, truncated: value.truncatedText, limit: value.limit)
+                        host?.setPhase(renderer.flowCollection(value.providerId, page: self)?.phase)
+                        if let placeholder = value.placeholder { host?.placeholder = { node(placeholder) } }
                         host?.apply(evaluation, word: evaluation.noMatch ? collection.noMatchText : evaluation.rows.isEmpty ? host?.stateWord(phase: renderer.flowCollection(value.providerId, page: self)?.phase, noMatch: false) : nil)
                         view.collectionRows(evaluation.rows)
                         if host == nil {
@@ -1064,7 +1066,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         if let host {
                             host.setSurface(context.surface)
                             host.setState(words: value.words, truncated: value.truncatedText, limit: value.limit)
-                            if let placeholder = value.placeholder { host.placeholder = { node(placeholder) } }
                             if let header = value.sectionHeader {
                                 host.header = { section in
                                     let scope = UKServerUICellScope(index: section.index)
