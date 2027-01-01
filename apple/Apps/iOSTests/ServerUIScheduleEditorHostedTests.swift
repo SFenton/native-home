@@ -98,10 +98,6 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         let picker = try XCTUnwrap(HostedPage.descendants(of: form.view).first { $0.accessibilityIdentifier == "schedule-editor.mode" } as? UKHubPicker)
         form.view.layoutIfNeeded()
         XCTAssertTrue(picker.showsMenuAsPrimaryAction)
-        XCTAssertEqual(picker.style, .pill)
-        let pill = try XCTUnwrap(picker.pillView)
-        XCTAssertEqual(pill.backgroundColor, .tertiarySystemFill)
-        XCTAssertGreaterThanOrEqual(pill.bounds.height, 34)
         XCTAssertGreaterThanOrEqual(picker.bounds.height, HassTokens.minTarget)
         XCTAssertEqual(picker.accessibilityValue, "Automatic")
         XCTAssertGreaterThanOrEqual(picker.bounds.width, picker.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width - 1)
@@ -110,7 +106,13 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         XCTAssertEqual(titles, ["Automatic", "Manual"])
         var ancestor = picker.superview
         while ancestor != nil && !(ancestor is UKRowView) { ancestor = ancestor?.superview }
-        XCTAssertTrue(ancestor is UKRowView)
+        let row = try XCTUnwrap(ancestor as? UKRowView)
+        var card = row.superview
+        while card != nil && !(card is UKModuleView) { card = card?.superview }
+        let module = try XCTUnwrap(card as? UKModuleView)
+        XCTAssertEqual(module.surface, .sheet)
+        XCTAssertEqual(module.layer.cornerRadius, HassTokens.Radius.module)
+        XCTAssertEqual(module.backgroundColor, UKDesignSurface.sheetCell)
     }
 
     private enum Failure: Error { case offline }

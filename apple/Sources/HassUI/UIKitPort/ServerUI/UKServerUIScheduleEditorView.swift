@@ -237,10 +237,11 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         switch field.kind {
         case .choice(let style, let options, _):
             if style == .menu {
-                let picker = UKHubPicker(label: field.label, identifier: id, style: .pill) { _ in }
+                let picker = UKHubPicker(label: field.label, identifier: id) { _ in }
                 apply(picker, field)
                 fieldViews[field.key] = picker
-                view = UKRowView(.init(field.label, style: .form), accessory: picker, surface: .sheet)
+                let row = UKRowView(.init(field.label, style: .module), accessory: picker, surface: .sheet)
+                view = UKModuleListView(hasGlyphs: false, surface: .sheet, rows: [row])
             } else {
                 let stack = UIStackView(); stack.axis = .vertical; stack.spacing = 8
                 stack.addArrangedSubview(UKBedroomField.labeled(field.label, field: UIView()))
