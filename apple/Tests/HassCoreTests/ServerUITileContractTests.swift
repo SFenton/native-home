@@ -21,12 +21,23 @@ struct ServerUITileContractTests {
               case .object(var child) = children.first else { throw CocoaError(.fileReadCorruptFile) }
         child["type"] = .string("state-tile")
         child["icon"] = .object(["type": .string("sf-symbol"), "name": .string("lightbulb"), "rendering": .string("canonical"), "unavailable": .string("fallback")])
-        child["binding"] = .object(["entityId": .string("switch.demo_lamp"), "builtIn": .string("switch")])
+        child["binding"] = .object(["entityId": .string("switch.demo_lamp"), "styleId": .string("switch-plain")])
         child["props"] = .object([:])
         children[0] = .object(child); grid["children"] = .array(children); nodes[0] = .object(grid)
         page["components"] = .array(nodes); pages[2] = .object(page); document["pages"] = .array(pages)
         envelope["document"] = .object(document)
         envelope["capabilities"] = .array((envelope["capabilities"]?.array ?? []).filter { $0 != .string("sh.light-group-tile@1") })
+        if case .object(var doc) = envelope["document"],
+           case .object(var library) = doc["stateStyles"], case .array(var styles) = library["styles"] {
+            styles.append(.object([
+                "id": .string("switch-plain"), "name": .string("Switch"), "domain": .string("switch"),
+                "rules": .array([.object(["states": .array([.string("on"), .string("off")]), "class": .string("resting"), "active": .bool(false)])]),
+                "fallback": .object(["class": .string("unknown"), "active": .bool(false)])
+            ]))
+            library["styles"] = .array(styles)
+            doc["stateStyles"] = .object(library)
+            envelope["document"] = .object(doc)
+        }
         return try ServerUICompositionPublication.decode(JSONEncoder().encode(JSONValue.object(envelope)))
     }
 
@@ -42,7 +53,7 @@ struct ServerUITileContractTests {
     @Test func aStateTileSwipeDecodesWithItsRangeValueAndCall() throws {
         let tile = try #require(components(publication("tile-swipe-cover-position")).compactMap { c -> ServerUICompositionDocument.StateTile? in
             if case .stateTile(let tile) = c { tile } else { nil }
-        }.first)
+        }.first { $0.swipe != nil })
         let swipe = try #require(tile.swipe)
         #expect(swipe.range == .init(min: 0, max: 100, step: 1))
         #expect(swipe.value != nil)

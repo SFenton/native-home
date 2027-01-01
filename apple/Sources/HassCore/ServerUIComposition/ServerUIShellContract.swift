@@ -257,7 +257,7 @@ extension ServerUICompositionDocument.Component {
         switch self {
         case .navigationTile(let value): return [value.action]
         case .remoteImage(let value): return value.action.map { [$0] } ?? []
-        case .actionTile(let value): return [.domain(value.action)]
+        case .inlineAlert(let value): return value.action.map { [$0] } ?? []
         case .row(let value): return value.action.map { [$0] } ?? []
         case .stack(let value): return value.action.map { [$0] } ?? []
         case .climate(let value): return value.action.map { [$0] } ?? []
@@ -277,7 +277,7 @@ extension ServerUICompositionDocument.Component {
         case .settingsLink(let value): return [value.action]
         case .settingsControl(let value): return value.destination.map { [$0] } ?? []
         case .roomCard(let value), .roomChip(let value):
-            return (value.action.map { [$0] } ?? []) + (value.power.map { [.domain($0)] } ?? [])
+            return value.action.map { [$0] } ?? []
         case .roomDeviceControl(let value): return value.navigationAction.map { [$0] } ?? []
         case .deviceControl(let value): return value.action.map { [$0] } ?? []
         case .bedroom(let value): return value.action.map { [$0] } ?? []

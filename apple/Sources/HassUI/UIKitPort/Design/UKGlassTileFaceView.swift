@@ -44,6 +44,7 @@ struct UKTileFaceContent: Equatable {
     var bottomInset: CGFloat = 0
     /// Draws no leading glyph: the tile's first action disc carries the state glyph (`TileActionPlacement.carriesGlyph`).
     var hidesGlyph = false
+    var hasArtworkFill = false
     /// The read-only face: flat, with no sheen, no rim and no tinted stroke.
     var isFlat = false
     var showsSwipeGrabber = false
@@ -777,7 +778,10 @@ final class UKGlassTileFaceView: UIView {
     private func applyPaint(_ new: UKTilePaint) {
         paint = new
         func cg(_ color: UIColor) -> CGColor { color.resolvedColor(with: traits).cgColor }
-        if let bottom = new.ground.bottom {
+        if content.hasArtworkFill {
+            groundLayer.isHidden = true
+            groundGradient.isHidden = true
+        } else if let bottom = new.ground.bottom {
             groundGradient.colors = [cg(new.ground.top), cg(bottom)]
             groundGradient.isHidden = false
             groundLayer.isHidden = true

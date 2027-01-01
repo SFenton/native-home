@@ -91,39 +91,36 @@ private extension JSONValue {
         #expect(throws: E(.bindingType, "/document/pages/0/components/0/binding/sourceId")) { try decode(.object(root)) }
     }
 
-    @Test func appLaunchActionTileLowersToTheSameRemoteAtomAndRejectsAnExtraCommand() throws {
+    @Test func remoteAppLowersToAnAtomAndRejectsAnExtraCommand() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .appendingPathComponent("ContractCorpus/accept/app-launch-tile.json")
+            .appendingPathComponent("ContractCorpus/accept/fixture-remote-composition.json")
         let bytes = try Data(contentsOf: url)
         let generic = try ServerUICompositionPublication.decode(bytes)
-        let path = ["document", "pages", "0", "components", "0"]
         let root = try JSONDecoder().decode(JSONValue.self, from: bytes)
         var document = try #require(root["document"]?.dictionary)
         var page = try #require(document["pages"]?.array?.first?.dictionary)
-        var tile = try #require(page["components"]?.array?.first?.dictionary)
+        var components = try #require(page["components"]?.array)
+        let index = try #require(components.firstIndex { $0["id"]?.string == "demo-app" })
+        var tile = try #require(components[index].dictionary)
         func replacing(_ tile: [String: JSONValue], capabilities: [String]) throws -> ServerUICompositionPublication {
-            page["components"] = .array([.object(tile)])
+            components[index] = .object(tile)
+            page["components"] = .array(components)
             document["pages"] = .array([.object(page)])
             var publication = try #require(root.dictionary)
             publication["document"] = .object(document)
             publication["capabilities"] = .array(capabilities.sorted().map(JSONValue.string))
             return try decode(.object(publication))
         }
-        tile["props"] = .object(["appFace": try #require(tile["props"]?["appFace"]),
-                                 "service": "script.demo_app"])
-        #expect(throws: E(.unknownField, "/" + (path + ["props", "service"]).joined(separator: "/"))) {
+        var props = try #require(tile["props"]?.dictionary)
+        props["service"] = "script.demo_app"
+        tile["props"] = .object(props)
+        #expect(throws: E(.unknownField, "/document/pages/0/components/\(index)/props/service")) {
             try replacing(tile, capabilities: generic.capabilities)
         }
-        var face = try #require(tile["props"]?["appFace"]?.dictionary)
-        face["kind"] = "app"
-        face["icon"] = tile.removeValue(forKey: "icon")
-        tile["props"] = .object(face)
-        tile["binding"] = .object(["sourceId": "source-demo"])
-        tile["type"] = "remote-control"
-        let legacy = try replacing(tile, capabilities: generic.capabilities.filter {
-            !["sh.tiles@1", "sh.app-launch-tile@1"].contains($0)
-        } + ["sh.remote-app@1"])
-        #expect(legacy.document == generic.document)
+        props.removeValue(forKey: "service")
+        tile["props"] = .object(props)
+        #expect(try replacing(tile, capabilities: generic.capabilities).document == generic.document)
+        #expect(generic.capabilities.contains("sh.remote-app@1"))
     }
 }
 

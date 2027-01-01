@@ -1,5 +1,7 @@
 # List row removal
 
+W06: generic alerts and state tiles keep their own node IDs and do not acquire row-removal behavior; removal remains a list collection concern.
+
 > **What:** the one way a diffable list applies a snapshot, so a row or form section that leaves slides away the way iOS does, and never on a reopen. **Read when:** a list adds, removes or re-sorts rows, or you are about to write `dataSource.apply(_:animatingDifferences:)`.
 
 Related: [motion](motion.md) (tokens, Reduce Motion), [module-list](module-list.md) (self-drawn cards), [swipe-row](swipe-row.md), [optimistic-actions](optimistic-actions.md), [action-tiles](action-tiles.md) (the same reapply rule).

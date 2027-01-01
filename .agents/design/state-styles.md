@@ -1,84 +1,38 @@
 # State styles
 
-> **What:** the built-in styles of the [state-styled tile](state-styled-tile.md), the request phase, how the shipped door, lock and alarm tiles map onto them, and what the Studio's style library does. **Read when:** you add or change a built-in style, retire a fixed tile shape, or build style authoring in the Studio.
+> **What:** the authored style library, the request phase and generic tile rendering. **Read when:** changing state-tile configuration, style presets, feedback or cards built from parts.
 
 Mockup: [state-style-library](mockups/proposals/state-style-library/state-style-library.html).
 
-## Built-in styles
+## Authored styles
 
-Each row lists state: class, lit or unlit, disc glyph. Words are Home Assistant's state names unless given. `unavailable` and `unknown` are the unknown class in every style.
-
-| Style | States | Request |
-|---|---|---|
-| Garage door | closed: resting, unlit, `door.garage.closed`. open: resting, lit, `door.garage.open`. opening, closing: in-progress, lit, `stop.fill` with Stop, else `arrow.uturn.down`, `arrow.uturn.up`. Pending words: "Sending Open…", "Sending Close…" | lockout 2 s, ack 10 s, settle 45 s, "Error" held 8 s |
-| Lock | locked: resting, unlit, `lock.fill`. `unlocked`: resting, lit, `lock.open`. open: warning, `lock.open`, a tap locks. locking: in-progress, unlit. unlocking, opening: in-progress, lit. jammed: error, `lock.trianglebadge.exclamationmark`, a tap locks | taps ignored while moving; revert after 2 s; a rejected call shows "Didn't Respond" for 4 s |
-| Blind | closed: resting, unlit, `blinds.horizontal.closed`. open: resting, lit, `blinds.horizontal.open`. opening, closing: in-progress, lit, `stop.fill` with Stop | ack 10 s, settle 45 s, "Didn't Respond" for 4 s |
-| Alarm | disarmed: resting, unlit, `shield.lefthalf.filled`. armed modes: resting, lit, `shield.slash`. arming: in-progress, Disarm stays tappable. pending: warning, Disarm tappable. disarming: in-progress, taps ignored. triggered: error, Disarm tappable | Disarm asks first |
-| Robot | docked: resting, unlit, `house`. idle: resting, unlit. paused: warning. cleaning, mowing: resting, lit, breathe. returning: in-progress. error: error. All others draw `robotic.vacuum` | none |
-| Detector | off: resting, unlit. on: error | none |
-| Notice | off: resting, unlit. on: warning; connectivity is reversed | none |
-| Switch | off: resting, unlit. on: resting, lit | the [optimistic-actions](../patterns/optimistic-actions.md) defaults |
-
-- The Studio suggests a style by domain and device class: Detector for smoke, gas, carbon monoxide, moisture, problem, tamper, safety; Notice for battery, heat, cold, update, connectivity.
-- A style's colours are palette tokens; the colour-family fill comes from the tile's family.
-- Robot glyph: the style's; a tile's authored symbol is the fallback.
+- `sh.state-style@1` carries a document `stateStyles` library and each `state-tile` binds to an authored `styleId`. There are no built-in styles, `base` inheritance or `builtIn` wire fields. An unknown style is refused as `invalid_reference` at the binding; absent style data is not a fallback.
+- A style names its domain, a state map and a fallback. A rule owns its state class, active face, optional words, icon, fill, ink, effects and haptics. The colour layer is cosmetic: `unlit` and `lit` choose the face of a resting or in-progress state; warning, error and unknown inks follow their classes and cannot be overridden by colour.
+- `unavailable` and `unknown` are the unknown class. An unlisted state is not reported as a built-in style special case; a missing style is a validation error.
+- Studio supplies presets, not native built-ins. The garage, lock, blind, alarm, robot, detector, notice and switch presets are authored copies in the Studio library; a maker can edit a copied style. The Binary Sensor template registers detector, notice and reversed connectivity looks, matching connectivity only when `device_class == "connectivity"`.
+- The native models and compiler are in `StateStyle.swift`, `ServerUIStateStyles.swift` and `ServerUICompositionCompiler.swift`. Generic native-only tests use `StateStyleFixtures.swift`, and the shared corpus carries authored styles rather than a built-in style fixture.
 
 ## Request phase
 
-- A tap on an action that authors a request phase is in-progress from the same frame, with that action's pending look, until the binding reaches a class in `holdUntil`.
-- Client timings: `lockout`, `ackTimeout`, `settleTimeout`, `errorHold`, and `onTimeout` (`error` or `revert`).
-- With a Home Assistant script the state map reads the script (`on`: in-progress) and its timer (`active`: error). The pending look and the script rule resolve to the same four layers, so the handover redraws nothing.
-- Optimistic in-progress, the tap lock until acknowledgement and the flap guard stay in the app. A missing or unavailable script falls back to the client timings with no visible difference.
-
-## Parity with the fixed shapes
-
-| Shipped tile | Style | Kept |
-|---|---|---|
-| Garage door (`CoverActions`) | Garage door | Glyphs, words, the family fill, lockout, acknowledgement, settle and error-hold times, the error haptic, Stop or Reverse while moving |
-| Lock (`LockActions`) | Lock | Glyphs, words, the lit face while unlocked or unlocking, taps ignored while locking and unlocking, the jammed face |
-
-- The garage tile's 1 s "Sending" feedback is the tile's flap guard, not an authored time. No controller times it: the phase leaves `sending` when the call is acknowledged, and `UKStateTileTransition` holds the look.
-- `StateStyleActions` is the provider over a style. `StateStyleParityTests` hold the fixed shapes' tables as golden rows and compare each built-in style with them state for state.
-- The Studio authors styles and the app renders them. Capability `sh.state-style@1` carries a document `stateStyles` library and the `state-tile` node's binding, decoded in `ServerUIStateStyles.swift` onto `StateStyle`.
-- A device without the capability, or a style id the library lacks, shows the tile's built-in style. Only validation errors reject.
-- The built-in data is the shared fixture `ContractCorpus/state-styles/built-in.json`, compared with `StateStyle.builtIn` in `ServerUIStateStyleTests`.
-- Announcements differ in one place: a change from one in-progress state to another is not spoken.
-- The look differs in two places: the arc stands in the disc's place with the disc hidden, where the fixed shapes drew it inside the disc; alarm `pending` and lock `open` draw the warning face.
-
-## The Studio's style library
-
-- A style is a named document object: a state map, a look per state and the request settings. Tiles apply it by id.
-- The library lists built-in and saved styles, each with "Used by N tiles".
-- Built-in styles are read-only; Duplicate makes a saved one. Rename and Delete are for saved styles; Delete needs zero uses.
-- Editing a saved style states how many tiles change before the edit is kept.
-- A tile may override single layers of single states. Each override is marked on the tile and can be reset by itself; the tile keeps its link to the style.
-- The colour layer is cosmetic. Its tokens are `unlit` and `lit`; they pick the face of a resting or in-progress state. Class, words, VoiceOver value, effects, haptics and announcements come from the state map alone.
-- The warning and error inks follow the class and are never a colour choice. A colour on a warning, error or unknown state is rejected. A different meaning is a class change in a saved style's map. HIG, Color: "Avoid using the same color to mean different things".
-- "Save as New Style" makes a saved style from a tile's style plus its overrides and points the tile at it.
-- Choosing an entity fills the state map from Home Assistant's own states and names, with a default class and `active` per state. States seen only in history are listed as unclassified.
-- Every map ends with a fallback rule.
-- The indicator menu is the tile's closed list and names the iOS 17 fallback beside Breathe and Wiggle.
-- Arc spinner is offered only for a state with no action; a state with an action says why beside the menu.
-- New maps class alarm `pending`, lock `open` and vacuum `paused` as warning.
-- The preview shows the tile at iPhone, iPhone Duo and iPad widths; picking a state plays the app's transition and prints the VoiceOver value.
-- For a Home Assistant lifecycle the Studio asks for the script and the error timer, checks that both exist and warns when one is missing. It installs nothing.
+- An action that authors a request phase becomes in-progress in the same frame with its pending look, until the binding reaches a class in `holdUntil`.
+- The authored timings are `lockout`, `ackTimeout`, `settleTimeout`, `errorHold` and `onTimeout` (`error` or `revert`). The app keeps optimistic in-progress, acknowledgement locking and the flap guard.
+- A Home Assistant script state (`on`: in-progress) and timer (`active`: error) can carry the same phase. The pending look and script rule resolve to the same four layers, so handover redraws nothing; missing or unavailable script state uses the authored client timings.
+- The one-second "Sending" flap is UI feedback, not an authored timeout. `UKStateTileTransition` holds the look until acknowledgement. Moving between two in-progress states does not repeat the announcement.
+- The fixed garage and lock tile shapes are gone. Their exact look and feedback live in Studio presets and generic tile parts; their private native callers use local generic copies. The Security System is a stack of generic parts, not a dedicated card kind.
 
 ## Cards built from parts
 
-The app has no kind for a door, a lock or an alarm. A door is a `state-tile` the maker styles in the Studio. The Security System card is a Studio template: a stack with a badge, two lines of text and a row of `button-card`s, each with its own entity, call, confirmation and colors. A maker adds, removes and rewires its buttons like any other part.
+The Security System card is a Studio template: a stack with a badge, two lines of text and `button-card` rows. Each row owns its entity, call, confirmation and colors. A maker can add, remove and rewire it.
 
-- **Colors that follow state (`sh.ink-rules@1`):** a text's `ink`, a shape's `fill`, a symbol's `tint` and `disc.fill`, and a stack's `surface.fill` and `surface.border.ink` take an ink or a rule of inks; the first case that holds wins. The button that matches the state lights up this way. A change cross-fades on `state`.
-- **A symbol on a disc (`sh.symbol-disc@1`):** `disc` is a circle of 8 to 160 points behind the symbol, centred on it and scaled with it.
-- **Kept children:** a stack's `groups` and `collapse` name its children; an expanded saved component renames both together.
-- **Tests:** `ServerUIInkRulesTests`, `ServerUIInkRulesHostedTests`, and the shared `ink-rules-*` corpus.
+- **Colors that follow state (`sh.ink-rules@1`):** text ink, shape fill, symbol tint, disc fill and stack surface fill or border ink accept an ink or a rule of inks. The first true case wins. A state change cross-fades.
+- **A symbol on a disc (`sh.symbol-disc@1`):** `disc` is an 8 to 160 pt circle behind a symbol, centered and scaled with it.
+- **Kept children:** stack `groups` and `collapse` name children, and an expanded saved component renames them together.
+- **Tests:** `ServerUIInkRulesTests`, `ServerUIInkRulesHostedTests` and shared `ink-rules-*` corpus.
 
-## Tile ink and cell fit
+## Tile ink and artwork
 
-`sh.tile-ink@1` adds four optional state tile fields; a pair resolves with the trait collection, with no clamp.
+- `sh.tile-ink@1` carries glyph tint, disc glyph tint, fill ink and cell fit. The glyph tint is not applied to unavailable state, which stays muted grey at 50%. The off disc uses `discGlyphTint` on a dark face, including errors; a filled face keeps its black 18% disc and white glyph.
+- `sh.tile-artwork@1` supplies optional generic `props.artwork` for a state tile: an asset with `role: "content-image"`, or a readable `ha-entity` `entity_picture`. The asset is registered in `referencedAssets`. The native pipeline uses `UKCachedImageView` and `ImagePipeline.shared`, with fallback to the authored icon if no image loads. Artwork is a backdrop, not a tappable overlay.
+- `cellFit: "natural"` keeps a tile's own height, top aligned in a taller equal-height cell. A style rule's glyph tint draws where the tile's glyph tint draws.
 
-- **`glyphTint`:** the icon on a face that is neither filled (`filledWhen` or a style `fill`) nor an error. Not applied while unavailable, which keeps the muted grey at 50%.
-- **`discGlyphTint`:** the button icons of an off disc on a dark face, an error face included. A filled face keeps its black 18% disc and white glyph.
-- **`fillInk`** (rule or fallback, beside a `fill`): `soft` is the state line in white at 92%; the title stays white.
-- **`cellFit`:** `natural` keeps the tile's own height, top-aligned, in a taller equal-height cell.
-
-`AuthoredTileInk` decides where each applies. Per state: [state-glyph-tint](state-glyph-tint.md).
+See [state glyph tint](state-glyph-tint.md) and [the state-styled tile](state-styled-tile.md).

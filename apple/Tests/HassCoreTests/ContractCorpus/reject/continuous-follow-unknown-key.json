@@ -18,7 +18,6 @@
     "sh.grid@1",
     "sh.operands@1",
     "sh.page@1",
-    "sh.power-toggle@1",
     "sh.sheet@1",
     "sh.shell@1",
     "sh.state-style@1",
@@ -242,7 +241,7 @@
             "children": [
               {
                 "id": "node-output",
-                "type": "action-tile",
+                "type": "navigation-tile",
                 "title": "Sample Output",
                 "icon": {
                   "type": "sf-symbol",
@@ -253,27 +252,19 @@
                 "layout": {
                   "span": 1
                 },
-                "binding": {
-                  "sourceId": "source-power",
-                  "projection": "power-tile@1"
-                },
                 "props": {
-                  "family": "lights",
-                  "bodyActionId": "power",
-                  "actionOrder": [
-                    "power"
-                  ],
-                  "stateText": "provider",
-                  "feedback": "policy"
+                  "selected": "navigation-path",
+                  "subtitle": {
+                    "type": "literal",
+                    "value": "Sample output"
+                  }
                 },
                 "action": {
-                  "type": "domain",
-                  "sourceId": "source-power",
-                  "intent": "power.toggle",
-                  "feedback": "policy",
-                  "confirmation": {
-                    "type": "policy"
-                  }
+                  "type": "push",
+                  "pageId": "page-orbit",
+                  "arguments": {},
+                  "origin": "sender",
+                  "duplicate": "reuse-nearest"
                 }
               },
               {
@@ -290,7 +281,6 @@
                   "span": 1
                 },
                 "props": {
-                  "family": "neutral",
                   "selected": "navigation-path",
                   "subtitle": {
                     "type": "literal",
@@ -387,7 +377,6 @@
               "span": 1
             },
             "props": {
-              "family": "neutral",
               "selected": "navigation-path",
               "subtitle": {
                 "type": "literal",
@@ -467,7 +456,7 @@
             },
             "binding": {
               "entityId": "switch.demo_parent",
-              "builtIn": "switch"
+              "styleId": "switch-plain"
             },
             "props": {
               "swipe": {
@@ -523,7 +512,7 @@
             },
             "binding": {
               "entityId": "switch.demo_child",
-              "builtIn": "switch"
+              "styleId": "switch-plain"
             },
             "props": {
               "swipe": {
@@ -656,7 +645,6 @@
               "span": 1
             },
             "props": {
-              "family": "neutral",
               "selected": "navigation-path",
               "subtitle": {
                 "type": "literal",
@@ -685,7 +673,6 @@
               "span": 1
             },
             "props": {
-              "family": "neutral",
               "selected": "navigation-path",
               "subtitle": {
                 "type": "literal",
@@ -717,13 +704,10 @@
       },
       {
         "id": "source-power",
-        "kind": "model",
-        "model": "power-toggle@1",
-        "inputs": {
-          "entityId": {
-            "type": "literal",
-            "value": "switch.demo_lamp"
-          }
+        "kind": "ha-entity",
+        "entityId": {
+          "type": "literal",
+          "value": "switch.demo_lamp"
         }
       }
     ],
@@ -743,6 +727,45 @@
         "pixelHeight": 2
       }
     ],
-    "liveActivities": []
+    "liveActivities": [],
+    "stateStyles": {
+      "type": "state-styles@1",
+      "styles": [
+        {
+          "id": "switch-plain",
+          "name": "Switch",
+          "domain": "switch",
+          "actionId": "switch",
+          "rules": [
+            {
+              "states": [
+                "off"
+              ],
+              "class": "resting",
+              "active": false
+            },
+            {
+              "states": [
+                "on"
+              ],
+              "class": "resting",
+              "active": true
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false
+          }
+        }
+      ]
+    }
   }
 }

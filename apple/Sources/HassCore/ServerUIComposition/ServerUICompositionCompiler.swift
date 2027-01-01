@@ -49,6 +49,8 @@ struct ServerUICompositionCompiler {
     private var powerRefs: [(String, String, Issue.Code, Bool)] = []
     private var homeRefs: [(String, String, String)] = []
     private var homePowerRefs: [(String, String, String)] = []
+    private var artworkAssets: [(String, String)] = []
+    private var artworkSources: [(String, String)] = []
     private var climateRefs: [(control: ServerUIClimateControl, propsAt: String, sourceAt: String, menusAt: String?)] = []
     private var dialTemperatureRefs: [(String, String)] = []
     private var roomRefs: [(String, String, Bool)] = []
@@ -246,8 +248,8 @@ struct ServerUICompositionCompiler {
         if let value = c.value["stateStyles"] {
             require("state-style")
             let decoded = ServerUIStateStyles.decodeLibrary(value, at: c.path("stateStyles"))
-            for (index, entry) in decoded.library.entries.enumerated() {
-                register(entry.style.id, catalog: "state-style", at: c.path("stateStyles") + "/styles/\(index)/id")
+            for (index, style) in decoded.library.styles.enumerated() {
+                register(style.id, catalog: "state-style", at: c.path("stateStyles") + "/styles/\(index)/id")
             }
             issues.append(contentsOf: decoded.issues)
             stateLibrary = decoded.library
@@ -678,16 +680,6 @@ struct ServerUICompositionCompiler {
                 airQualityEntityId: optionalHomeEntity(inputs, "airQualityEntityId", domains: ["sensor"])
             ))
         }
-        if model == "home-light@1" {
-            require("home-light")
-            let inputs = try c.field("inputs")
-            let members = try inputs.value["memberEntityIds"].map { _ in
-                try inputs.field("memberEntityIds").array().map { try homeEntity($0, domains: ["light", "switch", "input_boolean"]) }
-            } ?? []
-            if Set(members).count != members.count { add(.invalidCombination, inputs.path("memberEntityIds")) }
-            return try .homeLight(id: id, entityId: homeEntity(inputs.field("entityId"), domains: ["light", "switch", "input_boolean"]),
-                                  memberEntityIds: members)
-        }
         if model == "climate@1" {
             require("climate-source")
             let inputs = try c.field("inputs")
@@ -845,11 +837,9 @@ struct ServerUICompositionCompiler {
             require("todo-collection")
             return try .todoCollection(id: id, configuration: todoCollection(c.field("inputs")))
         }
-        let power = model == "power-toggle@1"
-        let value = try power ? c.field("inputs").field("entityId") : c.field("entityId")
-        let entity = try entityValue(value, power: power)
+        let value = try c.field("entityId")
+        let entity = try entityValue(value, power: false)
         if case .read(let read) = entity { dependencies.append((id, read.sourceId, value.path("from") + "/sourceId")) }
-        if power { require("power-toggle"); return .powerToggle(id: id, entityId: entity) }
         return .haEntity(id: id, entityId: entity)
     }
     /// The inputs of a `todo-collection@1` source: lists in order, each unique and a `todo` entity, an Add action over one of
@@ -1001,26 +991,21 @@ struct ServerUICompositionCompiler {
         require("bindings"); require("climate-source")
         let binding = try c.field("binding")
         let icon = try symbol(c.field("icon"))
-        let hub: ServerUIClimateControl.Hub?, notice: ServerUIClimateControl.Notice?
+        let hub: ServerUIClimateControl.Hub?
         switch kind {
         case .toggle:
             require("bound-control"); require("bound-climate-toggle")
-            hub = nil; notice = nil
+            hub = nil
         case .hub:
             require("bound-control"); require("bound-climate-menus")
             hub = try JSONDecoder().decode(ServerUIClimateControl.Hub.self, from: JSONEncoder().encode(props.field("menus").value))
-            notice = nil
-        case .notice:
-            require("inline-alert-climate-away")
-            hub = nil
-            notice = try JSONDecoder().decode(ServerUIClimateControl.Notice.self, from: JSONEncoder().encode(props.field("notice").value))
         default: throw Issue(.unknownVariant, binding.path("projection"))
         }
         let control = try ServerUIClimateControl(node: node, props: .init(
             kind: kind, sourceId: binding.s("sourceId"), icon: icon.name, hint: props.s("hint"),
             loadingText: props.s("loadingText"), unavailableText: props.s("unavailableText"),
             errorText: props.s("errorText"), dial: nil, choices: nil, status: nil, hub: hub,
-            notice: notice, paletteIndex: nil, presentation: nil
+            paletteIndex: nil, presentation: nil
         ))
         climateRefs.append((control, props.pointer, binding.path("sourceId"), hub == nil ? nil : props.path("menus")))
         return .climate(control)
@@ -1083,14 +1068,14 @@ struct ServerUICompositionCompiler {
     }
 
     /// An action chosen by rule (`sh.action-rules@1`): one level, each case a plain action checked like any other, else an action or none.
-    private mutating func conditionalAction(_ c: Cursor, bedSideDisc: Bool = false) throws -> D.Action {
+    private mutating func conditionalAction(_ c: Cursor, scopedDisc: Bool = false) throws -> D.Action {
         require("action-rules")
         let cases = try c.field("cases").array().map { item in
-            try ServerUIActionRule.Case(when: predicate(item.field("when")), then: action(item.field("then"), bedSideDisc: bedSideDisc))
+            try ServerUIActionRule.Case(when: predicate(item.field("when")), then: action(item.field("then"), scopedDisc: scopedDisc))
         }
         let otherwise = try c.field("otherwise")
         return try .conditional(ServerUIActionRule(cases: cases,
-            otherwise: otherwise.s("type") == "none" ? nil : action(otherwise, bedSideDisc: bedSideDisc)))
+            otherwise: otherwise.s("type") == "none" ? nil : action(otherwise, scopedDisc: scopedDisc)))
     }
 
     /// Checks each plain action a slot can run against `allowed`, blaming the `type` of the case that fails.
@@ -1143,16 +1128,9 @@ struct ServerUICompositionCompiler {
     private mutating func overviewTile(_ node: D.Node, binding: Cursor, props: Cursor, actionOwner: Cursor,
                                        wordsOwner: Cursor) throws -> D.RoomOverviewTile {
         let chip = try statusFace(node, binding: binding, props: props, actionOwner: actionOwner, overview: true)
-        let power = try props.optionalString("powerSourceId")
-        if let power {
-            require("home-light"); require("room-light-power")
-            homeRefs.append((power, "home-light@1", props.path("powerSourceId")))
-            homePowerRefs.append((chip.sourceId, power, props.path("powerSourceId")))
-            if chip.action == nil { add(.invalidCombination, props.path("powerSourceId")) }
-        }
         let words = try stateWords(wordsOwner, allowed: nil)
         if let words { tileContract.overviewWords.append((chip.sourceId, words, wordsOwner.path("words"))) }
-        return try .init(chip: chip, powerSourceId: power, words: words)
+        return try .init(chip: chip, words: words)
     }
 
     private mutating func homeComponent(_ c: Cursor, node: D.Node, props: Cursor, depth: Int) throws -> D.Component? {
@@ -1197,7 +1175,7 @@ struct ServerUICompositionCompiler {
         default: return nil
         }
     }
-    mutating func action(_ c: Cursor, bedSideDisc: Bool = false) throws -> D.Action {
+    mutating func action(_ c: Cursor, scopedDisc: Bool = false) throws -> D.Action {
         switch try c.s("type") {
         case "set-local":
             require("local-state")
@@ -1205,7 +1183,8 @@ struct ServerUICompositionCompiler {
             localActions.append((id, value, c.pointer))
             return .setLocal(stateId: id, value: value)
         case "domain":
-            require("power-toggle"); require("bindings")
+            if !scopedDisc { add(.invalidCombination, c.path("type")) }
+            require("bedside-power-disc"); require("bindings")
             let sourceId = try c.s("sourceId")
             let actionIcon: D.Symbol?
             if c.value["icon"] != nil {
@@ -1214,12 +1193,12 @@ struct ServerUICompositionCompiler {
             } else {
                 actionIcon = nil
             }
-            powerRefs.append((sourceId, c.path("sourceId"), .invalidCombination, bedSideDisc))
+            if scopedDisc { powerRefs.append((sourceId, c.path("sourceId"), .invalidCombination, scopedDisc)) }
             return try .domain(.init(sourceId: sourceId, intent: c.e("intent"), feedback: c.e("feedback"),
                                       confirmation: confirmation(c.field("confirmation")),
                                       icon: actionIcon,
                                       confirmWhen: confirmWhen(c.field("confirmation"))))
-        case "conditional": return try conditionalAction(c, bedSideDisc: bedSideDisc)
+        case "conditional": return try conditionalAction(c, scopedDisc: scopedDisc)
         case "call-service": return try .callService(callService(c))
         case "sequence":
             require("action-sequence")
@@ -1510,13 +1489,6 @@ struct ServerUICompositionCompiler {
             return try .init(state: state, label: item.s("label"))
         }
         let intent = try props.value["action"].map { _ in try navigationAction(props.field("action")) }
-        let power: D.PowerAction?
-        if props.value["power"] != nil {
-            let action = try action(props.field("power"))
-            if chip { add(.invalidCombination, props.path("power")) }
-            guard case .domain(let value) = action else { throw Issue(.invalidCombination, props.path("power") + "/type") }
-            power = value
-        } else { power = nil }
         let alternate = try props.value["alternate"].map { _ -> D.RoomAlternate in
             let a = try props.field("alternate"), id = try a.s("sourceId")
             roomRefs.append((id, a.path("sourceId"), false))
@@ -1546,7 +1518,7 @@ struct ServerUICompositionCompiler {
                          showState: props.b("showState"), subtitleSourceIds: subtitles,
                          activeStates: props.field("activeStates").array().map { try $0.string() },
                          disabledStates: props.field("disabledStates").array().map { try $0.string() },
-                         stateLabels: labels, visibility: roomVisibility(props, key: "visibility"), action: intent, power: power,
+                         stateLabels: labels, visibility: roomVisibility(props, key: "visibility"), action: intent,
                          alternate: alternate, personalization: personalization, stateColors: colors)
     }
 
@@ -1949,7 +1921,20 @@ struct ServerUICompositionCompiler {
             return try .infoBox(.init(node: node, message: stringValue(props.field("message")), tone: props.e("tone"),
                                       unavailableText: props.s("unavailableText")))
         case "inline-alert":
-            return try projectedClimate(c, node: node, props: props, kind: .notice)
+            require("inline-alert")
+            let severity = try props.field("severity")
+            var rules = ServerUIRuleDecoder(scope: repeatScope)
+            let severityRule = rules.severity(severity.value, at: severity.pointer)
+            try absorb(rules)
+            guard let severityRule else { throw Issue(.invalidValue, severity.pointer) }
+            let intent = try c.value["action"] == nil ? nil : action(c.field("action"))
+            if let intent { check(intent, at: c.path("action")) { if case .domain = $0 { false } else { true } } }
+            if (intent != nil) != (props.value["actionLabel"] != nil) {
+                add(intent != nil ? .missingRequired : .invalidCombination, props.path("actionLabel"))
+            }
+            return try .inlineAlert(.init(node: node, severity: severityRule, title: props.value["title"].map { _ in try stringValue(props.field("title")) },
+                message: stringValue(props.field("message")), icon: c.value["icon"].map { _ in try symbol(c.field("icon")) },
+                action: intent, actionLabel: props.optionalString("actionLabel")))
         case "status-pill":
             require("status-pill")
             var rules = ServerUIRuleDecoder(scope: repeatScope)
@@ -2241,8 +2226,7 @@ struct ServerUICompositionCompiler {
                                            hint: props.optionalString("hint"), showsChevron: chevron, action: intent))
         case "navigation-tile":
             require("tiles")
-            let familyName = try props.s("family")
-            if props.value["titleProviderId"] != nil || !["neutral", "lights"].contains(familyName) {
+            if props.value["titleProviderId"] != nil {
                 require("collection-navigation")
             }
             let intent = try action(c.field("action"))
@@ -2257,15 +2241,13 @@ struct ServerUICompositionCompiler {
                 let slot = rules.fill(fill.value, at: fill.pointer)
                 try absorb(rules)
                 guard let slot else { throw Issue(.invalidValue, fill.pointer) }
-                // A custom fill (exact, by rule or from an entity) belongs to a neutral tile.
-                if slot.0 != .standard || slot.1 != nil, try props.s("family") != "neutral" { add(.invalidCombination, props.path("family")) }
                 presentation = try .init(layout: p.e("layout"), titleLines: p.i("titleLines"),
                                          fill: slot.0, bodyHint: p.optionalString("bodyHint"), fillRule: slot.1)
             } else {
                 presentation = nil
             }
             return try .navigationTile(.init(
-                node: node, icon: symbol(c.field("icon")), family: props.e("family"), selected: selected,
+                node: node, icon: symbol(c.field("icon")), selected: selected,
                 subtitle: stringValue(props.field("subtitle")), presentation: presentation, action: intent,
                 roomVisibility: roomVisibility(props, key: "roomVisibility"), titleProviderId: props.optionalString("titleProviderId")
             ))
@@ -2274,15 +2256,6 @@ struct ServerUICompositionCompiler {
             let binding = try c.field("binding")
             let face: D.StateTile.Binding
             switch binding.value["projection"]?.string {
-            case "camera-preview@1":
-                require("camera-tile-face")
-                return try .cameraTile(cameraTile(c, node: node, binding: binding, props: props))
-            case "room-state@1":
-                return try .roomCard(roomCard(c, node: node, chip: false, projected: true))
-            case "status-overview@1":
-                require("overview-tile-face")
-                let overview = try props.field("overviewFace")
-                return try .roomOverviewTile(overviewTile(node, binding: binding, props: overview, actionOwner: overview, wordsOwner: props))
             case "wake-tile-face@1":
                 require("bindings"); require("wake-tile-face")
                 let sourceId = try binding.s("sourceId")
@@ -2303,6 +2276,23 @@ struct ServerUICompositionCompiler {
             default: throw Issue(.unknownVariant, binding.path("projection"))
             }
             var tile = try D.StateTile(node: node, icon: symbol(c.field("icon")), binding: face)
+            if props.value["artwork"] != nil {
+                require("tile-artwork")
+                let art = try props.field("artwork")
+                let placement = try art.optionalString("placement").flatMap(ServerUITileArtwork.Placement.init(rawValue:)) ?? .icon
+                let fit = try art.optionalString("fit").flatMap(ServerUITileArtwork.Fit.init(rawValue:))
+                let background = art.value["background"].flatMap(ServerUIRuleDecoder.exactFill)
+                if try art.s("type") == "asset" {
+                    require("assets.publisher")
+                    let assetID = try art.s("assetId")
+                    artworkAssets.append((assetID, art.path("assetId")))
+                    tile.artwork = .init(source: .asset(assetID), placement: placement, fit: fit ?? (placement == .icon ? .contain : .cover), background: background)
+                } else {
+                    let sourceID = try art.s("sourceId")
+                    artworkSources.append((sourceID, art.path("sourceId")))
+                    tile.artwork = .init(source: .entityPicture(sourceID), placement: placement, fit: fit ?? .cover, background: background)
+                }
+            }
             try tileParts(c, props: props, into: &tile)
             tile.ink = tileInk(c)
             if tile.ink.isDeclared { require("tile-ink") }
@@ -2310,34 +2300,6 @@ struct ServerUICompositionCompiler {
             if tile.ground.isDeclared { require("tile-ground") }
             tile.swipe = try tileSwipe(props, tile: .state)
             return .stateTile(tile)
-        case "action-tile":
-            require("tiles"); require("bindings")
-            let binding = try c.field("binding"), sourceId = try binding.s("sourceId")
-            if try binding.s("projection") == "app-launch@1" {
-                require("app-launch-tile"); require("media-remote")
-                remoteRefs.append((sourceId, binding.path("sourceId")))
-                let control = try remoteApp(props.field("appFace"), icon: c.field("icon"))
-                let feedback = try c.field("feedback")
-                return try .remote(.init(node: node, sourceId: sourceId, control: control,
-                                          feedback: .init(loadingText: feedback.s("loadingText"), errorText: feedback.s("errorText"))))
-            }
-            require("power-toggle")
-            let labels = try props.value["powerLabels"].map { _ in
-                let labels = try props.field("powerLabels")
-                return try D.PowerLabels(on: labels.s("on"), off: labels.s("off"))
-            }
-            if labels != nil { require("power-labels") }
-            powerRefs.append((sourceId, binding.path("sourceId"), .bindingType, false))
-            let intent = try action(c.field("action"))
-            guard case .domain(let power) = intent else { throw Issue(.invalidCombination, c.path("action") + "/type") }
-            if power.sourceId != sourceId { add(.invalidCombination, c.path("action") + "/sourceId") }
-            return try .actionTile(.init(
-                node: node, icon: symbol(c.field("icon")),
-                binding: .init(sourceId: sourceId, projection: binding.e("projection")),
-                family: props.e("family"), bodyActionId: props.e("bodyActionId"),
-                actionOrder: props.field("actionOrder").array().map { try $0.enumeration() },
-                stateText: props.e("stateText"), feedback: props.e("feedback"), action: power, powerLabels: labels
-            ))
         default: throw Issue(.unknownVariant, c.path("type"))
         }
     }
@@ -2868,6 +2830,10 @@ struct ServerUICompositionCompiler {
         for (id, pointer) in tabRefs where catalogs["tab"]?[id] == nil { add(.invalidReference, pointer) }
         // Duplicate IDs are diagnosed before using the first definition as a lookup.
         let sources = Dictionary(document.dataSources.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for (id, pointer) in artworkSources {
+            guard let source = sources[id] else { add(.invalidReference, pointer); continue }
+            if case .haEntity = source {} else { add(.bindingType, pointer) }
+        }
         for (control, propsAt, sourceAt, menusAt) in climateRefs {
             guard let source = sources[control.props.sourceId] else { add(.invalidReference, sourceAt); continue }
             guard case .climate(_, let configuration) = source else { add(.bindingType, sourceAt); continue }
@@ -2880,11 +2846,10 @@ struct ServerUICompositionCompiler {
                 continue
             }
         }
-        for (id, pointer, code, bedSideDisc) in powerRefs {
+        for (id, pointer, code, scopedDisc) in powerRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
-            if bedSideDisc {
+            if scopedDisc {
                 if case .bedroom(_, _, .bed) = source {} else { add(code, pointer) }
-            } else if case .powerToggle = source {
             } else {
                 add(code, pointer)
             }
@@ -2894,21 +2859,11 @@ struct ServerUICompositionCompiler {
             let matches: Bool = switch source {
             case .homeStatus: model == "home-status@1"
             case .homeWeather: model == "home-weather@1"
-            case .homeLight: model == "home-light@1"
             default: false
             }
             if !matches { add(.bindingType, pointer) }
         }
         checkOverviewWords(document)
-        for (statusID, powerID, pointer) in homePowerRefs {
-            guard case .homeStatus(_, let status) = sources[statusID],
-                  case .homeLight(_, let target, let members) = sources[powerID] else { continue }
-            if status.projection != .lights || status.format != .room
-                || Set(status.entityIds) != Set(members.isEmpty ? [target] : members)
-                || (status.rangeEntityId ?? status.entityIds.first) != target {
-                add(.invalidCombination, pointer)
-            }
-        }
         for (id, pointer) in visibilityRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
             switch source {
@@ -3069,15 +3024,6 @@ struct ServerUICompositionCompiler {
                 } else if read.path.count < 2 || read.path.first != "attributes" {
                     add(.invalidReference, pointer + "/from/path")
                 }
-            case .powerToggle:
-                let fields: [String: D.ScalarKind] = [
-                    "stateText": .string, "isOn": .boolean, "phase": .string, "isError": .boolean
-                ]
-                if read.path.count != 1 || fields[read.path[0]] == nil {
-                    add(.invalidReference, pointer + "/from/path")
-                } else if fields[read.path[0]] != read.kind {
-                    add(.bindingType, pointer + "/as")
-                }
             case .roomNavigation, .deviceProvider:
                 add(.invalidReference, pointer + "/from/path")
             case .sprinklerState:
@@ -3113,8 +3059,6 @@ struct ServerUICompositionCompiler {
                 case .needs(let capability)?: requireRead(capability, sourceID: read.sourceId, at: pointer, path: read.path)
                 default: break
                 }
-            case .homeLight:
-                add(.invalidReference, pointer + "/from/path")
             case .mediaRemote:
                 // Domain projections are typed atoms, not a second generic state/command DSL.
                 add(.invalidReference, pointer + "/from/path")
@@ -3146,6 +3090,11 @@ struct ServerUICompositionCompiler {
         checkFlowProviders(sources)
         validateSourceCycles()
         var referencedAssets: Set<String> = []
+        for (id, pointer) in artworkAssets {
+            referencedAssets.insert(id)
+            guard let asset = document.assets.first(where: { $0.id == id }) else { add(.invalidReference, pointer); continue }
+            if asset.role != .contentImage { add(.invalidCombination, pointer) }
+        }
         if case .downloaded(let id, _, _, _, _, _) = document.theme.background {
             referencedAssets.insert(id)
             if let asset = document.assets.first(where: { $0.id == id }) {

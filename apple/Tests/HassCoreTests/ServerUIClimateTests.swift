@@ -51,16 +51,11 @@ struct ServerUIClimateTests {
             #expect(control.props.hub?.modes.map(\.value) == ["off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"])
             #expect(publication.capabilities.contains("sh.bound-climate-menus@1"))
             #expect(!publication.capabilities.contains("sh.climate-hub@1"))
-        } else {
-            #expect(control.props.kind == .notice && control.props.notice?.useEffectiveMode == true)
-            #expect(control.props.notice?.separator == ": ")
-            #expect(publication.capabilities.contains("sh.inline-alert-climate-away@1"))
-            #expect(!publication.capabilities.contains("sh.climate-notice@1"))
         }
     }
 
     @Test func genericClimatePresentationCorpusCasesArePresent() {
-        #expect(ServerUIContractCorpusTests.cases.filter { $0.file.contains("climate-presentation-") }.count == 11)
+        #expect(ServerUIContractCorpusTests.cases.filter { $0.file.contains("climate-presentation-") }.count == 7)
     }
 
     @Test func roomTileUsesSeparateCanonicalReadingsAndReportsMissingOccupancy() throws {
@@ -429,28 +424,6 @@ struct ServerUIClimateTests {
         caller.continuation?.resume(throwing: ClimateConfiguredError.unavailable)
         await task.value
         #expect(!adapter.hasPendingIntent && adapter.failureCount == 1)
-    }
-
-    @Test func injectedAwayNoticeUsesCanonicalVisibilityAndAuthoredCopy() throws {
-        let config = try source("""
-            {"entityId":"climate.demo_room","rangeCommitEntityIds":[],
-             "homeAway":{"modeEntityId":"sensor.demo_mode","reasonEntityId":"sensor.demo_reason",
-                         "fallbackEntityId":"binary_sensor.demo_away","vacationEntityId":"input_boolean.demo_vacation"}}
-            """)
-        let store = makeStore(["climate.demo_room": "heat_cool", "sensor.demo_mode": "Home", "sensor.demo_reason": "Nobody home",
-                               "binary_sensor.demo_away": "off", "input_boolean.demo_vacation": "off"])
-        let adapter = ServerUIClimateAdapter(configuration: config, store: store, caller: nil)
-        let copy = try JSONDecoder().decode(ServerUIClimateControl.Notice.self, from: Data("""
-            {"useEffectiveMode":true,"isWarning":false,"awayText":"Zone away","vacationText":"Zone vacation",
-             "unknownText":"Unknown mode","unavailableModeText":"No mode","reasonFallback":"No reason","separator":" / "}
-            """.utf8))
-        #expect(adapter.notice(copy) == nil)
-        set(store, "sensor.demo_mode", "unknown")
-        #expect(adapter.notice(copy) == "Unknown mode / Nobody home")
-        set(store, "binary_sensor.demo_away", "on")
-        #expect(adapter.notice(copy) == "Zone away")
-        set(store, "input_boolean.demo_vacation", "on")
-        #expect(adapter.notice(copy) == "Zone vacation")
     }
 
     @Test func trackingCountsExcludeSelectedCriticalAndNeverInventMissingValues() throws {

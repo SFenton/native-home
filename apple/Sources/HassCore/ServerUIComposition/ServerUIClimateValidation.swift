@@ -41,12 +41,6 @@ enum ServerUIClimateValidation {
                 issues.append(E(.invalidCombination, path + "/trackingGate"))
             }
         }
-        if let status = source.homeAway {
-            entity(status.modeEntityId, "homeAway/modeEntityId", domains: ["sensor"])
-            entity(status.reasonEntityId, "homeAway/reasonEntityId", domains: ["sensor"])
-            entity(status.fallbackEntityId, "homeAway/fallbackEntityId", domains: ["binary_sensor", "input_boolean"])
-            entity(status.vacationEntityId, "homeAway/vacationEntityId", domains: ["switch", "input_boolean"])
-        }
         if let tracking = source.tracking {
             entity(source.entityId, "entityId", domains: ["switch", "input_boolean"])
             entity(tracking.policyEntityId, "tracking/policyEntityId", domains: ["select"])
@@ -69,20 +63,19 @@ enum ServerUIClimateValidation {
         let menusPointer = menusAt ?? path + "/hub"
         let domains: [String]
         switch props.kind {
-        case .dial, .mode, .fan, .preset, .hub, .notice, .roomTile: domains = ["climate"]
+        case .dial, .mode, .fan, .preset, .hub, .roomTile: domains = ["climate"]
         case .toggle, .check: domains = ["switch", "input_boolean"]
         case .explicitSwitch: domains = ["switch"]
         case .options: domains = ["select"]
         case .status, .link: domains = ["climate", "switch", "input_boolean", "select", "sensor", "binary_sensor", "cover"]
         }
         var issues: [E] = []
-        if props.kind == .notice, source.homeAway == nil { issues.append(E(.bindingType, sourcePointer)) }
         if props.kind == .roomTile, source.sensorEntityId == nil || source.occupancyEntityId == nil {
             issues.append(E(.bindingType, sourcePointer))
         }
         if let projection = props.status?.projection, [.trackingSelected, .trackingCritical, .trackingOccupiedOnly].contains(projection),
            source.tracking == nil { issues.append(E(.bindingType, sourcePointer)) }
-        if source.effectiveAway != nil, props.kind != .dial && props.kind != .status && props.kind != .notice {
+        if source.effectiveAway != nil, props.kind != .dial && props.kind != .status {
             issues.append(E(.invalidCombination, sourcePointer))
         }
         if !domains.contains(String(source.entityId.prefix(while: { $0 != "." }))) {

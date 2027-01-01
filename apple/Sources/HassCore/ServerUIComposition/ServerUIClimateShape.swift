@@ -13,13 +13,6 @@ extension ServerUICompositionShape {
         "modeLabel": label, "fanLabel": label,
         "modes": array(climateChoice, 64, minimum: 1), "fans": array(climateChoice, 64)
     ])
-    private static let climateNotice = object([
-        "useEffectiveMode": .bool, "isWarning": .bool,
-        "awayText": .text(2_000, blank: false), "vacationText": .text(2_000, blank: false),
-        "unknownText": title, "unavailableModeText": title, "reasonFallback": .text(2_000, blank: false),
-        "separator": .text(80, blank: true)
-    ])
-
     private static func projectedClimateNode(_ base: [String: Shape], type: String, projection: String,
                                              props: [String: Shape]) -> Shape {
         object(base.merging([
@@ -38,10 +31,6 @@ extension ServerUICompositionShape {
                              props: ["kind": fixed("choice"), "menus": climateMenus])
     }
 
-    static func climateAwayAlertNode(_ base: [String: Shape]) -> Shape {
-        projectedClimateNode(base, type: "inline-alert", projection: "climate-away@1", props: ["notice": climateNotice])
-    }
-
     static let climateInputs: Shape = {
         object([
             "entityId": .text(160, blank: false),
@@ -58,10 +47,6 @@ extension ServerUICompositionShape {
                 "criticalEntityId": .optional(.text(160, blank: false)),
                 "criticalOption": .optional(title),
                 "trackedEntityId": .optional(.text(160, blank: false))
-            ])),
-            "homeAway": .optional(object([
-                "modeEntityId": .text(160, blank: false), "reasonEntityId": .text(160, blank: false),
-                "fallbackEntityId": .text(160, blank: false), "vacationEntityId": .text(160, blank: false)
             ])),
             "tracking": .optional(object([
                 "policyEntityId": .text(160, blank: false), "criticalOption": title,
@@ -90,8 +75,6 @@ extension ServerUICompositionShape {
                 fields["choices"] = array(climateChoice, 64, minimum: 1)
             case .hub:
                 fields["hub"] = climateMenus
-            case .notice:
-                fields["notice"] = climateNotice
             case .status:
                 fields["presentation"] = .optional(.choice(["row", "metric", "headline", "paragraphs"]))
                 fields["status"] = climateStatus

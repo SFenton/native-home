@@ -14,12 +14,13 @@ import UIKit
 @MainActor
 final class UKCachedImageView: UIView {
     var url: URL? { didSet { if url != oldValue { urlChanged() } } }
-    override var contentMode: UIView.ContentMode { didSet { imageView.contentMode = contentMode } }
     var pipeline: ImagePipeline = .shared
+    override var contentMode: UIView.ContentMode { didSet { imageView.contentMode = contentMode } }
     /// Called once when nothing loads (callers switch to a fallback URL).
     var onFailure: (() -> Void)?
     /// Whether the view has drawn an image or has nothing to wait for (`contentReadiness`).
     var onReadyChange: ((Bool) -> Void)?
+    var hasImage: Bool { imageView.image != nil }
     /// Drawn when there is no URL or nothing loads. While loading the frame stays empty.
     var placeholder: UIView? {
         didSet {

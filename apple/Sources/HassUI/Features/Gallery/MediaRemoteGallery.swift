@@ -99,14 +99,8 @@ final class GalleryServiceRecorder: HassServiceCalling {
             flip("media_player.demo_living_room_2", on: "playing")
         case ("script", "apple_tv_power_on_off"):
             flip("media_player.demo_bedroom_1_1", on: "paused", off: "standby")
-        case ("script", _) where !ScriptPowerActions.toggleScript.isEmpty && service == ScriptPowerActions.toggleScript:
+        case ("script", "demo_room_power_toggle"):
             flip("media_player.demo_media_room_1")
-            // The room's Power key turns the active device off: both active booleans report off.
-            for device in ScriptPowerActions.all { set(device.activeEntityId, "off") }
-        case ("script", _) where ScriptPowerActions.all.contains { $0.onScript == service }:
-            // A Theater device's own script makes it the active one; the boolean reports after the script, which is when the
-            // tile's arc spinner settles.
-            for device in ScriptPowerActions.all { set(device.activeEntityId, device.onScript == service ? "on" : "off") }
         case ("script", _) where Self.musicRoomSource(forScript: service) != nil:
             // A Music Room source script turns the TV on and names the source (the Media page's selection tiles).
             typealias M = MediaRemotes.MusicRoom

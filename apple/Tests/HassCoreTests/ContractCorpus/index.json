@@ -54,7 +54,7 @@
       "note": "A room-device condition reads phase directly and stateText through a typed operand.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.room-device-expressions@1"
       },
       "pending": true
@@ -65,7 +65,7 @@
       "note": "A room-device phase cannot be read as a number.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.room-device-expressions@1"
       },
       "pending": true,
@@ -360,11 +360,6 @@
     },
     {
       "file": "accept/family-household-away-status.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
-      "file": "accept/family-collection-navigation.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
@@ -729,24 +724,9 @@
       "note": "A saved style over a vacuum with a tile that overrides one state layer by layer."
     },
     {
-      "file": "accept/state-style-every-built-in-copy.json",
-      "outcome": "accept",
-      "note": "A library holding the eight built-in styles as saved copies, each with its explicit fallback."
-    },
-    {
       "file": "accept/state-style-request-lifecycle.json",
       "outcome": "accept",
       "note": "Request settings with pending words, a Home Assistant script and its error timer, and a state action with a confirmation."
-    },
-    {
-      "file": "accept/state-style-built-in-only-tile.json",
-      "outcome": "accept",
-      "note": "A tile with a built-in style and no library: it requires the capability and nothing else."
-    },
-    {
-      "file": "accept/state-style-unknown-style-id-falls-back.json",
-      "outcome": "accept",
-      "note": "A style id the library does not define is accepted; the app uses the tile's built-in style."
     },
     {
       "file": "accept/state-style-library-without-tiles.json",
@@ -919,9 +899,9 @@
     {
       "file": "reject/state-style-base-not-built-in.json",
       "outcome": "reject",
-      "note": "A base is one of the eight built-in styles.",
+      "note": "A style rejects the removed base field.",
       "issue": {
-        "code": "unknown_variant",
+        "code": "unknown_field",
         "pointer": "/document/stateStyles/styles/0/base"
       }
     },
@@ -964,10 +944,10 @@
     {
       "file": "reject/state-style-tile-without-style-or-built-in.json",
       "outcome": "reject",
-      "note": "A tile names a library style, a built-in style, or both.",
+      "note": "A tile names an authored style id.",
       "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/binding"
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/binding/styleId"
       }
     },
     {
@@ -982,10 +962,10 @@
     {
       "file": "reject/state-style-tile-entity-not-the-built-in-domain.json",
       "outcome": "reject",
-      "note": "A tile's built-in style acts on its own domain.",
+      "note": "A preset style acts on its own domain.",
       "issue": {
         "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/binding/builtIn"
+        "pointer": "/document/pages/2/components/0/binding/entityId"
       }
     },
     {
@@ -1604,7 +1584,7 @@
       "note": "A body that names a source the document lacks is reported once, at the library, though the entry is used twice.",
       "issue": {
         "code": "invalid_reference",
-        "pointer": "/document/componentLibrary/0/node/action/sourceId"
+        "pointer": "/document/componentLibrary/0/node/props/primary/from/sourceId"
       }
     },
     {
@@ -1646,9 +1626,9 @@
     {
       "file": "reject/component-args-source-wrong-model.json",
       "outcome": "reject",
-      "note": "A source argument names a source of the wrong model: it is checked as the field it fills, at the argument.",
+      "note": "A source argument is checked as the field it fills: a missing source is refused at the argument.",
       "issue": {
-        "code": "binding_type",
+        "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/args/lamp"
       }
     },
@@ -3994,7 +3974,7 @@
       "note": "A provider projection cannot carry entity or style fields.",
       "issue": {
         "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/binding/builtIn"
+        "pointer": "/document/pages/2/components/0/binding/entityId"
       }
     },
     {
@@ -4089,7 +4069,7 @@
       "pending": true,
       "studioIssue": {
         "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/binding/builtIn"
+        "pointer": "/document/pages/2/components/0/binding/entityId"
       }
     },
     {
@@ -4979,10 +4959,10 @@
     {
       "file": "reject/action-rules-on-action-tile.json",
       "outcome": "reject",
-      "note": "A power tile takes its own power action only.",
+      "note": "The retired action-tile type is refused.",
       "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/action/cases"
+        "code": "unknown_variant",
+        "pointer": "/document/pages/2/components/0/type"
       }
     },
     {
@@ -10847,7 +10827,7 @@
       "note": "The header's Profile button asks for the person's photo over the initials, the default written out.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
+        "pointer": "/capabilities/11",
         "capability": "sh.shell-profile@1"
       },
       "pending": true
@@ -10858,7 +10838,7 @@
       "note": "The initials disc only: no picture is asked for.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
+        "pointer": "/capabilities/11",
         "capability": "sh.shell-profile@1"
       },
       "pending": true
@@ -10869,7 +10849,7 @@
       "note": "The person symbol on glass, the web dashboard's look; the symbol is the header's alone.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
+        "pointer": "/capabilities/11",
         "capability": "sh.shell-profile@1"
       },
       "pending": true
@@ -10880,7 +10860,7 @@
       "note": "A profile block with nothing in it: the id is needed because the block is there.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/12",
+        "pointer": "/capabilities/11",
         "capability": "sh.shell-profile@1"
       },
       "pending": true
@@ -11014,11 +10994,11 @@
     {
       "file": "reject/pending-profile-badges-badge-action-tile.json",
       "outcome": "reject",
-      "note": "A power tile with a count, \"9+\" above nine, and the words VoiceOver says.",
+      "note": "A navigation tile with a count, \"9+\" above nine, and the words VoiceOver says; its historic filename remains stable.",
       "issue": {
         "code": "unsupported_capability",
         "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
+        "capability": "sh.badge-spoken@1"
       },
       "pending": true
     },
@@ -11320,7 +11300,7 @@
       "note": "The header's Profile button has three looks.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.shell-profile@1"
       },
       "pending": true,
@@ -11335,7 +11315,7 @@
       "note": "The profile block is closed.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.shell-profile@1"
       },
       "pending": true,
@@ -11350,7 +11330,7 @@
       "note": "A badge is a number or text: a boolean is refused here too.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.shell-profile@1"
       },
       "pending": true,
@@ -11365,7 +11345,7 @@
       "note": "Only the header item has a profile block.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.shell-profile@1"
       },
       "pending": true,
@@ -13800,7 +13780,7 @@
       "note": "The tab bar shows on every page.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
+        "pointer": "/capabilities/14",
         "capability": "sh.tabs-visibility@1"
       },
       "pending": true,
@@ -13815,7 +13795,7 @@
       "note": "The tab bar shows on a root page only.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
+        "pointer": "/capabilities/14",
         "capability": "sh.tabs-visibility@1"
       },
       "pending": true,
@@ -13830,7 +13810,7 @@
       "note": "An unknown tab bar visibility.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
+        "pointer": "/capabilities/14",
         "capability": "sh.tabs-visibility@1"
       },
       "pending": true,
@@ -13874,7 +13854,7 @@
       "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.surface-ground@1"
       },
       "pending": true
@@ -13885,7 +13865,7 @@
       "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.surface-ground@1"
       },
       "pending": true,
@@ -13900,7 +13880,7 @@
       "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.surface-ground@1"
       },
       "pending": true,
@@ -13915,7 +13895,7 @@
       "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.surface-ground@1"
       },
       "pending": true,
@@ -13930,7 +13910,7 @@
       "note": "The sheet atmosphere refuses a missing source binding.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.surface-ground@1"
       },
       "pending": true,
@@ -13945,7 +13925,7 @@
       "note": "The sheet atmosphere refuses a wrong-model source binding.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.surface-ground@1"
       },
       "pending": true,
@@ -13960,7 +13940,7 @@
       "note": "An ordinary page cannot author a Weather scene as its ground.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.surface-ground@1"
       },
       "pending": true,
@@ -13975,7 +13955,7 @@
       "note": "A sheet level cannot author a Weather scene as its ground.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/14",
+        "pointer": "/capabilities/13",
         "capability": "sh.surface-ground@1"
       },
       "pending": true,
@@ -14210,7 +14190,7 @@
       "note": "A modal opts into one Weather mode selection per source for each sheet presentation.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/16",
+        "pointer": "/capabilities/15",
         "capability": "sh.weather-mode-scope@1"
       },
       "pending": true
@@ -14221,7 +14201,7 @@
       "note": "The presentation scope accepts only the literal presentation.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/16",
+        "pointer": "/capabilities/15",
         "capability": "sh.weather-mode-scope@1"
       },
       "pending": true,
@@ -14236,7 +14216,7 @@
       "note": "Weather mode scope belongs to a modal presentation, never a page.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/16",
+        "pointer": "/capabilities/15",
         "capability": "sh.weather-mode-scope@1"
       },
       "pending": true,
@@ -14411,29 +14391,14 @@
       "note": "A generic Choice configures ordered thermostat menus with an optional Fan menu."
     },
     {
-      "file": "accept/climate-presentation-away.json",
-      "outcome": "accept",
-      "note": "A generic Inline Alert uses the climate model’s Away status."
-    },
-    {
       "file": "accept/room-tile-face.json",
       "outcome": "accept",
       "note": "A State Tile uses a room face with its own visibility, body navigation and independent typed Power action."
     },
     {
-      "file": "accept/app-launch-tile.json",
-      "outcome": "accept",
-      "note": "An Action Tile launches an app through the prepared Media Remote provider."
-    },
-    {
       "file": "accept/camera-tile-face.json",
       "outcome": "accept",
       "note": "A State Tile shows a typed camera preview and opens the matching viewer."
-    },
-    {
-      "file": "accept/overview-tile-face.json",
-      "outcome": "accept",
-      "note": "A generic State Tile shows Home Status with independent navigation and typed aggregate Power."
     },
     {
       "file": "reject/climate-presentation-menus-raw-source.json",
@@ -14487,33 +14452,6 @@
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/1/props/menus/fans"
-      }
-    },
-    {
-      "file": "reject/climate-presentation-away-no-status.json",
-      "outcome": "reject",
-      "note": "An Away Notice needs a Climate source with the homeAway inputs.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/1/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/climate-presentation-away-mixed-copy.json",
-      "outcome": "reject",
-      "note": "Labels do not belong on an Away Notice.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/1/props/labels"
-      }
-    },
-    {
-      "file": "reject/climate-presentation-away-raw-action.json",
-      "outcome": "reject",
-      "note": "The Away Notice is passive.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/1/action"
       }
     },
     {
@@ -14580,29 +14518,6 @@
       "issue": {
         "code": "invalid_reference",
         "pointer": "/document/pages/2/components/0/children/0/children/0/props/value/value/path"
-      }
-    },
-    {
-      "file": "accept/repeat-paging-options-window-edges.json",
-      "outcome": "accept",
-      "note": "A generic Repeat follows the window size class and has named 44-point buttons at the edges of the strip."
-    },
-    {
-      "file": "reject/repeat-paging-options-buttons-off.json",
-      "outcome": "reject",
-      "note": "Button placement is only meaningful when the Repeat has regular-width buttons.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/paging/buttonPlacement"
-      }
-    },
-    {
-      "file": "reject/repeat-paging-options-undeclared.json",
-      "outcome": "reject",
-      "note": "Paging options may not be sent to a reader without declaring the capability.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
       }
     },
     {
@@ -14677,29 +14592,6 @@
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "accept/repeat-presentation-states.json",
-      "outcome": "accept",
-      "note": "A generic Repeat draws decorative loading cells with a single spoken label, reserves room for an empty message, and keeps records without a stale footnote."
-    },
-    {
-      "file": "reject/repeat-presentation-undeclared.json",
-      "outcome": "reject",
-      "note": "A reader must advertise the Repeat presentation capability before receiving these options.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "reject/repeat-presentation-cell-height-over-limit.json",
-      "outcome": "reject",
-      "note": "A Repeat refuses a minimum height over 320 points.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/cellMinHeight"
       }
     },
     {
@@ -17473,6 +17365,200 @@
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/action/arguments/record"
       }
+    },
+    {
+      "file": "accept/state-style-presets.json",
+      "outcome": "accept",
+      "note": "A library holding the generic style presets as authored styles."
+    },
+    {
+      "file": "accept/state-style-preset-tile.json",
+      "outcome": "accept",
+      "note": "A tile with an authored preset in its style library."
+    },
+    {
+      "file": "reject/state-style-unknown-style-id.json",
+      "outcome": "reject",
+      "note": "A tile must name a style in the document library.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/binding/styleId"
+      }
+    },
+    {
+      "file": "accept/navigation-title-provider.json",
+      "outcome": "accept",
+      "note": "A generic navigation tile can use a collection title provider."
+    },
+    {
+      "file": "accept/inline-alert-info.json",
+      "outcome": "accept",
+      "note": "W06 generic inline alert info."
+    },
+    {
+      "file": "accept/inline-alert-climate-away.json",
+      "outcome": "accept",
+      "note": "W06 generic inline alert climate away."
+    },
+    {
+      "file": "accept/inline-alert-action.json",
+      "outcome": "accept",
+      "note": "W06 generic inline alert action."
+    },
+    {
+      "file": "reject/inline-alert-domain.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert domain.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/action/type"
+      }
+    },
+    {
+      "file": "reject/inline-alert-conditional-domain.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert conditional domain.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/action/cases/0/then/type"
+      }
+    },
+    {
+      "file": "reject/inline-alert-action-label.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert action label.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/actionLabel"
+      }
+    },
+    {
+      "file": "reject/inline-alert-label-only.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert label only.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/actionLabel"
+      }
+    },
+    {
+      "file": "reject/inline-alert-nested-tap.json",
+      "outcome": "reject",
+      "note": "W06 generic inline alert nested tap.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/children/0/type"
+      }
+    },
+    {
+      "file": "accept/tile-artwork-asset.json",
+      "outcome": "accept",
+      "note": "W06 generic tile artwork asset."
+    },
+    {
+      "file": "accept/tile-artwork-entity-picture.json",
+      "outcome": "accept",
+      "note": "W06 generic tile artwork entity picture."
+    },
+    {
+      "file": "reject/tile-artwork-missing-asset.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork missing asset.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/artwork/assetId"
+      }
+    },
+    {
+      "file": "reject/tile-artwork-missing-source.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork missing source.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/artwork/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-artwork-source-kind.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork source kind.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/0/components/0/props/artwork/sourceId"
+      }
+    },
+    {
+      "file": "reject/tile-artwork-backdrop.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork backdrop.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/artwork/assetId"
+      }
+    },
+    {
+      "file": "reject/tile-artwork-projected.json",
+      "outcome": "reject",
+      "note": "W06 generic tile artwork projected.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/components/0/props/artwork"
+      }
+    },
+    {
+      "file": "accept/navigation-selected.json",
+      "outcome": "accept",
+      "note": "W06 generic navigation selected."
+    },
+    {
+      "file": "reject/navigation-family.json",
+      "outcome": "reject",
+      "note": "W06 generic navigation family.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/components/0/props/family"
+      }
+    },
+    {
+      "file": "reject/deleted-action-tile.json",
+      "outcome": "reject",
+      "note": "W06 generic deleted action tile.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/components/0/type"
+      }
+    },
+    {
+      "file": "reject/deleted-style-base.json",
+      "outcome": "reject",
+      "note": "W06 generic deleted style base.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/stateStyles/styles/0/base"
+      }
+    },
+    {
+      "file": "reject/deleted-style-built-in.json",
+      "outcome": "reject",
+      "note": "W06 generic deleted style built in.",
+      "issue": {
+        "code": "unknown_field",
+        "pointer": "/document/pages/0/components/0/binding/builtIn"
+      }
+    },
+    {
+      "file": "reject/deleted-climate-notice.json",
+      "outcome": "reject",
+      "note": "W06 generic deleted climate notice.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/components/0/props/kind"
+      }
+    },
+    {
+      "file": "accept/style-presets.json",
+      "outcome": "accept",
+      "note": "W06 generic style presets."
     }
   ]
 }

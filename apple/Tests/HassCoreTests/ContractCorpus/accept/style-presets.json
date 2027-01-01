@@ -1,0 +1,794 @@
+{
+  "envelopeVersion": "2.0",
+  "publisherId": "publisher-demo",
+  "revision": 1,
+  "updatedAt": "2026-11-13T16:00:00Z",
+  "publishedAt": "2026-11-13T16:01:00Z",
+  "capabilities": [
+    "sh.backdrop@1",
+    "sh.bindings@1",
+    "sh.chrome@1",
+    "sh.composition@1",
+    "sh.page@1",
+    "sh.shell@1",
+    "sh.state-style@1",
+    "sh.symbols@1",
+    "sh.tile-ink-default@1",
+    "sh.tiles@1"
+  ],
+  "assetManifestSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "document": {
+    "schemaVersion": "2.0",
+    "id": "w06",
+    "name": "Native composition",
+    "theme": {
+      "appearance": "dark",
+      "tokens": "canonical@1",
+      "typography": "dynamic-type@1",
+      "background": {
+        "type": "solid",
+        "token": "shell-base@1"
+      }
+    },
+    "navigation": {
+      "initialPageId": "page-home",
+      "initialTabId": null,
+      "initialArguments": {},
+      "tabs": [],
+      "policy": {
+        "type": "canonical-shell@1",
+        "tabSwitch": "preserve-cut@1",
+        "reselect": "pop-root-then-scroll@1",
+        "stackMotion": "canonical-stack@1",
+        "restoration": "scene@1",
+        "selectionWhileModal": "reject"
+      },
+      "chrome": {
+        "groups": [
+          {
+            "id": "group-shell",
+            "placement": "leading",
+            "horizontal": "separate-circles@1",
+            "vertical": "shared@1",
+            "items": [
+              {
+                "id": "item-menu",
+                "type": "shell-menu",
+                "label": "Sections",
+                "icon": {
+                  "type": "sf-symbol",
+                  "name": "line.3.horizontal",
+                  "rendering": "canonical",
+                  "unavailable": "fallback"
+                },
+                "visibility": "root-when-menu-available"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "pages": [
+      {
+        "id": "page-home",
+        "title": "Home",
+        "icon": {
+          "type": "sf-symbol",
+          "name": "square.grid.2x2",
+          "rendering": "canonical",
+          "unavailable": "fallback"
+        },
+        "parameters": {},
+        "toolbar": {
+          "type": "inherit"
+        },
+        "navigation": {
+          "type": "stack"
+        },
+        "layout": {
+          "type": "column",
+          "padding": {
+            "top": {
+              "type": "token",
+              "name": "m"
+            },
+            "leading": {
+              "type": "token",
+              "name": "m"
+            },
+            "bottom": {
+              "type": "token",
+              "name": "m"
+            },
+            "trailing": {
+              "type": "token",
+              "name": "m"
+            }
+          },
+          "spacing": {
+            "type": "token",
+            "name": "m"
+          },
+          "maxWidth": {
+            "type": "unbounded"
+          },
+          "scroll": "content-fit@1",
+          "chrome": "canonical-page@1",
+          "ground": "host"
+        },
+        "components": [
+          {
+            "id": "tile",
+            "type": "state-tile",
+            "title": "Tile",
+            "layout": {
+              "span": 1
+            },
+            "icon": {
+              "type": "sf-symbol",
+              "name": "circle",
+              "rendering": "canonical",
+              "unavailable": "fallback"
+            },
+            "binding": {
+              "entityId": "switch.example",
+              "styleId": "switch-plain"
+            },
+            "props": {}
+          }
+        ]
+      }
+    ],
+    "modals": [],
+    "dataSources": [
+      {
+        "id": "entity",
+        "kind": "ha-entity",
+        "entityId": {
+          "type": "literal",
+          "value": "switch.example"
+        }
+      }
+    ],
+    "variables": {},
+    "assets": [],
+    "liveActivities": [],
+    "stateStyles": {
+      "type": "state-styles@1",
+      "styles": [
+        {
+          "id": "garage-door",
+          "name": "Garage door",
+          "domain": "cover",
+          "actionId": "door",
+          "togglesDisc": true,
+          "rules": [
+            {
+              "states": [
+                "closed"
+              ],
+              "class": "resting",
+              "active": false,
+              "action": {
+                "verb": "Open",
+                "icon": "door.garage.closed",
+                "service": "open_cover"
+              }
+            },
+            {
+              "states": [
+                "open"
+              ],
+              "class": "resting",
+              "active": true,
+              "action": {
+                "verb": "Close",
+                "icon": "door.garage.open",
+                "service": "close_cover"
+              }
+            },
+            {
+              "states": [
+                "opening"
+              ],
+              "class": "in-progress",
+              "active": true,
+              "action": {
+                "verb": "Stop",
+                "icon": "stop.fill",
+                "service": "stop_cover",
+                "requiresFeature": 8,
+                "otherwise": {
+                  "verb": "Reverse",
+                  "icon": "arrow.uturn.down",
+                  "service": "close_cover"
+                }
+              }
+            },
+            {
+              "states": [
+                "closing"
+              ],
+              "class": "in-progress",
+              "active": true,
+              "action": {
+                "verb": "Stop",
+                "icon": "stop.fill",
+                "service": "stop_cover",
+                "requiresFeature": 8,
+                "otherwise": {
+                  "verb": "Reverse",
+                  "icon": "arrow.uturn.up",
+                  "service": "open_cover"
+                }
+              }
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false,
+              "icon": "door.garage.closed",
+              "action": {
+                "verb": "Open",
+                "icon": "door.garage.closed",
+                "tappable": false
+              }
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "icon": "door.garage.closed",
+            "action": {
+              "verb": "Open",
+              "icon": "door.garage.closed",
+              "tappable": false
+            }
+          },
+          "request": {
+            "lockoutSeconds": 2,
+            "ackTimeoutSeconds": 10,
+            "settleTimeoutSeconds": 45,
+            "errorHoldSeconds": 8,
+            "onTimeout": "error",
+            "pendingStates": {
+              "open_cover": "opening",
+              "close_cover": "closing"
+            },
+            "pendingWords": [
+              {
+                "service": "close_cover",
+                "text": "Sending Close…"
+              },
+              {
+                "service": "open_cover",
+                "text": "Sending Open…"
+              },
+              {
+                "service": "stop_cover",
+                "text": "Stopping…"
+              }
+            ],
+            "errorWords": "Error"
+          }
+        },
+        {
+          "id": "lock",
+          "name": "Lock",
+          "domain": "lock",
+          "actionId": "lock",
+          "togglesDisc": true,
+          "drawsErrorDisc": true,
+          "rules": [
+            {
+              "states": [
+                "locked"
+              ],
+              "class": "resting",
+              "active": false,
+              "action": {
+                "verb": "Unlock",
+                "icon": "lock.fill",
+                "service": "unlock"
+              }
+            },
+            {
+              "states": [
+                "unlocked"
+              ],
+              "class": "resting",
+              "active": true,
+              "action": {
+                "verb": "Lock",
+                "icon": "lock.open",
+                "service": "lock"
+              }
+            },
+            {
+              "states": [
+                "open"
+              ],
+              "class": "warning",
+              "active": true,
+              "action": {
+                "verb": "Lock",
+                "icon": "lock.open",
+                "service": "lock"
+              }
+            },
+            {
+              "states": [
+                "locking"
+              ],
+              "class": "in-progress",
+              "active": false,
+              "action": {
+                "verb": "Unlock",
+                "icon": "lock.fill",
+                "service": "unlock",
+                "tappable": false
+              }
+            },
+            {
+              "states": [
+                "unlocking",
+                "opening"
+              ],
+              "class": "in-progress",
+              "active": true,
+              "action": {
+                "verb": "Lock",
+                "icon": "lock.open",
+                "service": "lock",
+                "tappable": false
+              }
+            },
+            {
+              "states": [
+                "jammed"
+              ],
+              "class": "error",
+              "active": true,
+              "action": {
+                "verb": "Lock",
+                "icon": "lock.trianglebadge.exclamationmark",
+                "service": "lock"
+              }
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false,
+              "icon": "lock.fill",
+              "action": {
+                "verb": "Unlock",
+                "icon": "lock.fill",
+                "service": "unlock",
+                "tappable": false
+              }
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "icon": "lock.fill",
+            "action": {
+              "verb": "Unlock",
+              "icon": "lock.fill",
+              "service": "unlock",
+              "tappable": false
+            }
+          },
+          "request": {
+            "lockoutSeconds": 0,
+            "ackTimeoutSeconds": 10,
+            "settleTimeoutSeconds": 2,
+            "errorHoldSeconds": 4,
+            "onTimeout": "revert",
+            "pendingStates": {
+              "lock": "locking",
+              "unlock": "unlocking"
+            },
+            "errorWords": "Didn't Respond"
+          }
+        },
+        {
+          "id": "blind",
+          "name": "Blind",
+          "domain": "cover",
+          "actionId": "blind",
+          "togglesDisc": true,
+          "rules": [
+            {
+              "states": [
+                "closed"
+              ],
+              "class": "resting",
+              "active": false,
+              "icon": "blinds.horizontal.closed",
+              "action": {
+                "verb": "Open",
+                "icon": "blinds.horizontal.closed",
+                "service": "open_cover"
+              }
+            },
+            {
+              "states": [
+                "open"
+              ],
+              "class": "resting",
+              "active": true,
+              "icon": "blinds.horizontal.open",
+              "action": {
+                "verb": "Close",
+                "icon": "blinds.horizontal.open",
+                "service": "close_cover"
+              }
+            },
+            {
+              "states": [
+                "opening",
+                "closing"
+              ],
+              "class": "in-progress",
+              "active": true,
+              "icon": "blinds.horizontal.open",
+              "action": {
+                "verb": "Stop",
+                "icon": "stop.fill",
+                "service": "stop_cover",
+                "requiresFeature": 8
+              }
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false,
+              "icon": "blinds.horizontal.closed"
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "icon": "blinds.horizontal.closed"
+          },
+          "request": {
+            "lockoutSeconds": 2,
+            "ackTimeoutSeconds": 10,
+            "settleTimeoutSeconds": 45,
+            "errorHoldSeconds": 4,
+            "onTimeout": "error",
+            "errorWords": "Didn't Respond"
+          }
+        },
+        {
+          "id": "robot-vacuum",
+          "name": "Robot vacuum",
+          "domain": "vacuum",
+          "actionId": "robot",
+          "rules": [
+            {
+              "states": [
+                "docked"
+              ],
+              "class": "resting",
+              "active": false,
+              "icon": "house"
+            },
+            {
+              "states": [
+                "idle"
+              ],
+              "class": "resting",
+              "active": false,
+              "icon": "robotic.vacuum"
+            },
+            {
+              "states": [
+                "cleaning"
+              ],
+              "class": "resting",
+              "active": true,
+              "icon": "robotic.vacuum",
+              "indicator": "breathe"
+            },
+            {
+              "states": [
+                "paused"
+              ],
+              "class": "warning",
+              "active": false,
+              "icon": "robotic.vacuum"
+            },
+            {
+              "states": [
+                "returning"
+              ],
+              "class": "in-progress",
+              "active": false,
+              "icon": "robotic.vacuum"
+            },
+            {
+              "states": [
+                "error"
+              ],
+              "class": "error",
+              "active": false,
+              "icon": "robotic.vacuum"
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false,
+              "icon": "robotic.vacuum"
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "icon": "robotic.vacuum"
+          }
+        },
+        {
+          "id": "robot-mower",
+          "name": "Robot mower",
+          "domain": "lawn_mower",
+          "actionId": "robot",
+          "rules": [
+            {
+              "states": [
+                "docked"
+              ],
+              "class": "resting",
+              "active": false,
+              "icon": "house"
+            },
+            {
+              "states": [
+                "idle"
+              ],
+              "class": "resting",
+              "active": false,
+              "icon": "robotic.vacuum"
+            },
+            {
+              "states": [
+                "mowing"
+              ],
+              "class": "resting",
+              "active": true,
+              "icon": "robotic.vacuum",
+              "indicator": "breathe"
+            },
+            {
+              "states": [
+                "paused"
+              ],
+              "class": "warning",
+              "active": false,
+              "icon": "robotic.vacuum"
+            },
+            {
+              "states": [
+                "returning"
+              ],
+              "class": "in-progress",
+              "active": false,
+              "icon": "robotic.vacuum"
+            },
+            {
+              "states": [
+                "error"
+              ],
+              "class": "error",
+              "active": false,
+              "icon": "robotic.vacuum"
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false,
+              "icon": "robotic.vacuum"
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "icon": "robotic.vacuum"
+          }
+        },
+        {
+          "id": "switch-plain",
+          "name": "Switch",
+          "domain": "switch",
+          "actionId": "switch",
+          "rules": [
+            {
+              "states": [
+                "off"
+              ],
+              "class": "resting",
+              "active": false
+            },
+            {
+              "states": [
+                "on"
+              ],
+              "class": "resting",
+              "active": true
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false
+          }
+        },
+        {
+          "id": "boolean-plain",
+          "name": "Boolean",
+          "domain": "input_boolean",
+          "actionId": "switch",
+          "rules": [
+            {
+              "states": [
+                "off"
+              ],
+              "class": "resting",
+              "active": false
+            },
+            {
+              "states": [
+                "on"
+              ],
+              "class": "resting",
+              "active": true
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false
+          }
+        },
+        {
+          "id": "binary-detector",
+          "name": "Binary detector",
+          "domain": "binary_sensor",
+          "actionId": "detector",
+          "rules": [
+            {
+              "states": [
+                "off"
+              ],
+              "class": "resting",
+              "active": false,
+              "text": "Clear"
+            },
+            {
+              "states": [
+                "on"
+              ],
+              "class": "error",
+              "active": false,
+              "text": "Detected"
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false
+          }
+        },
+        {
+          "id": "binary-notice",
+          "name": "Binary notice",
+          "domain": "binary_sensor",
+          "actionId": "notice",
+          "rules": [
+            {
+              "states": [
+                "off"
+              ],
+              "class": "resting",
+              "active": false,
+              "text": "OK"
+            },
+            {
+              "states": [
+                "on"
+              ],
+              "class": "warning",
+              "active": false,
+              "text": "Needs Attention"
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false
+          }
+        },
+        {
+          "id": "binary-connectivity",
+          "name": "Binary connectivity",
+          "domain": "binary_sensor",
+          "actionId": "notice",
+          "rules": [
+            {
+              "states": [
+                "off"
+              ],
+              "class": "warning",
+              "active": false,
+              "text": "Disconnected"
+            },
+            {
+              "states": [
+                "on"
+              ],
+              "class": "resting",
+              "active": true,
+              "text": "Connected"
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false
+          }
+        }
+      ]
+    }
+  }
+}

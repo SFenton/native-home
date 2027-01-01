@@ -84,6 +84,15 @@ struct ServerUIRuleDecoder {
         return (otherwise, cases)
     }
 
+    mutating func severity(_ json: JSONValue, at pointer: String) -> ServerUIConditional<ServerUIInlineAlert.Severity>? {
+        let severity: (JSONValue) -> ServerUIInlineAlert.Severity? = { $0.string.flatMap(ServerUIInlineAlert.Severity.init(rawValue:)) }
+        if let value = severity(json) { return .init(cases: [], otherwise: value) }
+        needs.insert("rules")
+        guard let otherwise = json["otherwise"].flatMap(severity),
+              let cases = conditionalCases(json, at: pointer, then: severity) else { return nil }
+        return .init(cases: cases, otherwise: otherwise)
+    }
+
     // MARK: Pieces
 
     /// The cases of a rule, each condition parsed as a document condition.
@@ -109,7 +118,7 @@ struct ServerUIRuleDecoder {
         return operand
     }
 
-    private static func exactFill(_ json: JSONValue) -> D.TileFill? {
+    static func exactFill(_ json: JSONValue) -> D.TileFill? {
         switch json["type"]?.string {
         case "standard": return .standard
         case "solid-rgb":

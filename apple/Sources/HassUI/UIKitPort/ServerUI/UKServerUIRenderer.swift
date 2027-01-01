@@ -45,8 +45,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     /// Sends authored `call-service` actions and holds the optimistic values they show.
     let enabledMemory = UKEnabledMemory()
     let callRunner: UKServerUICallRunner
-    /// Whether this device negotiated `sh.state-style@1`. False makes every `state-tile` use its built-in style alone; the app
-    /// negotiates it, so only a test or an older host turns it off.
+    /// Whether this device negotiated `sh.state-style@1`; without it, state tiles use their node icon and unavailable face.
     var stateStylesEnabled = ServerUICompositionPublication.supportedCapabilities.contains(serverUIStateStyleCapability)
     /// Who is signed in, for `viewer` operands and predicates.
     let viewerSource = UKServerUIViewerSource()
@@ -134,6 +133,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private(set) var deviceProviders: ServerUIDeviceProviders
     /// Resolves an app's artwork URL from its provider id and app id; never an authored URL.
     let remoteArtwork: (String, String) -> URL?
+    var stagedAssetURL: (String) -> URL?
     private let weatherReader: ServerUIWeatherReader?
     private let cameraReader: UKCameraReadProvider?
     /// The id of the resident whose room the room nodes treat as current, if known.
@@ -310,6 +310,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          deviceResponder: (any HassServiceResponding)? = nil,
          canEditBedroom: Bool = false,
          remoteArtwork: @escaping (String, String) -> URL? = { _, _ in nil },
+         stagedAssetURL: @escaping (String) -> URL? = { _ in nil },
          roomResidentId: @escaping () -> String? = { nil },
          vacuums: UKServerUIVacuumEnvironment = .init(),
          cameraPool: CameraStreamPool = .shared,
@@ -365,6 +366,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         suppliedCollections = collections
         self.remoteProviders = remoteProviders
         self.remoteArtwork = remoteArtwork
+        self.stagedAssetURL = stagedAssetURL
         self.weatherReader = weatherReader
         self.cameraReader = cameraReader
         try Self.validateWeatherProvider(publication.document, context: context, reader: weatherReader)
@@ -1746,9 +1748,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             }
             return true
         case .domain(let action):
-            guard let id = bindings.entityID(for: action.sourceId, reader: reader(page: page)).value,
-                  let power = bindings.powers[action.sourceId] else { return false }
-            return power.projection(entityID: id, symbol: "").spec.phase == .ready
+            return bindings.bedroom(action.sourceId)?.powerSpec()?.phase == .ready
         case .push: return true
         case .callService: return pageContext.caller != nil
         case .sequence(let sequence):
@@ -2795,7 +2795,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if !destructive { alert.preferredAction = confirm }
         if let popover = alert.popoverPresentationController {
             popover.sourceView = source ?? page.view
-            popover.sourceRect = (source ?? page.view).bounds
+            popover.sourceRect = source?.bounds ?? page.view.bounds
         }
         authoredCallAlert = alert
         answeredCallAlert = nil
@@ -2881,26 +2881,19 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     private func power(_ action: D.PowerAction, from page: UKServerUIPage, source: UIView?, symbol: String) throws {
-        guard let id = bindings.entityID(for: action.sourceId).value, let model = bindings.powers[action.sourceId] else {
-            throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
-        }
-
-        let spec = model.projection(entityID: id, symbol: symbol).spec
-        guard spec.phase == .ready else { throw blocked("/document/dataSources") }
+        guard let source, let spec = bindings.bedroom(action.sourceId)?.powerSpec(), spec.phase == .ready else { throw blocked("/document/dataSources") }
         switch action.confirmation {
-        case .policy: try model.perform(entityID: id, spec: spec)
+        case .policy: activateBedSidePower(action, expected: spec, site: action.sourceId, from: page, source: source)
         case .additional where !ServerUIControlRules.asksFirst(action.confirmWhen, in: reader()):
-            try model.perform(entityID: id, spec: spec)
+            activateBedSidePower(action, expected: spec, site: action.sourceId, from: page, source: source)
         case .additional(let style, let title, let message, let confirmLabel, let cancelLabel, let destructive):
             let revision = publication.revision
             let alert = UIAlertController(title: title, message: message, preferredStyle: style == .dialog ? .actionSheet : .alert)
             let confirm = UIAlertAction(title: confirmLabel, style: destructive ? .destructive : .default) { [weak self, weak page] _ in
                 guard let self else { return }
                 do {
-                    guard let page, self.senderStack(page) != nil, self.publication.revision == revision,
-                          self.bindings.entityID(for: action.sourceId).value == id,
-                          self.bindings.powers[action.sourceId] === model else { throw self.blocked() }
-                    try model.perform(entityID: id, spec: spec)
+                    guard let page, self.senderStack(page) != nil, self.publication.revision == revision else { throw self.blocked() }
+                    self.activateBedSidePower(action, expected: spec, site: action.sourceId, from: page, source: source)
                 } catch let error as UKServerUIRendererError { self.onError(error) }
                 catch { self.onError(self.blocked()) }
             }
@@ -2908,10 +2901,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             alert.addAction(confirm)
             if !destructive { alert.preferredAction = confirm }
             if let popover = alert.popoverPresentationController {
-                popover.sourceView = source ?? page.view
-                popover.sourceRect = (source ?? page.view).bounds
+                popover.sourceView = source
+                popover.sourceRect = source.bounds
             }
-            let identifier = source?.accessibilityIdentifier ?? action.sourceId
+            let identifier = source.accessibilityIdentifier ?? action.sourceId
             page.ukPresent(alert, identifiers: [confirmLabel: identifier + ".confirm", cancelLabel: identifier + ".cancel"])
         }
     }

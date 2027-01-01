@@ -224,8 +224,7 @@ import Testing
         var nodes = try #require(root["document"]?["pages"]?.array?[0]["components"]?.array)
         for (index, kind) in ServerUIClimateControl.Kind.allCases.enumerated() {
             let domain = kind == .toggle || kind == .check || kind == .explicitSwitch ? "switch" : kind == .options ? "select" : "climate"
-            let homeAway = kind == .notice ? #","homeAway":{"modeEntityId":"sensor.demo_mode","reasonEntityId":"sensor.demo_reason","fallbackEntityId":"binary_sensor.demo_away","vacationEntityId":"input_boolean.demo_vacation"}"#
-                : kind == .roomTile ? #","sensorEntityId":"sensor.demo_temperature","occupancyEntityId":"sensor.demo_occupancy""# : ""
+            let homeAway = kind == .roomTile ? #","sensorEntityId":"sensor.demo_temperature","occupancyEntityId":"sensor.demo_occupancy""# : ""
             sources.append(try value("""
                 {"id":"source-climate-\(index)","kind":"model","model":"climate@1",
                  "inputs":{"entityId":"\(domain).demo_zone","rangeCommitEntityIds":[]\(homeAway)}}
@@ -243,8 +242,6 @@ import Testing
                 props = try changing(props, "/status", value(#"{"projection":"indoor","unit":"°C","states":[],"fallbackText":"No forecast"}"#))
             case .hub:
                 props = try changing(props, "/hub", value(#"{"modeLabel":"Mode","fanLabel":"Fan","modes":[{"value":"heat","label":"Heat","icon":"flame","detail":""}],"fans":[]}"#))
-            case .notice:
-                props = try changing(props, "/notice", value(#"{"useEffectiveMode":true,"isWarning":false,"awayText":"Away active","vacationText":"Vacation active","unknownText":"Unknown mode","unavailableModeText":"No mode","reasonFallback":"No reason","separator":" / "}"#))
             default: break
             }
 
@@ -278,15 +275,14 @@ import Testing
         #expect(publication.document.pages.map(\.id) == ["page-orbit", "page-lattice", "page-echo"])
         let first = try #require(publication.document.pages.first)
         guard case .grid(let grid) = first.surface.components[0],
-              case .actionTile(let tile) = grid.children[0],
+              case .stateTile(let tile) = grid.children[0],
               case .navigationTile(let navigation) = grid.children[1] else {
             Issue.record("Expected typed grid and tile variants"); return
         }
         #expect(grid.spacing.points == 12)
         #expect(first.surface.layout.spacing.points == 24)
         #expect(first.surface.layout.padding.leading.points == 16)
-        #expect(tile.binding.sourceId == tile.action.sourceId)
-        #expect(tile.action.confirmation == .policy)
+        #expect(tile.node.id == "node-output")
         #expect(navigation.action == .push(.init(pageId: "page-echo", arguments: .init(), origin: .sender, duplicate: .reuseNearest)))
         #expect(publication.document.modals[0].presentation.close.visibility == .rootOnly)
     }
@@ -586,7 +582,7 @@ import Testing
             (stock + "/inputs/spaceEntityIds", .array([]), .limitExceeded),
             (stock + "/labels/singular", .string(" "), .invalidValue),
             (stock + "/labels/expression", .string("return 12"), .unknownField),
-            (power + "/action/sourceId", .string("source-stock"), .invalidCombination),
+            (power + "/binding/entityId", .string("light.demo_unit"), .invalidCombination),
             (text + "/from/path", .array([.string("isOn")]), .invalidReference),
             (text + "/as", .string("entity-id"), .bindingType)
         ] {
@@ -633,10 +629,10 @@ import Testing
         try expect(changing(root, presentation + "/titleLines", .number(3)), .limitExceeded, presentation + "/titleLines")
         try expect(changing(root, presentation + "/layout", .string("custom")), .unknownVariant, presentation + "/layout")
         try expect(changing(root, presentation + "/bodyHint", .string(" ")), .invalidValue, presentation + "/bodyHint")
-        try expect(changing(root, props + "/family", .string("lights")), .invalidCombination, props + "/family")
+        try expect(changing(root, props + "/family", .string("lights")), .unknownField, props + "/family")
         try expect(changing(root, presentation + "/extra", .bool(true)), .unknownField, presentation + "/extra")
         let standard = try changing(root, presentation + "/fill", value(#"{"type":"standard"}"#))
-        _ = try decode(changing(standard, props + "/family", .string("lights")))
+        _ = try decode(standard)
     }
 
     @Test func selectionOnlyRequiresCapabilityAndUnusedCapabilityRejects() throws {
@@ -671,11 +667,7 @@ import Testing
         root = try changing(root, "/document/navigation/tabs", .array(tabs.reversed()))
         root = try changing(root, "/revision", .number(2))
         #expect(try decode(root).document.navigation.tabs.first?.id == "tab-beta")
-        root = try changing(root, power + "/action/confirmation", value("""
-            {"type":"additional","style":"alert","title":"Change Sample Output?",
-             "message":"Send the selected power command to the sample output.",
-             "confirmLabel":"Change","cancelLabel":"Cancel","destructive":false}
-            """))
+        root = try changing(root, power + "/binding/entityId", .string("switch.demo_other"))
         #expect(try decode(root).revision == 2)
     }
 
@@ -687,8 +679,8 @@ import Testing
         try mutation(grid + "/props/shortRow", nil, .missingRequired)
         try mutation(grid + "/children/1/action/pageId", .string("page-missing"), .invalidReference)
         try mutation(text + "/as", .string("number"), .bindingType)
-        try mutation(power + "/action/sourceId", .string("source-entity"), .invalidCombination)
-        try mutation(power + "/action/confirmation", value(#"{"type":"none"}"#), .unknownVariant, at: power + "/action/confirmation/type")
+        try mutation(power + "/binding/entityId", .string("light.demo_unit"), .invalidCombination)
+        try mutation(power + "/binding/styleId", .string("missing"), .invalidReference)
         try mutation(grid + "/props/maxColumns", .number(5), .limitExceeded)
         try mutation(presentation + "/height", value("""
             {"type":"fitted","follows":"top-page","firstOpen":"premeasure"}
@@ -748,8 +740,7 @@ import Testing
             ("/document/pages/0/layout/maxWidth", try value(#"{"type":"points","value":1600}"#)),
             (grid + "/props/shortRow", .string("leading")), (grid + "/props/fold", .string("container")),
             (grid + "/props/equalRowHeights", .bool(true)), (power + "/layout/span", .number(4)),
-            (power + "/props/family", .string("neutral")),
-            ("/document/dataSources/1/inputs/entityId/value", .string("input_boolean.demo_unit")),
+            ("/document/dataSources/1/entityId/value", .string("input_boolean.demo_unit")),
             (presentation + "/width", .string("page")), (presentation + "/appearance", .string("dark")),
             (presentation + "/close/visibility", .string("all-depths")),
             (presentation + "/close/rail", .string("automatic")),
@@ -758,11 +749,8 @@ import Testing
         ]
         for (pointer, replacement) in edits { root = try changing(root, pointer, replacement) }
         #expect(try decode(root).document.navigation.initialTabId == nil)
-        for style in ["alert", "dialog"] {
-            root = try changing(root, power + "/action/confirmation", value("""
-                {"type":"additional","style":"\(style)","title":"Change?",
-                 "confirmLabel":"Change","cancelLabel":"Cancel","destructive":true}
-                """))
+        for entity in ["switch.demo_one", "switch.demo_two"] {
+            root = try changing(root, power + "/binding/entityId", .string(entity))
             #expect(try decode(root).document.modals[0].presentation.height == .full)
         }
     }
@@ -780,12 +768,12 @@ import Testing
             _ = try decode(changing(fixture(), text + "/from/path", .array(path.map(JSONValue.string))))
         }
         var root = try changing(fixture(), text + "/from/sourceId", .string("source-power"))
-        for field in ["stateText", "phase"] {
-            _ = try decode(changing(root, text + "/from/path", .array([.string(field)])))
+        for field in [["state"], ["attributes", "friendly_name"]] {
+            _ = try decode(changing(root, text + "/from/path", .array(field.map(JSONValue.string))))
         }
         root = try changing(root, text + "/from/path", .array([.string("isOn")]))
-        try expect(root, .bindingType, text + "/as")
-        root = try changing(fixture(), "/document/dataSources/1/inputs/entityId", value("""
+        try expect(root, .invalidReference, text + "/from/path")
+        root = try changing(fixture(), "/document/dataSources/1/entityId", value("""
             {"type":"read","from":{"type":"source","sourceId":"source-entity","path":["attributes","target"]},"as":"entity-id","missing":"unavailable"}
             """))
         _ = try decode(root)
@@ -961,7 +949,7 @@ import Testing
         #expect(throws: (any Error).self) { try decode(wrong) }
     }
 
-    @Test func scopedEntityValuesFollowPresentationButPowerRefusesThem() throws {
+    @Test func scopedEntityValuesFollowPresentationOnGenericSources() throws {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/pipeline-w04-capabilities.json")
         let root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         let entity = try value(#"{"type":"present-arg","name":"title","path":[]}"#)
@@ -970,8 +958,8 @@ import Testing
         var shown = try changing(scoped, "/document/modals/0/components/0/props/value", read)
         shown = try changing(shown, "/capabilities", .array(try #require(shown["capabilities"]?.array).filter { $0 != .string("sh.text-ops@1") }))
         #expect(try decode(shown).document.scopedSourceIds.contains("source-entity"))
-        let power = try changing(root, "/document/dataSources/1/inputs/entityId", entity)
-        try expect(power, .invalidCombination, "/document/dataSources/1/inputs/entityId/type")
+        let other = try changing(root, "/document/dataSources/1/entityId", entity)
+        #expect(try decode(other).document.scopedSourceIds.contains("source-power"))
     }
 
     @Test func aModalCanForwardItsTypedArgumentToAnotherPresentation() throws {
@@ -997,11 +985,10 @@ import Testing
         }
         try mutation(text + "/from/path", .array([.string("state"), .string("extra")]), .invalidReference, at: text + "/from/path")
         try mutation(text + "/from/sourceId", .string("missing"), .invalidReference)
-        try mutation("/document/dataSources/1/inputs/entityId/value", .string("light.demo_unit"), .invalidCombination)
-        try mutation("/document/dataSources/1/inputs/entityId/value", .string("switch.demo_bad/path"), .invalidValue)
+        _ = try decode(changing(fixture(), "/document/dataSources/1/entityId/value", .string("light.demo_unit")))
+        try mutation("/document/dataSources/1/entityId/value", .string("switch.demo_bad/path"), .invalidValue)
         try mutation(grid + "/children/1/action", value(#"{"type":"back"}"#), .invalidCombination, at: grid + "/children/1/action/type")
-        // A power tile takes the power action only (an object, as in the Studio), so a foreign action reports the field it lacks first.
-        try mutation(power + "/action", value(#"{"type":"service","service":"toggle"}"#), .missingRequired, at: power + "/action/confirmation")
+        try mutation(power + "/action", value(#"{"type":"service","service":"toggle"}"#), .unknownVariant, at: power + "/action/type")
         try mutation("/document/navigation/initialPageId", .string("page-echo"), .invalidCombination, at: "/document/navigation/initialTabId")
         try mutation("/document/modals/0/toolbar", value(#"{"type":"inherit"}"#), .invalidCombination)
         try mutation("/document/pages/0/components/0/layout/span", .number(2), .invalidCombination)
@@ -1014,12 +1001,14 @@ import Testing
             """))
         try expect(root, .invalidCombination, "/document/dataSources/0/entityId/from/sourceId")
         root = try changing(root, "/document/dataSources/0/entityId/from/sourceId", .string("source-power"))
-        root = try changing(root, "/document/dataSources/0/entityId/from/path", .array([.string("stateText")]))
+        root = try changing(root, "/document/dataSources/0/entityId/from/path", .array([.string("state")]))
         try expect(root, .bindingType, "/document/dataSources/0/entityId/as")
-        root = try changing(fixture(), "/document/dataSources/1/inputs/entityId", value("""
+        root = try changing(root, "/document/dataSources/0/entityId/as", .string("boolean"))
+        try expect(root, .bindingType, "/document/dataSources/0/entityId/as")
+        root = try changing(fixture(), "/document/dataSources/1/entityId", value("""
             {"type":"read","from":{"type":"source","sourceId":"source-entity","path":["state"]},"as":"entity-id","missing":"unavailable"}
             """))
-        try expect(root, .bindingType, "/document/dataSources/1/inputs/entityId/as")
+        try expect(root, .bindingType, "/document/dataSources/1/entityId/as")
         root = try changing(fixture(), "/document/dataSources", value("""
             [{"id":"source-entity","kind":"ha-entity","entityId":{"type":"read",
               "from":{"type":"source","sourceId":"source-power","path":["attributes","target"]},"as":"entity-id","missing":"unavailable"}},
@@ -1049,7 +1038,7 @@ import Testing
     @Test func strictShapeHasNoDefaultsAndSchemaWinsShapeErrors() throws {
         for pointer in ["/document/navigation/initialTabId", "/document/navigation/policy/reselect",
                         "/document/pages/0/layout/padding", "/document/pages/0/toolbar",
-                        power + "/action/confirmation", "/document/assets/0/sha256"] {
+                        power + "/binding/entityId", "/document/assets/0/sha256"] {
             try mutation(pointer, nil, .missingRequired)
         }
         for pointer in ["/document/theme/background/extra", "/document/pages/0/subtitle",

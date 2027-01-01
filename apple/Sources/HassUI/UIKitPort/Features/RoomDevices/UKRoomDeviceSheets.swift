@@ -145,13 +145,12 @@ final class UKGrillPage: UKDeviceSheetPage {
             return UKGlassTileModel(title: detail.title, subtitle: display.value, symbol: SymbolMap.symbol(for: detail.icon), family: .cooking,
                                     isActive: display.isActive, isUnavailable: display.isUnavailable, kind: .state, identifier: "grill.\(detail.title)")
         }
-        let provider = PowerToggleActions.entity(detail.entityId)
         let shown = EntityState(entityId: detail.entityId, state: display.isUnavailable ? "unavailable" : (display.isActive ? "on" : "off"))
         var model = UKGlassTileModel(
             title: detail.title, subtitle: display.value, symbol: SymbolMap.symbol(for: detail.icon), family: .cooking, isActive: display.isActive,
-            isUnavailable: display.isUnavailable, behavior: TileBehavior(.action(1), primary: PowerToggleActions.actionId),
-            actions: provider.actions(for: shown).items, identifier: "grill.\(detail.title)")
-        model.stateCandidates = provider.stateTextCandidates
+            isUnavailable: display.isUnavailable, behavior: TileBehavior(.action(1), primary: HouseholdTileActions.powerActionId),
+            actions: [HouseholdTileActions.powerSpec(entityId: detail.entityId, state: shown)].items, identifier: "grill.\(detail.title)")
+        model.stateCandidates = HouseholdTileActions.stateTextCandidates
         return model
     }
 }

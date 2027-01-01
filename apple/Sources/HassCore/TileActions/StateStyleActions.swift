@@ -35,7 +35,8 @@ public struct StateStyleActions: TileActionProviding {
     }
 
     /// The Stop feature bit of a cover (`CoverEntityFeature.STOP`).
-    public static let stopFeature = StateStyle.coverStopFeature
+    public static let coverStopFeature = 8
+    public static let stopFeature = coverStopFeature
 
     /// Whether the cover reports Stop support.
     public static func supportsStop(_ state: EntityState?) -> Bool {

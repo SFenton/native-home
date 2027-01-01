@@ -48,6 +48,12 @@ extension ServerUICompositionShape {
     static let tileParts: Shape = {
         object(["subtitle": .optional(textValue(.text(2_000, blank: true))),
                 "progress": .optional(operand), "swipe": .optional(tileSwipe),
+                "artwork": .optional(.variant("type", [
+                    "asset": object(["type": fixed("asset"), "assetId": id, "placement": .optional(.choice(["icon", "fill"])),
+                                     "fit": .optional(.choice(["contain", "cover"])), "background": .optional(exactSolid)]),
+                    "entity-picture": object(["type": fixed("entity-picture"), "sourceId": id, "placement": .optional(.choice(["icon", "fill"])),
+                                              "fit": .optional(.choice(["contain", "cover"])), "background": .optional(exactSolid)])
+                ])),
                 "glyphPlacement": .optional(.choice(["disc", "leading"])),
                 "bodyDiscId": .optional(id),
                 "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),

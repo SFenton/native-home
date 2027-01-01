@@ -11,7 +11,6 @@ public struct ServerUIClimateSource: Equatable, Sendable, Decodable {
     public let occupancyEntityId: String?
     public let effectiveAway: EffectiveAway?
     public let trackingGate: TrackingGate?
-    public let homeAway: HomeAway?
     public let tracking: Tracking?
 
     /// The authored tracking.
@@ -25,14 +24,6 @@ public struct ServerUIClimateSource: Equatable, Sendable, Decodable {
             public let criticalEntityId: String
             public let occupiedOnlyEntityId: String
         }
-    }
-
-    /// The authored home away.
-    public struct HomeAway: Equatable, Sendable, Decodable {
-        public let modeEntityId: String
-        public let reasonEntityId: String
-        public let fallbackEntityId: String
-        public let vacationEntityId: String
     }
 
     /// Whole-home target selection uses the same effective-away rule as the legacy feature.
@@ -116,7 +107,7 @@ public struct ServerUIClimateControl: Equatable, Sendable {
 
     /// The authored kind choices.
     public enum Kind: String, Sendable, Decodable, CaseIterable {
-        case dial, toggle, check, explicitSwitch = "explicit-switch", mode, fan, preset, options, status, hub, notice, link
+        case dial, toggle, check, explicitSwitch = "explicit-switch", mode, fan, preset, options, status, hub, link
         case roomTile = "room-tile"
         public var capability: String {
             switch self {
@@ -139,7 +130,6 @@ public struct ServerUIClimateControl: Equatable, Sendable {
         public let choices: [Choice]?
         public let status: Status?
         public let hub: Hub?
-        public let notice: Notice?
         public let paletteIndex: Int?
         public let presentation: StatusPresentation?
     }
@@ -172,18 +162,6 @@ public struct ServerUIClimateControl: Equatable, Sendable {
         public let fanLabel: String
         public let modes: [Choice]
         public let fans: [Choice]
-    }
-
-    /// The authored notice.
-    public struct Notice: Equatable, Sendable, Decodable {
-        public let useEffectiveMode: Bool
-        public let isWarning: Bool
-        public let awayText: String
-        public let vacationText: String
-        public let unknownText: String
-        public let unavailableModeText: String
-        public let reasonFallback: String
-        public let separator: String
     }
 
     /// The authored status.

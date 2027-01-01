@@ -75,25 +75,19 @@ import Testing
         let document = try #require(root["document"] as? [String: Any])
         let pages = try #require(document["pages"] as? [[String: Any]])
         let components = try #require(pages[0]["components"] as? [[String: Any]])
-        var legacyTile = try #require(components.last)
-        let binding = try #require(legacyTile.removeValue(forKey: "binding") as? [String: String])
-        var props = try #require(legacyTile["props"] as? [String: Any])
-        props["sourceId"] = try #require(binding["sourceId"])
-        legacyTile["type"] = "camera-tile"
-        legacyTile["props"] = props
+        let legacyTile = try #require(components.last)
         let tile = "/document/pages/0/components/\(components.count - 1)"
-        var legacy = try #require(changing(root, path: tile.split(separator: "/").map(String.init), replacement: legacyTile) as? [String: Any])
-        legacy["capabilities"] = generic.capabilities.map { $0 == "sh.camera-tile-face@1" ? "sh.camera-tile@1" : $0 }.sorted()
-        #expect(try decode(legacy).document == generic.document)
+        #expect(legacyTile["type"] as? String == "camera-tile")
+        #expect(generic.capabilities.contains("sh.camera-tile@1"))
 
         let invalid: [(String, String, E.Code, String)] = [
-            ("/binding/sourceId", "source-power", .invalidCombination, "/action/modalId"),
-            ("/action/ifPresented", "replace", .unknownVariant, "/action/ifPresented")
+            ("/props/sourceId", "source-power", .invalidCombination, "/action/modalId"),
+            ("/action/ifPresented", "replace", .capabilityManifestMismatch, "/capabilities")
         ]
         for (field, value, code, issuePath) in invalid {
             let path = tile + field
             let changed = try #require(changing(root, path: path.split(separator: "/").map(String.init), replacement: value) as? [String: Any])
-            #expect(throws: E(code, tile + issuePath)) { try decode(changed) }
+            #expect(throws: E(code, issuePath == "/capabilities" ? issuePath : tile + issuePath)) { try decode(changed) }
         }
     }
 

@@ -8,9 +8,8 @@ import UIKit
 /// Binds a `state-tile` node (`sh.state-style@1`): the style the tile resolves to decides the four layers, and a tap runs the
 /// state's action as an authored `call-service` through the renderer's one call path.
 ///
-/// A gap at run time degrades the tile and never rejects the layout: a style id the document does not define uses the tile's
-/// built-in style, a device without the capability uses the built-in style alone, no style at all draws the unknown look, and a
-/// glyph this OS does not draw falls back to the node's own icon.
+/// A gap at run time degrades the tile and never rejects the layout: an unavailable style or capability draws the unknown look,
+/// and a glyph this OS does not draw falls back to the node's own icon.
 @MainActor
 enum UKServerUIStateTileViews {
     typealias D = ServerUICompositionDocument
@@ -38,7 +37,7 @@ enum UKServerUIStateTileViews {
                      request: UKStateTileLooks.Request, shown: String? = nil, sending: Bool? = nil, hidden: Bool = false) -> Face {
         let entityId = binding.entityId
         guard let style = binding.resolve(in: library, capability: capability) else {
-            // No authored style and no built-in one: the tile is unavailable, with the node's own icon.
+            // No authored style is available: the tile is unavailable, with the node's own icon.
             var look = StateTileLook(icon: tile.icon.drawn, colour: .init(.unknown, active: false), text: "Unavailable", hasAction: false)
             look.indicator = .none
             var model = UKGlassTileModel(title: tile.node.title, subtitle: look.text, symbol: look.icon, family: .neutral, isActive: false,
@@ -191,6 +190,30 @@ enum UKServerUIStateTileViews {
             let ground = tile.ground.resolved(in: renderer.reader(), keeping: shownGround)
             shownGround = ground
             UKServerUITileInk.apply(ground, to: &face.model)
+            if let artwork = tile.artwork, !hidden {
+                let url: URL?
+                let local: Bool
+                switch artwork.source {
+                case .asset(let id): url = page.stagedAssetURL(id); local = true
+                case .entityPicture(let sourceID):
+                    let id = renderer.bindings.entityID(for: sourceID).value
+                    let picture = id.flatMap { page.context.store.entity($0).state?.attributes["entity_picture"]?.string }
+                    url = picture.flatMap { path in
+                        guard path.hasPrefix("/"), !path.hasPrefix("//"), let base = page.context.connection?.server.baseURL,
+                              let resolved = URL(string: path, relativeTo: base)?.absoluteURL,
+                              let origin = URLComponents(url: base, resolvingAgainstBaseURL: false),
+                              let target = URLComponents(url: resolved, resolvingAgainstBaseURL: false),
+                              origin.host == target.host, origin.scheme == target.scheme, origin.port == target.port else { return nil }
+                        return resolved
+                    }
+                    local = false
+                }
+                let background = artwork.background?.rgb(isDark: page.traitCollection.userInterfaceStyle == .dark).map {
+                    UIColor(red: CGFloat($0.red) / 255, green: CGFloat($0.green) / 255, blue: CGFloat($0.blue) / 255, alpha: 1)
+                }
+                face.model.artwork = .init(placement: artwork.placement == .icon ? .icon : .fill,
+                    fit: artwork.fit == .contain ? .contain : .cover, url: url, isLocal: local, background: background)
+            }
             face.model.reapplyGeneration = page.context.store.reapplyGeneration
             if let personal = tile.personalization, !hidden, let viewer = renderer.roomResidentId() {
                 face.model.title = viewer == personal.residentId ? personal.ownTitle : personal.otherTitle

@@ -469,7 +469,6 @@
  ],
  "node_types_unregistered": [
   "account-header",
-  "action-tile",
   "bedroom-control",
   "bootstrap-message",
   "camera-controls",
@@ -478,6 +477,7 @@
   "camera-viewer",
   "climate-control",
   "info-box",
+  "inline-alert",
   "navigation-tile",
   "notification-permission-banner",
   "paged-row",

@@ -8,8 +8,6 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
     case lock
     /// ``StateStyleActions`` over the garage door style.
     case garageDoor
-    /// ``PowerToggleActions`` (PCs, towel racks, guest toggles, lights and switches).
-    case power
     /// ``FanRailActions``.
     case bathroomFan
     /// ``VacuumActions``.
@@ -20,27 +18,18 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
     case command
     /// ``CommandActions``: one momentary service or script call (Admin's power recovery).
     case momentaryCommand
-    /// ``SourceSelectActions``: a Music Room source, single choice.
-    case sourceSelect
-    /// ``ScriptPowerActions``: Nintendo Switch and Cinema Streamer, a power disc tracked through a script.
-    case scriptPower
     /// ``BedSidePowerActions``: a bed side's power disc on a navigation tile.
     case bedSidePower
     /// ``HotFlashActions``: Hot Flash Mode's snowflake and stop disc.
     case hotFlash
     /// ``SprinklerActions``: Stop Watering on a controller card.
     case sprinkler
-    /// ``RoomLightsPowerActions``: a Home overview Lights room card's room power disc.
-    case roomLightsPower
-    /// A tile that chooses (``SelectionActions``): vacuum rooms, Solo Trip travelers.
-    case selection
 
     /// The actions the tile carries in its resting state (a remote is off: Power only), which fixes its class.
     public var restingActionCount: Int {
         switch self {
         case .none: 0
-        case .lock, .garageDoor, .power, .mediaRemote, .command, .momentaryCommand, .sourceSelect, .scriptPower, .bedSidePower,
-             .hotFlash, .sprinkler, .selection, .roomLightsPower: 1
+        case .lock, .garageDoor, .mediaRemote, .command, .momentaryCommand, .bedSidePower, .hotFlash, .sprinkler: 1
         case .bathroomFan, .vacuum: 2
         }
     }

@@ -21,83 +21,56 @@ struct ServerUIHomeDomainsTests {
         #expect(publication.capabilities.contains("sh.climate-room-tile@1"))
     }
 
-    @Test func roomPowerCannotAttachToDifferentMembership() throws {
+    @Test func roomCardsRefuseTheDeletedPowerField() throws {
         var root = try #require(JSONSerialization.jsonObject(with: Self.fixture()) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
-        var sources = try #require(document["dataSources"] as? [[String: Any]])
-        let index = try #require(sources.firstIndex { ($0["inputs"] as? [String: Any])?["memberEntityIds"] != nil })
-        var inputs = try #require(sources[index]["inputs"] as? [String: Any])
-        inputs["memberEntityIds"] = [["type": "literal", "value": "light.demo_wrong_room"]]
-        sources[index]["inputs"] = inputs
-        document["dataSources"] = sources
+        var pages = try #require(document["pages"] as? [[String: Any]])
+        var components = try #require(pages[4]["components"] as? [[String: Any]])
+        var section = try #require(components[2]["children"] as? [[String: Any]])
+        var grid = try #require(section[0]["children"] as? [[String: Any]])
+        var tile = grid[0]
+        var props = try #require(tile["props"] as? [String: Any])
+        props["power"] = ["sourceId": "missing"]
+        tile["props"] = props
+        grid[0] = tile
+        section[0]["children"] = grid
+        components[2]["children"] = section
+        pages[4]["components"] = components
+        document["pages"] = pages
         root["document"] = document
-        do {
-            _ = try ServerUICompositionPublication.decode(JSONSerialization.data(withJSONObject: root))
-            Issue.record("A different room's members must not be commanded by this disc.")
-        } catch let error as ServerUICompositionError {
-            #expect(error.code == .invalidCombination && error.pointer.hasSuffix("/powerSourceId"))
+        #expect(throws: ServerUICompositionError(.unknownField, "/document/pages/4/components/2/children/0/children/0/props/power")) {
+            try ServerUICompositionPublication.decode(JSONSerialization.data(withJSONObject: root))
         }
     }
 
-    @Test func genericStatusOverviewRetainsNavigationAndValidatesIndependentPower() throws {
+    @Test func overviewRetainsNavigationAndRefusesIndependentPower() throws {
         typealias Publication = ServerUICompositionPublication
         let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory
-            .appendingPathComponent("accept/overview-tile-face.json"))
+            .appendingPathComponent("accept/tile-ink-default-room-overview-tile.json"))
         let generic = try Publication.decode(bytes)
         let original = try JSONDecoder().decode(JSONValue.self, from: bytes)
         guard case .object(var envelope) = original, case .object(var doc) = envelope["document"],
-              case .array(var pages) = doc["pages"], case .object(var page) = pages[0],
-              case .object(let tile) = page["components"]?.array?.first, case .object(let props) = tile["props"],
-              case .object(let face) = props["overviewFace"] else { throw CocoaError(.fileReadCorruptFile) }
+              case .array(var pages) = doc["pages"], case .object(var page) = pages[2],
+              case .object(var tile) = page["components"]?.array?.first, case .object(var props) = tile["props"] else { throw CocoaError(.fileReadCorruptFile) }
 
-        func read(_ node: [String: JSONValue], capabilities: [String] = generic.capabilities) throws -> Publication {
+        func read(_ node: [String: JSONValue]) throws -> Publication {
             page["components"] = .array([.object(node)])
-            pages[0] = .object(page)
+            pages[2] = .object(page)
             doc["pages"] = .array(pages)
             envelope["document"] = .object(doc)
-            envelope["capabilities"] = .array(capabilities.map(JSONValue.string))
             return try Publication.decode(JSONEncoder().encode(JSONValue.object(envelope)))
         }
-        var old = tile, legacyProps = face
-        legacyProps["sourceId"] = old.removeValue(forKey: "binding")?["sourceId"]
-        old["action"] = legacyProps.removeValue(forKey: "action")
-        legacyProps["words"] = props["words"]
-        old["props"] = .object(legacyProps)
-        old["type"] = .string("room-overview-tile")
-        let oldCapabilities = (generic.capabilities.filter { !["sh.tiles@1", "sh.overview-tile-face@1"].contains($0) } + ["sh.room-overview-tile@1"]).sorted()
-        #expect(try read(old, capabilities: oldCapabilities).document == generic.document)
-
-        for changes: [String: JSONValue?] in [["powerSourceId": .string("unrelated")], ["action": nil]] {
-            var invalid = tile, invalidProps = props, invalidFace = face
-            for (key, value) in changes { invalidFace[key] = value }
-            invalidProps["overviewFace"] = .object(invalidFace)
-            invalid["props"] = .object(invalidProps)
-            do {
-                _ = try read(invalid)
-                Issue.record("Power requires navigation and the exact aggregate membership.")
-            } catch let error as ServerUICompositionError {
-                #expect(error.code == .invalidCombination)
-                #expect(error.pointer == "/document/pages/0/components/0/props/overviewFace/powerSourceId")
-            }
+        tile["action"] = .object(["type": "push", "pageId": "page-lattice", "arguments": .object([:]), "origin": "sender", "duplicate": "reuse-nearest"])
+        guard case .roomOverviewTile(let overview) = try read(tile).document.pages[2].surface.components[0] else {
+            Issue.record("Expected a room overview tile"); return
         }
-    }
-
-    @Test func guestCopyFollowsOptimismWithoutHidingFailureOrUnavailable() throws {
-        let publication = try ServerUICompositionPublication.decode(Self.fixture())
-        func tiles(_ components: [ServerUICompositionDocument.Component]) -> [ServerUICompositionDocument.ActionTile] {
-            components.flatMap {
-                if case .actionTile(let tile) = $0 { return [tile] }
-                return tiles($0.childComponents)
-            }
+        #expect(overview.chip.node.id == "room")
+        props["powerSourceId"] = "unrelated"
+        tile["props"] = .object(props)
+        #expect(throws: ServerUICompositionError(.unknownField, "/document/pages/2/components/0/props/powerSourceId")) {
+            try read(tile)
         }
-        let tile = try #require(tiles(publication.document.pages.flatMap(\.surface.components)).first { $0.powerLabels != nil })
-        let provider = PowerToggleActions.entity("input_boolean.demo_guests")
-        for state in ["on", "off", "unavailable"] {
-            let spec = try #require(provider.actions(for: EntityState(entityId: "input_boolean.demo_guests", state: state)).first)
-            let expected = state == "on" ? "Guests staying" : state == "off" ? "No guests" : "Unavailable"
-            #expect(tile.powerText(spec: spec, failed: false, fallback: "Unavailable") == expected)
-            #expect(tile.powerText(spec: spec, failed: true, fallback: "Didn't Respond") == "Didn't Respond")
-        }
+        #expect(generic.capabilities.contains("sh.room-overview-tile@1"))
     }
 
     @MainActor @Test func occupiedOnlyRecipeDoesNotRequireSelectedRoomTracking() throws {
@@ -137,8 +110,11 @@ struct ServerUIHomeDomainsTests {
         var document = try #require(root["document"] as? [String: Any])
         var sources = try #require(document["dataSources"] as? [[String: Any]])
         let index = try #require(sources.firstIndex { $0["id"] as? String == "hc-guests-status" })
-        sources[index] = ["id": "hc-guests-status", "kind": "model", "model": "power-toggle@1",
-                          "inputs": ["entityId": ["type": "literal", "value": "switch.demo_guest"]]]
+        sources[index] = ["id": "hc-guests-status", "kind": "model", "model": "home-weather@1",
+                          "inputs": ["weatherEntityId": ["type": "literal", "value": "weather.demo_guest"],
+                                     "sunEntityId": ["type": "literal", "value": "sun.demo_guest"],
+                                     "airQualityEntityId": ["type": "literal", "value": "sensor.demo_guest"],
+                                     "units": "source@1"]]
         document["dataSources"] = sources
         root["document"] = document
         let error = try #require(throws: ServerUICompositionError.self) {

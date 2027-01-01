@@ -12,7 +12,7 @@ enum ServerUIStackTapCheck {
     typealias Issue = ServerUICompositionError
 
     /// The types of nodes that take a tap of their own.
-    private static let tappable: Set<String> = ["primary-button", "bound-control", "local-control", "navigation-tile", "action-tile", "state-tile",
+    private static let tappable: Set<String> = ["primary-button", "bound-control", "local-control", "navigation-tile", "state-tile",
                                                 "status-chip", "row", "settings-link"]
     /// The types whose `children` the walk enters.
     private static let containers: Set<String> = ["tile-grid", "overlay", "stack", "repeat", "section", "status-rail", "room-section", "paged-row",
@@ -62,7 +62,7 @@ enum ServerUIStackTapCheck {
                 if let id = child["componentId"]?.string, let body = library[id] { shown = body }
             }
             let type = shown["type"]?.string ?? ""
-            if tappable.contains(type) || (type == "stack" && shown["action"] != nil) {
+            if tappable.contains(type) || ((type == "stack" || type == "inline-alert") && shown["action"] != nil) {
                 found.append(Issue(.invalidCombination, "\(path)/\(index)/type"))
             } else {
                 taps(in: children(of: shown), at: "\(path)/\(index)/children", library: library, into: &found)

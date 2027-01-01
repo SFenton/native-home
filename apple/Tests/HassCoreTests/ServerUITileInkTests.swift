@@ -80,16 +80,16 @@ struct ServerUITileInkTests {
     // MARK: The ink on a fill
 
     @Test func aRuleKeepsItsFillInkAndAnAbsentOneIsNil() throws {
-        let soft = try #require(Self.publication("tile-ink-fill-ink-soft").document.stateStyles?.entries.first?.style.rules)
+        let soft = try #require(Self.publication("tile-ink-fill-ink-soft").document.stateStyles?.styles.first?.rules)
         #expect(soft.first?.fillInk == .soft && soft.first?.fill != nil)
         #expect(soft.dropFirst().allSatisfy { $0.fillInk == nil })
-        let white = try #require(Self.publication("tile-ink-fill-ink-white").document.stateStyles?.entries.first?.style.rules.first)
+        let white = try #require(Self.publication("tile-ink-fill-ink-white").document.stateStyles?.styles.first?.rules.first)
         #expect(white.fillInk == .white)
     }
 
     @Test func theFallbackAndAPairFillTakeAnInkToo() throws {
         let publication = try Self.publication("tile-ink-fill-ink-on-pair-fill")
-        let rules = try #require(publication.document.stateStyles?.entries.first?.style.rules)
+        let rules = try #require(publication.document.stateStyles?.styles.first?.rules)
         #expect(rules.first?.fillInk == .soft && rules.first?.fillDark != nil)
         #expect(rules.last?.fillInk == .soft && rules.last?.states.isEmpty == true)
     }

@@ -90,9 +90,6 @@ final class UKArcSpinnerView: UIView {
         super.layoutSubviews()
         let lineWidth = size.lineWidth * scale
         let side = min(bounds.width, bounds.height)
-        let rect = CGRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side).insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let radius = rect.width / 2
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         spinner.frame = bounds
@@ -100,10 +97,19 @@ final class UKArcSpinnerView: UIView {
             shape.frame = bounds
             shape.lineWidth = lineWidth
         }
-        ring.path = UIBezierPath(arcCenter: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: true).cgPath
-        // A quarter centred on the top (-90 degrees) and one on the trailing edge (0), like a CSS border side.
-        top.path = UIBezierPath(arcCenter: center, radius: radius, startAngle: -.pi * 3 / 4, endAngle: -.pi / 4, clockwise: true).cgPath
-        right.path = UIBezierPath(arcCenter: center, radius: radius, startAngle: -.pi / 4, endAngle: .pi / 4, clockwise: true).cgPath
+        // Insetting a zero or too-small hidden view produces a null rect and NaN arc coordinates in CoreGraphics.
+        if side.isFinite, lineWidth.isFinite, side > lineWidth {
+            let rect = CGRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
+                .insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
+            let center = CGPoint(x: rect.midX, y: rect.midY)
+            let radius = rect.width / 2
+            ring.path = UIBezierPath(arcCenter: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: true).cgPath
+            // A quarter centred on the top (-90 degrees) and one on the trailing edge (0), like a CSS border side.
+            top.path = UIBezierPath(arcCenter: center, radius: radius, startAngle: -.pi * 3 / 4, endAngle: -.pi / 4, clockwise: true).cgPath
+            right.path = UIBezierPath(arcCenter: center, radius: radius, startAngle: -.pi / 4, endAngle: .pi / 4, clockwise: true).cgPath
+        } else {
+            for shape in [ring, top, right] { shape.path = nil }
+        }
         CATransaction.commit()
         syncAnimation()
     }

@@ -482,13 +482,13 @@ final class UKSoloTripContent: UKVacationContent {
     }
 
     /// A resident tile: selectable before a trip, then showing Away or Home. One of several, so the **selected face** (rollout lane M, audit
-    /// item 29; `SelectionActions.single`): the chosen traveler fills in the Vents family blue (Solo Trip's own blue is not a family) with a
+    /// item 29): the chosen traveler fills in the Vents family blue (Solo Trip's own blue is not a family) with a
     /// white check disc, the other stays dark with an empty ring, and VoiceOver reads "selected", never "switch". While a trip runs the tiles
     /// lock (the disc dims) and say Away or Home.
     static func travelerModel(_ tile: SoloTripController.TravelerTile) -> UKGlassTileModel {
         let specs = [TravelerTileView.spec(for: tile)]
         return UKGlassTileModel(title: tile.title, subtitle: tile.subtitle, symbol: SymbolMap.symbol(for: tile.icon),
-                                family: TravelerTileView.family, isActive: false, behavior: .perform(SelectionActions.actionId), actions: specs.items,
+                                family: TravelerTileView.family, isActive: false, behavior: .perform("select"), actions: specs.items,
                                 identifier: "soloTrip.traveler.\(tile.resident.key)")
     }
 

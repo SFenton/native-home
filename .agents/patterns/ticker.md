@@ -1,5 +1,7 @@
 # Ticker label
 
+W06: artwork is separate from title and subtitle measurement. A full-fill tile keeps the dark bottom scrim behind its text; the ticker still uses the existing text floor.
+
 > **What:** one line of text that scrolls through its column when it is too wide, instead of truncating. **Read when:** a label must stay on one line beside something that cannot give way (the weather card's condition next to the numeral).
 
 - **Component:** `TickerLabel(_:font:wraps:)` (`HassDesign/TickerLabel.swift`); the timeline is `TickerPlan` (`HassDesign/TickerPlan.swift`), pure and unit-tested; the numbers are `MotionTokens.Ticker`.

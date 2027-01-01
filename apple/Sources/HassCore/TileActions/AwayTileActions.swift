@@ -10,11 +10,11 @@ import Foundation
 /// attaches in the app's words (`AlertCopy`), so a disc tap and a body tap take the same path.
 public enum AwayTileActions {
     /// The action's id in every state (the power toggle's).
-    public static let actionId = PowerToggleActions.actionId
+    public static let actionId = "power"
 
     /// The tile's class: it acts, it opens nothing.
     public static var classification: TileClassification {
-        .classify(hasDestination: false, actions: TileActionKind.power.restingActionCount)
+        .classify(hasDestination: false, actions: 1)
     }
 
     /// The Vacation Mode card's disc.

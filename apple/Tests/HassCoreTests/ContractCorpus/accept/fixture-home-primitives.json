@@ -12,7 +12,6 @@
     "sh.chrome@1",
     "sh.composition@1",
     "sh.grid@1",
-    "sh.home-light@1",
     "sh.home-status@1",
     "sh.home-weather@1",
     "sh.page@1",
@@ -622,13 +621,10 @@
       },
       {
         "id": "fixture-light-source",
-        "kind": "model",
-        "model": "home-light@1",
-        "inputs": {
-          "entityId": {
-            "type": "literal",
-            "value": "light.demo_study"
-          }
+        "kind": "ha-entity",
+        "entityId": {
+          "type": "literal",
+          "value": "light.demo_study"
         }
       }
     ],

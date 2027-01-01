@@ -7,7 +7,7 @@
   "assetManifestSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "capabilities": [
     "sh.actions.navigation@1", "sh.backdrop@1", "sh.bindings@1", "sh.chrome@1", "sh.composition@1",
-    "sh.grid@1", "sh.home-light@1", "sh.home-status@1", "sh.home-weather@1",
+    "sh.grid@1", "sh.home-status@1", "sh.home-weather@1",
     "sh.page@1", "sh.room-overview-tile@1", "sh.sheet@1", "sh.shell@1", "sh.state-style@1", "sh.status-chip@1",
     "sh.status-rail@1", "sh.symbols@1", "sh.tiles@1", "sh.weather-panel@1"
   ],
@@ -76,7 +76,7 @@
     "dataSources": [
       {"id": "fixture-status", "kind": "model", "model": "home-status@1", "inputs": {"projection": "lights", "format": "summary", "entityIds": [{"type": "literal", "value": "light.demo_study"}]}, "labels": {"idle": "All Off", "active": "On", "countSuffix": " On", "loading": "Loading", "unavailable": "Unavailable", "empty": "No lights", "hidden": "Hidden"}},
       {"id": "fixture-weather", "kind": "model", "model": "home-weather@1", "inputs": {"weatherEntityId": {"type": "literal", "value": "weather.demo_forecast"}, "sunEntityId": {"type": "literal", "value": "sun.demo_sun"}, "airQualityEntityId": {"type": "literal", "value": "sensor.demo_aqi"}, "units": "source@1"}},
-      {"id": "fixture-light-source", "kind": "model", "model": "home-light@1", "inputs": {"entityId": {"type": "literal", "value": "light.demo_study"}}}
+      {"id": "fixture-light-source", "kind": "ha-entity", "entityId": {"type": "literal", "value": "light.demo_study"}}
     ],
     "stateStyles": {"type": "state-styles@1", "styles": [{
       "id": "fixture-style", "name": "Fixture light", "domain": "light",

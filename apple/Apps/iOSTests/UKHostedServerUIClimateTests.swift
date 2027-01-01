@@ -56,26 +56,15 @@ final class UKHostedServerUIClimateTests: XCTestCase {
 
     private func noticePublication() throws -> ServerUICompositionPublication {
         var json = try ServerUIRendererFixture.json()
-        var sources = try XCTUnwrap(json["document"]?["dataSources"]?.array)
-        sources += try JSONDecoder().decode([JSONValue].self, from: Data("""
-            [{"id":"source-notice","kind":"model","model":"climate@1",
-              "inputs":{"entityId":"climate.demo_notice","rangeCommitEntityIds":[],
-                "homeAway":{"modeEntityId":"sensor.demo_notice_mode","reasonEntityId":"sensor.demo_notice_reason",
-                  "fallbackEntityId":"binary_sensor.demo_notice_away","vacationEntityId":"input_boolean.demo_notice_vacation"}}}]
-            """.utf8))
-        json = try ServerUIRendererFixture.changing(json, path: "/document/dataSources", to: .array(sources))
         var nodes = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array)
         nodes += try JSONDecoder().decode([JSONValue].self, from: Data("""
-            [{"id":"notice-authored","title":"Climate Notice","type":"climate-control","layout":{"span":1},
-              "props":{"kind":"notice","sourceId":"source-notice","icon":"info.circle","hint":"","loadingText":"Reading mode",
-                "unavailableText":"No mode","errorText":"Try mode again",
-                "notice":{"useEffectiveMode":true,"isWarning":false,"awayText":"Zone away","vacationText":"Zone vacation",
-                  "unknownText":"Unknown mode","unavailableModeText":"No mode","reasonFallback":"No reason","separator":" / "}}}]
+            [{"id":"notice-authored","title":"Climate Notice","type":"inline-alert","layout":{"span":1},
+              "props":{"severity":"info","message":{"type":"literal","value":"Unknown mode / Nobody home"}}}]
             """.utf8))
         json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: .array(nodes))
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities",
                                                    to: .array((ServerUICompositionPublication.firstSliceCapabilities
-                                                    + ["sh.climate-source@1", "sh.climate-notice@1"]).sorted().map(JSONValue.string)))
+                                                    + ["sh.inline-alert@1"]).sorted().map(JSONValue.string)))
         return try ServerUIRendererFixture.publication(json)
     }
 
@@ -173,10 +162,9 @@ final class UKHostedServerUIClimateTests: XCTestCase {
             ])
             await HostedPage.pump(passes: 5)
             let control = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["notice-authored"]?.view)
-            let notice = try XCTUnwrap(HostedPage.descendants(of: control).compactMap { $0 as? UKClimateNoticeView }.first)
+            let notice = try XCTUnwrap(control as? UKInlineAlertView)
             XCTAssertFalse(control.isAccessibilityElement, "the notice itself owns the accessible node (\(size))")
-            XCTAssertTrue(notice.isAccessibilityElement)
-            XCTAssertEqual(notice.accessibilityLabel, "Unknown mode / Nobody home", "\(size)")
+            XCTAssertEqual(notice.accessibilityLabel, "Information: Unknown mode / Nobody home", "\(size)")
             XCTAssertEqual(notice.accessibilityIdentifier, "notice-authored")
         }
     }
@@ -200,14 +188,8 @@ final class UKHostedServerUIClimateTests: XCTestCase {
             let notices = try noticePublication()
             let (noticeHost, noticeWindow, _) = try ServerUIRendererFixture.host(publication: notices, size: size)
             defer { noticeWindow.isHidden = true }
-            let definition = try XCTUnwrap(notices.document.pages[0].surface.components.compactMap {
-                if case .climate(let control) = $0 { return control }
-                return nil
-            }.last)
-            let adapter = try XCTUnwrap(noticeHost.bindings.climates[definition.props.sourceId])
-            let control = UKServerUIClimateControl()
+            let control = try XCTUnwrap(ServerUIRendererFixture.root(noticeHost).nodes["notice-authored"]?.view as? UKInlineAlertView)
             control.accessibilityIdentifier = "notice-authored.cell-a"
-            control.configure(definition, adapter: adapter, context: noticeHost.pageContext)
             noticeHost.pageContext.store.apply([
                 EntityState(entityId: "climate.demo_notice", state: "heat_cool"),
                 EntityState(entityId: "sensor.demo_notice_mode", state: "unknown"),
@@ -216,9 +198,8 @@ final class UKHostedServerUIClimateTests: XCTestCase {
                 EntityState(entityId: "input_boolean.demo_notice_vacation", state: "off"),
             ])
             await HostedPage.pump(passes: 5)
-            let notice = try XCTUnwrap(HostedPage.descendants(of: control).compactMap { $0 as? UKClimateNoticeView }.first)
             XCTAssertEqual(control.accessibilityIdentifier, "notice-authored.cell-a", "\(size)")
-            XCTAssertEqual(notice.accessibilityIdentifier, "notice-authored.cell-a", "\(size)")
+            XCTAssertEqual(control.accessibilityLabel, "Information: Unknown mode / Nobody home", "\(size)")
         }
     }
 
@@ -238,9 +219,8 @@ final class UKHostedServerUIClimateTests: XCTestCase {
         var json = try ServerUIRendererFixture.json()
         let sources = try XCTUnwrap(json["document"]?["dataSources"]?.array) + XCTUnwrap(value("""
             [{"id":"source-zone","kind":"model","model":"climate@1",
-              "inputs":{"entityId":"climate.demo_zone","rangeCommitEntityIds":[],"homeAway":{
-                "modeEntityId":"sensor.demo_mode","reasonEntityId":"sensor.demo_reason",
-                "fallbackEntityId":"binary_sensor.demo_away","vacationEntityId":"input_boolean.demo_vacation"}}}]
+              "inputs":{"entityId":"climate.demo_zone","rangeCommitEntityIds":[]}},
+             {"id":"source-mode","kind":"ha-entity","entityId":{"type":"literal","value":"sensor.demo_mode"}}]
             """).array)
         json = try ServerUIRendererFixture.changing(json, path: "/document/dataSources", to: .array(sources))
         let nodes = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array) + XCTUnwrap(value("""
@@ -256,14 +236,14 @@ final class UKHostedServerUIClimateTests: XCTestCase {
                           {"value":"low","label":"Quiet","icon":"fan","detail":""}]}}},
              {"id":"zone-notice","title":"Away Status","type":"inline-alert","layout":{"span":1},
               "icon":{"type":"sf-symbol","name":"house","rendering":"canonical","unavailable":"fallback"},
-              "binding":{"projection":"climate-away@1","sourceId":"source-zone"},
-              "props":{"hint":"","loadingText":"Reading mode","unavailableText":"No mode","errorText":"Try again",
-                "notice":{"useEffectiveMode":true,"isWarning":true,"awayText":"Away","vacationText":"Vacation",
-                  "unknownText":"Unknown","unavailableModeText":"No mode","reasonFallback":"No explanation","separator":": "}}}]
+              "visibleWhen":{"type":"state","sourceId":"source-mode","path":["state"],"in":["Unknown","Away"]},"whenUnknown":"show",
+              "props":{"severity":"warning","message":{"type":"expr","value":{"type":"choose","cases":[
+                {"when":{"type":"state","sourceId":"source-mode","path":["state"],"in":["Away"]},"then":{"type":"literal","value":"Vacation"}}],
+                "otherwise":{"type":"literal","value":"Unknown: Presence not reported"}},"fallback":"Unknown: Presence not reported"}}}]
             """).array)
         json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components", to: .array(nodes))
         let caps = ServerUICompositionPublication.firstSliceCapabilities
-            + ["sh.bound-control@1", "sh.climate-source@1", "sh.bound-climate-menus@1", "sh.inline-alert-climate-away@1"]
+            + ["sh.bound-control@1", "sh.climate-source@1", "sh.bound-climate-menus@1", "sh.inline-alert@1", "sh.visible-when@1", "sh.operands@1", "sh.rules@1"]
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(caps.sorted().map(JSONValue.string)))
         return try ServerUIRendererFixture.publication(json)
     }
@@ -275,7 +255,7 @@ final class UKHostedServerUIClimateTests: XCTestCase {
             let (host, window, caller) = try ServerUIRendererFixture.host(publication: publication, size: size)
             defer { window.isHidden = true }
             func update(_ mode: String, modes: [String] = ["heat", "cool"], fans: [String] = ["low", "auto"],
-                        fan: String = "auto", status: String = "unknown") async {
+                        fan: String = "auto", status: String = "Unknown") async {
                 host.pageContext.store.apply([
                     EntityState(entityId: "climate.demo_zone", state: mode, attributes: [
                         "hvac_modes": .array(modes.map(JSONValue.string)), "fan_modes": .array(fans.map(JSONValue.string)),
@@ -295,7 +275,7 @@ final class UKHostedServerUIClimateTests: XCTestCase {
             let pickers = HostedPage.descendants(of: hub).compactMap { $0 as? UKHubPicker }
             let mode = try XCTUnwrap(pickers.first { $0.accessibilityIdentifier == "zone-menus.mode" })
             let fan = try XCTUnwrap(pickers.first { $0.accessibilityIdentifier == "zone-menus.fan" })
-            let notice = { HostedPage.descendants(of: alert).compactMap { $0 as? UKClimateNoticeView }.first }
+            let notice = { alert as? UKInlineAlertView }
             let actions = { (picker: UKHubPicker) in (picker.menu?.children ?? []).compactMap { $0 as? UIAction } }
             HostedPage.layoutTracked()
             XCTAssertEqual(mode.accessibilityLabel, "Zone Mode")
@@ -306,7 +286,7 @@ final class UKHostedServerUIClimateTests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(picker.bounds.width, HassTokens.minTarget)
                 XCTAssertGreaterThanOrEqual(picker.bounds.height, HassTokens.minTarget)
             }
-            XCTAssertEqual(notice()?.accessibilityLabel, "Unknown: Presence not reported")
+            XCTAssertEqual(notice()?.accessibilityLabel, "Warning: Unknown: Presence not reported")
             XCTAssertEqual(actions(mode).map(\.title), ["Cool", "Heat"])
             XCTAssertEqual(actions(mode).map(\.state), [.off, .on])
             XCTAssertEqual(actions(fan).map(\.title), ["Auto", "Quiet"])
@@ -323,14 +303,15 @@ final class UKHostedServerUIClimateTests: XCTestCase {
             let stale = try XCTUnwrap(actions(mode).last)
             await update("cool", modes: ["cool"], fans: [], fan: "low", status: "Away")
             XCTAssertTrue(fan.isHidden)
-            XCTAssertEqual(notice()?.accessibilityLabel, "Vacation")
+            XCTAssertEqual(notice()?.accessibilityLabel, "Warning: Vacation")
             stale.performWithSender(nil, target: nil)
             let adapter = try XCTUnwrap(host.bindings.climates["source-zone"])
             let refused = await FeatureHost.settleAsync(until: { adapter.failureCount == 1 })
             XCTAssertTrue(refused)
             XCTAssertEqual(caller.calls, ["climate.set_hvac_mode", "climate.set_fan_mode"])
             await update("cool", modes: ["cool"], status: "Home")
-            XCTAssertTrue(alert.isHidden)
+            let hidden = await HostedPage.settle { alert.isHidden }
+            XCTAssertTrue(hidden)
             XCTAssertTrue(page.nodes["zone-menus"]?.view === hub)
         }
     }

@@ -117,33 +117,6 @@ struct ClimateLogicTests {
         #expect(ClimateLogic.hvacAction(nil) == "idle")
     }
 
-    @Test func awayNoticeCopy() {
-        let reason = "A resident is home."
-        let home = lookup([C.homeAwayEntityId: "Home", C.homeAwayReasonEntityId: reason, C.awayModeEntityId: "off"])
-        #expect(ClimateLogic.awayNotice(climateEntityId: C.globalThermostatEntityId, useEffectiveMode: true, home) == nil)
-        let away = lookup([C.homeAwayEntityId: "Away", C.awayModeEntityId: "off"])
-        #expect(ClimateLogic.awayNotice(climateEntityId: C.globalThermostatEntityId, useEffectiveMode: true, away)
-            == "Away Mode Active. The room may be cooler or warmer than your heat/cool targets to save energy while away.")
-        let vacation = lookup([C.homeAwayEntityId: "Away", C.vacationModeEntityId: "on"])
-        #expect(ClimateLogic.awayNotice(climateEntityId: C.globalThermostatEntityId, useEffectiveMode: true, vacation)?.hasPrefix("Vacation Mode Active.") == true)
-        // Unknown and not away: the mode and the fallback reason.
-        let unknown = lookup([C.homeAwayEntityId: "unknown", C.homeAwayReasonEntityId: "unavailable", C.awayModeEntityId: "off"])
-        #expect(ClimateLogic.awayNotice(climateEntityId: C.globalThermostatEntityId, useEffectiveMode: true, unknown)
-            == "Unknown Mode. Home Assistant has not provided an effective-mode reason.")
-        let blankReason = lookup([C.homeAwayEntityId: "unavailable", C.homeAwayReasonEntityId: "  "])
-        #expect(ClimateLogic.homeAwayStatus(blankReason) == .init(state: "Unavailable", reason: C.Copy.noReason))
-        #expect(ClimateLogic.homeAwayStatus(home).reason == reason)
-        // A room reads its own away_mode_active first, then the global sensor.
-        let room = C.rooms[0].climateEntityId
-        let roomAway = lookup([C.homeAwayEntityId: "Home", C.awayModeEntityId: "off", room: "heat_cool"],
-                              attributes: [room: ["away_mode_active": .bool(true)]])
-        #expect(ClimateLogic.awayNotice(climateEntityId: room, useEffectiveMode: false, roomAway)?.hasPrefix("Away Mode Active.") == true)
-        let globalAway = lookup([C.homeAwayEntityId: "Home", C.awayModeEntityId: "on"])
-        #expect(ClimateLogic.roomAwayMode(climateEntityId: room, globalAway))
-        #expect(ClimateLogic.awayNotice(climateEntityId: room, useEffectiveMode: false, globalAway) != nil)
-        #expect(ClimateLogic.awayNotice(climateEntityId: room, useEffectiveMode: false, home) == nil)
-    }
-
     @Test func integrationWarningOnlyWhenExplicitlyOff() {
         #expect(ClimateLogic.showsIntegrationWarning(lookup([C.integrationEntityId: "off"])))
         #expect(!ClimateLogic.showsIntegrationWarning(lookup([C.integrationEntityId: "on"])))

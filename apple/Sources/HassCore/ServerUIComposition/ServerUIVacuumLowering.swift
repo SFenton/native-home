@@ -49,7 +49,7 @@ enum ServerUIVacuumLowering {
         result.levels = document.levels.map { var level = $0; level.surface = lowered(level.surface); return level }
         result.dataSources += context.added
         if !context.styles.isEmpty {
-            result.stateStyles = ServerUIStateStyleLibrary(entries: (document.stateStyles?.entries ?? []) + context.styles)
+            result.stateStyles = ServerUIStateStyleLibrary(styles: (document.stateStyles?.styles ?? []) + context.styles)
         }
         return result
     }
@@ -77,7 +77,7 @@ enum ServerUIVacuumLowering {
     final class Context {
         private(set) var added: [D.Source] = []
         /// The saved styles the lowered tiles name, added to the document's library once.
-        private(set) var styles: [ServerUIStateStyleLibrary.Entry] = []
+        private(set) var styles: [StateStyle] = []
         private var known: Set<String>
         private var sourceByEntity: [String: String] = [:]
         private var fallbackNumber = 0
@@ -90,8 +90,8 @@ enum ServerUIVacuumLowering {
         }
 
         /// Adds `entry` to the library the first time its style is asked for.
-        func use(_ entry: ServerUIStateStyleLibrary.Entry) {
-            if !styles.contains(where: { $0.style.id == entry.style.id }) { styles.append(entry) }
+        func use(_ entry: StateStyle) {
+            if !styles.contains(where: { $0.id == entry.id }) { styles.append(entry) }
         }
 
         /// The source id for `entityId`, adding the source the first time.

@@ -7,7 +7,7 @@
   "capabilities": [
     "sh.actions.navigation@1", "sh.assets.publisher@1", "sh.backdrop@1",
     "sh.bindings@1", "sh.chrome@1", "sh.composition@1", "sh.grid@1",
-    "sh.page@1", "sh.power-toggle@1", "sh.sheet@1", "sh.shell@1",
+    "sh.page@1", "sh.sheet@1", "sh.shell@1", "sh.state-style@1",
     "sh.symbols@1", "sh.text@1", "sh.tiles@1"
   ],
   "assetManifestSha256": "9aee7dd449988eba3f8b622b2769ef5d507d6755df521319701602d06c0db245",
@@ -101,20 +101,17 @@
             },
             "children": [
               {
-                "id": "node-output", "type": "action-tile", "title": "Sample Output",
+                "id": "node-output", "type": "state-tile", "title": "Sample Output",
                 "icon": { "type": "sf-symbol", "name": "power", "rendering": "canonical", "unavailable": "fallback" },
-                "layout": { "span": 1 }, "binding": { "sourceId": "source-power", "projection": "power-tile@1" },
-                "props": { "family": "lights", "bodyActionId": "power", "actionOrder": ["power"], "stateText": "provider", "feedback": "policy" },
-                "action": {
-                  "type": "domain", "sourceId": "source-power", "intent": "power.toggle",
-                  "feedback": "policy", "confirmation": { "type": "policy" }
-                }
+                "layout": { "span": 1 },
+                "binding": { "entityId": "switch.demo_lamp", "styleId": "switch-plain" },
+                "props": {}
               },
               {
                 "id": "node-open-echo", "type": "navigation-tile", "title": "Inspect Sample",
                 "icon": { "type": "sf-symbol", "name": "info.circle", "rendering": "canonical", "unavailable": "fallback" },
                 "layout": { "span": 1 },
-                "props": { "family": "neutral", "selected": "navigation-path", "subtitle": { "type": "literal", "value": "Open an arbitrary page" } },
+                "props": { "selected": "navigation-path", "subtitle": { "type": "literal", "value": "Open an arbitrary page" } },
                 "action": { "type": "push", "pageId": "page-echo", "arguments": {}, "origin": "sender", "duplicate": "reuse-nearest" }
               }
             ]
@@ -144,7 +141,7 @@
             "id": "node-shelf-detail", "type": "navigation-tile", "title": "Inspect Sample",
             "icon": { "type": "sf-symbol", "name": "info.circle", "rendering": "canonical", "unavailable": "fallback" },
             "layout": { "span": 1 },
-            "props": { "family": "neutral", "selected": "navigation-path", "subtitle": { "type": "literal", "value": "The same page definition, in this tab" } },
+            "props": { "selected": "navigation-path", "subtitle": { "type": "literal", "value": "The same page definition, in this tab" } },
             "action": { "type": "push", "pageId": "page-echo", "arguments": {}, "origin": "sender", "duplicate": "reuse-nearest" }
           }
         ]
@@ -209,14 +206,14 @@
             "id": "node-palette-local", "type": "navigation-tile", "title": "Inspect Here",
             "icon": { "type": "sf-symbol", "name": "info.circle", "rendering": "canonical", "unavailable": "fallback" },
             "layout": { "span": 1 },
-            "props": { "family": "neutral", "selected": "navigation-path", "subtitle": { "type": "literal", "value": "Push inside this sheet" } },
+            "props": { "selected": "navigation-path", "subtitle": { "type": "literal", "value": "Push inside this sheet" } },
             "action": { "type": "push", "pageId": "page-echo", "arguments": {}, "origin": "sender", "duplicate": "reuse-nearest" }
           },
           {
             "id": "node-palette-external", "type": "navigation-tile", "title": "Inspect on Canvas",
             "icon": { "type": "sf-symbol", "name": "arrow.up.right", "rendering": "canonical", "unavailable": "fallback" },
             "layout": { "span": 1 },
-            "props": { "family": "neutral", "selected": "navigation-path", "subtitle": { "type": "literal", "value": "Close, then push in the presenting tab" } },
+            "props": { "selected": "navigation-path", "subtitle": { "type": "literal", "value": "Close, then push in the presenting tab" } },
             "action": {
               "type": "dismiss-then-push",
               "destination": { "type": "push", "pageId": "page-echo", "arguments": {}, "origin": "sender", "duplicate": "reuse-nearest" }
@@ -227,8 +224,20 @@
     ],
     "dataSources": [
       { "id": "source-entity", "kind": "ha-entity", "entityId": { "type": "literal", "value": "switch.demo_lamp" } },
-      { "id": "source-power", "kind": "model", "model": "power-toggle@1", "inputs": { "entityId": { "type": "literal", "value": "switch.demo_lamp" } } }
+      { "id": "source-power", "kind": "ha-entity", "entityId": { "type": "literal", "value": "switch.demo_lamp" } }
     ],
+    "stateStyles": {
+      "type": "state-styles@1",
+      "styles": [{
+        "id": "switch-plain", "name": "Switch", "domain": "switch",
+        "rules": [
+          { "states": ["off"], "class": "resting", "active": false },
+          { "states": ["on"], "class": "resting", "active": true },
+          { "states": ["unavailable", "unknown"], "class": "unknown", "active": false }
+        ],
+        "fallback": { "class": "unknown", "active": false }
+      }]
+    },
     "variables": {},
     "assets": [
       {

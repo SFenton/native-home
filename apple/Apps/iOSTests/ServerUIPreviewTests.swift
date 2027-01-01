@@ -380,15 +380,15 @@ final class ServerUIPreviewTests: XCTestCase {
         let sources = try ServerUIRendererFixture.publication().document.dataSources
         let bindings = UKServerUIBindings(sources: sources, context: context)
         let box = store.entity("switch.demo_lamp")
-        func shown() -> String? { bindings.powers["source-power"]?.projection(entityID: box.id, symbol: "power").text }
+        func shown() -> String? { bindings.read(.init(sourceId: "source-power", path: ["state"], kind: .string)).value?.string }
         store.replaceAll([EntityState(entityId: box.id, state: "on")])
         XCTAssertFalse(context.valuesPending)
-        XCTAssertEqual(shown(), "On")
+        XCTAssertEqual(shown(), "on")
         live.lifecycle.stop()
         XCTAssertTrue(store.entity(box.id) === box)
-        XCTAssertEqual(shown(), "On")
+        XCTAssertEqual(shown(), "on")
         store.apply([EntityState(entityId: box.id, state: "off")])
-        XCTAssertEqual(shown(), "Off")
+        XCTAssertEqual(shown(), "off")
     }
 
     func testReadOnlyCallerFailsWithoutChangingLiveStateOrReportingSuccess() async throws {
@@ -396,16 +396,11 @@ final class ServerUIPreviewTests: XCTestCase {
         store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "off")])
         let live = try UKServerUIPreviewLiveData(configuration: .init(server: "https://home.example.com", accountID: "demo"),
                                                credential: "test-only-token", directory: directory, store: store)
-        let publication = try ServerUIRendererFixture.publication()
-        let bindings = UKServerUIBindings(sources: publication.document.dataSources, context: live.context)
-        let power = try XCTUnwrap(bindings.powers["source-power"])
-        func projection() -> UKServerUIPowerSource.Projection { power.projection(entityID: "switch.demo_lamp", symbol: "power") }
-        XCTAssertEqual(projection().spec.phase, .ready, "Read-only design keeps production control geometry")
-        try power.perform(entityID: "switch.demo_lamp", spec: projection().spec)
-        let settled = await HostedPage.settle { !power.hasPendingIntent }
-        XCTAssertTrue(settled)
+        do {
+            try await live.caller.callService("switch", "turn_on", data: ["entity_id": "switch.demo_lamp"])
+            XCTFail("A live service call was accepted")
+        } catch { XCTAssertEqual(error as? UKServerUIPreviewLiveData.Failure, .commandsDisabled) }
         XCTAssertEqual(live.caller.blockedCommands, 1)
-        XCTAssertTrue(projection().failed)
         XCTAssertEqual(store.value("switch.demo_lamp")?.state, "off")
         do {
             _ = try await live.caller.callServiceWithResponse("script", "demo_run", data: [:])

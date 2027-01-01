@@ -40,32 +40,6 @@ struct HouseConfigOutsideFacadesTests {
         }
     }
 
-    // MARK: - Script-powered devices
-
-    @Test func scriptPowerDevicesComeFromTheDocument() {
-        let device = ScriptPowerActions(activeEntityId: "input_boolean.demo_a", onScript: "demo_on", offScript: "demo_off")
-        let source = Self.source { $0.media.scriptPowerDevices = [device] }
-        HouseConfigSource.$scoped.withValue(source) {
-            #expect(ScriptPowerActions.all == [device])
-            #expect(ScriptPowerActions.toggleScript == "demo_off")
-        }
-    }
-
-    @Test func missingScriptPowerDevicesAnswerNone() {
-        let source = Self.source { $0.media.scriptPowerDevices = nil }
-        HouseConfigSource.$scoped.withValue(source) {
-            #expect(ScriptPowerActions.all.isEmpty)
-            #expect(ScriptPowerActions.toggleScript.isEmpty)
-        }
-    }
-
-    @Test func theDemoHouseResolvesScriptPowerDevices() {
-        HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            #expect(ScriptPowerActions.all.count == 2)
-            #expect(ScriptPowerActions.all.allSatisfy { $0.activeEntityId.contains("demo_") && $0.onScript.hasPrefix("demo_") })
-        }
-    }
-
     // MARK: - Source-select remote
 
     @Test func sourceSelectRemoteIdComesFromTheDocument() {
@@ -110,7 +84,6 @@ struct HouseConfigOutsideFacadesTests {
     @Test func theDemoHouseCarriesTheNewFieldsAndTheyRoundTrip() throws {
         let demo = DemoHouse.config
         #expect(demo.home.airQualityEntityId != nil && demo.home.sunEntityId != nil)
-        #expect(demo.media.scriptPowerDevices != nil)
         #expect(demo.media.sourceSelect.remoteId != nil)
         #expect(try HouseConfig.decode(demo.encoded()) == demo)
     }
@@ -119,7 +92,6 @@ struct HouseConfigOutsideFacadesTests {
         var house = DemoHouse.config
         house.home.airQualityEntityId = nil
         house.home.sunEntityId = nil
-        house.media.scriptPowerDevices = nil
         house.media.sourceSelect.remoteId = nil
         #expect(try HouseConfig.decode(house.encoded()) == house)
     }

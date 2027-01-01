@@ -1,5 +1,7 @@
 # Vacuum sheet
 
+W06: robot state maps are authored styles, not runtime built-ins. The native lowering keeps its explicit robot style and remains independent of style-library presets.
+
 > **Superseded — do not extend; delete when domain migrates to Studio.**
 
 > **What:** the robot vacuum sheet (map, status tiles, Controls/Rooms/Auto-Clean/Dock/Info tabs, area editor, cleaning report). **Read when:** opening a vacuum from any screen or changing vacuum controls.

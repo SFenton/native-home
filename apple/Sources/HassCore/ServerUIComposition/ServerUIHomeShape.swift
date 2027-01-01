@@ -36,10 +36,6 @@ extension ServerUICompositionShape {
             ])
         ])
     }()
-    static let homeLightSource: Shape = {
-        object(["id": id, "kind": fixed("model"), "model": fixed("home-light@1"),
-                "inputs": object(["entityId": literalEntity, "memberEntityIds": .optional(array(literalEntity, 64))])])
-    }()
     static let statusAppearance: Shape = {
         object(["icon": symbolSlot, "glyph": .optional(solidSlot), "fill": fillSlot])
     }()
