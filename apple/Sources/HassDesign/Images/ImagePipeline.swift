@@ -76,7 +76,7 @@ public final class ImagePipeline: Sendable {
 
     // MARK: - Storage
 
-    private final class MemoryEntry {
+    private final class MemoryEntry: Sendable {
         let image: CGImage
         let maxPixel: Int
         init(image: CGImage, maxPixel: Int) {
@@ -94,7 +94,13 @@ public final class ImagePipeline: Sendable {
     private let directory: URL
     private let session: URLSession
     private let cappedStreaming: Bool
-    private let inFlight = OSAllocatedUnfairLock<[String: Task<Data?, Never>]>(initialState: [:])
+    private let beforeCommit: (@Sendable () -> Void)?
+    private struct Flight {
+        let generation: Int
+        let task: Task<Data?, Never>
+    }
+    private let inFlight = OSAllocatedUnfairLock<[String: Flight]>(initialState: [:])
+    /// Also guards every memory/disk mutation so a response can never outlive a wipe.
     private let authorization = OSAllocatedUnfairLock<(authorizer: (any ImageRequestAuthorizing)?, generation: Int)>(initialState: (nil, 0))
 
     /// Creates a pipeline.
@@ -103,7 +109,14 @@ public final class ImagePipeline: Sendable {
     ///   - session: The session that fetches (tests pass one with a stub protocol).
     ///   - memoryLimit: Decoded bytes kept in memory.
     ///   - diskLimit: Bytes kept on disk.
-    public init(directory: URL? = nil, session: URLSession? = nil, memoryLimit: Int = 96 << 20, diskLimit: Int = 200 << 20) {
+    public convenience init(directory: URL? = nil, session: URLSession? = nil, memoryLimit: Int = 96 << 20, diskLimit: Int = 200 << 20) {
+        self.init(directory: directory, session: session, memoryLimit: memoryLimit, diskLimit: diskLimit, beforeCommit: nil)
+    }
+
+    /// The test hook gates a response after its preliminary generation check, immediately before the atomic commit.
+    init(directory: URL?, session: URLSession?, memoryLimit: Int = 96 << 20, diskLimit: Int = 200 << 20,
+         beforeCommit: (@Sendable () -> Void)?) {
+        self.beforeCommit = beforeCommit
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         self.directory = directory ?? caches.appendingPathComponent("FentonImages", isDirectory: true)
         try? FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
@@ -138,30 +151,33 @@ public final class ImagePipeline: Sendable {
         return components.url?.absoluteString ?? url.absoluteString
     }
 
-        /// The key used by memory, disk, in-flight requests and views; an authenticated cache is scoped per origin and user.
-        public func cacheKey(for url: URL) -> String {
-            let key = Self.key(for: url)
-            guard let scope = authorization.withLock({ $0.authorizer?.cacheScope(for: url) }) else { return key }
-            return scope + "\u{0}" + key
+    private func identity(for url: URL) -> (key: String, generation: Int) {
+        let key = Self.key(for: url)
+        return authorization.withLock { state in
+            let scope = state.authorizer?.cacheScope(for: url)
+            return (scope.map { $0 + "\u{0}" + key } ?? key, state.generation)
         }
+    }
 
-        /// Installs an authorizer without touching other origins. Sign-out clears it and wipes every cached image.
-        public func setAuthorizer(_ authorizer: (any ImageRequestAuthorizing)?) {
-            let previous = authorization.withLock { state -> (any ImageRequestAuthorizing)? in
-                let old = state.authorizer; state.authorizer = authorizer; state.generation += 1; return old
-            }
-            if previous != nil, authorizer == nil {
-                let tasks = inFlight.withLock { let tasks = $0; $0.removeAll(); return tasks }
-                tasks.values.forEach { $0.cancel() }
-                removeAll()
-            }
-        }
+    /// The key used by memory, disk, in-flight requests and views; an authenticated cache is scoped per origin and user.
+    public func cacheKey(for url: URL) -> String { identity(for: url).key }
 
-        public func image(for url: URL, maxPixel: Int) async -> CGImage? {
-            var result: CGImage?
-            for await value in images(for: url, maxPixel: maxPixel) { result = value }
-            return result
+    /// Installs an authorizer without touching other origins. Sign-out clears it and wipes every cached image.
+    public func setAuthorizer(_ authorizer: (any ImageRequestAuthorizing)?) {
+        let tasks = authorization.withLock { state -> [Task<Data?, Never>] in
+            state.authorizer = authorizer
+            state.generation += 1
+            guard authorizer == nil else { return [] }
+            return clearLocked()
         }
+        tasks.forEach { $0.cancel() }
+    }
+
+    public func image(for url: URL, maxPixel: Int) async -> CGImage? {
+        var result: CGImage?
+        for await value in images(for: url, maxPixel: maxPixel) { result = value }
+        return result
+    }
     /// Whether cached bytes described by `metadata` can be used for `url` without asking the server.
     public static func freshness(of metadata: Metadata, for url: URL, now: Date = .now) -> Freshness {
         if metadata.source != digest(url.absoluteString) { return .replaced }
@@ -189,7 +205,11 @@ public final class ImagePipeline: Sendable {
 
     /// An image already decoded in memory for `url`'s key, at any size, for a view's first frame.
     public func memoryImage(for url: URL) -> CGImage? {
-        memory.cache.object(forKey: cacheKey(for: url) as NSString)?.image
+        let key = Self.key(for: url)
+        return authorization.withLock { state in
+            let scoped = state.authorizer?.cacheScope(for: url).map { $0 + "\u{0}" + key } ?? key
+            return memory.cache.object(forKey: scoped as NSString)?.image
+        }
     }
 
     /// The images to show for `url`, best first: the cached image (memory or disk) at once if there is one, then
@@ -208,18 +228,23 @@ public final class ImagePipeline: Sendable {
     }
 
     private func load(_ url: URL, maxPixel: Int, yield: @Sendable (CGImage) -> Void) async {
-        let key = cacheKey(for: url)
-        let generation = authorization.withLock { $0.generation }
-        let stored = readMetadata(key)
+        let (key, generation) = identity(for: url)
+        let stored = authorization.withLock { state -> Metadata? in
+            guard state.generation == generation else { return nil }
+            return readMetadata(key)
+        }
         var shown = false
 
-        if let entry = memory.cache.object(forKey: key as NSString), entry.maxPixel >= maxPixel {
+        if let entry = authorization.withLock({ state -> MemoryEntry? in
+            guard state.generation == generation else { return nil }
+            return memory.cache.object(forKey: key as NSString)
+        }), entry.maxPixel >= maxPixel {
             Telemetry.count("image.memoryHits")
             yield(entry.image)
             shown = true
-        } else if let stored, let data = readData(key), let image = decode(data, maxPixel: maxPixel) {
+        } else if stored != nil, let data = readData(key, generation: generation), let image = decode(data, maxPixel: maxPixel),
+                  remember(image, key: key, maxPixel: maxPixel, generation: generation) {
             Telemetry.count("image.diskHits")
-            remember(image, key: key, maxPixel: maxPixel)
             yield(image)
             shown = true
         }
@@ -232,9 +257,9 @@ public final class ImagePipeline: Sendable {
         let conditional = freshness == .stale ? stored : nil
         guard let data = await fetch(url, key: key, conditional: conditional, generation: generation) else { return }
         if shown, freshness == .stale, let stored, stored.etag != nil || stored.lastModified != nil,
-           let cached = readData(key), cached == data { return }
+           let cached = readData(key, generation: generation), cached == data { return }
         guard !Task.isCancelled, let image = decode(data, maxPixel: maxPixel) else { return }
-        remember(image, key: key, maxPixel: maxPixel)
+        guard remember(image, key: key, maxPixel: maxPixel, generation: generation) else { return }
         yield(image)
     }
 
@@ -242,15 +267,21 @@ public final class ImagePipeline: Sendable {
 
     /// Fetches `url`, sharing one request per key. Returns new bytes, or `nil` for `304`, failures and errors.
     private func fetch(_ url: URL, key: String, conditional: Metadata?, generation: Int) async -> Data? {
-        let task: Task<Data?, Never> = inFlight.withLock { tasks in
-            if let existing = tasks[key] { return existing }
-            let created = Task { await self.request(url, key: key, conditional: conditional, generation: generation) }
-            tasks[key] = created
-            return created
+        let task: Task<Data?, Never>? = authorization.withLock { state in
+            guard state.generation == generation else { return nil }
+            return inFlight.withLock { tasks in
+                if let existing = tasks[key], existing.generation == generation { return existing.task }
+                let stale = tasks[key]?.task
+                let created = Task { await self.request(url, key: key, conditional: conditional, generation: generation) }
+                tasks[key] = Flight(generation: generation, task: created)
+                stale?.cancel()
+                return created
+            }
         }
+        guard let task else { return nil }
         let data = await task.value
         inFlight.withLock { tasks in
-            if tasks[key] == task { tasks[key] = nil }
+            if tasks[key]?.task == task { tasks[key] = nil }
         }
         return data
     }
@@ -261,7 +292,11 @@ public final class ImagePipeline: Sendable {
         if let modified = conditional?.lastModified { request.setValue(modified, forHTTPHeaderField: "If-Modified-Since") }
         let interval = Telemetry.begin(Telemetry.Name.imageFetch)
         do {
-            let authorizer = authorization.withLock { $0.authorizer }
+            let state = authorization.withLock { state -> (valid: Bool, authorizer: (any ImageRequestAuthorizing)?) in
+                (state.generation == generation, state.authorizer)
+            }
+            guard state.valid else { return nil }
+            let authorizer = state.authorizer
             let scoped = authorizer?.cacheScope(for: url) != nil
             if scoped, let authorizer { request = try await authorizer.authorize(request, forceRefresh: false) }
             var (data, response) = try await loadData(request, scoped: scoped)
@@ -278,13 +313,15 @@ public final class ImagePipeline: Sendable {
                 metadata.validatedAt = .now
                 metadata.maxAge = Self.maxAge(from: http)
                 guard authorization.withLock({ $0.generation == generation }) else { return nil }
-                writeMetadata(metadata, key: key)
+                beforeCommit?()
+                let validated = metadata
+                guard let data = commit(generation, { writeMetadata(validated, key: key); return readDataLocked(key) }) else { return nil }
                 Telemetry.end(interval, detail: "304")
                 Telemetry.count("image.notModified")
-                return readData(key)
+                return data
             }
             if http.statusCode == 403 || http.statusCode == 404 {
-                if authorization.withLock({ $0.generation == generation }) { evict(key) }
+                _ = commit(generation) { evict(key) }
                 Telemetry.end(interval, detail: "\(http.statusCode)")
                 return nil
             }
@@ -300,7 +337,9 @@ public final class ImagePipeline: Sendable {
                 maxAge: Self.maxAge(from: http)
             )
             guard authorization.withLock({ $0.generation == generation }) else { return nil }
-            write(data, metadata: metadata, key: key)
+            beforeCommit?()
+            let bytes = data
+            guard commit(generation, { write(bytes, metadata: metadata, key: key) }) != nil else { return nil }
             Telemetry.end(interval, value: Double(data.count), detail: "200")
             Telemetry.count(conditional == nil ? "image.fetches" : "image.changed")
             return data
@@ -350,12 +389,23 @@ public final class ImagePipeline: Sendable {
         }
     }
 
-    private func remember(_ image: CGImage, key: String, maxPixel: Int) {
-        memory.cache.setObject(MemoryEntry(image: image, maxPixel: maxPixel),
-                               forKey: key as NSString, cost: image.bytesPerRow * image.height)
+    @discardableResult
+    private func remember(_ image: CGImage, key: String, maxPixel: Int, generation: Int) -> Bool {
+        commit(generation) {
+            memory.cache.setObject(MemoryEntry(image: image, maxPixel: maxPixel),
+                                   forKey: key as NSString, cost: image.bytesPerRow * image.height)
+        } != nil
     }
 
     // MARK: - Disk
+
+    /// The final generation check and mutation share the wipe's lock. The optional test gate is deliberately outside it.
+    private func commit<T: Sendable>(_ generation: Int, _ mutation: @Sendable () -> T) -> T? {
+        authorization.withLock { state in
+            guard state.generation == generation else { return nil }
+            return mutation()
+        }
+    }
 
     /// Hex SHA-256 of `text`, for file names and stored source URLs.
     static func digest(_ text: String) -> String {
@@ -377,7 +427,14 @@ public final class ImagePipeline: Sendable {
         return try? JSONDecoder().decode(Metadata.self, from: data)
     }
 
-    private func readData(_ key: String) -> Data? {
+    private func readData(_ key: String, generation: Int) -> Data? {
+        authorization.withLock { state in
+            guard state.generation == generation else { return nil }
+            return readDataLocked(key)
+        }
+    }
+
+    private func readDataLocked(_ key: String) -> Data? {
         let url = fileURL(key, ".img")
         // Touch it so trimming drops the least recently shown images first.
         try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
@@ -408,6 +465,10 @@ public final class ImagePipeline: Sendable {
 
     /// Deletes the oldest images until the disk store is under ``diskLimit``.
     public func trimDisk() {
+        authorization.withLock { _ in trimDiskLocked() }
+    }
+
+    private func trimDiskLocked() {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         guard let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys)
             .filter({ $0.pathExtension == "img" }) else { return }
@@ -427,19 +488,33 @@ public final class ImagePipeline: Sendable {
 
     /// Bytes on disk and file count, for the Performance screen.
     public func diskUsage() -> (bytes: Int, files: Int) {
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])
-            .filter { $0.pathExtension == "img" }) ?? []
-        let bytes = files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
-        return (bytes, files.count)
+        authorization.withLock { _ in
+            let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.fileSizeKey])
+                .filter { $0.pathExtension == "img" }) ?? []
+            let bytes = files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+            return (bytes, files.count)
+        }
     }
 
     /// Empties memory and disk.
     public func removeAll() {
-        _ = authorization.withLock { $0.generation += 1 }
-        let tasks = inFlight.withLock { let tasks = $0; $0.removeAll(); return tasks }
-        tasks.values.forEach { $0.cancel() }
+        let tasks = authorization.withLock { state -> [Task<Data?, Never>] in
+            state.generation += 1
+            return clearLocked()
+        }
+        tasks.forEach { $0.cancel() }
+    }
+
+    /// Called only while holding the generation lock; disk and memory disappear in the same critical section.
+    private func clearLocked() -> [Task<Data?, Never>] {
+        let tasks = inFlight.withLock { flights in
+            let tasks = flights.values.map(\.task)
+            flights.removeAll()
+            return tasks
+        }
         memory.cache.removeAllObjects()
         try? FileManager.default.removeItem(at: directory)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return tasks
     }
 }

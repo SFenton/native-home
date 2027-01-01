@@ -81,12 +81,81 @@ struct ImagePipelineTests {
             return request
         }
     }
+
+    @Test func wipeDuringAuthorizedResponseCannotRepopulateMemoryOrDisk() async {
+        let gate = Gate()
+        let (pipeline, directory) = makePipeline(beforeCommit: { gate.checkpoint() })
+        let url = URL(string: "https://example.com/api/fenton_home/http_proxy/demo-items")!
+        pipeline.setAuthorizer(Auth())
+        let key = pipeline.cacheKey(for: url)
+        StubImageProtocol.handler = { _ in .init(status: 200, body: pngData(width: 8, height: 8)) }
+        gate.arm()
+        let fetch = Task { await pipeline.image(for: url, maxPixel: 64) }
+        #expect(await gate.waitForCheckpoint())
+        pipeline.removeAll()
+        gate.release.signal()
+        #expect(await fetch.value == nil)
+        #expect(pipeline.memoryImage(for: url) == nil)
+        #expect(pipeline.diskUsage().files == 0)
+        #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent(ImagePipeline.digest(key) + ".img").path))
+        #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent(ImagePipeline.digest(key) + ".json").path))
+    }
+
+    @Test func wipeDuringAuthorizedRevalidationCannotRestoreMetadata() async {
+        let gate = Gate()
+        let (pipeline, directory) = makePipeline(beforeCommit: { gate.checkpoint() })
+        let url = URL(string: "https://example.com/api/fenton_home/http_proxy/demo-items")!
+        pipeline.setAuthorizer(Auth())
+        let key = pipeline.cacheKey(for: url)
+        StubImageProtocol.handler = { request in
+            if request.value(forHTTPHeaderField: "If-None-Match") != nil { return .init(status: 304) }
+            return .init(status: 200, headers: ["ETag": "\"v1\"", "Cache-Control": "no-cache"], body: pngData(width: 8, height: 8))
+        }
+        #expect(await collect(pipeline, url).count == 1)
+        gate.arm()
+        let fetch = Task { await pipeline.image(for: url, maxPixel: 64) }
+        #expect(await gate.waitForCheckpoint())
+        pipeline.removeAll()
+        gate.release.signal()
+        _ = await fetch.value
+        #expect(pipeline.memoryImage(for: url) == nil)
+        #expect(pipeline.diskUsage().files == 0)
+        #expect(!FileManager.default.fileExists(atPath: directory.appendingPathComponent(ImagePipeline.digest(key) + ".json").path))
+    }
+
+    private final class Gate: @unchecked Sendable {
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        private let lock = NSLock()
+        private var armed = false
+        private var used = false
+        func arm() { lock.lock(); defer { lock.unlock() }; armed = true }
+        func waitForCheckpoint() async -> Bool {
+            await Task.detached { [self] in wait() }.value
+        }
+        private func wait() -> Bool {
+            entered.wait(timeout: .now() + 5) == .success
+        }
+        func checkpoint() {
+            lock.lock()
+            guard armed, !used else { lock.unlock(); return }
+            used = true
+            lock.unlock()
+            entered.signal()
+            _ = release.wait(timeout: .now() + 10)
+        }
+    }
     private func makePipeline() -> (ImagePipeline, URL) {
+        makePipeline(beforeCommit: nil)
+    }
+
+    private func makePipeline(beforeCommit: (@Sendable () -> Void)?) -> (ImagePipeline, URL) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("images-\(UUID())")
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubImageProtocol.self]
         StubImageProtocol.requests = []
-        return (ImagePipeline(directory: directory, session: URLSession(configuration: configuration), diskLimit: 10_000), directory)
+        return (ImagePipeline(directory: directory, session: URLSession(configuration: configuration), diskLimit: 10_000,
+                              beforeCommit: beforeCommit), directory)
     }
 
     private func collect(_ pipeline: ImagePipeline, _ url: URL, pixels: Int = 64) async -> [CGImage] {
