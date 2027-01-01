@@ -157,7 +157,9 @@ final class UKTodoPickerRow: UKRowView {
                                                       withConfiguration: UIImage.SymbolConfiguration(textStyle: .footnote, scale: .small)))
 
     init(title: String, identifier: String) {
-        super.init(.init(title, value: " ", style: .form))
+        var content = UKRowContent(title, value: " ", style: .form)
+        content.titleInk = .label; content.valueInk = .label
+        super.init(content)
         chevrons.tintColor = UKDesignInk.secondary
         chevrons.setContentHuggingPriority(.required, for: .horizontal)
         setAccessory(chevrons)

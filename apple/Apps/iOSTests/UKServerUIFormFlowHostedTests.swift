@@ -119,6 +119,33 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         XCTAssertEqual(session.engine.failedAttachment("files"), "file")
         let retried = await FeatureHost.settleAsync(until: { updates >= 5 && FeatureHost.view(identifier + ".file.retry", in: row) != nil })
         XCTAssertTrue(retried, "retry failure must wake observation and draw the per-file Retry action")
+
+        session.engine.detach("files", id: "file")
+        row.picked(.init(id: "bad", identity: "", data: Data([1]), contentType: "text/plain", filename: "bad.txt"))
+        let error = try XCTUnwrap(FeatureHost.view(identifier + ".error", in: row) as? UILabel)
+        XCTAssertEqual(error.text, "This file type is not supported.")
+        XCTAssertFalse(error.isHidden)
+        XCTAssertTrue(session.canSave)
+        var started: [String] = []
+        var resume: CheckedContinuation<ServerUIUploadPayload?, Never>?
+        let loading = Task {
+            await row.load(["first", "second"]) { id in
+                started.append(id)
+                if id == "first" { return await withCheckedContinuation { resume = $0 } }
+                return .init(id: id, identity: "", data: Data([2]), contentType: "application/pdf", filename: "\(id).pdf")
+            }
+        }
+        let waiting = await FeatureHost.settleAsync(until: { resume != nil && !session.canSave })
+        XCTAssertTrue(waiting)
+        XCTAssertEqual(session.loadingAttachmentFields, ["files"])
+        XCTAssertEqual(started, ["first"])
+        XCTAssertTrue(error.isHidden)
+        resume?.resume(returning: .init(id: "first", identity: "", data: Data([1]), contentType: "application/pdf", filename: "first.pdf"))
+        await loading.value
+        XCTAssertTrue(session.canSave)
+        XCTAssertTrue(session.loadingAttachmentFields.isEmpty)
+        XCTAssertEqual(started, ["first", "second"])
+        XCTAssertEqual(session.engine.attachments("files").map(\.id), ["first", "second"])
     }
 
     private struct AttachmentReading: ServerUIReading {

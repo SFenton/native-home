@@ -1,6 +1,7 @@
 #if os(iOS)
 import HassCore
 import HassDesign
+import Observation
 import UIKit
 
 // MARK: - Form-flow factory
@@ -26,10 +27,12 @@ enum UKServerUIFormFlowFactory {
 
 /// Projects ``ServerUIFormFlowSession`` into the generic UIKit form protocols without a second state path.
 @MainActor
+@Observable
 final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFormSessionViews {
     let identity: ServerUIDraft.Identity
     private let flow: ServerUIFormFlowSession
     private let footer = UKFormStepFooter()
+    private(set) var loadingAttachmentFields = Set<String>()
 
     init(ownerID: String, flow: ServerUIFormFlowSession) {
         identity = .init(ownerId: ownerID, recordId: UUID().uuidString)
@@ -74,7 +77,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         guard currentPrimaryIsSubmit else { return nil }
         return actionTitle(currentStep.primary)
     }
-    var canSave: Bool { currentPrimaryIsSubmit && !isBusy && primaryEnabled && flow.canSubmit && !flow.engine.hasUnrecoverableSubmitBlock }
+    var canSave: Bool { currentPrimaryIsSubmit && !isBusy && loadingAttachmentFields.isEmpty && primaryEnabled && flow.canSubmit && !flow.engine.hasUnrecoverableSubmitBlock }
     var error: String? { nil }
     var canReset: Bool { false }
     var resetLabel: String { "Reset Changes" }
@@ -104,7 +107,10 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         flow.set(key, json(value))
     }
 
-    func save() async throws { await flow.press("primary") }
+    func save() async throws {
+        guard loadingAttachmentFields.isEmpty else { throw ServerUIRecordFailure.busy }
+        await flow.press("primary")
+    }
     func reset() throws { throw ServerUIRecordFailure.invalidValue }
     func discard() throws { _ = flow.exit(confirmed: true) }
 
@@ -167,10 +173,14 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
             weak var mounted: UKAttachmentsView?
             let row = UKAttachmentsView(config: config, identifier: identifier) { [weak self] upload in
                 guard let self, let field = authored.identity else { return }
-                _ = self.flow.engine.attach(field, upload)
+                if !self.flow.engine.attach(field, upload) { mounted?.showError(self.flow.engine.attachmentError(field, upload)) }
                 mounted?.show(self.flow.engine.attachments(field), failed: self.flow.engine.failedAttachment(field))
             }
             mounted = row
+            row.onLoadingChanged = { [weak self] loading in
+                guard let self, let field = authored.identity else { return }
+                if loading { self.loadingAttachmentFields.insert(field) } else { self.loadingAttachmentFields.remove(field) }
+            }
             row.actions(retry: { [weak self] id in Task { if let field = authored.identity { await self?.flow.engine.retry(field, id: id) } } },
                         remove: { [weak self, weak row] id in
                             guard let self, let field = authored.identity else { return }

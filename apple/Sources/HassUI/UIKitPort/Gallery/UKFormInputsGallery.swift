@@ -72,16 +72,27 @@ extension UKGallery {
         let attachmentStatus = UILabel(); attachmentStatus.text = "No attachments"; attachmentStatus.accessibilityIdentifier = "form-files.status"
         let pickDemo = UIButton(type: .system); pickDemo.setTitle("Demo pick", for: .normal); pickDemo.accessibilityIdentifier = "form-files.demo"
         let uploadDemo = UIButton(type: .system); uploadDemo.setTitle("Upload", for: .normal); uploadDemo.accessibilityIdentifier = "form-files.upload"
+        weak var attachmentView = attachments
+        var galleryFlow: UKServerUIFormFlowSession?
+        let galleryHost = GalleryFormHost()
         attachments.onPick { [weak attachments, weak attachmentStatus] file in
             attachments?.show([file], failed: nil); attachmentStatus?.text = "Picked \(file.filename)"
         }
         attachments.actions(retry: { _ in }, remove: { [weak attachments, weak attachmentStatus] _ in
             attachments?.show([], failed: nil); attachmentStatus?.text = "Removed"
         })
-        pickDemo.addAction(UIAction { [weak attachments] _ in
-            attachments?.picked(.init(id: "demo-file", identity: "demo-file", data: Data([1, 2, 3]), contentType: "application/pdf", filename: "example.pdf"))
+        pickDemo.addAction(UIAction { _ in
+            if scenario == "form-flow-v2", galleryFlow == nil { return }
+            attachmentView?.picked(.init(id: "demo-file", identity: "demo-file", data: Data([1, 2, 3]), contentType: "application/pdf", filename: "example.pdf"))
+            if let files = galleryFlow?.engine.attachments("files"), let file = files.last { attachmentStatus.text = "Picked \(file.filename)" }
         }, for: .touchUpInside)
-        uploadDemo.addAction(UIAction { [weak attachmentStatus] _ in attachmentStatus?.text = "Uploaded (demo)" }, for: .touchUpInside)
+        uploadDemo.addAction(UIAction { _ in
+            guard scenario == "form-flow-v2", let session = galleryFlow else { attachmentStatus.text = "Upload unavailable"; return }
+            Task { @MainActor in
+                try? await session.save()
+                attachmentStatus.text = session.engine.done ? "Uploaded \(galleryHost.uploads.count) file(s)" : session.engine.error ?? "Upload failed"
+            }
+        }, for: .touchUpInside)
         weak var choiceView: UKTodoPickerRow?
         weak var choiceLabel: UILabel?
         func choose(_ value: String) {
@@ -113,6 +124,23 @@ extension UKGallery {
             scenario == "bound-controls" ? [color, slider, hold, counter, text, time, date] :
             scenario == "schedule-editor" ? [schedule] : [color, slider, schedule, rows, text, list, weekdays, attachments, time, date, hold, counter]
         views.forEach { stack.addArrangedSubview($0) }
+        if scenario == "form-flow-v2" {
+            let (definition, flow) = Self.attachmentFlow()
+            let factory = UKServerUIFormFlowFactory.make(definition, flow: flow, host: galleryHost, reader: GalleryFormReading())
+            Task { @MainActor [weak self, weak stack, weak attachments] in
+                guard let opened = try? await factory.open(), let session = opened as? UKServerUIFormFlowSession,
+                      let field = session.groups.first?.fields.first,
+                      let control = session.control(for: field, identifier: "form-files", report: { _ in }),
+                      let row = control.view as? UKAttachmentsView, let stack, let attachments,
+                      let index = stack.arrangedSubviews.firstIndex(of: attachments) else { return }
+                galleryFlow = session; attachmentView = row
+                stack.removeArrangedSubview(attachments); attachments.removeFromSuperview()
+                stack.insertArrangedSubview(row, at: index)
+                control.update(field, true)
+                self?.galleryControl = control
+                self?.galleryFlow = session
+            }
+        }
         if interactive {
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(2))
@@ -135,18 +163,28 @@ extension UKGallery {
                     try? await Task.sleep(for: .seconds(1))
                     uploadDemo.sendActions(for: .touchUpInside)
                     try? await Task.sleep(for: .seconds(1))
-                    if let remove = HostedDescendant.button("Remove", in: attachments) { remove.sendActions(for: .touchUpInside) }
+                    if let attachmentView, let remove = HostedDescendant.button("Remove", in: attachmentView) {
+                        remove.sendActions(for: .touchUpInside)
+                        if galleryFlow?.engine.attachments("files").isEmpty == true { attachmentStatus.text = "Removed" }
+                    }
                 } else if scenario == "bound-controls" {
                     (Self.find("bound-color.warm", in: stack) as? UIButton)?.sendActions(for: .touchUpInside)
+                    try? await Task.sleep(for: .milliseconds(600))
                     if let kelvin = Self.find("bound-color.kelvin", in: stack) as? UISlider { kelvin.value = 22; kelvin.sendActions(for: .valueChanged) }
-                    slider.accessibilityIncrement(); slider.accessibilityIncrement()
-                    try? await Task.sleep(for: .seconds(1))
-                    hold.sendActions(for: .touchDown); try? await Task.sleep(for: .seconds(1)); hold.sendActions(for: .touchUpInside)
+                    try? await Task.sleep(for: .milliseconds(600))
+                    hold.sendActions(for: .touchDown); hold.sendActions(for: .touchUpInside)
+                    try? await Task.sleep(for: .milliseconds(600))
+                    hold.sendActions(for: .touchDown); try? await Task.sleep(for: .milliseconds(800)); hold.sendActions(for: .touchUpInside)
+                    try? await Task.sleep(for: .milliseconds(600))
                     if let field = Self.find("bound-text" + ".input", in: stack) as? UITextField { field.text = "Example message"; field.sendActions(for: .editingChanged) }
+                    try? await Task.sleep(for: .milliseconds(600))
                     (Self.find("bound-text" + ".submit", in: stack) as? UIButton)?.sendActions(for: .touchUpInside)
-                    try? await Task.sleep(for: .seconds(1))
+                    try? await Task.sleep(for: .milliseconds(600))
                     time.picker.date = time.picker.date.addingTimeInterval(3600); time.picker.sendActions(for: .valueChanged)
+                    try? await Task.sleep(for: .milliseconds(600))
                     date.picker.date = date.picker.date.addingTimeInterval(86_400); date.picker.sendActions(for: .valueChanged)
+                    try? await Task.sleep(for: .milliseconds(600))
+                    slider.accessibilityIncrement(); slider.accessibilityIncrement()
                     scroll.scrollRectToVisible(date.convert(date.bounds, to: scroll), animated: true)
                 } else {
                     if let chip = Self.find("form-days.tuesday", in: stack) as? UKChipButton { chip.sendActions(for: .touchUpInside) }
@@ -172,6 +210,52 @@ extension UKGallery {
         for child in root.subviews { if let found = find(id, in: child) { return found } }
         return nil
     }
+    private var galleryControl: UKServerUIFormControl?
+    private var galleryFlow: UKServerUIFormFlowSession?
+    private static func attachmentFlow() -> (ServerUICompositionDocument.Form, ServerUIFormFlow) {
+        let field = ServerUIFormFlow.Field(id: "files", key: nil, label: "Files", control: .attachments(.init(sources: ["photos", "files"],
+            accept: ["image/*", "application/pdf"], maxFiles: 3, maxFileBytes: 15_728_640, addLabel: "Add Attachment", operation: "upload")),
+            placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil)
+        let upload = ServerUIFormFlow.Operation(id: "upload", kind: .response, service: "", target: nil, data: [], timeoutSeconds: 2,
+            mode: .blocking, busyText: nil, when: nil, reuse: false, idempotencyKey: nil, failWhen: nil, failureText: .literal(.string("Upload failed")),
+            blocksSubmit: false, assign: [], then: [], status: [], exitWhileBusy: nil, http: .init(requestId: "demo-upload", upload: true))
+        let save = ServerUIFormFlow.Operation(id: "save", kind: .response, service: "demo_catalog.save_entry", target: nil,
+            data: [.uploads(key: "files", field: "files", path: ["id"], when: nil)], timeoutSeconds: 2, mode: .blocking, busyText: nil,
+            when: nil, reuse: false, idempotencyKey: nil, failWhen: nil, failureText: .literal(.string("Save failed")), blocksSubmit: false,
+            assign: [], then: [], status: [], exitWhileBusy: nil)
+        let step = ServerUIFormFlow.Step(id: "details", title: "Details", instructions: [], groups: [.init(id: "main", title: nil, footer: nil,
+            visibleWhen: nil, fields: [field])], primary: .init(label: .literal(.string("Upload")), actions: [.submit], enabledWhen: nil), secondary: nil, onEnter: [])
+        let flow = ServerUIFormFlow(title: "Attachments", subtitle: nil, draft: [], steps: [step], operations: [upload, save],
+            submit: .init(operation: "save", ensure: [], requires: nil, requiresText: nil, done: .init(mode: .confirm,
+            title: .literal(.string("Done")), message: nil), refresh: []), exit: nil, unavailableText: nil)
+        var definition = ServerUICompositionDocument.Form(node: .init(id: "formflow", title: "Attachments", span: 1), providerId: "",
+            fields: [.init(key: "files", label: "Files", control: .text)], saveLabel: "Upload", selectionOnly: false, success: nil)
+        definition.flow = flow
+        return (definition, flow)
+    }
+}
+
+private struct GalleryFormReading: ServerUIReading {
+    var viewer: ServerUIViewer? { nil }
+    func read(sourceId: String, path: [String]) -> ServerUIReadResult { .unavailable }
+    func viewerPersonState() -> ServerUIReadResult { .unavailable }
+}
+
+@MainActor private final class GalleryFormHost: ServerUIFormFlowHost {
+    private(set) var uploads: [String] = []
+    func call(_ request: ServerUIFormFlowCallRequest) async throws -> JSONValue {
+        if request.id == "upload" {
+            try await Task.sleep(for: .milliseconds(200))
+            let id = request.upload?.id ?? "file"; uploads.append(id); return .object(["id": .string(id)])
+        }
+        return .object(["success": .bool(true)])
+    }
+    func now() -> Date { Date() }
+    var timeZone: TimeZone { .current }
+    func uuid() -> String { UUID().uuidString }
+    func refresh(_ target: ServerUIFormFlow.Refresh) async throws {}
+    func sleep(_ duration: Duration) async throws { try await Task.sleep(for: duration) }
+    func serviceNames() async throws -> Set<String> { ["demo_catalog.save_entry"] }
 }
 
 @MainActor private enum HostedDescendant {

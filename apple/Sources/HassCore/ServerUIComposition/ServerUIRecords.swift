@@ -40,6 +40,10 @@ extension ServerUICompositionDocument {
         public var presentation: Presentation? = nil
         /// The authored flow variant, when the form is not provider-backed.
         public var flow: ServerUIFormFlow? = nil
+        public init(node: Node, providerId: String, fields: [Field], saveLabel: String, selectionOnly: Bool, success: Action? = nil, presentation: Presentation? = nil) {
+            self.node = node; self.providerId = providerId; self.fields = fields; self.saveLabel = saveLabel
+            self.selectionOnly = selectionOnly; self.success = success; self.presentation = presentation
+        }
 
         /// Optional chrome and keyboard behavior for a form supplied as a single stable group.
         public struct Presentation: Equatable, Sendable {

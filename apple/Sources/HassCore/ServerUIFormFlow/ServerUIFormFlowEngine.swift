@@ -722,13 +722,19 @@ public final class ServerUIFormFlowEngine {
     }
     private static func path(_ value: JSONValue, _ path: [String]) -> JSONValue { path.reduce(value) { $0[$1] ?? .null } }
     public func attach(_ field: String, _ upload: ServerUIUploadPayload) -> Bool {
+        guard attachmentError(field, upload) == nil else { return false }
+        attachmentFiles[field, default: []].append(upload); attachmentDirty = true; attachmentsRevision &+= 1; return true
+    }
+    public func attachmentError(_ field: String, _ upload: ServerUIUploadPayload) -> String? {
         guard let config = flow.steps.flatMap(\.groups).flatMap(\.fields).first(where: { $0.identity == field }),
-              case .attachments(let config) = config.control else { return false }
+              case .attachments(let config) = config.control else { return "This attachment field is unavailable." }
         let current = attachmentFiles[field] ?? []
-        guard !current.contains(where: { $0.id == upload.id }), current.count < config.maxFiles, upload.data.count <= config.maxFileBytes,
-              attachmentFiles.values.flatMap({ $0 }).reduce(upload.data.count, { $0 + $1.data.count }) <= 30 * 1024 * 1024,
-              config.accept.contains(where: { $0 == upload.contentType || $0.hasSuffix("/*") && upload.contentType.hasPrefix(String($0.dropLast())) }) else { return false }
-        attachmentFiles[field] = current + [upload]; attachmentDirty = true; attachmentsRevision &+= 1; return true
+        if current.contains(where: { $0.id == upload.id }) { return "This attachment has already been added." }
+        if current.count >= config.maxFiles { return "You can add up to \(config.maxFiles) attachments." }
+        if upload.data.count > config.maxFileBytes { return "This file is too large." }
+        if attachmentFiles.values.flatMap({ $0 }).reduce(upload.data.count, { $0 + $1.data.count }) > 30 * 1024 * 1024 { return "Attachments exceed the 30 MB limit." }
+        if !config.accept.contains(where: { $0 == upload.contentType || $0.hasSuffix("/*") && upload.contentType.hasPrefix(String($0.dropLast())) }) { return "This file type is not supported." }
+        return nil
     }
     public func detach(_ field: String, id: String) {
         attachmentFiles[field]?.removeAll { $0.id == id }; uploadResults[field]?[id] = nil
