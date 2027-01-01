@@ -66,12 +66,10 @@ final class UKServerUIAppStateSource {
         ]
     }
 
-    deinit {
-        MainActor.assumeIsolated {
-            ticker?.cancel()
-            secondTicker?.cancel()
-            tokens.forEach(NotificationCenter.default.removeObserver)
-        }
+    isolated deinit {
+        ticker?.cancel()
+        secondTicker?.cancel()
+        tokens.forEach(NotificationCenter.default.removeObserver)
     }
 
     // MARK: Reading

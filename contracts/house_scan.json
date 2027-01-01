@@ -347,7 +347,7 @@
           "apple/Sources/": 42
         },
         "recipe": {
-          "apple/Sources/": 789
+          "apple/Sources/": 786
         },
         "solo trip": {
           "apple/Sources/": 332
@@ -453,6 +453,11 @@
           "apple/Tests/": 5,
           "contracts/": 1,
           "tools/": 1
+        },
+        "cookidoo": {
+          ".agents/design/": 45,
+          "apple/Sources/": 33,
+          "apple/Tests/": 4
         },
         "done tick": {
           ".agents/": 2,

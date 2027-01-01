@@ -10,6 +10,6 @@
     if (p.disabled) b.disabled = true;
     return b;
   }, { source: 'apple/Sources/HassUI/UIKitPort/Design/UKPrimaryButton.swift', props: '{title, symbol, family, disabled, inline}',
-    variants: [{ id: 'default', label: 'Default #0071E3', props: { title: 'Add to Groceries', symbol: 'cart.badge.plus' } }, { id: 'family', label: 'Owner hue (Sprinklers)', props: { title: 'Start Watering', family: 'water' } }, { id: 'long', label: 'Long label wraps', props: { title: 'Open in External Recipe to Continue Cooking This Recipe' } }],
+    variants: [{ id: 'default', label: 'Default #0071E3', props: { title: 'Add to Groceries', symbol: 'cart.badge.plus' } }, { id: 'family', label: 'Owner hue (Sprinklers)', props: { title: 'Start Watering', family: 'water' } }, { id: 'long', label: 'Long label wraps', props: { title: 'Open in Cookidoo to Continue Cooking This Recipe' } }],
     states: [{ id: 'disabled', label: 'Disabled', props: { title: 'Save', disabled: true } }] });
 })();

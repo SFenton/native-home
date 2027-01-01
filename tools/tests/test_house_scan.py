@@ -741,13 +741,59 @@ class VocabularyRepoTests(unittest.TestCase):
                 if mutation == "raise": head["baseline"] = self.baseline(2)
                 self.write(head)
                 code, out, err = self.run_main("check", "--base", ref)
-                self.assertEqual(code, 1, out + err)
+                self.assertEqual(code, 2 if mutation == "version" else 1, out + err)
         head = self.vocabulary(paths=("src/",), baseline=self.baseline())
         self.write(head)
         self.assertEqual(self.run_main("check", "--base", ref)[0], 0)
         head["classes"]["vendor"]["paths"] = [""]
         self.write(head)
         self.assertEqual(self.run_main("check", "--base", ref)[0], 0)
+
+    def test_base_ratchets_zero_terms_and_new_buckets(self):
+        base = self.vocabulary(terms=("zebra fish", "xbox"), paths=("src/",), buckets=("src/", "src/deep/", ""),
+                               baseline=self.baseline())
+        self.write(base)
+        self.git("add", "-A")
+        self.commit()
+        ref = self.git("rev-parse", "HEAD")
+        base_config = self.root / "base.json"
+        base_config.write_text(self.config.read_text())
+        self.git("add", "-A")
+        (self.root / "src" / "deep").mkdir()
+        for term, bucket, path in (("xbox", "src/", self.source), ("zebra fish", "src/deep/", self.root / "src" / "deep" / "a.md")):
+            with self.subTest(term=term, bucket=bucket):
+                self.source.write_text("Zebra Fish\n")
+                path.write_text("Zebra Fish\n" + ("" if term == "zebra fish" else "Xbox\n"))
+                if term == "zebra fish":
+                    path.write_text("Zebra Fish\n")
+                self.git("add", "-A")
+                head = copy.deepcopy(base)
+                head["baseline"].setdefault("vendor", {}).setdefault(term, {})[bucket] = 1
+                self.write(head)
+                for option in (("--base", ref), ("--base-config", str(base_config))):
+                    for command in ("check", "vocabulary-baseline"):
+                        code, out, err = self.run_main(command, *option)
+                        self.assertEqual(code, 1, out + err)
+                        self.assertIn("vocabulary baseline" if command == "check" else "would raise", out + err)
+                    code, out, err = self.run_main("vocabulary-baseline", "--write", *option)
+                    self.assertEqual(code, 1, out + err)
+                    self.assertIn("would raise", out + err)
+                    self.assertEqual(json.loads(self.config.read_text())["vocabulary"]["baseline"], head["baseline"])
+                path.write_text("")
+                self.source.write_text("Zebra Fish\n")
+
+    def test_invalid_head_version_fails_closed_even_when_base_has_no_vocabulary(self):
+        ref = self.git("rev-parse", "HEAD")
+        base_config = self.root / "base.json"
+        base_config.write_text(self.config.read_text())
+        bad = self.vocabulary(baseline=self.baseline())
+        bad["version"] = 2
+        self.write(bad)
+        for option in (("--base", ref), ("--base-config", str(base_config))):
+            for command in ("check", "vocabulary-baseline"):
+                code, out, err = self.run_main(command, *option)
+                self.assertEqual(code, 2, out + err)
+                self.assertIn("vocabulary.version", err)
 
     def test_lowered_baseline_passes_and_writer_refuses_to_raise(self):
         base = self.vocabulary(baseline=self.baseline(2))

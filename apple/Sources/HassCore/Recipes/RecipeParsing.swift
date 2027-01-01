@@ -145,13 +145,15 @@ public enum RecipeParsing {
         let connector = sourceRecord.first("connector")?.text.map { bounded($0, 80) } ?? ""
         let canonicalURL = sourceRecord.first("canonical_url", "canonicalUrl")?.text.flatMap(httpURL)
         let fallbackURL = instructionRecord.first("fallback_url", "fallbackUrl")?.text.flatMap(httpURL)
+        let cookidoo = connector.lowercased() == "cookidoo"
         let requestedInstructions = RecipeDetail.Capabilities.Instructions(rawValue: caps.first("instructions")?.string ?? "") ?? .none
-        let instructionCapability = requestedInstructions
-        let external = instructionCapability == .externalLink
+        let instructionCapability: RecipeDetail.Capabilities.Instructions = cookidoo
+            ? ((fallbackURL ?? canonicalURL) != nil ? .externalLink : .none)
+            : requestedInstructions
 
         var groups: [RecipeDetail.StepGroup] = []
         var instructionsTruncated = false
-        if instructionCapability == .local {
+        if !cookidoo, instructionCapability == .local {
             let flat = steps(instructionRecord.first("steps"))
             let grouped = stepGroups(
                 instructionRecord.first("groups", "instruction_groups", "instructionGroups", "authorized_groups", "authorizedGroups")
@@ -206,8 +208,8 @@ public enum RecipeParsing {
             instructions: .init(
                 available: instructionCapability == .local && !groups.isEmpty && (instructionRecord.first("available")?.flag ?? true),
                 groups: groups,
-                fallbackURL: external ? (fallbackURL ?? canonicalURL) : fallbackURL,
-                truncated: external ? false : (instructionsTruncated || (instructionRecord.first("truncated")?.flag ?? false))
+                fallbackURL: cookidoo ? (fallbackURL ?? canonicalURL) : fallbackURL,
+                truncated: cookidoo ? false : (instructionsTruncated || (instructionRecord.first("truncated")?.flag ?? false))
             ),
             freshness: .init(
                 updatedAt: (freshness.first("updated_at", "updatedAt") ?? freshness.first("retrieved_at", "retrievedAt"))?.text,

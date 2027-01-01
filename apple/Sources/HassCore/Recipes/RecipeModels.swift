@@ -206,6 +206,9 @@ public struct RecipeDetail: Sendable, Equatable, Identifiable {
             self.contentLanguage = contentLanguage
         }
 
+        /// Recipes from Cookidoo keep their steps on Cookidoo.
+        public var isCookidoo: Bool { connector.lowercased() == "cookidoo" }
+
         /// The name shown as Source (web `GeneralTab`).
         public var displayName: String? {
             [attribution, label, connector].first { !$0.isEmpty }

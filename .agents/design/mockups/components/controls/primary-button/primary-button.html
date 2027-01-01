@@ -35,13 +35,13 @@
       'in-context': { title: 'Real usages', note: 'at most one per screen; the Recipes and Inventory failure states and the sheets\' footers', render: sw([
         { label: 'Recipes failed to load · RecipesScreen', only: 'page', node: function () { return HF.contentUnavailable({ symbol: 'exclamationmark.triangle', title: 'Unable to Load Recipes', action: { title: 'Retry' } }); } },
         { label: 'Inventory failed to load · InventoryEmptyState', only: 'page', node: function () { return HF.contentUnavailable({ symbol: 'exclamationmark.triangle', title: 'Unable to Load Pantry', description: 'Try again in a moment, or scan an item while pantry is unavailable.', action: { title: 'Try Again' }, stack: true }); } },
-        { label: 'Open in External Recipe · RecipeDetailView (link trait)', only: 'sheet', node: function () { return K.PrimaryButton({ title: 'Open in External Recipe', symbol: 'link' }); } },
+        { label: 'Open in Cookidoo · RecipeDetailView (link trait)', only: 'sheet', node: function () { return K.PrimaryButton({ title: 'Open in Cookidoo', symbol: 'link' }); } },
         { label: 'Start Watering · SprinklerControllerSheet (water cyan, dark text)', only: 'sheet', node: function () { return K.PrimaryButton({ title: 'Start Watering', family: 'water', symbol: 'sprinkler.and.droplets' }); } },
         { label: 'Apply · Sprinklers schedule (water cyan, checkmark)', only: 'sheet', node: function () { return K.PrimaryButton({ title: 'Apply', family: 'water', symbol: 'checkmark' }); } },
         { label: 'Location permission · LocationPermissionView', only: 'sheet', node: function () { return K.PrimaryButton({ title: 'Continue' }); } },
       ], { basis: 300 }) },
-      'ax5': { title: 'Accessibility 5: the label wraps', override: { ts: 'ax5' }, note: 'the button takes the height the wrapped label needs (the audit read "Open in External Recipe" as possibly clipped when the height was proposed)', render: sw([
-        { label: 'Open in External Recipe', node: B({ title: 'Open in External Recipe', symbol: 'link' }) },
+      'ax5': { title: 'Accessibility 5: the label wraps', override: { ts: 'ax5' }, note: 'the button takes the height the wrapped label needs (the audit read "Open in Cookidoo" as possibly clipped when the height was proposed)', render: sw([
+        { label: 'Open in Cookidoo', node: B({ title: 'Open in Cookidoo', symbol: 'link' }) },
         { label: 'Start Watering', node: B({ title: 'Start Watering', family: 'water' }) },
       ], { basis: 300 }) },
     }),
@@ -60,7 +60,7 @@
     ],
 
     a11y: [
-      { rule: 'Name and trait', note: 'A Button named by its title (symbol hidden); "Open in External Recipe" adds the link trait. The disabled state is spoken as dimmed (not available).' },
+      { rule: 'Name and trait', note: 'A Button named by its title (symbol hidden); "Open in Cookidoo" adds the link trait. The disabled state is spoken as dimmed (not available).' },
       { rule: 'Contrast', note: 'White on #0071E3 is 4.6:1 in both appearances; the family variant is dark #1C1C1E ink on the family colour (cyan, about 9:1). Fixed in light and dark sheets alike.' },
       { rule: 'Targets', note: '50 pt minimum height, full width (or as wide as its label with fixedSize), so over 44 pt; it grows when the label wraps.' },
       { rule: 'Busy', note: 'While signing in the arc is hidden from VoiceOver and the button\'s value says it is busy; the button stays enabled-looking so the label stays readable (a faded button would fail contrast).' },
@@ -92,7 +92,7 @@
 
         { rule: "API: ButtonStyle reads isEnabled through a view", verdict: "pass", note: "A ButtonStyle cannot read the environment, so PrimaryButtonBody wraps it; stateForeground and stateColorTransition cross-fade the fill and label while only opacity (quick) animates enabling.", by: "swiftui-pro skill" },
 
-        { rule: "Accessibility: label, symbol and traits come from the Button", verdict: "pass", note: "PrimaryButton builds a Label (title plus symbol) or Text inside a Button, so VoiceOver reads the title and the symbol is decorative; callers add traits (the link trait on 'Open in External Recipe') and values (busy).", by: "swiftui-pro skill" },
+        { rule: "Accessibility: label, symbol and traits come from the Button", verdict: "pass", note: "PrimaryButton builds a Label (title plus symbol) or Text inside a Button, so VoiceOver reads the title and the symbol is decorative; callers add traits (the link trait on 'Open in Cookidoo') and values (busy).", by: "swiftui-pro skill" },
 
         { rule: "Views: avoid unused stored properties", verdict: "pass", note: "PrimaryButtonBody no longer carries pressedScale or the Reduce Motion read (PrimaryButtonStyle.swift:34)" },
 
@@ -108,7 +108,7 @@
       'Corrected 2026-10-23 (skill review): the mockup drew a 0.96 press scale on the sign-in button. PrimaryButtonStyle stores pressedScale and PrimaryButtonBody receives it but never applies it (no scaleEffect in PrimaryButtonStyle.swift; LoginView passes pressedScale: 0.96), so the app only dims to 80%.',
       'Swatches (Variants, States) come from the kit on the page and sheet surfaces; Pressed, Busy, Real usages and AX5 are added here.',
       'The sign-in button lives in the Login batch; it is drawn here only to show its busy arc and press dim.',
-      'Which sheets use PrimaryButton directly: Sprinklers (Start Watering, Apply), Recipe detail (Open in External Recipe, link trait), Scan Item and Location permission; Bed side, Wake light, Vacuum and Vacation use PrimaryButtonStyle with their own label.',
+      'Which sheets use PrimaryButton directly: Sprinklers (Start Watering, Apply), Recipe detail (Open in Cookidoo, link trait), Scan Item and Location permission; Bed side, Wake light, Vacuum and Vacation use PrimaryButtonStyle with their own label.',
       'The Location permission label "Continue" is a fixture (the copy is in the Location batch).',
     ],
     changelog: [{ date: '2026-10-23', note: 'First pass: default, family, long label, disabled, pressed, busy, usages and AX5.' }],

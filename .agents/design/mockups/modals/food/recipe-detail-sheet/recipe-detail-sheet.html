@@ -39,8 +39,8 @@
       'ingredients': { title: 'Ingredients: have, missing, unsure; Add to Grocery List', render: S({ tab: 'ingredients' }) },
       'instructions': { title: 'Instructions: centred while they fit', note: 'owner 2026-10-16: steps that fit sit in the vertical middle; longer ones scroll from the top', render: S({ tab: 'instructions' }) },
       'instructions-grouped': { title: 'Instructions in two groups', note: 'a group\'s own label, else "Section n" in the quieter regular weight; a lone group has no heading', render: S({ tab: 'instructions', grouped: true }) },
-      'external-general': { title: 'External recipe: General', note: 'no cached metadata: three facts, the external notice, "Open in External Recipe"', render: S({ tab: 'general', external: true }) },
-      'external-instructions': { title: 'External recipe: Instructions', note: 'step text never shows; the one primary button links out', render: S({ tab: 'instructions', external: true }) },
+      'cookidoo-general': { title: 'Cookidoo recipe: General', note: 'no cached metadata: three facts, the Cookidoo notice, "Open in Cookidoo"', render: S({ tab: 'general', cookidoo: true }) },
+      'cookidoo-instructions': { title: 'Cookidoo recipe: Instructions', note: 'step text never shows; the one primary button links out', render: S({ tab: 'instructions', cookidoo: true }) },
       'no-photo': { title: 'No photo', note: 'the 16:10 card keeps its place with the fork and knife on the sheet cell', render: S({ tab: 'general', noPhoto: true }) },
       'no-ingredients': { title: '"No Ingredients Available"', note: 'the grocery button stays below, disabled with "No ingredient data is available, so groceries cannot be added."', render: S({ tab: 'ingredients', noIngredients: true, grocery: 'disabled', groceryReason: 'No ingredient data is available, so groceries cannot be added.' }) },
       'no-instructions': { title: '"No Instructions Available"', render: S({ tab: 'instructions', noInstructions: true }) },
@@ -94,7 +94,7 @@
       { rule: 'Ingredient rows', note: 'Label "Lemons · 2", value "Not on hand" (or "On hand"), hint = the chips and lines read as one sentence ("Missing from Inventory. Inventory quantity may be insufficient."). The mark is a green check, a question mark (uncertain: reads as not on hand) or an empty circle: shape differs as well as colour. Identifiers recipe.ingredient.<n>.' },
       { rule: 'Grocery action', note: 'A button "Add to Grocery List" with the hint "Adds the missing ingredients for this recipe to your shopping list." When disabled the reason text takes the hint\'s place; results post "Added to grocery list. <sentence>" or the failure message as announcements.' },
       { rule: 'Sections', note: 'A segmented control "Recipe sections" named by title with icons on compact width (General, Ingredients, Instructions stay the spoken names), titles on regular width, a menu naming the section at AX sizes; each segment at least 44 pt.' },
-      { rule: 'Instructions', note: 'Each step is "Step 2. Toss the chicken ..." as one element; the external link button carries the link trait.' },
+      { rule: 'Instructions', note: 'Each step is "Step 2. Toss the chicken ..." as one element; the Cookidoo link button carries the link trait.' },
       { rule: 'Close', note: 'Circle x "Close" (identifier recipe.done); a swipe down dismisses; in the pane "Close" (recipe.close) is at least 44 pt.' },
       { rule: 'Dynamic Type', note: 'Ingredient titles, chips and steps wrap and never truncate, facts stack their value under the label, the hero keeps 16:10, the section bar becomes a menu; the inline navigation title is a single line (the system truncates it at its tail).' },
       { rule: 'Light and dark', note: 'The sheet follows the system appearance: #2C2C2E cells on #1C1C1E, or white on #F2F2F7; chips and secondary text stay at least 4.5:1; green checks use the system green.' },
@@ -126,11 +126,11 @@
       'Docs vs code (2): ios.md says fact rows "drop the glyph" at accessibility sizes; ModuleRow keeps the glyph in its leading row and moves only the value under the label (drawn as coded).',
       'Docs vs code (3): modal-sheet.md says new modals use HassModal; this sheet (like most) builds its own NavigationStack with modalChrome and SheetCloseItem. HassModal itself is only used by the App Icon picker.',
       'Docs vs code (4): motion.md 3 and 4.3 list a recipe card zoom; the code presents a sheet (or the pane). Per-row grocery add, ingredient overrides, the Choose Product picker and "Add to My Week" are not ported (spec.md), so rows are read-only.',
-      'Sample data is FoodFixtures: six ingredients in two groups, three steps; real ids with id % 4 == 1 are external in the fixture (the external states show that layout for the same title). The photo is a drawn stand-in.',
+      'Sample data is FoodFixtures: six ingredients in two groups, three steps; real ids with id % 4 == 1 are Cookidoo in the fixture (the Cookidoo states show that layout for the same title). The photo is a drawn stand-in.',
       'The bottom bar here is the kit\'s non-overlay slot; the app draws it as a safeAreaInset capsule that content scrolls under.',
       'Promote to kit: Food.detailContent, Food.ingredientRow (RecipeIngredientRow), Food.grocery (GroceryAction), Food.detailPane; the title ellipsis rule for .ui-mhead.',
     ],
-    changelog: [{ date: '2026-10-23', note: 'First pass: three tabs, external variants, grocery states, loading, failure, unsupported, offline, pane on iPad and Duo landscape, AX5; light and dark in the gallery.' }],
+    changelog: [{ date: '2026-10-23', note: 'First pass: three tabs, Cookidoo variants, grocery states, loading, failure, unsupported, offline, pane on iPad and Duo landscape, AX5; light and dark in the gallery.' }],
   });
 })();
 </script></body></html>

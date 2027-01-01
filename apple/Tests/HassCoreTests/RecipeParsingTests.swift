@@ -119,17 +119,17 @@ struct RecipeParsingTests {
         #expect(detail.capabilities.groceryAdd)
     }
 
-    @Test func externalCapabilityKeepsInstructionsAtTheSource() throws {
+    @Test func cookidooKeepsInstructionsExternal() throws {
         let detail = try #require(RecipeParsing.detail(json("""
         {"schema_version": "recipe_detail_v1", "id": 2, "title": "T",
-         "source": {"connector": "External Recipe", "canonical_url": "https://external.example/r/2"},
+         "source": {"connector": "Cookidoo", "canonical_url": "https://cookidoo.example/r/2"},
          "instructions": {"steps": ["secret"], "truncated": true},
-         "capabilities": {"instructions": "external_link"}}
+         "capabilities": {"instructions": "local"}}
         """)))
         #expect(detail.capabilities.instructions == .externalLink)
         #expect(detail.instructions.groups.isEmpty)
         #expect(!detail.instructions.available)
-        #expect(detail.instructions.fallbackURL?.absoluteString == "https://external.example/r/2")
+        #expect(detail.instructions.fallbackURL?.absoluteString == "https://cookidoo.example/r/2")
         #expect(!detail.instructions.truncated)
     }
 

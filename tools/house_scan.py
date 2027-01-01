@@ -382,11 +382,13 @@ def vocabulary_monotonic(head: Vocabulary, base: Vocabulary) -> List[str]:
             problems.append(f"vocabulary term removed: {category}")
         if any(not any(bp.startswith(hp) for hp in head_paths) for bp in paths):
             problems.append(f"vocabulary paths narrowed: {category}")
-        for term, buckets in base.baseline.get(category, {}).items():
+        for term, buckets in head.baseline.get(category, {}).items():
+            if term not in terms:
+                continue
             for bucket, count in buckets.items():
                 if not any(bucket.startswith(prefix) for prefix in paths):
                     continue
-                if head.baseline.get(category, {}).get(term, {}).get(bucket, 0) > count:
+                if count > base.baseline.get(category, {}).get(term, {}).get(bucket, 0):
                     problems.append(f"vocabulary baseline raised: {category}/{term.replace(' ', '-')} {bucket or '(root)'}")
     for label, old, new in (("exclude", base.exclude, head.exclude), ("allowedIdentifiers", base.allowed_identifiers, head.allowed_identifiers)):
         if set(new) - set(old):
@@ -439,7 +441,7 @@ def address_is_allowed(text: str, cfg: "Config") -> bool:
         return False
 
 
-def load_config(path: Path = CONFIG_PATH, allow_version_change: bool = False) -> Config:
+def load_config(path: Path = CONFIG_PATH) -> Config:
     """Read the allowlist and debt file; a missing file is an empty configuration; malformed data fails closed."""
     try:
         text = path.read_text(encoding="utf-8")
@@ -447,10 +449,10 @@ def load_config(path: Path = CONFIG_PATH, allow_version_change: bool = False) ->
         text = "{}"
     except OSError as error:
         raise ValueError("house configuration unreadable") from error
-    return config_from_json(text, allow_version_change)
+    return config_from_json(text)
 
 
-def config_from_json(text: str, allow_version_change: bool = False) -> Config:
+def config_from_json(text: str) -> Config:
     try:
         data = json.loads(text)
     except (ValueError, UnicodeError) as error:
@@ -460,13 +462,7 @@ def config_from_json(text: str, allow_version_change: bool = False) -> Config:
     allow = data.get("allow", {})
     if not isinstance(allow, dict):
         raise ValueError("house configuration allow must be an object")
-    vocabulary = data.get("vocabulary")
-    version = vocabulary.get("version") if isinstance(vocabulary, dict) else None
-    if allow_version_change and type(version) is int and version != 1:
-        vocabulary = dict(vocabulary, version=1)
-        vocabulary = parse_vocabulary(vocabulary)._replace(version=version)
-    elif "vocabulary" in data:
-        vocabulary = parse_vocabulary(vocabulary)
+    vocabulary = parse_vocabulary(data["vocabulary"]) if "vocabulary" in data else None
     return Config(
         tuple(allow.get("object_id_prefixes", ["demo_"])),
         tuple(allow.get("object_id_words", ["test", "example", "fixture", "sample", "placeholder"])),
@@ -948,7 +944,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     try:
         config = config or root / CONFIG_REL
-        cfg = load_config(config, bool(args.base or args.base_config))
+        cfg = load_config(config)
         base_cfg = None
         merge = None
         if args.base:

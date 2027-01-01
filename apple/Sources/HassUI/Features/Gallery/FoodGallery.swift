@@ -100,7 +100,7 @@ enum FoodFixtures {
         return RecipeCard(
             id: index + 1,
             title: round == 0 ? titles[index % titles.count] : "\(titles[index % titles.count]) \(round + 1)",
-            source: index % 4 == 0 ? "External Recipe" : "Spoonacular",
+            source: index % 4 == 0 ? "Cookidoo" : "Spoonacular",
             coverage: Double(matched) / Double(required) * 100,
             matchedRequired: matched,
             requiredTotal: required,
@@ -109,10 +109,10 @@ enum FoodFixtures {
         )
     }
 
-    /// A detail for `id`: every fourth recipe has external instructions and no metadata.
+    /// A detail for `id`: every fourth recipe is a Cookidoo recipe with external instructions and no metadata.
     static func detail(id: Int) -> RecipeDetail {
         let card = catalog.first { $0.id == id } ?? catalog[0]
-        let external = id % 4 == 1
+        let cookidoo = id % 4 == 1
         func key(_ position: Int) -> String {
             let hex = String(id * 100 + position, radix: 16)
             return "ri:\(position):" + String(repeating: "0", count: max(0, 16 - hex.count)) + hex
@@ -131,9 +131,9 @@ enum FoodFixtures {
         return RecipeDetail(
             id: card.id,
             title: card.title,
-            source: .init(connector: external ? "external" : "spoonacular", label: external ? "External Recipe" : "Spoonacular",
+            source: .init(connector: cookidoo ? "cookidoo" : "spoonacular", label: cookidoo ? "Cookidoo" : "Spoonacular",
                           canonicalURL: URL(string: "https://example.com/recipes/\(card.id)"), locale: "en-US"),
-            general: external ? .init() : .init(
+            general: cookidoo ? .init() : .init(
                 yieldQuantity: 4, yieldUnit: "servings", prepTimeSeconds: 900, cookTimeSeconds: 2700, totalTimeSeconds: 3600,
                 difficulty: "Easy", primaryCategory: "Main course", devices: ["Oven"], equipment: ["Baking dish", "Zester"]
             ),
@@ -143,8 +143,8 @@ enum FoodFixtures {
                 .init(key: "finish", label: "To finish", ingredientKeys: [key(3), key(4), key(5)]),
             ],
             grocery: .init(confirmedMissingCount: 3, uncertainCount: 1),
-            instructions: external
-                ? .init(fallbackURL: URL(string: "https://external.example.com/recipes/\(card.id)"))
+            instructions: cookidoo
+                ? .init(fallbackURL: URL(string: "https://cookidoo.example.com/recipes/\(card.id)"))
                 : .init(available: true, groups: [
                     .init(key: "prep", label: nil, steps: [
                         .init(key: "s1", number: 1, text: "Heat the oven to 425°F and zest the lemons."),
@@ -154,7 +154,7 @@ enum FoodFixtures {
                 ]),
             freshness: .init(updatedAt: "2026-10-01T12:00:00Z", isStale: false),
             capabilities: .init(
-                general: external ? .none : .full, ingredients: .checklist, instructions: external ? .externalLink : .local,
+                general: cookidoo ? .none : .full, ingredients: .checklist, instructions: cookidoo ? .externalLink : .local,
                 quantities: .known, groceryAdd: true
             )
         )

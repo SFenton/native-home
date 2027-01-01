@@ -45,8 +45,8 @@
         return sw(ctx, [
           { label: 'RecipeFactRow list: glyph, label, trailing value', width: W, render: function () { return K.ModuleList({ rows: [['Yield', 'Serves 4', 'person.2'], ['Prep Time', '15 min', 'timer'], ['Total Time', '1 hr', 'clock'], ['Difficulty', 'Easy', 'gauge.with.dots.needle.50percent']].map(F.factRow) }); } },
           { label: 'FactList: a header and plain names', width: W, render: function () { return F.factList('Additional Equipment', ['Baking dish', 'Zester']); } },
-          { label: 'RecipeLinkRow in the action tint', note: '"Open Source Recipe" for a web recipe, "Open in External Recipe" for an external recipe; the link trait', width: W, render: function () { return K.ModuleList({ rows: [F.linkRow('Open Source Recipe')] }); } },
-          { label: 'Notice', width: W, render: function () { return F.notice('Servings, time, difficulty, and equipment are not available in the cached recipe metadata.'); } },
+          { label: 'RecipeLinkRow in the action tint', note: '"Open Source Recipe" for a web recipe, "Open in Cookidoo" for Cookidoo; the link trait', width: W, render: function () { return K.ModuleList({ rows: [F.linkRow('Open Source Recipe')] }); } },
+          { label: 'Notice', width: W, render: function () { return F.notice('Servings, time, difficulty, and equipment are not available in the cached Cookidoo metadata.'); } },
           { label: 'RecipeStepRow: number, text', note: 'Instructions: hairlines at the 16 pt margin, "Step 2. ..." as one element', width: W, render: function () { return K.ModuleList({ hasGlyphs: false, rows: [h('div.fd-step', h('b', '1.'), h('span', 'Heat the oven to 425°F and zest the lemons.')), h('div.fd-step', h('b', '2.'), h('span', 'Toss the chicken with garlic, olive oil, lemon juice and zest.'))] }); } },
         ]); } },
       'chip-flow': { title: 'Chip flow wraps', render: function (ctx) {
