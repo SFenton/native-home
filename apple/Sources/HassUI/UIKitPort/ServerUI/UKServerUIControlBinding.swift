@@ -185,11 +185,8 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
         case .colorPicker:
             guard let color = control.color else { return nil }
             let active = color.activeMode?.evaluate(reader).json?.string
-            for channel in color.channels where active == nil || channel.mode == active {
-                let value: JSONValue?
-                switch channel.value { case .operand(let operand): value = operand.evaluate(reader).json; case .structured(let read): value = read.value(in: reader).json }
-                if let value { return value }
-            }
+            if let active, let value = colorValue(active) { return value }
+            for channel in color.channels { if let value = colorValue(channel.mode) { return value } }
             return nil
         }
     }
@@ -212,7 +209,20 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
     }
     func colorValue(_ mode: String) -> JSONValue? {
         guard let channel = control.color?.channels.first(where: { $0.mode == mode }) else { return nil }
-        switch channel.value { case .operand(let operand): return operand.evaluate(reader).json; case .structured(let read): return read.value(in: reader).json }
+        let value: JSONValue?
+        switch channel.value { case .operand(let operand): value = operand.evaluate(reader).json; case .structured(let read): value = read.value(in: reader).json }
+        guard let value else { return nil }
+        switch mode {
+        case "rgb":
+            guard let values = value.array, values.count == 3, values.allSatisfy({ $0.finiteNumber.map { (0...255).contains($0) } == true }) else { return nil }
+        case "hs":
+            guard let values = value.array, values.count == 2, let hue = values[0].finiteNumber, let saturation = values[1].finiteNumber,
+                  (0...360).contains(hue), (0...100).contains(saturation) else { return nil }
+        case "kelvin":
+            guard let number = value.finiteNumber, channel.range.map({ ($0.minimum...$0.maximum).contains(number) }) ?? true else { return nil }
+        default: return nil
+        }
+        return value
     }
     var colorMode: String? { control.color?.activeMode?.evaluate(reader).json?.string ?? control.color?.channels.first?.mode }
 

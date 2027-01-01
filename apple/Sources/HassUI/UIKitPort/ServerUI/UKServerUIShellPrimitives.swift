@@ -466,6 +466,16 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         (content as? UKSurfaceStyled)?.surface = surface
         let raw = binding.value()
         let value = (binding as? UKServerUIBoundBinding)?.control.kind == .colorPicker && raw != nil ? .string("") : sliderValue(raw.flatMap(D.LocalValue.init(json:)))
+        if let bound = binding as? UKServerUIBoundBinding, bound.control.kind == .colorPicker, let picker = control as? UKColorPickerControl {
+            show = { [weak picker] _ in
+                guard let picker else { return }
+                for channel in bound.control.color?.channels ?? [] {
+                    if let value = bound.colorValue(channel.mode) { picker.show(mode: channel.mode, value: value) }
+                }
+                if let mode = bound.colorMode { picker.active(mode) }
+            }
+            show(.string(""))
+        }
         let details = binding.rowDetails()
         if let bound = binding as? UKServerUIBoundBinding, let picker = control as? UKDatePickerLine {
             let min = bound.control.limits?.min?.evaluate(bound.reader).json?.string
@@ -474,7 +484,7 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         }
         rowToggle?.update(details)
         setAvailable(value != nil, spec: spec)
-        if let value { show(value) }
+        if (binding as? UKServerUIBoundBinding)?.control.kind != .colorPicker, let value { show(value) }
         setEnabledByRule(enabled, spec: spec)
         if let id = sliderID { links?.noteChildChanged(id: id) }
         // A subtitle, an unavailable word or a failure caption can add a line. Clear this view's kept height too, not only the
@@ -584,13 +594,7 @@ final class UKServerUILocalControl: UKServerUIFittingView {
                 let view = UKColorPickerControl(title: spec.title, presets: bound.control.color?.presets ?? [], identifier: spec.identifier, channels: bound.control.color?.channels ?? []) { mode, value in bound.sendColor(mode, value) }
                 if case .settle(let ms) = bound.control.commit { view.quiet(ms) }
                 view.completion = { mode, value, done in bound.sendColor(mode, value, completion: done) }
-                control = view; show = { [weak view] value in
-                    guard let view else { return }
-                    for channel in bound.control.color?.channels ?? [] {
-                        if let value = bound.colorValue(channel.mode) { view.show(mode: channel.mode, value: value) }
-                    }
-                    if let mode = bound.colorMode { view.active(mode) }
-                }; content = view; addSubview(view); view.ukPin(to: self); return
+                control = view; content = view; addSubview(view); view.ukPin(to: self); return
             case .timePicker, .datePicker:
                 let date = bound.control.kind == .datePicker
                 var timer: Task<Void, Never>?

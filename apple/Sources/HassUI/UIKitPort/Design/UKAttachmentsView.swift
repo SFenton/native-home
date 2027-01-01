@@ -17,7 +17,7 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
     private var pending: [ServerUIUploadPayload] = []
     private weak var button: UIButton?
     private var rowRenderer: ((ServerUIUploadPayload, @escaping () -> Void) -> UIView)?
-    private var rowFiles: [String: ServerUIUploadPayload] = [:]
+    private(set) var rowFiles: [String: ServerUIUploadPayload] = [:]
     init(config: ServerUIFormFlow.Attachments, identifier: String, buttonIdentifier: String? = nil, add: @escaping (ServerUIUploadPayload) -> Void) {
         self.config = config; self.add = add; self.identifier = identifier; super.init(frame: .zero); axis = .vertical
         let button = UIButton(type: .system); button.setTitle(config.addLabel, for: .normal); button.accessibilityIdentifier = buttonIdentifier ?? identifier + ".add"
@@ -29,7 +29,9 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
     func rows(_ renderer: @escaping (ServerUIUploadPayload, @escaping () -> Void) -> UIView) { rowRenderer = renderer }
     func batch(start: @escaping () throws -> Void, end: @escaping ([ServerUIUploadPayload], (any Error)?) -> Void) { pickStart = start; pickEnd = end }
     func show(_ files: [ServerUIUploadPayload], failed: String?) {
-        for (id, view) in rows where !files.contains(where: { $0.id == id }) { view.removeFromSuperview(); rows[id] = nil }
+        let keep = Set(files.map(\.id))
+        rowFiles = rowFiles.filter { keep.contains($0.key) }
+        for (id, view) in rows where !keep.contains(id) { view.removeFromSuperview(); rows[id] = nil }
         for file in files where rows[file.id] != nil && rowFiles[file.id] != file {
             rows[file.id]?.removeFromSuperview(); rows[file.id] = nil
         }
@@ -56,13 +58,17 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
     }
     private func pick() {
         guard let controller = presenter() else { return }
-        do { try pickStart?() } catch { pickEnd?([], error); return }
+        do { try pickStart?() } catch { finish(error); return }
         if config.sources.contains("photos") && config.sources.contains("files") {
             let alert = UIAlertController(title: config.addLabel, message: nil, preferredStyle: .actionSheet)
             alert.addAction(UIAlertAction(title: "Photos", style: .default) { [weak self] _ in self?.photos(from: controller) })
             alert.addAction(UIAlertAction(title: "Files", style: .default) { [weak self] _ in self?.files(from: controller) })
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel)); anchor(alert); controller.present(alert, animated: true)
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in self?.finish() }); anchor(alert); controller.present(alert, animated: true)
         } else if config.sources.contains("photos") { photos(from: controller) } else { files(from: controller) }
+    }
+    private func finish(_ error: (any Error)? = nil) {
+        let files = pending; pending.removeAll()
+        pickEnd?(error == nil ? files : [], error)
     }
     private func photos(from controller: UIViewController) {
             var settings = PHPickerConfiguration(photoLibrary: .shared()); settings.filter = .images; settings.selectionLimit = config.maxFiles
@@ -94,8 +100,8 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
                 let upload = await ServerUIUploadPayload.make(id: UUID().uuidString, data: bytes, contentType: mime, filename: mime == "image/jpeg" ? "image.jpg" : "image.\(type.preferredFilenameExtension ?? "dat")")
                 if let self { self.pending.append(upload); self.add(upload) }
             }
-            self?.pickEnd?(self?.pending ?? [], nil)
-            } catch { self?.pickEnd?([], error) }
+            self?.finish()
+            } catch { self?.finish(error) }
         }
     }
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
@@ -106,9 +112,11 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
                 let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
                 guard self?.config.accept.contains(where: { $0 == mime || $0.hasSuffix("/*") && mime.hasPrefix(String($0.dropLast())) }) == true else { continue }
                 let upload = await ServerUIUploadPayload.make(id: UUID().uuidString, data: data, contentType: mime, filename: url.lastPathComponent)
-                self?.add(upload)
+                if let self { self.pending.append(upload); self.add(upload) }
             }
+            self?.finish()
         }
     }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish() }
 }
 #endif

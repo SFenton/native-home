@@ -53,6 +53,61 @@ import XCTest
         let done = await FeatureHost.settleAsync(until: { sent != nil })
         XCTAssertTrue(done); XCTAssertEqual(sent, "hs")
     }
+    func testUnavailableActiveKelvinFallsBackToHSAndRefreshesAllChannels() async {
+        typealias D = ServerUICompositionDocument
+        let hs = ServerUICallService(domain: "example", service: "hs")
+        let kelvin = ServerUICallService(domain: "example", service: "kelvin")
+        var control = D.BoundControl(node: .init(id: "color", title: "Color", span: 1), icon: nil, kind: .colorPicker, surface: .row,
+            isOn: nil, value: nil, range: nil, valueFormat: nil, options: [], onAction: nil, offAction: nil, action: nil, unavailableText: "Unavailable")
+        control.color = .init(channels: [
+            .init(mode: "hs", value: .structured(.init(sourceId: "example_hs", path: ["value"])), action: hs),
+            .init(mode: "kelvin", value: .structured(.init(sourceId: "example_kelvin", path: ["value"])), action: kelvin,
+                  range: .init(minimum: 2000, maximum: 6000, step: 100))
+        ], activeMode: .literal(.string("kelvin")), presets: [])
+        control.commit = .settle(quietMs: 10)
+        let bindings = UKServerUIBindings(sources: [], context: .sheetPlaceholder)
+        var values: [String: JSONValue] = ["example_hs": .array([.number(120), .number(70)])]
+        var sent: (String, String, JSONValue)?
+        func binding() -> UKServerUIBoundBinding {
+            let snapshot = values
+            var reader = UKServerUIReader(bindings: bindings, viewerSource: UKServerUIViewerSource(), runner: nil)
+            reader[keyPath: \.local] = { snapshot[$0] }
+            var binding = UKServerUIBoundBinding(control: control, reader: reader) { _, _, _ in }
+            binding.sendResult = { call, value, slot, done in sent = (call.service, slot, value); done(true) }
+            return binding
+        }
+        let view = UKServerUILocalControl()
+        view.apply(binding(), surface: .page)
+        XCTAssertEqual(binding().value(), .array([.number(120), .number(70)]))
+        let picker = view.drawnControl as! UKColorPickerControl
+        let well = HostedPage.descendants(of: picker).compactMap { $0 as? UIColorWell }.first!
+        let slider = HostedPage.descendants(of: picker).compactMap { $0 as? UISlider }.first!
+        var hue: CGFloat = 0, saturation: CGFloat = 0
+        XCTAssertNotNil(well.selectedColor)
+        well.selectedColor?.getHue(&hue, saturation: &saturation, brightness: nil, alpha: nil)
+        XCTAssertEqual(hue, 120.0 / 360, accuracy: 0.01); XCTAssertEqual(saturation, 0.7, accuracy: 0.01)
+        XCTAssertTrue(picker.isUserInteractionEnabled)
+
+        values = ["example_hs": .array([.number(240), .number(50)]), "example_kelvin": .number(4100)]
+        view.apply(binding(), surface: .page)
+        XCTAssertEqual(binding().value(), .number(4100))
+        XCTAssertEqual(slider.value, 21)
+        well.selectedColor?.getHue(&hue, saturation: &saturation, brightness: nil, alpha: nil)
+        XCTAssertEqual(hue, 240.0 / 360, accuracy: 0.01); XCTAssertEqual(saturation, 0.5, accuracy: 0.01)
+
+        values = ["example_hs": .array([.number(240), .number(50)]), "example_kelvin": .null]
+        view.apply(binding(), surface: .page)
+        XCTAssertEqual(binding().value(), .array([.number(240), .number(50)]))
+        XCTAssertTrue(picker.isUserInteractionEnabled)
+        well.selectedColor = UIColor(hue: 0.1, saturation: 0.4, brightness: 1, alpha: 1); well.sendActions(for: .valueChanged)
+        let done = await FeatureHost.settleAsync(until: { sent != nil })
+        XCTAssertTrue(done); XCTAssertEqual(sent?.0, "hs"); XCTAssertEqual(sent?.1, "hs")
+        XCTAssertEqual(sent?.2.array?.count, 2)
+
+        values = [:]
+        view.apply(binding(), surface: .page)
+        XCTAssertNil(binding().value()); XCTAssertFalse(picker.isUserInteractionEnabled)
+    }
     func testHoldFirstSynchronousFailureDoesNotScheduleRepeats() async {
         var calls = 0
         let hold = UKHoldRepeat(initial: 0.01, interval: 0.01) { done in calls += 1; done(false) }
@@ -66,6 +121,21 @@ import XCTest
         let next = UKAdminTodoAttachments.identifiers([b], previous: [a,b], ids: ids)
         XCTAssertEqual(next, [ids[1]])
         XCTAssertNotEqual(ids[0], ids[1])
+    }
+    func testDetachedAttachmentIDsPurgeRawDataImmediately() {
+        let a = ServerUIUploadPayload(id: "a", identity: "", data: Data([1]), contentType: "image/png", filename: "a.png")
+        let b = ServerUIUploadPayload(id: "b", identity: "", data: Data([2]), contentType: "image/png", filename: "b.png")
+        let view = UKAttachmentsView(config: .init(sources: ["photos"], accept: ["image/png"], maxFiles: 2, maxFileBytes: 100, addLabel: "Add", operation: "upload"), identifier: "attachments") { _ in }
+        view.show([a, b], failed: nil)
+        XCTAssertEqual(Set(view.rowFiles.keys), ["a", "b"])
+        view.show([b], failed: nil)
+        XCTAssertEqual(Set(view.rowFiles.keys), ["b"])
+        XCTAssertNil(view.rowFiles["a"])
+        XCTAssertEqual(view.rowFiles["b"]?.data, b.data)
+        XCTAssertEqual(view.arrangedSubviews.count, 2)
+        view.show([], failed: nil)
+        XCTAssertTrue(view.rowFiles.isEmpty)
+        XCTAssertEqual(view.arrangedSubviews.count, 1)
     }
     func testDateLimitsReverseAndRecover() {
         let picker = UKDatePickerLine(title: "Date", mode: .date, date: Date(), identifier: "date") { _ in }
