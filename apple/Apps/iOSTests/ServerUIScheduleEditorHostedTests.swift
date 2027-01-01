@@ -1,4 +1,5 @@
 import HassCore
+import HassDesign
 import UIKit
 import XCTest
 @testable import HassUI
@@ -46,6 +47,10 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         let openedExisting = await HostedPage.settle { navigation.viewControllers.count == 2 && navigation.topViewController?.title == "Edit Activity" }
         XCTAssertTrue(openedExisting)
         let existing = try XCTUnwrap(navigation.topViewController)
+        let times = try XCTUnwrap(HostedPage.descendants(of: existing.view).first { $0.accessibilityIdentifier == "schedule-editor.times" } as? UIStackView)
+        XCTAssertEqual(times.axis, .horizontal)
+        XCTAssertEqual(times.arrangedSubviews.count, 2)
+
         let delete = try await button("schedule-editor.delete", in: existing.view)
         XCTAssertEqual(delete.title, "Delete Activity")
         XCTAssertEqual(delete.systemImage, "trash")
@@ -55,8 +60,10 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         let presented = await HostedPage.settle { existing.presentedViewController is UIAlertController }
         XCTAssertTrue(presented)
         let alert = try XCTUnwrap(existing.presentedViewController as? UIAlertController)
-        XCTAssertTrue(alert.popoverPresentationController?.sourceView === delete)
-        XCTAssertEqual(alert.popoverPresentationController?.sourceRect, delete.bounds)
+        XCTAssertEqual(alert.preferredStyle, .alert)
+        XCTAssertEqual(alert.title, "Delete Existing?")
+        XCTAssertEqual(alert.actions.map(\.title), ["Cancel", "Delete Activity"])
+        XCTAssertEqual(alert.actions.map(\.style), [.cancel, .destructive])
         alert.dismiss(animated: false)
 
         store.listError = Failure.offline
@@ -67,6 +74,42 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         XCTAssertEqual(retry.systemImage, "arrow.clockwise")
         XCTAssertEqual(retry.prominence, .plain)
         XCTAssertTrue(retry.superview is UKPillRow)
+    }
+
+    func testMenuChoiceUsesHubPickerInFormRow() async throws {
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIRendererFixture.corpus("accept/schedule-editor-fields.json")))
+        guard case .scheduleEditor(let definition) = publication.document.pages[0].surface.components[0] else {
+            return XCTFail("Missing schedule editor")
+        }
+        let store = InMemoryHassScheduleStore(schedules: [.init(id: definition.scheduleId, days: [:])])
+        let editor = UKServerUIScheduleEditorView()
+        let page = UIViewController()
+        let navigation = UINavigationController(rootViewController: page)
+        page.view.addSubview(editor)
+        editor.ukPin(to: page.view)
+        editor.bind(definition, store: store, context: UKContext(store: EntityStore()))
+        _ = HostedPage.show(navigation)
+
+        let add = try await button("schedule-editor.add", in: editor)
+        add.sendActions(for: .touchUpInside)
+        let opened = await HostedPage.settle { navigation.viewControllers.count == 2 }
+        XCTAssertTrue(opened)
+        let form = try XCTUnwrap(navigation.topViewController)
+        let picker = try XCTUnwrap(HostedPage.descendants(of: form.view).first { $0.accessibilityIdentifier == "schedule-editor.mode" } as? UKDropdownButton)
+        form.view.layoutIfNeeded()
+        XCTAssertTrue(picker.showsMenuAsPrimaryAction)
+        XCTAssertGreaterThanOrEqual(picker.bounds.height, HassTokens.minTarget)
+        XCTAssertEqual(picker.accessibilityValue, "Automatic")
+        XCTAssertGreaterThanOrEqual(picker.bounds.width, picker.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width - 1)
+        XCTAssertGreaterThan(picker.bounds.width, 44)
+        let titles = picker.menu?.children.compactMap { ($0 as? UIAction)?.title }
+        XCTAssertEqual(titles, ["Automatic", "Manual"])
+        var ancestor = picker.superview
+        while ancestor != nil && !(ancestor is UKDropdownRow) { ancestor = ancestor?.superview }
+        let dropdown = try XCTUnwrap(ancestor as? UKDropdownRow)
+        XCTAssertEqual(dropdown.surface, .sheet)
+        XCTAssertEqual(dropdown.layer.cornerRadius, HassTokens.Radius.module)
+        XCTAssertEqual(dropdown.backgroundColor, UKDesignSurface.sheetCell)
     }
 
     private enum Failure: Error { case offline }

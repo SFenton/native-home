@@ -89,8 +89,8 @@ public struct ServerUIOptionsRead: Equatable, Sendable {
 public struct ServerUIRowParts: Equatable, Sendable {
     /// The row's size: ``UKRowStyle/module`` (16 pt side padding, 52 pt high, 60 with a subtitle) or ``UKRowStyle/form`` (44 pt minimum).
     public enum Metrics: String, Sendable { case form, module }
-    /// What the row draws at its trailing (or, for a check, leading) edge.
-    public enum Face: String, Sendable { case `switch`, check }
+    /// What the row draws at its trailing (or, for a check, leading) edge, or a choice's presentation (`dropdown` / `segmented`).
+    public enum Face: String, Sendable { case `switch`, check, dropdown, segmented }
     /// The checked colour of a check face: the action blue, or the success green.
     public enum CheckTint: String, Sendable { case action, success }
 
@@ -116,9 +116,12 @@ public struct ServerUIRowParts: Equatable, Sendable {
     /// Whether the row draws a check mark instead of a switch.
     public var isCheck: Bool { face == .check }
 
-    /// Whether any part is authored: a toggle with none is the plain switch row it always was.
+    /// A choice's authored face (`dropdown` or `segmented`), or `nil` when omitted.
+    public var choiceFace: Face? { (face == .dropdown || face == .segmented) ? face : nil }
+
+    /// Whether any toggle-row part is authored: a toggle with none is the plain switch row it always was.
     public var isAuthored: Bool {
-        subtitle != nil || hint != nil || metrics != nil || failureText != nil || glyph != nil || face != .switch || checkTint != nil
+        subtitle != nil || hint != nil || metrics != nil || failureText != nil || glyph != nil || face == .check || checkTint != nil
     }
 
     /// Whether the node's `icon` is drawn in the row's glyph column: only with an authored glyph, so a toggle that carries an icon and

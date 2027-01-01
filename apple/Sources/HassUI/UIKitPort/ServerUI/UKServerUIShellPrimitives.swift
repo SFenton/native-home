@@ -220,8 +220,9 @@ final class UKServerUISection: UIView, UKGridMeasuring {
                 column.setViews(children)
                 body = column
             }
-            // The list draws the group: a settings link in it is a row, not a card. In a plain section it keeps its card.
+            // The list draws the group: a settings link or dropdown in it is a row, not a card. In a plain section it keeps its pill/card.
             for case let link as UKServerUISettingsLink in children { link.cell.isListRow = value.style == .moduleList }
+            for case let localControl as UKServerUILocalControl in children { localControl.isListRow = value.style == .moduleList }
             self.children = children
             style = value.style
             density = value.density
@@ -395,6 +396,12 @@ final class UKServerUILocalControl: UKServerUIFittingView {
     private var boundCallbackInstallation: UKServerUIBoundCallbackInstallation?
     /// A bound toggle's own row or check row (`sh.bound-row-parts@1`, `sh.check-face@1`), when it has parts or an icon.
     private var rowToggle: UKServerUIRowToggle?
+    /// A dropdown choice's full-row pill; flattened when hosted inside a `.moduleList` section.
+    private var dropdownRow: UKDropdownRow?
+    /// `true` when hosted inside a `.moduleList` section whose outer card owns the pill background.
+    var isListRow = false {
+        didSet { dropdownRow?.isListRow = isListRow }
+    }
     /// What the last ``apply(_:surface:enabled:)`` drew that changes the text (availability words, the failure caption, the row details).
     private var drawn: (available: Bool, details: UKServerUIRowDetails?, enabled: Bool)?
 
@@ -459,6 +466,7 @@ final class UKServerUILocalControl: UKServerUIFittingView {
             sliderBag.removeAll()
             content?.removeFromSuperview()
             rowToggle = nil
+            dropdownRow = nil
             drawn = nil
             self.spec = spec
             build(spec, surface: surface, send: send, binding: binding)
@@ -552,7 +560,9 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         }
         control?.isUserInteractionEnabled = available
         control?.alpha = available ? 1 : 0.5
-        if let row, !(row is UKValueSliderRow) {
+        if let dropdownRow {
+            dropdownRow.setSubtitle(available ? nil : spec.unavailableText)
+        } else if let row, !(row is UKValueSliderRow) {
             // Keep the accessory (the switch or picker): `update` drops a row's accessory unless it is passed again.
             row.update(UKRowContent(spec.title, subtitle: available ? nil : spec.unavailableText), accessory: row.accessory)
         }
@@ -679,15 +689,24 @@ final class UKServerUILocalControl: UKServerUIFittingView {
                 slider.value = ContinuousFollowMath.quantize(shown, .init(min: minimum, max: maximum, step: step))
             }
         case .choice(let options):
-            let names = Dictionary(uniqueKeysWithValues: options.map { ($0.id, $0.label) })
-            let picker = UKControllerPicker(spec.title, options: options.map(\.id), optionTitle: { names[$0] ?? "" },
-                                            selection: options.first?.id ?? "") { send(.string($0)) }
-            picker.accessibilityIdentifier = spec.identifier + ".value"
-            picker.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
-            row.setAccessory(picker)
-            row.isTextAccessible = false
-            control = picker
-            show = { if case .string(let value) = $0 { picker.show(value) } }
+            let dropdown = UKDropdownRow(title: spec.title, symbol: spec.symbol,
+                                         identifier: spec.identifier + ".value", surface: surface)
+            dropdown.isListRow = isListRow
+            let updateMenu: (String?) -> Void = { selected in
+                let label = options.first { $0.id == selected }?.label ?? ""
+                dropdown.update(value: label, actions: options.map { option in
+                    UIAction(title: option.label,
+                             image: option.symbol.flatMap { UIImage(systemName: $0.name) },
+                             state: option.id == selected ? .on : .off) { _ in send(.string(option.id)) }
+                })
+            }
+            updateMenu(options.first?.id)
+            host = dropdown
+            self.row = nil
+            dropdownRow = dropdown
+            control = dropdown.button
+            enable = { dropdown.setEnabled($0) }
+            show = { if case .string(let value) = $0 { updateMenu(value) } }
         case .segmented(let options):
             let names = Dictionary(uniqueKeysWithValues: options.map { ($0.id, $0.label) })
             let icons = Dictionary(options.compactMap { option in option.symbol.map { (option.id, $0.name) } }, uniquingKeysWith: { first, _ in first })

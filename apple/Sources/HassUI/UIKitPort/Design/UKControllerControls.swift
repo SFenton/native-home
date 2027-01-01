@@ -181,42 +181,4 @@ public final class UKControllerStepper: UIView {
         send(overflow ? limit : min(max(next, range.lowerBound), range.upperBound))
     }
 }
-
-/// A picker that shows a controller's selection and sends the chosen one (`ControllerPicker`): a menu button.
-public final class UKControllerPicker<Value: Hashable>: UIButton {
-    public let titleText: String
-    private let options: [Value]
-    private let optionTitle: (Value) -> String
-    private let send: (Value) -> Void
-    private var shown: Value
-
-    public init(_ title: String, options: [Value], optionTitle: @escaping (Value) -> String, selection: Value, send: @escaping (Value) -> Void) {
-        titleText = title
-        self.options = options
-        self.optionTitle = optionTitle
-        self.send = send
-        shown = selection
-        super.init(frame: .zero)
-        showsMenuAsPrimaryAction = true
-        show(selection)
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
-
-    /// The selection the controller reports.
-    public func show(_ selection: Value) {
-        shown = selection
-        var configuration = UIButton.Configuration.plain()
-        configuration.title = optionTitle(selection)
-        configuration.image = UIImage(systemName: "chevron.up.chevron.down")
-        configuration.imagePlacement = .trailing
-        configuration.imagePadding = HassTokens.Spacing.s
-        self.configuration = configuration
-        accessibilityLabel = titleText
-        accessibilityValue = optionTitle(selection)
-        menu = UIMenu(children: options.map { option in
-            UIAction(title: optionTitle(option), state: option == selection ? .on : .off) { [weak self] _ in self?.send(option) }
-        })
-    }
-}
 #endif

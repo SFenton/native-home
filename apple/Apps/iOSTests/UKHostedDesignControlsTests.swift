@@ -26,18 +26,30 @@ final class UKHostedDesignControlsTests: DemoHouseTestCase {
 
     func testPickerShowsItsSelectionAndMenuSendsTheChosenOption() {
         var sent: [String] = []
-        let picker = UKControllerPicker("Fan", options: ["auto", "on", "off"], optionTitle: { $0.capitalized }, selection: "auto") { sent.append($0) }
-        let window = host(picker)
+        let dropdown = UKDropdownRow(title: "Fan", identifier: "test.fan", surface: .sheet)
+        let options = ["auto", "on", "off"]
+        func render(_ selection: String) {
+            dropdown.update(
+                value: selection.capitalized,
+                actions: options.map { option in
+                    UIAction(title: option.capitalized, state: option == selection ? .on : .off) { _ in sent.append(option) }
+                }
+            )
+        }
+        render("auto")
+        let window = host(dropdown)
         defer { window.isHidden = true }
+        let picker = dropdown.button
         XCTAssertEqual(picker.accessibilityLabel, "Fan")
         XCTAssertEqual(picker.accessibilityValue, "Auto")
-        XCTAssertEqual(picker.configuration?.title, "Auto")
+        XCTAssertEqual(dropdown.layer.cornerRadius, HassTokens.Radius.module)
+        XCTAssertEqual(dropdown.backgroundColor, UKDesignSurface.sheetCell)
         let actions = picker.menu?.children.compactMap { $0 as? UIAction } ?? []
         XCTAssertEqual(actions.map(\.title), ["Auto", "On", "Off"])
         XCTAssertEqual(actions.map(\.state), [.on, .off, .off], "the current choice is ticked")
         (actions[1] as UIAction).performWithSender(nil, target: nil)
         XCTAssertEqual(sent, ["on"], "choosing sends the option")
-        picker.show("off")
+        render("off")
         XCTAssertEqual(picker.accessibilityValue, "Off")
         XCTAssertEqual((picker.menu?.children.compactMap { $0 as? UIAction } ?? []).map(\.state), [.off, .off, .on])
     }

@@ -258,6 +258,48 @@ struct ServerUIPartsTests {
         #expect(plain.face == .switch && plain.checkTint == nil && !plain.isCheck && plain.sourceIds.isEmpty)
         #expect(plain.resolvedGlyph(in: Reader()) == nil)
         #expect(!plain.isAuthored && !plain.drawsIcon, "a toggle with no part is the plain switch row, with no glyph column")
+        #expect(plain.choiceFace == nil)
+    }
+
+    // MARK: Choice faces (`dropdown` / `segmented`)
+
+    @Test func aChoiceControlAcceptsDropdownAndSegmentedFacesAndRejectsToggleFaces() throws {
+        let baseURL = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/parts-options-from-attribute.json")
+        let baseData = try Data(contentsOf: baseURL)
+        func compileChoice(face: String?) throws -> D.BoundControl {
+            var root = try #require(try JSONSerialization.jsonObject(with: baseData) as? [String: Any])
+            var doc = try #require(root["document"] as? [String: Any])
+            var pages = try #require(doc["pages"] as? [[String: Any]])
+            var comps = try #require(pages[2]["components"] as? [[String: Any]])
+            var props = try #require(comps[0]["props"] as? [String: Any])
+            if let face { props["face"] = face } else { props.removeValue(forKey: "face") }
+            comps[0]["props"] = props
+            pages[2]["components"] = comps
+            doc["pages"] = pages
+            root["document"] = doc
+            let data = try JSONSerialization.data(withJSONObject: root)
+            let publication = try HouseConfigSource.$scoped.withValue(Self.house) {
+                try ServerUICompositionPublication.decode(data)
+            }
+            guard case .boundControl(let control) = publication.document.pages[2].surface.components[0] else {
+                Issue.record("expected bound-control")
+                throw CancellationError()
+            }
+            return control
+        }
+
+        let dropdown = try compileChoice(face: "dropdown")
+        #expect(dropdown.row.choiceFace == .dropdown)
+        #expect(!dropdown.row.isAuthored)
+
+        let segmented = try compileChoice(face: "segmented")
+        #expect(segmented.row.choiceFace == .segmented)
+
+        let omitted = try compileChoice(face: nil)
+        #expect(omitted.row.choiceFace == nil)
+
+        #expect(throws: Error.self) { _ = try compileChoice(face: "check") }
+        #expect(throws: Error.self) { _ = try compileChoice(face: "switch") }
     }
 
     @Test func theNodeIconDrawsOnlyWithAnAuthoredGlyph() throws {
