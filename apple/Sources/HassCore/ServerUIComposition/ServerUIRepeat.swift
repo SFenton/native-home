@@ -28,7 +28,7 @@ public struct ServerUIRepeatRecordIdentity: Equatable, Sendable {
         case (.todoItems, .string(let text)):
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         case (.weatherForecast, .string(let text)):
-            guard ServerUIDates.wallTime(text, utcOffsetMinutes: 0) != nil else { return nil }
+            guard ServerUIDates.parse(text, utcOffsetMinutes: nil) != nil else { return nil }
         case (.todoItems, _), (.weatherForecast, _):
             return nil
         }

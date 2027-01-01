@@ -45,15 +45,15 @@ import Testing
 
     @Test func theClockReadsHourMinuteWeekdayMinuteOfDayAndToday() {
         // 2026-11-15 is a Sunday: weekday 7, the last of 1 (Monday) to 7.
-        let state = ServerUIAppState(clock: ServerUIClock(now: "2026-11-15T09:30:45", utcOffsetMinutes: -480))
+        let state = ServerUIAppState(clock: ServerUIClock(now: "2026-11-15T09:30:45", utcOffsetMinutes: -480, timeZone: "America/Los_Angeles"))
         #expect(state.read(.clock, field: "hour") == .value(.number(9)))
         #expect(state.read(.clock, field: "minute") == .value(.number(30)))
         #expect(state.read(.clock, field: "minuteOfDay") == .value(.number(570)))
         #expect(state.read(.clock, field: "weekday") == .value(.number(7)))
         #expect(state.read(.clock, field: "today") == .value(.string("2026-11-15")))
-        let monday = ServerUIAppState(clock: ServerUIClock(now: "2026-11-16T00:00:00", utcOffsetMinutes: 0))
+        let monday = ServerUIAppState(clock: ServerUIClock(now: "2026-11-16T00:00:00", utcOffsetMinutes: 0, timeZone: "UTC"))
         #expect(monday.read(.clock, field: "weekday") == .value(.number(1)))
-        #expect(ServerUIAppState(clock: ServerUIClock(now: "junk", utcOffsetMinutes: 0)).read(.clock, field: "hour") == .unavailable)
+        #expect(ServerUIAppState(clock: ServerUIClock(now: "junk", utcOffsetMinutes: 0, timeZone: "UTC")).read(.clock, field: "hour") == .unavailable)
     }
 
     @Test func theClockForADateIsTheWallTimeAndOffsetOfItsZone() throws {
@@ -147,7 +147,7 @@ import Testing
 }
 
 @Suite struct ServerUIDateFormatTests {
-    private let clock = ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: -480)
+    private let clock = ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: -480, timeZone: "America/Los_Angeles")
 
     @Test func theSixStylesDrawUnitedStatesEnglishAndTheYearOnlyWhenItIsNotThisOne() {
         func draw(_ style: ServerUIDateStyle, _ value: String) -> String? { ServerUIDateFormat.text(style, of: value, clock: clock) }
@@ -186,12 +186,12 @@ import Testing
         #expect(ServerUIDates.civil(fromDays: ServerUIDates.daysFromCivil(year: 2024, month: 2, day: 29)) == (2024, 2, 29))
         #expect(ServerUIDates.isCalendarDate(year: 2024, month: 2, day: 29) && !ServerUIDates.isCalendarDate(year: 2026, month: 2, day: 29))
         #expect(ServerUIDates.isCalendarDate(year: 2000, month: 2, day: 29) && !ServerUIDates.isCalendarDate(year: 1900, month: 2, day: 29))
-        #expect(ServerUIDates.wallTime("2026-11-15T09:30:00.250", utcOffsetMinutes: 0)?.seconds == 34_200)
-        #expect(ServerUIDates.wallTime("2026-11-15T24:00:00", utcOffsetMinutes: 0) == nil)
-        #expect(ServerUIDates.wallTime("2026-11-15T09:30:00+25:00", utcOffsetMinutes: 0) == nil)
-        #expect(ServerUIDates.wallTime("2026-11-15 09:30", utcOffsetMinutes: 0)?.seconds == 34_200)
-        #expect(ServerUIDates.wallTime("2026-11-15T09:30:00 ", utcOffsetMinutes: 0) == nil)
-        #expect(ServerUIDates.daysBetween("2026-12-31", "2027-01-01", utcOffsetMinutes: 0) == 1)
+        #expect(ServerUIDates.parse("2026-11-15T09:30:00.250", utcOffsetMinutes: nil)?.seconds == 34_200)
+        #expect(ServerUIDates.parse("2026-11-15T24:00:00", utcOffsetMinutes: nil) == nil)
+        #expect(ServerUIDates.parse("2026-11-15T09:30:00+25:00", utcOffsetMinutes: nil) == nil)
+        #expect(ServerUIDates.parse("2026-11-15 09:30", utcOffsetMinutes: nil)?.seconds == 34_200)
+        #expect(ServerUIDates.parse("2026-11-15T09:30:00 ", utcOffsetMinutes: nil) == nil)
+        #expect(ServerUIDates.daysBetween("2026-12-31", "2027-01-01", clock: clock) == 1)
     }
 }
 

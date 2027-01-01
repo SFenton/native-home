@@ -55,7 +55,7 @@ final class UKServerUIPreview: UIViewController {
             try fixtures?.prepare(publication, backdrop: backdrop)
             renderer = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
                 collections: live?.collections ?? fixtures?.collections(for: publication.document) ?? [:],
-                records: live?.records ?? fixtures?.records ?? .init(),
+                records: live?.records ?? fixtures?.records ?? .init(), localState: fixtures?.localState(for: publication.document),
                 bedroomProviders: live?.bedrooms ?? [:], remoteProviders: live?.remotes ?? [:],
                 deviceResponder: live?.responder ?? fixtures?.caller,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),

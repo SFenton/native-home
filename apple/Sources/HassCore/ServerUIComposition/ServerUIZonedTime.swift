@@ -70,6 +70,26 @@ public enum ServerUIZonedTime {
         let wall = ServerUIWallTime(days: local.wall.days + days, seconds: local.wall.seconds)
         return local.dateOnly ? civilText(wall.days) : zonedText(wall, clock.timeZone, preferred: local.offset)
     }
+    public static func calendarDate(_ date: Date, timeZone: TimeZone) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return "\(pad(parts.year ?? 1, 4))-\(pad(parts.month ?? 1))-\(pad(parts.day ?? 1))"
+    }
+    public static func addCalendarDays(_ text: String, _ days: Int) -> String {
+        guard let wall = ServerUIDates.parse(text, utcOffsetMinutes: nil), text.utf8.count == 10,
+              let result = civilText(wall.days + days) else { return "" }
+        return result
+    }
+    public static func addCalendarMonths(_ text: String, _ months: Int) -> String {
+        guard let wall = ServerUIDates.parse(text, utcOffsetMinutes: nil), text.utf8.count == 10 else { return "" }
+        let date = ServerUIDates.civil(fromDays: wall.days), index = date.year * 12 + date.month - 1 + months
+        let year = ServerUIDates.floorDivide(index, 12), month = index - year * 12 + 1
+        guard (1...9999).contains(year) else { return "" }
+        let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+        let max = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1]
+        return "\(pad(year, 4))-\(pad(month))-\(pad(min(date.day, max)))"
+    }
     static func parseTime(_ text: String, _ on: String?, _ clock: ServerUIClock) -> String? {
         let trimmed = ServerUIOperand.trim(text)
         let pattern = "^(?:(\\d{1,2}):(\\d{2})(?::(\\d{2}))? ?([AaPp][Mm])|(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)$"

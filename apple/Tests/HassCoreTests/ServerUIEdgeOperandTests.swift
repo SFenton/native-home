@@ -90,8 +90,8 @@ struct ServerUIEdgeOperandTests {
     }
 
     @Test func nowSecondReadsTheSecondClockNotTheMinuteClock() {
-        let minute = ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: 0)
-        let second = ServerUIClock(now: "2026-11-15T09:30:41", utcOffsetMinutes: 0)
+        let minute = ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: 0, timeZone: "UTC")
+        let second = ServerUIClock(now: "2026-11-15T09:30:41", utcOffsetMinutes: 0, timeZone: "UTC")
         let operand = ServerUIOperand.clock(.nowSecond)
         #expect(operand.evaluate(Reader(clock: minute, secondClock: second)) == .value(.string("2026-11-15T09:30:41")))
         #expect(operand.evaluate(Reader()) == .unavailable)
@@ -99,7 +99,7 @@ struct ServerUIEdgeOperandTests {
     }
 
     @Test func theSecondClockDefaultsToTheClock() {
-        let clock = ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: 0)
+        let clock = ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: 0, timeZone: "UTC")
         struct Plain: ServerUIReading {
             var clock: ServerUIClock?
             var viewer: ServerUIViewer? { nil }
@@ -111,10 +111,11 @@ struct ServerUIEdgeOperandTests {
     }
 
     @Test func secondsBetweenCountsOnTheClocksWall() {
-        #expect(ServerUIDates.secondsBetween("2026-11-15T09:30:00", "2026-11-15T09:35:00", utcOffsetMinutes: 0) == 300)
-        #expect(ServerUIDates.secondsBetween("2026-11-15T09:35:00", "2026-11-15T09:30:00", utcOffsetMinutes: 0) == -300)
-        #expect(ServerUIDates.secondsBetween("2026-11-15T09:30:00.900", "2026-11-15T09:30:01", utcOffsetMinutes: 0) == 1)
-        #expect(ServerUIDates.secondsBetween("nonsense", "2026-11-15", utcOffsetMinutes: 0) == nil)
+        let clock = ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: 0, timeZone: "UTC")
+        #expect(ServerUIDates.secondsBetween("2026-11-15T09:30:00", "2026-11-15T09:35:00", clock: clock) == 300)
+        #expect(ServerUIDates.secondsBetween("2026-11-15T09:35:00", "2026-11-15T09:30:00", clock: clock) == -300)
+        #expect(ServerUIDates.secondsBetween("2026-11-15T09:30:00.900", "2026-11-15T09:30:01", clock: clock) == 1)
+        #expect(ServerUIDates.secondsBetween("nonsense", "2026-11-15", clock: clock) == nil)
     }
 
     @Test func truncateGoesTowardZeroAndNeverGivesNegativeZero() {
@@ -218,7 +219,7 @@ struct ServerUIEdgeOperandTests {
     }
 
     @Test func aChartRecordReadsTheEdgeOperandsThroughItsReader() {
-        let reader = Reader(changed: .value(.string("2026-11-15T21:30:00.000Z")), secondClock: ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: 0))
+        let reader = Reader(changed: .value(.string("2026-11-15T21:30:00.000Z")), secondClock: ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: 0, timeZone: "UTC"))
         let value = ServerUIOperand.secondsBetween(from: .clock(.nowSecond), to: .literal(.string("2026-11-15T09:40:00")))
         let points = ServerUIChart.sourcePoints(limit: 2, label: .lastChanged(sourceId: "s"), value: value, records: [.null, .null], in: reader)
         #expect(points.map(\.label) == ["2026-11-15T21:30:00.000Z", "2026-11-15T21:30:00.000Z"])
@@ -226,7 +227,7 @@ struct ServerUIEdgeOperandTests {
     }
 
     @Test func aChartRecordForwardsEveryReadOfItsReader() {
-        let reader = Reader(clock: ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: 0), viewer: ServerUIViewer(userId: "u", isAdmin: true, personEntityId: "person.demo_resident"),
+        let reader = Reader(clock: ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: 0, timeZone: "UTC"), viewer: ServerUIViewer(userId: "u", isAdmin: true, personEntityId: "person.demo_resident"),
                             raw: .value(.string("on")), params: ["p": .string("param")], controlValue: .string("control"), locale: Locale(identifier: "en_US"),
                             person: .value(.string("home")))
         let labels: [ServerUIOperand] = [.rawState(sourceId: "s"), .param(name: "p"), .control, .viewer(.userId), .clock(.now), .item(path: [])]

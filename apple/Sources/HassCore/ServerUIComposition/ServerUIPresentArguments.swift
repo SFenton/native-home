@@ -50,16 +50,21 @@ public enum ServerUIPresentArguments {
         parameters.compactMapValues(\.default)
     }
     public static func freeze(_ operands: [String: ServerUIOperand], parameters: [String: Parameter], environment: some ServerUIReading) -> [String: JSONValue]? {
+        var failure: String?
+        return freeze(operands, parameters: parameters, environment: environment, failure: &failure)
+    }
+    public static func freeze(_ operands: [String: ServerUIOperand], parameters: [String: Parameter], environment: some ServerUIReading, failure: inout String?) -> [String: JSONValue]? {
         var values = defaults(parameters)
         for (name, operand) in operands {
             guard let parameter = parameters[name] else { continue }
             guard let value = operand.evaluate(environment).json, value != .null, fits(value, parameter) else {
                 if parameter.optional || parameter.default != nil { continue }
+                failure = name
                 return nil
             }
             values[name] = value
         }
-        for (name, parameter) in parameters where parameter.default == nil && !parameter.optional && values[name] == nil { return nil }
+        for (name, parameter) in parameters where parameter.default == nil && !parameter.optional && values[name] == nil { failure = name; return nil }
         return values
     }
 }

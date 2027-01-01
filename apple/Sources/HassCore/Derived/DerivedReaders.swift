@@ -16,13 +16,20 @@ public final class DerivedReaders {
     /// The collector of the observation run in progress, `nil` outside one: who is reading right now.
     static var current: DerivedReaders? { active }
     private var held: [ObjectIdentifier: AnyObject] = [:]
-    private var endActions: [AnyHashable: @MainActor () -> Void] = [:]
+    nonisolated(unsafe) private var endActions: [AnyHashable: @MainActor () -> Void] = [:]
 
     /// Creates an empty collector, one per observation.
     public init() {}
 
-    isolated deinit {
-        for action in endActions.values { action() }
+    deinit {
+        guard !endActions.isEmpty else { return }
+        // Most observations hold no end action; avoid actor deinitialisation for those empty collectors.
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { for action in endActions.values { action() } }
+        } else {
+            let actions = endActions.values
+            Task { @MainActor in for action in actions { action() } }
+        }
     }
 
     /// Runs `action` when this collector ends, which is when the observation it belongs to has gone (its page closed). A second call with

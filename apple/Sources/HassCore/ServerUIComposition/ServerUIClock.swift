@@ -15,11 +15,11 @@ public struct ServerUIClock: Equatable, Sendable {
     public var timeZone: String
 
     /// Creates a clock.
-    public init(now: String, utcOffsetMinutes: Int, timeZone: String? = nil) {
+    public init(now: String, utcOffsetMinutes: Int, timeZone: String) {
+        precondition(TimeZone(identifier: timeZone) != nil, "Invalid IANA time zone")
         self.now = now
         self.utcOffsetMinutes = utcOffsetMinutes
-        let fallback = utcOffsetMinutes == 0 ? "UTC" : (utcOffsetMinutes % 60 == 0 && abs(utcOffsetMinutes) <= 840 ? "Etc/GMT\(utcOffsetMinutes > 0 ? "-" : "+")\(abs(utcOffsetMinutes) / 60)" : "UTC")
-        self.timeZone = timeZone.flatMap { TimeZone(identifier: $0) == nil ? nil : $0 } ?? fallback
+        self.timeZone = timeZone
     }
 }
 
@@ -69,11 +69,6 @@ public enum ServerUIDates {
         return day <= lengths[month - 1]
     }
 
-    /// The moment `text` names on a wall clock `utcOffsetMinutes` from UTC, or `nil` when it is not a date or a date and time.
-    public static func wallTime(_ text: String, utcOffsetMinutes: Int) -> ServerUIWallTime? {
-        parse(text, utcOffsetMinutes: utcOffsetMinutes)
-    }
-
     static func parse(_ text: String, utcOffsetMinutes: Int?) -> ServerUIWallTime? {
         var scanner = Scanner(Array(text.utf8))
         guard let year = scanner.digits(4), scanner.expect("-"), let month = scanner.digits(2), scanner.expect("-"),
@@ -112,7 +107,7 @@ public enum ServerUIDates {
     public static func time(of clock: ServerUIClock) -> ServerUIWallTime? {
         let bytes = Array(clock.now.utf8)
         guard bytes.count == 19, bytes[10] == UInt8(ascii: "T") else { return nil }
-        return wallTime(clock.now, utcOffsetMinutes: clock.utcOffsetMinutes)
+        return parse(clock.now, utcOffsetMinutes: nil)
     }
 
     public static func wallTime(_ text: String, clock: ServerUIClock) -> ServerUIWallTime? {
@@ -134,13 +129,6 @@ public enum ServerUIDates {
         time(of: clock) == nil ? nil : String(clock.now.prefix(10))
     }
 
-    /// Whole calendar days from the date of `from` to the date of `to` (positive when `to` is later), or `nil` when either is not a date.
-    public static func daysBetween(_ from: String, _ to: String, utcOffsetMinutes: Int) -> Int? {
-        guard let a = wallTime(from, utcOffsetMinutes: utcOffsetMinutes), let b = wallTime(to, utcOffsetMinutes: utcOffsetMinutes)
-        else { return nil }
-        return b.days - a.days
-    }
-
     /// A moment as UTC text with milliseconds, `YYYY-MM-DDTHH:MM:SS.sssZ`, the form the Studio's `last-changed` reads give.
     public static func instantText(_ date: Date) -> String {
         let millis = Int((date.timeIntervalSince1970 * 1000).rounded())
@@ -152,13 +140,6 @@ public enum ServerUIDates {
         let fraction = millis - seconds * 1000
         let ms = fraction < 10 ? "00\(fraction)" : fraction < 100 ? "0\(fraction)" : "\(fraction)"
         return "\(String(format: "%04d", year))-\(two(month))-\(two(day))T\(two(inDay / 3_600)):\(two(inDay / 60 % 60)):\(two(inDay % 60)).\(ms)Z"
-    }
-
-    /// Whole seconds from the moment `from` to the moment `to` (`sh.countdown@1`): positive when `to` is later, both moved to the clock's wall like every date.
-    /// `nil` when either is not a date or a date and time. A date is midnight and a fraction of a second is dropped.
-    public static func secondsBetween(_ from: String, _ to: String, utcOffsetMinutes: Int) -> Int? {
-        guard let a = wallTime(from, utcOffsetMinutes: utcOffsetMinutes), let b = wallTime(to, utcOffsetMinutes: utcOffsetMinutes) else { return nil }
-        return b.instant - a.instant
     }
 
     /// How far the clock has come from the moment `from` to the moment `to` (`sh.flow-extras@1`): 0 at `from`, 1 at `to`, clamped to that range, in

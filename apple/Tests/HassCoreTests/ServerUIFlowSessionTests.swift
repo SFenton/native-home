@@ -258,7 +258,7 @@ struct ServerUIFlowSessionTests {
         let collection = ServerUIRowCollection()
         let host = ServerUIFlowHost(call: { _, _, _, _, _ in response },
                                     environment: { (ServerUIViewer(userId: "user-2", isAdmin: false, personEntityId: nil), nil) },
-                                    clock: { ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0) })
+                                    clock: { ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0, timeZone: "UTC") })
         let session = ServerUIFlowSession(flow: flow, collection: collection, host: host)
         session.start()
         #expect(await eventually { collection.phase != .loading })
@@ -434,7 +434,7 @@ struct ServerUIFlowSessionTests {
     // MARK: The clock
 
     @Observable final class Ticking {
-        var clock = ServerUIClock(now: "2026-11-16T23:59:00", utcOffsetMinutes: 0)
+        var clock = ServerUIClock(now: "2026-11-16T23:59:00", utcOffsetMinutes: 0, timeZone: "UTC")
         @ObservationIgnored var reads = 0
         func read() -> ServerUIClock { reads += 1; return clock }
     }
@@ -462,17 +462,17 @@ struct ServerUIFlowSessionTests {
         #expect(calls == 1)
 
         // Midnight: the app's clock publishes the new minute.
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { collection.rows.first?.subtitle != "Due tomorrow" && collection.rows.first?.subtitle != nil })
         #expect(collection.rows.first?.subtitle == "Due today")
         #expect(calls == 1, "a tick never calls the service")
 
         // And it keeps watching: the next minute runs it again, and a stopped session does not.
         let published = session.publications
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:01:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:01:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { session.publications == published + 1 })
         session.stop()
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:02:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:02:00", utcOffsetMinutes: 0, timeZone: "UTC")
         try? await Task.sleep(for: .milliseconds(100))
         #expect(session.publications == published + 1)
         #expect(calls == 1)
@@ -505,14 +505,14 @@ struct ServerUIFlowSessionTests {
         session.start()
         #expect(await eventually { collection.phase == .ready && calls == 1 })
 
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { collection.rows.first?.subtitle == "Due today" })
         #expect(calls == 1)
 
         light.state = "off"
         #expect(await eventually { calls == 2 }, "the watched entity still refreshes the flow after a tick")
         // And a second tick still re-dates the rows, without another call.
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:01:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:01:00", utcOffsetMinutes: 0, timeZone: "UTC")
         let published = session.publications
         #expect(await eventually { session.publications > published })
         #expect(calls == 2)
@@ -542,7 +542,7 @@ struct ServerUIFlowSessionTests {
         await pull.value
         #expect(collection.phase == .stale)
 
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { collection.rows.first?.subtitle == "Due today" }, "the rows are re-dated")
         #expect(collection.phase == .stale, "no newer answer has come")
 
@@ -556,7 +556,7 @@ struct ServerUIFlowSessionTests {
         #expect(flow.readsClock && flow.subscription != nil)
         let feed = FakeFlowFeed()
         let ticking = Ticking()
-        ticking.clock = ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         let collection = ServerUIRowCollection()
         let host = ServerUIFlowHost(feed: feed, environment: { (ServerUIViewer(userId: "user-2", isAdmin: false, personEntityId: nil), nil) },
                                     clock: { ticking.read() })
@@ -568,7 +568,7 @@ struct ServerUIFlowSessionTests {
 
         feed.send(.failure(Boom()))
         #expect(await eventually { collection.phase == .stale })
-        ticking.clock = ServerUIClock(now: "2026-11-17T09:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T09:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { collection.rows.first?.subtitle != title })
         #expect(collection.phase == .stale, "the refused subscription has not recovered")
 

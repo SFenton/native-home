@@ -28,6 +28,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public internal(set) var levels: [Level] = []
     /// Forecast sources demanded by authored reads on each surface, derived after saved components expand.
     public internal(set) var forecastSourcesBySurface: [String: Set<String>] = [:]
+    public internal(set) var scopedSourceIds: Set<String> = []
     /// Whether the document wrote a `levels` list, even an empty one, and so requires `sh.sheet-levels@1`.
     ///
     /// Only such a document separates a page a sheet leaves for (a `pages[]` entry) from a drill that stays inside it (a level). A document

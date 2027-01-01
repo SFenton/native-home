@@ -186,6 +186,7 @@ public final class ServerUIFlowSession {
     private var foreground = true
     private var pendingCursor: JSONValue?
     private var feedIdentity: String?
+    private var pagingIdentity: String?
 
     /// Creates a session. Nothing runs until ``start()``.
     public init(flow: ServerUIFlow, collection: ServerUIRowCollection, host: ServerUIFlowHost) {
@@ -260,9 +261,15 @@ public final class ServerUIFlowSession {
     /// Pull to refresh: runs the flow again, and ends when its result is published. A feed has nothing to pull; it already follows.
     public func refresh() async {
         guard started, flow.refreshesManually || flow.refresh == nil else { return }
-        paging = .init()
+        if flow.paging != nil { resetPaging() }
         evaluate()
         await runTask?.value
+    }
+
+    private func resetPaging() {
+        paging = .init()
+        pendingCursor = nil
+        collection.resetPaging()
     }
 
     private func watchInterval() {
@@ -383,17 +390,7 @@ public final class ServerUIFlowSession {
         let mine = generation, watch = observation
         runTask?.cancel()
         // The clock is watched on its own (``watchClock()``): a tick must not call the service again.
-        let clock = flow.readsClock ? host.clock().map { value in
-            guard flow.clockZone == .home, let zone = host.homeZone(), TimeZone(identifier: zone) != nil else { return value }
-            guard let instant = ServerUIZonedTime.resolved(value.now, clock: value) else { return value }
-            let date = Date(timeIntervalSince1970: TimeInterval(instant))
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.timeZone = TimeZone(identifier: zone)
-            formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-            let offset = formatter.timeZone?.secondsFromGMT(for: date) ?? 0
-            return ServerUIClock(now: formatter.string(from: date), utcOffsetMinutes: offset / 60, timeZone: zone)
-        } : nil
+        let clock = flow.readsClock ? effectiveClock() : nil
         let taken = withObservationTracking({ snapshot(clock: clock) }, onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.started, self.observation == watch else { return }
@@ -413,8 +410,17 @@ public final class ServerUIFlowSession {
                 self.evaluate(clockOnly: self.flow.subscription != nil)
             }
         })
+        if flow.paging != nil {
+            let identity = ServerUIFlowEvaluator.pagingIdentity(flow, context: taken.context)
+            if pagingIdentity != identity {
+                pagingIdentity = identity
+                resetPaging()
+                if page { return }
+            }
+        }
         inFlight = !taken.waiting
-        if taken.waiting || (flow.selector != nil && taken.response == nil) || (flow.subscription != nil && lastPush == nil) { return }
+        if taken.waiting || (flow.readsClock && flow.clockZone == .home && clock == nil) ||
+            (flow.selector != nil && taken.response == nil) || (flow.subscription != nil && lastPush == nil) { return }
         lastContext = taken.context
         let flow = flow
         runTask = Task { @MainActor [weak self] in
@@ -508,15 +514,24 @@ public final class ServerUIFlowSession {
 
     // MARK: The clock
 
+    private func effectiveClock() -> ServerUIClock? {
+        guard let value = host.clock() else { return nil }
+        guard flow.clockZone == .home else { return value }
+        guard let zone = host.homeZone(), TimeZone(identifier: zone) != nil else { return nil }
+        guard let instant = ServerUIZonedTime.clockInstant(value) else { return nil }
+        return ServerUIZonedTime.inZone(value, zone)
+    }
+
     /// Watches the app's clock for a flow that reads it: when the minute moves, the flow runs again on what it last got. Re-armed on each change;
     /// reading the clock here is what keeps the app's tick running.
     private func watchClock() {
         guard flow.readsClock, started else { return }
         let watch = clockWatch
-        withObservationTracking({ _ = host.clock() }, onChange: { [weak self] in
+        withObservationTracking({ _ = self.effectiveClock() }, onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.started, self.clockWatch == watch else { return }
                 self.clockMoved()
+                if self.flow.clockZone == .home { self.evaluate() }
                 self.watchClock()
             }
         })
@@ -527,7 +542,7 @@ public final class ServerUIFlowSession {
         guard case .serviceResponse = flow.request else { evaluate(clockOnly: true); return }
         // A call in flight reads the clock when it runs; with no answer yet there is nothing to run on.
         guard !inFlight, let cached = lastServiceResponse, var context = lastContext else { return }
-        context.clock = host.clock()
+        context.clock = effectiveClock()
         lastContext = context
         generation += 1
         let mine = generation

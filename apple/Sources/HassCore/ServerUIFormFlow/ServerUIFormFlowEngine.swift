@@ -575,7 +575,7 @@ public final class ServerUIFormFlowEngine {
         case .operand(let operand):
             if let evaluated = evaluate(operand, input: nil) { _ = assignDraft(key, value: evaluated, byUser: byUser) }
         case .today(let offset):
-            let today = ServerUIFormFlowDates.clockToday(now: host.now(), timeZone: host.timeZone)
+            let today = ServerUIZonedTime.calendarDate(host.now(), timeZone: host.timeZone)
             let value = offset.map { offset in dateValue(for: offset, today: today) } ?? today
             _ = assignDraft(key, value: .string(value), byUser: byUser)
         }
@@ -608,10 +608,10 @@ public final class ServerUIFormFlowEngine {
     }
 
     private func dateValue(for offset: ServerUIFormFlow.DateOffset, today: String? = nil) -> String {
-        let today = today ?? ServerUIFormFlowDates.clockToday(now: host.now(), timeZone: host.timeZone)
+        let today = today ?? ServerUIZonedTime.calendarDate(host.now(), timeZone: host.timeZone)
         switch offset {
-        case .days(let days): return ServerUIFormFlowDates.addDays(today, days)
-        case .months(let months): return ServerUIFormFlowDates.addCalendarMonths(today, months)
+        case .days(let days): return ServerUIZonedTime.addCalendarDays(today, days)
+        case .months(let months): return ServerUIZonedTime.addCalendarMonths(today, months)
         }
     }
 

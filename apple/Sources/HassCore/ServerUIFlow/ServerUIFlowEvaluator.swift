@@ -178,6 +178,16 @@ public enum ServerUIFlowEvaluator {
         return json(operand, environment).string
     }
 
+    public static func pagingIdentity(_ flow: ServerUIFlow, context: ServerUIFlowContext) -> String {
+        let meter = Meter(limit: budget)
+        let parameters = Parameters(flow, context: context, meter: meter)
+        let values = flow.parameters.filter { !$0.value.readsClock }.reduce(into: [String: JSONValue]()) { $0[$1.name] = parameters.value($1.name) }
+        if let call = serviceCall(flow, context: context) {
+            return ServerUICompositionJSON.canonical(.object(["parameters": .object(values), "target": .object(call.target), "data": .object(call.data)]))
+        }
+        return ServerUICompositionJSON.canonical(.object(values))
+    }
+
     public static func selector(_ selector: ServerUIFlow.Selector, flow: ServerUIFlow, context: ServerUIFlowContext) -> (domain: [String]?, area: [String]?, label: [String]?) {
         let meter = Meter(limit: budget)
         let environment = Environment(context: context, meter: meter, parameters: Parameters(flow, context: context, meter: meter), item: nil)
@@ -224,7 +234,7 @@ public enum ServerUIFlowEvaluator {
         case .number: if case .number(let number) = value { return .number(number) } else { return nil }
         case .date:
             guard case .string(let text) = value,
-                  let time = context.clock.map({ ServerUIDates.wallTime(text, clock: $0) }) ?? ServerUIDates.wallTime(text, utcOffsetMinutes: 0) else { return nil }
+                  let time = context.clock.map({ ServerUIDates.wallTime(text, clock: $0) }) ?? ServerUIDates.parse(text, utcOffsetMinutes: nil) else { return nil }
             return .number(Double(time.instant))
         }
     }

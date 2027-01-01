@@ -48,11 +48,26 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     func setForeground(_ active: Bool, window: UUID) { flows.setForeground(active, window: window) }
 
     func scopedCollection(_ source: String, document: ServerUICompositionDocument, window: UUID, presentation: UUID, frame: Int,
-                          arguments: [String: JSONValue], appState: UKServerUIAppStateSource?) -> ServerUIRowCollection? {
+                          arguments: [String: JSONValue], appState: UKServerUIAppStateSource?, localState: ServerUILocalState?) -> ServerUIRowCollection? {
         guard case .pipeline(_, let flow)? = document.dataSources.first(where: { $0.id == source }) else { return nil }
         let entities = Self.entitySources(of: document)
-        var host = flowHost(entitySources: entities, appState: appState, document: document)
+        var host = flowHost(entitySources: entities, appState: appState, document: document, localState: localState)
         host.presentArg = { arguments[$0] }
+        let oldRead = host.read
+        let connection = connection
+        host.read = { source, path in
+            if case .haEntity(_, .presentArg(let name, let parts))? = document.dataSources.first(where: { $0.id == source }) {
+                var value = arguments[name]
+                for part in parts { value = value?[part] }
+                guard let id = value?.string, let state = connection.store.entity(id).state, !state.isUnavailable else { return nil }
+                if path == ["state"] { return .string(state.state) }
+                guard path.first == "attributes" else { return nil }
+                var result: JSONValue? = .object(state.attributes)
+                for segment in path.dropFirst() { result = result?[segment] }
+                return result
+            }
+            return oldRead(source, path)
+        }
         return flows.scoped(source, flow: flow, window: window, presentation: presentation, frame: frame, host: host)
     }
 
@@ -372,11 +387,11 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     }
 
     func presentationCollections(_ settings: [String: any UKServerUISettingsProvider], for publication: ServerUICompositionPublication,
-                                 sceneID: UUID? = nil, appState: UKServerUIAppStateSource? = nil) throws -> [String: ServerUIRowCollection] {
+                                 sceneID: UUID? = nil, appState: UKServerUIAppStateSource? = nil, localState: ServerUILocalState? = nil) throws -> [String: ServerUIRowCollection] {
         let window = sceneID ?? validationSceneID
         let entities = Self.entitySources(of: publication.document)
         var result = flows.collections(for: publication.document, window: window, start: sceneID != nil, hostKey: entities,
-                                       host: { flowHost(entitySources: entities, appState: appState, document: publication.document) })
+                                       host: { flowHost(entitySources: entities, appState: appState, document: publication.document, localState: localState) })
         try Self.addPerformanceCollections(from: settings, to: &result)
         return result
     }
@@ -409,7 +424,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     }
 
     /// What a Data Flow reads and calls: the one connection's feed and calls, the entity store and the signed-in person.
-    private func flowHost(entitySources: [String: String], appState: UKServerUIAppStateSource?, document: ServerUICompositionDocument) -> ServerUIFlowHost {
+    private func flowHost(entitySources: [String: String], appState: UKServerUIAppStateSource?, document: ServerUICompositionDocument, localState: ServerUILocalState?) -> ServerUIFlowHost {
         let connection = connection
         var host = Self.flowHost(store: connection.store, feed: HassFlowFeed(connection: connection), entitySources: entitySources, user: { [weak self] in self?.user },
                              appState: appState, call: { domain, service, target, data, timeout in
@@ -418,6 +433,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
                                                             data: data.mapValues(\.foundationValue), timeout: timeout)["response"] ?? .null
         })
         let oldRead = host.read
+        host.localState = { [weak localState] id in localState?.values[id]?.json }
         host.read = { source, path in
             if entitySources[source] != nil { return oldRead(source, path) }
             guard case .haEntity(_, let operand)? = document.dataSources.first(where: { if case .haEntity(let id, _) = $0 { id == source } else { false } }),

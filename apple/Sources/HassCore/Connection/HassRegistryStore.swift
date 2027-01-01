@@ -28,7 +28,7 @@ public final class HassRegistryStore {
     public private(set) var entities: [Entity] = []
     public private(set) var rawEntities: JSONValue = .null
     public var hasStarted: Bool { !subscriptions.isEmpty }
-    public var homeTimeZone: String?
+    public private(set) var homeTimeZone: String?
 
     @ObservationIgnored private let command: @Sendable (String) async throws -> JSONValue
     @ObservationIgnored private let subscribe: (String, @escaping @Sendable () -> Void) -> @Sendable () -> Void
@@ -103,7 +103,10 @@ public final class HassRegistryStore {
     public func loadHomeZone() {
         guard homeZoneTask == nil, homeTimeZone == nil else { return }
         homeZoneTask = Task { @MainActor [weak self] in
-            guard let self, let value = try? await self.command("get_config"), let zone = value["time_zone"]?.string else { return }
+            guard let self else { return }
+            defer { self.homeZoneTask = nil }
+            guard let value = try? await self.command("get_config"), let zone = value["time_zone"]?.string,
+                  TimeZone(identifier: zone) != nil else { return }
             self.homeTimeZone = zone
         }
     }

@@ -35,7 +35,7 @@ final class UKServerUICellScope {
     /// The record this cell shows, or `nil` for a placeholder (it has no record, only an ``index``).
     private(set) var record: JSONValue?
     /// The cell's 0-based position.
-    let index: Int
+    private(set) var index: Int
     @ObservationIgnored private var recordIdentity: ServerUIRepeatRecordIdentity?
     @ObservationIgnored private var deferredItemLifetime = UKServerUIDeferredRepeatItemLifetime<ServerUIRepeatRecordKey>()
     /// The list the cell's repeat draws, so a chart in the cell with no flow of its own reads the whole list (`sh.chart@1`). Reading its records
@@ -50,6 +50,8 @@ final class UKServerUICellScope {
 
     /// Gives the cell a record; the same record is not a change.
     func set(_ new: JSONValue?) { set(new, identity: recordIdentity) }
+
+    func setIndex(_ index: Int) { if self.index != index { self.index = index } }
 
     /// Gives the cell a record and the compiler-admitted identity provenance of its repeat provider.
     func set(_ new: JSONValue?, identity: ServerUIRepeatRecordIdentity?) {
@@ -172,6 +174,10 @@ final class UKRepeatView: UIView, UKGridMeasuring {
     private let loadMore = UIButton(type: .system)
     private var loadAction: (() -> Void)?
     private var nearEnd = false
+    private var autoInFlight = false
+    private var autoCount: Int?
+    private var emptyAutoPages = 0
+    private var autoStopped = false
     private var scrollObservation: NSKeyValueObservation?
     private var pagerKey: String?
     private var edgeStyleApplied = false
@@ -241,7 +247,12 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         addSubview(loadMore)
         loadMore.isHidden = true
         loadMore.accessibilityIdentifier = "repeat.load-more"
-        loadMore.addAction(UIAction { [weak self] _ in self?.loadAction?() }, for: .touchUpInside)
+        loadMore.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.autoStopped = false
+            self.emptyAutoPages = 0
+            self.loadAction?()
+        }, for: .touchUpInside)
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self]) { (view: UKRepeatView, _) in
             if view.edgeButtons { view.applyButtonStyle() }
             if view.edgeButtons || view.definition?.paging?.sizing == .windowClass || view.definition?.presentation.cellMinHeight != nil
@@ -322,13 +333,22 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         setNeedsLayout()
     }
 
-    func paging(_ value: ServerUIRepeat.LoadMore, failed: Bool, loading: Bool, available: Bool, action: (() -> Void)?) {
+    func paging(_ value: ServerUIRepeat.LoadMore, failed: Bool, loading: Bool, available: Bool, action: (() -> Void)?, recordCount: Int? = nil) {
+        if autoInFlight, !loading {
+            if let count = recordCount, let previous = autoCount {
+                emptyAutoPages = count == previous ? emptyAutoPages + 1 : 0
+            }
+            autoInFlight = false
+            if emptyAutoPages >= 3 || failed { autoStopped = true }
+        }
+        if !available && !failed && !loading && !autoInFlight { autoStopped = false; emptyAutoPages = 0; autoCount = nil }
+        if let recordCount { autoCount = recordCount }
         loadMore.isHidden = !available && !failed && !loading
         loadMore.isEnabled = !loading
         loadMore.setTitle(loading ? value.loadingLabel : failed ? value.retryLabel : value.label, for: .normal)
         loadAction = action
         nearEnd = value.trigger == "near-end"
-        if nearEnd && available && !loading && !failed { maybeLoadMore() }
+        if nearEnd && available && !loading && !failed && !autoStopped { maybeLoadMore() }
         updateElements()
         ukRemeasureContainers()
         setNeedsLayout()
@@ -340,7 +360,11 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         while let view = parent, !(view is UIScrollView) { parent = view.superview }
         guard let scroll = parent as? UIScrollView else { return }
         let frame = convert(bounds, to: scroll)
-        if frame.maxY - scroll.contentOffset.y <= scroll.bounds.height + 240 { loadAction = nil; action() }
+        if frame.maxY - scroll.contentOffset.y <= scroll.bounds.height + 240 {
+            loadAction = nil
+            autoInFlight = true
+            action()
+        }
     }
 
     private var isPaged: Bool { definition?.axis == .horizontal && definition?.paging != nil && !cells.isEmpty }

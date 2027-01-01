@@ -27,7 +27,7 @@ private struct Reader: ServerUIReading {
     func spend() { spent.count += 1 }
 }
 
-private let noon = ServerUIClock(now: "2026-11-15T12:00:00", utcOffsetMinutes: -480)
+private let noon = ServerUIClock(now: "2026-11-15T12:00:00", utcOffsetMinutes: -480, timeZone: "America/Los_Angeles")
 private func text(_ value: String) -> ServerUIOperand { .literal(.string(value)) }
 private func number(_ value: Double) -> ServerUIOperand { .literal(.number(value)) }
 private func read(_ id: String, as kind: ServerUICompositionDocument.ScalarKind = .string) -> ServerUIOperand {
@@ -65,7 +65,7 @@ private func read(_ id: String, as kind: ServerUICompositionDocument.ScalarKind 
         reader.clock = noon
         #expect(ServerUIOperand.clock(.today).evaluate(reader) == .value(.string("2026-11-15")))
         #expect(ServerUIOperand.clock(.now).evaluate(reader) == .value(.string("2026-11-15T12:00:00")))
-        reader.clock = ServerUIClock(now: "garbage", utcOffsetMinutes: 0)
+        reader.clock = ServerUIClock(now: "garbage", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(ServerUIOperand.clock(.today).evaluate(reader) == .unavailable)
     }
 

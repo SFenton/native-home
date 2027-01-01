@@ -133,7 +133,7 @@ public final class ServerUINavigationState {
     ///
     /// Depth counts pushed pages. The coordinator must validate sender identity and exit guards first.
     /// No intermediate trimmed-only snapshot is observable if the destination or depth is invalid.
-    public func push(pageID: String, fromDepth depth: Int, onRoot: Bool = false) throws {
+    public func push(pageID: String, fromDepth depth: Int, onRoot: Bool = false, arguments: [String: JSONValue] = [:]) throws {
         guard depth >= 0 else { throw Failure.invalidDepth }
         var next = snapshot
         if !onRoot, let index = next.presentations.indices.last {
@@ -142,6 +142,7 @@ public final class ServerUINavigationState {
             guard depth <= path.count else { throw Failure.invalidDepth }
             if pageID == next.presentations[index].modalID {
                 next.presentations[index].pages = []
+                next.presentations[index].frames = [:]
                 if next != snapshot { snapshot = next }
                 return
             }
@@ -154,6 +155,9 @@ public final class ServerUINavigationState {
             }
             next.presentations[index].pages = destination
             next.presentations[index].frames = next.presentations[index].frames.filter { $0.key <= destination.count }
+            if catalog.modals.contains(pageID), destination.last == pageID, destination.count == depth + 1 {
+                next.presentations[index].frames[destination.count] = arguments
+            }
         } else {
             guard catalog.pages.contains(pageID) else { throw Failure.unknownPage }
             guard let path = next.stacks[next.selection], depth < path.count else { throw Failure.invalidDepth }

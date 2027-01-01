@@ -58,8 +58,9 @@ struct ServerUIPipelineCorpusTests {
     static func context(_ item: Case) -> ServerUIFlowContext {
         let context = item.file["context"] ?? .null
         let clock = context["clock"].flatMap { value -> ServerUIClock? in
-            guard let now = value["now"]?.string, let offset = value["utcOffsetMinutes"]?.number else { return nil }
-            return ServerUIClock(now: now, utcOffsetMinutes: Int(offset), timeZone: value["timeZone"]?.string)
+            guard let now = value["now"]?.string, let offset = value["utcOffsetMinutes"]?.number,
+                  let zone = value["timeZone"]?.string, TimeZone(identifier: zone) != nil else { return nil }
+            return ServerUIClock(now: now, utcOffsetMinutes: Int(offset), timeZone: zone)
         }
         let viewer = context["viewer"].map {
             ServerUIViewer(userId: $0["userId"]?.string, isAdmin: $0["isAdmin"]?.bool, personEntityId: $0["personEntityId"]?.string)

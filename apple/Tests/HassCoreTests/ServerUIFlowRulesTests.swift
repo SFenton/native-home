@@ -123,7 +123,7 @@ struct ServerUIFlowRulesTests {
     @Test func progressIsTheShareOfTheSpanThatHasPassed() throws {
         let progress = #"{"type": "date", "op": "progress", "from": {"type": "literal", "value": "2026-11-15T00:00:00"}, "to": {"type": "literal", "value": "2026-11-16T00:00:00"}}"#
         let flow = Self.operandFlow(progress, schema: #"{"kind": "number"}"#)
-        let clock = ServerUIFlowContext(clock: ServerUIClock(now: "2026-11-15T12:00:00", utcOffsetMinutes: 0))
+        let clock = ServerUIFlowContext(clock: ServerUIClock(now: "2026-11-15T12:00:00", utcOffsetMinutes: 0, timeZone: "UTC"))
         #expect(try Self.run(flow, context: clock) == .number(0.5))
         #expect(try Self.run(flow) == .null, "no clock, no answer")
         let found = ServerUIFlowCompiler.check(try #require(Self.decode(flow).flow), at: "")

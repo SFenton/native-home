@@ -214,7 +214,8 @@ final class UKServerUIProductionHost: UIViewController {
         let preparedBlurPercent = backdrop.blur.percent
         let records = try runtime.providers.records(for: publication, sceneID: sceneID)
         let settings = try runtime.providers.settings(for: publication, sceneID: sceneID, blur: backdrop.blur)
-        let collections = try runtime.providers.presentationCollections(settings, for: publication, sceneID: sceneID, appState: appState)
+        let localState = try renderer?.localState ?? ServerUILocalState(fields: publication.document.localState)
+        let collections = try runtime.providers.presentationCollections(settings, for: publication, sceneID: sceneID, appState: appState, localState: localState)
         let formFlowHost = runtime.providers.formFlowHost(records: records, window: sceneID)
         let (bedrooms, remotes) = runtime.providers.supplementalProviders(for: publication)
         let canEditBedroom = runtime.providers.canEditBedroom
@@ -237,7 +238,7 @@ final class UKServerUIProductionHost: UIViewController {
             context.motion = session.motion
             context.shell = environment
             next = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
-                collections: collections, records: records, formFlowHost: formFlowHost,
+                collections: collections, records: records, localState: localState, formFlowHost: formFlowHost,
                 bedroomProviders: bedrooms, remoteProviders: remotes,
                 deviceResponder: runtime.providers.caller,
                 canEditBedroom: canEditBedroom,
@@ -247,7 +248,7 @@ final class UKServerUIProductionHost: UIViewController {
             next.scopedCollection = { [weak next, weak providers = runtime.providers, weak appState, sceneID] source, presentation, frame in
                 guard let next, let providers, let value = next.navigation.snapshot.presentations.first(where: { $0.id == presentation }) else { return nil }
                 return providers.scopedCollection(source, document: publication.document, window: sceneID, presentation: presentation, frame: frame,
-                                                  arguments: value.arguments(at: frame), appState: appState)
+                                                  arguments: value.arguments(at: frame), appState: appState, localState: next.localState)
             }
             next.detachPresentation = { [weak providers = runtime.providers] presentation in providers?.flows.detachPresentation(presentation) }
             next.detachPresentationFrame = { [weak providers = runtime.providers] presentation, frame in providers?.flows.detachPresentationFrame(presentation, frame: frame) }

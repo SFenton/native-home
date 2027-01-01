@@ -198,6 +198,13 @@ public final class ServerUIRowCollection {
         nextPageLoading = loading
         nextPage = action
     }
+    public func resetPaging() {
+        rows = []
+        records = []
+        recordCount = 0
+        phase = .loading
+        setPaging(failed: false, loading: false, action: nil)
+    }
 
     /// Creates an empty collection in its loading phase.
     public init() {}

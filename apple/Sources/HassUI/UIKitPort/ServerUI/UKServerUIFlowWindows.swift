@@ -70,7 +70,7 @@ final class UKServerUIFlowWindows {
         }
         for stale in current.values { stale.session.stop() }
         windows[window] = kept
-        if start { for entry in kept.values where !entry.session.flow.readsPresentArgs { entry.session.start() } }
+        if start { for (id, entry) in kept where !document.scopedSourceIds.contains(id) && !entry.session.flow.readsPresentArgs { entry.session.start() } }
         return kept.mapValues(\.session.collection)
     }
 

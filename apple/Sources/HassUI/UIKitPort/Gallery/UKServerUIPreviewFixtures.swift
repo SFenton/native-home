@@ -46,6 +46,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
     private let defaultsName = "ServerUIPreviewFixtures-" + UUID().uuidString
     private let performanceDependencies: UKServerUIPerformanceProvider.Dependencies
     private let recordPassing = UKRecordPassingGallery()
+    private var localState: ServerUILocalState?
 
     init(configuration: Configuration, store: EntityStore, flags: UKServerUIPreviewFlags = .init(),
          performanceDependencies: UKServerUIPerformanceProvider.Dependencies = .preview) throws {
@@ -178,12 +179,16 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
     /// performance providers' lists.
     func collections(for document: ServerUICompositionDocument) throws -> [String: ServerUIRowCollection] {
         let entities = UKServerUIProductionProviders.entitySources(of: document)
+        let local = try localState(for: document)
         var result = flows.collections(for: document, window: flowWindow, start: true, hostKey: entities) {
-            UKServerUIProductionProviders.flowHost(store: store, feed: nil, entitySources: entities, user: { nil }, appState: nil,
-                                                   call: { [recordPassing] domain, service, _, data, _ in
+            var host = UKServerUIProductionProviders.flowHost(store: store, feed: nil, entitySources: entities, user: { nil }, appState: nil,
+                                                   call: { [recordPassing, weak local] domain, service, _, data, _ in
+                if let value = local?.values["w04-search"]?.json.string { recordPassing.search(value) }
                 if let result = try recordPassing.call(domain, service, data) { return result }
                 throw UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery")
             })
+            host.localState = { [weak local] id in local?.values[id]?.json }
+            return host
         }
         for case let provider as UKServerUIPerformanceProvider in settings.values {
             for (key, value) in provider.collections {
@@ -195,6 +200,13 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
             }
         }
         return result
+    }
+
+    func localState(for document: ServerUICompositionDocument) throws -> ServerUILocalState {
+        if let localState { try localState.apply(document.localState); return localState }
+        let state = try ServerUILocalState(fields: document.localState)
+        localState = state
+        return state
     }
 
     private func profile(id: String, current: @escaping () -> Bool) -> UKServerUIProfileProvider {

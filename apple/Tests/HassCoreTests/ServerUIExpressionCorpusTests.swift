@@ -135,8 +135,9 @@ struct ServerUIExpressionCorpusTests {
             result.viewer = ServerUIViewer(userId: viewer["userId"]?.string, isAdmin: viewer["isAdmin"]?.bool,
                                            personEntityId: viewer["personEntityId"]?.string)
         }
-        if case .object(let clock)? = env["clock"], let now = clock["now"]?.string, let offset = clock["utcOffsetMinutes"]?.number {
-            result.clock = ServerUIClock(now: now, utcOffsetMinutes: Int(offset), timeZone: clock["timeZone"]?.string)
+        if case .object(let clock)? = env["clock"], let now = clock["now"]?.string, let offset = clock["utcOffsetMinutes"]?.number,
+           let zone = clock["timeZone"]?.string, TimeZone(identifier: zone) != nil {
+            result.clock = ServerUIClock(now: now, utcOffsetMinutes: Int(offset), timeZone: zone)
         }
         result.item = env["item"]
         result.index = env["index"]?.number.map { Int($0) }

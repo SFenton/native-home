@@ -839,6 +839,18 @@ import Testing
         try mutation(text + "/from/type", .string("variable"), .unknownVariant)
     }
 
+    @Test func presentArgumentChecksTheTypeOfANonliteralOperand() throws {
+        var root = try fixture()
+        var capabilities = try #require(root["capabilities"]?.array)
+        if !capabilities.contains(.string("sh.route-arguments@1")) { capabilities.append(.string("sh.route-arguments@1")) }
+        root = try changing(root, "/capabilities", .array(capabilities))
+        root = try changing(root, "/document/modals/0/parameters", value(#"{"n":{"type":"number","optional":true}}"#))
+        root = try changing(root, "/document/pages/1/components/1/action", value("""
+            {"type":"present","modalId":"modal-swatch","ifPresented":"reject","arguments":{"n":{"type":"read","from":{"type":"source","sourceId":"source-entity","path":["state"]},"as":"string","missing":"unavailable"}}}
+            """))
+        try expect(root, .bindingType, "/document/pages/1/components/1/action/arguments/n")
+    }
+
     @Test func unsafeBindingsSourcesAndActionsReject() throws {
         for segment in ["__proto__", "prototype", "constructor", "*", "x.y", "0", "x[0]", "fn()", "name\n"] {
             try mutation(text + "/from/path", .array([.string("attributes"), .string(segment)]),
