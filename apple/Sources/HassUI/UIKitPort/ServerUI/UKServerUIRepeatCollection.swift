@@ -17,6 +17,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     private let more = UIButton(type: .system)
     private let footerText = UILabel.uk(.footnote, ink: UKDesignInk.secondary)
     private let refresh = UIRefreshControl()
+    private let refreshIndicator = UIActivityIndicatorView(style: .medium)
     private var refreshTask: Task<Void, Never>?
     private var holds: [String: Task<Void, Never>] = [:]
     private var held: Set<String> = []
@@ -55,6 +56,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     var liveSlots: Int { pool?.liveSlots ?? 0 }
     var templateBuilds: Int { pool?.builds ?? 0 }
     var slotCount: Int { pool?.liveSlots ?? 0 }
+    var pullsToRefresh: Bool { props?.pullToRefresh == true }
     var displayedKeys: [String] { keys }
     var stateText: String? { state.text }
     var offset: CGPoint { controller.collectionView.contentOffset }
@@ -88,6 +90,12 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         controller.collectionView.alwaysBounceVertical = true
         controller.didScroll = { [weak self] in self?.evaluateNearEnd() }
         controller.didApply = { [weak self] in self?.evaluateNearEnd() }
+        refresh.tintColor = .label
+        refreshIndicator.color = .label
+        refreshIndicator.hidesWhenStopped = true
+        refreshIndicator.accessibilityLabel = "Refreshing"
+        refreshIndicator.accessibilityIdentifier = "w08.refreshing"
+        refreshIndicator.isAccessibilityElement = true
         footer.addSubview(more); more.ukPin(to: footer)
         footer.addSubview(footerText); footerText.ukPin(to: footer)
         more.addAction(UIAction { [weak self] _ in
@@ -96,11 +104,13 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         refresh.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             self.refreshTask?.cancel()
+            self.refreshIndicator.startAnimating()
             self.refreshTask = Task { @MainActor [weak self] in
-                guard let self else { return }; await self.refreshAction?(); self.refresh.endRefreshing()
+                guard let self else { return }; await self.refreshAction?(); self.refresh.endRefreshing(); self.refreshIndicator.stopAnimating()
             }
         }, for: .valueChanged)
         addSubview(controller.collectionView); controller.collectionView.ukPin(to: self)
+        addSubview(refreshIndicator)
     }
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     func configure(_ props: ServerUIRepeatCollection, build: @escaping (UKServerUICellScope) -> UIView) {
@@ -111,11 +121,15 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         controller.listAppearance = props.listStyle == "inset-grouped" ? .insetGrouped : .plain
         controller.rowInset = props.layout == .list ? 16 : 0
         controller.cards = props.listStyle == "cards"
+        controller.separators = props.layout == .list && props.separators && props.listStyle == "inset-grouped"
         controller.gridGeometry = .init(minItemWidth: CGFloat(props.minItemWidth), minColumns: props.minColumns, maxColumns: props.maxColumns, spacing: 12, aspect: CGFloat(props.itemAspectRatio ?? 1))
         controller.collectionView.refreshControl = props.pullToRefresh ? refresh : nil
     }
     func setTrigger(_ trigger: String) { self.trigger = trigger }
-    func setRefreshing(_ value: Bool) { isRefreshing = value }
+    func setRefreshing(_ value: Bool) {
+        isRefreshing = value
+        if value { refreshIndicator.startAnimating() } else { refreshIndicator.stopAnimating() }
+    }
     func setPhase(_ value: ServerUIRowCollection.Phase?) { phase = value }
     func setSurface(_ surface: TileSurface) { self.surface = surface }
     func setState(words: ServerUIRepeat.Words, truncated: String?, limit: Int) { stateWords = words; truncatedText = truncated; effectiveLimit = limit }
@@ -147,7 +161,9 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         let footerText = capped ? truncatedText : nil
         more.isHidden = capped
         self.footerText.text = footerText; self.footerText.isHidden = footerText == nil
-        controller.apply(.init(leading: leading + (hasControls ? [.controls] : []) + (showsState ? [.state] : []), groups: groups, showsFooter: (footerVisible || footerText != nil) && !capped || footerText != nil, trailing: trailing), changed: actualChanged, signatures: [.state: (word ?? "") + (showsPlaceholder ? ":placeholder" : ""), .footer: footerSignature + (footerText ?? "")], surface: surface, cause: cause)
+        var signatures: [UKRecordCollectionItem: String] = [.state: (word ?? "") + (showsPlaceholder ? ":placeholder" : ""), .footer: footerSignature + (footerText ?? "")]
+        for section in result.sections { signatures[.header(String(section.index))] = section.title + "|\(section.count)|\(props?.sections?.showCount == true)" }
+        controller.apply(.init(leading: leading + (hasControls ? [.controls] : []) + (showsState ? [.state] : []), groups: groups, showsFooter: (footerVisible || footerText != nil) && !capped || footerText != nil, trailing: trailing), changed: actualChanged, signatures: signatures, surface: surface, cause: cause)
         controls.showReset(result.noMatch)
         setNeedsLayout()
     }
@@ -284,6 +300,10 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         if !controller.embedded { return 0 }
         return max(height, CGFloat(keys.count) * 44 + (hasControls ? controls.gridHeight(forWidth: width) : 0))
     }
-    override func layoutSubviews() { super.layoutSubviews(); evaluateNearEnd() }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        refreshIndicator.frame = .init(x: bounds.midX - 12, y: 12, width: 24, height: 24)
+        evaluateNearEnd()
+    }
 }
 #endif

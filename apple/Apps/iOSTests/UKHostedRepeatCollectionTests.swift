@@ -28,6 +28,27 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         strip.apply((0..<500).map { .init(row: .object([:]), key: "s:\($0)", index: $0, baseIndex: $0) })
         XCTAssertEqual(strip.collectionView(UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout()), numberOfItemsInSection: 0), 500)
     }
+    func testStripDoesNotShareAHostWithAMountedCell() {
+        let pool = UKServerUIRepeatSlotPool { _ in UILabel() }
+        let row = ServerUIRepeatEvaluation.Row(row: .object(["id": .string("a")]), key: "s:a", index: 0, baseIndex: 0)
+        let mounted = pool.bind(nil, row: row)
+        let parent = UIView(); parent.addSubview(mounted)
+        let second = pool.bind(nil, row: row)
+        XCTAssertFalse(mounted === second)
+    }
+    func testRendererCarouselRebindsVisibleRowText() throws {
+        let (renderer, _) = try story(page: "w08-carousel", caller: HostedCaller())
+        let window = HostedPage.show(renderer, size: CGSize(width: 390, height: 844)); defer { window.isHidden = true }
+        let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        let strip = try XCTUnwrap((page.nodes["w08-strip"]?.view as? UKRepeatView)?.strip)
+        strip.scroll(to: 2); HostedPage.wait(0.8)
+        let cells = strip.scroller.visibleCells.compactMap { $0 as? UKRecordCardCell }
+        XCTAssertGreaterThan(cells.count, 0)
+        for cell in cells {
+            guard let host = cell.hosted as? UKServerUICellHost, let title = host.scope.record?["title"]?.string else { continue }
+            XCTAssertTrue(HostedPage.labels(in: host).contains(title), "visible \(title), drew \(HostedPage.labels(in: host))")
+        }
+    }
     func testStripGeometryMatchesStudioColumns() {
         let strip = UKServerUIRepeatStrip()
         var props = ServerUIRepeatCollection(layout: .horizontalCarousel)
@@ -59,6 +80,28 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         XCTAssertTrue(HostedPage.labels(in: list).contains("No matches"))
         let reset = HostedPage.descendants(of: list).compactMap { $0 as? UIButton }.first { $0.title(for: .normal) == "Reset" }
         XCTAssertNotNil(reset); XCTAssertFalse(reset?.isHidden ?? true)
+    }
+    func testRendererLiveSearchUpdatesSectionHeader() throws {
+        let (renderer, _) = try story(page: "w08-home", search: "", caller: HostedCaller())
+        let window = HostedPage.show(renderer, size: CGSize(width: 390, height: 844)); defer { window.isHidden = true }
+        let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        let list = try XCTUnwrap((page.nodes["w08-list"]?.view as? UKRepeatView)?.collection)
+        XCTAssertTrue(HostedPage.labels(in: list).contains("Alpha (10)"))
+        try renderer.localState.set(.string("Item 1"), for: "w08-search")
+        HostedPage.wait(0.3)
+        XCTAssertTrue(HostedPage.labels(in: list).contains("Alpha (5)"))
+        XCTAssertFalse(HostedPage.labels(in: list).contains("Alpha (10)"))
+        XCTAssertEqual(list.displayedKeys.count, 11)
+        list.controls.clearSearch()
+        HostedPage.wait(0.3)
+        XCTAssertTrue(HostedPage.labels(in: list).contains("Alpha (10)"))
+    }
+    func testRendererRepeatRetainsItsPullToRefreshControl() throws {
+        let (renderer, _) = try story(page: "w08-home", caller: HostedCaller())
+        let window = HostedPage.show(renderer, size: CGSize(width: 390, height: 844)); defer { window.isHidden = true }
+        let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        XCTAssertNotNil(page.pageScroll?.refreshControl)
+        XCTAssertTrue(page.pageScroll?.alwaysBounceVertical == true)
     }
     func testRendererLoadingPlaceholderWithoutWordSurvivesPaging() throws {
         var patch = try storyDocument()

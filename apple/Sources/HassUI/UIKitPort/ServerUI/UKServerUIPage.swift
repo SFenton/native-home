@@ -1538,19 +1538,22 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         updateFormKeyboard()
         let collections = nodes.values.compactMap { $0.view as? UKServerUICollectionView }.filter(\.pullsToRefresh)
         let rowLists = nodes.values.compactMap { $0.view as? UKServerUIRowCollection }.filter(\.pullsToRefresh)
-        if !collections.isEmpty || !rowLists.isEmpty, let scroll = pageScroll {
+        let repeats = nodes.values.compactMap { ($0.view as? UKRepeatView)?.collection }.filter(\.pullsToRefresh)
+        if !collections.isEmpty || !rowLists.isEmpty || !repeats.isEmpty, let scroll = pageScroll {
             UKScrollFit.allowsPullToRefresh(scroll)
-            let refresh = scroll.refreshControl ?? UIRefreshControl()
-            let identifier = UIAction.Identifier("server-ui-refresh")
-            refresh.removeAction(identifiedBy: identifier, for: .valueChanged)
-            refresh.addAction(UIAction(identifier: identifier) { [weak refresh] _ in
-                Task {
-                    for collection in collections { await collection.refresh() }
-                    for list in rowLists { await list.refresh() }
-                    refresh?.endRefreshing()
-                }
-            }, for: .valueChanged)
-            scroll.refreshControl = refresh
+            if !collections.isEmpty || !rowLists.isEmpty {
+                let refresh = scroll.refreshControl ?? UIRefreshControl()
+                let identifier = UIAction.Identifier("server-ui-refresh")
+                refresh.removeAction(identifiedBy: identifier, for: .valueChanged)
+                refresh.addAction(UIAction(identifier: identifier) { [weak refresh] _ in
+                    Task {
+                        for collection in collections { await collection.refresh() }
+                        for list in rowLists { await list.refresh() }
+                        refresh?.endRefreshing()
+                    }
+                }, for: .valueChanged)
+                scroll.refreshControl = refresh
+            }
         } else { pageScroll?.refreshControl = nil }
         layoutBindings.forEach { $0() }
         layoutBag.observe { [weak self, weak renderer] in

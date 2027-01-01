@@ -125,6 +125,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
     var didApply: (() -> Void)?
     var rowInset: CGFloat = 0
     var cards = false
+    var separators = false
     /// The page body's padding. The content is inset by it and centred up to ``maxWidth``.
     var padding = UKPageMetrics.padding { didSet { if padding != oldValue { collectionView.collectionViewLayout.invalidateLayout() } } }
     /// The widest the content runs.
@@ -291,7 +292,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             cell.key = key
             let view = self.owner?.recordView(for: key, reusing: cell.hosted)
             cell.configure(view, first: path.item == 0, last: path.item == (group?.keys.count ?? 0) - 1, surface: self.surface,
-                           density: group?.dense == true ? .dense : .thin, animatedCorners: self.updater.isAnimating, inset: self.rowInset, cards: self.cards)
+                           density: group?.dense == true ? .dense : .thin, animatedCorners: self.updater.isAnimating, inset: self.rowInset, cards: self.cards, separators: self.separators)
             self.configured?(key)
         }
         let card = UICollectionView.CellRegistration<UKRecordCardCell, UKRecordCollectionItem> { [weak self] cell, _, item in
@@ -302,7 +303,8 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
         }
         let auxiliary = UICollectionView.CellRegistration<UKRecordAuxiliaryCell, UKRecordCollectionItem> { [weak self] cell, _, item in
             let header = if case .header = item { true } else { false }
-            cell.configure(self?.owner?.auxiliaryView(for: item), footer: item == .footer, inset: header ? self?.rowInset ?? 0 : 0)
+            let state = item == .state
+            cell.configure(self?.owner?.auxiliaryView(for: item), footer: item == .footer, inset: header || state ? self?.rowInset ?? 0 : 0)
         }
         return UICollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collection, path, item in
             guard let self else { return nil }
@@ -509,6 +511,8 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
 @MainActor
 final class UKRecordRowCell: UICollectionViewListCell {
     private let background = UKModuleRowBackgroundView()
+    private let separator = UIView()
+    private var separatorInset: CGFloat = 0
     /// The key of the record the cell shows.
     var key: String?
     /// The row view the cell holds; it survives reuse so a row of the same kind is reconfigured in place.
@@ -520,13 +524,19 @@ final class UKRecordRowCell: UICollectionViewListCell {
         automaticallyUpdatesContentConfiguration = false
         backgroundConfiguration = .clear()
         backgroundView = background
+        separator.backgroundColor = UKDesignSurface.separator
+        separator.isUserInteractionEnabled = false
+        contentView.addSubview(separator)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func configure(_ view: UIView?, first: Bool, last: Bool, surface: TileSurface, density: ModuleDensity, animatedCorners: Bool = false, inset: CGFloat = 0, cards: Bool = false) {
+    func configure(_ view: UIView?, first: Bool, last: Bool, surface: TileSurface, density: ModuleDensity, animatedCorners: Bool = false, inset: CGFloat = 0, cards: Bool = false, separators: Bool = false) {
         background.configure(density: density, surface: surface, isFirst: first, isLast: last, selected: false, animated: animatedCorners)
+        separatorInset = inset
+        separator.isHidden = !separators || last || cards
+        separator.backgroundColor = UKDesignSurface.separator
         if cards { background.isHidden = true; contentView.backgroundColor = .secondarySystemGroupedBackground; contentView.layer.cornerRadius = 12; contentView.layer.masksToBounds = true }
         else { background.isHidden = false; contentView.backgroundColor = .clear; contentView.layer.cornerRadius = 0 }
         guard let view, hosted !== view else { return }
@@ -534,6 +544,13 @@ final class UKRecordRowCell: UICollectionViewListCell {
         hosted = view
         contentView.addSubview(view)
         view.ukPin(to: contentView, insets: .init(top: 0, left: inset, bottom: 0, right: inset))
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let height = 1 / max(1, traitCollection.displayScale)
+        separator.frame = .init(x: separatorInset, y: bounds.height - height, width: max(0, bounds.width - separatorInset), height: height)
+        contentView.bringSubviewToFront(separator)
     }
 
     override func preferredLayoutAttributesFitting(_ attributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {

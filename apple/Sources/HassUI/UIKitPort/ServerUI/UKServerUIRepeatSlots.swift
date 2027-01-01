@@ -14,7 +14,8 @@ final class UKServerUIRepeatSlotPool {
     private let build: (UKServerUICellScope) -> UIView
     init(build: @escaping (UKServerUICellScope) -> UIView) { self.build = build }
     func bind(_ old: UIView?, row: ServerUIRepeatEvaluation.Row, section: ServerUISectionScope? = nil) -> UIView {
-        let host = old as? UKServerUICellHost ?? slots[row.key ?? "#\(row.baseIndex)"]?.value ?? {
+        let cached = slots[row.key ?? "#\(row.baseIndex)"]?.value
+        let host = old as? UKServerUICellHost ?? (cached?.superview == nil ? cached : nil) ?? {
             next += 1
             builds += 1
             let scope = UKServerUICellScope(index: row.index)
