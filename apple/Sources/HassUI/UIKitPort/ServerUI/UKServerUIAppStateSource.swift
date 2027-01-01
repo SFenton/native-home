@@ -35,9 +35,9 @@ final class UKServerUIAppStateSource {
 
     @ObservationIgnored private weak var push: PushCoordinator?
     @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private var ticker: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var ticker: Task<Void, Never>?
     @ObservationIgnored private var tick = ServerUIMinuteTick()
-    @ObservationIgnored private var secondTicker: Task<Void, Never>?
+    @ObservationIgnored nonisolated(unsafe) private var secondTicker: Task<Void, Never>?
     /// How many times the second clock was published, for the tests of the 1 Hz path.
     @ObservationIgnored private(set) var secondTicks = 0
     /// Whether the one-second tick is scheduled: `false` until something reads `now-second`, and again one tick after the last read.
@@ -45,7 +45,7 @@ final class UKServerUIAppStateSource {
     @ObservationIgnored private var secondReadGate: (@MainActor () -> Bool)?
     @ObservationIgnored private var secondReadInRun = false
     @ObservationIgnored private var secondTick = ServerUIMinuteTick()
-    @ObservationIgnored private var tokens: [NSObjectProtocol] = []
+    @ObservationIgnored nonisolated(unsafe) private var tokens: [NSObjectProtocol] = []
 
     init(push: PushCoordinator?, defaults: UserDefaults = .standard) {
         self.push = push
@@ -66,7 +66,7 @@ final class UKServerUIAppStateSource {
         ]
     }
 
-    isolated deinit {
+    deinit {
         ticker?.cancel()
         secondTicker?.cancel()
         tokens.forEach(NotificationCenter.default.removeObserver)
