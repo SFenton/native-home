@@ -1,4 +1,5 @@
 import HassCore
+import HassDesign
 import UIKit
 import XCTest
 @testable import HassUI
@@ -97,6 +98,11 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         let picker = try XCTUnwrap(HostedPage.descendants(of: form.view).first { $0.accessibilityIdentifier == "schedule-editor.mode" } as? UKHubPicker)
         form.view.layoutIfNeeded()
         XCTAssertTrue(picker.showsMenuAsPrimaryAction)
+        XCTAssertEqual(picker.style, .pill)
+        let pill = try XCTUnwrap(picker.pillView)
+        XCTAssertEqual(pill.backgroundColor, .tertiarySystemFill)
+        XCTAssertGreaterThanOrEqual(pill.bounds.height, 34)
+        XCTAssertGreaterThanOrEqual(picker.bounds.height, HassTokens.minTarget)
         XCTAssertEqual(picker.accessibilityValue, "Automatic")
         XCTAssertGreaterThanOrEqual(picker.bounds.width, picker.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width - 1)
         XCTAssertGreaterThan(picker.bounds.width, 44)

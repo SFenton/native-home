@@ -58,6 +58,10 @@ final class UKClimateNoticeView: UIView {
 /// at least 44 pt each way. HIG: Pop-up buttons.
 @MainActor
 final class UKHubPicker: UIButton {
+    enum Style { case plain, pill }
+
+    let style: Style
+    let pillView: UIView?
     private let label: String
     private let onSelect: (String) -> Void
     private let content = UIStackView()
@@ -65,9 +69,12 @@ final class UKHubPicker: UIButton {
     private let valueLabel = UILabel.uk(.body, ink: UKInk.action, lines: 1)
     private let chevron = UIImageView()
 
-    init(label: String, identifier: String, onSelect: @escaping (String) -> Void) {
+    init(label: String, identifier: String, style: Style = .plain, onSelect: @escaping (String) -> Void) {
+        self.style = style
         self.label = label
         self.onSelect = onSelect
+        let pill: UIView? = style == .pill ? UIView() : nil
+        self.pillView = pill
         super.init(frame: .zero)
         showsMenuAsPrimaryAction = true
         symbolView.tintColor = UKInk.action
@@ -87,21 +94,64 @@ final class UKHubPicker: UIButton {
         content.addArrangedSubview(symbolView)
         content.addArrangedSubview(valueLabel)
         content.addArrangedSubview(chevron)
-        addSubview(content)
         content.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: topAnchor),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor),
-            content.leadingAnchor.constraint(equalTo: leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget),
-            heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget),
-        ])
+        if let pill {
+            pill.isUserInteractionEnabled = false
+            pill.backgroundColor = .tertiarySystemFill
+            pill.layer.cornerCurve = .continuous
+            if #available(iOS 26, *) { pill.cornerConfiguration = .capsule() }
+            pill.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(pill)
+            pill.addSubview(content)
+            NSLayoutConstraint.activate([
+                pill.leadingAnchor.constraint(equalTo: leadingAnchor),
+                pill.trailingAnchor.constraint(equalTo: trailingAnchor),
+                pill.centerYAnchor.constraint(equalTo: centerYAnchor),
+                pill.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+                pill.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+                pill.heightAnchor.constraint(greaterThanOrEqualToConstant: 34),
+                content.topAnchor.constraint(equalTo: pill.topAnchor, constant: 6),
+                content.bottomAnchor.constraint(equalTo: pill.bottomAnchor, constant: -6),
+                content.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: 12),
+                content.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -12),
+                widthAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget),
+                heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget),
+            ])
+        } else {
+            addSubview(content)
+            NSLayoutConstraint.activate([
+                content.topAnchor.constraint(equalTo: topAnchor),
+                content.bottomAnchor.constraint(equalTo: bottomAnchor),
+                content.leadingAnchor.constraint(equalTo: leadingAnchor),
+                content.trailingAnchor.constraint(equalTo: trailingAnchor),
+                widthAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget),
+                heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget),
+            ])
+        }
         accessibilityIdentifier = identifier
         accessibilityLabel = label
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var isHighlighted: Bool {
+        didSet {
+            let level: CGFloat = isHighlighted ? 0.6 : 1
+            pillView?.alpha = level
+            content.alpha = level
+        }
+    }
+
+    override var isEnabled: Bool {
+        didSet { alpha = isEnabled ? 1 : 0.45 }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if #unavailable(iOS 26), let pillView {
+            pillView.layer.cornerRadius = pillView.bounds.height / 2
+        }
+    }
 
     override var intrinsicContentSize: CGSize {
         CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
