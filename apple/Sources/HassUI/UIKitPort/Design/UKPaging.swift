@@ -29,6 +29,7 @@ public final class UKPageIndicator: UIView {
     /// The colour of the current dot and the count; the other dots are a fainter tone of it.
     public var ink: UIColor { didSet { updateMarks(animated: false) } }
     public var onSelect: (Int) -> Void
+    public var alwaysDots = false { didSet { rebuildMarks() } }
 
     private let dots = UIStackView()
     private let countLabel = UILabel()
@@ -80,7 +81,7 @@ public final class UKPageIndicator: UIView {
     /// Next buttons) reads it to sit beside the marks without copying their metrics.
     public var marksWidth: CGFloat {
         guard pageCount > 1 else { return 0 }
-        if PageIndicator.showsCount(pageCount: pageCount) { return ceil(countLabel.intrinsicContentSize.width) }
+        if !alwaysDots && PageIndicator.showsCount(pageCount: pageCount) { return ceil(countLabel.intrinsicContentSize.width) }
         return ceil(dots.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width)
     }
 
@@ -88,7 +89,7 @@ public final class UKPageIndicator: UIView {
         dotViews.forEach { $0.removeFromSuperview() }
         dotViews = []
         widthConstraints = []
-        let showsCount = PageIndicator.showsCount(pageCount: pageCount)
+        let showsCount = !alwaysDots && PageIndicator.showsCount(pageCount: pageCount)
         dots.isHidden = showsCount
         countLabel.isHidden = !showsCount
         if !showsCount {

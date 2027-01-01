@@ -33,16 +33,23 @@ final class UKHostedRepeatCollectionPerformanceTests: XCTestCase {
     func testMixedPageSiblingsBuildOnceAndCarouselMountsThreePages() {
         let host = UIViewController(), window = HostedPage.show(host, size: CGSize(width: 390, height: 844))
         defer { window.isHidden = true }
-        let list = UKServerUIRepeatCollection(layout: .list)
-        let lead = UILabel(), trail = UILabel(); lead.text = "Lead"; trail.text = "Trail"
-        list.setSiblings([("lead", lead, true), ("trail", trail, false)])
-        var builds = 0
-        list.configure(.init(layout: .list)) { _ in builds += 1; return UILabel() }
-        host.view.addSubview(list); list.frame = host.view.bounds
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryFixture.json")
+        let story = try! JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
+        var root = try! ServerUIRendererFixture.json()
+        root = try! ServerUIRendererFixture.changing(root, path: "/document", to: story)
+        root = try! ServerUIRendererFixture.changing(root, path: "/assetManifestSha256", to: .string("4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"))
+        let caps = try! JSONDecoder().decode([String].self, from: Data(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json"))).filter { !["sh.local-state-read@1","sh.text-ops@1","sh.sheet@1"].contains($0) }
+        root = try! ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(caps.map(JSONValue.string)))
+        root = try! ServerUIRendererFixture.changing(root, path: "/document/navigation/initialPageId", to: .string("w08-mixed"))
+        let collection = ServerUIRowCollection(); collection.maximumRecords = 500
+        let renderer = try! UKServerUIRenderer(publication: ServerUIRendererFixture.publication(root), context: UKContext(store: EntityStore()), backdrop: ServerUIRendererFixture.backdrop(), collections: ["w08-flow": collection])
+        let pageWindow = HostedPage.show(renderer, size: CGSize(width: 390, height: 844)); defer { pageWindow.isHidden = true }
+        let page = try! XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        let lead = page.nodes["w08-mixed-head"]?.view, trail = page.nodes["w08-mixed-tail"]?.view
+        XCTAssertNotNil(lead); XCTAssertNotNil(trail)
         let rows = (0..<500).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
-        list.apply(.init(rows: rows)); list.layoutIfNeeded()
-        let first = builds; list.apply(.init(rows: rows)); list.layoutIfNeeded()
-        XCTAssertEqual(first, builds)
+        try! collection.apply(records: rows.map(\.row), phase: .ready); HostedPage.wait(0.2)
+        XCTAssertTrue(page.nodes["w08-mixed-head"]?.view === lead); XCTAssertTrue(page.nodes["w08-mixed-tail"]?.view === trail)
         let strip = UKServerUIRepeatStrip(); strip.configure(.init(layout: .horizontalCarousel)) { _ in UILabel() }
         strip.apply(rows); host.view.addSubview(strip); strip.frame = .init(x: 0, y: 0, width: 390, height: 100); strip.layoutIfNeeded()
         HostedPage.wait(0.1)
@@ -58,7 +65,13 @@ final class UKHostedRepeatCollectionPerformanceTests: XCTestCase {
         list.apply(.init(rows: rows)); list.layoutIfNeeded()
         list.controller.collectionView.setContentOffset(.init(x: 0, y: 300), animated: false)
         let offset = list.offset
-        list.toggle("s:10"); list.restore("s:10")
+        list.checkAction = { [weak list] key, _ in
+            UKActionToastHost.shared.show("Checked", label: "Undo", duration: 5000, undo: { [weak list] in list?.restore(key) })
+        }
+        list.toggle("s:10"); HostedPage.wait(0.45)
+        XCTAssertFalse(list.displayedKeys.contains("s:10"))
+        let button = HostedPage.descendants(of: window).compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "server-ui.action-toast.undo" }
+        XCTAssertNotNil(button); button?.sendActions(for: .touchUpInside); HostedPage.wait(0.9)
         XCTAssertEqual(list.displayedKeys[10], "s:10"); XCTAssertEqual(list.offset, offset)
     }
 }

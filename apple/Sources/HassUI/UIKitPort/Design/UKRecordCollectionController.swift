@@ -124,6 +124,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
     var didScroll: (() -> Void)?
     var didApply: (() -> Void)?
     var rowInset: CGFloat = 0
+    var cards = false
     /// The page body's padding. The content is inset by it and centred up to ``maxWidth``.
     var padding = UKPageMetrics.padding { didSet { if padding != oldValue { collectionView.collectionViewLayout.invalidateLayout() } } }
     /// The widest the content runs.
@@ -290,7 +291,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             cell.key = key
             let view = self.owner?.recordView(for: key, reusing: cell.hosted)
             cell.configure(view, first: path.item == 0, last: path.item == (group?.keys.count ?? 0) - 1, surface: self.surface,
-                           density: group?.dense == true ? .dense : .thin, animatedCorners: self.updater.isAnimating, inset: self.rowInset)
+                           density: group?.dense == true ? .dense : .thin, animatedCorners: self.updater.isAnimating, inset: self.rowInset, cards: self.cards)
             self.configured?(key)
         }
         let card = UICollectionView.CellRegistration<UKRecordCardCell, UKRecordCollectionItem> { [weak self] cell, _, item in
@@ -524,8 +525,10 @@ final class UKRecordRowCell: UICollectionViewListCell {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func configure(_ view: UIView?, first: Bool, last: Bool, surface: TileSurface, density: ModuleDensity, animatedCorners: Bool = false, inset: CGFloat = 0) {
+    func configure(_ view: UIView?, first: Bool, last: Bool, surface: TileSurface, density: ModuleDensity, animatedCorners: Bool = false, inset: CGFloat = 0, cards: Bool = false) {
         background.configure(density: density, surface: surface, isFirst: first, isLast: last, selected: false, animated: animatedCorners)
+        if cards { background.isHidden = true; contentView.backgroundColor = .secondarySystemGroupedBackground; contentView.layer.cornerRadius = 12; contentView.layer.masksToBounds = true }
+        else { background.isHidden = false; contentView.backgroundColor = .clear; contentView.layer.cornerRadius = 0 }
         guard let view, hosted !== view else { return }
         hosted?.removeFromSuperview()
         hosted = view
@@ -555,6 +558,8 @@ final class UKRecordCardCell: UICollectionViewCell {
 
     func configure(_ view: UIView?) {
         guard let view, hosted !== view else { return }
+        contentView.backgroundColor = .secondarySystemGroupedBackground
+        contentView.layer.cornerRadius = 12; contentView.layer.masksToBounds = true
         hosted?.removeFromSuperview()
         hosted = view
         view.frame = contentView.bounds

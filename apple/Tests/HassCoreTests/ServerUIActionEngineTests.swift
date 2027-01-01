@@ -3,6 +3,24 @@ import XCTest
 
 final class ServerUIActionEngineTests: XCTestCase {
     @MainActor
+    func testCapturedOriginSurvivesDismissalDuringAwait() async {
+        var current = "sheet-a:frame-0"
+        let captured = current
+        var refreshed = ""
+        let origin = ServerUIActionEngine.Origin(pipelineKey: { id in "\(id):\(captured)" }, refresh: { target in refreshed = target["sourceId"]?.string ?? "" })
+        let task = Task { @MainActor in
+            await ServerUIActionEngine.$origin.withValue(origin) {
+                try? await Task.sleep(for: .milliseconds(20))
+                return ServerUIActionEngine.origin?.pipelineKey("flow")
+            }
+        }
+        current = "sheet-b:frame-1"
+        let key = await task.value
+        XCTAssertEqual(key, "flow:sheet-a:frame-0")
+        try? await origin.refresh(.object(["sourceId": .string("flow")]))
+        XCTAssertEqual(refreshed, "flow")
+    }
+    @MainActor
     private final class Clock: RevertScheduler {
         final class Work: ScheduledWork { var cancelled = false; func cancel() { cancelled = true } }
         var now = 0

@@ -34,6 +34,7 @@ final class UKServerUIRepeatStrip: UIView, UICollectionViewDataSource, UICollect
     func configure(_ props: ServerUIRepeatCollection, build: @escaping (UKServerUICellScope) -> UIView) {
         self.props = props; if pool == nil { pool = .init(build: build) }
         collection.isPagingEnabled = props.snap == "page"; indicator.isHidden = props.indicator == "none"
+        indicator.alwaysDots = props.indicator == "pill-dots"
         previous.accessibilityLabel = props.previousLabel ?? "Previous"; forward.accessibilityLabel = props.nextLabel ?? "Next"
         previous.isHidden = props.buttons != "regular-width"; forward.isHidden = props.buttons != "regular-width"
     }
@@ -62,7 +63,7 @@ final class UKServerUIRepeatStrip: UIView, UICollectionViewDataSource, UICollect
     override func layoutSubviews() {
         super.layoutSubviews()
         let width = max(1, bounds.width - CGFloat(props?.peek ?? 0)), minimum = CGFloat(props?.minItemWidth ?? 160)
-        columns = max(1, Int(floor((width + 12) / (minimum + 12))))
+        columns = max(width >= 320 ? 2 : 1, Int(floor((width + 12) / (minimum + 12))))
         itemWidth = min(CGFloat(props?.maxItemWidth ?? 600), (width - CGFloat(columns - 1) * 12) / CGFloat(columns))
         activeRows = bounds.width >= 600 ? (props?.regularRows ?? props?.rows ?? 1) : (props?.rows ?? 1)
         let count = max(1, columns * activeRows)

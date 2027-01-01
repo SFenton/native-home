@@ -1,6 +1,9 @@
 import Foundation
 import Testing
 @testable import HassCore
+#if canImport(Darwin)
+import Darwin
+#endif
 
 struct ServerUIRepeatCollectionTests {
     private struct Reading: ServerUIReading {
@@ -35,11 +38,20 @@ struct ServerUIRepeatCollectionTests {
             for index in 0..<10 {
                 store.commit(.init(target: .pipeline("flow", "id", .string("\(index)")), owner: .init("site\(index)", "control\(index)", index + 1), value: .object(["patched": .bool(true)]), op: "patch"), live: nil)
             }
-            let start = Date()
+            func now() -> Double {
+                #if canImport(Darwin)
+                return Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1_000_000_000
+                #else
+                return Date().timeIntervalSince1970
+                #endif
+            }
+            let start = now()
             for _ in 0..<15 { _ = ServerUIRepeatCollectionEvaluator.evaluate(props, records: store.project("flow", rows), environment: Reading(), limit: 500) }
-            return Date().timeIntervalSince(start) / 15
+            return (now() - start) / 15
         }
-        _ = time(250); let small = time(250), large = time(500)
+        _ = time(250); _ = time(500)
+        let samples = (0..<5).map { _ in (time(250), time(500)) }
+        let small = samples.map(\.0).sorted()[2], large = samples.map(\.1).sorted()[2]
         #expect(large / small < 3)
         print("G12 repeat evaluator 500=\(large * 1000)ms 250=\(small * 1000)ms ratio=\(large / small)")
     }

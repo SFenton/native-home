@@ -1047,8 +1047,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             return node(template)
                         }
                         let evaluation = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: records, environment: renderer.reader(page: self), limit: value.limit,
-                            local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }))
-                        host?.apply(evaluation, word: evaluation.noMatch ? collection.noMatchText : nil)
+                            local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }), phase: renderer.flowCollection(value.providerId, page: self)?.phase.rawValue ?? "ready")
+                        host?.setState(words: value.words, truncated: value.truncatedText, limit: value.limit)
+                        host?.apply(evaluation, word: evaluation.noMatch ? collection.noMatchText : evaluation.rows.isEmpty ? host?.stateWord(phase: renderer.flowCollection(value.providerId, page: self)?.phase, noMatch: false) : nil)
                         view.collectionRows(evaluation.rows)
                         if host == nil {
                             entry.bag.observe { [weak view, weak renderer, weak self] in
@@ -1060,6 +1061,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             }
                         }
                         if let host {
+                            host.setSurface(context.surface)
+                            host.setState(words: value.words, truncated: value.truncatedText, limit: value.limit)
+                            if let placeholder = value.placeholder { host.placeholder = { node(placeholder) } }
                             if let header = value.sectionHeader {
                                 host.header = { section in
                                     let scope = UKServerUICellScope(index: section.index)
@@ -1107,18 +1111,21 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             }
                             entry.bag.observe { [weak host, weak renderer, weak self] in
                                 guard let host, let renderer, let self else { return }
-                                let (_, records, _) = renderer.repeatContent(value, page: self)
+                                let (plan, records, _) = renderer.repeatContent(value, page: self)
                                 let evaluation = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: records, environment: renderer.reader(page: self), limit: value.limit,
-                                    local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }))
-                                host.apply(evaluation, word: evaluation.noMatch ? collection.noMatchText : nil)
+                                    local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }), phase: renderer.flowCollection(value.providerId, page: self)?.phase.rawValue ?? "ready")
+                                let phase = renderer.flowCollection(value.providerId, page: self)?.phase
+                                host.setPhase(phase)
+                                let word = evaluation.noMatch ? collection.noMatchText : evaluation.rows.isEmpty || phase == .stale ? host.stateWord(phase: phase, noMatch: false) : nil
+                                host.apply(evaluation, word: word)
                                 host.controls.sync(renderer.localState.values)
                                 if let source = renderer.flowCollection(value.providerId, page: self) {
-                                    host.paging(available: source.nextPage != nil, loading: source.nextPageLoading, failed: source.nextPageFailed)
                                     host.setRefreshing(source.refreshing)
                                     host.moreAction = source.nextPage
                                     let base = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: source.records, environment: renderer.reader(page: self), limit: value.limit,
                                         local: renderer.localState.values.mapValues(\.json))
                                     host.unprojected(base.rows.count)
+                                    host.paging(available: source.nextPage != nil, loading: source.nextPageLoading, failed: source.nextPageFailed)
                                     host.questionChanged(renderer.localState.values.keys.sorted().map { "\($0)=\(renderer.localState.values[$0]?.json ?? .null)" }.joined(separator: "|"), sourceCount: source.sourceCount)
                                 }
                             }

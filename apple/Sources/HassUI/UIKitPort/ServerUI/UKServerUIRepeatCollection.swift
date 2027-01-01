@@ -15,6 +15,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     private var state = UILabel.uk(.body, ink: UKDesignInk.secondary)
     private var footer = UIView()
     private let more = UIButton(type: .system)
+    private let footerText = UILabel.uk(.footnote, ink: UKDesignInk.secondary)
     private let refresh = UIRefreshControl()
     private var refreshTask: Task<Void, Never>?
     private var holds: [String: Task<Void, Never>] = [:]
@@ -31,10 +32,17 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     private var pagingFailed = false
     private var trigger = "button"
     private var isRefreshing = false
+    private var surface: TileSurface = .page
+    private var stateWords: ServerUIRepeat.Words?
+    private var truncatedText: String?
+    private var effectiveLimit = 100
+    private var phase: ServerUIRowCollection.Phase?
+    var placeholder: (() -> UIView)?
     private var props: ServerUIRepeatCollection?
     private var lastRows: [String: JSONValue] = [:]
     private var originals: [String: ServerUIRepeatEvaluation.Row] = [:]
     private var checkOverrides: [String: Bool] = [:]
+    private var heldOffsets: [String: CGPoint] = [:]
     var refreshAction: (() async -> Void)?
     var moreAction: (() -> Void)?
     var checkAction: (String, Bool) -> Void = { _, _ in }
@@ -46,6 +54,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     var templateBuilds: Int { pool?.builds ?? 0 }
     var slotCount: Int { pool?.liveSlots ?? 0 }
     var displayedKeys: [String] { keys }
+    var stateText: String? { state.text }
     var offset: CGPoint { controller.collectionView.contentOffset }
     var configured: ((String) -> Void)?
     var nearEnd: (() -> Void)?
@@ -78,6 +87,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         controller.didScroll = { [weak self] in self?.evaluateNearEnd() }
         controller.didApply = { [weak self] in self?.evaluateNearEnd() }
         footer.addSubview(more); more.ukPin(to: footer)
+        footer.addSubview(footerText); footerText.ukPin(to: footer)
         more.addAction(UIAction { [weak self] _ in
             guard let self else { return }; self.zeroAutoPages = 0; self.moreAction?()
         }, for: .touchUpInside)
@@ -98,11 +108,26 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         controller.embedded = props.host == .inline
         controller.listAppearance = props.listStyle == "inset-grouped" ? .insetGrouped : .plain
         controller.rowInset = props.layout == .list ? 16 : 0
+        controller.cards = props.listStyle == "cards"
         controller.gridGeometry = .init(minItemWidth: CGFloat(props.minItemWidth), minColumns: props.minColumns, maxColumns: props.maxColumns, spacing: 12, aspect: CGFloat(props.itemAspectRatio ?? 1))
         controller.collectionView.refreshControl = props.pullToRefresh ? refresh : nil
     }
     func setTrigger(_ trigger: String) { self.trigger = trigger }
     func setRefreshing(_ value: Bool) { isRefreshing = value }
+    func setPhase(_ value: ServerUIRowCollection.Phase?) { phase = value }
+    func setSurface(_ surface: TileSurface) { self.surface = surface }
+    func setState(words: ServerUIRepeat.Words, truncated: String?, limit: Int) { stateWords = words; truncatedText = truncated; effectiveLimit = limit }
+    func stateWord(phase: ServerUIRowCollection.Phase?, noMatch: Bool) -> String? {
+        if noMatch { return props?.noMatchText }
+        guard let words = stateWords else { return nil }
+        switch phase {
+        case .loading: return words.loading
+        case .failed: return words.error
+        case .unavailable: return words.unavailable
+        case .stale: return words.stale
+        case .ready, nil: return words.empty
+        }
+    }
     func apply(_ result: ServerUIRepeatEvaluation, changed: Set<String> = [], cause: ListUpdateCause = .live, word: String? = nil) {
         last = result
         let visibleRows = result.rows.filter { !held.contains($0.key ?? "#\($0.baseIndex)") }
@@ -113,7 +138,11 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         state.text = word
         let actualChanged = changed.isEmpty ? Set(result.rows.filter { lastRows[$0.key ?? "#\($0.baseIndex)"] != $0.row }.map { $0.key ?? "#\($0.baseIndex)" }) : changed
         lastRows = Dictionary(uniqueKeysWithValues: result.rows.map { ($0.key ?? "#\($0.baseIndex)", $0.row) })
-        controller.apply(.init(leading: leading + (hasControls ? [.controls] : []) + (word == nil ? [] : [.state]), groups: groups, showsFooter: footerVisible && !result.truncated, trailing: trailing), changed: actualChanged, signatures: [.state: word ?? "", .footer: footerSignature], surface: .page, cause: cause)
+        let capped = result.truncated || (result.rows.count >= effectiveLimit && pagingAvailable)
+        let footerText = capped ? truncatedText : nil
+        more.isHidden = capped
+        self.footerText.text = footerText; self.footerText.isHidden = footerText == nil
+        controller.apply(.init(leading: leading + (hasControls ? [.controls] : []) + (word == nil ? [] : [.state]), groups: groups, showsFooter: (footerVisible || footerText != nil) && !capped || footerText != nil, trailing: trailing), changed: actualChanged, signatures: [.state: word ?? "", .footer: footerSignature + (footerText ?? "")], surface: surface, cause: cause)
         controls.showReset(result.noMatch)
         setNeedsLayout()
     }
@@ -138,7 +167,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     func autoPageReturned(_ count: Int) { if count == 0 { zeroAutoPages += 1 } else { zeroAutoPages = 0 } }
     func unprojected(_ count: Int) { unprojectedCount = count }
     func evaluateNearEnd() {
-        guard let props, props.layout != .horizontalCarousel, trigger == "near-end", pagingAvailable, !autoInFlight, !isRefreshing, !pagingLoading, !pagingFailed, last?.truncated != true, zeroAutoPages < 3 else { return }
+        guard let props, props.layout != .horizontalCarousel, trigger == "near-end", pagingAvailable, !autoInFlight, !isRefreshing, !pagingLoading, !pagingFailed, last?.truncated != true, (last?.rows.count ?? 0) < effectiveLimit, zeroAutoPages < 3 else { return }
         let scroll = controller.collectionView
         guard scroll.bounds.height > 0, scroll.contentSize.height - (scroll.contentOffset.y + scroll.bounds.height) <= 240 else { return }
         if let visible, let key = keys.last, !visible(key) { return }
@@ -182,6 +211,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         checkAction(key, next)
         guard next else { return }
         if let row = rows[key] { originals[key] = row }
+        heldOffsets[key] = controller.collectionView.contentOffset
         holds[key]?.cancel()
         holds[key] = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(UKMotion.reduceMotion ? 150 : 350))
@@ -197,6 +227,11 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
                 last.rows.insert(row, at: min(row.index, last.rows.count))
             }
             apply(last, cause: .person)
+            if let offset = heldOffsets.removeValue(forKey: key) {
+                for delay in [0.35, 0.55, 0.75] {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.controller.collectionView.setContentOffset(offset, animated: false) }
+                }
+            }
         }
     }
     func fail(_ key: String) { holds[key]?.cancel(); held.remove(key); checkOverrides[key] = nil; controller.cancelExpectation(of: [key]); if let last { apply(last, cause: .live) } }
@@ -226,7 +261,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     func auxiliaryView(for item: UKRecordCollectionItem) -> UIView? {
         switch item {
         case .controls: return controls
-        case .state: return state.text?.isEmpty == false ? state : nil
+        case .state: return phase == .loading && keys.isEmpty ? placeholder?() ?? state : state.text?.isEmpty == false ? state : nil
         case .header(let id):
             guard let section = sections[id] else { return nil }
             if let header { return header(section) }

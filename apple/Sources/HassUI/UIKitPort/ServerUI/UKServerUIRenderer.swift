@@ -1621,12 +1621,27 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             case .sequence(let sequence):
                 let key = site ?? source?.accessibilityIdentifier ?? page.surfaceID
                 let visual = site ?? key
+                let presentation = page.presentationID.flatMap { id in navigation.snapshot.presentations.first(where: { $0.id == id }) }
+                let presentationID = presentation?.id
+                let frame = presentation.map { $0.frame(at: page.depth) }
+                let scoped = publication.document.scopedSourceIds
+                let lookup = scopedCollection
+                let documentCollections = collections
+                let captured: [String: ServerUIRowCollection] = Dictionary(uniqueKeysWithValues: scoped.compactMap { id in
+                    guard let presentationID, let frame, let collection = lookup?(id, presentationID, frame) else { return nil }
+                    return (id, collection)
+                })
+                let origin = ServerUIActionEngine.Origin(pipelineKey: { id in
+                    guard scoped.contains(id), let presentationID, let frame else { return id }
+                    return "\(id):\(presentationID.uuidString):\(frame)"
+                }, refresh: { target in
+                    guard let id = target["sourceId"]?.string else { return }
+                    if let collection = captured[id] { await collection.refresher?() }
+                    else if scoped.contains(id), let presentationID, let frame, let lookup { await lookup(id, presentationID, frame)?.refresher?() }
+                    else { await documentCollections[id]?.refresher?() }
+                })
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    let origin = ServerUIActionEngine.Origin(pipelineKey: { [weak self, weak page] id in self?.pipelineKey(id, page: page) ?? id }, refresh: { [weak self, weak page] target in
-                        guard let self, let id = target["sourceId"]?.string else { return }
-                        await self.flowCollection(id, page: page)?.refresher?()
-                    })
                     let outcome = await ServerUIActionEngine.$origin.withValue(origin) { await self.callRunner.engine.sequence(sequence, controlKey: key, visualSite: visual, toast: { message, label, duration, undo in
                         UKActionToastHost.shared.show(message, label: label, duration: duration, undo: { [weak page] in
                             if let split = visual.range(of: "#"), let suffix = visual.range(of: "/check") {

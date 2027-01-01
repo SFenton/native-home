@@ -63,6 +63,7 @@ final class UKServerUIRepeatControls: UIView, UITextFieldDelegate, UKGridMeasuri
         sync(values)
     }
     func sync(_ values: [String: ServerUICompositionDocument.LocalValue]) {
+        if let id = search.accessibilityIdentifier, let value = values[id], case .string(let text) = value, !search.isFirstResponder, search.text != text { search.text = text }
         for (id, button) in buttons {
             guard let field = fields.first(where: { $0.id == id }) else { continue }
             button.isSelected = values[id] != field.initial
