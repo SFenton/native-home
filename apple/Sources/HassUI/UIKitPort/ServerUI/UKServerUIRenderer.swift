@@ -1623,7 +1623,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 let visual = site ?? key
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    let outcome = await self.callRunner.engine.sequence(sequence, controlKey: key, visualSite: visual, toast: { message, label, duration, undo in
+                    let origin = ServerUIActionEngine.Origin(pipelineKey: { [weak self, weak page] id in self?.pipelineKey(id, page: page) ?? id }, refresh: { [weak self, weak page] target in
+                        guard let self, let id = target["sourceId"]?.string else { return }
+                        await self.flowCollection(id, page: page)?.refresher?()
+                    })
+                    let outcome = await ServerUIActionEngine.$origin.withValue(origin) { await self.callRunner.engine.sequence(sequence, controlKey: key, visualSite: visual, toast: { message, label, duration, undo in
                         UKActionToastHost.shared.show(message, label: label, duration: duration, undo: { [weak page] in
                             if let split = visual.range(of: "#"), let suffix = visual.range(of: "/check") {
                                 let key = String(visual[split.upperBound..<suffix.lowerBound])
@@ -1635,7 +1639,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self) != nil
                     }, choose: { [weak self, weak page] step, message in
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self)
-                    })
+                    }) }
                     if outcome.state == .failed { self.callRunner.recordFailure(visual) }
                     completion?(outcome.state == .succeeded)
                 }

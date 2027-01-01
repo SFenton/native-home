@@ -70,6 +70,8 @@ final class UKServerUIRepeatControls: UIView, UITextFieldDelegate, UKGridMeasuri
         }
     }
     func showReset(_ show: Bool) { resetButton.isHidden = !show }
+    func button(_ id: String) -> UIButton? { buttons[id] }
+    func clearSearch() { clear.sendActions(for: .touchUpInside) }
     func gridHeight(forWidth width: CGFloat) -> CGFloat { guard width > 0 else { return 0 }; return stack.systemLayoutSizeFitting(.init(width: width, height: UIView.layoutFittingCompressedSize.height)).height }
 }
 #endif

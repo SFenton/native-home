@@ -1042,14 +1042,23 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     let (plan, records, awaitsFirstRows) = renderer.repeatContent(value, page: self)
                     if let collection = value.collection {
                         let host = view.collectionView(collection) { scope in
-                            let outer = currentCell; currentCell = scope
-                            defer { currentCell = outer }
+                            let outer = currentCell, key = cellKey; currentCell = scope; cellKey = scope.slotID ?? key
+                            defer { currentCell = outer; cellKey = key }
                             return node(template)
                         }
                         let evaluation = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: records, environment: renderer.reader(page: self), limit: value.limit,
                             local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }))
                         host?.apply(evaluation, word: evaluation.noMatch ? collection.noMatchText : nil)
                         view.collectionRows(evaluation.rows)
+                        if host == nil {
+                            entry.bag.observe { [weak view, weak renderer, weak self] in
+                                guard let view, let renderer, let self else { return }
+                                let (_, records, _) = renderer.repeatContent(value, page: self)
+                                let evaluation = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: records, environment: renderer.reader(page: self), limit: value.limit,
+                                    local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }))
+                                view.collectionRows(evaluation.rows)
+                            }
+                        }
                         if let host {
                             if let header = value.sectionHeader {
                                 host.header = { section in
@@ -1069,6 +1078,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                 }
                             }
                             if let source = renderer.flowCollection(value.providerId, page: self) {
+                                host.setTrigger(value.loadMore?.trigger ?? "button")
+                                host.setRefreshing(source.refreshing)
                                 host.refreshAction = { await source.refresher?() }
                                 host.moreAction = source.nextPage
                                 host.paging(available: source.nextPage != nil, loading: source.nextPageLoading, failed: source.nextPageFailed,
@@ -1103,6 +1114,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                 host.controls.sync(renderer.localState.values)
                                 if let source = renderer.flowCollection(value.providerId, page: self) {
                                     host.paging(available: source.nextPage != nil, loading: source.nextPageLoading, failed: source.nextPageFailed)
+                                    host.setRefreshing(source.refreshing)
                                     host.moreAction = source.nextPage
                                     let base = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: source.records, environment: renderer.reader(page: self), limit: value.limit,
                                         local: renderer.localState.values.mapValues(\.json))
@@ -1121,6 +1133,30 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                         try? renderer.perform(action.action, from: self, source: source, site: "\(value.node.id)#\(key)/swipe/\(action.id)", completion: { done($0) })
                                     }
                                 }, allowsFullSwipe: side?.fullSwipe ?? false)
+                            }
+                            host.actions = { [weak host, weak renderer, weak self] key, leading in
+                                guard let host, let renderer, let self else { return [] }
+                                let source = host.rowHost(key)
+                                let side = leading ? collection.leading : collection.trailing
+                                return (side?.actions ?? []).filter { action in
+                                    guard let when = action.when else { return true }
+                                    return renderer.withCellScope(of: source) { when.evaluate(renderer.reader(page: self)) == .yes }
+                                }
+                            }
+                            host.runSwipe = { [weak host, weak renderer, weak self] key, leading, id in
+                                guard let host, let renderer, let self, let action = (leading ? collection.leading : collection.trailing)?.actions.first(where: { $0.id == id }) else { return }
+                                let source = host.rowHost(key)
+                                if let when = action.when, renderer.withCellScope(of: source, { when.evaluate(renderer.reader(page: self)) != .yes }) { return }
+                                try? renderer.perform(action.action, from: self, source: source, site: "\(value.node.id)#\(key)/swipe/\(id)")
+                            }
+                            host.menu = { [weak host, weak renderer, weak self] key in
+                                guard let host, let renderer, let self else { return nil }
+                                let actions = ((collection.leading?.actions ?? []) + (collection.trailing?.actions ?? [])).compactMap { action -> UIAction? in
+                                    let leading = collection.leading?.actions.contains(where: { $0.id == action.id }) == true
+                                    if let when = action.when, renderer.withCellScope(of: host.rowHost(key), { when.evaluate(renderer.reader(page: self)) != .yes }) { return nil }
+                                    return UIAction(title: action.label) { [weak host] _ in host?.runSwipe(key, leading, action.id) }
+                                }
+                                return actions.isEmpty ? nil : UIMenu(children: actions)
                             }
                         }
                         break

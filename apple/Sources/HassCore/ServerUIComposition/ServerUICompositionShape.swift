@@ -939,6 +939,11 @@ enum ServerUICompositionShape {
             }
         case .repeatCollectionAction:
             visit(value, ruledAction)
+            if value["type"] == .string("call-service"), let entries = value["optimistic"]?.array {
+                for (index, entry) in entries.enumerated() where entry["target"]?["type"] == .string("pipeline-item") && entry["target"]?["key"]?["field"] == .string("checked") {
+                    issue(.unknownVariant, pointer + "/optimistic/\(index)")
+                }
+            }
         case .scheduleEditor:
             visit(value, Self.scheduleEditorShape)
             issues += ServerUIScheduleEditor.validate(Cursor(value, pointer))

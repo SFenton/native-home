@@ -29,6 +29,8 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     private var pagingAvailable = false
     private var pagingLoading = false
     private var pagingFailed = false
+    private var trigger = "button"
+    private var isRefreshing = false
     private var props: ServerUIRepeatCollection?
     private var lastRows: [String: JSONValue] = [:]
     private var originals: [String: ServerUIRepeatEvaluation.Row] = [:]
@@ -48,6 +50,9 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     var configured: ((String) -> Void)?
     var nearEnd: (() -> Void)?
     var swipe: (String, Bool) -> UISwipeActionsConfiguration? = { _, _ in nil }
+    var runSwipe: (String, Bool, String) -> Void = { _, _, _ in }
+    var performSwipe: (String, String) -> Void = { _, _ in }
+    var actions: (String, Bool) -> [ServerUIRepeatCollection.Swipe] = { _, _ in [] }
     var menu: (String) -> UIMenu? = { _ in nil }
     var header: ((ServerUIRepeatEvaluation.Section) -> UIView)?
     var height = CGFloat(44)
@@ -92,9 +97,12 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         pool?.readsIndex = props.readsIndex
         controller.embedded = props.host == .inline
         controller.listAppearance = props.listStyle == "inset-grouped" ? .insetGrouped : .plain
+        controller.rowInset = props.layout == .list ? 16 : 0
         controller.gridGeometry = .init(minItemWidth: CGFloat(props.minItemWidth), minColumns: props.minColumns, maxColumns: props.maxColumns, spacing: 12, aspect: CGFloat(props.itemAspectRatio ?? 1))
         controller.collectionView.refreshControl = props.pullToRefresh ? refresh : nil
     }
+    func setTrigger(_ trigger: String) { self.trigger = trigger }
+    func setRefreshing(_ value: Bool) { isRefreshing = value }
     func apply(_ result: ServerUIRepeatEvaluation, changed: Set<String> = [], cause: ListUpdateCause = .live, word: String? = nil) {
         last = result
         let visibleRows = result.rows.filter { !held.contains($0.key ?? "#\($0.baseIndex)") }
@@ -105,13 +113,14 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         state.text = word
         let actualChanged = changed.isEmpty ? Set(result.rows.filter { lastRows[$0.key ?? "#\($0.baseIndex)"] != $0.row }.map { $0.key ?? "#\($0.baseIndex)" }) : changed
         lastRows = Dictionary(uniqueKeysWithValues: result.rows.map { ($0.key ?? "#\($0.baseIndex)", $0.row) })
-        controller.apply(.init(leading: leading + (hasControls ? [.controls] : []) + (word == nil ? [] : [.state]), groups: groups, showsFooter: footerVisible, trailing: trailing), changed: actualChanged, signatures: [.state: word ?? "", .footer: footerSignature], surface: .page, cause: cause)
+        controller.apply(.init(leading: leading + (hasControls ? [.controls] : []) + (word == nil ? [] : [.state]), groups: groups, showsFooter: footerVisible && !result.truncated, trailing: trailing), changed: actualChanged, signatures: [.state: word ?? "", .footer: footerSignature], surface: .page, cause: cause)
         controls.showReset(result.noMatch)
         setNeedsLayout()
     }
     private var hasControls: Bool { props?.search != nil || !(props?.filters ?? []).isEmpty || props?.sort != nil }
     private var footerSignature: String { "\(pagingAvailable):\(pagingLoading):\(pagingFailed)" }
     func paging(available: Bool, loading: Bool, failed: Bool, label: String = "Load More", retry: String = "Retry") {
+        if autoInFlight, pagingLoading, !loading { autoPageReturned(max(0, unprojectedCount - lastVisibleCount)); autoInFlight = false }
         pagingAvailable = available; pagingLoading = loading; pagingFailed = failed
         footerVisible = available || failed || loading
         more.setTitle(failed ? retry : loading ? "Loading…" : label, for: .normal)
@@ -129,7 +138,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     func autoPageReturned(_ count: Int) { if count == 0 { zeroAutoPages += 1 } else { zeroAutoPages = 0 } }
     func unprojected(_ count: Int) { unprojectedCount = count }
     func evaluateNearEnd() {
-        guard let props, props.layout != .horizontalCarousel, pagingAvailable, !pagingLoading, !pagingFailed, zeroAutoPages < 3 else { return }
+        guard let props, props.layout != .horizontalCarousel, trigger == "near-end", pagingAvailable, !autoInFlight, !isRefreshing, !pagingLoading, !pagingFailed, last?.truncated != true, zeroAutoPages < 3 else { return }
         let scroll = controller.collectionView
         guard scroll.bounds.height > 0, scroll.contentSize.height - (scroll.contentOffset.y + scroll.bounds.height) <= 240 else { return }
         if let visible, let key = keys.last, !visible(key) { return }
@@ -150,11 +159,20 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
                 control.accessibilityLabel = checkLabel(key)
                 control.onToggle = { [weak self] in self?.toggle(key) }
                 host.leadingInset = 44
-                host.accessibilityCustomActions = (props?.leading?.actions ?? []).map { action in UIAccessibilityCustomAction(name: action.label) { [weak self] _ in self?.swipe(key, true) != nil } }
-                    + (props?.trailing?.actions ?? []).map { action in UIAccessibilityCustomAction(name: action.label) { [weak self] _ in self?.swipe(key, false) != nil } }
             }
+            let leading = actions(key, true), trailing = actions(key, false)
+            host.accessibilityCustomActions = leading.map { action in UIAccessibilityCustomAction(name: action.label) { [weak self] _ in
+                guard let self else { return false }; self.runSwipe(key, true, action.id); return true
+            } } + trailing.map { action in UIAccessibilityCustomAction(name: action.label) { [weak self] _ in
+                guard let self else { return false }; self.runSwipe(key, false, action.id); return true
+            } }
+            if !leading.isEmpty || !trailing.isEmpty { Self.disableTileSwipe(in: host.content) }
         }
         return host
+    }
+    private static func disableTileSwipe(in view: UIView) {
+        for recognizer in view.gestureRecognizers ?? [] where recognizer.name == "UKTileSwipe.pan" { recognizer.isEnabled = false }
+        for child in view.subviews { disableTileSwipe(in: child) }
     }
     func toggle(_ key: String) {
         guard key.hasPrefix("s:") || key.hasPrefix("n:") || key.hasPrefix("b:"), checkEnabled(key) else { return }
@@ -184,9 +202,25 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
     func fail(_ key: String) { holds[key]?.cancel(); held.remove(key); checkOverrides[key] = nil; controller.cancelExpectation(of: [key]); if let last { apply(last, cause: .live) } }
     func recordSwipe(for key: String, leading: Bool) -> UISwipeActionsConfiguration? {
         guard key.hasPrefix("s:") || key.hasPrefix("n:") || key.hasPrefix("b:") else { return nil }
-        return swipe(key, leading)
+        let filtered = actions(key, leading)
+        if filtered.isEmpty { return swipe(key, leading) }
+        return UKSwipeAction.configuration(filtered.map { action in
+            UKSwipeAction(action.label, systemImage: action.symbol.drawn, tint: tint(action.tone), role: action.tone == "destructive" ? .destructive : .normal) { [weak self] done in
+                self?.runSwipe(key, leading, action.id); done(true)
+            }
+        }, allowsFullSwipe: (leading ? props?.leading : props?.trailing)?.fullSwipe ?? false)
     }
-    func recordMenu(for key: String) -> UIMenu? { menu(key) }
+    private func tint(_ tone: String) -> UIColor? {
+        switch tone { case "accent": .systemBlue; case "positive": .systemGreen; case "caution": .systemOrange; case "destructive": .systemRed; default: nil }
+    }
+    func recordMenu(for key: String) -> UIMenu? {
+        let all = actions(key, true) + actions(key, false)
+        if all.isEmpty { return menu(key) }
+        return UIMenu(children: all.map { action in
+            let leading = actions(key, true).contains { $0.id == action.id }
+            return UIAction(title: action.label, image: UIImage(systemName: action.symbol.drawn), attributes: action.tone == "destructive" ? .destructive : []) { [weak self] _ in self?.runSwipe(key, leading, action.id) }
+        })
+    }
     func recordDisplayed(_ key: String) { if let index = keys.firstIndex(of: key), keys.count - index < 3 { evaluateNearEnd() } }
     func recordImageURL(for key: String) -> URL? { nil }
     func auxiliaryView(for item: UKRecordCollectionItem) -> UIView? {

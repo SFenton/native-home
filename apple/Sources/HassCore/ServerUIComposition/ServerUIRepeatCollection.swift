@@ -17,6 +17,7 @@ public struct ServerUIRepeatCollection: Equatable, Sendable {
     public struct Sort: Equatable, Sendable {
         public struct Order: Equatable, Sendable { public var option: String; public var keys: [SortKey] }
         public var stateId: String; public var label: String; public var orders: [Order]; public var reverse: Control?
+        public init(stateId: String, label: String, orders: [Order], reverse: Control? = nil) { self.stateId = stateId; self.label = label; self.orders = orders; self.reverse = reverse }
     }
     public struct Sections: Equatable, Sendable {
         public struct Value: Equatable, Sendable { public var key: JSONValue; public var title: String }
@@ -28,14 +29,17 @@ public struct ServerUIRepeatCollection: Equatable, Sendable {
         public struct Side: Equatable, Sendable {
             public var fullSwipe: Bool
             public var actions: [Swipe]
+            public init(fullSwipe: Bool = false, actions: [Swipe]) { self.fullSwipe = fullSwipe; self.actions = actions }
         }
         public var id: String; public var label: String; public var symbol: ServerUICompositionDocument.Symbol
         public var tone: String; public var when: ServerUIPredicate?; public var action: ServerUICompositionDocument.Action
+        public init(id: String, label: String, symbol: ServerUICompositionDocument.Symbol, tone: String, when: ServerUIPredicate? = nil, action: ServerUICompositionDocument.Action) { self.id = id; self.label = label; self.symbol = symbol; self.tone = tone; self.when = when; self.action = action }
     }
     public struct Check: Equatable, Sendable {
         public var checked: ServerUIPredicate; public var label: ServerUIOperand
         public var action: ServerUICompositionDocument.Action; public var uncheck: ServerUICompositionDocument.Action?
         public var enabledWhen: ServerUIPredicate?
+        public init(checked: ServerUIPredicate, label: ServerUIOperand, action: ServerUICompositionDocument.Action, uncheck: ServerUICompositionDocument.Action? = nil, enabledWhen: ServerUIPredicate? = nil) { self.checked = checked; self.label = label; self.action = action; self.uncheck = uncheck; self.enabledWhen = enabledWhen }
     }
     public var layout: Layout
     public var key: [String]?

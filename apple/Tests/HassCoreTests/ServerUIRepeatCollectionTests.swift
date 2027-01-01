@@ -24,13 +24,19 @@ struct ServerUIRepeatCollectionTests {
         #expect(result.rows.map { $0.row["id"]?.string } == ["c", "b"])
         #expect(result.truncated)
     }
-    @Test func benchmarkScalesBelowThree() {
+    @Test @MainActor func benchmarkScalesBelowThree() {
         var props = ServerUIRepeatCollection(layout: .list); props.key = ["id"]
-        props.order = [.init(value: .item(path: ["n"]), kind: "number", direction: "ascending")]
+        props.where = .exists(.item(path: ["n"]))
+        props.order = [.init(value: .item(path: ["n"]), kind: "number", direction: "ascending"), .init(value: .item(path: ["title"]), kind: "text", direction: "descending")]
+        props.sections = .init(by: .item(path: ["group"]), order: "key", kind: "number", direction: "ascending", values: [], showEmpty: false, label: nil, noneText: nil, showCount: false, header: false)
         func time(_ count: Int) -> Double {
-            let rows = (0..<count).map { JSONValue.object(["id": .string("\($0)"), "n": .number(Double(count - $0))]) }
+            let rows = (0..<count).map { JSONValue.object(["id": .string("\($0)"), "n": .number(Double(count - $0)), "title": .string("Item \($0)"), "group": .number(Double($0 % 20))]) }
+            let store = GenericOptimisticStore()
+            for index in 0..<10 {
+                store.commit(.init(target: .pipeline("flow", "id", .string("\(index)")), owner: .init("site\(index)", "control\(index)", index + 1), value: .object(["patched": .bool(true)]), op: "patch"), live: nil)
+            }
             let start = Date()
-            for _ in 0..<15 { _ = ServerUIRepeatCollectionEvaluator.evaluate(props, records: rows, environment: Reading(), limit: 500) }
+            for _ in 0..<15 { _ = ServerUIRepeatCollectionEvaluator.evaluate(props, records: store.project("flow", rows), environment: Reading(), limit: 500) }
             return Date().timeIntervalSince(start) / 15
         }
         _ = time(250); let small = time(250), large = time(500)
@@ -47,6 +53,13 @@ struct ServerUIRepeatCollectionTests {
             var props = ServerUIRepeatCollection(layout: .list)
             props.key = raw["key"]?.array?.compactMap(\.string)
             var parser = ServerUIExpressionParser(evaluationOnly: true)
+            if let rawWhere = raw["where"] { props.where = parser.predicate(rawWhere, at: "") }
+            if let order = raw["order"]?.array {
+                props.order = order.compactMap { entry in
+                    guard let raw = entry["value"], let value = parser.operand(raw, at: ""), let kind = entry["kind"]?.string, let direction = entry["direction"]?.string else { return nil }
+                    return .init(value: value, kind: kind, direction: direction)
+                }
+            }
             if let sections = raw["sections"] {
                 let rawBy = try #require(sections["by"])
                 let parsed = parser.operand(rawBy, at: "")
@@ -54,11 +67,22 @@ struct ServerUIRepeatCollectionTests {
                 let values = (sections["values"]?.array ?? []).compactMap { entry -> ServerUIRepeatCollection.Sections.Value? in
                     guard let key = entry["key"], let title = entry["title"]?.string else { return nil }; return .init(key: key, title: title)
                 }
-                props.sections = .init(by: by, order: sections["order"]?["type"]?.string ?? "first-seen", kind: sections["order"]?["kind"]?.string, direction: sections["order"]?["direction"]?.string, values: values, showEmpty: sections["showEmpty"]?.bool ?? false, label: nil, noneText: sections["noneText"]?.string, showCount: sections["showCount"]?.bool ?? false, header: false)
+                let label = sections["label"].flatMap { parser.operand($0, at: "") }
+                props.sections = .init(by: by, order: sections["order"]?["type"]?.string ?? "first-seen", kind: sections["order"]?["kind"]?.string, direction: sections["order"]?["direction"]?.string, values: values, showEmpty: sections["showEmpty"]?.bool ?? false, label: label, noneText: sections["noneText"]?.string, showCount: sections["showCount"]?.bool ?? false, header: false)
             }
             if let search = raw["search"] { props.search = .init(stateId: search["stateId"]?.string ?? "", placeholder: search["placeholder"]?.string ?? "") }
+            props.filters = (raw["filters"]?.array ?? []).compactMap { entry in guard let id = entry["stateId"]?.string, let label = entry["label"]?.string else { return nil }; return .init(stateId: id, label: label) }
+            if let sort = raw["sort"] { props.sort = .init(stateId: sort["stateId"]?.string ?? "", label: sort["label"]?.string ?? "", orders: [], reverse: sort["reverse"].flatMap { guard let id = $0["stateId"]?.string, let label = $0["label"]?.string else { return nil }; return .init(stateId: id, label: label) }) }
             let rows = try #require(json["rows"]?.array)
-            let actual = ServerUIRepeatCollectionEvaluator.evaluate(props, records: rows, environment: Reading())
+            let state = (json["stateValues"]?.objectValue ?? [:]).reduce(into: [String: JSONValue]()) { result, item in
+                result[item.key] = item.value
+                if item.key == "search", item.value.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != true { result["w08-search"] = item.value }
+            }
+            var initial: [String: JSONValue] = [:]
+            if let search = props.search { initial[search.stateId] = .string("") }
+            for filter in props.filters { initial[filter.stateId] = .bool(false) }
+            initial["w08-search"] = .string(""); initial["w08-filter"] = .bool(false)
+            let actual = ServerUIRepeatCollectionEvaluator.evaluate(props, records: rows, environment: Reading(), limit: raw["limit"]?.number.map(Int.init) ?? 100, local: state, initial: initial)
             func row(_ value: ServerUIRepeatEvaluation.Row) -> JSONValue { .object(["row": value.row, "key": value.key.map(JSONValue.string) ?? .null, "index": .number(Double(value.index)), "baseIndex": .number(Double(value.baseIndex))]) }
             let sections = actual.sections.map { section in JSONValue.object(["key": section.key, "title": .string(section.title), "index": .number(Double(section.index)), "count": .number(Double(section.count)), "rows": .array(section.rows.map(row))]) }
             let expected = try #require(json["expected"])

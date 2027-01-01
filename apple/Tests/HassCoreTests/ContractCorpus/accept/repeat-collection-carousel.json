@@ -19,6 +19,7 @@
     "sh.repeat@1",
     "sh.rows@1",
     "sh.rules@1",
+    "sh.sheet@1",
     "sh.shell@1",
     "sh.state-style@1",
     "sh.symbols@1",
@@ -197,7 +198,142 @@
         ]
       }
     ],
-    "modals": [],
+    "modals": [
+      {
+        "id": "w08-sheet",
+        "title": "Light sheet",
+        "icon": {
+          "type": "sf-symbol",
+          "name": "house",
+          "rendering": "canonical",
+          "unavailable": "fallback"
+        },
+        "parameters": {},
+        "toolbar": {
+          "type": "replace",
+          "groups": []
+        },
+        "layout": {
+          "type": "column",
+          "padding": {
+            "top": {
+              "type": "token",
+              "name": "l"
+            },
+            "leading": {
+              "type": "token",
+              "name": "l"
+            },
+            "bottom": {
+              "type": "token",
+              "name": "l"
+            },
+            "trailing": {
+              "type": "token",
+              "name": "l"
+            }
+          },
+          "spacing": {
+            "type": "token",
+            "name": "l"
+          },
+          "maxWidth": {
+            "type": "points",
+            "value": 960
+          },
+          "scroll": "content-fit@1",
+          "chrome": "canonical-page@1",
+          "ground": "host"
+        },
+        "components": [
+          {
+            "id": "w08-sheet-list",
+            "title": "w08-sheet-list",
+            "type": "repeat",
+            "layout": {
+              "span": 1
+            },
+            "props": {
+              "providerId": "w08-flow",
+              "axis": "vertical",
+              "spacing": {
+                "type": "token",
+                "name": "s"
+              },
+              "loadingText": "Loading",
+              "emptyText": "Nothing to show",
+              "unavailableText": "Unavailable",
+              "errorText": "Could not update",
+              "staleText": "Out of date",
+              "layout": "list",
+              "key": [
+                "id"
+              ],
+              "list": {
+                "style": "inset-grouped"
+              }
+            },
+            "children": [
+              {
+                "id": "w08-sheet-list-cell",
+                "title": "w08-cell",
+                "type": "row",
+                "layout": {
+                  "span": 1
+                },
+                "props": {
+                  "primary": {
+                    "type": "expr",
+                    "value": {
+                      "type": "item",
+                      "path": [
+                        "title"
+                      ]
+                    }
+                  },
+                  "secondary": {
+                    "type": "expr",
+                    "value": {
+                      "type": "item",
+                      "path": [
+                        "group"
+                      ]
+                    }
+                  },
+                  "value": {
+                    "type": "literal",
+                    "value": ""
+                  },
+                  "accessory": "none",
+                  "loadingText": "Loading",
+                  "unavailableText": "Unavailable"
+                }
+              }
+            ]
+          }
+        ],
+        "presentation": {
+          "type": "sheet",
+          "width": "page",
+          "height": {
+            "type": "full"
+          },
+          "appearance": "system",
+          "placement": "canonical-sheet@1",
+          "grabber": "canonical",
+          "navigation": "local-stack@1",
+          "close": {
+            "type": "close",
+            "visibility": "all-depths",
+            "placement": "trailing",
+            "rail": "automatic",
+            "guard": {
+              "type": "none"
+            }
+          }
+        }
+      }
+    ],
     "dataSources": [
       {
         "id": "w08-flow",
@@ -234,6 +370,12 @@
                           "shape": {
                             "kind": "string"
                           }
+                        },
+                        "checked": {
+                          "shape": {
+                            "kind": "boolean"
+                          },
+                          "optional": true
                         }
                       }
                     }
@@ -284,6 +426,12 @@
                   "shape": {
                     "kind": "string"
                   }
+                },
+                "checked": {
+                  "shape": {
+                    "kind": "boolean"
+                  },
+                  "optional": true
                 }
               }
             }
@@ -305,6 +453,26 @@
         "type": "string",
         "initial": "",
         "maxLength": 64
+      },
+      {
+        "id": "w08-filter",
+        "type": "boolean",
+        "initial": false
+      },
+      {
+        "id": "w08-sort",
+        "type": "choice",
+        "initial": "first",
+        "options": [
+          {
+            "id": "first",
+            "label": "Original"
+          },
+          {
+            "id": "second",
+            "label": "Title"
+          }
+        ]
       }
     ],
     "liveActivities": [],

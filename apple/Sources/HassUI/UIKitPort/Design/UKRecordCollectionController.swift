@@ -123,6 +123,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
     var configured: ((String) -> Void)?
     var didScroll: (() -> Void)?
     var didApply: (() -> Void)?
+    var rowInset: CGFloat = 0
     /// The page body's padding. The content is inset by it and centred up to ``maxWidth``.
     var padding = UKPageMetrics.padding { didSet { if padding != oldValue { collectionView.collectionViewLayout.invalidateLayout() } } }
     /// The widest the content runs.
@@ -289,7 +290,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             cell.key = key
             let view = self.owner?.recordView(for: key, reusing: cell.hosted)
             cell.configure(view, first: path.item == 0, last: path.item == (group?.keys.count ?? 0) - 1, surface: self.surface,
-                           density: group?.dense == true ? .dense : .thin, animatedCorners: self.updater.isAnimating)
+                           density: group?.dense == true ? .dense : .thin, animatedCorners: self.updater.isAnimating, inset: self.rowInset)
             self.configured?(key)
         }
         let card = UICollectionView.CellRegistration<UKRecordCardCell, UKRecordCollectionItem> { [weak self] cell, _, item in
@@ -299,7 +300,8 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             self.configured?(key)
         }
         let auxiliary = UICollectionView.CellRegistration<UKRecordAuxiliaryCell, UKRecordCollectionItem> { [weak self] cell, _, item in
-            cell.configure(self?.owner?.auxiliaryView(for: item), footer: item == .footer)
+            let header = if case .header = item { true } else { false }
+            cell.configure(self?.owner?.auxiliaryView(for: item), footer: item == .footer, inset: header ? self?.rowInset ?? 0 : 0)
         }
         return UICollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collection, path, item in
             guard let self else { return nil }
@@ -522,13 +524,13 @@ final class UKRecordRowCell: UICollectionViewListCell {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func configure(_ view: UIView?, first: Bool, last: Bool, surface: TileSurface, density: ModuleDensity, animatedCorners: Bool = false) {
+    func configure(_ view: UIView?, first: Bool, last: Bool, surface: TileSurface, density: ModuleDensity, animatedCorners: Bool = false, inset: CGFloat = 0) {
         background.configure(density: density, surface: surface, isFirst: first, isLast: last, selected: false, animated: animatedCorners)
         guard let view, hosted !== view else { return }
         hosted?.removeFromSuperview()
         hosted = view
         contentView.addSubview(view)
-        view.ukPin(to: contentView)
+        view.ukPin(to: contentView, insets: .init(top: 0, left: inset, bottom: 0, right: inset))
     }
 
     override func preferredLayoutAttributesFitting(_ attributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
@@ -577,14 +579,14 @@ final class UKRecordAuxiliaryCell: UICollectionViewCell {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     override init(frame: CGRect) { super.init(frame: frame) }
 
-    func configure(_ view: UIView?, footer: Bool) {
+    func configure(_ view: UIView?, footer: Bool, inset: CGFloat = 0) {
         bottomGap = footer ? HassTokens.Spacing.xl : 0
         guard let view else { hosted?.removeFromSuperview(); hosted = nil; return }
         if hosted !== view {
             hosted?.removeFromSuperview()
             hosted = view
             contentView.addSubview(view)
-            view.ukPin(to: contentView, insets: UIEdgeInsets(top: 0, left: 0, bottom: bottomGap, right: 0))
+            view.ukPin(to: contentView, insets: UIEdgeInsets(top: 0, left: inset, bottom: bottomGap, right: inset))
         }
     }
 

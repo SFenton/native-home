@@ -16,12 +16,13 @@ final class UKServerUIRepeatStrip: UIView, UICollectionViewDataSource, UICollect
     private var activeRows = 1
     private var pages = 1
     var props: ServerUIRepeatCollection?
-    var height: CGFloat = 44
+    var height: CGFloat = 120
     init() {
         super.init(frame: .zero); layout.scrollDirection = .horizontal; layout.minimumLineSpacing = 12
         collection.alwaysBounceVertical = false; collection.isPagingEnabled = true; collection.backgroundColor = .clear
         collection.dataSource = self; collection.delegate = self
         collection.register(UKRecordCardCell.self, forCellWithReuseIdentifier: "card")
+        collection.accessibilityIdentifier = "repeat.strip"
         addSubview(collection); addSubview(indicator)
         previous.setImage(UIImage(systemName: "chevron.left"), for: .normal); forward.setImage(UIImage(systemName: "chevron.right"), for: .normal)
         previous.addAction(UIAction { [weak self] _ in self?.move(-1) }, for: .touchUpInside)

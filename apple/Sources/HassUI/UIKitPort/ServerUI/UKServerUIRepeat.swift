@@ -37,6 +37,7 @@ final class UKServerUICellScope {
     /// The cell's 0-based position.
     private(set) var index: Int
     private(set) var rowKey: String?
+    @ObservationIgnored var slotID: String?
     private(set) var section: ServerUISectionScope?
     @ObservationIgnored private var recordIdentity: ServerUIRepeatRecordIdentity?
     @ObservationIgnored private var deferredItemLifetime = UKServerUIDeferredRepeatItemLifetime<ServerUIRepeatRecordKey>()

@@ -12,6 +12,8 @@ public struct ServerUIRepeatEvaluation: Equatable, Sendable {
     }
     public var rows: [Row] = []; public var sections: [Section] = []
     public var matchedCount = 0; public var truncated = false; public var active = false; public var noMatch = false
+    public var searchOrFilterActive = false
+    public var sortActive = false
     public init(rows: [Row] = [], sections: [Section] = [], matchedCount: Int = 0, truncated: Bool = false, active: Bool = false, noMatch: Bool = false) {
         self.rows = rows; self.sections = sections; self.matchedCount = matchedCount; self.truncated = truncated; self.active = active; self.noMatch = noMatch
     }
@@ -48,11 +50,12 @@ public enum ServerUIRepeatCollectionEvaluator {
         }
         let capped = Array(matched.prefix(limit))
         var rows = capped.enumerated().map { index, entry in ServerUIRepeatEvaluation.Row(row: entry.row, key: entry.key, index: index, baseIndex: entry.baseIndex) }
-        let active = (props.search.map { local[$0.stateId]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false } ?? false)
-            || props.filters.contains { local[$0.stateId] != initial[$0.stateId] }
-            || props.sort.map { local[$0.stateId] != initial[$0.stateId] || $0.reverse.map { local[$0.stateId] != initial[$0.stateId] } == true } == true
-        var result = ServerUIRepeatEvaluation(rows: rows, matchedCount: matched.count, truncated: matched.count > limit, active: active,
-                                               noMatch: rows.isEmpty && active && (phase == "ready" || phase == "stale") && (props.search != nil || !props.filters.isEmpty))
+        let searchOrFilterActive = (props.search.map { local[$0.stateId]?.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false } ?? false)
+            || props.filters.contains { (local[$0.stateId] ?? initial[$0.stateId]) != initial[$0.stateId] }
+        let sortActive = props.sort.map { (local[$0.stateId] ?? initial[$0.stateId]) != initial[$0.stateId] || $0.reverse.map { (local[$0.stateId] ?? initial[$0.stateId]) != initial[$0.stateId] } == true } == true
+        var result = ServerUIRepeatEvaluation(rows: rows, matchedCount: matched.count, truncated: matched.count > limit, active: searchOrFilterActive || sortActive,
+                                               noMatch: rows.isEmpty && searchOrFilterActive && (phase == "ready" || phase == "stale"))
+        result.searchOrFilterActive = searchOrFilterActive; result.sortActive = sortActive
         guard let groups = props.sections else { return result }
         var buckets: [String] = []; var values: [String: JSONValue] = [:]; var members: [String: [ServerUIRepeatEvaluation.Row]] = [:]
         func key(_ value: JSONValue) -> String { ServerUIRepeatCollection.rowKey(value) ?? "null" }

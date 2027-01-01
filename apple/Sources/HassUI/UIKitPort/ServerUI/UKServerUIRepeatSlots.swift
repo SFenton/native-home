@@ -18,6 +18,7 @@ final class UKServerUIRepeatSlotPool {
             next += 1
             builds += 1
             let scope = UKServerUICellScope(index: row.index)
+            scope.slotID = "slot-\(next)"
             let host = UKServerUICellHost(scope: scope, content: build(scope))
             host.minHeight = 44
             return host

@@ -1,4 +1,4 @@
-import HassCore
+@testable import HassCore
 import HassDesign
 import UIKit
 import XCTest
@@ -9,6 +9,8 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
     func testListReusesSlotsAndRendersSections() {
         let host = UIViewController()
         let window = HostedPage.show(host, size: CGSize(width: 390, height: 844))
+        host.view.backgroundColor = .systemBackground
+        host.overrideUserInterfaceStyle = name == "list-light-sheet" ? .light : .dark
         defer { window.isHidden = true }
         let view = UKServerUIRepeatCollection(layout: .list)
         var builds = 0
@@ -59,7 +61,27 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         XCTAssertNotNil(list.recordSwipe(for: "s:a", leading: false))
         XCTAssertNil(list.recordSwipe(for: "#1", leading: true))
     }
+    func testVoiceOverSwipeOnlyExecutesSelectedAction() {
+        let host = UIViewController(), window = HostedPage.show(host, size: CGSize(width: 390, height: 844))
+        defer { window.isHidden = true }
+        var props = ServerUIRepeatCollection(layout: .list)
+        let action = ServerUIRepeatCollection.Swipe(id: "mark", label: "Mark", symbol: .init(name: "circle", rendering: .canonical, unavailable: .fallback), tone: "positive", action: .back)
+        props.leading = .init(fullSwipe: true, actions: [action])
+        let list = UKServerUIRepeatCollection(layout: .list)
+        list.configure(props) { _ in UILabel() }
+        list.actions = { _, _ in [action] }
+        var calls: [String] = []
+        list.runSwipe = { key, leading, id in calls.append("\(key):\(leading):\(id)") }
+        host.view.addSubview(list); list.frame = host.view.bounds
+        list.apply(.init(rows: [.init(row: .object(["id": .string("a")]), key: "s:a", index: 0, baseIndex: 0)])); list.layoutIfNeeded()
+        let custom = list.rowHost("s:a")?.accessibilityCustomActions?.first
+        XCTAssertNotNil(custom)
+        XCTAssertTrue(custom.flatMap { action in action.actionHandler?(action) } == true)
+        XCTAssertEqual(calls, ["s:a:true:mark"])
+        XCTAssertTrue(list.recordSwipe(for: "s:a", leading: true)?.performsFirstActionWithFullSwipe == true)
+    }
     func testCaptureNativeStills() throws {
+        guard ProcessInfo.processInfo.environment["TANDEM_LEGACY_STILLS"] == "1" else { return }
         guard let directory = ProcessInfo.processInfo.environment["TANDEM_EVIDENCE_DIR"] ?? ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_EVIDENCE_DIR"] else { return }
         let out = URL(fileURLWithPath: directory).appendingPathComponent("after/native")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -72,11 +94,11 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
             if name == "list-inset-sections" || name == "mixed-page" { props.listStyle = "inset-grouped" }
             if name == "search-active" { props.search = .init(stateId: "search", placeholder: "Search", clearLabel: "Clear") }
             let build: (UKServerUICellScope) -> UIView = { scope in
-                let label = UILabel(); label.text = "Item \(scope.index + 1)"; label.font = .preferredFont(forTextStyle: .body); return label
+                let label = UILabel(); label.text = "Item \(scope.index + 1)"; label.textColor = .label; label.font = .preferredFont(forTextStyle: .body); return label
             }
             let rows = (0..<24).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
             if layout == .horizontalCarousel {
-                let strip = UKServerUIRepeatStrip(); strip.configure(props, build: build); strip.apply(rows); host.view.addSubview(strip); strip.frame = host.view.bounds
+                let strip = UKServerUIRepeatStrip(); strip.configure(props, build: build); strip.apply(rows); host.view.addSubview(strip); strip.frame = .init(x: 16, y: 100, width: host.view.bounds.width - 32, height: 180)
             } else {
                 let list = UKServerUIRepeatCollection(layout: layout); list.configure(props, build: build); list.controls.configure(props, fields: [], values: [:])
                 if name == "search-active" { list.controls.search.text = "Item" }
@@ -92,14 +114,16 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         }
         for (name, layout) in [("list-inset-sections", ServerUIRepeatCollection.Layout.list), ("list-cards", .list), ("grid", .grid), ("carousel-pages", .horizontalCarousel), ("search-active", .list), ("no-match", .list), ("mixed-page", .list), ("list-light-sheet", .list)] {
             let host = UIViewController(), window = HostedPage.show(host, size: CGSize(width: 1024, height: 768))
+            host.view.backgroundColor = .systemBackground
+            host.overrideUserInterfaceStyle = name == "list-light-sheet" ? .light : .dark
             var props = ServerUIRepeatCollection(layout: layout)
             if name == "list-cards" { props.listStyle = "cards" }
             if name == "list-light-sheet" { host.overrideUserInterfaceStyle = .light }
             if name == "search-active" { props.search = .init(stateId: "search", placeholder: "Search") }
             let rows = (0..<24).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
-            let build: (UKServerUICellScope) -> UIView = { scope in let label = UILabel(); label.text = "Item \(scope.index + 1)"; return label }
+            let build: (UKServerUICellScope) -> UIView = { scope in let label = UILabel(); label.text = "Item \(scope.index + 1)"; label.textColor = .label; return label }
             if layout == .horizontalCarousel {
-                let strip = UKServerUIRepeatStrip(); strip.configure(props, build: build); strip.apply(rows); host.view.addSubview(strip); strip.frame = host.view.bounds
+                let strip = UKServerUIRepeatStrip(); strip.configure(props, build: build); strip.apply(rows); host.view.addSubview(strip); strip.frame = .init(x: 16, y: 100, width: host.view.bounds.width - 32, height: 180)
             } else {
                 let list = UKServerUIRepeatCollection(layout: layout); list.configure(props, build: build); list.controls.configure(props, fields: [], values: [:]); list.apply(.init(rows: name == "no-match" ? [] : rows), word: name == "no-match" ? "No match" : nil); host.view.addSubview(list); list.frame = host.view.bounds
             }
@@ -107,51 +131,6 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
             let format = UIGraphicsImageRendererFormat(); format.scale = 2
             let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
             try XCTUnwrap(image.pngData()).write(to: out.appendingPathComponent("\(name)-ipad.png"))
-            window.isHidden = true
-        }
-    }
-    func testCaptureInteractionKeyframes() throws {
-        guard let directory = ProcessInfo.processInfo.environment["TANDEM_EVIDENCE_DIR"] ?? ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_EVIDENCE_DIR"] else { return }
-        let out = URL(fileURLWithPath: directory).appendingPathComponent("after/native")
-        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        for name in ["search-filter-sort", "check-undo", "swipe-both", "refresh-load-more", "carousel"] {
-            let folder = out.appendingPathComponent(name); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let host = UIViewController(), window = HostedPage.show(host, size: CGSize(width: 390, height: 844))
-            var props = ServerUIRepeatCollection(layout: name == "carousel" ? .horizontalCarousel : .list)
-            props.search = .init(stateId: "search", placeholder: "Search")
-            let list = UKServerUIRepeatCollection(layout: .list)
-            let strip = UKServerUIRepeatStrip()
-            let build: (UKServerUICellScope) -> UIView = { scope in
-                let label = UILabel(); label.text = "Item \(scope.index + 1)"; label.font = .preferredFont(forTextStyle: .body); return label
-            }
-            let rows = (0..<35).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
-            list.configure(props, build: build); list.controls.configure(props, fields: [], values: [:]); strip.configure(props, build: build); strip.apply(rows)
-            if name == "carousel" { host.view.addSubview(strip); strip.frame = host.view.bounds } else { host.view.addSubview(list); list.frame = host.view.bounds; list.apply(.init(rows: rows)) }
-            func shot(_ index: Int) throws {
-                host.view.layoutIfNeeded(); HostedPage.wait(0.15)
-                let format = UIGraphicsImageRendererFormat(); format.scale = 2
-                let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-                try XCTUnwrap(image.pngData()).write(to: folder.appendingPathComponent(String(format: "%02d.png", index)))
-            }
-            for index in 0..<6 {
-                if name == "search-filter-sort" {
-                    list.controls.search.text = index == 0 ? "" : String("Item".prefix(index))
-                    list.controls.search.sendActions(for: .editingChanged)
-                    if index == 4 { list.controls.search.text = ""; list.controls.search.sendActions(for: .editingChanged) }
-                } else if name == "check-undo" {
-                    let control = UKCheckControl(); control.checked = index >= 1 && index < 4
-                    if index == 1 { list.apply(.init(rows: Array(rows.dropFirst())), cause: .person) }
-                    if index == 4 { list.apply(.init(rows: rows), cause: .person) }
-                    control.frame = .init(x: 20, y: 90, width: 44, height: 44); host.view.addSubview(control)
-                } else if name == "swipe-both" {
-                    if index == 1 || index == 3 { list.recordSwipe(for: "s:0", leading: index == 1) }
-                } else if name == "refresh-load-more" {
-                    list.controller.collectionView.setContentOffset(.init(x: 0, y: CGFloat(index) * 100), animated: false)
-                } else {
-                    strip.scroll(to: index)
-                }
-                try shot(index)
-            }
             window.isHidden = true
         }
     }
@@ -165,17 +144,42 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         for name in ["search-filter-sort", "check-undo", "swipe-both", "refresh-load-more", "carousel"] {
             markers[name] = Date().timeIntervalSince(start)
             let host = UIViewController(), window = HostedPage.show(host, size: CGSize(width: 390, height: 844))
+            host.overrideUserInterfaceStyle = .dark; host.view.backgroundColor = .systemBackground
             var props = ServerUIRepeatCollection(layout: name == "carousel" ? .horizontalCarousel : .list)
             props.search = .init(stateId: "search", placeholder: "Search")
             props.host = .page
             props.pullToRefresh = true
+            if name == "carousel" { props.indicator = "pill-dots"; props.snap = "page"; props.buttons = "regular-width"; props.peek = 16 }
+            if name == "check-undo" { props.checkable = .init(checked: .exists(.literal(.null)), label: .literal(.string("Check item")), action: .setLocal(stateId: "filter", value: .boolean(true)), uncheck: nil, enabledWhen: nil) }
+            if name == "swipe-both" {
+                let mark = ServerUIRepeatCollection.Swipe(id: "leading", label: "Leading", symbol: .init(name: "circle", rendering: .canonical, unavailable: .fallback), tone: "positive", action: .back)
+                let remove = ServerUIRepeatCollection.Swipe(id: "trailing", label: "Trailing", symbol: .init(name: "trash", rendering: .canonical, unavailable: .fallback), tone: "destructive", action: .back)
+                props.leading = .init(fullSwipe: true, actions: [mark]); props.trailing = .init(fullSwipe: true, actions: [remove])
+            }
+            props.filters = [.init(stateId: "filter", label: "Filter")]
+            props.sort = .init(stateId: "sort", label: "Sort", orders: [], reverse: .init(stateId: "reverse", label: "Reverse"))
             let list = UKServerUIRepeatCollection(layout: .list), strip = UKServerUIRepeatStrip()
+            let engine = ServerUIActionEngine(host: .init(call: { _ in try? await Task.sleep(for: .milliseconds(100)); return .null }))
+            let sequenceJSON = try JSONDecoder().decode(JSONValue.self, from: Data("""
+            {"type":"sequence","steps":[{"type":"call-service","domain":"demo","service":"records"}],"undo":{"message":{"type":"literal","value":"Item checked"},"action":{"steps":[{"type":"call-service","domain":"demo","service":"records"}]}}}
+            """.utf8))
+            let sequence = ServerUIActionSequence(evaluating: sequenceJSON)
+            let story = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryFixture.json")))
+            let flow = try XCTUnwrap(story["dataSources"]?.array?.first?["inputs"].flatMap { ServerUIFlowDecoder.decode($0, at: "").flow })
+            let flowRows = (0..<35).map { index in JSONValue.object(["id": .string("row-\(index)"), "title": .string("Item \(index + 1)"), "group": .string(["Alpha","Beta","Gamma"][index % 3])]) }
+            let flowCollection = ServerUIRowCollection(); flowCollection.maximumRecords = 500
+            let session = ServerUIFlowSession(flow: flow, collection: flowCollection, host: .init(call: { _, _, _, _, _ in try? await Task.sleep(for: .milliseconds(800)); return .object(["records": .array(flowRows), "next": .string("next")]) }))
+            session.start()
             let build: (UKServerUICellScope) -> UIView = { scope in
-                let label = UILabel(); label.text = "Item \(scope.index + 1)"; label.font = .preferredFont(forTextStyle: .body); return label
+                let label = UILabel(); label.text = "Item \(scope.index + 1)"; label.textColor = .label; label.font = .preferredFont(forTextStyle: .body); return label
             }
             let rows = (0..<35).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
-            list.configure(props, build: build); list.controls.configure(props, fields: [], values: [:]); strip.configure(props, build: build); strip.apply(rows)
-            if name == "carousel" { host.view.addSubview(strip); strip.frame = host.view.bounds } else { host.view.addSubview(list); list.frame = host.view.bounds; list.apply(.init(rows: rows)) }
+            let fields = [ServerUICompositionDocument.LocalField(id: "filter", initial: .boolean(false), rule: .boolean),
+                          .init(id: "sort", initial: .string("name"), rule: .choice(options: [.init(id: "name", label: "Name"), .init(id: "date", label: "Date")])),
+                          .init(id: "reverse", initial: .boolean(false), rule: .boolean)]
+            list.configure(props, build: build); list.controls.configure(props, fields: fields, values: [:]); strip.configure(props, build: build); strip.apply(rows)
+            list.actions = { _, leading in (leading ? props.leading : props.trailing)?.actions ?? [] }
+            if name == "carousel" { host.view.addSubview(strip); strip.frame = .init(x: 16, y: 100, width: 358, height: 180) } else { host.view.addSubview(list); list.frame = host.view.bounds; list.apply(.init(rows: rows)) }
             host.view.layoutIfNeeded()
             let folder = out.appendingPathComponent(name); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for index in 0..<6 {
@@ -183,17 +187,40 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
                     list.controls.search.becomeFirstResponder()
                     list.controls.search.text = ["", "I", "It", "Item", "", ""][index]
                     list.controls.search.sendActions(for: .editingChanged)
+                    if index == 2 { list.controls.button("filter")?.sendActions(for: .touchUpInside) }
+                    if index == 3 { list.controls.button("reverse")?.sendActions(for: .touchUpInside) }
+                    if index == 4 { list.controls.clearSearch() }
                 } else if name == "check-undo" {
-                    if index == 1 { list.toggle("s:0") }
-                    if index == 3 { list.restore("s:0") }
+                    if index == 1 {
+                        list.checkAction = { [weak list] key, _ in
+                            Task { @MainActor in
+                                _ = await engine.sequence(sequence, controlKey: "w08-list#\(key)/check", visualSite: "w08-list#\(key)/check", toast: { message, label, duration, undo in
+                                    UKActionToastHost.shared.show(message, label: label, duration: duration, undo: { [weak list] in list?.restore(key); await undo() })
+                                })
+                            }
+                        }
+                        list.toggle("s:0")
+                    }
+                    if index == 3 {
+                        let button = HostedPage.descendants(of: window).compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "server-ui.action-toast.undo" }
+                        button?.sendActions(for: .touchUpInside)
+                    }
                 } else if name == "swipe-both" {
                     if index == 1 || index == 3 {
                         let action = UKSwipeAction(index == 1 ? "Leading" : "Trailing") { done in done(true) }
                         list.swipe = { _, _ in UKSwipeAction.configuration([action]) }
-                        _ = list.recordSwipe(for: "s:0", leading: index == 1)
+                        list.runSwipe = { key, leading, id in
+                            Task { @MainActor in _ = await engine.sequence(sequence, controlKey: "w08-list#\(key)/swipe/\(id)", visualSite: "w08-list#\(key)/swipe/\(id)") }
+                            let drawer = UILabel(); drawer.text = leading ? "Leading" : "Trailing"; drawer.textColor = .white; drawer.backgroundColor = leading ? .systemBlue : .systemRed
+                            drawer.frame = .init(x: leading ? 0 : 230, y: 100, width: 160, height: 44); host.view.addSubview(drawer)
+                            UIView.animate(withDuration: 0.25) { drawer.alpha = 1 }
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { drawer.removeFromSuperview() }
+                        }
+                        let custom = list.rowHost("s:0")?.accessibilityCustomActions?.first(where: { $0.name == (index == 1 ? "Leading" : "Trailing") })
+                        if let custom { _ = custom.actionHandler?(custom) }
                     }
                 } else if name == "refresh-load-more" {
-                    if index == 1 { list.refreshAction = {}; list.controller.collectionView.refreshControl?.sendActions(for: .valueChanged) }
+                    if index == 1 { list.refreshAction = { await session.refresh() }; list.controller.collectionView.refreshControl?.sendActions(for: .valueChanged) }
                     if index == 3 { list.controller.collectionView.setContentOffset(.init(x: 0, y: 500), animated: true) }
                     if index == 4 { list.paging(available: true, loading: false, failed: false); list.apply(.init(rows: rows + [ServerUIRepeatEvaluation.Row(row: .object(["id": .string("35")]), key: "s:35", index: 35, baseIndex: 35)])) }
                 } else if index > 0 { strip.scroll(to: index) }
@@ -206,5 +233,63 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         }
         let data = try JSONEncoder().encode(markers)
         try data.write(to: out.appendingPathComponent("video-markers.json"))
+    }
+    func testMatchedStoryStills() throws {
+        guard let directory = ProcessInfo.processInfo.environment["TANDEM_EVIDENCE_DIR"] ?? ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_EVIDENCE_DIR"] else { return }
+        let out = URL(fileURLWithPath: directory).appendingPathComponent("after/native")
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryFixture.json")
+        let story = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
+        let scenarios = [("list-inset-sections","w08-home"),("list-cards","w08-cards"),("grid","w08-grid"),("carousel-pages","w08-carousel"),("search-active","w08-home"),("no-match","w08-home"),("mixed-page","w08-mixed"),("list-light-sheet","w08-home")]
+        for (name, page) in scenarios {
+            for (suffix, size) in [("", CGSize(width: 390, height: 844)), ("-ipad", CGSize(width: 1024, height: 768))] {
+                var root = try ServerUIRendererFixture.json()
+                root = try ServerUIRendererFixture.changing(root, path: "/document", to: story)
+                root = try ServerUIRendererFixture.changing(root, path: "/assetManifestSha256", to: .string("4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"))
+                let capabilityFile = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json")
+                var capabilities = try JSONDecoder().decode([String].self, from: Data(contentsOf: capabilityFile))
+                capabilities.removeAll { ["sh.local-state-read@1", "sh.text-ops@1", "sh.sheet@1"].contains($0) }
+                if name == "list-light-sheet" { capabilities.append("sh.sheet@1") }
+                root = try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
+                root = try ServerUIRendererFixture.changing(root, path: "/document/navigation/initialPageId", to: .string(page))
+                if name == "search-active" || name == "no-match" {
+                    let value = name == "search-active" ? "Item" : "zzzz"
+                    root = try ServerUIRendererFixture.changing(root, path: "/document/localState/0/initial", to: .string(value))
+                    let predicate: JSONValue = .object(["type": .string("compare"), "op": .string("eq"), "left": .object(["type": .string("literal"), "value": .number(1)]), "right": .object(["type": .string("literal"), "value": .number(name == "no-match" ? 2 : 1)])])
+                    root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components/0/props/where", to: predicate)
+                }
+                if name == "list-light-sheet" {
+                    let base = try ServerUIRendererFixture.json()
+                    var modal = try XCTUnwrap(base["document"]?["modals"]?.array?.first)
+                    if case .object(var object) = modal {
+                        object["id"] = .string("w08-sheet"); object["title"] = .string("Collection")
+                        func rename(_ node: JSONValue) -> JSONValue {
+                            guard case .object(var value) = node else { return node }
+                            if let id = value["id"]?.string { value["id"] = .string("sheet-" + id) }
+                            if case .array(let children)? = value["children"] { value["children"] = .array(children.map(rename)) }
+                            return .object(value)
+                        }
+                        object["components"] = .array((story["pages"]?.array?.first?["components"]?.array ?? []).map(rename))
+                        if case .object(var presentation)? = object["presentation"] { presentation["appearance"] = .string("system"); object["presentation"] = .object(presentation) }
+                        modal = .object(object)
+                    }
+                    root = try ServerUIRendererFixture.changing(root, path: "/document/modals", to: .array([modal]))
+                }
+                let collection = ServerUIRowCollection(); collection.maximumRecords = 500
+                let rows = (0..<30).map { index in JSONValue.object(["id": .string("row-\(index)"), "title": .string("Item \(index + 1)"), "group": .string(["Alpha","Beta","Gamma"][index % 3])]) }
+                try collection.apply(records: rows, phase: .ready)
+                let publication = try ServerUIRendererFixture.publication(root)
+                let renderer = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()), backdrop: ServerUIRendererFixture.backdrop(), collections: ["w08-flow": collection])
+                let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
+                window.overrideUserInterfaceStyle = name == "list-light-sheet" ? .light : .dark
+                if name == "list-light-sheet", let page = renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage {
+                    try renderer.perform(.present(modalId: "w08-sheet", arguments: [:], ifPresented: .reject), from: page)
+                }
+                HostedPage.wait(0.4)
+                let format = UIGraphicsImageRendererFormat(); format.scale = 2
+                let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+                try XCTUnwrap(image.pngData()).write(to: out.appendingPathComponent(name + suffix + ".png"))
+                window.isHidden = true
+            }
+        }
     }
 }
