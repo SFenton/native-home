@@ -30,8 +30,11 @@ Standard library only. Documentation: .agents/workflow/ci.md (repo checks).
 from __future__ import annotations
 
 import argparse
+from bisect import bisect_right
+from concurrent.futures import ProcessPoolExecutor
 import ipaddress
 import json
+import multiprocessing
 import os
 import re
 import subprocess
@@ -70,12 +73,16 @@ timer todo tts update vacuum valve water_heater weather zone""".split())
 _PRIVATE_IP = re.compile(
     r"(?<![\w.])(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}"
     r"|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})(?![\w.]*\w)")
+_PRIVATE_PREFIX = re.compile(r"(?:10|192\.168|172|100)\.")
 _IPV6_ULA = re.compile(r"(?<![\w:])f[cd][0-9a-f]{2}(?::[0-9a-f]{0,4}){2,}", re.I)
+_IPV6_PREFIX = re.compile(r"f[cd][0-9a-f]{2}:", re.I | re.ASCII)
 _TAILNET = re.compile(r"(?<![\w.-])[\w-]+(?:\.[\w-]+)*\.ts\.net\b", re.I)
 _LOCAL_HOST = re.compile(r"(?<![\w.-])((?:[A-Za-z0-9][A-Za-z0-9-]*\.)*[A-Za-z0-9][A-Za-z0-9-]*)\.local(?![\w(-]|\.\w)", re.I)
 _INTERPOLATION = re.compile(r"\{[^{}\n]*\}")
 _VIN = re.compile(r"(?<![0-9A-Za-z])[A-HJ-NPR-Z0-9]{17}(?![0-9A-Za-z])", re.I)
+_VIN_DIGITS = re.compile(r"[0-9](?:[^0-9]*[0-9]){2}")
 _HEX = re.compile(r"(?<![0-9A-Za-z@])(?:[0-9a-f]{40}|[0-9a-f]{32})(?![0-9A-Za-z])", re.I)
+_HEX_RUN = re.compile(r"[0-9a-fA-F]{32}")
 _ENTITY = re.compile(r"(?<![\w.])(" + "|".join(sorted(DOMAINS, key=len, reverse=True)) + r")\.([a-z0-9][a-z0-9_]*)\b"
                      r"(?!\.(?:md|json|swift|py|sh|yml|yaml|txt|png|html|plist)\b)")
 _STRING = re.compile(r"\"(?:[^\"\\\n]|\\.)*\"|'(?:[^'\\\n]|\\.)*'|`[^`\n]*`")
@@ -106,6 +113,9 @@ def repo_rule_notice(pattern: "re.Pattern[str] | None") -> Optional[str]:
 #: (Python, JavaScript) and the numeric HTML references ``&#46;`` and ``&#x2e;``. A copy of the line with them decoded is scanned
 #: too, so an escaped dot cannot hide an id.
 _ESCAPES = re.compile(r"\\u\{([0-9a-fA-F]{1,8})\}|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})|&#[xX]([0-9a-fA-F]{1,6});|&#(\d{1,7});")
+_ESCAPE_MARK = re.compile(r"\\[ux]|&#")
+_LINE_BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]")
+_OTHER_LINE_BREAK = re.compile(r"[\r\v\f\x1c-\x1e\x85\u2028\u2029]")
 #: The one file whose own ``allow`` section may spell ids with escapes: they are allowlist entries, which the base scan
 #: must not read as ids (see ``contracts/house_scan.json``).
 CONFIG_REL = "contracts/house_scan.json"
@@ -130,6 +140,15 @@ class VocabularyTerm(NamedTuple):
     needle: str
     pattern: "re.Pattern[str]"
     words: Tuple[str, ...]
+
+
+class VocabularyFilter(NamedTuple):
+    prefilter: "re.Pattern[str]"
+    candidates: "re.Pattern[str]"
+    by_name: Dict[str, VocabularyTerm]
+    by_needle: Dict[str, Tuple[str, ...]]
+    prefixes: Dict[str, Tuple[str, ...]]
+    order: Dict[str, int]
 
 
 class Vocabulary(NamedTuple):
@@ -230,9 +249,43 @@ def parse_vocabulary(value: object) -> Vocabulary:
             baseline[category][term] = dict(counts)
     allowed_pattern = (re.compile("|".join(re.escape(x) for x in sorted(allowed, key=len, reverse=True)), re.I | re.ASCII)
                        if allowed else None)
-    needles = sorted({term.needle for term in terms}, key=len, reverse=True)
-    prefilter = re.compile("|".join(re.escape(x) for x in needles)) if needles else None
+    prefilter = vocabulary_prefilter(terms)
     return Vocabulary(data["version"], exclude, allowed, buckets, classes, baseline, tuple(terms), allowed_pattern, prefilter)
+
+
+def vocabulary_prefilter(terms: Sequence[VocabularyTerm]) -> "re.Pattern[str] | None":
+    """Group the union by first character so Python's regex compiler skips unrelated runs in C."""
+    needles = sorted({term.needle for term in terms}, key=len, reverse=True)
+    if not needles:
+        return None
+    groups = {}
+    for needle in needles:
+        groups.setdefault(needle[0], []).append(re.escape(needle))
+    return re.compile("|".join("(?:" + "|".join(group) + ")" for group in groups.values()))
+
+
+def vocabulary_filter(terms: Sequence[VocabularyTerm]) -> Optional[VocabularyFilter]:
+    prefilter = vocabulary_prefilter(terms)
+    if prefilter is None:
+        return None
+    by_name = {term.term: term for term in terms}
+    by_needle = {}
+    for term in terms:
+        by_needle.setdefault(term.needle, []).append(term.term)
+    needles = by_needle.keys()
+    # The longest alternative wins at one offset; shorter prefixes and needles nested at later offsets are still candidates.
+    prefixes = {needle: tuple(other for other in needles if needle.startswith(other)) for needle in needles}
+    return VocabularyFilter(prefilter, re.compile("(?=(" + prefilter.pattern + "))"), by_name,
+                            {needle: tuple(names) for needle, names in by_needle.items()}, prefixes,
+                            {term.term: index for index, term in enumerate(terms)})
+
+
+def vocabulary_lower(text: str) -> str:
+    return text.lower() if text.isascii() else text.translate(ASCII_LOWER)
+
+
+def has_escapes(text: str) -> bool:
+    return "\\u" in text or "\\x" in text or "&#" in text
 
 
 def ascii_alpha(char: str) -> bool:
@@ -282,27 +335,47 @@ def vocabulary_pass(text: str, term: VocabularyTerm, lowered: str) -> int:
 
 
 def vocabulary_hits(path: str, line: int, text: str, vocabulary: Vocabulary,
-                    terms: Optional[Tuple[VocabularyTerm, ...]] = None) -> List[Hit]:
+                    terms: Optional[Tuple[VocabularyTerm, ...]] = None, raw_possible: bool = True,
+                    decoded_possible: bool = True, allowed_possible: bool = True,
+                    selection: Optional[VocabularyFilter] = None) -> List[Hit]:
     """Raw and independently prefiltered escape-decoded vocabulary hits; never retain matched text."""
-    if not text or vocabulary.prefilter is None:
+    prefilter = selection.prefilter if selection is not None else vocabulary.prefilter
+    if not text or prefilter is None:
         return []
-    def masked(value: str) -> str:
-        return vocabulary.allowed_pattern.sub(lambda match: " " * len(match.group()), value) if vocabulary.allowed_pattern else value
-    decoded = decode_escapes(text) if "\\" in text or "&#" in text else text
-    raw_text = masked(text)
-    decoded = masked(decoded) if decoded != text else raw_text
-    raw_lower = raw_text.translate(ASCII_LOWER)
-    decoded_lower = decoded.translate(ASCII_LOWER) if decoded != raw_text else raw_lower
-    raw_possible = vocabulary.prefilter.search(raw_lower) is not None
-    decoded_possible = decoded != raw_text and vocabulary.prefilter.search(decoded_lower) is not None
+    def prepare(value: str) -> Tuple[str, str]:
+        lowered = vocabulary_lower(value)
+        if not lowered or prefilter.search(lowered) is None:
+            return value, ""
+        if allowed_possible and vocabulary.allowed_pattern is not None and vocabulary.allowed_pattern.search(value):
+            value = vocabulary.allowed_pattern.sub(lambda match: " " * len(match.group()), value)
+            lowered = vocabulary_lower(value)
+            if prefilter.search(lowered) is None:
+                return value, ""
+        return value, lowered
+    raw_text, raw_lower = prepare(text) if raw_possible else (text, "")
+    decoded = decode_escapes(text) if decoded_possible and has_escapes(text) else text
+    decoded_text, decoded_lower = prepare(decoded) if decoded != text else (raw_text, raw_lower)
+    raw_possible = bool(raw_lower)
+    decoded_possible = decoded != text and bool(decoded_lower)
     if not raw_possible and not decoded_possible:
         return []
+    if terms is None:
+        terms = tuple(term for term in vocabulary.terms if any(path.startswith(prefix) for prefix in vocabulary.classes[term.category][0]))
+    if selection is None:
+        selection = vocabulary_filter(terms)
+    if selection is None:
+        return []
+    candidates = set()
+    for lowered in (raw_lower if raw_possible else "", decoded_lower if decoded_possible else ""):
+        if lowered:
+            for match in selection.candidates.finditer(lowered):
+                for needle in selection.prefixes[match.group(1)]:
+                    candidates.update(selection.by_needle[needle])
     hits = []
-    for term in vocabulary.terms if terms is None else terms:
-        if terms is None and not any(path.startswith(prefix) for prefix in vocabulary.classes[term.category][0]):
-            continue
+    for name in sorted(candidates, key=selection.order.__getitem__):
+        term = selection.by_name[name]
         raw = vocabulary_pass(raw_text, term, raw_lower) if raw_possible else 0
-        extra = vocabulary_pass(decoded, term, decoded_lower) if decoded_possible else 0
+        extra = vocabulary_pass(decoded_text, term, decoded_lower) if decoded_possible else 0
         hits.extend(Hit(path, line, f"vocab:{term.category}/{term.term.replace(' ', '-')}") for _ in range(max(raw, extra)))
     return hits
 
@@ -313,6 +386,19 @@ def vocabulary_excluded(path: str, vocabulary: Vocabulary) -> bool:
 
 def vocabulary_bucket(path: str, vocabulary: Vocabulary) -> str:
     return max((prefix for prefix in vocabulary.buckets if path.startswith(prefix)), key=len)
+
+
+def vocabulary_line_numbers(text: str, positions: Set[int]) -> Set[int]:
+    """Map candidate offsets to splitlines() numbers without walking every line in Python."""
+    if not positions:
+        return set()
+    if not _OTHER_LINE_BREAK.search(text):
+        if len(positions) < 32:
+            return {text.count("\n", 0, position) + 1 for position in positions}
+        starts = [0, *(match.end() for match in re.finditer("\n", text))]
+    else:
+        starts = [0, *(match.end() for match in _LINE_BREAK.finditer(text))]
+    return {bisect_right(starts, position) for position in positions}
 
 
 def vocabulary_counts(hits: Sequence[Hit], vocabulary: Vocabulary) -> Dict[str, Dict[str, Dict[str, int]]]:
@@ -331,22 +417,69 @@ def vocabulary_counts(hits: Sequence[Hit], vocabulary: Vocabulary) -> Dict[str, 
 
 def scan_vocabulary(root: Path, cfg: Config) -> List[Hit]:
     """Scan tracked paths (including binary) and readable content independently of structural skips."""
+    if cfg.vocabulary is None:
+        return []
+    paths = tracked_files(root)
+    workers = scan_workers(len(paths))
+    if workers > 1:
+        chunks = [paths[index:index + 256] for index in range(0, len(paths), 256)]
+        with scan_pool(workers) as pool:
+            return [hit for group in pool.map(vocabulary_chunk, ((root, cfg, chunk) for chunk in chunks)) for hit in group]
+    return vocabulary_chunk((root, cfg, paths))
+
+
+def scan_workers(size: int) -> int:
+    """Large trees amortize process startup; fixture repositories stay serial."""
+    return min(4, os.cpu_count() or 1) if size > 500 else 1
+
+
+def scan_pool(workers: int) -> ProcessPoolExecutor:
+    methods = multiprocessing.get_all_start_methods()
+    context = multiprocessing.get_context("fork" if "fork" in methods else "spawn")
+    return ProcessPoolExecutor(max_workers=workers, mp_context=context)
+
+
+def vocabulary_chunk(args: Tuple[Path, Config, List[str]]) -> List[Hit]:
+    root, cfg, paths = args
     vocabulary = cfg.vocabulary
     if vocabulary is None:
         return []
     hits = []
     content_cfg = cfg._replace(skip_prefixes=())
-    for path in tracked_files(root):
+    filters = {}
+    for path in paths:
         if vocabulary_excluded(path, vocabulary) or not (root / path).exists() and not (root / path).is_symlink():
             continue
-        terms = tuple(term for term in vocabulary.terms if any(path.startswith(prefix) for prefix in vocabulary.classes[term.category][0]))
+        active = {category for category, (paths, _) in vocabulary.classes.items() if any(path.startswith(prefix) for prefix in paths)}
+        terms = tuple(term for term in vocabulary.terms if term.category in active)
         if not terms:
             continue
-        hits.extend(vocabulary_hits(path, 0, path, vocabulary, terms))
+        key = tuple(sorted(active))
+        if key not in filters:
+            filters[key] = vocabulary_filter(terms)
+        selection = filters[key]
+        if selection is None:
+            continue
+        prefilter = selection.prefilter
+        hits.extend(vocabulary_hits(path, 0, path, vocabulary, terms, selection=selection))
         text = readable(root, path, content_cfg, "denylist")
         if text is not None:
-            for number, line in enumerate(text.splitlines(), 1):
-                hits.extend(vocabulary_hits(path, number, line, vocabulary, terms))
+            raw_positions = {match.start() for match in prefilter.finditer(vocabulary_lower(text))}
+            decoded = decode_escapes(text) if has_escapes(text) else text
+            decoded_possible = decoded != text and prefilter.search(vocabulary_lower(decoded)) is not None
+            escape_positions = {match.start() for match in _ESCAPE_MARK.finditer(text)} if decoded_possible else set()
+            if not raw_positions and not escape_positions:
+                continue
+            allowed_possible = vocabulary.allowed_pattern is not None and (
+                vocabulary.allowed_pattern.search(text) is not None or
+                (decoded != text and vocabulary.allowed_pattern.search(decoded) is not None))
+            numbers = vocabulary_line_numbers(text, raw_positions | escape_positions)
+            raw_numbers = vocabulary_line_numbers(text, raw_positions) if escape_positions else numbers
+            escape_numbers = vocabulary_line_numbers(text, escape_positions) if raw_positions else numbers
+            lines = text.splitlines()
+            for number in sorted(numbers):
+                hits.extend(vocabulary_hits(path, number, lines[number - 1], vocabulary, terms, number in raw_numbers,
+                                            number in escape_numbers, allowed_possible, selection))
     return hits
 
 
@@ -541,33 +674,38 @@ def decode_escapes(line: str) -> str:
 
 
 def _line_hits(path: str, number: int, line: str, suffix: str, cfg: Config, denylist: Sequence[re.Pattern], known: Set[str],
-               whole_line: bool = False) -> List[Hit]:
+               whole_line: bool = False, hex_possible: bool = True) -> List[Hit]:
     """Every finding on one line. ``whole_line`` reads the entire line as prose (the decoded copy: an escaped quote may have moved
     the string boundaries, so the zones of the raw line no longer say where an id counts)."""
     hits: List[Hit] = []
     if not denylist and "." not in line and ":" not in line and len(line) < 17:
         return hits  # nothing below can match a line this short without a dot, a colon or 17 characters
-    for zone in ([line] if whole_line else entity_zones(line, suffix)):
-        for m in _ENTITY.finditer(zone):
-            if zone[m.end():m.end() + 1] == "(":
-                continue  # a method call such as ``counter.values()``
-            if not entity_is_allowed(m.group(1), m.group(2), cfg):
-                hits.append(Hit(path, number, "entity"))
-    hits.extend(Hit(path, number, "ipv4") for m in _PRIVATE_IP.finditer(line) if not address_is_allowed(m.group(0), cfg))
-    hits.extend(Hit(path, number, "ipv6") for m in _IPV6_ULA.finditer(line) if not address_is_allowed(m.group(0), cfg))
-    lowered = line.lower()
-    if ".ts.net" in lowered:
-        hits.extend(Hit(path, number, "tailnet") for _ in _TAILNET.finditer(line))
-    if ".local" in lowered:
-        hits.extend(Hit(path, number, "localhost") for m in _LOCAL_HOST.finditer(line)
-                    if f"{m.group(1)}.local".lower() not in cfg.hosts)
-    for m in _VIN.finditer(line):
+    if "." in line:
+        comment = "#" if suffix in (".py", ".sh") else "//"
+        if whole_line or suffix not in CODE_SUFFIXES or any(mark in line for mark in ('"', "'", "`", comment)):
+            for zone in ([line] if whole_line else entity_zones(line, suffix)):
+                for m in _ENTITY.finditer(zone):
+                    if zone[m.end():m.end() + 1] == "(":
+                        continue  # a method call such as ``counter.values()``
+                    if not entity_is_allowed(m.group(1), m.group(2), cfg):
+                        hits.append(Hit(path, number, "entity"))
+        if _PRIVATE_PREFIX.search(line):
+            hits.extend(Hit(path, number, "ipv4") for m in _PRIVATE_IP.finditer(line) if not address_is_allowed(m.group(0), cfg))
+        lowered = line.lower()
+        if ".ts.net" in lowered:
+            hits.extend(Hit(path, number, "tailnet") for _ in _TAILNET.finditer(line))
+        if ".local" in lowered:
+            hits.extend(Hit(path, number, "localhost") for m in _LOCAL_HOST.finditer(line)
+                        if f"{m.group(1)}.local".lower() not in cfg.hosts)
+    if line.count(":") >= 2 and _IPV6_PREFIX.search(line):
+        hits.extend(Hit(path, number, "ipv6") for m in _IPV6_ULA.finditer(line) if not address_is_allowed(m.group(0), cfg))
+    for m in _VIN.finditer(line) if len(line) >= 17 and _VIN_DIGITS.search(line) else ():
         token = m.group(0)
         if token != token.upper() and token != token.lower():
             continue  # mixed case is base64 or a hash, not a VIN (a VIN is all upper, or all lower inside a lowercase id)
         if sum(c.isdigit() for c in token) >= 3 and sum(c.isalpha() for c in token) >= 3:
             hits.append(Hit(path, number, "vin"))
-    for m in _HEX.finditer(line):
+    for m in _HEX.finditer(line) if hex_possible and len(line) >= 32 and _HEX_RUN.search(line) else ():
         token = m.group(0).lower()
         if len(set(token)) <= 4 or path.startswith(cfg.hex_paths):
             continue  # a placeholder such as forty of one digit, or a path whose hex strings are known non-secrets
@@ -580,7 +718,8 @@ def _line_hits(path: str, number: int, line: str, suffix: str, cfg: Config, deny
     return hits
 
 
-def scan_text(path: str, text: str, cfg: Config, denylist: Sequence[re.Pattern] = (), git_objects: Optional[Set[str]] = None) -> List[Hit]:
+def scan_text(path: str, text: str, cfg: Config, denylist: Sequence[re.Pattern] = (), git_objects: Optional[Set[str]] = None,
+              hex_possible: Optional[bool] = None) -> List[Hit]:
     """Every finding in one file's text. ``git_objects`` are hex strings known to be commits or objects of this repository.
 
     Each line is scanned as written and, when it holds an escape (see :func:`decode_escapes`), again decoded; the hits are the
@@ -590,6 +729,9 @@ def scan_text(path: str, text: str, cfg: Config, denylist: Sequence[re.Pattern] 
     hits: List[Hit] = []
     suffix = Path(path).suffix
     known = git_objects or set()
+    if hex_possible is None:
+        hex_possible = _HEX_RUN.search(text) is not None or (has_escapes(text) and
+                                                               _HEX_RUN.search(decode_escapes(text)) is not None)
     in_allow = False
     for number, line in enumerate(text.splitlines(), 1):
         if path == CONFIG_REL:
@@ -597,13 +739,16 @@ def scan_text(path: str, text: str, cfg: Config, denylist: Sequence[re.Pattern] 
                 in_allow = True
             elif in_allow and line.startswith("  }"):
                 in_allow = False
-        raw = _line_hits(path, number, line, suffix, cfg, denylist, known)
-        decoded = decode_escapes(line) if not in_allow else line
+        if not denylist and REPO_NAME is None and "." not in line and ":" not in line and not (hex_possible and len(line) >= 32):
+            if (len(line) < 17 or _VIN_DIGITS.search(line) is None) and (in_allow or not has_escapes(line)):
+                continue
+        raw = _line_hits(path, number, line, suffix, cfg, denylist, known, hex_possible=hex_possible)
+        decoded = decode_escapes(line) if not in_allow and has_escapes(line) else line
         if decoded == line:
             hits.extend(raw)
             continue
         counts_raw = Counter(h.rule for h in raw)
-        extra = _line_hits(path, number, decoded, suffix, cfg, denylist, known, whole_line=True)
+        extra = _line_hits(path, number, decoded, suffix, cfg, denylist, known, whole_line=True, hex_possible=hex_possible)
         counts_dec = Counter(h.rule for h in extra)
         hits.extend(raw)
         for rule, n in counts_dec.items():
@@ -688,11 +833,28 @@ def scan_repo(root: Path = ROOT, cfg: Optional[Config] = None, denylist: Optiona
         text = readable(root, rel, cfg, mode)
         if text is not None:
             texts[rel] = text
-    candidates = {m.group(0).lower() for t in texts.values() for m in _HEX.finditer(t)}
+    raw_hex_files = {path for path, text in texts.items() if _HEX_RUN.search(text)}
+    hex_files = raw_hex_files | {path for path, text in texts.items() if path not in raw_hex_files and
+                                  has_escapes(text) and _HEX_RUN.search(decode_escapes(text))}
+    candidates = {m.group(0).lower() for path in raw_hex_files for m in _HEX.finditer(texts[path])}
     known = git_known(root, candidates)
+    workers = scan_workers(len(texts))
+    if workers > 1:
+        items = [(path, text, path in hex_files) for path, text in texts.items()]
+        chunks = [items[index:index + 256] for index in range(0, len(items), 256)]
+        with scan_pool(workers) as pool:
+            return [hit for group in pool.map(structural_chunk, ((cfg, denylist, known, REPO_NAME, chunk) for chunk in chunks))
+                    for hit in group]
+    return structural_chunk((cfg, denylist, known, REPO_NAME, [(path, text, path in hex_files) for path, text in texts.items()]))
+
+
+def structural_chunk(args: Tuple[Config, Sequence[re.Pattern], Set[str], "re.Pattern[str] | None", List[Tuple[str, str, bool]]]) -> List[Hit]:
+    global REPO_NAME
+    cfg, denylist, known, repo_pattern, items = args
+    REPO_NAME = repo_pattern
     hits: List[Hit] = []
-    for rel, text in texts.items():
-        hits.extend(scan_text(rel, text, cfg, denylist, known))
+    for rel, text, hex_possible in items:
+        hits.extend(scan_text(rel, text, cfg, denylist, known, hex_possible))
     return hits
 
 

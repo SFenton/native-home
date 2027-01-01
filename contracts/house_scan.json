@@ -456,6 +456,7 @@
         },
         "cookidoo": {
           ".agents/design/": 45,
+          ".agents/pages/": 5,
           "apple/Sources/": 33,
           "apple/Tests/": 4
         },

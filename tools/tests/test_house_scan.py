@@ -588,6 +588,11 @@ class VocabularyTests(unittest.TestCase):
         self.assertEqual(house_scan.vocabulary_hits("src/a", 2, "Zebra &#102;ish", vocabulary), [hit])
         self.assertEqual(house_scan.vocabulary_hits("src/a", 2, r"Zebra \u0066ish Zebra Fish", vocabulary), [hit, hit])
 
+    def test_overlapping_needles_keep_candidate_order_and_boundaries(self):
+        vocabulary = house_scan.parse_vocabulary(self.vocabulary(terms=("ab", "abc", "bc")))
+        hits = house_scan.vocabulary_hits("src/a", 1, "abc ab bc", vocabulary)
+        self.assertEqual([h.rule for h in hits], ["vocab:vendor/ab", "vocab:vendor/abc", "vocab:vendor/bc"])
+
     def test_invalid_vocabulary_schema_fails_closed(self):
         good = self.vocabulary(baseline={"vendor": {"zebra fish": {"src/": 1}}})
         for key, value in (("version", True), ("version", 2), ("buckets", ["src/"]), ("extra", 1),
@@ -701,6 +706,23 @@ class VocabularyRepoTests(unittest.TestCase):
         self.write(self.vocabulary(), allow={"skip_prefixes": ["src/"]})
         hits = house_scan.scan_vocabulary(self.root, house_scan.load_config(self.config))
         self.assertIn(house_scan.Hit("src/a.md", 1, "vocab:vendor/zebra-fish"), hits)
+
+    def test_file_candidates_keep_splitlines_numbers_and_parallel_order(self):
+        separators = ("\n", "\r\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
+        lines = ["Zebra Fish"] * 35
+        lines[4] = r"Zebra \u0066ish Zebra Fish"
+        lines[12] = r"Zebra \u000aFish"
+        lines[21] = "Zebra &#102;ish"
+        self.source.write_text("".join(line + separators[index % len(separators)] for index, line in enumerate(lines)))
+        self.write(self.vocabulary())
+        cfg = house_scan.load_config(self.config)
+        hits = house_scan.scan_vocabulary(self.root, cfg)
+        expected = [house_scan.Hit("src/a.md", index, "vocab:vendor/zebra-fish") for index in range(1, 36) if index != 13]
+        expected.insert(4, expected[4])
+        self.assertEqual(hits, expected)
+        with mock.patch.object(house_scan, "scan_workers", return_value=2):
+            self.assertEqual(house_scan.scan_vocabulary(self.root, cfg), hits)
+            self.assertEqual(house_scan.scan_repo(self.root, cfg, ()), [])
 
     def test_strict_equality_command(self):
         for count, code in ((1, 0), (2, 1), (0, 1)):
