@@ -472,13 +472,13 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                     let key = "\(group.id.utf8.count):\(group.id).\(value.key)"
                     if value.control == .weekdays, case .string(let csv) = value.value {
                         let selected = Set(csv.split(separator: ",").map(String.init))
-                        for day in DonetickTaskForm.weekdays {
-                            rows.append(.init(id: key + "." + day.value,
-                                .option(title: day.label, subtitle: nil, swatch: [], isSelected: selected.contains(day.value)) { [weak self] in
+                        for day in [Weekday.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday] {
+                            rows.append(.init(id: key + "." + day.rawValue,
+                                .option(title: day.label, subtitle: nil, swatch: [], isSelected: selected.contains(day.rawValue)) { [weak self] in
                                     guard !session.isBusy, value.enabled else { return }
                                     var next = selected
-                                    if !next.insert(day.value).inserted { next.remove(day.value) }
-                                    do { try session.set(.string(DonetickTaskForm.weekdays.map(\.value).filter(next.contains).joined(separator: ",")),
+                                    if !next.insert(day.rawValue).inserted { next.remove(day.rawValue) }
+                                    do { try session.set(.string([Weekday.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday].map(\.rawValue).filter(next.contains).joined(separator: ",")),
                                                          group: group.id, field: value.key) }
                                     catch { self?.failure = error.localizedDescription }
                                     self?.render()
@@ -822,7 +822,7 @@ final class UKServerUIFormControl {
             applyUpdate = { _, _ in }
         case .attachment:
             if let session = session as? any ServerUIAttachmentFormSession, let page {
-                let control = UKServerUIAttachments(session: session, page: page, report: report)
+                let control = UKAdminTodoAttachments(session: session, page: page, report: report)
                 view = control
                 applyUpdate = { _, _ in control.update() }
             } else {

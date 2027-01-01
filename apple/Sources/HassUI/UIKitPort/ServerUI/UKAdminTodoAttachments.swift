@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 // MARK: - Native media control
 
 @MainActor
-final class UKServerUIAttachments: UIView, PHPickerViewControllerDelegate {
+final class UKAdminTodoAttachments: UIView, PHPickerViewControllerDelegate {
     private let stack = UIStackView()
     private let session: any ServerUIAttachmentFormSession
     private weak var page: UIViewController?

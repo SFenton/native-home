@@ -48,6 +48,8 @@ final class UKHostedBoundSliderTests: XCTestCase {
         XCTAssertTrue(final)
         XCTAssertEqual(caller.calls.map(\.data), [["value": "50.0"], ["value": "60.0"]])
         caller.finish()
+        let drained = await FeatureHost.settleAsync(until: { engine.inFlightTag == nil })
+        XCTAssertTrue(drained)
     }
 
     func testAdapterDispatchesZeroActionWithoutPrimaryAction() {

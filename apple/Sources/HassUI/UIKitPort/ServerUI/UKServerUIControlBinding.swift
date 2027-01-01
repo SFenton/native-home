@@ -13,7 +13,7 @@ struct UKServerUIControlSpec: Equatable {
 
     enum Face: Equatable {
         case toggle
-        case stepper(minimum: Int, maximum: Int, step: Int, format: String?)
+        case stepper(minimum: Double, maximum: Double, step: Double, format: String?)
         case slider(minimum: Double, maximum: Double, step: Double, format: String?)
         /// A menu button.
         case choice([D.LocalField.Option])
@@ -39,9 +39,9 @@ struct UKServerUIControlSpec: Equatable {
 protocol UKServerUIControlBinding {
     var spec: UKServerUIControlSpec { get }
     /// The value now, or `nil` while it cannot be read. Call it inside an observation so a change redraws the control.
-    func value() -> ServerUICompositionDocument.LocalValue?
+    func value() -> JSONValue?
     /// Reports what the person asked for.
-    func send(_ value: ServerUICompositionDocument.LocalValue)
+    func send(_ value: JSONValue)
     /// What a toggle row's parts show now (its subtitle, glyph tint and failure); `nil` for a control with none. Call it inside an observation.
     func rowDetails() -> UKServerUIRowDetails?
 }
@@ -65,7 +65,7 @@ struct UKServerUILocalBinding: UKServerUIControlBinding {
         switch (definition.kind, field.rule) {
         case (.toggle, .boolean): face = .toggle
         case (.stepper, .number(let minimum, let maximum, let step)):
-            face = .stepper(minimum: Int(minimum), maximum: Int(maximum), step: Int(step), format: nil)
+            face = .stepper(minimum: minimum, maximum: maximum, step: step, format: nil)
         case (.choice, .choice(let options)): face = .choice(options)
         case (.segmentedChoice, .choice(let options)): face = .segmented(options)
         case (.textField, .string): face = .text(placeholder: definition.placeholder)
@@ -76,8 +76,8 @@ struct UKServerUILocalBinding: UKServerUIControlBinding {
         write = send
     }
 
-    func value() -> ServerUICompositionDocument.LocalValue? { current }
-    func send(_ value: ServerUICompositionDocument.LocalValue) { write(value) }
+    func value() -> JSONValue? { current.json }
+    func send(_ value: JSONValue) { if let local = ServerUICompositionDocument.LocalValue(json: value) { write(local) } }
 }
 
 // MARK: - Home Assistant entity
@@ -112,6 +112,9 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
         case .choice:
             let options = shownOptions
             face = options.count <= 4 ? .segmented(options) : .choice(options)
+        case .colorPicker: face = .text(placeholder: "")
+        case .textSubmit: face = .text(placeholder: control.input?.placeholder ?? "")
+        case .timePicker, .datePicker: face = .text(placeholder: "")
         }
         return UKServerUIControlSpec(title: control.node.title, identifier: control.node.id, face: face,
                                      unavailableText: control.unavailableText, row: row)
@@ -156,12 +159,12 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
         return details
     }
 
-    func value() -> D.LocalValue? {
+    func value() -> JSONValue? {
         switch control.kind {
         case .toggle:
             switch control.isOn?.evaluate(reader) {
-            case .yes: return .boolean(true)
-            case .no: return .boolean(false)
+            case .yes: return .bool(true)
+            case .no: return .bool(false)
             default: return nil
             }
         case .stepper, .slider:
@@ -176,11 +179,21 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
             let results = control.options.map { $0.selectedWhen.evaluate(reader) }
             if let index = results.firstIndex(of: .yes) { return .string(control.options[index].id) }
             return results.contains(.unknown) ? nil : .string("")
-        case .button: return .boolean(false)
+        case .button: return .bool(false)
+        case .textSubmit, .timePicker, .datePicker: return control.value?.evaluate(reader).json
+        case .colorPicker:
+            guard let color = control.color else { return nil }
+            let active = color.activeMode?.evaluate(reader).json?.string
+            for channel in color.channels where active == nil || channel.mode == active {
+                let value: JSONValue?
+                switch channel.value { case .operand(let operand): value = operand.evaluate(reader).json; case .structured(let read): value = read.value(in: reader).json }
+                if let value { return value }
+            }
+            return nil
         }
     }
 
-    func send(_ value: D.LocalValue) {
+    func send(_ value: JSONValue) {
         withCurrentSender { resolve(value) }
     }
 
@@ -197,9 +210,9 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
         releaseEvent?(control.onRelease, value)
     }
 
-    private func resolve(_ value: D.LocalValue) {
+    private func resolve(_ value: JSONValue) {
         switch (control.kind, value) {
-        case (.toggle, .boolean(let on)):
+        case (.toggle, .bool(let on)):
             let current = control.isOn?.evaluate(reader) ?? .unknown
             guard current != .unknown, on != (current == .yes),
                   let call = on ? control.onAction : control.offAction else { return }
@@ -210,6 +223,10 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
             if let read = control.optionsFrom, let items = read.options(in: reader), items.contains(where: { $0.value == id }) {
                 dispatch(read.action, .string(id), "option-\(id)")
             } else if let option = control.options.first(where: { $0.id == id }) { dispatch(option.action, .string(id), "option-\(id)") }
+        case (.textSubmit, .string), (.timePicker, .string), (.datePicker, .string):
+            if let action = control.action { dispatch(action, value, "set") }
+        case (.colorPicker, _):
+            if let channel = control.color?.channels.first { dispatch(channel.action, value, channel.mode) }
         default: break
         }
     }

@@ -1,5 +1,7 @@
 # Schedule date fields
 
+UIKit `UKDatePickerLine` is the shared compact date/time line for generic forms, bound inputs and schedule editors. See [schedule-editor](schedule-editor.md) and [bound-inputs](bound-inputs.md).
+
 > **What:** date-and-time pickers for schedules. **Read when:** a page edits a start, end or alarm time.
 
 - Canonical component: `HassDesign/ScheduleDateFields.swift` (`ScheduleDateFields`, `ScheduleDateField`). Web: `NativePickerField` pairs inside `ScheduleConfirmationForm` (`src/components/core`).
@@ -14,3 +16,5 @@
 - Validation messages go below the fields as inline alerts, not inside them. When an invalid range disables Confirm Vacation, VoiceOver gives that same date error as the button's hint. Correcting the range restores the authored hint (HIG: Buttons, Accessibility).
 - Files: `ScheduleDateFields.swift` (the grid), `ScheduleDateField.swift` (the model), `ScheduleDatePicker.swift` (one row with the delayed commit) and `ScheduleDateControl.swift` (the `DatePicker`).
 - Consumers: Vacation Dates and Confirm Vacation, Solo Trip return and schedule. Sprinkler start times keep their own rows: each pairs its picker with a Remove button inside a `List` section, which this row has no slot for. Planned: bed schedules.
+
+Owned files: UKDatePickerLine, UKWeekdayPicker, UKLabeledField.

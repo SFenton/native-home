@@ -130,6 +130,13 @@ struct UKServerUIReader: ServerUIReading {
     }
 
     func read(sourceId: String, path: [String]) -> ServerUIReadResult { read(sourceId: sourceId, path: path, unavailableIsText: false) }
+    func readRecords(providerId: String) -> (state: String, records: [JSONValue]) {
+        MainActor.assumeIsolated {
+            guard let collection = bindings.flowCollection?(providerId) else { return ("unavailable", []) }
+            let state = collection.phase == .loading ? "loading" : collection.phase == .ready ? (collection.records.isEmpty ? "empty" : "ready") : "error"
+            return (state, collection.records)
+        }
+    }
 
     /// A state Home Assistant reports as `unavailable` is that text, the way the Studio's evaluator gives it to a count's `state` test (`sh.count@1`).
     func readStateText(sourceId: String, path: [String]) -> ServerUIReadResult { read(sourceId: sourceId, path: path, unavailableIsText: true) }

@@ -57,6 +57,7 @@ enum ServerUICompositionShape {
         case formProps(provider: Shape, flow: Shape)
         /// An operand or predicate in a form flow, with draft-initial scope when requested.
         case formOperand(initial: Bool), formPredicate
+        case formInitialValue, structuredRead, rowPredicate
         /// One of two strict object shapes, selected by the presence of `key`.
         case objectUnion(key: String, present: Shape, absent: Shape)
     }
@@ -182,13 +183,25 @@ enum ServerUICompositionShape {
                 "maxLength": .optional(.number(1, 200, integer: true)), "defaultValue": .text(200, blank: true)]))
         ])
         return object([
-            "scheduleId": text(120), "scheduleEntityId": .pattern(ServerUIScheduleEditor.schedulePattern, 1_000),
+            "storage": .optional(.choice(["ha-schedule", "json"])), "scheduleId": .optional(text(120)), "scheduleEntityId": .optional(.pattern(ServerUIScheduleEditor.schedulePattern, 1_000)),
             "enabledEntityId": .optional(.pattern(ServerUIScheduleEditor.entityPattern, 1_000)),
-            "vacationEntityId": .optional(.pattern(ServerUIScheduleEditor.entityPattern, 1_000)), "itemIcon": .optional(symbol),
+            "autoEnableBlockedByEntityId": .optional(.pattern(ServerUIScheduleEditor.entityPattern, 1_000)),
+            "json": .optional(object(["value": .structuredRead, "format": .optional(.choice(["object", "string"])),
+                "saveAction": .variant("type", ["call-service": callService, "http-request": object(["type": fixed("http-request"), "requestId": httpID,
+                    "params": .optional(httpParams), "body": .optional(operand)])])])),
+            "timeMode": .optional(.choice(["range", "point", "none"])), "overlap": .optional(.choice(["reject", "allow"])),
+            "grouping": .optional(.choice(["rules", "weekday"])), "entryNames": .optional(.bool),
+            "entryEnabled": .optional(object(["label": text(80), "defaultValue": .bool])),
+            "copyToDays": .optional(object(["label": text(80), "existing": .choice(["keep", "replace"])])),
+            "maxEntries": .optional(.rangedNumber(1, 100, integer: true)), "maxEntriesPerDay": .optional(.rangedNumber(1, 24, integer: true)),
+            ServerUIScheduleEditor.legacyBlockerKey: .optional(.pattern(ServerUIScheduleEditor.entityPattern, 1_000)), "itemIcon": .optional(symbol),
             "labels": object(["add": text(80), "empty": text(240), "loading": text(120), "readOnly": text(240),
-                "activeSuffix": text(60), "newTitle": text(80), "editTitle": text(80), "deleteConfirm": text(80), "nameLabel": text(60)]),
+                "activeSuffix": text(60), "newTitle": text(80), "editTitle": text(80), "deleteConfirm": text(80), "nameLabel": text(60),
+                "copyToDays": .optional(text(80)), "copyConfirm": .optional(text(80)), "overlapError": .optional(text(80)),
+                "nameRequiredError": .optional(text(80)), "daysRequiredError": .optional(text(80)), "staleError": .optional(text(80))]),
             "defaults": object(["label": text(40), "days": array(.choice(ServerUIScheduleEditor.weekdays), 7, minimum: 1),
-                "start": .pattern(ServerUIScheduleEditor.timePattern, 5), "end": .pattern(ServerUIScheduleEditor.timePattern, 5)]),
+                "start": .optional(.pattern(ServerUIScheduleEditor.timePattern, 5)), "end": .optional(.pattern(ServerUIScheduleEditor.timePattern, 5)),
+                "time": .optional(.pattern(ServerUIScheduleEditor.timePattern, 5))]),
             "fields": array(field, 16), "summary": array(object(["when": .optional(condition), "template": text(160)]), 8)
         ])
     }()
@@ -1147,12 +1160,40 @@ enum ServerUICompositionShape {
                                                   formFlowCapture: true, formFlowStructureOnly: true)
             _ = parser.operand(value, at: pointer)
             issues += parser.issues
+        case .formInitialValue:
+            if value["type"] == .string("source") { visit(value, .structuredRead) }
+            else { visit(value, .formOperand(initial: true)) }
+        case .structuredRead:
+            guard case .object(let object) = value else { issue(.invalidValue); return }
+            let known = Set(["type", "sourceId", "path"])
+            for key in object.keys where !known.contains(key) { issue(.unknownField, ServerUICompositionJSON.pointer(pointer, key)) }
+            if object["type"] != .string("source") { issue(object["type"] == nil ? .missingRequired : .unknownVariant, pointer + "/type") }
+            if let id = object["sourceId"] { visit(id, .identifier, at: pointer + "/sourceId") } else { issue(.missingRequired, pointer + "/sourceId") }
+            if let path = object["path"] { visit(path, .array(.text(160, blank: false), 1, 8), at: pointer + "/path") } else { issue(.missingRequired, pointer + "/path") }
+            if case .array(let path) = object["path"] {
+                for (index, segment) in path.enumerated() {
+                    if let segment = segment.string, segment.utf8.count > 160 || !matches(segment, "^[A-Za-z0-9_-]+$") ||
+                        segment.allSatisfy(\.isNumber) || ["__proto__", "prototype", "constructor"].contains(segment) {
+                        issue(.invalidValue, pointer + "/path/\(index)")
+                    }
+                }
+            }
+        case .rowPredicate:
+            var parser = ServerUIExpressionParser(scope: .lenient)
+            _ = parser.predicate(value, at: pointer)
+            issues += parser.issues
         case .formPredicate:
             var parser = ServerUIExpressionParser(formFlow: true, formFlowCapture: true, formFlowStructureOnly: true)
             _ = parser.predicate(value, at: pointer)
             issues += parser.issues
         case .objectUnion(_, let present, let absent):
             guard case .object = value else { issue(.unknownVariant); return }
+            if value["key"] != nil && value["draft"] != nil && value["value"] != nil {
+                issue(.invalidCombination, pointer + "/key"); return
+            }
+            if value["key"] != nil && value["uploads"] != nil && value["value"] != nil {
+                issue(.invalidCombination, pointer + "/key"); return
+            }
             var firstIssues: [Issue] = [], firstUnsupported: [Issue] = []
             var secondIssues: [Issue] = [], secondUnsupported: [Issue] = []
             walk(value, shape: present, pointer: pointer, issues: &firstIssues, unsupported: &firstUnsupported)

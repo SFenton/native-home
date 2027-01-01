@@ -71,6 +71,33 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
 
     private enum Failure: Error { case offline }
 
+    private struct ScheduleReading: ServerUIReading {
+        var viewer: ServerUIViewer? { nil }
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult {
+            .value(.object(["version": .number(1), "entries": .array([.object(["id": .string("one"), "label": .string("Morning"), "days": .array([.string("monday")]), "time": .string("07:00")])])]))
+        }
+        func viewerPersonState() -> ServerUIReadResult { .unavailable }
+    }
+
+    func testJSONPointWeekdayGroupingAndCopyToDays() async throws {
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIRendererFixture.corpus("accept/schedule-editor-v2-json.json")))
+        guard case .scheduleEditor(let definition) = publication.document.pages[2].surface.components[0] else { return XCTFail("Missing editor") }
+        let editor = UKServerUIScheduleEditorView()
+        let page = UIViewController(); let navigation = UINavigationController(rootViewController: page)
+        page.view.addSubview(editor); editor.ukPin(to: page.view)
+        let context = UKContext(store: EntityStore())
+        editor.configure(reader: ScheduleReading(), runner: nil)
+        editor.bind(definition, store: InMemoryHassScheduleStore(), context: context)
+        _ = HostedPage.show(navigation)
+        XCTAssertEqual(definition.timeMode, "point")
+        XCTAssertEqual(definition.grouping, "weekday")
+        XCTAssertNotNil(definition.copyToDays)
+        let add = try await button(definition.node.id + ".add", in: editor)
+        XCTAssertEqual(add.title, "Add")
+        let copy = await HostedPage.settle { HostedPage.descendants(of: editor).contains { $0.accessibilityIdentifier == definition.node.id + ".monday.copy" } }
+        XCTAssertTrue(copy)
+    }
+
     private func button(_ identifier: String, in root: UIView) async throws -> UKPrimaryButton {
         let found = await HostedPage.settle {
             HostedPage.descendants(of: root).contains { $0.accessibilityIdentifier == identifier }

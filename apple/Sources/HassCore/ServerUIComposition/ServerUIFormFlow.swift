@@ -20,6 +20,7 @@ public struct ServerUIFormFlow: Equatable, Sendable {
     public let exit: Exit?
     /// Copy shown when the submit service is unavailable.
     public let unavailableText: String?
+    public var initialValues: [String: InitialValue] = [:]
 
     /// Whether any step shows the device camera.
     public var usesCamera: Bool { steps.flatMap(\.groups).flatMap(\.fields).contains(where: \.control.isCamera) }
@@ -91,6 +92,19 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         case date
         /// One of the authored option ids.
         case choice
+        case time, stringList = "string-list", weekdays, records
+    }
+
+    public enum InitialValue: Equatable, Sendable { case operand(ServerUIOperand), structured(ServerUIStructuredRead) }
+    public struct OptionsFrom: Equatable, Sendable {
+        public enum From: Equatable, Sendable { case records(String), source(ServerUIStructuredRead) }
+        public let from: From
+        public let valuePath: [String]?
+        public let labelPath: [String]?
+        public let labels: String?
+        public let loadingText: String
+        public let emptyText: String
+        public let errorText: String
     }
 
     /// One authored scalar draft slot and its validation constraints.
@@ -107,16 +121,24 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         public let bounds: Bounds?
         /// The closed choice options, when authored.
         public let options: [Option]?
+        public var optionsFrom: OptionsFrom?
+        public var minItems: Int?
+        public var maxItems: Int?
+        public var itemMaxLength: Int?
+        public var fields: [DraftKey]?
 
         /// Creates a draft key.
         public init(key: String, kind: DraftKind, initial: ServerUIOperand? = nil, maxLength: Int? = nil,
-                    bounds: Bounds? = nil, options: [Option]? = nil) {
+                    bounds: Bounds? = nil, options: [Option]? = nil, optionsFrom: OptionsFrom? = nil, minItems: Int? = nil,
+                    maxItems: Int? = nil, itemMaxLength: Int? = nil, fields: [DraftKey]? = nil) {
             self.key = key
             self.kind = kind
             self.initial = initial
             self.maxLength = maxLength
             self.bounds = bounds
             self.options = options
+            self.optionsFrom = optionsFrom; self.minItems = minItems; self.maxItems = maxItems
+            self.itemMaxLength = itemMaxLength; self.fields = fields
         }
     }
 
@@ -288,9 +310,54 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         case note(ServerUIOperand)
         /// The device camera.
         case camera(Camera)
+        case stringList(ListConfig)
+        case weekdaySelect
+        case repeatingGroup(Repeat)
+        case attachments(Attachments)
 
         /// Whether the control shows the device camera.
         public var isCamera: Bool { if case .camera = self { true } else { false } }
+    }
+
+    public struct ListConfig: Equatable, Sendable {
+        public let addLabel: String
+        public let placeholder: String?
+        public let emptyText: String?
+        public init(addLabel: String, placeholder: String? = nil, emptyText: String? = nil) { self.addLabel = addLabel; self.placeholder = placeholder; self.emptyText = emptyText }
+    }
+    public struct Repeat: Equatable, Sendable {
+        public let itemTitle: String
+        public let addLabel: String
+        public let removeLabel: String
+        public let emptyText: String?
+        public let reorder: Bool
+        public let fields: [RowField]
+        public init(itemTitle: String, addLabel: String, removeLabel: String, emptyText: String? = nil, reorder: Bool = false, fields: [RowField]) {
+            self.itemTitle = itemTitle; self.addLabel = addLabel; self.removeLabel = removeLabel; self.emptyText = emptyText; self.reorder = reorder; self.fields = fields
+        }
+    }
+    public struct RowField: Equatable, Sendable {
+        public let key: String
+        public let label: String
+        public let control: String
+        public let placeholder: String?
+        public let required: Bool
+        public let visibleWhen: ServerUIPredicate?
+        public let enabledWhen: ServerUIPredicate?
+        public init(key: String, label: String, control: String, placeholder: String? = nil, required: Bool = false, visibleWhen: ServerUIPredicate? = nil, enabledWhen: ServerUIPredicate? = nil) {
+            self.key = key; self.label = label; self.control = control; self.placeholder = placeholder; self.required = required; self.visibleWhen = visibleWhen; self.enabledWhen = enabledWhen
+        }
+    }
+    public struct Attachments: Equatable, Sendable {
+        public let sources: [String]
+        public let accept: [String]
+        public let maxFiles: Int
+        public let maxFileBytes: Int
+        public let addLabel: String
+        public let operation: String
+        public init(sources: [String], accept: [String], maxFiles: Int, maxFileBytes: Int, addLabel: String, operation: String) {
+            self.sources = sources; self.accept = accept; self.maxFiles = maxFiles; self.maxFileBytes = maxFileBytes; self.addLabel = addLabel; self.operation = operation
+        }
     }
 
     /// The visual emphasis of a button field.
@@ -518,6 +585,8 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         case value(key: String, value: ServerUIOperand, when: ServerUIPredicate?)
         /// Present, non-null values copied from an operation result.
         case pick([String], from: ResultReference)
+        case draft(key: String, source: String, encoding: String?, pluck: String?, when: ServerUIPredicate?)
+        case uploads(key: String, field: String, path: [String]?, when: ServerUIPredicate?)
     }
 
     /// One result owned by an operation, addressed by a safe segment path.

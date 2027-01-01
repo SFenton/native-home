@@ -46,6 +46,19 @@ enum ServerUIFormFlowData {
                     guard let value = object[key], present(value) else { continue }
                     values[key] = value
                 }
+            case .draft(let key, let source, let encoding, let pluck, let when):
+                if let when, when.evaluate(reading) != .yes { continue }
+                guard let value = reading.formFlow?.draft(source).json else { continue }
+                if let pluck, case .array(let rows) = value {
+                    values[key] = .array(rows.compactMap { $0["values"]?[pluck] })
+                } else if encoding == "csv", case .array(let items) = value {
+                    values[key] = .string(items.compactMap(\.string).joined(separator: ","))
+                } else if case .array(let rows) = value {
+                    values[key] = .array(rows.map { $0["values"] ?? $0 })
+                } else { values[key] = value }
+            case .uploads(let key, let field, _, let when):
+                if let when, when.evaluate(reading) != .yes { continue }
+                values[key] = reading.formFlow?.draft("$uploads:\(field)").json ?? .array([])
             }
         }
         let data = JSONValue.object(values)

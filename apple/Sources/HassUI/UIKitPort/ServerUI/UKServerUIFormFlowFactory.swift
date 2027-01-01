@@ -45,13 +45,14 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
 
     var groups: [ServerUIFormGroup] {
         guard !flow.isBusy, !flow.engine.done else { return [] }
+        flow.engine.reconcile()
         return flow.visibleGroups.map { group in
             ServerUIFormGroup(id: group.id, title: group.title, footer: group.footer,
                               fields: group.fields.map(value))
         }
     }
 
-    var hasChanges: Bool { !flow.engine.closed && !flow.engine.done && !flow.engine.touched.isEmpty }
+    var hasChanges: Bool { !flow.engine.closed && !flow.engine.done && flow.engine.hasDraftChanges }
     var isBusy: Bool { !flow.engine.closed && flow.isBusy }
     var exitWhileBusy: ServerUIBusyExit {
         guard isBusy else { return .blocked }
@@ -127,6 +128,47 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
                  report: @escaping (any Error) -> Void) -> UKServerUIFormControl? {
         guard let authored = presentedField(id: field.key) else { return nil }
         switch authored.control {
+        case .choice, .segmented:
+            guard let key = authored.key, let definition = flow.engine.flow.draft.first(where: { $0.key == key }), let dynamic = definition.optionsFrom else { return nil }
+            let row = UKTodoPickerRow(title: field.label, identifier: identifier)
+            return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, enabled in
+                guard let self else { return }
+                self.flow.engine.reconcile()
+                let state = self.flow.engine.choiceState(key)
+                let options = self.flow.engine.options(key)
+                let text = self.flow.engine.choiceInvalid(key) ? "This choice is no longer available. Choose again." : state == "loading" ? dynamic.loadingText : state == "empty" ? dynamic.emptyText : state == "error" ? dynamic.errorText : nil
+                row.update(options: options.map { .init($0.label, $0.value) }, selected: self.flow.engine.draft[key]?.string ?? "", placeholder: text) { [weak self] value in self?.flow.engine.set(key, .string(value)) }
+                row.isUserInteractionEnabled = enabled && !options.isEmpty
+            }
+        case .stringList(let config):
+            let row = UKStringListView(label: config.addLabel, placeholder: config.placeholder, identifier: identifier) { [weak self] items in
+                if let key = authored.key { self?.flow.engine.set(key, .array(items.map(JSONValue.string))) }
+            }
+            return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, _ in if let key = authored.key { row.show(self?.flow.engine.draft[key]?.array?.compactMap(\.string) ?? []) } }
+        case .weekdaySelect:
+            let row = UKWeekdayPicker(title: field.label, days: [], identifier: identifier) { [weak self] days in
+                if let key = authored.key { self?.flow.engine.set(key, .array(days.map { .string($0.rawValue) })) }
+            }
+            return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, _ in if let key = authored.key { row.show(days: (self?.flow.engine.draft[key]?.array ?? []).compactMap { $0.string.flatMap(Weekday.init(rawValue:)) }) } }
+        case .repeatingGroup(let config):
+            let row = UKRepeatingRowsView(config: config, identifier: identifier) { [weak self] in if let key = authored.key { self?.flow.engine.addRow(key) } }
+            return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, _ in
+                guard let self, let key = authored.key else { return }
+                row.show(self.flow.engine.rows(key), edit: { [weak self] id, field, value in self?.flow.engine.setRow(key, rowId: id, subKey: field, value: value) },
+                    move: { [weak self] id, index in self?.flow.engine.moveRow(key, rowId: id, toIndex: index) },
+                    remove: { [weak self] id in self?.flow.engine.removeRow(key, rowId: id) })
+                if let error = self.flow.engine.rowError, error.key == key { row.focus(row: error.row, field: error.field) }
+            }
+        case .attachments(let config):
+            let row = UKAttachmentsView(config: config, identifier: identifier) { [weak self] upload in
+                if let field = authored.identity { _ = self?.flow.engine.attach(field, upload) }
+            }
+            row.actions(retry: { [weak self] id in Task { if let field = authored.identity { await self?.flow.engine.retry(field, id: id) } } },
+                        remove: { [weak self] id in if let field = authored.identity { self?.flow.engine.detach(field, id: id) } })
+            return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, enabled in
+                row.isUserInteractionEnabled = enabled
+                if let field = authored.identity { row.show(self?.flow.engine.attachments(field) ?? [], failed: self?.flow.engine.failedAttachment(field)) }
+            }
         case let .camera(camera):
             let armedWhen: ServerUIPredicate? = if case .detect(let detect) = camera { detect.armedWhen } else { nil }
             let row = UKServerUICameraRow(
@@ -242,6 +284,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         case .segmented: .segmented
         case .datePresets: .date
         case .camera: .camera
+        case .stringList, .weekdaySelect, .repeatingGroup, .attachments: .text
         case .button, .note: .text
         }
         let draft = field.key.flatMap { key in flow.engine.flow.draft.first { $0.key == key } }

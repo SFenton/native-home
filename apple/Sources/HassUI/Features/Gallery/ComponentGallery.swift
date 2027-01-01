@@ -21,6 +21,7 @@ public struct ComponentGallery {
         case climate
         case floatingActions = "floating-actions"
         case formFlow = "form-flow"
+        case formInputs = "form-inputs"
         case actionEngine = "action-engine"
         case chores
         case settings

@@ -36,6 +36,12 @@ public final class GenericScheduleController {
     private let now: () -> Date
     private var baseline: HassSchedule?
     private var generation = 0
+    private var jsonSource: (@MainActor () -> ServerUIReadResult)?
+    private var jsonSave: (@MainActor (JSONValue) async throws -> Void)?
+    private var jsonBaseline: JSONValue?
+    private var jsonExtra: [String: JSONValue] = [:]
+    private var pendingJSON: JSONValue?
+    private var pendingTask: Task<Void, Never>?
     private static let metadata: Set<String> = ["rule_id", "label", "rule_days", "start_time", "end_time"]
 
     public init(definition: ServerUIScheduleEditor, store: any HassScheduleStoring, caller: (any HassServiceCalling)? = nil,
@@ -43,10 +49,28 @@ public final class GenericScheduleController {
                 activeRuleID: @escaping () -> String? = { nil }) {
         self.definition = definition; self.store = store; self.caller = caller; self.state = state; self.now = now; self.activeRuleID = activeRuleID
     }
+    public func useJSON(source: @escaping @MainActor () -> ServerUIReadResult, save: @escaping @MainActor (JSONValue) async throws -> Void) {
+        jsonSource = source; jsonSave = save
+    }
     public func load() async {
         generation += 1
         let ticket = generation
         loading = true; error = nil
+        if let jsonSource, definition.storage == "json" {
+            switch jsonSource() {
+            case .loading: loading = true; return
+            case .unavailable: error = Failure.unavailable
+            case .value(let value):
+                if let pendingJSON {
+                    if value == pendingJSON { self.pendingJSON = nil; pendingTask?.cancel(); jsonBaseline = value }
+                    else { loading = false; return }
+                }
+                if let document = ScheduleEntriesDocument.decode(value) {
+                    jsonBaseline = value; jsonExtra = document.extra; rules = document.entries; hasUnsupportedBlocks = false; ready = true; isAdmin = true
+                } else { hasUnsupportedBlocks = true; error = Failure.unsupported }
+            }
+            loading = false; return
+        }
         do {
             async let schedules = store.listSchedules()
             async let admin = store.userIsAdmin()
@@ -72,14 +96,23 @@ public final class GenericScheduleController {
     }
     public func reload() async { await load() }
     public func newDraft() -> GenericScheduleRule {
-        .init(label: definition.defaults.label, days: definition.defaults.days, start: definition.defaults.start, end: definition.defaults.end,
-              values: Dictionary(uniqueKeysWithValues: definition.fields.map { ($0.key, $0.kind.defaultValue.json) }))
+        var rule = GenericScheduleRule(label: definition.defaults.label, days: definition.defaults.days,
+              start: definition.timeMode == "point" ? definition.defaults.time ?? "" : definition.defaults.start,
+              end: definition.defaults.end, values: Dictionary(uniqueKeysWithValues: definition.fields.map { ($0.key, $0.kind.defaultValue.json) }))
+        if let enabled = definition.entryEnabled { rule.extraData["enabled"] = .bool(enabled.defaultValue) }
+        return rule
     }
     public func save(_ draft: GenericScheduleRule) async throws {
         guard isAdmin else { throw Failure.readOnly }
         guard !hasUnsupportedBlocks else { throw Failure.unsupported }
         guard isValid(draft) else { throw Failure.invalid }
         if conflict(for: draft) != nil { throw Failure.conflict }
+        if definition.storage == "json", let jsonSave, let jsonSource {
+            guard !saving else { throw Failure.invalid }
+            guard case .value(let current) = jsonSource(), current == (pendingJSON ?? jsonBaseline) else { throw Failure.stale }
+            var next = rules.filter { $0.id != draft.id }; next.append(draft)
+            try await persistJSON(next); return
+        }
         var draft = draft
         for field in definition.fields where !isFieldVisible(field, in: draft.values) {
             if let hidden = field.valueWhenHidden { draft.values[field.key] = hidden.json }
@@ -102,6 +135,7 @@ public final class GenericScheduleController {
         guard isAdmin else { throw Failure.readOnly }
         guard !hasUnsupportedBlocks else { throw Failure.unsupported }
         guard rules.contains(where: { $0.id == ruleID }) else { throw Failure.notFound }
+        if definition.storage == "json" { try await persistJSON(rules.filter { $0.id != ruleID }); return }
         let old = rules.count
         let next = try await updated { schedule in
             schedule = Self.remove(ruleID, from: schedule)
@@ -110,6 +144,58 @@ public final class GenericScheduleController {
         baseline = next
         if old > 0 && rules.isEmpty { await toggle(false) }
     }
+        public func copy(_ sources: [GenericScheduleRule], to days: [Weekday]) async throws {
+            guard !days.isEmpty, let policy = definition.copyToDays else { throw Failure.invalid }
+            let targets = Set(days)
+            var next = rules
+            if policy.existing == "replace" {
+                next = next.compactMap { rule in
+                    if sources.contains(where: { $0.id == rule.id }) { return rule }
+                    var rule = rule; rule.days.removeAll { targets.contains($0) }; return rule.days.isEmpty ? nil : rule
+                }
+            }
+            for source in sources {
+                var clone = source; clone.id = UUID().uuidString; clone.days = Weekday.ordered(days); next.append(clone)
+            }
+            try validate(next)
+            if definition.storage == "json" { try await persistJSON(next) }
+            else {
+                let current = try await store.listSchedules().first { $0.id == definition.scheduleId }
+                guard current == baseline, var current else { throw Failure.stale }
+                for rule in rules { current = Self.remove(rule.id, from: current) }
+                for rule in next { Self.insert(rule, into: &current) }
+                try await store.updateSchedule(current); baseline = current; rules = next
+            }
+        }
+        private func validate(_ next: [GenericScheduleRule]) throws {
+            if let maximum = definition.maxEntries, next.count > maximum { throw Failure.invalid }
+            if let maximum = definition.maxEntriesPerDay, Weekday.allCases.contains(where: { day in next.filter { $0.days.contains(day) }.count > maximum }) { throw Failure.invalid }
+            if definition.overlap == "reject" {
+                for (index, rule) in next.enumerated() where rule.extraData["enabled"] != .bool(false) {
+                    for other in next.dropFirst(index + 1) where other.extraData["enabled"] != .bool(false) {
+                        if conflicts(rule, other) { throw Failure.conflict }
+                    }
+                }
+            }
+        }
+        private func persistJSON(_ next: [GenericScheduleRule]) async throws {
+            guard let jsonSave, let jsonSource else { throw Failure.unavailable }
+            guard !saving else { throw Failure.invalid }
+            guard case .value(let current) = jsonSource(), current == (pendingJSON ?? jsonBaseline) else { throw Failure.stale }
+            try validate(next)
+            let document = ScheduleEntriesDocument(entries: next, extra: jsonExtra).json(mode: definition.timeMode, names: definition.entryNames, enabled: definition.entryEnabled != nil)
+            saving = true
+            do { try await jsonSave(document) }
+            catch { saving = false; self.error = error; throw error }
+            rules = next; pendingJSON = document
+            pendingTask?.cancel()
+            pendingTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(15))
+                guard let self, self.pendingJSON != nil else { return }
+                self.pendingJSON = nil; self.saving = false; self.error = Failure.stale; await self.load()
+            }
+            if case .value(let current) = jsonSource(), current == document { pendingJSON = nil; pendingTask?.cancel(); jsonBaseline = document; saving = false }
+        }
     private func updated(_ edit: (inout HassSchedule) -> Void) async throws -> HassSchedule {
         let current = try await store.listSchedules().first { $0.id == definition.scheduleId }
         guard current == baseline else { throw Failure.stale }
@@ -124,27 +210,35 @@ public final class GenericScheduleController {
     }
     private func toggle(_ on: Bool) async {
         guard let entity = definition.enabledEntityId, let caller,
-              !on || state(definition.vacationEntityId ?? "") != "on" else { return }
+              !on || state(definition.autoEnableBlocker ?? "") != "on" else { return }
         let parts = entity.split(separator: ".", maxSplits: 1)
         guard parts.count == 2 else { return }
         try? await caller.callService(String(parts[0]), on ? "turn_on" : "turn_off", data: ["entity_id": entity])
     }
     public func conflict(for draft: GenericScheduleRule) -> GenericScheduleRule? {
-        let times = Self.blocks(draft)
-        for rule in rules where rule.id != draft.id {
-            for (day, block) in Self.blocks(rule) {
-                for (otherDay, other) in times where day == otherDay {
-                    if (Self.minutes(block.from) ?? 0) < (Self.minutes(other.to) ?? 0) &&
-                        (Self.minutes(other.from) ?? 0) < (Self.minutes(block.to) ?? 0) { return rule }
-                }
-            }
+        if definition.overlap == "allow" || draft.extraData["enabled"] == .bool(false) { return nil }
+        for rule in rules where rule.id != draft.id && rule.extraData["enabled"] != .bool(false) {
+            if conflicts(draft, rule) { return rule }
         }
         return nil
     }
+    private func conflicts(_ a: GenericScheduleRule, _ b: GenericScheduleRule) -> Bool {
+        if Set(a.days).isDisjoint(with: b.days) { return false }
+        if definition.timeMode == "none" { return true }
+        if definition.timeMode == "point" { return a.start == b.start }
+        for (day, left) in Self.blocks(a) {
+            for (otherDay, right) in Self.blocks(b) where day == otherDay {
+                if (Self.minutes(left.from) ?? 0) < (Self.minutes(right.to) ?? 0) &&
+                    (Self.minutes(right.from) ?? 0) < (Self.minutes(left.to) ?? 0) { return true }
+            }
+        }
+        return false
+    }
     public func isValid(_ draft: GenericScheduleRule) -> Bool {
-        guard !draft.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, draft.label.utf16.count <= 40,
-              !draft.days.isEmpty, Set(draft.days).count == draft.days.count,
-              Self.clock(draft.start) != nil, Self.clock(draft.end) != nil, draft.start != draft.end else { return false }
+        guard (!definition.entryNames || !draft.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty), draft.label.utf16.count <= 40,
+              !draft.days.isEmpty, Set(draft.days).count == draft.days.count else { return false }
+        if definition.timeMode == "range", Self.clock(draft.start) == nil || Self.clock(draft.end) == nil || draft.start == draft.end { return false }
+        if definition.timeMode == "point", Self.clock(draft.start) == nil { return false }
         for field in definition.fields where isFieldVisible(field, in: draft.values) {
             let value = draft.values[field.key]
             switch field.kind {

@@ -648,6 +648,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                 }
             case .scheduleEditor(let definition):
                 if let view = entry.view as? UKServerUIScheduleEditorView {
+                    view.configure(reader: renderer.reader(), runner: renderer.callRunner)
                     view.bind(definition, store: renderer.scheduleStore, context: renderer.pageContext)
                 }
             case .settingsControl(let control):

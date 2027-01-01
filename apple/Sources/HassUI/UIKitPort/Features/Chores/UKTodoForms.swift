@@ -171,10 +171,10 @@ final class UKTodoPickerRow: UKRowView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// Shows the chosen option and the menu of all of them.
-    func update(options: [DonetickTaskForm.Option], selected: String, choose: @escaping (String) -> Void) {
+    func update(options: [DonetickTaskForm.Option], selected: String, placeholder: String? = nil, choose: @escaping (String) -> Void) {
         let chosen = options.first { $0.value == selected }
         var content = rowContent
-        content.value = chosen?.label ?? ""
+        content.value = chosen?.label ?? placeholder ?? ""
         update(content, accessory: accessory)
         button.menu = UIMenu(children: options.map { option in
             UIAction(title: option.label, state: option.value == selected ? .on : .off) { _ in choose(option.value) }

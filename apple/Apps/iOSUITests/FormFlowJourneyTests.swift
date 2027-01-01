@@ -1,6 +1,7 @@
 import XCTest
 
 /// Authored Add Item flow: the corpus behavior rendered through FENTON_GALLERY=form-flow on iPhone, Duo and iPad.
+/// Fixture values and service names are generic; personal flows remain in the private configuration checkout.
 @MainActor
 final class FormFlowJourneyTests: JourneyTestCase {
     override class var rotatingFamilies: [FentonHomeApp.Family] { [.iPad] }

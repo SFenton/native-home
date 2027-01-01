@@ -439,7 +439,7 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         let nextBoundInstallation = nextBoundControl == nil ? nil : boundInstallation
         let send: (D.LocalValue) -> Void = { [weak self] value in
             guard let self, self.boundCallbackInstallation === nextBoundInstallation else { return }
-            binding.send(value)
+            binding.send(value.json)
         }
         let bindingChanged = self.boundControl != nextBoundControl
             || self.boundCallbackInstallation !== nextBoundInstallation
@@ -464,7 +464,7 @@ final class UKServerUILocalControl: UKServerUIFittingView {
             build(spec, surface: surface, send: send, binding: binding)
         }
         (content as? UKSurfaceStyled)?.surface = surface
-        let value = sliderValue(binding.value())
+        let value = sliderValue(binding.value().flatMap(D.LocalValue.init(json:)))
         let details = binding.rowDetails()
         rowToggle?.update(details)
         setAvailable(value != nil, spec: spec)
@@ -566,6 +566,27 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         self.row = row
         enable = { _ in }
         var host: UIView = row
+        if let bound = binding as? UKServerUIBoundBinding {
+            switch bound.control.kind {
+            case .textSubmit:
+                let input = bound.control.input
+                let view = UKTextSubmitRow(title: spec.title, label: input?.submitLabel ?? "Send", placeholder: input?.placeholder,
+                    identifier: spec.identifier) { [weak self] text in guard let self else { return }; binding.send(.string(text)) }
+                control = view; show = { if case .string(let text) = $0 { view.show(text) } }; content = view; addSubview(view); view.ukPin(to: self); return
+            case .colorPicker:
+                let view = UKColorPickerControl(title: spec.title, presets: bound.control.color?.presets ?? [], identifier: spec.identifier) { binding.send($0) }
+                control = view; show = { _ in }; content = view; addSubview(view); view.ukPin(to: self); return
+            case .timePicker, .datePicker:
+                let date = bound.control.kind == .datePicker
+                let view = UKDatePickerLine(title: spec.title, mode: date ? .date : .time, date: Date(), identifier: spec.identifier) { value in
+                    let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"
+                    binding.send(.string(formatter.string(from: value)))
+                }
+                control = view; show = { if case .string(let text) = $0 { let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"; if let value = formatter.date(from: text) { view.picker.date = value } } }
+                content = view; addSubview(view); view.ukPin(to: self); return
+            default: break
+            }
+        }
         switch spec.face {
         case .toggle where spec.row != nil:
             // A toggle with its own parts or icon is the module row (or check row) the vacuum and climate atoms drew.
@@ -590,18 +611,19 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         case .stepper(let minimum, let maximum, let step, let format):
             let stepper = UKControllerStepper(value: minimum, in: minimum...maximum, step: step, title: spec.title,
                                               format: { format?.replacingOccurrences(of: "{value}", with: "\($0)") ?? "\($0)" }) {
-                send(.number(Double($0)))
+                send(.number($0))
             }
             stepper.accessibilityIdentifier = spec.identifier + ".value"
             row.setBody(stepper)
             row.isTextAccessible = false
             control = stepper
             enable = { stepper.isEnabled = $0 }
-            show = { if case .number(let value) = $0 { stepper.show(Int(value.rounded())) } }
+            show = { if case .number(let value) = $0 { stepper.show(value) } }
         case .slider(let minimum, let maximum, let step, let format):
             let slider = UKValueSliderRow(spec.title, value: minimum, identifier: spec.identifier + ".value",
                                            range: minimum...maximum, step: step, format: format) { send(.number($0)) }
             if let bound = binding as? UKServerUIBoundBinding {
+                if let ticks = bound.control.ticks { slider.ticks(interval: ticks.interval, labels: ticks.labels) }
                 let follow = bound.control.follow
                 let following = follow != nil && follow?.mode != .none
                 let engine = UKServerUIContinuousCommit(policy: bound.control.commit, min: minimum, max: maximum, step: step,

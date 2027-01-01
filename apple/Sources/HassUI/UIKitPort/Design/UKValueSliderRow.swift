@@ -1,5 +1,6 @@
 #if os(iOS)
 import HassDesign
+import HassCore
 import UIKit
 
 /// One adjustable authored value row; direct consumers and gesture owners share the same control.
@@ -28,6 +29,8 @@ final class UKValueSliderRow: UKRowView {
     }
     private let slider = UISlider()
     private var began = false
+    private var tickLabels: [Double: String] = [:]
+    private var tickInterval: Double?
 
     init(_ title: String, value: Double, identifier: String, range: ClosedRange<Double> = 0...100,
          step: Double = 5, format: String? = nil, horizontalPadding: CGFloat? = nil,
@@ -48,23 +51,36 @@ final class UKValueSliderRow: UKRowView {
         show()
     }
 
+    func ticks(interval: Double, labels: [Double: String]) {
+        tickInterval = interval; tickLabels = labels
+        let marks = UIStackView(); marks.axis = .horizontal; marks.distribution = .equalSpacing
+        let count = Int(((range.upperBound - range.lowerBound) / interval).rounded())
+        for index in 0...min(count, 40) {
+            let value = range.lowerBound + Double(index) * interval
+            let label = UILabel(); label.font = .preferredFont(forTextStyle: .caption2)
+            label.text = labels[value] ?? (index == 0 || index == count ? value.formatted(.number.precision(.fractionLength(0...6))) : "·")
+            marks.addArrangedSubview(label)
+        }
+        let column = UIStackView(arrangedSubviews: [slider, marks]); column.axis = .vertical; setBody(column)
+    }
+
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     override var accessibilityElements: [Any]? { get { nil } set {} }
 
     private func text(_ value: Double) -> String {
         if let format { return format.replacingOccurrences(of: "{value}", with: value.formatted(.number.precision(.fractionLength(0...6)))) }
-        return "\(Int(value))%"
+        return value.formatted(.number.precision(.fractionLength(0...6))) + "%"
     }
 
     private func show() {
         var content = rowContent
         content.value = text(value); update(content)
-        accessibilityValue = format == nil ? "\(Int(value)) percent" : text(value)
+        accessibilityValue = tickLabels[value] ?? (format == nil ? "\(text(value)) percent" : text(value))
     }
 
     private func snapped(_ raw: Double) -> Double {
-        let offset = ((raw - range.lowerBound) / step).rounded() * step
-        return min(range.upperBound, max(range.lowerBound, range.lowerBound + offset))
+        let index = Int(((raw - range.lowerBound) / step).rounded())
+        return min(range.upperBound, max(range.lowerBound, ServerUINumberGrid.value(min: range.lowerBound, step: step, index: index)))
     }
 
     private func start() {

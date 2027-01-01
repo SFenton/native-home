@@ -330,10 +330,10 @@
           "apple/Sources/": 4
         },
         "inventory": {
-          "apple/Sources/": 746
+          "apple/Sources/": 678
         },
         "pantry": {
-          "apple/Sources/": 42
+          "apple/Sources/": 28
         },
         "recipe": {
           "apple/Sources/": 786
@@ -455,7 +455,7 @@
           ".agents/pages/": 8,
           ".agents/patterns/": 2,
           "apple/Apps/": 7,
-          "apple/Sources/": 78,
+          "apple/Sources/": 76,
           "apple/Tests/": 39,
           "contracts/": 4,
           "tools/": 4
@@ -471,8 +471,8 @@
           ".agents/design/": 15,
           ".agents/pages/": 29,
           "apple/Apps/": 10,
-          "apple/Sources/": 146,
-          "apple/Tests/": 331,
+          "apple/Sources/": 118,
+          "apple/Tests/": 187,
           "contracts/": 2,
           "tools/": 13
         },

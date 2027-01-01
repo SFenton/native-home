@@ -138,8 +138,8 @@ struct ServerUIFormFlowEvaluationTests {
         }
     }()
 
-    @Test func theCorpusContainsAllFortySixNormativeCases() {
-        #expect(Self.cases.count == 46)
+    @Test func theCorpusContainsAllNormativeCases() {
+        #expect(Self.cases.count == 47)
         #expect(Self.cases.map { "\($0.file).json" } == ((try? FileManager.default.contentsOfDirectory(atPath: Self.directory.path)) ?? [])
             .filter { $0.hasPrefix("form-flow-") && $0.hasSuffix(".json") }.sorted())
     }
@@ -169,7 +169,7 @@ struct ServerUIFormFlowEvaluationTests {
         let flow = try compiler.formFlow(Cursor(flowJSON, ""), evaluationOnly: true)
         let env = try #require(item.value["env"])
         let clockText = try #require(env["clock"]?.string)
-        let now = try #require(ISO8601DateFormatter().date(from: clockText))
+        let now = try #require(ISO8601DateFormatter().date(from: clockText.hasSuffix("Z") ? clockText : clockText + "Z"))
         let zone = TimeZone(identifier: env["timeZone"]?.string ?? "UTC") ?? TimeZone(secondsFromGMT: 0)!
         let host = ServerUIFormFlowScriptedHost(now: now, timeZone: zone, responses: responses(env))
         let reading = try corpusReading(env)

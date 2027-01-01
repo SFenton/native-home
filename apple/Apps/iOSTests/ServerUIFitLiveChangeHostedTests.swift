@@ -54,8 +54,8 @@ final class ServerUIFitLiveChangeHostedTests: DemoHouseTestCase {
             UKServerUIControlSpec(title: "Desk lamp", identifier: "desk-lamp", face: .toggle, unavailableText: nil,
                                   row: .init(failureText: ServerUIFitLiveChangeHostedTests.failure, hasSubtitle: true))
         }
-        func value() -> D.LocalValue? { .boolean(true) }
-        func send(_ value: D.LocalValue) {}
+        func value() -> JSONValue? { .bool(true) }
+        func send(_ value: JSONValue) {}
         func rowDetails() -> UKServerUIRowDetails? { UKServerUIRowDetails(subtitle: subtitle, failed: failed) }
     }
 
@@ -107,8 +107,8 @@ final class ServerUIFitLiveChangeHostedTests: DemoHouseTestCase {
             UKServerUIControlSpec(title: "Desk lamp", identifier: "desk-lamp", face: .toggle,
                                   unavailableText: "The lamp is not answering. Check that it is switched on and in range of the hub, that the hub itself is online, and that the lamp has not been unplugged at the wall or switched off at its own button. Then try again in a moment, or restart the hub if the lamp still does not answer.", row: nil)
         }
-        func value() -> D.LocalValue? { readable ? .boolean(true) : nil }
-        func send(_ value: D.LocalValue) {}
+        func value() -> JSONValue? { readable ? .bool(true) : nil }
+        func send(_ value: JSONValue) {}
     }
 
     /// UX: a plain switch row turns unavailable, its words wrap under the title, and the holder grows to a twin's height.

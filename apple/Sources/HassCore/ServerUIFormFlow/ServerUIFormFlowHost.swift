@@ -5,7 +5,7 @@ import Foundation
 /// One operation request issued by a form-flow engine.
 public struct ServerUIFormFlowCallRequest: Equatable, Sendable {
     public let http: ServerUIFormFlow.Operation.HTTP?
-    public let uploadData: Data?
+    public let upload: ServerUIUploadPayload?
     public let body: JSONValue?
     /// The stable authored operation id.
     public let id: String
@@ -22,7 +22,7 @@ public struct ServerUIFormFlowCallRequest: Equatable, Sendable {
 
     /// Creates a request.
     public init(id: String, service: String, target: JSONValue?, data: JSONValue, timeout: Duration, response: Bool,
-                http: ServerUIFormFlow.Operation.HTTP? = nil, uploadData: Data? = nil, body: JSONValue? = nil) {
+                http: ServerUIFormFlow.Operation.HTTP? = nil, upload: ServerUIUploadPayload? = nil, body: JSONValue? = nil) {
         self.id = id
         self.service = service
         self.target = target
@@ -30,7 +30,7 @@ public struct ServerUIFormFlowCallRequest: Equatable, Sendable {
         self.timeout = timeout
         self.response = response
         self.http = http
-        self.uploadData = uploadData
+        self.upload = upload
         self.body = body
     }
 }
@@ -100,15 +100,9 @@ public final class HassConnectionFormFlowHost: ServerUIFormFlowHost {
             guard let http else { throw ServerUIFormFlowHostError.transport("HTTP unavailable") }
             guard case .object(let params) = request.data else { throw ServerUIFormFlowHostError.transport("Invalid parameters") }
             if operation.upload {
-                let input = params["input"]?.string ?? params.values.compactMap(\.string).first(where: { $0.hasPrefix("data:") })
-                let data: Data
-                if let raw = request.uploadData { data = raw }
-                else if let input, let comma = input.firstIndex(of: ","),
-                        let decoded = Data(base64Encoded: String(input[input.index(after: comma)...])) { data = decoded }
-                else { throw ServerUIFormFlowHostError.transport("Invalid capture") }
-                let type = "image/jpeg"
-                let response = try await http.upload(.init(requestId: operation.requestId, params: params.filter { $0.value.string != input }), data: data,
-                                                     contentType: type, filename: "upload.jpg")
+                guard let upload = request.upload else { throw ServerUIFormFlowHostError.transport("Invalid capture") }
+                let response = try await http.upload(.init(requestId: operation.requestId, params: params), data: upload.data,
+                                                     contentType: upload.contentType, filename: upload.filename)
                 guard (200..<300).contains(response.status) else { throw ServerUIHttpError.broker("upstream_status") }
                 return response.body
             }

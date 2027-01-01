@@ -23,6 +23,20 @@ extension ServerUICompositionCompiler {
                 }
             }
         }
+        for operation in operationCursors {
+            if let id = try? operation.s("id"), operation.value["http"]?["upload"] == .bool(true) {
+                if operation.value["data"]?["input"] != nil { add(.invalidCombination, operation.path("data")) }
+            }
+        }
+        let byOperation = Dictionary(operationCursors.compactMap { c -> (String, Cursor)? in (try? c.s("id")).map { ($0, c) } }, uniquingKeysWith: { first, _ in first })
+        var queue = Array(captureOps)
+        while !queue.isEmpty {
+            let id = queue.removeFirst()
+            guard let next = try? byOperation[id]?.field("then").array() else { continue }
+            for item in next {
+                if let next = try? item.string(), captureOps.insert(next).inserted { queue.append(next) }
+            }
+        }
 
         var draft: [ServerUIFormFlow.DraftKey] = []
         for (index, item) in draftCursors.enumerated() {
@@ -42,12 +56,36 @@ extension ServerUICompositionCompiler {
                 }
             }
             let key = try item.s("key")
-            if kind == .choice, options == nil { add(.missingRequired, item.path("options")) }
+            let dynamic = try item.value["optionsFrom"].map { _ in try formFlowOptions(item.field("optionsFrom")) }
+            if kind == .choice, options == nil, dynamic == nil { add(.missingRequired, item.path("options")) }
             if kind != .choice, options != nil { add(.invalidCombination, item.path("options")) }
+            if kind != .choice, dynamic != nil { add(.invalidCombination, item.path("optionsFrom")) }
             if kind != .text, item.value["maxLength"] != nil { add(.invalidCombination, item.path("maxLength")) }
             if kind != .number, bounds != nil { add(.invalidCombination, item.path("bounds")) }
+            if kind == .records, item.value["maxItems"] == nil { add(.missingRequired, item.path("maxItems")) }
+            if kind == .records, item.value["fields"] == nil { add(.missingRequired, item.path("fields")) }
+            if kind == .records, let max = try? item.i("maxItems"), max > 50 { add(.limitExceeded, item.path("maxItems")) }
+            if kind == .records, let fields = try? item.field("fields").array(), let max = try? item.i("maxItems"), fields.count * max > 400 { add(.limitExceeded, item.path("key")) }
+            if ![ServerUIFormFlow.DraftKind.stringList, .weekdays, .records].contains(kind), item.value["minItems"] != nil { add(.invalidCombination, item.path("minItems")) }
+            if kind != .stringList, item.value["itemMaxLength"] != nil { add(.invalidCombination, item.path("itemMaxLength")) }
+            if kind != .records, item.value["fields"] != nil { add(.invalidCombination, item.path("fields")) }
+            if kind == .weekdays, let min = try? item.i("minItems"), min > 7 { add(.invalidValue, item.path("minItems")) }
             let maxLength: Int? = try item.value["maxLength"].map { _ in try item.i("maxLength") }
-            draft.append(.init(key: key, kind: kind, initial: initial, maxLength: maxLength, bounds: bounds, options: options))
+            let fields = try item.value["fields"].map { _ in try item.field("fields").array().map { field in
+                let rowKind: ServerUIFormFlow.DraftKind = try field.e("kind")
+                if rowKind == .records || rowKind == .stringList { add(.invalidCombination, field.path("kind")) }
+                return try ServerUIFormFlow.DraftKey(key: field.s("key"), kind: rowKind,
+                    initial: formFlowOptionalOperand(field, "initial", at: field.pointer, initial: true),
+                    maxLength: field.value["maxLength"].map { _ in try field.i("maxLength") },
+                    bounds: field.value["bounds"].map { _ in let b = try field.field("bounds"); return try .init(min: b.n("min"), max: b.n("max"), step: b.value["step"].map { _ in try b.n("step") }) },
+                    options: field.value["options"].map { _ in try field.field("options").array().map { try .init(value: $0.s("value"), label: $0.s("label")) } },
+                    minItems: field.value["minItems"].map { _ in try field.i("minItems") })
+            } }
+            if let fields { addDuplicatePointers(fields.map(\.key), at: item.path("fields"), suffix: "key") }
+            draft.append(.init(key: key, kind: kind, initial: initial, maxLength: maxLength, bounds: bounds, options: options,
+                optionsFrom: dynamic, minItems: try item.value["minItems"].map { _ in try item.i("minItems") },
+                maxItems: try item.value["maxItems"].map { _ in try item.i("maxItems") },
+                itemMaxLength: try item.value["itemMaxLength"].map { _ in try item.i("itemMaxLength") }, fields: fields))
         }
         addDuplicatePointers(try draftCursors.map { try $0.s("key") }, at: c.path("draft"), suffix: "key")
 
@@ -72,9 +110,17 @@ extension ServerUICompositionCompiler {
             var data: [ServerUIFormFlow.DataEntry] = []
             for entry in try item.field("data").array() {
                 if entry.value["key"] != nil {
-                    let value = try formFlowOperand(entry.field("value"), capture: capture)
                     let condition = try formFlowOptionalPredicate(entry, "when", at: entry.pointer, capture: capture)
-                    data.append(.value(key: try entry.s("key"), value: value, when: condition))
+                    if entry.value["draft"] != nil {
+                        require("form-flow-fields")
+                        data.append(try .draft(key: entry.s("key"), source: entry.s("draft"), encoding: entry.optionalString("as"), pluck: entry.optionalString("pluck"), when: condition))
+                    } else if entry.value["uploads"] != nil {
+                        require("form-attachments"); require("http-request")
+                        data.append(try .uploads(key: entry.s("key"), field: entry.s("uploads"), path: entry.value["path"].map { _ in try entry.field("path").array().map { try $0.string() } }, when: condition))
+                    } else {
+                        let value = try formFlowOperand(entry.field("value"), capture: capture)
+                        data.append(.value(key: try entry.s("key"), value: value, when: condition))
+                    }
                 } else {
                     let reference = try formFlowResultReference(entry.field("from"))
                     data.append(.pick(try entry.field("pick").array().map { try $0.string() }, from: reference))
@@ -106,6 +152,7 @@ extension ServerUICompositionCompiler {
                 switch $0 {
                 case .value(let key, _, _): key == idempotencyKey
                 case .pick(let keys, _): keys.contains(idempotencyKey)
+                case .draft(let key, _, _, _, _), .uploads(let key, _, _, _): key == idempotencyKey
                 }
             }) { add(.invalidCombination, item.path("idempotencyKey")) }
             operations.append(.init(id: id, kind: kind, service: try item.optionalString("service") ?? "", target: target, data: data,
@@ -177,12 +224,47 @@ extension ServerUICompositionCompiler {
             add(.missingRequired, c.path("exit") + "/confirm")
         }
 
-        let flow = ServerUIFormFlow(title: try c.optionalString("title"),
+        var flow = ServerUIFormFlow(title: try c.optionalString("title"),
                                     subtitle: try formFlowOptionalOperand(c, "subtitle", at: c.pointer),
                                     draft: draft, steps: steps, operations: operations, submit: submit, exit: exit,
                                     unavailableText: try c.optionalString("unavailableText"))
+        if case .object(let initial) = c.value["initialValues"] {
+            require("form-flow-fields")
+            if initial.isEmpty { add(.invalidValue, c.path("initialValues")) }
+            for key in initial.keys.sorted() {
+                let cursor = try c.field("initialValues").field(key)
+                if !draft.contains(where: { $0.key == key }) { add(.invalidReference, cursor.pointer) }
+                if cursor.value["type"] == .string("source") {
+                    if let read = structuredRead(cursor) { flow.initialValues[key] = .structured(read) }
+                } else { flow.initialValues[key] = try .operand(formFlowOperand(cursor, initial: true)) }
+            }
+        }
         try checkFormFlow(flow, at: c.pointer)
         return flow
+    }
+
+    mutating func structuredRead(_ c: Cursor) -> ServerUIStructuredRead? {
+        guard let read = ServerUIStructuredRead.decode(c.value, at: c.pointer, issues: &issues) else { return nil }
+        if read.path == ["state"] || read.path.first == "attributes" {
+            expressionRefs.append(.init(sourceId: read.sourceId, path: read.path, pointer: c.pointer, kind: .string))
+        } else { add(.invalidReference, c.path("path")) }
+        return read
+    }
+
+    private mutating func formFlowOptions(_ c: Cursor) throws -> ServerUIFormFlow.OptionsFrom {
+        require("form-flow-fields")
+        let from = try c.field("from")
+        let source: ServerUIFormFlow.OptionsFrom.From
+        if from.value["type"] == .string("records") {
+            let id = try from.s("providerId")
+            source = .records(id)
+            providerRefs.append(.init(id: id, isCollection: false, template: nil, refreshable: false, pointer: from.path("providerId")))
+            if c.value["valuePath"] == nil { add(.missingRequired, c.path("valuePath")) }
+        } else { source = .source(structuredRead(from)!) }
+        if c.value["labels"] != nil, c.value["labelPath"] != nil { add(.invalidCombination, c.path("labels")) }
+        func path(_ key: String) throws -> [String]? { try c.value[key].map { _ in try c.field(key).array().map { try $0.string() } } }
+        return try .init(from: source, valuePath: path("valuePath"), labelPath: path("labelPath"), labels: c.optionalString("labels"),
+            loadingText: c.s("loadingText"), emptyText: c.s("emptyText"), errorText: c.s("errorText"))
     }
 
     private mutating func formFlowOperand(_ c: Cursor, initial: Bool = false, capture: Bool = false) throws -> ServerUIOperand {
@@ -301,6 +383,10 @@ extension ServerUICompositionCompiler {
         if controlName == "date-presets", c.value["presets"] == nil { add(.missingRequired, c.path("presets")) }
         if controlName == "button", c.value["do"] == nil { add(.missingRequired, c.path("do")) }
         if controlName == "note", c.value["value"] == nil { add(.missingRequired, c.path("value")) }
+        for (name, key) in [("string-list", "list"), ("repeating-group", "repeat"), ("attachments", "attachments")] {
+            if controlName == name, c.value[key] == nil { add(.missingRequired, c.path(key)) }
+            if controlName != name, c.value[key] != nil { add(.invalidCombination, c.path(key)) }
+        }
         let control: ServerUIFormFlow.Control
         switch controlName {
         case "text": control = .text
@@ -312,6 +398,32 @@ extension ServerUICompositionCompiler {
         case "time": control = .time
         case "percent": control = .percent
         case "segmented": control = .segmented
+        case "weekday-select": control = .weekdaySelect
+        case "string-list":
+            let list = try c.field("list")
+            control = try .stringList(.init(addLabel: list.s("addLabel"), placeholder: list.optionalString("placeholder"), emptyText: list.optionalString("emptyText")))
+        case "repeating-group":
+            let repeatConfig = try c.field("repeat")
+            let fields = try repeatConfig.field("fields").array().map { row in
+                func predicate(_ key: String) throws -> ServerUIPredicate? {
+                    guard row.value[key] != nil else { return nil }
+                    let raw = try row.field(key)
+                    var parser = ServerUIExpressionParser(scope: .cell(.record([:]), placeholder: false))
+                    let value = parser.predicate(raw.value, at: raw.pointer)
+                    issues += parser.issues; expressionRefs += parser.references
+                    for need in parser.needs { require(need) }
+                    return value
+                }
+                return try ServerUIFormFlow.RowField(key: row.s("key"), label: row.s("label"), control: row.s("control"), placeholder: row.optionalString("placeholder"),
+                    required: row.value["required"] == .bool(true), visibleWhen: predicate("visibleWhen"), enabledWhen: predicate("enabledWhen"))
+            }
+            control = try .repeatingGroup(.init(itemTitle: repeatConfig.s("itemTitle"), addLabel: repeatConfig.s("addLabel"), removeLabel: repeatConfig.s("removeLabel"),
+                emptyText: repeatConfig.optionalString("emptyText"), reorder: repeatConfig.value["reorder"] == .bool(true), fields: fields))
+        case "attachments":
+            let a = try c.field("attachments")
+            require("form-attachments"); require("http-request")
+            control = try .attachments(.init(sources: a.field("sources").array().map { try $0.string() }, accept: a.field("accept").array().map { try $0.string() },
+                maxFiles: a.i("maxFiles"), maxFileBytes: a.i("maxFileBytes"), addLabel: a.s("addLabel"), operation: a.s("operation")))
         case "date-presets":
             let presets = try c.value["presets"].map { _ in
                 try c.field("presets").array().map { preset in
@@ -371,6 +483,9 @@ extension ServerUICompositionCompiler {
                 inspectFormFlowOperand(initial, at: at + "/draft/\(index)/initial", drafts: drafts, operations: operations)
             }
         }
+        for key in flow.initialValues.keys.sorted() {
+            if case .operand(let operand) = flow.initialValues[key] { inspectFormFlowOperand(operand, at: at + "/initialValues/" + key, drafts: drafts, operations: operations) }
+        }
         if let subtitle = flow.subtitle { inspectFormFlowOperand(subtitle, at: at + "/subtitle", drafts: drafts, operations: operations) }
 
         for (index, operation) in flow.operations.enumerated() {
@@ -380,7 +495,18 @@ extension ServerUICompositionCompiler {
                     guard case .camera(.photo(let photo)) = field.control else { return nil }
                     return photo.onCapture.compactMap { if case .run(let id) = $0 { id } else { nil } }
                 }.flatMap { $0 }
-                if !captures.contains(operation.id) { add(.invalidCombination, base + "/http/upload") }
+                let attachments = flow.steps.flatMap(\.groups).flatMap(\.fields).compactMap { field -> String? in
+                    if case .attachments(let config) = field.control { config.operation } else { nil }
+                }
+                func reachable(_ id: String, _ seen: inout Set<String>) -> Bool {
+                    if id == operation.id { return true }
+                    guard seen.insert(id).inserted, let op = operations[id] else { return false }
+                    return op.then.contains { reachable($0, &seen) }
+                }
+                var seen = Set<String>()
+                if !attachments.contains(operation.id), !captures.contains(where: { reachable($0, &seen) }) { add(.invalidCombination, base + "/http/upload") }
+                if attachments.contains(operation.id), operation.kind != .response || operation.mode != .blocking || operation.id == flow.submit.operation ||
+                    !operation.assign.isEmpty || !operation.then.isEmpty || !operation.status.isEmpty { add(.invalidCombination, base) }
             }
             if let target = operation.target { inspectFormFlowOperand(target, at: base + "/target", drafts: drafts, operations: operations) }
             if let busyText = operation.busyText { inspectFormFlowOperand(busyText, at: base + "/busyText", drafts: drafts, operations: operations) }
@@ -395,6 +521,18 @@ extension ServerUICompositionCompiler {
                 case .pick(_, let reference):
                     if !operations.keys.contains(reference.operation) {
                         add(.invalidReference, base + "/data/\(offset)/from/operation")
+                    }
+                case .draft(_, let key, let encoding, let pluck, let when):
+                    if let when { inspectFormFlowPredicate(when, at: base + "/data/\(offset)/when", drafts: drafts, operations: operations) }
+                    guard let draft = drafts[key] else { add(.invalidReference, base + "/data/\(offset)/draft"); continue }
+                    if encoding == "csv", ![.stringList, .weekdays].contains(draft.kind) { add(.invalidCombination, base + "/data/\(offset)/as") }
+                    if let pluck, draft.kind != .records || draft.fields?.contains(where: { $0.key == pluck }) != true { add(.invalidReference, base + "/data/\(offset)/pluck") }
+                    if pluck != nil, encoding == "csv" { add(.invalidCombination, base + "/data/\(offset)/pluck") }
+                case .uploads(_, let field, _, let when):
+                    if let when { inspectFormFlowPredicate(when, at: base + "/data/\(offset)/when", drafts: drafts, operations: operations) }
+                    if operation.id != flow.submit.operation { add(.invalidCombination, base + "/data/\(offset)/uploads") }
+                    if !flow.steps.flatMap(\.groups).flatMap(\.fields).contains(where: { $0.identity == field && { if case .attachments = $0.control { true } else { false } }($0) }) {
+                        add(.invalidReference, base + "/data/\(offset)/uploads")
                     }
                 }
             }
@@ -554,7 +692,12 @@ extension ServerUICompositionCompiler {
         case .number, .percent: needsKey = true; expected = .number
         case .toggle: needsKey = true; expected = .boolean
         case .choice, .segmented: needsKey = true; expected = .choice
-        case .date, .time, .datePresets(_, _): needsKey = true; expected = .date
+        case .date, .datePresets(_, _): needsKey = true; expected = .date
+        case .time: needsKey = true; expected = .time
+        case .stringList: needsKey = true; expected = .stringList
+        case .weekdaySelect: needsKey = true; expected = .weekdays
+        case .repeatingGroup: needsKey = true; expected = .records
+        case .attachments: needsKey = false; expected = .text
         case .camera(.detect): needsKey = true; expected = .text
         case .button, .note, .camera(.photo): needsKey = false; expected = .text
         }
@@ -596,7 +739,7 @@ extension ServerUICompositionCompiler {
         switch operand {
         case .draft(let key, let kind):
             guard let draft = drafts[key] else { add(.invalidReference, at + "/from/key"); return }
-            let actual: ServerUICompositionDocument.ScalarKind = draft.kind == .boolean ? .boolean : draft.kind == .number ? .number : .string
+            let actual: ServerUICompositionDocument.ScalarKind = draft.kind == .boolean ? .boolean : [.number, .stringList, .weekdays, .records].contains(draft.kind) ? .number : .string
             if kind != actual { add(.bindingType, at + "/as") }
         case .result(let id, _, _):
             if operations[id] == nil { add(.invalidReference, at + "/from/operation") }

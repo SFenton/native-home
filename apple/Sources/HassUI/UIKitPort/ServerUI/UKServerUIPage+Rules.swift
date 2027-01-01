@@ -85,11 +85,20 @@ extension UKServerUIPage {
                 wrapper.show(title: control.node.title, symbol: control.icon?.drawn)
                 button.accessibilityIdentifier = control.node.id
                 button.isEnabled = nodeEnabled && globallyEnabled
+                if let repeatConfig = control.holdRepeat {
+                    let hold = UKHoldRepeat(initial: Double(repeatConfig.initialDelayMs) / 1000, interval: Double(repeatConfig.repeatIntervalMs) / 1000) { done in
+                        guard !renderer.callRunner.isBusy(node: control.node.id) else { done(true); return }
+                        renderer.activate(.callService(call), from: self, source: button, site: control.node.id); done(true)
+                    }
+                    button.addAction(UIAction { _ in hold.begin() }, for: .touchDown)
+                    button.addAction(UIAction { _ in hold.end() }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
+                }
                 button.action = { [weak self, weak entry, weak wrapper, weak button, weak renderer] () -> Void in
                     guard let self, let entry, let wrapper, let button, let renderer,
                           self.renderer === renderer,
                           self.nodes[nodeKey] === entry, entry.view === wrapper, wrapper.button === button,
                           entry.ownsBoundCallbacks(installation) else { return }
+                    if control.holdRepeat != nil { return }
                     renderer.withCellScope(of: button) {
                         let reader = renderer.reader()
                         let enabled = installation.isEnabled(control.node, in: reader)

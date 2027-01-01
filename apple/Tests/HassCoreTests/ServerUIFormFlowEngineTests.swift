@@ -143,7 +143,7 @@ struct ServerUIFormFlowEngineTests {
         let bytes = Data([1, 2, 3])
         await camera.capture(bytes)
         #expect(host.requests.last?.http == upload)
-        #expect(host.requests.last?.uploadData == bytes)
+        #expect(host.requests.last?.upload?.data == bytes)
         #expect(camera.states["upload"] == .succeeded)
     }
 

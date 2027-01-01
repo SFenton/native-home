@@ -8,6 +8,11 @@ import XCTest
 /// The generic authored form rows: retained chrome, live busy/completion states, camera geometry and all-family accessibility.
 @MainActor
 final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
+    override func tearDown() async throws {
+        HostedPage.hideTracked()
+        HostedPage.resetGlobals()
+        try await super.tearDown()
+    }
     private static let detect = ServerUIFormFlow.Camera.detect(.init(formats: ["demo.format"], cooldownMilliseconds: 800, onValue: []))
     private static let photo = ServerUIFormFlow.Camera.photo(.init(maxSide: 1600, quality: 0.8, shutterLabel: "Read Date", onCapture: []))
 
@@ -31,6 +36,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         )
         let backdrop = try ServerUIRendererFixture.backdrop()
         try fixtures.prepare(publication, backdrop: backdrop)
+        var records = fixtures.records; UKFormFlowGallery.register(&records)
         var environment = ProcessInfo.processInfo.environment
         if let variant { environment["FENTON_FORMFLOW_VARIANT"] = variant }
         if let hang { environment["FENTON_GALLERY_HANG"] = hang }
@@ -38,11 +44,11 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         let host = try ServerUIFormFlowFixtureHost(environment: environment)
         let renderer = try UKServerUIRenderer(
             publication: publication, context: fixtures.context, backdrop: backdrop,
-            records: fixtures.records, formFlowHost: host, roomResidentId: { fixtures.viewerKey },
+            records: records, formFlowHost: host, roomResidentId: { fixtures.viewerKey },
             accountProvider: fixtures, shellHeader: fixtures.header
         )
         let window = HostedPage.show(renderer, size: size)
-        let root = try ServerUIRendererFixture.root(renderer, "tab-inventory")
+        let root = try ServerUIRendererFixture.root(renderer, "tab-items")
         try renderer.perform(.present(modalId: "modal-form-flow", arguments: .init(), ifPresented: .reject), from: root)
         XCTAssertTrue(HostedPage.until(8) { renderer.modal?.topViewController is UKServerUIPage })
         let page = try XCTUnwrap(renderer.modal?.topViewController as? UKServerUIPage)
@@ -376,7 +382,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         let screen = try await screen(size: CGSize(width: 393, height: 852))
         await screen.session.press("manualName")
         let dirty = await FeatureHost.settleAsync(until: { screen.session.hasChanges })
-        XCTAssertTrue(dirty)
+        XCTAssertTrue(dirty, "manual=\(String(describing: screen.session.engine.draft["manual"])) touched=\(screen.session.engine.touched) step=\(screen.session.engine.stepID)")
         let cancel = try XCTUnwrap(screen.page.navigationItem.leftBarButtonItem)
         XCTAssertTrue(FeatureHost.press(cancel))
         let asked = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: screen.renderer) != nil })
