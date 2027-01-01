@@ -91,13 +91,13 @@ struct ContinuousCommitTests {
             struct Config: Decodable {
                 struct Policy: Decodable { let mode: String; let intervalMs: Int?; let every: String?; let minDelta: Double?; let quietMs: Int? }
                 let policy: Policy?; let min: Double?; let max: Double?; let step: Double?; let detent: Double?
-                let hasZeroAction: Bool?; let hasAction: Bool?; let hasDragCall: Bool?
+                let hasZeroAction: Bool?; let hasAction: Bool?; let hasDragCall: Bool?; let holdMs: Double?
             }
             struct Input: Decodable { let type: String; let value: Double?; let now: Double; let attempt: Int?; let ok: Bool?; let tag: String?; let from: Double? }
             struct Call: Decodable { let value: Double; let use: String?; let isFinal: Bool?; let includeDragCall: Bool?; let tag: String? }
-            enum CodingKeys: String, CodingKey { case id, config, inputs, calls, releases, releaseTags, locals, hold, holdFailed, queued, lastSent, wake, display }
+            enum CodingKeys: String, CodingKey { case id, config, inputs, calls, releases, releaseTags, locals, hold, holdFailed, holdValue, holding, queued, lastSent, wake, display }
             let id: String; let config: Config; let inputs: [Input]; let calls: [Call]?; let releases: [Double]?; let releaseTags: [String]?; let locals: [Double]?
-            let hold: Bool; let holdFailed: Bool?; let queued: Bool; let lastSent: Bool; let wake: Double?; let display: Double?
+            let hold: Bool; let holdFailed: Bool?; let holdValue: Double?; let holding: Bool?; let queued: Bool; let lastSent: Bool; let wake: Double?; let display: Double?
             let expectsWake: Bool
             init(from decoder: Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -105,7 +105,7 @@ struct ContinuousCommitTests {
                 calls = try c.decodeIfPresent([Call].self, forKey: .calls); releases = try c.decodeIfPresent([Double].self, forKey: .releases)
                 releaseTags = try c.decodeIfPresent([String].self, forKey: .releaseTags)
                 locals = try c.decodeIfPresent([Double].self, forKey: .locals); hold = c.contains(.hold)
-                holdFailed = try c.decodeIfPresent(Bool.self, forKey: .holdFailed); queued = c.contains(.queued); lastSent = c.contains(.lastSent)
+                holdFailed = try c.decodeIfPresent(Bool.self, forKey: .holdFailed); holdValue = try c.decodeIfPresent(Double.self, forKey: .holdValue); holding = try c.decodeIfPresent(Bool.self, forKey: .holding); queued = c.contains(.queued); lastSent = c.contains(.lastSent)
                 wake = try c.decodeIfPresent(Double.self, forKey: .wake); expectsWake = c.contains(.wake); display = try c.decodeIfPresent(Double.self, forKey: .display)
             }
         }
@@ -120,7 +120,8 @@ struct ContinuousCommitTests {
             else if v.policy?.mode == "settle" { policy = .settle(quietMs: v.policy?.quietMs ?? 400) }
             else { policy = .release }
             let c = E.Config(policy: policy, min: v.min ?? 0, max: v.max ?? 100, step: v.step ?? 1, detent: v.detent,
-                             hasZeroAction: v.hasZeroAction ?? false, hasAction: v.hasAction ?? true, hasDragCall: v.hasDragCall ?? false)
+                             hasZeroAction: v.hasZeroAction ?? false, hasAction: v.hasAction ?? true, hasDragCall: v.hasDragCall ?? false,
+                             holdMs: v.holdMs ?? Double(E.HOLD_MS))
             var s = E.State(40), live = 40.0
             var calls: [Vector.Call] = [], releases: [Double] = [], releaseTags: [String] = [], locals: [Double] = [], wakes: [Double?] = []
             for item in vector.inputs {
@@ -165,6 +166,8 @@ struct ContinuousCommitTests {
             if vector.lastSent { #expect(s.lastSent == nil, "\(vector.id)") }
             if vector.expectsWake { #expect(wakes.contains { $0 == vector.wake }, "\(vector.id)") }
             if let failed = vector.holdFailed { #expect(s.hold?.failed == failed, "\(vector.id)") }
+            if let value = vector.holdValue { #expect(s.hold?.value == value, "\(vector.id)") }
+            if let holding = vector.holding { #expect(E.isHolding(state: s, now: vector.inputs.last?.now ?? 0) == holding, "\(vector.id)") }
             if let display = vector.display { #expect(E.displayedValue(state: s, live: live, now: vector.inputs.last?.now ?? 0) == display, "\(vector.id)") }
         }
     }

@@ -31,17 +31,20 @@ public struct ServerUINavigationCatalog: Equatable, Sendable {
     public let pageIDs: [String]
     /// Every modal id that may be presented.
     public let modalIDs: [String]
+    public let modalParameters: [String: [String: ServerUIPresentArguments.Parameter]]
 
     // MARK: - Creation
 
     /// Creates a catalog from already-extracted identities. Internal so tests can describe destinations without a document.
-    init(documentID: String, initialPageID: String, initialTabID: String?, tabs: [Tab], pageIDs: [String], modalIDs: [String]) {
+    init(documentID: String, initialPageID: String, initialTabID: String?, tabs: [Tab], pageIDs: [String], modalIDs: [String],
+         modalParameters: [String: [String: ServerUIPresentArguments.Parameter]] = [:]) {
         self.documentID = documentID
         self.initialPageID = initialPageID
         self.initialTabID = initialTabID
         self.tabs = tabs
         self.pageIDs = pageIDs
         self.modalIDs = modalIDs
+        self.modalParameters = modalParameters
     }
 
     /// Schema 2 preserves the explicit initial tab, including an independent initial-page stack.
@@ -50,6 +53,7 @@ public struct ServerUINavigationCatalog: Equatable, Sendable {
             documentID: composition.id, initialPageID: composition.navigation.initialPageId,
             initialTabID: composition.navigation.initialTabId,
             tabs: composition.navigation.tabs.map { Tab(id: $0.id, label: $0.label, icon: $0.icon.name, pageId: $0.pageId) },
-            pageIDs: composition.pages.map(\.id) + composition.levels.map(\.id), modalIDs: composition.modals.map(\.id))
+            pageIDs: composition.pages.map(\.id) + composition.levels.map(\.id), modalIDs: composition.modals.map(\.id),
+            modalParameters: Dictionary(composition.modals.map { ($0.id, $0.surface.parameters) }, uniquingKeysWith: { first, _ in first }))
     }
 }

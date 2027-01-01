@@ -63,6 +63,11 @@ final class UKServerUIPreview: UIViewController {
                 cameraPool: cameraPool, weatherReader: weatherReader, cameraReader: cameraReader,
                 accountProvider: live?.account ?? fixtures,
                 settingsProviders: live?.settings ?? fixtures?.settings ?? [:], shellHeader: live?.shellHeader ?? fixtures?.header)
+            renderer.scopedCollection = { [weak renderer, weak fixtures] source, presentation, frame in
+                guard let renderer, let fixtures, let value = renderer.navigation.snapshot.presentations.first(where: { $0.id == presentation }) else { return nil }
+                return fixtures.scopedCollection(source, document: renderer.publication.document, presentation: presentation, frame: frame,
+                                                 arguments: value.arguments(at: frame))
+            }
             self.assets = assets
             self.backdrop = backdrop
             self.renderDirectory = renderDirectory

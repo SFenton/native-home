@@ -246,6 +246,10 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         [pager, flow, wordLabel, footnote, previousButton, nextButton].forEach(addSubview)
         addSubview(loadMore)
         loadMore.isHidden = true
+        loadMore.tintColor = .systemBlue
+        loadMore.setTitleColor(.systemBlue, for: .normal)
+        loadMore.setTitleColor(.secondaryLabel, for: .disabled)
+        loadMore.configuration = .plain()
         loadMore.accessibilityIdentifier = "repeat.load-more"
         loadMore.addAction(UIAction { [weak self] _ in
             guard let self else { return }
@@ -345,7 +349,9 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         if let recordCount { autoCount = recordCount }
         loadMore.isHidden = !available && !failed && !loading
         loadMore.isEnabled = !loading
-        loadMore.setTitle(loading ? value.loadingLabel : failed ? value.retryLabel : value.label, for: .normal)
+        let title = loading ? value.loadingLabel : failed ? value.retryLabel : value.label
+        loadMore.setTitle(title, for: .normal)
+        loadMore.configuration?.title = title
         loadAction = action
         nearEnd = value.trigger == "near-end"
         if nearEnd && available && !loading && !failed && !autoStopped { maybeLoadMore() }

@@ -201,6 +201,8 @@ struct ServerUIFlowSessionTests {
     // MARK: Entities
 
     @Observable final class Light { var state = "on" }
+    @Observable final class Values { var local = "first"; var external = "first" }
+    @Observable final class Entity { var id = "todo.demo_a" }
 
     @Test func aChangeToAHeldEntityRunsTheFlowOnce() async throws {
         let light = Light()
@@ -274,6 +276,153 @@ struct ServerUIFlowSessionTests {
         let nested = ServerUIOperand.format(pattern: "{x}", args: ["x": read], formats: [:])
         #expect(nested.flowReads.count == 1)
         #expect(ServerUIOperand.literal(.null).flowReads.isEmpty)
+    }
+
+    @Test func nestedOperandsTrackSourceLocalAndPresentationReads() {
+        let read = ServerUIOperand.read(sourceId: "s", path: ["v"], as: .string)
+        let local = ServerUIOperand.localState(stateId: "local", as: .string)
+        let present = ServerUIOperand.presentArg(name: "present", path: ["v"])
+        let operands: [ServerUIOperand] = [
+            .text("trim", read, ["a": local, "b": present]), .calendar("format", read, ["a": local, "b": present], pattern: "YYYY"),
+            .collection("concat", ["a": read, "b": local], where_: .exists(present), path: nil, lists: [read]),
+            .choose(cases: [.init(when: .exists(present), then: local)], otherwise: read),
+            .format(pattern: "{a}", args: ["a": read, "b": local, "c": present], formats: [:]),
+            .object(["a": read, "b": local, "c": present]),
+            .map(of: read, cases: [.init(equals: .string("a"), then: local)], otherwise: present),
+            .math(.add, [read, local, present]), .list([read, local, present]),
+            .date(from: read, to: local), .progress(from: read, to: local), .secondsBetween(from: read, to: local),
+            .count([.init(test: .exists(read), personEntityIds: nil)]), .listIncludes(sourceId: "s", path: [], value: read),
+        ]
+        for operand in operands {
+            #expect(!operand.flowReads.isEmpty)
+        }
+        for operand in operands.prefix(9) {
+            #expect(operand.localStateReads == ["local"] && operand.presentArgReads == ["present"])
+        }
+        #expect(ServerUIOperand.literal(.null).localStateReads.isEmpty && ServerUIOperand.literal(.null).presentArgReads.isEmpty)
+        #expect(ServerUIOperand.localState(stateId: "l", as: .number).localStateReads == ["l"])
+        #expect(ServerUIOperand.presentArg(name: "p", path: []).presentArgReads == ["p"])
+    }
+
+    @Test func aLocalEditDebouncesWithoutBlockingAnExternalParameter() async throws {
+        let values = Values()
+        let flow = try Self.decode("""
+        {"title":"Scoped","parameters":[{"name":"local","type":"string","debounceMs":100,"value":{"type":"read","from":{"type":"local-state","stateId":"local"},"as":"string","missing":"unavailable"}},
+        {"name":"external","type":"string","value":{"type":"present-arg","name":"external"}}],
+        "request":{"type":"none","value":{"type":"format","pattern":"{l}:{e}","args":{"l":{"type":"param","name":"local"},"e":{"type":"param","name":"external"}}}},
+        "steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"}}
+        """)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(localState: { _ in .string(values.local) }, presentArg: { _ in .string(values.external) }))
+        session.start()
+        #expect(await eventually { collection.read(["value"]) == .value(.string("first:first")) })
+        values.local = "second"
+        #expect(await eventually { collection.read(["value"]) == .value(.string("second:first")) })
+        values.external = "second"
+        #expect(await eventually { collection.read(["value"]) == .value(.string("second:second")) })
+        session.stop()
+    }
+
+    @Test func selectorsAndServicePagingUseCurrentParameterValues() throws {
+        let flow = try Self.decode("""
+        {"title":"Scoped","parameters":[{"name":"p","type":"string","value":{"type":"present-arg","name":"p"}}],
+        "request":{"type":"service-response","domain":"todo","service":"get_items","target":{"entity_id":{"type":"param","name":"p"}},"data":{"type":"object","fields":{"cursor":{"type":"param","name":"p"}}},"timeoutSeconds":10,"responseShape":{"kind":"object","fields":{}}},
+        "steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"}}
+        """)
+        let context = ServerUIFlowContext(presentArgs: ["p": .string("light.demo")])
+        let call = try #require(ServerUIFlowEvaluator.serviceCall(flow, context: context))
+        #expect(call.target["entity_id"] == .string("light.demo") && call.data["cursor"] == .string("light.demo"))
+        #expect(ServerUIFlowEvaluator.serviceCall(flow, context: context, budget: 0) == nil)
+        #expect(ServerUIFlowEvaluator.pagingIdentity(flow, context: context).contains("light.demo"))
+        let selector = ServerUIFlow.Selector(domain: .literal(.array([.string("light")])), areaId: .literal(.string("room")), labelId: nil, includeHidden: false, includeDisabled: false, limit: 10)
+        let values = ServerUIFlowEvaluator.selector(selector, flow: flow, context: context)
+        #expect(values.domain == ["light"] && values.area == ["room"] && values.label == nil)
+    }
+
+    @Test func servicePagingPublishesDeduplicatesAndResetsOnNewParameters() async throws {
+        let flow = try Self.decode("""
+        {"title":"Paged","parameters":[{"name":"p","type":"string","value":{"type":"present-arg","name":"p"}}],
+        "request":{"type":"service-response","domain":"todo","service":"get_items","data":{"type":"object","fields":{"page":{"type":"param","name":"p"}}},"timeoutSeconds":10,"responseShape":{"kind":"object","fields":{}},"paging":{"cursorField":"cursor","nextCursor":["next"],"hasMore":["more"],"identity":["id"]}},
+        "steps":[{"id":"items","op":"get","path":["items"]}],"output":{"kind":"rows","max":20,"row":{"id":{"type":"item","path":["id"]},"title":{"type":"item","path":["title"]}}},
+        "schema":{"kind":"array","of":{"kind":"object","fields":{"id":{"shape":{"kind":"string"}},"title":{"shape":{"kind":"string"}}}}}}
+        """)
+        let calls = Locked<Int>(0)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(call: { _, _, _, data, _ in
+            let call = calls.withLock { $0 += 1; return $0 }
+            if call == 1 { return .object(["items": .array([.object(["id": .string("a"), "title": .string("A")])]), "next": .string("two"), "more": .bool(true)]) }
+            return .object(["items": .array([.object(["id": .string("a"), "title": .string("Updated")]), .object(["id": .string("b"), "title": .string("B")])]), "next": .string("three"), "more": .bool(false)])
+        }, presentArg: { _ in .string("value") }))
+        session.start()
+        #expect(await eventually { collection.rows.map(\.title) == ["A"] })
+        session.loadMore()
+        #expect(await eventually { collection.rows.map(\.title) == ["Updated", "B"] })
+        #expect(calls.withLock { $0 } == 2)
+        await session.refresh()
+        #expect(collection.rows.map(\.title) == ["Updated", "B"])
+        session.stop()
+    }
+
+    @Test func dynamicEntitiesAndSubscriptionsFollowTheirResolvedEntity() async throws {
+        let entity = Entity()
+        let feed = FakeFlowFeed()
+        let flow = try Self.decode("""
+        {"title":"Dynamic","parameters":[{"name":"p","type":"string","value":{"type":"present-arg","name":"id"}}],
+        "request":{"type":"ha-subscription","kind":"todo-items","entityId":{"type":"param","name":"p"}},
+        "steps":[{"id":"items","op":"get","path":["items"]},{"id":"shape","op":"map","fields":{"id":{"type":"item","path":["uid"]},"title":{"type":"item","path":["summary"]}}}],
+        "output":\(Self.rowOutput),"schema":\(Self.rowSchema)}
+        """)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(feed: feed, presentArg: { _ in .string(entity.id) }))
+        session.start()
+        #expect(feed.subscriptions == [.todoItems(entityId: "todo.demo_a")])
+        feed.send(.success(Self.push(["A"])))
+        #expect(await eventually { collection.rows.map(\.title) == ["A"] })
+        entity.id = "todo.demo_b"
+        #expect(await eventually { feed.subscriptions == [.todoItems(entityId: "todo.demo_a"), .todoItems(entityId: "todo.demo_b")] })
+        feed.send(.success(Self.push(["B"])))
+        #expect(await eventually { collection.rows.map(\.title) == ["B"] })
+        entity.id = "invalid"
+        #expect(await eventually { collection.phase == .unavailable })
+        session.stop()
+    }
+
+    @Test func aRegistrySelectorWaitsThenUsesTheHeldEntities() async throws {
+        let flow = try Self.decode("""
+        {"title":"Registry","parameters":[],"request":{"type":"entities","selector":{"domain":{"type":"literal","value":"light"},"areaId":{"type":"literal","value":"room"},"labelId":{"type":"literal","value":"own"}},"attributes":[]},
+        "steps":[{"id":"count","op":"count"}],"output":{"kind":"scalar"},"schema":{"kind":"number"}}
+        """)
+        let registry = HassRegistryStore(command: { command in
+            switch command {
+            case "config/area_registry/list": return .array([.object(["area_id": .string("room"), "name": .string("Room")])])
+            case "config/entity_registry/list": return .array([.object(["entity_id": .string("light.demo_a"), "area_id": .string("room"), "labels": .array([.string("own")])])])
+            default: return .array([])
+            }
+        })
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(held: { _ in .init(state: "on") }, registry: { registry }, entityIds: { ["light.demo_a", "light.demo_b"] }))
+        session.start()
+        #expect(collection.phase == .loading)
+        registry.reload()
+        #expect(await eventually { collection.read(["value"]) == .value(.number(1)) })
+        session.stop()
+    }
+
+    @Test func anIntervalRunsAfterReadOnlyProofAndItsDeadline() async throws {
+        let flow = try Self.decode("""
+        {"title":"Interval","parameters":[],"request":{"type":"service-response","domain":"todo","service":"get_items","timeoutSeconds":10,"responseShape":{"kind":"array","of":{"kind":"object","fields":{}}}},
+        "steps":[],"output":{"kind":"records","max":20},"schema":{"kind":"array","of":{"kind":"object","fields":{}}},"refresh":{"on":["open","interval"],"intervalSeconds":15,"staleAfterSeconds":300}}
+        """)
+        let calls = Locked<Int>(0)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(call: { _, _, _, _, _ in
+            calls.withLock { $0 += 1 }
+            return .array([.object(["id": .string("a")])])
+        }, serviceResponse: { _, _ in "reads" }, sleep: { _ in try await Task.sleep(for: .milliseconds(40)) }))
+        session.start()
+        #expect(await eventually { calls.withLock { $0 } >= 2 })
+        session.setForeground(false)
+        session.stop()
     }
 
     // MARK: The connection feed

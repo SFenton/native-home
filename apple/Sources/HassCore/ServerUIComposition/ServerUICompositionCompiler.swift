@@ -2643,10 +2643,25 @@ struct ServerUICompositionCompiler {
     }
 
     private func routeOperandShape(_ operand: ServerUIOperand, scope: ServerUIExpressionParser.Scope?, kind: SurfaceKind,
-                                   surface: String?, document: D) -> ServerUIFlowShape? {
+                                   surface: String?, document: D, item: ServerUIFlowShape? = nil) -> ServerUIFlowShape? {
+        func shape(_ operand: ServerUIOperand, item: ServerUIFlowShape? = item) -> ServerUIFlowShape? {
+            routeOperandShape(operand, scope: scope, kind: kind, surface: surface, document: document, item: item)
+        }
+        func literal(_ value: JSONValue) -> ServerUIFlowShape {
+            switch value {
+            case .null: .null
+            case .bool: .boolean
+            case .number(let value): .number(integer: value.rounded() == value)
+            case .string: .text
+            case .array(let values): .array(values.reduce(.never) { $0.merged(with: literal($1)) })
+            case .object(let fields): .record(fields.mapValues(literal))
+            }
+        }
         switch operand {
+        case .literal(let value): return literal(value)
         case .item(let path):
-            guard case .cell(let shape, false)? = scope else { return nil }
+            let shape: ServerUIFlowShape
+            if let item { shape = item } else if case .cell(let outer, false)? = scope { shape = outer } else { return nil }
             return shape.shape(at: path)
         case .index: return .integer
         case .presentArg(let name, let path):
@@ -2667,6 +2682,41 @@ struct ServerUICompositionCompiler {
             case .boolean: return .boolean
             case .list: return .array(.any)
             }
+        case .text(let operation, _, _):
+            if operation == "length" { return .integer }
+            if ["contains", "starts-with"].contains(operation) { return .boolean }
+            if operation == "split" { return .array(.text) }
+            return .text
+        case .calendar(let operation, _, _, _): return operation == "weekday" ? .integer : .text
+        case .math: return .float
+        case .date, .secondsBetween, .listCount, .count: return .integer
+        case .progress: return .float
+        case .clock(let part): return .text(part == .today ? .date : .dateTime)
+        case .viewer(let field): return field == .isAdmin ? .boolean : (field == .personEntityId ? .text(.entityId) : .text)
+        case .rawState: return .text
+        case .lastChanged: return .text(.dateTime)
+        case .listIncludes: return .boolean
+        case .format: return .text
+        case .object(let fields): return .record(fields.compactMapValues { shape($0) })
+        case .list(let items): return .array(items.compactMap { shape($0) }.reduce(.never) { $0.merged(with: $1) })
+        case .map(_, let cases, let otherwise):
+            return (cases.map(\.then) + [otherwise]).compactMap { shape($0) }.reduce(.never) { $0.merged(with: $1) }
+        case .choose(let cases, let otherwise):
+            return (cases.map(\.then) + [otherwise]).compactMap { shape($0) }.reduce(.never) { $0.merged(with: $1) }
+        case .collection(let operation, let args, _, let path, let lists):
+            let input = args["of"].flatMap { shape($0) }
+            let element = input?.withoutNull.element ?? .any
+            if operation == "join" { return .text }
+            if operation == "some" || operation == "every" { return .boolean }
+            if operation == "at" || operation == "find" { return path.flatMap { element.shape(at: $0) } ?? element }
+            if operation == "concat" { return .array((lists ?? []).compactMap { shape($0)?.withoutNull.element }.reduce(.never) { $0.merged(with: $1) }) }
+            if operation == "map" || operation == "flat-map" {
+                let selected = args["select"].flatMap { shape($0, item: element) } ?? .any
+                return .array(operation == "flat-map" ? selected.withoutNull.element ?? .any : selected)
+            }
+            if operation == "filter" { return input }
+            if operation == "toggle-member" { return input }
+            return nil
         default: return nil
         }
     }

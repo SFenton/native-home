@@ -32,6 +32,7 @@ public enum ContinuousCommit {
     public struct State: Equatable, Sendable {
         public enum Phase: Equatable, Sendable { case idle, drag, burst }
         public struct Hold: Equatable, Sendable { public var value: Double; public var until: Double; public var failed: Bool }
+        public struct PriorHold: Equatable, Sendable { public var hold: Hold; public var sent: [Double]; public var start: Double? }
         public struct Unit: Equatable, Sendable {
             public var attempt: Int
             public var value: Double
@@ -46,6 +47,8 @@ public enum ContinuousCommit {
         public var lastLive: Double = 0
         public var activeTag: String?
         public var anySent = false
+        public var sent: [Double] = []
+        public var priorHold: PriorHold?
         public var lastSent: Double?
         public var lastSubmitted: Double?
         public var lastSentAt: Double?
@@ -84,13 +87,21 @@ public enum ContinuousCommit {
     public static let STEP_QUIET_MS = 400
     public static let HOLD_MS = 4_000
 
+    public static func confirms(state: State, live: Double, hold: Double, step: Double) -> Bool {
+        let exact = step / 2
+        if abs(live - hold) <= exact { return true }
+        guard step <= 1, abs(live - hold) <= step * (1 + 1e-9) else { return false }
+        return ([state.start] + state.sent).filter { abs($0 - hold) > exact }
+            .allSatisfy { abs(live - $0) > exact }
+    }
+
+    public static func isHolding(state: State, now: Double) -> Bool {
+        state.inFlight != nil || state.queued != nil ||
+            (state.hold.map { !$0.failed && now < $0.until } ?? false)
+    }
+
     public static func displayedValue(state: State, live: Double, now: Double) -> Double {
-        if state.phase != .idle { return state.shown }
-        if state.inFlight != nil || state.queued != nil {
-            return state.hold?.value ?? state.queued?.value ?? state.inFlight?.value ?? live
-        }
-        if let hold = state.hold, !hold.failed, now < hold.until, abs(live - hold.value) > state.step / 2 { return hold.value }
-        return live
+        displayedValue(state: state, live: live, now: now, step: state.step)
     }
 
     /// The epsilon comparison is supplied separately so callers can use the authored grid.
@@ -99,7 +110,7 @@ public enum ContinuousCommit {
         if state.inFlight != nil || state.queued != nil {
             return state.hold?.value ?? state.queued?.value ?? state.inFlight?.value ?? live
         }
-        if let hold = state.hold, !hold.failed, now < hold.until, abs(live - hold.value) > step / 2 { return hold.value }
+        if let hold = state.hold, !hold.failed, now < hold.until, !confirms(state: state, live: live, hold: hold.value, step: step) { return hold.value }
         return live
     }
 
@@ -140,8 +151,13 @@ public enum ContinuousCommit {
         var s = state
         s.step = config.step
         var effects: [Effect] = []
+        func emit(_ unit: State.Unit) {
+            s.inFlight = unit; s.priorHold = nil; s.sent.append(unit.value)
+            effects.append(.startCall(unit.attempt, unit.value, unit.use, unit.isFinal, unit.includeDragCall, tag: unit.tag))
+        }
         func submit(_ value: Double, use: Effect.Use = .action, final: Bool = false, dragCall: Bool = config.hasDragCall) {
             guard use == .zero ? config.hasZeroAction : config.hasAnyCall else { return }
+            s.lastSent = value
             s.nextAttempt += 1
             let unit = State.Unit(attempt: s.nextAttempt, value: value, use: use, isFinal: final, includeDragCall: dragCall, tag: s.activeTag)
             if let flight = s.inFlight {
@@ -161,9 +177,18 @@ public enum ContinuousCommit {
                 }
                 if final || s.queued?.isFinal != true { s.queued = unit }
             } else {
-                s.inFlight = unit
-                effects.append(.startCall(unit.attempt, value, use, final, dragCall, tag: unit.tag))
+                emit(unit)
             }
+        }
+        func restore(_ now: Double) {
+            guard let prior = s.priorHold else { return }
+            var previous = s
+            previous.start = prior.start ?? s.start; previous.sent = prior.sent
+            if now < prior.hold.until, !Self.confirms(state: previous, live: s.lastLive, hold: prior.hold.value, step: s.step) {
+                s.hold = prior.hold; s.sent = prior.sent; s.start = prior.start ?? s.start
+                s.shown = prior.hold.value; s.phase = .idle
+            }
+            s.priorHold = nil
         }
         func atBound(_ value: Double, _ bound: Double) -> Bool {
             abs(value - bound) < min(1e-6, config.step / 2)
@@ -212,6 +237,7 @@ public enum ContinuousCommit {
         }
         func release(_ value: Double, _ now: Double) {
             if value == s.start && !s.anySent {
+                if s.inFlight == nil { restore(now) }
                 s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.phase = .idle; return
             }
             let zero = config.hasZeroAction && atZero(value)
@@ -227,7 +253,6 @@ public enum ContinuousCommit {
                 let zeroDone = zero && s.zeroFired && s.lastSent == config.min && s.inFlight == nil && s.queued == nil
                 if !zeroDone && (zero || settled != s.lastSent) {
                     submit(settled, use: zero ? .zero : .action, final: true, dragCall: !zero && !config.hasAction && config.hasDragCall)
-                    s.lastSent = settled
                 } else if s.queued != nil {
                     s.queued?.isFinal = true
                     if !config.hasAction && config.hasDragCall { s.queued?.includeDragCall = true }
@@ -243,24 +268,30 @@ public enum ContinuousCommit {
         switch input {
         case .begin(let start, let now):
             if s.phase == .burst { release(s.shown, now) }
-            s.phase = .drag; s.start = start; s.shown = start; if let tag { s.activeTag = tag }; s.anySent = false; s.lastSent = nil; s.lastSubmitted = nil
+            let prior = s.hold.flatMap { hold in
+                !hold.failed && now < hold.until && s.activeTag == (tag ?? s.activeTag)
+                    ? State.PriorHold(hold: hold, sent: s.sent, start: s.start) : nil
+            }
+            s.phase = .drag; s.start = start; s.shown = start; if let tag { s.activeTag = tag }; s.anySent = false; s.sent = []; s.priorHold = prior; s.lastSent = nil; s.lastSubmitted = nil
             s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.hold = nil
             s.zeroSince = config.hasZeroAction && atZero(start) ? now : nil; s.zeroFired = false
-        case .move(let value, let now): move(value, now)
+        case .move(let value, let now):
+            if s.phase == .drag || s.phase == .burst { move(value, now) }
         case .release(let value, let now): release(value, now)
         case .cancel(let now):
             s.due = nil; s.quietAt = nil; s.burstEndAt = nil
             if s.queued?.isFinal != true { s.queued = nil }
+            if !s.anySent && s.inFlight == nil { restore(now) }
             let transmitted = s.inFlight?.value ?? s.lastSubmitted
             if config.hasAnyCall, let transmitted {
                 s.hold = .init(value: transmitted, until: now + config.holdMs, failed: false); s.shown = transmitted
-            } else { s.shown = s.start }
+            } else if s.hold == nil { s.shown = s.start }
             s.phase = .idle
         case .step(let value, let now):
             if s.phase == .burst, let tag, s.activeTag != tag { release(s.shown, now) }
             if s.phase == .idle {
                 let start = from ?? s.shown
-                s.phase = .burst; s.start = start; s.shown = start; if let tag { s.activeTag = tag }; s.anySent = false; s.lastSent = nil; s.lastSubmitted = nil; s.hold = nil
+                s.phase = .burst; s.start = start; s.shown = start; if let tag { s.activeTag = tag }; s.anySent = false; s.sent = []; s.lastSent = nil; s.lastSubmitted = nil; s.hold = nil
                 s.zeroSince = config.hasZeroAction && atZero(start) ? now : nil; s.zeroFired = false
             }
             move(value, now)
@@ -276,7 +307,7 @@ public enum ContinuousCommit {
                     s.zeroFired = true
                     s.due = nil; s.quietAt = nil
                     submit(config.min, use: .zero, final: false, dragCall: false)
-                    s.lastSent = config.min; s.lastSentAt = now; s.anySent = true
+                    s.lastSentAt = now; s.anySent = true
                     if s.shown != config.min { s.shown = config.min; effects.append(.emitLocalDrag(config.min, tag: s.activeTag)) }
                 }
                 if case .live(let interval, _, _) = config.policy, let due = s.due,
@@ -289,28 +320,32 @@ public enum ContinuousCommit {
                     s.quietAt = nil
                 }
                 if s.phase == .burst, let end = s.burstEndAt, now >= end { release(s.shown, now) }
-            } else if s.phase == .idle, let hold = s.hold, now >= hold.until { s.hold = nil; s.shown = s.lastLive }
+            } else if s.phase == .idle, let hold = s.hold, now >= hold.until { s.hold = nil; s.sent = []; s.shown = s.lastLive }
         case .finished(let attempt, let ok, let now):
             if let done = s.inFlight, done.attempt == attempt {
                 s.inFlight = nil
                 if ok { s.lastSubmitted = done.value }
                 if ok || s.queued?.isFinal == true {
                     if let queued = s.queued {
-                        s.queued = nil; s.inFlight = queued
-                        effects.append(.startCall(queued.attempt, queued.value, queued.use, queued.isFinal, queued.includeDragCall, tag: queued.tag))
+                        s.queued = nil; emit(queued)
                     }
                 } else {
                     s.queued = nil
                     if s.phase == .drag || s.phase == .burst { s.lastSent = nil }
                     else if !done.isFinal, let confirmed = s.lastSubmitted, confirmed != done.value {
-                        if abs(s.lastLive - confirmed) <= config.step / 2 { s.hold = nil; s.shown = s.lastLive }
+                        if Self.confirms(state: s, live: s.lastLive, hold: confirmed, step: config.step) { s.hold = nil; s.sent = []; s.shown = s.lastLive }
                         else { s.hold = .init(value: confirmed, until: now + config.holdMs, failed: false); s.shown = confirmed }
                     } else if s.hold != nil { s.hold?.failed = true; s.shown = s.lastLive }
                 }
             }
         case .liveUpdated(let live, let now):
             s.lastLive = live
-            if s.phase == .idle, let hold = s.hold, !hold.failed, abs(live - hold.value) <= config.step / 2 { s.hold = nil }
+            if let prior = s.priorHold {
+                var previous = s
+                previous.start = prior.start ?? s.start; previous.sent = prior.sent
+                if now >= prior.hold.until || Self.confirms(state: previous, live: live, hold: prior.hold.value, step: s.step) { s.priorHold = nil }
+            }
+            if s.phase == .idle, let hold = s.hold, !hold.failed, Self.confirms(state: s, live: live, hold: hold.value, step: s.step) { s.hold = nil; s.sent = [] }
             if s.phase == .idle, s.inFlight == nil, s.queued == nil,
                s.hold == nil || s.hold?.failed == true || now >= (s.hold?.until ?? 0) { s.shown = live }
         }

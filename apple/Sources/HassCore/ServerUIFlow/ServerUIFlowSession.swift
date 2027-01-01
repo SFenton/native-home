@@ -395,8 +395,14 @@ public final class ServerUIFlowSession {
             Task { @MainActor [weak self] in
                 guard let self, self.started, self.observation == watch else { return }
                 self.generation += 1
-                let local = self.flow.parameters.filter { !$0.value.localStateReads.isEmpty && $0.value.flowReads.isEmpty && $0.value.presentArgReads.isEmpty }
-                if !local.isEmpty, self.flow.parameters.contains(where: { !$0.value.presentArgReads.isEmpty || !$0.value.flowReads.isEmpty }) == false {
+                let local = self.flow.parameters.filter { !$0.value.localStateReads.isEmpty }
+                let localNames = local.reduce(into: Set<String>()) { $0.formUnion($1.value.localStateReads) }
+                let presentNames = self.flow.parameters.reduce(into: Set<String>()) { $0.formUnion($1.value.presentArgReads) }
+                let keys = self.flow.parameters.flatMap(\.value.flowReads)
+                let localChanged = localNames.contains { self.lastContext?.localState[$0] != self.host.localState($0) }
+                let externalChanged = presentNames.contains { self.lastContext?.presentArgs[$0] != self.host.presentArg($0) }
+                    || keys.contains { self.lastContext?.read($0.sourceId, $0.path) != self.host.read($0.sourceId, $0.path) }
+                if localChanged, !externalChanged {
                     let delay = local.compactMap(\.debounceMs).max() ?? 250
                     self.debounceTask?.cancel()
                     self.debounceTask = Task { @MainActor [weak self] in
@@ -406,6 +412,7 @@ public final class ServerUIFlowSession {
                     }
                     return
                 }
+                self.debounceTask?.cancel()
                 // A feed's data is only as new as its last push: a change to what the flow reads reuses it.
                 self.evaluate(clockOnly: self.flow.subscription != nil)
             }
@@ -418,10 +425,10 @@ public final class ServerUIFlowSession {
                 if page { return }
             }
         }
+        lastContext = taken.context
         inFlight = !taken.waiting
         if taken.waiting || (flow.readsClock && flow.clockZone == .home && clock == nil) ||
             (flow.selector != nil && taken.response == nil) || (flow.subscription != nil && lastPush == nil) { return }
-        lastContext = taken.context
         let flow = flow
         runTask = Task { @MainActor [weak self] in
             defer { if let self, self.generation == mine { self.inFlight = false } }

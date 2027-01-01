@@ -36,6 +36,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     let weatherModeScope: UKServerUIWeatherModeScope?
     /// How many pages sit below this one in its stack.
     let depth: Int
+    var frameWasModal = false
+    var frameArguments: [String: JSONValue]?
     weak var renderer: UKServerUIRenderer?
     let continuousLinks = UKServerUIContinuousLinks()
     /// Whether this page is on screen, read by the nodes that tick every second (``UKServerUIScreenPresence``).
@@ -376,7 +378,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         var result = UKServerUIValue<String>.loading
         subtitleBag.observe(track: { [weak self] in
             guard let self, let renderer = self.renderer else { return }
-            result = renderer.bindings.string(subtitle, memory: &self.authoredSheetSubtitleMemory)
+            let bindings = renderer.bindings, previous = bindings.activePage
+            bindings.activePage = self
+            defer { bindings.activePage = previous }
+            result = bindings.string(subtitle, memory: &self.authoredSheetSubtitleMemory)
         }, apply: { [weak self] in
             guard let self else { return }
             switch result {
@@ -626,13 +631,15 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             // clock draws a value that changes every second: it carries `updatesFrequently`, so VoiceOver does not announce each change.
             entry.view.accessibilityTraits.remove(.updatesFrequently)
             let scope = currentCell, presence = presence, view = entry.view
-            entry.bag.around = { @MainActor [weak renderer, weak presence, weak view, weak entry] (run: @MainActor () -> Void) in
+            entry.bag.around = { @MainActor [weak self, weak renderer, weak presence, weak view, weak entry] (run: @MainActor () -> Void) in
                 guard let bindings = renderer?.bindings else { return run() }
                 entry?.runIsVisibility = false
-                let outer = bindings.cell
+                let outer = bindings.cell, page = bindings.activePage
+                bindings.activePage = self
                 if let scope { bindings.cell = scope }
                 let ticks = bindings.appState.gatingSecondClock({ presence?.isOnScreen ?? true }, run)
                 bindings.cell = outer
+                bindings.activePage = page
                 if ticks, entry?.runIsVisibility != true { view?.accessibilityTraits.insert(.updatesFrequently) }
             }
             if !cellKey.isEmpty { entry.view.accessibilityIdentifier = component.node.id + "." + cellKey.replacingOccurrences(of: "#", with: ".") }

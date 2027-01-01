@@ -56,10 +56,22 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         let oldRead = host.read
         let connection = connection
         host.read = { source, path in
+            if case .pipeline(_, let flow)? = document.dataSources.first(where: { $0.id == source }) {
+                let collection = document.scopedSourceIds.contains(source)
+                    ? self.scopedCollection(source, document: document, window: window, presentation: presentation, frame: frame,
+                                            arguments: arguments, appState: appState, localState: localState)
+                    : self.flows.session(source, window: window)?.collection
+                guard flow.output == .record || flow.output == .scalar else { return nil }
+                switch collection?.read(path) {
+                case .value(let value): return value
+                default: return nil
+                }
+            }
             if case .haEntity(_, .presentArg(let name, let parts))? = document.dataSources.first(where: { $0.id == source }) {
                 var value = arguments[name]
                 for part in parts { value = value?[part] }
-                guard let id = value?.string, let state = connection.store.entity(id).state, !state.isUnavailable else { return nil }
+                guard let id = value?.string, id.range(of: "^[a-z][a-z0-9_]*\\.[a-z0-9_]+$", options: .regularExpression) != nil,
+                      let state = connection.store.entity(id).state, !state.isUnavailable else { return nil }
                 if path == ["state"] { return .string(state.state) }
                 guard path.first == "attributes" else { return nil }
                 var result: JSONValue? = .object(state.attributes)

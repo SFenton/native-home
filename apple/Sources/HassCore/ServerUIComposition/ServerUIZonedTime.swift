@@ -51,7 +51,7 @@ public enum ServerUIZonedTime {
     static func resolved(_ text: String, clock: ServerUIClock) -> Int? {
         guard let local = localDate(text, clock: clock) else { return nil }
         if let own = local.offset, let raw = ServerUIDates.parse(text, utcOffsetMinutes: nil) { return raw.instant - own * 60 }
-        return resolve(local.wall.instant, clock.timeZone, preferred: local.dateOnly ? nil : clock.utcOffsetMinutes)
+        return resolve(local.wall.instant, clock.timeZone)
     }
     static func civilText(_ days: Int) -> String? {
         let civil = ServerUIDates.civil(fromDays: days)
@@ -104,8 +104,9 @@ public enum ServerUIZonedTime {
         return zonedText(.init(days: date.wall.days, seconds: hour * 3_600 + minute * 60 + second), clock.timeZone)
     }
     static func weekday(_ days: Int) -> Int { ((days + 3) % 7 + 7) % 7 + 1 }
-    static func patternTokens(_ pattern: String) -> [String]? {
-        var result: [String] = [], chars = Array(pattern.unicodeScalars), index = 0
+    enum PatternToken { case literal(String), token(String) }
+    static func patternTokens(_ pattern: String) -> [PatternToken]? {
+        var result: [PatternToken] = [], chars = Array(pattern.unicodeScalars), index = 0
         while index < chars.count {
             let char = chars[index]
             if char == "'" {
@@ -119,11 +120,11 @@ public enum ServerUIZonedTime {
                     literal.unicodeScalars.append(chars[index]); index += 1
                 }
                 if index == chars.count { return nil }
-                result.append(literal); index += 1; continue
+                result.append(.literal(literal)); index += 1; continue
             }
             let remaining = String(String.UnicodeScalarView(chars[index...]))
-            if let token = tokens.first(where: { remaining.hasPrefix($0) }) { result.append(token); index += token.count; continue }
-            if " -/:.,()|·".unicodeScalars.contains(char) { result.append(String(char)); index += 1; continue }
+            if let token = tokens.first(where: { remaining.hasPrefix($0) }) { result.append(.token(token)); index += token.count; continue }
+            if " -/:.,()|·".unicodeScalars.contains(char) { result.append(.literal(String(char))); index += 1; continue }
             return nil
         }
         return result
@@ -134,6 +135,6 @@ public enum ServerUIZonedTime {
         guard (1...9999).contains(civil.year) else { return nil }
         let weekday = weekdays[((found.wall.days + 4) % 7 + 7) % 7]
         let values = ["YYYY": pad(civil.year, 4), "YY": pad(civil.year % 100), "MMMM": months[civil.month - 1], "MMM": String(months[civil.month - 1].prefix(3)), "MM": pad(civil.month), "M": String(civil.month), "DD": pad(civil.day), "D": String(civil.day), "dddd": weekday, "ddd": String(weekday.prefix(3)), "HH": pad(hour), "H": String(hour), "hh": pad(hour % 12 == 0 ? 12 : hour % 12), "h": String(hour % 12 == 0 ? 12 : hour % 12), "mm": pad(minute), "m": String(minute), "ss": pad(second), "s": String(second), "A": hour < 12 ? "AM" : "PM", "a": hour < 12 ? "am" : "pm"]
-        return tokens.map { values[$0] ?? $0 }.joined()
+        return tokens.map { switch $0 { case .literal(let text): text; case .token(let token): values[token] ?? "" } }.joined()
     }
 }

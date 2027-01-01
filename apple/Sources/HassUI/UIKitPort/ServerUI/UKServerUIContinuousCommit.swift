@@ -35,7 +35,7 @@ final class UKServerUIContinuousCommit {
 
     deinit { MainActor.assumeIsolated { timer?.cancel() } }
 
-    var isHolding: Bool { state.hold != nil || state.inFlight != nil || state.queued != nil }
+    var isHolding: Bool { E.isHolding(state: state, now: now) }
     var isDragging: Bool { state.phase == .drag || state.phase == .burst }
     var shown: Double { state.shown }
     var revision: Int { generation }
@@ -57,18 +57,10 @@ final class UKServerUIContinuousCommit {
     func displayed(_ live: Double?) -> Double? {
         _ = generation
         if let live, lastLive != live {
-            let hadPrevious = lastLive != nil
             lastLive = live
             let result = E.step(state, .liveUpdated(live, now), config: config)
             state = result.state
-            if hadPrevious, state.phase == .idle, state.inFlight == nil, state.queued == nil,
-               let hold = state.hold, !hold.failed {
-                state.hold = nil
-                state.shown = live
-                schedule(nil)
-            } else {
-                schedule(result.wakeAt)
-            }
+            schedule(result.wakeAt)
         }
         guard let live else { return state.phase == .idle ? nil : state.shown }
         if state.phase == .idle, state.inFlight == nil, state.queued == nil, state.hold == nil { state.shown = live; state.lastLive = live }

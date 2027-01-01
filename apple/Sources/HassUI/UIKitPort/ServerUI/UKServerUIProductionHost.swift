@@ -247,7 +247,7 @@ final class UKServerUIProductionHost: UIViewController {
                 scheduleStore: runtime.providers.caller)
             next.scopedCollection = { [weak next, weak providers = runtime.providers, weak appState, sceneID] source, presentation, frame in
                 guard let next, let providers, let value = next.navigation.snapshot.presentations.first(where: { $0.id == presentation }) else { return nil }
-                return providers.scopedCollection(source, document: publication.document, window: sceneID, presentation: presentation, frame: frame,
+                return providers.scopedCollection(source, document: next.publication.document, window: sceneID, presentation: presentation, frame: frame,
                                                   arguments: value.arguments(at: frame), appState: appState, localState: next.localState)
             }
             next.detachPresentation = { [weak providers = runtime.providers] presentation in providers?.flows.detachPresentation(presentation) }

@@ -4,6 +4,37 @@ import Testing
 
 @MainActor
 @Suite struct ServerUINavigationStateTests {
+    @Test func publicationReconcilesFrozenArgumentsAndTruncatesIncompatibleFrames() throws {
+        let parameters = ["id": ServerUIPresentArguments.Parameter(type: "string")]
+        let catalog = ServerUINavigationCatalog(documentID: "doc", initialPageID: "home", initialTabID: nil, tabs: [],
+                                                pageIDs: ["home"], modalIDs: ["outer", "inner"], modalParameters: ["outer": parameters, "inner": parameters])
+        let state = try ServerUINavigationState(catalog: catalog)
+        try state.present(modalID: "outer", arguments: ["id": .string("A"), "removed": .string("old")])
+        try state.push(pageID: "inner", arguments: ["id": .string("B")])
+        let next = ServerUINavigationCatalog(documentID: "doc", initialPageID: "home", initialTabID: nil, tabs: [],
+                                             pageIDs: ["home"], modalIDs: ["outer", "inner"],
+                                             modalParameters: ["outer": ["id": .init(type: "string"), "default": .init(type: "string", default: .string("D"))],
+                                                               "inner": ["id": .init(type: "number")]])
+        try state.apply(catalog: next)
+        #expect(state.snapshot.presentations.first?.arguments == ["id": .string("A"), "default": .string("D")])
+        #expect(state.snapshot.presentations.first?.pages == [])
+    }
+
+    @Test func frameArgumentsAndColumnPreferenceAreKeptByDepth() throws {
+        let catalog = ServerUINavigationCatalog(documentID: "doc", initialPageID: "home", initialTabID: nil, tabs: [],
+                                                pageIDs: ["home", "page"], modalIDs: ["outer", "inner"], modalParameters: [:])
+        let state = try ServerUINavigationState(catalog: catalog)
+        let id = try state.present(modalID: "outer", asColumn: true, arguments: ["root": .string("A")])
+        try state.push(pageID: "page")
+        try state.push(pageID: "inner", arguments: ["frame": .string("B")])
+        let presentation = try #require(state.snapshot.presentations.first)
+        #expect(presentation.frame(at: 1) == 0 && presentation.frame(at: 2) == 2)
+        #expect(presentation.arguments(at: 1) == ["root": .string("A")])
+        #expect(presentation.arguments(at: 2) == ["frame": .string("B")])
+        state.setColumn(id, false)
+        state.setColumn(id, false)
+        #expect(state.snapshot.presentations.first?.isColumn == false)
+    }
     // MARK: - Configured navigation
 
     @Test func arbitraryTabsKeepIndependentPaths() throws {

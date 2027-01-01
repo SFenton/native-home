@@ -178,6 +178,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
     /// The document's Data Flows over the fixture house (a service call or a live feed is refused, as nothing here has a server), and the
     /// performance providers' lists.
     func collections(for document: ServerUICompositionDocument) throws -> [String: ServerUIRowCollection] {
+        if document.dataSources.contains(where: { $0.id == "w04-entity" }) { store.apply(UKRecordPassingGallery.states()) }
         let entities = UKServerUIProductionProviders.entitySources(of: document)
         let local = try localState(for: document)
         var result = flows.collections(for: document, window: flowWindow, start: true, hostKey: entities) {
@@ -207,6 +208,27 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
         let state = try ServerUILocalState(fields: document.localState)
         localState = state
         return state
+    }
+
+    func scopedCollection(_ source: String, document: ServerUICompositionDocument, presentation: UUID, frame: Int,
+                          arguments: [String: JSONValue]) -> ServerUIRowCollection? {
+        guard case .pipeline(_, let flow)? = document.dataSources.first(where: { $0.id == source }) else { return nil }
+        let entities = UKServerUIProductionProviders.entitySources(of: document)
+        var host = UKServerUIProductionProviders.flowHost(store: store, feed: nil, entitySources: entities, user: { nil }, appState: nil,
+                                                          call: { _, _, _, _, _ in throw UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery") })
+        host.presentArg = { arguments[$0] }
+        host.localState = { [weak self] id in self?.localState?.values[id]?.json }
+        let read = host.read
+        host.read = { [weak self] source, path in
+            if case .pipeline(_, let flow)? = document.dataSources.first(where: { $0.id == source }),
+               flow.output == .record || flow.output == .scalar,
+               let collection = self?.scopedCollection(source, document: document, presentation: presentation, frame: frame, arguments: arguments) {
+                if case .value(let value) = collection.read(path) { return value }
+                return nil
+            }
+            return read(source, path)
+        }
+        return flows.scoped(source, flow: flow, window: flowWindow, presentation: presentation, frame: frame, host: host)
     }
 
     private func profile(id: String, current: @escaping () -> Bool) -> UKServerUIProfileProvider {

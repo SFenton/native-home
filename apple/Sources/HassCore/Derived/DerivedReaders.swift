@@ -21,7 +21,7 @@ public final class DerivedReaders {
     /// Creates an empty collector, one per observation.
     public init() {}
 
-    deinit {
+    nonisolated deinit {
         guard !endActions.isEmpty else { return }
         // Most observations hold no end action; avoid actor deinitialisation for those empty collectors.
         if Thread.isMainThread {

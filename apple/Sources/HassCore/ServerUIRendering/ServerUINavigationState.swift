@@ -31,7 +31,7 @@ public final class ServerUINavigationState {
         /// The root stack the presentation sits over.
         public let root: Root
         /// Whether it is an adaptive detail column beside the page rather than a sheet over it.
-        public let isColumn: Bool
+        public fileprivate(set) var isColumn: Bool
         public var arguments: [String: JSONValue] = [:]
         public var frames: [Int: [String: JSONValue]] = [:]
         /// Pages pushed inside the presentation.
@@ -222,6 +222,12 @@ public final class ServerUINavigationState {
         snapshot.presentations.removeSubrange(index...)
     }
 
+    public func setColumn(_ presentationID: UUID, _ value: Bool) {
+        guard let index = snapshot.presentations.firstIndex(where: { $0.id == presentationID }),
+              snapshot.presentations[index].isColumn != value else { return }
+        snapshot.presentations[index].isColumn = value
+    }
+
     // MARK: - Publication reconciliation
 
     /// Keeps paths and presentation identities when their configured destinations still exist.
@@ -244,7 +250,20 @@ public final class ServerUINavigationState {
             guard next.modals.contains(presentation.modalID),
                   let parentPath = presentations.last?.pages ?? stacks[presentation.root],
                   parentPath.starts(with: presentation.presenterPath) else { break }
+            guard let rootArguments = reconcile(presentation.arguments, parameters: next.parameters[presentation.modalID] ?? [:]) else { break }
+            presentation.arguments = rootArguments
             presentation.pages = Array(presentation.pages.prefix(while: { next.pages.contains($0) || next.modals.contains($0) }))
+            for (depth, arguments) in presentation.frames {
+                guard depth > 0, depth <= presentation.pages.count, next.modals.contains(presentation.pages[depth - 1]) else {
+                    presentation.frames.removeValue(forKey: depth); continue
+                }
+                guard let compatible = reconcile(arguments, parameters: next.parameters[presentation.pages[depth - 1]] ?? [:]) else {
+                    presentation.pages = Array(presentation.pages.prefix(depth - 1))
+                    presentation.frames = presentation.frames.filter { $0.key < depth }
+                    break
+                }
+                presentation.frames[depth] = compatible
+            }
             presentations.append(presentation)
         }
         let selection = stacks[snapshot.selection] == nil ? next.initialSelection : snapshot.selection
@@ -256,9 +275,20 @@ public final class ServerUINavigationState {
 
     // MARK: - Destination catalog
 
+    private func reconcile(_ arguments: [String: JSONValue], parameters: [String: ServerUIPresentArguments.Parameter]) -> [String: JSONValue]? {
+        var result = ServerUIPresentArguments.defaults(parameters)
+        for (name, value) in arguments {
+            guard let parameter = parameters[name] else { continue }
+            guard ServerUIPresentArguments.fits(value, parameter) else { return nil }
+            result[name] = value
+        }
+        return parameters.allSatisfy { name, parameter in parameter.optional || parameter.default != nil || result[name] != nil } ? result : nil
+    }
+
     private struct Catalog {
         let pages: Set<String>
         let modals: Set<String>
+        let parameters: [String: [String: ServerUIPresentArguments.Parameter]]
         let tabRoots: [String: String]
         let initialSelection: Root
         let rootStacks: [Root: [String]]
@@ -277,6 +307,7 @@ public final class ServerUINavigationState {
             }
             self.pages = pages
             self.modals = modals
+            parameters = document.modalParameters
             tabRoots = Dictionary(tabs.map { ($0.id, $0.pageId) }, uniquingKeysWith: { first, _ in first })
             initialSelection = document.initialTabID.map(Root.tab) ?? .initial
             var stacks: [Root: [String]] = [.initial: [document.initialPageID]]

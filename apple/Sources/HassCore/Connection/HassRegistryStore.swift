@@ -37,6 +37,7 @@ public final class HassRegistryStore {
     @ObservationIgnored private var debounce: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var homeZoneTask: Task<Void, Never>?
+    @ObservationIgnored private var homeZoneGeneration = 0
 
     public init(command: @escaping @Sendable (String) async throws -> JSONValue,
                 subscribe: @escaping (String, @escaping @Sendable () -> Void) -> @Sendable () -> Void = { _, _ in {} }) {
@@ -51,6 +52,9 @@ public final class HassRegistryStore {
                 Task { @MainActor [weak self] in self?.changed() }
             })
         }
+        subscriptions.append(subscribe("core_config_updated") { [weak self] in
+            Task { @MainActor [weak self] in self?.reloadHomeZone() }
+        })
         reload()
     }
 
@@ -59,6 +63,10 @@ public final class HassRegistryStore {
         subscriptions = []
         task?.cancel()
         debounce?.cancel()
+        homeZoneTask?.cancel()
+        homeZoneTask = nil
+        homeZoneGeneration += 1
+        homeTimeZone = nil
         generation += 1
     }
 
@@ -101,13 +109,31 @@ public final class HassRegistryStore {
     }
 
     public func loadHomeZone() {
-        guard homeZoneTask == nil, homeTimeZone == nil else { return }
+        guard homeZoneTask == nil else { return }
+        fetchHomeZone()
+    }
+
+    private func reloadHomeZone() {
+        homeZoneTask?.cancel()
+        homeZoneTask = nil
+        fetchHomeZone()
+    }
+
+    private func fetchHomeZone() {
+        homeZoneGeneration += 1
+        let mine = homeZoneGeneration
         homeZoneTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            defer { self.homeZoneTask = nil }
-            guard let value = try? await self.command("get_config"), let zone = value["time_zone"]?.string,
-                  TimeZone(identifier: zone) != nil else { return }
-            self.homeTimeZone = zone
+            defer { if self.homeZoneGeneration == mine { self.homeZoneTask = nil } }
+            do {
+                let value = try await self.command("get_config")
+                guard mine == self.homeZoneGeneration, !Task.isCancelled else { return }
+                let zone = value["time_zone"]?.string
+                self.homeTimeZone = zone.flatMap { TimeZone(identifier: $0) == nil ? nil : $0 }
+            } catch {
+                guard mine == self.homeZoneGeneration, !Task.isCancelled else { return }
+                self.homeTimeZone = nil
+            }
         }
     }
 

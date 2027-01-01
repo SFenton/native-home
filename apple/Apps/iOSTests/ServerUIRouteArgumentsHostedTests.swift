@@ -18,10 +18,10 @@ final class ServerUIRouteArgumentsHostedTests: XCTestCase {
         XCTAssertEqual(third["records"]?.array?.count, 5)
         XCTAssertEqual(third["has_more"]?.bool, false)
         XCTAssertEqual(gallery.clock.timeZone, "America/Los_Angeles")
-        gallery.search("Record B")
+        gallery.search("Demo Item B")
         let filtered = try XCTUnwrap(gallery.call("demo", "records", [:]))
         XCTAssertEqual(filtered["records"]?.array?.count, 1)
-        XCTAssertEqual(filtered["records"]?.array?.first?["id"]?.string, "B")
+        XCTAssertEqual(filtered["records"]?.array?.first?["id"]?.string, "item-02")
     }
 
     func testRepeatFooterShowsRetryAndLoading() {
@@ -96,13 +96,25 @@ final class ServerUIRouteArgumentsHostedTests: XCTestCase {
         }, localState: { [weak state] id in state?.values[id]?.json }, clock: { gallery.clock })
         let session = ServerUIFlowSession(flow: flow, collection: collection, host: host)
         let store = EntityStore()
+        store.replaceAll(UKRecordPassingGallery.states())
         let renderer = try UKServerUIRenderer(publication: publication, context: UKContext(store: store, caller: HostedCaller()),
                                               backdrop: ServerUIRendererFixture.backdrop(), collections: ["w04-flow": collection], localState: state)
+        let flows = UKServerUIFlowWindows()
+        let flowWindow = UUID()
+        renderer.scopedCollection = { [weak renderer] source, presentation, frame in
+            guard let renderer, let value = renderer.navigation.snapshot.presentations.first(where: { $0.id == presentation }),
+                  case .pipeline(_, let flow)? = publication.document.dataSources.first(where: { $0.id == source }) else { return nil }
+            let arguments = value.arguments(at: frame)
+            let host = ServerUIFlowHost(presentArg: { arguments[$0] })
+            return flows.scoped(source, flow: flow, window: flowWindow, presentation: presentation, frame: frame, host: host)
+        }
+        renderer.detachPresentation = { flows.detachPresentation($0) }
+        renderer.detachPresentationFrame = { flows.detachPresentationFrame($0, frame: $1) }
         let ipad = UIDevice.current.userInterfaceIdiom == .pad
         let size = ipad ? CGSize(width: 820, height: 1180) : CGSize(width: 390, height: 844)
         let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
         session.start()
-        defer { session.stop() }
+        defer { session.stop(); flows.detach(flowWindow) }
         let root = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
         func find(_ view: UIView) -> UKRepeatView? {
             if let view = view as? UKRepeatView { return view }
@@ -126,9 +138,18 @@ final class ServerUIRouteArgumentsHostedTests: XCTestCase {
             try renderer.perform(.dismiss(scope: .currentModal), from: current)
             let dismissed = await HostedPage.settle { renderer.modal == nil }
             XCTAssertTrue(dismissed)
+            HostedPage.wait(0.35)
+        }
+        func ready() -> Bool {
+            guard let view = renderer.modal?.view, let page = renderer.modal?.viewControllers.compactMap({ $0 as? UKServerUIPage }).last,
+                  let button = HostedPage.descendants(of: view).compactMap({ $0 as? UKPrimaryButton }).first(where: { $0.title == "Replace with Record B" }) else { return false }
+            return renderer.isEnabled(.present(modalId: "w04-detail", arguments: [:], ifPresented: .replace), from: page) && button.isEnabled && button.alpha > 0.99
         }
         func scroll(_ bottom: Bool) {
             guard let scroll = root.pageScroll else { return }
+            list.layoutIfNeeded()
+            root.view.layoutIfNeeded()
+            scroll.layoutIfNeeded()
             let offset = bottom ? max(-scroll.adjustedContentInset.top, scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom) : -scroll.adjustedContentInset.top
             scroll.setContentOffset(.init(x: 0, y: offset), animated: false)
             root.view.layoutIfNeeded()
@@ -143,6 +164,10 @@ final class ServerUIRouteArgumentsHostedTests: XCTestCase {
         HostedPage.wait(0.5)
         let detail = try XCTUnwrap(renderer.modal?.view)
         XCTAssertTrue(HostedPage.labels(in: detail).contains { $0.contains("Frozen argument: A") })
+        let scopedA = await HostedPage.settle { HostedPage.labels(in: detail).contains("Scoped entity: Live A") && HostedPage.labels(in: detail).contains("Scoped flow: A") }
+        XCTAssertTrue(scopedA)
+        let readyA = await HostedPage.settle { ready() }
+        XCTAssertTrue(readyA)
         shoot("a")
         try await dismiss()
         try open(1)
@@ -150,6 +175,12 @@ final class ServerUIRouteArgumentsHostedTests: XCTestCase {
             renderer.modal?.view.map { HostedPage.labels(in: $0).contains { $0.contains("Frozen argument: B") } } == true
         }
         XCTAssertTrue(directB)
+        let scopedB = await HostedPage.settle {
+            renderer.modal?.view.map { HostedPage.labels(in: $0).contains("Scoped entity: Live B") && HostedPage.labels(in: $0).contains("Scoped flow: B") } == true
+        }
+        XCTAssertTrue(scopedB)
+        let readyB = await HostedPage.settle { ready() }
+        XCTAssertTrue(readyB)
         shoot("b")
         try await dismiss()
         try open(0)
@@ -161,9 +192,15 @@ final class ServerUIRouteArgumentsHostedTests: XCTestCase {
             renderer.modal?.view.map { HostedPage.labels(in: $0).contains { $0.contains("Frozen argument: B") } } == true
         }
         XCTAssertTrue(replaced)
+        let scopedReplacement = await HostedPage.settle {
+            renderer.modal?.view.map { HostedPage.labels(in: $0).contains("Scoped entity: Live B") && HostedPage.labels(in: $0).contains("Scoped flow: B") } == true
+        }
+        XCTAssertTrue(scopedReplacement)
+        let readyReplacement = await HostedPage.settle { ready() }
+        XCTAssertTrue(readyReplacement)
         shoot("replace")
         try await dismiss()
-        try state.set(.string("Record B"), for: "w04-search")
+        try state.set(.string("Demo Item B"), for: "w04-search")
         let filtered = await HostedPage.settle { collection.records.count == 1 }
         XCTAssertTrue(filtered)
         shoot("search")
@@ -172,7 +209,7 @@ final class ServerUIRouteArgumentsHostedTests: XCTestCase {
         XCTAssertTrue(empty)
         shoot("filtered-empty")
         try state.set(.string(""), for: "w04-search")
-        let restored = await HostedPage.settle { collection.records.count == 20 }
+        let restored = await HostedPage.settle { collection.records.count == 20 && list.drawnCells.count == 20 }
         XCTAssertTrue(restored)
         scroll(true)
         HostedPage.wait(0.15)
@@ -180,6 +217,24 @@ final class ServerUIRouteArgumentsHostedTests: XCTestCase {
         session.loadMore()
         let failed = await HostedPage.settle { collection.nextPageFailed }
         XCTAssertTrue(failed)
+        let footer = try XCTUnwrap(list.subviews.compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "repeat.load-more" })
+        let retry = await HostedPage.settle { footer.title(for: .normal) == "Retry" && !footer.isHidden && footer.bounds.height > 0 && footer.frame.minY > 0 }
+        XCTAssertTrue(retry)
+        scroll(true)
+        HostedPage.wait(0.15)
+        footer.setNeedsLayout()
+        footer.layoutIfNeeded()
+        if let scroll = root.pageScroll {
+            let frame = footer.convert(footer.bounds, to: scroll)
+            XCTAssertTrue(frame.maxY <= scroll.bounds.maxY + scroll.contentOffset.y + 1, "\(frame) scroll \(scroll.bounds) offset \(scroll.contentOffset) size \(scroll.contentSize)")
+            let visible = footer.convert(footer.bounds, to: window)
+            XCTAssertTrue(visible.minY >= 0 && visible.maxY <= window.bounds.maxY + 1,
+                          "retry \(visible) window \(window.bounds) list \(list.frame) footer \(footer.frame) scroll \(scroll.bounds) offset \(scroll.contentOffset) size \(scroll.contentSize)")
+        }
+        XCTAssertEqual(footer.currentTitle, "Retry")
+        XCTAssertEqual(footer.titleLabel?.text, "Retry")
+        XCTAssertTrue(footer.titleLabel?.isHidden == false)
+        XCTAssertTrue((footer.titleLabel?.alpha ?? 0) > 0)
         shoot("retry")
         session.loadMore()
         let more = await HostedPage.settle { collection.records.count == 40 }

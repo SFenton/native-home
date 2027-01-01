@@ -234,8 +234,8 @@ public enum ServerUIFlowEvaluator {
         case .number: if case .number(let number) = value { return .number(number) } else { return nil }
         case .date:
             guard case .string(let text) = value,
-                  let time = context.clock.map({ ServerUIDates.wallTime(text, clock: $0) }) ?? ServerUIDates.parse(text, utcOffsetMinutes: nil) else { return nil }
-            return .number(Double(time.instant))
+                  let clock = context.clock, let instant = ServerUIZonedTime.resolved(text, clock: clock) else { return nil }
+            return .number(Double(instant))
         }
     }
 
