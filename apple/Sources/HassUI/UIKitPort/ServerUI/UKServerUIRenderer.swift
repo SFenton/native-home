@@ -410,7 +410,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             guard let self, let page = self.allPages.first(where: { $0.view.window != nil }) as? UKServerUIPage,
                   let navigation = UKServerUIActionHost.navigation(action) else { return }
             try? self.perform(navigation, from: page)
-        })
+        }, player: { [weak self] id, command, owner in await self?.runPlayer(id, command: command, owner: owner) ?? .ignored })
         tabBag.logicTally = bindings.logicTally
         bindings.readerProvider = { [unowned self] in self.reader() }
         bindings.flowCollection = { [weak self] in self?.flowCollection($0) }
@@ -1580,7 +1580,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 }
             case .domain(let action): try power(action, from: page, source: source, symbol: symbol)
             case .player(let id, let command):
-                Task { let result = await self.bindings.cameras[id]?.command(command); completion?(result == .succeeded) }
+                Task { let result = await self.runPlayer(id, command: command, owner: ObjectIdentifier(page)); completion?(result == .succeeded) }
             case .callService(let call):
                 try runCall(call, from: page, source: source, control: control, controlValues: controlValues,
                             site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
@@ -1596,7 +1596,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self) != nil
                     }, choose: { [weak self, weak page] step, message in
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self)
-                    })
+                    }, surfaceOwner: ObjectIdentifier(page))
                     if outcome.state == .failed { self.callRunner.recordFailure(visual) }
                     completion?(outcome.state == .succeeded)
                 }
@@ -1708,6 +1708,17 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
     }
 
+    func runPlayer(_ id: String, command: String, owner: ObjectIdentifier?) async -> ServerUIActionState {
+        guard let stream = bindings.cameras[id], !stream.isPrivate else { return .ignored }
+        if command == "save-frame", !stream.canSave { return .ignored }
+        let result = await stream.command(command, owner: owner)
+        if command == "save-frame", stream.photosDenied {
+            let page = owner.flatMap { owner in allPages.compactMap { $0 as? UKServerUIPage }.first { ObjectIdentifier($0) == owner } } ?? allPages.compactMap { $0 as? UKServerUIPage }.first { $0.view.window != nil }
+            if let page { UKServerUIActionHost.photosDenied(from: page); stream.acknowledgePhotosDenied() }
+        }
+        return result
+    }
+
     /// Whether `action` can run now: not blocked by a busy command, an alert, a flight or an exit guard.
     /// - Parameters:
     ///   - action: The action to test.
@@ -1729,7 +1740,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         case .domain(let action):
             return bindings.bedroom(action.sourceId)?.powerSpec()?.phase == .ready
         case .push: return true
-        case .player(let id, let command): return bindings.cameras[id] != nil && (command != "start-pip" || bindings.cameras[id]?.pip.available == true)
+        case .player(let id, let command):
+            guard let stream = bindings.cameras[id], !stream.isPrivate else { return false }
+            if command == "save-frame" { return stream.canSave }
+            if command == "start-pip" { stream.refreshPiP(); return stream.pip.available }
+            return true
         case .callService: return pageContext.caller != nil
         case .sequence(let sequence):
             return (!sequence.callsService || pageContext.caller != nil)

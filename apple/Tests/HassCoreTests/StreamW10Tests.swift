@@ -22,5 +22,19 @@ struct StreamW10Tests {
         #expect(ServerUIStream.phase(pending: true, hidden: true, entity: nil, live: true, offline: false, poster: true, attempt: true, previouslyLive: true) == "unavailable")
         #expect(ServerUIStream.phase(pending: false, hidden: false, entity: nil, live: false, offline: false, poster: true, attempt: true, previouslyLive: true) == "reconnecting")
         #expect(ServerUIStream.phase(pending: false, hidden: false, entity: nil, live: false, offline: true, poster: true, attempt: false, previouslyLive: false) == "snapshot")
+        #expect(ServerUIStream.phase(pending: false, hidden: false, entity: nil, live: false, offline: false, poster: false, attempt: false, previouslyLive: true) == "unavailable")
+    }
+    @Test func repeatedModesAdvanceTheActiveIndex() {
+        var state = StreamState(modes: [.hls, .hls, .webRTC]); #expect(state.activeIndex == 0); state.failed(.hls); #expect(state.activeIndex == 1); state.failed(.hls); #expect(state.activeIndex == 2)
+    }
+    @MainActor @Test func sequencePlayerReceivesTheSurfaceOwner() async {
+        var received: (String, String, ObjectIdentifier?)?
+        var host = ServerUIActionHost { _ in .null }
+        host.player = { id, command, owner in received = (id, command, owner); return .succeeded }
+        let engine = ServerUIActionEngine(host: host)
+        let sequence = ServerUIActionSequence(evaluating: .object(["type": "sequence", "steps": .array([.object(["type": "player", "sourceId": "stream", "command": "unmute"])])]))
+        let owner = ObjectIdentifier(NSObject())
+        let result = await engine.sequence(sequence, controlKey: "control", surfaceOwner: owner)
+        #expect(result.state == .succeeded && received?.0 == "stream" && received?.1 == "unmute" && received?.2 == owner)
     }
 }

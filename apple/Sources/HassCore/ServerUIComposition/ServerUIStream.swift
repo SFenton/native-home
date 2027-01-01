@@ -14,6 +14,7 @@ public struct ServerUIStream: Equatable, Sendable {
     public let aspectRatio: Double
     public let poster: Poster?
     public let snapshotRefreshSeconds: Int?
+    public init(entityId: String?, transports: [Transport], aspectRatio: Double, poster: Poster?, snapshotRefreshSeconds: Int?) { self.entityId = entityId; self.transports = transports; self.aspectRatio = aspectRatio; self.poster = poster; self.snapshotRefreshSeconds = snapshotRefreshSeconds }
     public var posterEntity: String? { if case .entityPicture(let value) = poster { return value }; return entityId }
     public static func validHAPath(_ value: String) -> Bool {
         guard value.utf8.count <= 240, value.range(of: #"^/api/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_.-]+)*$"#, options: .regularExpression) != nil,
@@ -59,4 +60,5 @@ public struct ServerUIVideo: Equatable, Sendable {
     public let corner: String
     public let placeholderSymbol: String
     public let a11y: ServerUIRemoteImage.Accessibility
+    public init(node: ServerUICompositionDocument.Node, sourceId: String, aspect: String, fit: String, corner: String, placeholderSymbol: String, a11y: ServerUIRemoteImage.Accessibility) { self.node = node; self.sourceId = sourceId; self.aspect = aspect; self.fit = fit; self.corner = corner; self.placeholderSymbol = placeholderSymbol; self.a11y = a11y }
 }

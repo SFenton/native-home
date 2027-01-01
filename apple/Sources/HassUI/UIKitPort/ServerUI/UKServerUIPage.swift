@@ -507,6 +507,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         weatherAtmosphere?.isHidden = true
         groundObservation?.pause()
         presence.isOnScreen = false
+        renderer?.bindings.cameras.values.forEach { $0.closed(ObjectIdentifier(self)) }
         syncForecastDemand()
         restNodes()
         nodes.values.compactMap { $0.view as? UKServerUILocalTabs }.forEach { $0.departed() }

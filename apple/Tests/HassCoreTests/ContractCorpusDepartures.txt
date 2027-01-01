@@ -31,7 +31,6 @@ sh.sheet-reveal@1
 sh.stack-background-action@1
 sh.tabs-visibility@1
 sh.text-ticker-wrap@1
-sh.video-camera-source@1
 sh.wake-tile-face@1
 sh.weather-briefing-reads@1
 sh.weather-current-reads@1

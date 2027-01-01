@@ -21,4 +21,3 @@ final class HostedCaller: HassServiceCalling {
         if fails { throw Failure() }
     }
 }
-

@@ -259,6 +259,7 @@ final class StreamLiveModel {
     private func scheduleUpgrade() {
         guard isRunning, state.canUpgrade, state.mode == .hls, state.modes.contains(.webRTC),
               upgradeAttempts < upgradeDelays.count else { return }
+        if camera.authored, camera.transports.first?.mode != .webRTC { return }
         let delay = upgradeDelays[upgradeAttempts]
         upgradeAttempts += 1
         let current = generation
@@ -431,10 +432,16 @@ final class StreamLiveModel {
         _ = await connection.awaitConnected(timeout: .seconds(10))
     }
 
+    func transport(at index: Int? = nil) -> ServerUIStream.Transport? {
+        let position = index ?? state.activeIndex
+        guard camera.transports.indices.contains(position) else { return nil }
+        return camera.transports[position]
+    }
+
     private func openHLS(_ connection: HassConnection, generation current: Int) async throws {
         await waitForSocket(connection)
         guard current == generation else { throw CancellationError() }
-        let external = camera.transports.compactMap { if case .hls(let url) = $0 { url } else { nil } }.first
+        let external = transport().flatMap { if case .hls(let url) = $0 { url } else { nil } }
         let path = external == nil ? try await connection.cameraStreamPath(entityId: camera.entityId) : nil
         guard current == generation else { throw CancellationError() }
         guard let url = external.flatMap(URL.init(string:)) ?? path.flatMap({ StreamEndpoints.hlsURL(path: $0, baseURL: connection.server.baseURL) }) else {
@@ -468,7 +475,7 @@ final class StreamLiveModel {
         #if canImport(WebRTC) && canImport(UIKit)
         await waitForSocket(connection)
         guard current == generation else { throw CancellationError() }
-        let transport = camera.transports.first { if case .webrtc = $0 { true } else { false } }
+        let transport = transport(at: asCandidate ? 0 : nil)
         var path = StreamEndpoints.webRTCSocketPath, external: String?, signalling = "go2rtc", stream = camera.rtcStreamId
         if case .webrtc(let kind, let local, let url, let name) = transport { signalling = kind; path = local ?? path; external = url; stream = name ?? stream }
         if signalling == "whep" {
@@ -509,7 +516,7 @@ final class StreamLiveModel {
     }
 
     private func openMJPEG(_ connection: HassConnection, generation current: Int) async throws {
-        let transport = camera.transports.first { if case .mjpeg = $0 { true } else { false } }
+        let transport = transport()
         var path: String?, external: String?
         if case .mjpeg(let local, let url) = transport { path = local; external = url }
         let fallback = "/api/camera_proxy_stream/" + camera.entityId
@@ -524,7 +531,7 @@ final class StreamLiveModel {
         }
     }
     private func openRTSP(_ connection: HassConnection, generation current: Int) async throws {
-        guard let transport = camera.transports.first(where: { if case .rtsp = $0 { true } else { false } }), case .rtsp(let url, let path, let external) = transport,
+        guard let transport = transport(), case .rtsp(let url, let path, let external) = transport,
               path != nil || external != nil else { throw URLError(.unsupportedURL) }
         guard external != nil || path != nil else { throw URLError(.badURL) }
         let signed: String

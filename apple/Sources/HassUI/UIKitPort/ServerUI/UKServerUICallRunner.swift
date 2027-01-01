@@ -16,6 +16,7 @@ final class UKServerUICallRunner {
         var revision: @MainActor () -> Int = { 0 }
         var refresh: @MainActor (JSONValue) async throws -> Void = { _ in }
         var navigate: @MainActor (JSONValue) -> Void = { _ in }
+        var player: @MainActor (String, String, ObjectIdentifier?) async -> ServerUIActionState = { _, _, _ in .ignored }
         var changed: @MainActor () -> Void = {}
     }
     @ObservationIgnored private let context: UKContext
@@ -68,6 +69,7 @@ final class UKServerUICallRunner {
         host.notify = { environment.changed() }
         host.refresh = { try await environment.refresh($0) }
         host.navigate = { environment.navigate($0) }
+        host.player = { await environment.player($0, $1, $2) }
         engine = ServerUIActionEngine(host: host)
         engine.store.onTimeout = { [weak self] site in
             self?.revision += 1
@@ -91,11 +93,12 @@ final class UKServerUICallRunner {
                    target: @escaping @MainActor (String) -> String?,
                    revision: @escaping @MainActor () -> Int,
                    refresh: @escaping @MainActor (JSONValue) async throws -> Void = { _ in },
-                   navigate: @escaping @MainActor (JSONValue) -> Void = { _ in }) {
+                   navigate: @escaping @MainActor (JSONValue) -> Void = { _ in },
+                   player: @escaping @MainActor (String, String, ObjectIdentifier?) async -> ServerUIActionState = { _, _, _ in .ignored }) {
         environment.reader = reader; environment.liveReader = liveReader; environment.localValue = local
         environment.setLocal = setLocal; environment.target = target; environment.revision = revision
         environment.changed = { [weak self] in self?.revision += 1 }
-        environment.refresh = refresh; environment.navigate = navigate
+        environment.refresh = refresh; environment.navigate = navigate; environment.player = player
         engine.store.localValue = local
         engine.store.setLocal = { if setLocal($0, $1) {} }
     }

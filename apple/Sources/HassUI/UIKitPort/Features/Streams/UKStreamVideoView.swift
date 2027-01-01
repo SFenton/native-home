@@ -29,6 +29,8 @@ final class UKStreamVideoView: UIView, UKGridMeasuring {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     func configure(_ value: ServerUIVideo, source: UKServerUIStreamSource) {
         self.value = value; self.source = source; owner = ObjectIdentifier(self)
+        poster.onReadyChange = { [weak self, weak source] _ in guard let self, let source else { return }; source.drawn(self.poster.hasImage); self.placeholder.isHidden = self.poster.hasImage || self.still.image != nil || source.model.state.phase == .live }
+        source.drawn(poster.hasImage)
         layer.cornerRadius = value.corner == "card" ? 22 : 0; layer.cornerCurve = .continuous
         placeholder.image = UIImage(systemName: value.placeholderSymbol)
         player.playerLayer.videoGravity = value.fit == "cover" ? .resizeAspectFill : .resizeAspect
@@ -48,7 +50,6 @@ final class UKStreamVideoView: UIView, UKGridMeasuring {
             self.still.isHidden = self.still.image == nil || model.state.mode == .hls && model.state.phase == .live
             self.poster.isHidden = model.state.phase == .live || self.still.image != nil
             self.placeholder.isHidden = self.poster.hasImage || self.still.image != nil || model.state.phase == .live
-            source.drawn(self.poster.hasImage)
         }
     }
     private func sync(_ visible: Bool) { source?.visible(owner, visible) }

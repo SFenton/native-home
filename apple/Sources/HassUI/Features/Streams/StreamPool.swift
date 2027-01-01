@@ -136,7 +136,7 @@ final class StreamPool {
     /// invalidates a view. Views observe the returned model's own state.
     func model(for camera: StreamDescriptor) -> StreamLiveModel {
         if let model = models[camera.id] { return model }
-        let model = StreamLiveModel(camera: camera, modes: camera.transports.isEmpty ? modes : camera.transports.map(\.mode), opener: opener, stallAfter: stallAfter,
+        let model = StreamLiveModel(camera: camera, modes: camera.authored ? camera.transports.map(\.mode) : camera.transports.isEmpty ? modes : camera.transports.map(\.mode), opener: opener, stallAfter: stallAfter,
                                    stallCheckInterval: stallCheckInterval, upgradeDelays: upgradeDelays,
                                    frameCounter: frameCounter)
         model.onExhausted = { [weak self] in self?.exhausted(camera) }
@@ -163,6 +163,7 @@ final class StreamPool {
     func appear(_ camera: StreamDescriptor, connection: HassConnection) -> StreamLiveModel {
         self.connection = connection
         let model = model(for: camera)
+        guard !camera.authored || !camera.transports.isEmpty else { return model }
         retryAttempts[camera.id] = nil
         pauseTasks[camera.id]?.cancel()
         pauseTasks[camera.id] = nil
@@ -203,6 +204,7 @@ final class StreamPool {
 
     /// Restarts a camera whose modes all failed (the viewer's retry).
     func retry(_ camera: StreamDescriptor, connection: HassConnection) {
+        guard !camera.authored || !camera.transports.isEmpty else { return }
         self.connection = connection
         retryAttempts[camera.id] = nil
         retention.retry(camera.id)

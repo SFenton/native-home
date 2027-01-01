@@ -1,22 +1,27 @@
 import Foundation
 import HassCore
+import Observation
 #if os(iOS)
-import AVKit
+@preconcurrency import AVKit
 import AVFoundation
 import CoreMedia
 import CoreVideo
 import UIKit
 #endif
 
-@MainActor
+@MainActor @Observable
 final class StreamPiPController: NSObject {
     private(set) var active = false
     private(set) var available = false
-    private var lease: ((Bool) -> Void)?
+    @ObservationIgnored private var lease: ((Bool) -> Void)?
     #if os(iOS)
-    private var controller: AVPictureInPictureController?
-    private var sampleLayer: AVSampleBufferDisplayLayer?
-    private var feed: Task<Void, Never>?
+    @ObservationIgnored private var controller: AVPictureInPictureController?
+    @ObservationIgnored private var delegate: StreamPiPDelegate?
+    @ObservationIgnored private var sampleLayer: AVSampleBufferDisplayLayer?
+    @ObservationIgnored private var feed: Task<Void, Never>?
+    @ObservationIgnored private let playback = StreamPiPPlayback()
+    @ObservationIgnored private var configuredMode: StreamMode?
+    @ObservationIgnored private weak var configuredPlayer: AVPlayer?
     #endif
     func configure(_ model: StreamLiveModel, lease: @escaping (Bool) -> Void) {
         self.lease = lease
@@ -25,12 +30,14 @@ final class StreamPiPController: NSObject {
         available = false
         #else
         guard !active else { return }
+        if configuredMode == model.state.mode && (model.state.mode != .hls || configuredPlayer === model.hlsPlayer) && available { return }
+        configuredMode = model.state.mode; configuredPlayer = model.hlsPlayer
         if model.state.mode == .hls, let player = model.hlsPlayer, AVPictureInPictureController.isPictureInPictureSupported() {
-            let layer = AVPlayerLayer(player: player); controller = AVPictureInPictureController(playerLayer: layer); available = controller != nil
+            let layer = AVPlayerLayer(player: player); controller = AVPictureInPictureController(playerLayer: layer); delegate = StreamPiPDelegate(start: { [weak self] in self?.started() }, failure: { [weak self] in self?.available = false; self?.ended() }, stop: { [weak self] in self?.ended() }); controller?.delegate = delegate; available = controller != nil
         } else if [.webRTC, .rtsp].contains(model.state.mode), model.state.phase == .live, AVPictureInPictureController.isPictureInPictureSupported() {
             let layer = AVSampleBufferDisplayLayer(); sampleLayer = layer
-            let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: layer, playbackDelegate: StreamPiPPlayback())
-            controller = AVPictureInPictureController(contentSource: source); available = controller != nil
+            let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: layer, playbackDelegate: playback)
+            controller = AVPictureInPictureController(contentSource: source); delegate = StreamPiPDelegate(start: { [weak self] in self?.started() }, failure: { [weak self] in self?.available = false; self?.ended() }, stop: { [weak self] in self?.ended() }); controller?.delegate = delegate; available = controller != nil
             if available { startSampleFeed(model) }
         } else { available = false }
         #endif
@@ -39,7 +46,7 @@ final class StreamPiPController: NSObject {
     func start() -> Bool {
         guard available else { return false }
         #if os(iOS)
-        guard let controller, controller.isPictureInPicturePossible else { available = false; return false }; controller.startPictureInPicture(); active = true; lease?(true); return true
+        guard let controller, controller.isPictureInPicturePossible else { available = false; return false }; controller.startPictureInPicture(); return true
         #else
         return false
         #endif
@@ -48,8 +55,16 @@ final class StreamPiPController: NSObject {
         #if os(iOS)
         controller?.stopPictureInPicture(); feed?.cancel(); feed = nil
         #endif
-        active = false; lease?(false)
+        #if os(iOS)
+        if controller == nil, active { active = false; lease?(false) }
+        #else
+        if active { active = false; lease?(false) }
+        #endif
     }
+    #if os(iOS)
+    func started() { active = true; lease?(true) }
+    func ended() { if active { active = false; lease?(false) }; feed?.cancel(); feed = nil }
+    #endif
     #if os(iOS)
     private func startSampleFeed(_ model: StreamLiveModel) {
         feed?.cancel(); feed = Task { [weak self] in
@@ -69,6 +84,17 @@ final class StreamPiPController: NSObject {
     }
     #endif
 }
+#if os(iOS)
+private final class StreamPiPDelegate: NSObject, AVPictureInPictureControllerDelegate, @unchecked Sendable {
+    private let start: @MainActor () -> Void
+    private let failure: @MainActor () -> Void
+    private let stop: @MainActor () -> Void
+    init(start: @escaping @MainActor () -> Void, failure: @escaping @MainActor () -> Void, stop: @escaping @MainActor () -> Void) { self.start = start; self.failure = failure; self.stop = stop }
+    func pictureInPictureControllerDidStartPictureInPicture(_ controller: AVPictureInPictureController) { Task { @MainActor in start() } }
+    func pictureInPictureController(_ controller: AVPictureInPictureController, failedToStartPictureInPictureWithError error: any Error) { Task { @MainActor in failure() } }
+    func pictureInPictureControllerDidStopPictureInPicture(_ controller: AVPictureInPictureController) { Task { @MainActor in stop() } }
+}
+#endif
 #if os(iOS)
 private final class StreamPiPPlayback: NSObject, AVPictureInPictureSampleBufferPlaybackDelegate {
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, setPlaying playing: Bool) {}

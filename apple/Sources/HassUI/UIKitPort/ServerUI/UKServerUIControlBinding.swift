@@ -96,6 +96,7 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
     /// Sends one authored call with the control's new value (the slot names which of the control's calls it is).
     let dispatch: (ServerUICallService, JSONValue?, String) -> Void
     var sendResult: ((ServerUICallService, JSONValue, String, @escaping @MainActor @Sendable (Bool) -> Void) -> Void)?
+    var player: ((ServerUIControlAction, JSONValue?, String) -> Void)?
     /// Runs the whole send (current value, polarity and dispatch) in the installing view's current cell.
     var withCurrentSender: (@escaping () -> Void) -> Void = { run in run() }
     var continuous: ((ServerUICallService, Double, @escaping @MainActor (Bool) -> Void) -> Void)?
@@ -253,6 +254,7 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
             guard current != .unknown, on != (current == .yes),
                   let call = on ? control.onAction : control.offAction else { return }
             if let action = call.call { dispatch(action, .bool(on), on ? "on" : "off") }
+            else { player?(call, .bool(on), on ? "on" : "off") }
         case (.stepper, .number(let number)), (.slider, .number(let number)):
             if let call = control.action?.call { dispatch(call, .number(number), "set") }
         case (.choice, .string(let id)):

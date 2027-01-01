@@ -11,7 +11,6 @@ public struct ServerUINormalizedCall: Sendable {
     public let service: String
     public var target: JSONValue?
     public var data: JSONValue = .object([:])
-    public var player: @MainActor (String, String) async -> ServerUIActionState = { _, _ in .ignored }
     public var http: ServerUIHttpRequest?
     public var upload: ServerUIUploadPayload?
     public var response = false
@@ -44,7 +43,7 @@ public struct ServerUIActionOutcome: Equatable, Sendable {
 @MainActor
 public struct ServerUIActionHost {
     public var call: @MainActor (ServerUINormalizedCall) async throws -> JSONValue
-    public var player: @MainActor (String, String) async -> ServerUIActionState = { _, _ in .ignored }
+    public var player: @MainActor (String, String, ObjectIdentifier?) async -> ServerUIActionState = { _, _, _ in .ignored }
     public var http: @MainActor (ServerUINormalizedCall) async throws -> JSONValue = { _ in throw ServerUIActionFailure.transport }
     public var sleep: @MainActor (Int) async -> Void = { try? await Task.sleep(for: .milliseconds($0)) }
     public var later: @MainActor (Int, @escaping @MainActor () -> Void) -> any ScheduledWork = { ms, work in
@@ -404,7 +403,7 @@ public final class ServerUIActionEngine {
                          confirm: (@MainActor (JSONValue, String) async -> Bool)? = nil,
                          choose: (@MainActor (JSONValue, String) async -> String?)? = nil,
                          results priorResults: [String: JSONValue] = [:],
-                         states priorStates: [String: ServerUIFormFlow.Operation.State] = [:]) async -> ServerUIActionOutcome {
+                         states priorStates: [String: ServerUIFormFlow.Operation.State] = [:], surfaceOwner: ObjectIdentifier? = nil) async -> ServerUIActionOutcome {
         let site = visualSite ?? controlKey
         if isSending(controlKey) { return .init(.ignored) }
         let generation = (generations[controlKey] ?? 0) + 1
@@ -477,7 +476,7 @@ public final class ServerUIActionEngine {
                     }
                     if let branch = step["onSuccess"]?.array { let next = await run(branch, depth: depth + 1); if next.state != .succeeded { return next } }
                 case "player":
-                    if let source = step["sourceId"]?.string, let command = step["command"]?.string { let result = await host.player(source, command); if result == .failed || result == .cancelled { return .init(result) } }
+                    if let source = step["sourceId"]?.string, let command = step["command"]?.string { let result = await host.player(source, command, surfaceOwner); if result == .failed || result == .cancelled { return .init(result) } }
                 case "call-service":
                     operationStates[id] = .running
                     guard let domain = step["domain"]?.string, let service = step["service"]?.string else { return failure(step) }

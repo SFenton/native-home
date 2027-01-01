@@ -16,13 +16,16 @@ final class UKServerUIStreamSource {
     private(set) var posterDrawn = false
     private var reset: Task<Void, Never>?
     private var owners = Set<ObjectIdentifier>()
-    init(configuration: ServerUIStream, sourceId: String, context: UKContext, pool: StreamPool) {
-        self.configuration = configuration; self.context = context; self.pool = pool
+    private(set) var photosDenied = false
+    @ObservationIgnored private let privacy: @MainActor () -> Bool
+    @ObservationIgnored private let save: @MainActor (StreamLiveModel, URL?) async -> StreamSnapshotSaver.Result
+    init(configuration: ServerUIStream, sourceId: String, context: UKContext, pool: StreamPool, privacy: @escaping @MainActor () -> Bool = { ScreenshotPrivacy.isRedacting }, save: @escaping @MainActor (StreamLiveModel, URL?) async -> StreamSnapshotSaver.Result = { model, url in let frame = model.liveFrameSource(); return await StreamSnapshotSaver.save(frame: await frame?.image(), fallbackURL: url) }) {
+        self.configuration = configuration; self.context = context; self.pool = pool; self.privacy = privacy; self.save = save
         descriptor = .init(sourceId: sourceId, server: context.connection?.server.baseURL.absoluteString ?? "", configuration: configuration)
         model = pool.model(for: descriptor)
     }
     var hasPendingIntent: Bool { snapshotState == "saving" }
-    var isPrivate: Bool { ScreenshotPrivacy.isRedacting }
+    var isPrivate: Bool { privacy() }
     var posterURL: URL? {
         guard let server = context.connection?.server else { return nil }
         switch configuration.poster {
@@ -33,8 +36,10 @@ final class UKServerUIStreamSource {
     }
     func visible(_ owner: ObjectIdentifier, _ visible: Bool) {
         if visible { if owners.insert(owner).inserted, let connection = context.connection { pool.appear(descriptor, connection: connection) } }
-        else if owners.remove(owner) != nil { if owners.isEmpty { pool.disappear(descriptor) }; if model.soundOwner == owner { model.setMuted(true); model.soundOwner = nil } }
+        else if owners.remove(owner) != nil { pool.disappear(descriptor); closed(owner) }
     }
+    func closed(_ owner: ObjectIdentifier) { if model.soundOwner == owner { model.setMuted(true); model.soundOwner = nil } }
+    func acknowledgePhotosDenied() { photosDenied = false }
     func command(_ command: String, owner: ObjectIdentifier? = nil) async -> ServerUIActionState {
         guard !isPrivate else { return .ignored }
         switch command {
@@ -45,8 +50,8 @@ final class UKServerUIStreamSource {
         case "stop-pip": pip.stop()
         case "save-frame":
             guard snapshotState != "saving" else { return .ignored }; snapshotState = "saving"
-            let frame = model.liveFrameSource(); let result = await StreamSnapshotSaver.save(frame: await frame?.image(), fallbackURL: posterURL)
-            snapshotState = result.rawValue; reset?.cancel(); reset = Task { [weak self] in try? await Task.sleep(for: .seconds(2)); if !Task.isCancelled { self?.snapshotState = "idle" } }; return result == .saved ? .succeeded : result == .denied ? .cancelled : .failed
+            let result = await save(model, posterURL)
+            snapshotState = result.rawValue; photosDenied = result == .denied; reset?.cancel(); reset = Task { [weak self] in try? await Task.sleep(for: .seconds(2)); if !Task.isCancelled { self?.snapshotState = "idle" } }; return result == .saved ? .succeeded : result == .denied ? .cancelled : .failed
         default: return .ignored
         }
         return .succeeded
@@ -65,6 +70,7 @@ final class UKServerUIStreamSource {
         default: nil
         }
     }
-    func drawn(_ drawn: Bool) { posterDrawn = drawn }
+    var canSave: Bool { !isPrivate && snapshotState != "saving" && (posterDrawn || posterURL != nil || model.liveFrameSource() != nil) }
+    func drawn(_ drawn: Bool) { if posterDrawn != drawn { posterDrawn = drawn } }
 }
 #endif
