@@ -33,9 +33,16 @@ private final class Watcher {
 @MainActor
 private func settle() async { try? await Task.sleep(for: .milliseconds(80)) }
 
+@MainActor
+private func waitFor(_ condition: @MainActor () -> Bool) async {
+    let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+    while !condition(), ContinuousClock.now < deadline { try? await Task.sleep(for: .milliseconds(10)) }
+}
+
 // MARK: - DerivedValue
 
 @MainActor
+@Suite(.serialized)
 struct DerivedValueTests {
     private func store(_ states: [String: String] = [:]) -> EntityStore {
         let store = EntityStore()
@@ -93,7 +100,7 @@ struct DerivedValueTests {
         let derived = DerivedValue(count(["light.demo_a", "light.demo_b"], in: store))
         let watcher = Watcher { derived.current }
         set(store, "light.demo_a", "on")
-        await settle()
+        await waitFor { watcher.wakes == 1 && watcher.lastSeen == 1 }
         #expect(watcher.wakes == 1)
         #expect(watcher.lastSeen == 1)
     }
@@ -115,7 +122,7 @@ struct DerivedValueTests {
         let derived = DerivedValue(count(ids, in: store))
         let watchers = (0..<10).map { _ in Watcher { derived.current } }
         set(store, "light.demo_3", "on")
-        await settle()
+        await waitFor { watchers.allSatisfy { $0.wakes == 1 && $0.lastSeen == 1 } }
         #expect(derived.evaluations == 2)
         #expect(watchers.map(\.wakes) == Array(repeating: 1, count: 10))
         #expect(watchers.allSatisfy { $0.lastSeen == 1 })

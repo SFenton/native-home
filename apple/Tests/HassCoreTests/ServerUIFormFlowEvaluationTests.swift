@@ -241,7 +241,7 @@ struct ServerUIFormFlowEvaluationTests {
                                     personEntityId: value["personEntityId"]?.string)
         }
         if let now = env["clock"]?.string {
-            clock = ServerUIClock(now: String(now.prefix(19)), utcOffsetMinutes: 0)
+            clock = ServerUIClock(now: String(now.prefix(19)), utcOffsetMinutes: 0, timeZone: "UTC")
         }
         return ServerUIFormFlowCorpusReading(parameters: parameters, reads: reads, viewer: viewer, clock: clock)
     }

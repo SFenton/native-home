@@ -32,6 +32,7 @@ public enum ContinuousCommit {
     public struct State: Equatable, Sendable {
         public enum Phase: Equatable, Sendable { case idle, drag, burst }
         public struct Hold: Equatable, Sendable { public var value: Double; public var until: Double; public var failed: Bool }
+        public struct PriorHold: Equatable, Sendable { public var hold: Hold; public var sent: [Double]; public var start: Double? }
         public struct Unit: Equatable, Sendable {
             public var attempt: Int
             public var value: Double
@@ -39,11 +40,6 @@ public enum ContinuousCommit {
             public var isFinal: Bool
             public var includeDragCall: Bool
             public var tag: String? = nil
-        }
-        public struct PriorHold: Equatable, Sendable {
-            public var hold: Hold
-            public var sent: [Double]
-            public var start: Double
         }
         public var phase = Phase.idle
         public var start: Double = 0
@@ -159,13 +155,13 @@ public enum ContinuousCommit {
         var effects: [Effect] = []
         func confirmsPrior(_ prior: State.PriorHold, live: Double) -> Bool {
             var snapshot = s
-            snapshot.start = prior.start; snapshot.sent = prior.sent
+            snapshot.start = prior.start ?? s.start; snapshot.sent = prior.sent
             return confirms(snapshot, live: live, hold: prior.hold.value, step: s.step)
         }
         func restore(_ now: Double) {
             guard let prior = s.priorHold else { return }
             if now < prior.hold.until, !confirmsPrior(prior, live: s.lastLive) {
-                s.hold = prior.hold; s.sent = prior.sent; s.start = prior.start; s.shown = prior.hold.value; s.phase = .idle
+                s.hold = prior.hold; s.sent = prior.sent; s.start = prior.start ?? s.start; s.shown = prior.hold.value; s.phase = .idle
             }
             s.priorHold = nil
         }
@@ -261,7 +257,6 @@ public enum ContinuousCommit {
                 let zeroDone = zero && s.zeroFired && s.lastSent == config.min && s.inFlight == nil && s.queued == nil
                 if !zeroDone && (zero || settled != s.lastSent) {
                     submit(settled, use: zero ? .zero : .action, final: true, dragCall: !zero && !config.hasAction && config.hasDragCall)
-                    s.lastSent = settled
                 } else if s.queued != nil {
                     s.queued?.isFinal = true
                     if !config.hasAction && config.hasDragCall { s.queued?.includeDragCall = true }
@@ -284,7 +279,8 @@ public enum ContinuousCommit {
             s.phase = .drag; s.start = start; s.shown = start; s.activeTag = tag; s.anySent = false; s.sent = []; s.priorHold = prior; s.lastSent = nil; s.lastSubmitted = nil
             s.due = nil; s.quietAt = nil; s.burstEndAt = nil; s.hold = nil
             s.zeroSince = config.hasZeroAction && atZero(start) ? now : nil; s.zeroFired = false
-        case .move(let value, let now): move(value, now)
+        case .move(let value, let now):
+            if s.phase == .drag || s.phase == .burst { move(value, now) }
         case .release(let value, let now): release(value, now)
         case .cancel(let now):
             s.due = nil; s.quietAt = nil; s.burstEndAt = nil
@@ -315,7 +311,7 @@ public enum ContinuousCommit {
                     s.zeroFired = true
                     s.due = nil; s.quietAt = nil
                     submit(config.min, use: .zero, final: false, dragCall: false)
-                    s.lastSent = config.min; s.lastSentAt = now; s.anySent = true
+                    s.lastSentAt = now; s.anySent = true
                     if s.shown != config.min { s.shown = config.min; effects.append(.emitLocalDrag(config.min, tag: s.activeTag)) }
                 }
                 if case .live(let interval, _, _) = config.policy, let due = s.due,

@@ -30,6 +30,7 @@ struct UKServerUIRendererError: Error, Equatable, CustomStringConvertible, Serve
         case interactionBlocked = "interaction_blocked"
         case differentDocument = "different_document"
         case unavailableSource = "unavailable_source"
+        case argumentUnavailable = "argument_unavailable"
         /// An input the document binds has not arrived yet (house configuration, the signed-in user). Timing, not a rejection.
         case inputsPending = "inputs_pending"
     }

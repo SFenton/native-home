@@ -36,6 +36,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     let weatherModeScope: UKServerUIWeatherModeScope?
     /// How many pages sit below this one in its stack.
     let depth: Int
+    var frameWasModal = false
+    var frameArguments: [String: JSONValue]?
     weak var renderer: UKServerUIRenderer?
     let continuousLinks = UKServerUIContinuousLinks()
     /// Whether this page is on screen, read by the nodes that tick every second (``UKServerUIScreenPresence``).
@@ -376,7 +378,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         var result = UKServerUIValue<String>.loading
         subtitleBag.observe(track: { [weak self] in
             guard let self, let renderer = self.renderer else { return }
-            result = renderer.bindings.string(subtitle, memory: &self.authoredSheetSubtitleMemory)
+            let bindings = renderer.bindings, previous = bindings.activePage
+            bindings.activePage = self
+            defer { bindings.activePage = previous }
+            result = bindings.string(subtitle, memory: &self.authoredSheetSubtitleMemory)
         }, apply: { [weak self] in
             guard let self else { return }
             switch result {
@@ -626,13 +631,15 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             // clock draws a value that changes every second: it carries `updatesFrequently`, so VoiceOver does not announce each change.
             entry.view.accessibilityTraits.remove(.updatesFrequently)
             let scope = currentCell, presence = presence, view = entry.view
-            entry.bag.around = { @MainActor [weak renderer, weak presence, weak view, weak entry] (run: @MainActor () -> Void) in
+            entry.bag.around = { @MainActor [weak self, weak renderer, weak presence, weak view, weak entry] (run: @MainActor () -> Void) in
                 guard let bindings = renderer?.bindings else { return run() }
                 entry?.runIsVisibility = false
-                let outer = bindings.cell
+                let outer = bindings.cell, page = bindings.activePage
+                bindings.activePage = self
                 if let scope { bindings.cell = scope }
                 let ticks = bindings.appState.gatingSecondClock({ presence?.isOnScreen ?? true }, run)
                 bindings.cell = outer
+                bindings.activePage = page
                 if ticks, entry?.runIsVisibility != true { view?.accessibilityTraits.insert(.updatesFrequently) }
             }
             if !cellKey.isEmpty { entry.view.accessibilityIdentifier = component.node.id + "." + cellKey.replacingOccurrences(of: "#", with: ".") }
@@ -1029,8 +1036,22 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                 }
             case .repeatNode(let value):
                 if let view = entry.view as? UKRepeatView, let template = value.template {
-                    let (plan, records, awaitsFirstRows) = renderer.repeatContent(value)
+                    let (plan, records, awaitsFirstRows) = renderer.repeatContent(value, page: self)
                     let recordIdentity = renderer.repeatRecordIdentity(value)
+                    let pagingIdentity = renderer.repeatPagingIdentity(value)
+                    func key(_ record: JSONValue) -> String? {
+                        guard let pagingIdentity else { return nil }
+                        var scalar = record
+                        for segment in pagingIdentity { scalar = scalar[segment] ?? .null }
+                        let prefix: String, text: String
+                        switch scalar {
+                        case .string(let value): (prefix, text) = ("s", value.precomposedStringWithCanonicalMapping)
+                        case .number(let value) where value.isFinite: (prefix, text) = ("n", ServerUIFlowText.numberText(value))
+                        case .bool(let value): (prefix, text) = ("b", value ? "true" : "false")
+                        default: return nil
+                        }
+                        return "r" + prefix + text.utf8.map { String(format: "%02x", $0) }.joined()
+                    }
                     var hosts: [UKServerUICellHost] = []
                     var scopes: [UKServerUICellScope] = []
                     let count: Int
@@ -1042,13 +1063,16 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     case .word(let which): (count, isPlaceholder) = (0, false); word = plan.text(which, in: value.words)
                     }
                     for index in 0..<count {
-                        let key = (cellKey.isEmpty ? "" : cellKey + "#") + (isPlaceholder ? "p" : "") + "\(index)"
+                        let record = isPlaceholder ? nil : records[safe: index]
+                        let part = isPlaceholder ? "p\(index)" : record.flatMap(key) ?? "\(index)"
+                        let key = (cellKey.isEmpty ? "" : cellKey + "#") + part
                         let scopeKey = id + "#" + key
                         let scope = cellScopes[scopeKey] ?? UKServerUICellScope(index: index)
-                        scope.listRecords = { [weak renderer] in renderer?.repeatContent(value).values ?? [] }
+                        scope.setIndex(index)
+                        scope.listRecords = { [weak renderer, weak self] in renderer?.repeatContent(value, page: self).values ?? [] }
                         cellScopes[scopeKey] = scope
                         retainedScopes[scopeKey] = scope
-                        scope.set(isPlaceholder ? nil : records[safe: index], identity: recordIdentity)
+                        scope.set(record, identity: recordIdentity)
                         let (outerCell, outerKey) = (currentCell, cellKey)
                         (currentCell, cellKey) = (scope, key)
                         let content = node(isPlaceholder ? (value.placeholder ?? template) : template)
@@ -1058,8 +1082,13 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                      ?? UKServerUICellHost(scope: scope, content: content))
                     }
                     let showsStale = value.presentation.stale != .hidden
-                    view.apply(value, cells: hosts, word: word, footnote: plan.isStale && showsStale ? value.words.stale : nil,
+                    let truncated = records.count > value.limit ? value.truncatedText : nil
+                    view.apply(value, cells: hosts, word: word, footnote: plan.isStale && showsStale ? value.words.stale : truncated,
                                isPlaceholder: isPlaceholder)
+                    if let more = value.loadMore, let collection = renderer.flowCollection(value.providerId, page: self) {
+                        view.paging(more, failed: collection.nextPageFailed, loading: collection.nextPageLoading,
+                                    available: collection.nextPage != nil, action: collection.nextPage, recordCount: records.count)
+                    }
                     view.reportSheetWait(awaitsFirstRows, to: sheetReadiness)
                     let drawn = plan
                     var last = records
@@ -1067,8 +1096,16 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         entry.bag.observe { [weak self, weak renderer, weak view] in
                             // One write for each record that differs, to that cell's own scope; a different count or state re-arranges once.
                             guard let renderer, let view else { return }
-                            let (now, records, awaitsFirstRows) = renderer.repeatContent(value)
-                            if now.body != drawn.body || (showsStale && now.isStale != drawn.isStale) {
+                            let (now, records, awaitsFirstRows) = renderer.repeatContent(value, page: self)
+                            if let more = value.loadMore, let collection = renderer.flowCollection(value.providerId, page: self) {
+                                view.paging(more, failed: collection.nextPageFailed, loading: collection.nextPageLoading,
+                                            available: collection.nextPage != nil, action: collection.nextPage, recordCount: records.count)
+                            }
+                            if records.count > value.limit, let text = value.truncatedText, now.body == drawn.body {
+                                view.apply(value, cells: view.drawnCells, word: nil, footnote: text)
+                            }
+                            if now.body != drawn.body || (showsStale && now.isStale != drawn.isStale)
+                                || (pagingIdentity != nil && last.map(key) != records.map(key)) {
                                 DispatchQueue.main.async { [weak self] in self?.render() }
                                 return
                             }

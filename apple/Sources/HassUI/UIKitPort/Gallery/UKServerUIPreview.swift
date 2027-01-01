@@ -55,7 +55,7 @@ final class UKServerUIPreview: UIViewController {
             try fixtures?.prepare(publication, backdrop: backdrop)
             renderer = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
                 collections: live?.collections ?? fixtures?.collections(for: publication.document) ?? [:],
-                records: live?.records ?? fixtures?.records ?? .init(),
+                records: live?.records ?? fixtures?.records ?? .init(), localState: fixtures?.localState(for: publication.document),
                 bedroomProviders: live?.bedrooms ?? [:], remoteProviders: live?.remotes ?? [:],
                 deviceResponder: live?.responder ?? fixtures?.caller,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),
@@ -63,6 +63,11 @@ final class UKServerUIPreview: UIViewController {
                 cameraPool: cameraPool, weatherReader: weatherReader, cameraReader: cameraReader,
                 accountProvider: live?.account ?? fixtures,
                 settingsProviders: live?.settings ?? fixtures?.settings ?? [:], shellHeader: live?.shellHeader ?? fixtures?.header)
+            renderer.scopedCollection = { [weak renderer, weak fixtures] source, presentation, frame in
+                guard let renderer, let fixtures, let value = renderer.navigation.snapshot.presentations.first(where: { $0.id == presentation }) else { return nil }
+                return fixtures.scopedCollection(source, document: renderer.publication.document, presentation: presentation, frame: frame,
+                                                 arguments: value.arguments(at: frame))
+            }
             self.assets = assets
             self.backdrop = backdrop
             self.renderDirectory = renderDirectory

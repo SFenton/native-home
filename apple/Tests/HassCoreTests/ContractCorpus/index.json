@@ -12693,10 +12693,10 @@
     {
       "file": "reject/pipeline-refresh-interval.json",
       "outcome": "reject",
-      "note": "There is no timer: refresh is open, manual and entity-change.",
+      "note": "An interval trigger needs a bounded interval in seconds.",
       "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/dataSources/2/inputs/refresh/on/0"
+        "code": "missing_required",
+        "pointer": "/document/dataSources/2/inputs/refresh/intervalSeconds"
       }
     },
     {
@@ -17408,6 +17408,56 @@
       "issue": {
         "code": "invalid_reference",
         "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/params/value"
+      }
+    },
+    {
+      "file": "accept/pipeline-w04-capabilities.json",
+      "outcome": "accept",
+      "note": "W04 text, collection, calendar, route arguments, scoped reads, registry, pagination and refresh share one accepted envelope."
+    },
+    {
+      "file": "reject/pipeline-w04-selector-empty.json",
+      "outcome": "reject",
+      "note": "A registry selector must name at least one facet.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/request/selector"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-selector-exclusive.json",
+      "outcome": "reject",
+      "note": "Explicit entities and a registry selector are mutually exclusive.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/request"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-paging-identity.json",
+      "outcome": "reject",
+      "note": "Records paging requires an identity path.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/dataSources/2/inputs/request/paging/identity"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-paging-step.json",
+      "outcome": "reject",
+      "note": "Paged requests refuse whole-list steps.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/steps/0/op"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-interval-missing.json",
+      "outcome": "reject",
+      "note": "An interval requires its bounded seconds.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/refresh/entityIds"
       }
     }
   ]

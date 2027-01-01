@@ -34,6 +34,7 @@ struct ServerUICompositionCompiler {
     private var catalogs: [String: [String: String]] = [:]
     private var pageRefs: [(String, String)] = []
     private var modalRefs: [(String, String)] = []
+    private var presentRefs: [(String, String, [String: ServerUIOperand], ServerUIExpressionParser.Scope?, SurfaceKind, String?)] = []
     private var tabRefs: [(String, String)] = []
     /// What kind of surface the walk is inside: a push to a level of a sheet is valid only from a modal or a level (`sh.sheet-levels@1`).
     private enum SurfaceKind { case page, modal, level, leavingSheet, library }
@@ -167,6 +168,7 @@ struct ServerUICompositionCompiler {
         }
         validateReferences(document)
         document.forecastSourcesBySurface = forecastSourcesBySurface
+        validateRouteArguments(try root.field("document").value, document: &document)
         validateChromeContexts(document)
         validateHides(document)
         // The tap check reads the document as written, so it joins after the expansion's issues are moved back.
@@ -541,8 +543,24 @@ struct ServerUICompositionCompiler {
             titleSourceRefs.append((titleSource, c.path("titleSourceId")))
             if !containsSource(children, id: titleSource) { add(.invalidCombination, c.path("titleSourceId")) }
         }
+        if surfaceKind == .modal, let fields = c.value["parameters"]?.objectValue, !fields.isEmpty {
+            require("route-arguments")
+            for (name, raw) in fields.sorted(by: { $0.key < $1.key }) {
+                let type = raw["type"]?.string, shape = raw["shape"].flatMap(ServerUIFlowShape.init(json:))
+                let own = c.path("parameters") + "/\(name)"
+                if (type == "record" || type == "list") ? (shape == nil || (type == "record" ? !shape!.hasObject : shape!.element == nil)) : shape != nil {
+                    add(.invalidCombination, own)
+                }
+                if raw["optional"] == .bool(true), raw["default"] != nil { add(.invalidCombination, own) }
+                if let value = raw["default"], let parameter = ServerUIPresentArguments.decode(.object([name: raw]))[name],
+                   !ServerUIPresentArguments.fits(value, parameter) { add(.invalidValue, own + "/default") }
+                if let value = raw["sample"], let parameter = ServerUIPresentArguments.decode(.object([name: raw]))[name],
+                   !ServerUIPresentArguments.fits(value, parameter) { add(.invalidValue, own + "/sample") }
+            }
+        }
         return try .init(
-            id: c.s("id"), title: c.s("title"), icon: symbol(c.field("icon")), parameters: .init(),
+            id: c.s("id"), title: c.s("title"), icon: symbol(c.field("icon")),
+            parameters: surfaceKind == .modal ? ServerUIPresentArguments.decode(c.value["parameters"] ?? .null) : [:],
             layout: body(c.field("layout")), toolbar: toolbar(c.field("toolbar")),
             components: children, titleSourceId: titleSource
         )
@@ -1010,6 +1028,13 @@ struct ServerUICompositionCompiler {
 
     private mutating func entityValue(_ c: Cursor, power: Bool) throws -> D.EntityValue {
         if try c.s("type") == "read" { return try .read(read(c, expected: .entityID)) }
+        if try c.s("type") == "present-arg" {
+            if power { add(.invalidCombination, c.path("type")) }
+            require("route-arguments")
+            let name = try c.s("name")
+            let path = c.value["path"]?.array?.compactMap(\.string) ?? []
+            return .presentArg(name, path)
+        }
         let value = try c.s("value")
         if !ServerUICompositionShape.matches(value, "^[a-z][a-z0-9_]*\\.[a-z0-9_]+$") {
             add(.invalidValue, c.path("value"))
@@ -1220,7 +1245,15 @@ struct ServerUICompositionCompiler {
             if c.value["ifPresented"] == .string("replace") { require("modal-handoff") }
             let id = try c.s("modalId")
             modalRefs.append((id, c.path("modalId")))
-            return try .present(modalId: id, arguments: .init(), ifPresented: c.e("ifPresented"))
+            var arguments: [String: ServerUIOperand] = [:]
+            if case .object(let fields)? = c.value["arguments"] {
+                if !fields.isEmpty { require("route-arguments") }
+                for (name, value) in fields.sorted(by: { $0.key < $1.key }) {
+                    arguments[name] = try operand(Cursor(value, c.path("arguments") + "/\(name)"))
+                }
+            }
+            presentRefs.append((id, c.path("arguments"), arguments, repeatScope, surfaceKind, surfaceID))
+            return try .present(modalId: id, arguments: arguments, ifPresented: c.e("ifPresented"))
         case "back": require("actions.navigation"); return .back
         case "dismiss": require("actions.navigation"); return try .dismiss(scope: c.e("scope"))
         case "dismiss-then-push":
@@ -2554,6 +2587,233 @@ struct ServerUICompositionCompiler {
                 if let kind, kind != fieldKind { add(.bindingType, ref.pointer + "/value") }
             }
         }
+        validateRemainingReferences(document)
+    }
+
+    private mutating func validateRouteArguments(_ raw: JSONValue, document: inout D) {
+            func scan(_ value: JSONValue, _ pointer: String, _ visit: (JSONValue, String) -> Void) {
+                visit(value, pointer)
+                if case .object(let fields) = value { for (key, child) in fields.sorted(by: { $0.key < $1.key }) { scan(child, ServerUICompositionJSON.pointer(pointer, key), visit) } }
+                if case .array(let items) = value { for (index, child) in items.enumerated() { scan(child, "\(pointer)/\(index)", visit) } }
+            }
+            func parameterShape(_ p: ServerUIPresentArguments.Parameter) -> ServerUIFlowShape {
+                switch p.type {
+                case "string": .text
+                case "number": .float
+                case "boolean": .boolean
+                case "entity-id": .text(.entityId)
+                default: p.shape ?? .any
+                }
+            }
+            func compatible(_ a: ServerUIFlowShape, _ b: ServerUIFlowShape) -> Bool {
+                a == .any || b == .any || a.isAssignable(to: b) || (a.kind == .string && b.kind == .string && (a == .text(.entityId) || b == .text(.entityId)))
+            }
+            func hosts(_ kind: String, _ surface: JSONValue) -> [D.Modal] {
+                if kind == "modals" { return document.modals.filter { $0.id == surface["id"]?.string } }
+                if kind != "levels" { return [] }
+                guard let id = surface["id"]?.string else { return [] }
+                return document.modals.filter { modalReaches($0.id, target: id) }
+            }
+            func sourceIDs(_ item: JSONValue) -> [String] {
+                var ids: [String] = []
+                if item["type"] == .string("read"), let id = item["from"]?["sourceId"]?.string { ids.append(id) }
+                if case .object(let fields) = item {
+                    for (key, value) in fields {
+                        if ["sourceId", "providerId", "titleSourceId", "controlSourceId"].contains(key), let id = value.string { ids.append(id) }
+                        if key.lowercased().hasSuffix("sourceids") || key.lowercased().hasSuffix("providerids"), let list = value.array { ids += list.compactMap(\.string) }
+                    }
+                }
+                return Array(Set(ids)).sorted()
+            }
+            var scoped: [String: [String: [(path: [String], at: String, expected: ServerUIFlowShape?, entity: Bool)]]] = [:]
+            var edges: [(String, String)] = []
+            for (index, source) in (raw["dataSources"]?.array ?? []).enumerated() {
+                let kind = source["kind"]?.string, model = source["model"]?.string
+                guard kind == "ha-entity" || (kind == "model" && model == "pipeline@1"), let id = source["id"]?.string else { continue }
+                let base = "/document/dataSources/\(index)"
+                var names: [String: [(path: [String], at: String, expected: ServerUIFlowShape?, entity: Bool)]] = [:]
+                if kind == "ha-entity", source["entityId"]?["type"] == .string("present-arg"), let name = source["entityId"]?["name"]?.string {
+                    names[name] = [(source["entityId"]?["path"]?.array?.compactMap(\.string) ?? [], base + "/entityId", nil, true)]
+                }
+                if model == "pipeline@1" {
+                    for (offset, parameter) in (source["inputs"]?["parameters"]?.array ?? []).enumerated() {
+                        let expected: ServerUIFlowShape? = switch parameter["type"]?.string {
+                        case "entity-id": .text(.entityId)
+                        case "string": .text
+                        case "number": .float
+                        case "boolean": .boolean
+                        case "list": .array(.any)
+                        default: nil
+                        }
+                        scan(parameter["value"] ?? .null, base + "/inputs/parameters/\(offset)/value") { item, at in
+                            if item["type"] == .string("present-arg"), let name = item["name"]?.string {
+                                names[name, default: []].append((item["path"]?.array?.compactMap(\.string) ?? [], at, expected, false))
+                            }
+                        }
+                    }
+                }
+                scan(source, base) { item, at in
+                    if item["type"] == .string("present-arg"), let name = item["name"]?.string,
+                       names[name]?.contains(where: { $0.at == at }) != true {
+                        names[name, default: []].append((item["path"]?.array?.compactMap(\.string) ?? [], at, nil, false))
+                    }
+                    if item["type"] == .string("read"), let target = item["from"]?["sourceId"]?.string { edges.append((id, target)) }
+                }
+                if !names.isEmpty { scoped[id] = names }
+            }
+            var changed = true
+            while changed {
+                changed = false
+                for (from, to) in edges {
+                    guard let names = scoped[to] else { continue }
+                    for (name, entries) in names {
+                        for entry in entries where scoped[from]?[name]?.contains(where: { $0.at == entry.at }) != true {
+                            scoped[from, default: [:]][name, default: []].append(entry); changed = true
+                        }
+                    }
+                }
+            }
+            document.scopedSourceIds = Set(scoped.keys)
+            for (kind, surfaces) in [("pages", document.pages.map(\.id)), ("modals", document.modals.map(\.id)), ("levels", document.levels.map(\.id))] {
+                for (index, id) in surfaces.enumerated() {
+                    guard let surfaces = raw[kind]?.array, surfaces.indices.contains(index) else { continue }
+                    let surface = surfaces[index]
+                    let at = "/document/\(kind)/\(index)", enclosing = hosts(kind, surface)
+                    scan(surface, at) { item, pointer in
+                        if item["type"] == .string("present-arg"), let name = item["name"]?.string {
+                            require("route-arguments")
+                            if enclosing.isEmpty { add(.invalidCombination, pointer); return }
+                            let declarations = enclosing.compactMap { $0.surface.parameters[name] }
+                            if declarations.count != enclosing.count { add(.invalidReference, pointer + "/name"); return }
+                            if let first = declarations.first, declarations.contains(where: { parameterShape($0) != parameterShape(first) }) { add(.invalidCombination, pointer); return }
+                            let path = item["path"]?.array?.compactMap(\.string) ?? []
+                            if let first = declarations.first, !path.isEmpty, parameterShape(first) != .any, parameterShape(first).shape(at: path) == nil { add(.invalidReference, pointer + "/path") }
+                        }
+                        if item["type"] == .string("present"), let target = document.modals.first(where: { $0.id == item["modalId"]?.string }) {
+                            for (name, argument) in item["arguments"]?.objectValue ?? [:] {
+                                guard let parameter = target.surface.parameters[name] else { continue }
+                                if argument["type"] == .string("literal"), let value = argument["value"], !ServerUIPresentArguments.fits(value, parameter) { add(.bindingType, pointer + "/arguments/\(name)") }
+                            }
+                        }
+                        if item["type"] == .string("push"), let target = document.modals.first(where: { $0.id == item["pageId"]?.string }) {
+                            for (name, p) in target.surface.parameters where !p.optional && p.default == nil { add(.missingRequired, pointer + "/arguments/\(name)") }
+                        }
+                        if item["type"] != .string("present"), let target = document.modals.first(where: { $0.id == item["modalId"]?.string }),
+                           target.surface.parameters.values.contains(where: { !$0.optional && $0.default == nil }) { add(.missingRequired, pointer + "/modalId") }
+                        for source in sourceIDs(item) where scoped[source] != nil {
+                            if enclosing.isEmpty { add(.invalidCombination, pointer); continue }
+                            for (name, entries) in scoped[source] ?? [:] {
+                                for host in enclosing {
+                                    guard let parameter = host.surface.parameters[name] else { add(.invalidReference, pointer); continue }
+                                    let shape = parameterShape(parameter)
+                                    for entry in entries {
+                                        if !entry.path.isEmpty, shape != .any, shape.shape(at: entry.path) == nil { add(.invalidReference, pointer) }
+                                        if entry.entity && !["string", "entity-id"].contains(parameter.type) { add(.bindingType, entry.at) }
+                                        else if let expected = entry.expected, !compatible(shape, expected) { add(.bindingType, pointer) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+    private func routeParameterShape(_ parameter: ServerUIPresentArguments.Parameter) -> ServerUIFlowShape {
+        switch parameter.type {
+        case "string": .text
+        case "entity-id": .text(.entityId)
+        case "number": .float
+        case "boolean": .boolean
+        default: parameter.shape ?? .any
+        }
+    }
+
+    private func routeShapeCompatible(_ actual: ServerUIFlowShape, _ expected: ServerUIFlowShape) -> Bool {
+        actual == .any || expected == .any || actual.isAssignable(to: expected)
+            || (actual.kind == .string && expected.kind == .string && (actual == .text(.entityId) || expected == .text(.entityId)))
+    }
+
+    private func routeOperandShape(_ operand: ServerUIOperand, scope: ServerUIExpressionParser.Scope?, kind: SurfaceKind,
+                                   surface: String?, document: D, item: ServerUIFlowShape? = nil) -> ServerUIFlowShape? {
+        func shape(_ operand: ServerUIOperand, item: ServerUIFlowShape? = item) -> ServerUIFlowShape? {
+            routeOperandShape(operand, scope: scope, kind: kind, surface: surface, document: document, item: item)
+        }
+        func literal(_ value: JSONValue) -> ServerUIFlowShape {
+            switch value {
+            case .null: .null
+            case .bool: .boolean
+            case .number(let value): .number(integer: value.rounded() == value)
+            case .string: .text
+            case .array(let values): .array(values.reduce(.never) { $0.merged(with: literal($1)) })
+            case .object(let fields): .record(fields.mapValues(literal))
+            }
+        }
+        switch operand {
+        case .literal(let value): return literal(value)
+        case .item(let path):
+            let shape: ServerUIFlowShape
+            if let item { shape = item } else if case .cell(let outer, false)? = scope { shape = outer } else { return nil }
+            return shape.shape(at: path)
+        case .index: return .integer
+        case .presentArg(let name, let path):
+            let hosts: [D.Modal]
+            switch kind {
+            case .modal: hosts = document.modals.filter { $0.id == surface }
+            case .level: hosts = surface.map { id in document.modals.filter { modalReaches($0.id, target: id) } } ?? []
+            default: hosts = []
+            }
+            let shapes = hosts.compactMap { $0.surface.parameters[name].flatMap { routeParameterShape($0).shape(at: path) } }
+            guard let first = shapes.first, shapes.allSatisfy({ $0 == first }) else { return nil }
+            return first
+        case .read(_, _, let kind), .localState(_, let kind):
+            switch kind {
+            case .string: return .text
+            case .entityID: return .text(.entityId)
+            case .number: return .float
+            case .boolean: return .boolean
+            case .list: return .array(.any)
+            }
+        case .text(let operation, _, _):
+            if operation == "length" { return .integer }
+            if ["contains", "starts-with"].contains(operation) { return .boolean }
+            if operation == "split" { return .array(.text) }
+            return .text
+        case .calendar(let operation, _, _, _): return operation == "weekday" ? .integer : .text
+        case .math: return .float
+        case .date, .secondsBetween, .listCount, .count: return .integer
+        case .progress: return .float
+        case .clock(let part): return .text(part == .today ? .date : .dateTime)
+        case .viewer(let field): return field == .isAdmin ? .boolean : (field == .personEntityId ? .text(.entityId) : .text)
+        case .rawState: return .text
+        case .lastChanged: return .text(.dateTime)
+        case .listIncludes: return .boolean
+        case .format: return .text
+        case .object(let fields): return .record(fields.compactMapValues { shape($0) })
+        case .list(let items): return .array(items.compactMap { shape($0) }.reduce(.never) { $0.merged(with: $1) })
+        case .map(_, let cases, let otherwise):
+            return (cases.map(\.then) + [otherwise]).compactMap { shape($0) }.reduce(.never) { $0.merged(with: $1) }
+        case .choose(let cases, let otherwise):
+            return (cases.map(\.then) + [otherwise]).compactMap { shape($0) }.reduce(.never) { $0.merged(with: $1) }
+        case .collection(let operation, let args, _, let path, let lists):
+            let input = args["of"].flatMap { shape($0) }
+            let element = input?.withoutNull.element ?? .any
+            if operation == "join" { return .text }
+            if operation == "some" || operation == "every" { return .boolean }
+            if operation == "at" || operation == "find" { return path.flatMap { element.shape(at: $0) } ?? element }
+            if operation == "concat" { return .array((lists ?? []).compactMap { shape($0)?.withoutNull.element }.reduce(.never) { $0.merged(with: $1) }) }
+            if operation == "map" || operation == "flat-map" {
+                let selected = args["select"].flatMap { shape($0, item: element) } ?? .any
+                return .array(operation == "flat-map" ? selected.withoutNull.element ?? .any : selected)
+            }
+            if operation == "filter" { return input }
+            if operation == "toggle-member" { return input }
+            return nil
+        default: return nil
+        }
+    }
+
+    private mutating func validateRemainingReferences(_ document: D) {
         for (id, pointer, range) in continuousLocalRefs {
             guard let field = localFields.first(where: { $0.id == id }) else { add(.invalidReference, pointer + "/stateId"); continue }
             guard case .number(let min, let max, let step) = field.rule else { add(.bindingType, pointer + "/value"); continue }
@@ -2583,6 +2843,28 @@ struct ServerUICompositionCompiler {
             } else { add(.invalidReference, pointer) }
         }
         for (id, pointer) in modalRefs where catalogs["modal"]?[id] == nil { add(.invalidReference, pointer) }
+        for (id, pointer, operands, scope, kind, surface) in presentRefs {
+            guard let target = document.modals.first(where: { $0.id == id }) else { continue }
+            let parameters = target.surface.parameters
+            for name in operands.keys.sorted() where parameters[name] == nil { add(.unknownField, pointer + "/\(name)") }
+            for name in parameters.keys.sorted() where parameters[name]?.optional == false && parameters[name]?.default == nil && operands[name] == nil {
+                add(.missingRequired, pointer + "/\(name)")
+            }
+            for (name, operand) in operands {
+                guard let parameter = parameters[name], let shape = routeOperandShape(operand, scope: scope, kind: kind, surface: surface, document: document) else { continue }
+                let expected = routeParameterShape(parameter)
+                let actual = shape.members.filter { $0 != .null }
+                if !actual.isEmpty, actual.contains(where: { $0 != .any && !routeShapeCompatible($0, expected) }) {
+                    add(.bindingType, pointer + "/\(name)")
+                }
+            }
+        }
+        for (id, pointer, kind, _) in pushRefs where kind != .page && kind != .leavingSheet {
+            guard let target = document.modals.first(where: { $0.id == id }) else { continue }
+            for name in target.surface.parameters.keys.sorted() where target.surface.parameters[name]?.optional == false && target.surface.parameters[name]?.default == nil {
+                add(.missingRequired, String(pointer.dropLast("/pageId".count)) + "/arguments/\(name)")
+            }
+        }
         for (id, pointer) in tabRefs where catalogs["tab"]?[id] == nil { add(.invalidReference, pointer) }
         // Duplicate IDs are diagnosed before using the first definition as a lookup.
         let sources = Dictionary(document.dataSources.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

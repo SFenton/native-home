@@ -8,6 +8,8 @@ Chores, Inventory and Food use the same closed node types and retain the existin
 domain stores. Other lanes should implement providers against these interfaces,
 not another forms or collections language.
 
+W04 adds typed modal route arguments and local-state operand reads; `UKServerUIReader` carries the active presentation frame and scene-local values. The compiler and flow evaluator share the Studio corpus rather than a UIKit-specific grammar.
+
 ## Injection boundary
 
 All native interfaces below are `@MainActor`, in `HassUI`. `UKServerUIRecords`

@@ -27,7 +27,7 @@ private struct Reader: ServerUIReading {
     func spend() { spent.count += 1 }
 }
 
-private let noon = ServerUIClock(now: "2026-11-15T12:00:00", utcOffsetMinutes: -480)
+private let noon = ServerUIClock(now: "2026-11-15T12:00:00", utcOffsetMinutes: -480, timeZone: "America/Los_Angeles")
 private func text(_ value: String) -> ServerUIOperand { .literal(.string(value)) }
 private func number(_ value: Double) -> ServerUIOperand { .literal(.number(value)) }
 private func read(_ id: String, as kind: ServerUICompositionDocument.ScalarKind = .string) -> ServerUIOperand {
@@ -65,7 +65,7 @@ private func read(_ id: String, as kind: ServerUICompositionDocument.ScalarKind 
         reader.clock = noon
         #expect(ServerUIOperand.clock(.today).evaluate(reader) == .value(.string("2026-11-15")))
         #expect(ServerUIOperand.clock(.now).evaluate(reader) == .value(.string("2026-11-15T12:00:00")))
-        reader.clock = ServerUIClock(now: "garbage", utcOffsetMinutes: 0)
+        reader.clock = ServerUIClock(now: "garbage", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(ServerUIOperand.clock(.today).evaluate(reader) == .unavailable)
     }
 
@@ -107,11 +107,11 @@ private func read(_ id: String, as kind: ServerUICompositionDocument.ScalarKind 
         #expect(format(.dateTime).evaluate(reader) == .value(.string("On Nov 12 at 9:41 AM")))
         #expect(format(.relative).evaluate(reader) == .value(.string("On 3 days ago")))
         #expect(format(.dateTime, "n").evaluate(reader) == .unavailable)
-        // The three styles that ask what today is have no text without a clock; the others do.
+        // All date styles require a clock to resolve zoned timestamps.
         var clockless = reader
         clockless.clock = nil
         #expect(format(.shortDate).evaluate(clockless) == .unavailable)
-        #expect(format(.time).evaluate(clockless) == .value(.string("On 9:41 AM")))
+        #expect(format(.time).evaluate(clockless) == .unavailable)
         // A hole of an unknown kind (a null) has no text.
         #expect(ServerUIOperand.format(pattern: "{a}", args: ["a": .literal(.null)], formats: [:]).evaluate(reader) == .unavailable)
     }
@@ -119,9 +119,9 @@ private func read(_ id: String, as kind: ServerUICompositionDocument.ScalarKind 
     @Test func readsClockIsTrueOnlyWhereAClockIsRead() {
         #expect(ServerUIOperand.clock(.now).readsClock)
         #expect(ServerUIOperand.choose(cases: [.init(when: .exists(.clock(.today)), then: text("a"))], otherwise: text("b")).readsClock)
-        #expect(!ServerUIOperand.date(from: text("2026-01-01"), to: text("2026-01-02")).readsClock)
+        #expect(ServerUIOperand.date(from: text("2026-01-01"), to: text("2026-01-02")).readsClock)
         #expect(ServerUIOperand.format(pattern: "{d}", args: ["d": text("2026-01-01")], formats: ["d": .date(.relative)]).readsClock)
-        #expect(!ServerUIOperand.format(pattern: "{d}", args: ["d": text("2026-01-01")], formats: ["d": .date(.longDate)]).readsClock)
+        #expect(ServerUIOperand.format(pattern: "{d}", args: ["d": text("2026-01-01")], formats: ["d": .date(.longDate)]).readsClock)
         #expect(!ServerUIPredicate.compare(.eq, left: text("a"), right: text("b")).readsClock)
     }
 

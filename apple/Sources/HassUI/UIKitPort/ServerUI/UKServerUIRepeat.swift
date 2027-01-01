@@ -35,7 +35,7 @@ final class UKServerUICellScope {
     /// The record this cell shows, or `nil` for a placeholder (it has no record, only an ``index``).
     private(set) var record: JSONValue?
     /// The cell's 0-based position.
-    let index: Int
+    private(set) var index: Int
     @ObservationIgnored private var recordIdentity: ServerUIRepeatRecordIdentity?
     @ObservationIgnored private var deferredItemLifetime = UKServerUIDeferredRepeatItemLifetime<ServerUIRepeatRecordKey>()
     /// The list the cell's repeat draws, so a chart in the cell with no flow of its own reads the whole list (`sh.chart@1`). Reading its records
@@ -50,6 +50,8 @@ final class UKServerUICellScope {
 
     /// Gives the cell a record; the same record is not a change.
     func set(_ new: JSONValue?) { set(new, identity: recordIdentity) }
+
+    func setIndex(_ index: Int) { if self.index != index { self.index = index } }
 
     /// Gives the cell a record and the compiler-admitted identity provenance of its repeat provider.
     func set(_ new: JSONValue?, identity: ServerUIRepeatRecordIdentity?) {
@@ -169,6 +171,14 @@ final class UKRepeatView: UIView, UKGridMeasuring {
     // A custom button draws its image as it is when disabled, so the one fade below is the only one (`weather-chevron-contrast.md`).
     private let previousButton = UIButton(type: .custom)
     private let nextButton = UIButton(type: .custom)
+    private let loadMore = UIButton(type: .system)
+    private var loadAction: (() -> Void)?
+    private var nearEnd = false
+    private var autoInFlight = false
+    private var autoCount: Int?
+    private var emptyAutoPages = 0
+    private var autoStopped = false
+    private var scrollObservation: NSKeyValueObservation?
     private var pagerKey: String?
     private var edgeStyleApplied = false
     private static let edgeInset = HassTokens.minTarget + HassTokens.Spacing.s
@@ -184,6 +194,14 @@ final class UKRepeatView: UIView, UKGridMeasuring {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         sheetReadiness?.setWaiting(awaitsFirstRows && window != nil, for: self)
+        scrollObservation = nil
+        var parent = superview
+        while let view = parent, !(view is UIScrollView) { parent = view.superview }
+        if let scroll = parent as? UIScrollView {
+            scrollObservation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
+                MainActor.assumeIsolated { self?.maybeLoadMore() }
+            }
+        }
     }
 
     override init(frame: CGRect) {
@@ -226,6 +244,19 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         pager.ink = .label
         pager.onPageChange = { [weak self] in self?.refreshButtons() }
         [pager, flow, wordLabel, footnote, previousButton, nextButton].forEach(addSubview)
+        addSubview(loadMore)
+        loadMore.isHidden = true
+        loadMore.tintColor = .systemBlue
+        loadMore.setTitleColor(.systemBlue, for: .normal)
+        loadMore.setTitleColor(.secondaryLabel, for: .disabled)
+        loadMore.configuration = .plain()
+        loadMore.accessibilityIdentifier = "repeat.load-more"
+        loadMore.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            self.autoStopped = false
+            self.emptyAutoPages = 0
+            self.loadAction?()
+        }, for: .touchUpInside)
         registerForTraitChanges([UITraitHorizontalSizeClass.self, UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self]) { (view: UKRepeatView, _) in
             if view.edgeButtons { view.applyButtonStyle() }
             if view.edgeButtons || view.definition?.paging?.sizing == .windowClass || view.definition?.presentation.cellMinHeight != nil
@@ -262,6 +293,7 @@ final class UKRepeatView: UIView, UKGridMeasuring {
             addSubview(label)
             leadingWordLabel = label
         }
+
         let wasDecorative = decorativeLoading
         definition = value
         decorativeLoading = isPlaceholder && value.presentation.placeholder == .decorative
@@ -303,6 +335,42 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         refreshButtons()
         ukRemeasureContainers()
         setNeedsLayout()
+    }
+
+    func paging(_ value: ServerUIRepeat.LoadMore, failed: Bool, loading: Bool, available: Bool, action: (() -> Void)?, recordCount: Int? = nil) {
+        if autoInFlight, !loading {
+            if let count = recordCount, let previous = autoCount {
+                emptyAutoPages = count == previous ? emptyAutoPages + 1 : 0
+            }
+            autoInFlight = false
+            if emptyAutoPages >= 3 || failed { autoStopped = true }
+        }
+        if !available && !failed && !loading && !autoInFlight { autoStopped = false; emptyAutoPages = 0; autoCount = nil }
+        if let recordCount { autoCount = recordCount }
+        loadMore.isHidden = !available && !failed && !loading
+        loadMore.isEnabled = !loading
+        let title = loading ? value.loadingLabel : failed ? value.retryLabel : value.label
+        loadMore.setTitle(title, for: .normal)
+        loadMore.configuration?.title = title
+        loadAction = action
+        nearEnd = value.trigger == "near-end"
+        if nearEnd && available && !loading && !failed && !autoStopped { maybeLoadMore() }
+        updateElements()
+        ukRemeasureContainers()
+        setNeedsLayout()
+    }
+
+    private func maybeLoadMore() {
+        guard nearEnd, let action = loadAction, !loadMore.isHidden else { return }
+        var parent = superview
+        while let view = parent, !(view is UIScrollView) { parent = view.superview }
+        guard let scroll = parent as? UIScrollView else { return }
+        let frame = convert(bounds, to: scroll)
+        if frame.maxY - scroll.contentOffset.y <= scroll.bounds.height + 240 {
+            loadAction = nil
+            autoInFlight = true
+            action()
+        }
     }
 
     private var isPaged: Bool { definition?.axis == .horizontal && definition?.paging != nil && !cells.isEmpty }
@@ -401,6 +469,7 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         if isPaged && edgeButtons, let indicator = pager.indicatorElement { elements.append(indicator) }
         if !wordLabel.isHidden { elements.append(wordLabel) }
         if !footnote.isHidden { elements.append(footnote) }
+        if !loadMore.isHidden { elements.append(loadMore) }
         accessibilityElements = elements
     }
 
@@ -437,7 +506,7 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         } else {
             body = cells.map { $0.gridHeight(forWidth: $0.naturalWidth(limit: width)) }.max() ?? 0
         }
-        return body + (wordHeight > 0 ? wordHeight + 4 : 0) + note
+        return body + (wordHeight > 0 ? wordHeight + 4 : 0) + note + (loadMore.isHidden ? 0 : Self.footer)
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize { .init(width: size.width, height: gridHeight(forWidth: size.width)) }
@@ -499,6 +568,10 @@ final class UKRepeatView: UIView, UKGridMeasuring {
             y += wordHeight + 4
         }
         if note > 0 { footnote.frame = .init(x: 0, y: y + 4, width: width, height: note) }
+        if !loadMore.isHidden {
+            if note > 0 { y += note + 4 }
+            loadMore.frame = .init(x: 0, y: y, width: width, height: Self.footer)
+        }
     }
 }
 #endif

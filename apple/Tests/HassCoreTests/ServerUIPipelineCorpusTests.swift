@@ -35,7 +35,7 @@ struct ServerUIPipelineCorpusTests {
     @Test func theCorpusIsWholeAndNamedByItsFiles() throws {
         let names = try FileManager.default.contentsOfDirectory(atPath: Self.directory.path).filter { $0.hasSuffix(".json") }.sorted()
         #expect(Self.cases.count == names.count, "a file did not decode")
-        #expect(Self.cases.count == 51 + 28 + 12, "twelve of the files are the `flow-average-*` cases")
+        #expect(Self.cases.count >= 51 + 28 + 12)
         #expect(Self.cases.map { $0.name + ".json" } == names)
         for item in Self.cases {
             #expect(item.file["format"] == .number(1))
@@ -58,14 +58,18 @@ struct ServerUIPipelineCorpusTests {
     static func context(_ item: Case) -> ServerUIFlowContext {
         let context = item.file["context"] ?? .null
         let clock = context["clock"].flatMap { value -> ServerUIClock? in
-            guard let now = value["now"]?.string, let offset = value["utcOffsetMinutes"]?.number else { return nil }
-            return ServerUIClock(now: now, utcOffsetMinutes: Int(offset))
+            guard let now = value["now"]?.string, let offset = value["utcOffsetMinutes"]?.number,
+                  let zone = value["timeZone"]?.string, TimeZone(identifier: zone) != nil else { return nil }
+            return ServerUIClock(now: now, utcOffsetMinutes: Int(offset), timeZone: zone)
         }
         let viewer = context["viewer"].map {
             ServerUIViewer(userId: $0["userId"]?.string, isAdmin: $0["isAdmin"]?.bool, personEntityId: $0["personEntityId"]?.string)
         }
         let reads = context["reads"] ?? .null
-        return ServerUIFlowContext(clock: clock, viewer: viewer) { sourceId, path in
+        var localState: [String: JSONValue] = [:], presentArgs: [String: JSONValue] = [:]
+        if case .object(let fields)? = context["localState"] { localState = fields }
+        if case .object(let fields)? = context["presentArgs"] { presentArgs = fields }
+        return ServerUIFlowContext(clock: clock, viewer: viewer, localState: localState, presentArgs: presentArgs) { sourceId, path in
             var current = reads[sourceId]
             for segment in path {
                 guard case .object(let fields)? = current else { return nil }

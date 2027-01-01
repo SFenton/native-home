@@ -9,12 +9,12 @@ import Foundation
 enum ServerUIFlowInference {
     /// Whether the text is a date (`YYYY-MM-DD`, a real calendar date).
     static func isDateText(_ text: String) -> Bool {
-        text.utf8.count == 10 && ServerUIDates.wallTime(text, utcOffsetMinutes: 0) != nil
+        text.utf8.count == 10 && ServerUIDates.parse(text, utcOffsetMinutes: nil) != nil
     }
 
     /// Whether the text is a date and time.
     static func isDateTimeText(_ text: String) -> Bool {
-        text.utf8.count > 10 && ServerUIDates.wallTime(text, utcOffsetMinutes: 0) != nil
+        text.utf8.count > 10 && ServerUIDates.parse(text, utcOffsetMinutes: nil) != nil
     }
 
     /// The format a string is recognised as, if any.

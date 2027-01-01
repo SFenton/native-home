@@ -66,7 +66,8 @@
   "context": {
     "clock": {
       "now": "yesterday",
-      "utcOffsetMinutes": 0
+      "utcOffsetMinutes": 0,
+      "timeZone": "UTC"
     }
   },
   "expected": {

@@ -2721,6 +2721,14 @@
    "journeys": []
   },
   {
+   "prefix": "apple/Tests/HassCoreTests/ServerUIFlowInference.swift",
+   "swift": [
+    "ServerUIPipelineCorpusTests",
+    "ServerUIFlowRulesTests"
+   ],
+   "journeys": []
+  },
+  {
    "prefix": "apple/Sources/HassCore/ServerUIFormFlow/",
    "swift": [
     "ServerUIFormFlowEngineTests",

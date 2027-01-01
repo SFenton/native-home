@@ -82,9 +82,43 @@ public indirect enum ServerUIPredicate: Hashable, Sendable {
         case .numeric(_, _, let above, let below): above?.readsClock == true || below?.readsClock == true
         case .all(let items), .any(let items): items.contains { $0.readsClock }
         case .not(let item): item.readsClock
-        case .compare(_, let left, let right): left.readsClock || right.readsClock
+        case .compare(let op, let left, let right): op == .before || op == .after || left.readsClock || right.readsClock
         case .in(let value, let options): value.readsClock || options.contains { $0.readsClock }
         case .exists(let value): value.readsClock
+        }
+    }
+
+    var flowReads: [ServerUIFlowSession.ReadKey] {
+        switch self {
+        case .state, .viewer, .viewerPerson, .touched, .operation: []
+        case .numeric(_, _, let above, let below): (above?.flowReads ?? []) + (below?.flowReads ?? [])
+        case .all(let items), .any(let items): items.flatMap(\.flowReads)
+        case .not(let item): item.flowReads
+        case .compare(_, let left, let right): left.flowReads + right.flowReads
+        case .in(let value, let options): value.flowReads + options.flatMap(\.flowReads)
+        case .exists(let value): value.flowReads
+        }
+    }
+    var localStateReads: Set<String> {
+            switch self {
+            case .all(let items), .any(let items): items.reduce(into: Set<String>()) { $0.formUnion($1.localStateReads) }
+            case .not(let item): item.localStateReads
+            case .compare(_, let left, let right): left.localStateReads.union(right.localStateReads)
+            case .in(let value, let options): options.reduce(value.localStateReads) { $0.union($1.localStateReads) }
+            case .exists(let value): value.localStateReads
+            case .state, .viewer, .viewerPerson, .touched, .operation: []
+            case .numeric(_, _, let above, let below): (above?.localStateReads ?? []).union(below?.localStateReads ?? [])
+            }
+    }
+    var presentArgReads: Set<String> {
+            switch self {
+            case .all(let items), .any(let items): items.reduce(into: Set<String>()) { $0.formUnion($1.presentArgReads) }
+            case .not(let item): item.presentArgReads
+            case .compare(_, let left, let right): left.presentArgReads.union(right.presentArgReads)
+            case .in(let value, let options): options.reduce(value.presentArgReads) { $0.union($1.presentArgReads) }
+            case .exists(let value): value.presentArgReads
+            case .state, .viewer, .viewerPerson, .touched, .operation: []
+            case .numeric(_, _, let above, let below): (above?.presentArgReads ?? []).union(below?.presentArgReads ?? [])
         }
     }
 
@@ -172,7 +206,8 @@ public indirect enum ServerUIPredicate: Hashable, Sendable {
     /// The ordering key of a date or date and time text on the environment's clock, or `nil`.
     private static func instant(_ value: JSONValue, _ environment: some ServerUIReading) -> Int? {
         guard case .string(let text) = value else { return nil }
-        return ServerUIDates.wallTime(text, utcOffsetMinutes: environment.clock?.utcOffsetMinutes ?? 0)?.instant
+        guard let clock = environment.clock else { return nil }
+        return ServerUIZonedTime.resolved(text, clock: clock)
     }
 }
 

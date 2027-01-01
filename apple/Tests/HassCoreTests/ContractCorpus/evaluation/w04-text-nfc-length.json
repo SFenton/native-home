@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "w04-text-nfc-length",
+  "note": "Text length counts normalized Unicode scalars, not UTF-16 units.",
+  "subject": {
+    "operand": {
+      "type": "text",
+      "op": "length",
+      "of": {
+        "type": "literal",
+        "value": "é😀"
+      }
+    }
+  },
+  "env": {},
+  "expected": {
+    "status": "value",
+    "value": 2
+  }
+}

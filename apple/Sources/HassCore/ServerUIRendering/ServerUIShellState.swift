@@ -191,6 +191,22 @@ public final class ServerUIRowCollection {
     /// Runs the provider again and returns when the new result is published, or `nil` when the collection has nothing to pull
     /// (`sh.list-parts@1` `refreshable`). A flow session sets it.
     public var refresher: (@MainActor () async -> Void)?
+    public var nextPage: (() -> Void)?
+    public private(set) var nextPageFailed = false
+    public private(set) var nextPageLoading = false
+    public var maximumRecords = 100
+    public func setPaging(failed: Bool, loading: Bool, action: (() -> Void)?) {
+        nextPageFailed = failed
+        nextPageLoading = loading
+        nextPage = action
+    }
+    public func resetPaging() {
+        rows = []
+        records = []
+        recordCount = 0
+        phase = .loading
+        setPaging(failed: false, loading: false, action: nil)
+    }
 
     /// Creates an empty collection in its loading phase.
     public init() {}
@@ -198,7 +214,7 @@ public final class ServerUIRowCollection {
     /// `nil` means retain data; an explicit empty array is a successful, empty result only.
     public func apply(_ items: [ServerUIRowItem]?, phase: Phase) throws {
         if let items {
-            guard phase == .ready || phase == .stale, items.count <= 100,
+            guard phase == .ready || phase == .stale, items.count <= maximumRecords,
                   Set(items.map(\.id)).count == items.count,
                   items.allSatisfy({ !$0.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.id.utf16.count <= 240
                       && !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -223,7 +239,7 @@ public final class ServerUIRowCollection {
     /// a record that changes is one change (``ServerUIRepeatDiff``), and a republish that gives the same records writes nothing.
     public func apply(records items: [JSONValue]?, phase: Phase) throws {
         if let items {
-            guard phase == .ready || phase == .stale, items.count <= ServerUIRepeat.maximumCells,
+            guard phase == .ready || phase == .stale, items.count <= maximumRecords,
                   items.allSatisfy({ if case .object = $0 { true } else { false } }) else { throw Failure.invalidRows }
             if records != items { records = items }
             if recordCount != items.count { recordCount = items.count }

@@ -45,6 +45,44 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     let flows = UKServerUIFlowWindows()
     var canEditBedroom: Bool { user?.isAdmin == true && session?.isCurrentConnection(connection) == true }
 
+    func setForeground(_ active: Bool, window: UUID) { flows.setForeground(active, window: window) }
+
+    func scopedCollection(_ source: String, document: ServerUICompositionDocument, window: UUID, presentation: UUID, frame: Int,
+                          arguments: [String: JSONValue], appState: UKServerUIAppStateSource?, localState: ServerUILocalState?) -> ServerUIRowCollection? {
+        guard case .pipeline(_, let flow)? = document.dataSources.first(where: { $0.id == source }) else { return nil }
+        let entities = Self.entitySources(of: document)
+        var host = flowHost(entitySources: entities, appState: appState, document: document, localState: localState)
+        host.presentArg = { arguments[$0] }
+        let oldRead = host.read
+        let connection = connection
+        host.read = { source, path in
+            if case .pipeline(_, let flow)? = document.dataSources.first(where: { $0.id == source }) {
+                let collection = document.scopedSourceIds.contains(source)
+                    ? self.scopedCollection(source, document: document, window: window, presentation: presentation, frame: frame,
+                                            arguments: arguments, appState: appState, localState: localState)
+                    : self.flows.session(source, window: window)?.collection
+                guard flow.output == .record || flow.output == .scalar else { return nil }
+                switch collection?.read(path) {
+                case .value(let value): return value
+                default: return nil
+                }
+            }
+            if case .haEntity(_, .presentArg(let name, let parts))? = document.dataSources.first(where: { $0.id == source }) {
+                var value = arguments[name]
+                for part in parts { value = value?[part] }
+                guard let id = value?.string, id.range(of: "^[a-z][a-z0-9_]*\\.[a-z0-9_]+$", options: .regularExpression) != nil,
+                      let state = connection.store.entity(id).state, !state.isUnavailable else { return nil }
+                if path == ["state"] { return .string(state.state) }
+                guard path.first == "attributes" else { return nil }
+                var result: JSONValue? = .object(state.attributes)
+                for segment in path.dropFirst() { result = result?[segment] }
+                return result
+            }
+            return oldRead(source, path)
+        }
+        return flows.scoped(source, flow: flow, window: window, presentation: presentation, frame: frame, host: host)
+    }
+
     init(session: AppSession, connection: HassConnection,
          recordCacheRoot: URL = URL.applicationSupportDirectory.appendingPathComponent("ServerUIRecords", isDirectory: true),
          preferencesDefaults: UserDefaults = .standard) {
@@ -361,11 +399,11 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     }
 
     func presentationCollections(_ settings: [String: any UKServerUISettingsProvider], for publication: ServerUICompositionPublication,
-                                 sceneID: UUID? = nil, appState: UKServerUIAppStateSource? = nil) throws -> [String: ServerUIRowCollection] {
+                                 sceneID: UUID? = nil, appState: UKServerUIAppStateSource? = nil, localState: ServerUILocalState? = nil) throws -> [String: ServerUIRowCollection] {
         let window = sceneID ?? validationSceneID
         let entities = Self.entitySources(of: publication.document)
         var result = flows.collections(for: publication.document, window: window, start: sceneID != nil, hostKey: entities,
-                                       host: { flowHost(entitySources: entities, appState: appState) })
+                                       host: { flowHost(entitySources: entities, appState: appState, document: publication.document, localState: localState) })
         try Self.addPerformanceCollections(from: settings, to: &result)
         return result
     }
@@ -398,7 +436,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     }
 
     /// What a Data Flow reads and calls: the one connection's feed and calls, the entity store and the signed-in person.
-    private func flowHost(entitySources: [String: String], appState: UKServerUIAppStateSource?) -> ServerUIFlowHost {
+    private func flowHost(entitySources: [String: String], appState: UKServerUIAppStateSource?, document: ServerUICompositionDocument, localState: ServerUILocalState?) -> ServerUIFlowHost {
         let connection = connection
         var host = Self.flowHost(store: connection.store, feed: HassFlowFeed(connection: connection), entitySources: entitySources, user: { [weak self] in self?.user },
                              appState: appState, call: { domain, service, target, data, timeout in
@@ -407,6 +445,24 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
                                                             data: data.mapValues(\.foundationValue), timeout: timeout)["response"] ?? .null
         })
         host.http = session?.tokens.map { tokens in ServerUIHttpTransport(connection: connection, server: connection.server, tokenProvider: { try await tokens.validAccessToken() }) }
+        let oldRead = host.read
+        host.localState = { [weak localState] id in localState?.values[id]?.json }
+        host.read = { source, path in
+            if entitySources[source] != nil { return oldRead(source, path) }
+            guard case .haEntity(_, let operand)? = document.dataSources.first(where: { if case .haEntity(let id, _) = $0 { id == source } else { false } }),
+                  case .literal(let id) = operand,
+                  let state = connection.store.entity(id).state, !state.isUnavailable else { return nil }
+            if path == ["state"] { return .string(state.state) }
+            guard path.first == "attributes" else { return nil }
+            var value: JSONValue? = .object(state.attributes)
+            for segment in path.dropFirst() { value = value?[segment] }
+            return value
+        }
+        host.registry = { connection.registry.start(); return connection.registry }
+        host.entityIds = { Array(connection.store.allValues.keys) }
+        host.membershipRevision = { connection.store.membershipRevision }
+        host.homeZone = { connection.registry.start(); connection.registry.loadHomeZone(); return connection.registry.homeZone }
+        host.serviceResponse = { domain, service in try await connection.serviceResponse(domain, service) }
         return host
     }
 

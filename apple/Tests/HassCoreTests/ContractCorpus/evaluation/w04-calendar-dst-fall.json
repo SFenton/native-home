@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "name": "w04-calendar-dst-fall",
+  "note": "Adding zero days preserves the repeated-hour side of the input.",
+  "subject": {
+    "operand": {
+      "type": "calendar",
+      "op": "add-days",
+      "of": {
+        "type": "literal",
+        "value": "2026-11-01T01:30:00-08:00"
+      },
+      "days": {
+        "type": "literal",
+        "value": 0
+      }
+    }
+  },
+  "env": {
+    "clock": {
+      "now": "2026-11-02T09:30:00",
+      "utcOffsetMinutes": -480,
+      "timeZone": "America/Los_Angeles"
+    }
+  },
+  "expected": {
+    "status": "value",
+    "value": "2026-11-01T01:30:00-08:00"
+  }
+}

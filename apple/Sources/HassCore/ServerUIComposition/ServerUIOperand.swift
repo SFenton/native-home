@@ -65,6 +65,24 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     /// How many of the entries' conditions hold, from 0 to the number of entries (`sh.count@1`). An entry that cannot be answered is not counted;
     /// the count is `loading` or `unavailable` only when every entry in play cannot be answered (``ServerUIOperand/evaluateCount(_:_:)``).
     case count([ServerUICountEntry])
+    case text(String, ServerUIOperand, [String: ServerUIOperand])
+    case collection(String, [String: ServerUIOperand], where_: ServerUIPredicate?, path: [String]?, lists: [ServerUIOperand]?)
+    case calendar(String, ServerUIOperand, [String: ServerUIOperand], pattern: String?)
+    case presentArg(name: String, path: [String])
+    case localState(stateId: String, as: ServerUICompositionDocument.ScalarKind)
+
+    var hasLocalState: Bool {
+        switch self {
+        case .localState: true
+        case .text(_, let of, let args), .calendar(_, let of, let args, _): of.hasLocalState || args.values.contains(where: \.hasLocalState)
+        case .collection(_, let args, _, _, let lists): args.values.contains(where: \.hasLocalState) || (lists ?? []).contains(where: \.hasLocalState)
+        case .format(_, let args, _), .object(let args): args.values.contains(where: \.hasLocalState)
+        case .math(_, let args), .list(let args): args.contains(where: \.hasLocalState)
+        case .map(let of, let cases, let otherwise): of.hasLocalState || otherwise.hasLocalState || cases.contains { $0.then.hasLocalState }
+        case .choose(let cases, let otherwise): otherwise.hasLocalState || cases.contains { $0.then.hasLocalState }
+        default: false
+        }
+    }
 
     /// A viewer fact.
     public enum ViewerField: String, Sendable, CaseIterable { case userId, isAdmin, personEntityId }
@@ -122,8 +140,11 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     /// The source ids this operand reads, computed from the tree (the compiler stores nothing per change).
     public var sourceIds: Set<String> {
         switch self {
-        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock,
+        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock, .presentArg, .localState,
              .draft, .result, .input, .step: []
+        case .text(_, let of, let args), .calendar(_, let of, let args, _): args.values.reduce(of.sourceIds) { $0.union($1.sourceIds) }
+        case .collection(_, let args, let condition, _, let lists):
+            args.values.reduce(condition?.sourceIds ?? []) { $0.union($1.sourceIds) }.union((lists ?? []).reduce(into: Set<String>()) { $0.formUnion($1.sourceIds) })
         case .read(let id, _, _), .rawState(let id), .lastChanged(let id), .listCount(let id, _): [id]
         case .listIncludes(let id, _, let value): value.sourceIds.union([id])
         case .count(let entries): entries.reduce(into: Set<String>()) { $0.formUnion($1.test.sourceIds) }
@@ -142,8 +163,10 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var readsViewer: Bool {
         switch self {
         case .viewer: true
-        case .literal, .read, .control, .controlStopper, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount,
+        case .literal, .read, .control, .controlStopper, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .presentArg, .localState,
              .draft, .result, .input, .step: false
+        case .text(_, let of, let args), .calendar(_, let of, let args, _): of.readsViewer || args.values.contains { $0.readsViewer }
+        case .collection(_, let args, let condition, _, let lists): args.values.contains { $0.readsViewer } || condition?.readsViewer == true || (lists ?? []).contains { $0.readsViewer }
         case .count(let entries): entries.contains { $0.personEntityIds != nil || $0.test.readsViewer }
         case .listIncludes(_, _, let value): value.readsViewer
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.readsViewer || to.readsViewer
@@ -160,8 +183,10 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var usesControl: Bool {
         switch self {
         case .control, .controlStopper: true
-        case .literal, .read, .viewer, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .count,
+        case .literal, .read, .viewer, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .count, .presentArg, .localState,
              .draft, .result, .input, .step: false
+        case .text(_, let of, let args), .calendar(_, let of, let args, _): of.usesControl || args.values.contains { $0.usesControl }
+        case .collection(_, let args, _, _, let lists): args.values.contains { $0.usesControl } || (lists ?? []).contains { $0.usesControl }
         case .listIncludes(_, _, let value): value.usesControl
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.usesControl || to.usesControl
         case .choose(let cases, let otherwise): otherwise.usesControl || cases.contains { $0.then.usesControl }
@@ -175,18 +200,20 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     /// Whether the operand reads the clock anywhere, so the app ticks it once a minute only while something does.
     public var readsClock: Bool {
         switch self {
-        case .clock: true
-        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .param, .rawState, .lastChanged, .listCount,
+        case .clock, .calendar: true
+        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .param, .rawState, .lastChanged, .listCount, .presentArg, .localState,
              .draft, .result, .input, .step: false
+        case .text(_, let of, let args): of.readsClock || args.values.contains { $0.readsClock }
+        case .collection(_, let args, let condition, _, let lists): args.values.contains { $0.readsClock } || condition?.readsClock == true || (lists ?? []).contains { $0.readsClock }
         case .listIncludes(_, _, let value): value.readsClock
         case .count(let entries): entries.contains { $0.test.readsClock }
         case .format(_, let args, let formats):
-            formats.values.contains { if case .date(let style) = $0 { style.needsClock } else { false } }
+            formats.values.contains { if case .date = $0 { true } else { false } }
                 || args.values.contains { $0.readsClock }
         case .map(let of, let cases, let otherwise): of.readsClock || otherwise.readsClock || cases.contains { $0.then.readsClock }
         case .math(_, let args), .list(let args): args.contains { $0.readsClock }
         case .object(let fields): fields.values.contains { $0.readsClock }
-        case .date(let from, let to), .secondsBetween(let from, let to): from.readsClock || to.readsClock
+        case .date(let from, let to), .secondsBetween(let from, let to): true
         case .progress: true
         case .choose(let cases, let otherwise):
             otherwise.readsClock || cases.contains { $0.when.readsClock || $0.then.readsClock }
@@ -206,6 +233,13 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     private func outcome(_ environment: some ServerUIReading) -> ServerUIReadResult {
         switch self {
         case .literal(let value): return .value(value)
+        case .text: return evaluateText(environment)
+        case .collection: return evaluateCollection(environment)
+        case .calendar: return evaluateCalendar(environment)
+        case .presentArg(let name, let path): return environment.presentArg(name).map { .value(Self.value(at: path, in: $0)) } ?? .unavailable
+        case .localState(let stateId, let kind):
+            guard let value = environment.localState(stateId) else { return .unavailable }
+            return Self.coerce(value, to: kind).map { .value($0) } ?? .unavailable
         case .rawState, .lastChanged, .listCount, .listIncludes: return evaluateEntityRead(environment)
         case .count(let entries): return evaluateCount(entries, environment)
         case .control: return environment.controlValue.map { .value($0) } ?? .unavailable
@@ -258,14 +292,14 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
             let start = from.evaluate(environment), end = to.evaluate(environment)
             if let blocked = ServerUIReadResult.combine([start, end]) { return blocked }
             guard case .string(let first)? = start.json, case .string(let second)? = end.json,
-                  let days = ServerUIDates.daysBetween(first, second, utcOffsetMinutes: environment.clock?.utcOffsetMinutes ?? 0)
+                  let clock = environment.clock, let days = ServerUIDates.daysBetween(first, second, clock: clock)
             else { return .unavailable }
             return .value(.number(Double(days)))
         case .secondsBetween(let from, let to):
             let start = from.evaluate(environment), end = to.evaluate(environment)
             if let blocked = ServerUIReadResult.combine([start, end]) { return blocked }
             guard case .string(let first)? = start.json, case .string(let second)? = end.json,
-                  let seconds = ServerUIDates.secondsBetween(first, second, utcOffsetMinutes: environment.clock?.utcOffsetMinutes ?? 0)
+                  let clock = environment.secondClock ?? environment.clock, let seconds = ServerUIDates.secondsBetween(first, second, clock: clock)
             else { return .unavailable }
             return .value(.number(Double(seconds)))
         case .progress(let from, let to):
@@ -355,19 +389,19 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
         case (.boolean, .string(let text)):
             if text == "true" { return .bool(true) }
             return text == "false" ? .bool(false) : nil
+        case (.list, .array): return value
         default: return nil
         }
     }
 
     /// A scalar as text: strings as they are, whole numbers without a fraction, booleans as `true`/`false`.
     static func scalarText(_ value: JSONValue) -> String? {
-        switch value {
-        case .string(let text): text
-        case .number(let number):
-            number.rounded() == number && abs(number) < 1e15 ? String(Int64(number)) : String(number)
-        case .bool(let flag): flag ? "true" : "false"
-        default: nil
-        }
+        ServerUIFlowText.scalarText(value)
+    }
+
+    static func sameScalar(_ left: JSONValue, _ right: JSONValue) -> Bool {
+        guard scalarText(left) != nil, scalarText(right) != nil else { return false }
+        return matches(left, right)
     }
 
     static func matches(_ value: JSONValue, _ expected: JSONValue) -> Bool {

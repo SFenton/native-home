@@ -10,15 +10,20 @@ public struct ServerUIFlowContext: Sendable {
     public var viewer: ServerUIViewer?
     /// The language and region date styles are drawn in.
     public var locale: Locale?
+    public var localState: [String: JSONValue]
+    public var presentArgs: [String: JSONValue]
     /// The value at `path` of a declared source, as the app's operand evaluator reads it (a parameter's `read`); `nil` when it has none.
     public var read: @Sendable (_ sourceId: String, _ path: [String]) -> JSONValue?
 
     /// Creates a context.
     public init(clock: ServerUIClock? = nil, viewer: ServerUIViewer? = nil, locale: Locale? = nil,
+                localState: [String: JSONValue] = [:], presentArgs: [String: JSONValue] = [:],
                 read: @escaping @Sendable (String, [String]) -> JSONValue? = { _, _ in nil }) {
         self.clock = clock
         self.viewer = viewer
         self.locale = locale
+        self.localState = localState
+        self.presentArgs = presentArgs
         self.read = read
     }
 }
@@ -110,6 +115,8 @@ public enum ServerUIFlowEvaluator {
         func read(sourceId: String, path: [String]) -> ServerUIReadResult { context.read(sourceId, path).map { .value($0) } ?? .unavailable }
         func viewerPersonState() -> ServerUIReadResult { .unavailable }
         func parameter(_ name: String) -> JSONValue? { parameters.value(name) }
+        func presentArg(_ name: String) -> JSONValue? { context.presentArgs[name] }
+        func localState(_ stateId: String) -> JSONValue? { context.localState[stateId] }
         func spend() { meter.spend() }
         func with(item: JSONValue, index: Int = 0) -> Self { var copy = self; copy.item = item; copy.index = index; return copy }
     }
@@ -155,6 +162,7 @@ public enum ServerUIFlowEvaluator {
             case .boolean, .entityID:
                 if value == JSONValue.null { return .null }
                 return ServerUIOperand.coerce(value, to: kind) ?? .null
+            case .list: return value.array == nil ? .null : value
             }
         }
     }
@@ -162,6 +170,34 @@ public enum ServerUIFlowEvaluator {
     /// The value of an operand; `null` when it has none.
     static func json(_ operand: ServerUIOperand, _ environment: Environment) -> JSONValue {
         operand.evaluate(environment).json ?? .null
+    }
+
+    public static func entityId(_ operand: ServerUIOperand, flow: ServerUIFlow, context: ServerUIFlowContext) -> String? {
+        let meter = Meter(limit: budget)
+        let environment = Environment(context: context, meter: meter, parameters: Parameters(flow, context: context, meter: meter), item: nil)
+        return json(operand, environment).string
+    }
+
+    public static func pagingIdentity(_ flow: ServerUIFlow, context: ServerUIFlowContext) -> String {
+        let meter = Meter(limit: budget)
+        let parameters = Parameters(flow, context: context, meter: meter)
+        let values = flow.parameters.filter { !$0.value.readsClock }.reduce(into: [String: JSONValue]()) { $0[$1.name] = parameters.value($1.name) }
+        if let call = serviceCall(flow, context: context) {
+            return ServerUICompositionJSON.canonical(.object(["parameters": .object(values), "target": .object(call.target), "data": .object(call.data)]))
+        }
+        return ServerUICompositionJSON.canonical(.object(values))
+    }
+
+    public static func selector(_ selector: ServerUIFlow.Selector, flow: ServerUIFlow, context: ServerUIFlowContext) -> (domain: [String]?, area: [String]?, label: [String]?) {
+        let meter = Meter(limit: budget)
+        let environment = Environment(context: context, meter: meter, parameters: Parameters(flow, context: context, meter: meter), item: nil)
+        func values(_ operand: ServerUIOperand?) -> [String]? {
+            guard let operand else { return nil }
+            let value = json(operand, environment)
+            if let array = value.array { return array.compactMap(\.string) }
+            return value.string.map { [$0] } ?? []
+        }
+        return (values(selector.domain), values(selector.areaId), values(selector.labelId))
     }
 
     private static func isRecord(_ value: JSONValue) -> Bool { if case .object = value { true } else { false } }
@@ -204,8 +240,8 @@ public enum ServerUIFlowEvaluator {
         case .number: if case .number(let number) = value { return .number(number) } else { return nil }
         case .date:
             guard case .string(let text) = value,
-                  let time = ServerUIDates.wallTime(text, utcOffsetMinutes: context.clock?.utcOffsetMinutes ?? 0) else { return nil }
-            return .number(Double(time.instant))
+                  let clock = context.clock, let instant = ServerUIZonedTime.resolved(text, clock: clock) else { return nil }
+            return .number(Double(instant))
         }
     }
 

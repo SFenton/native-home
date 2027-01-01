@@ -71,6 +71,16 @@ enum ServerUICompositionShape {
     static func object(_ fields: [String: Shape]) -> Shape { .object(fields) }
     static func array(_ item: Shape, _ maximum: Int, minimum: Int = 0) -> Shape { .array(item, minimum, maximum) }
     static let arguments = Shape.emptyObject("sh.route-arguments@1", 32)
+    static let presentArguments = Shape.dictionary(.pattern("^[A-Za-z_][A-Za-z0-9_]{0,31}$", 32), .operand, 16)
+    static let modalParameters = Shape.dictionary(.pattern("^[A-Za-z_][A-Za-z0-9_]{0,31}$", 32), object([
+        "type": .choice(["string", "number", "boolean", "entity-id", "record", "list"]),
+        "shape": .optional(.flowShape), "optional": .optional(.bool), "default": .optional(.json), "sample": .optional(.json),
+        "label": .optional(.text(240, blank: false))
+    ]), 16)
+    static func presentAction(allowReplace: Bool) -> Shape {
+        object(["type": fixed("present"), "modalId": id, "arguments": presentArguments,
+                "ifPresented": allowReplace ? .choice(["reject", "replace"]) : fixed("reject")])
+    }
     static let operand = Shape.operand
     static let predicate = Shape.predicate
     static let callService = Shape.callService
@@ -298,7 +308,7 @@ enum ServerUICompositionShape {
     /// A surface's shape: a page by default, a modal with `modal`, a level of a sheet with `level` (no route style, no presentation, no page-only fields).
     static func surface(modal: Bool = false, level: Bool = false) -> Shape {
         var fields: [String: Shape] = [
-            "id": id, "title": title, "icon": symbol, "parameters": arguments,
+            "id": id, "title": title, "icon": symbol, "parameters": modal ? modalParameters : arguments,
             "layout": modal ? modalBody : level ? body : pageBody, "toolbar": toolbar, "components": array(.component, 100),
             "titleSourceId": .optional(id)
         ]
@@ -359,10 +369,9 @@ enum ServerUICompositionShape {
                 "source": object([
                     "type": fixed("source"), "sourceId": id, "path": array(.text(160, blank: false), 8, minimum: 1)
                 ]),
-                "variable": .unsupported("sh.local-state@1"),
-                "parameter": .unsupported("sh.route-arguments@1")
+                "local-state": object(["type": fixed("local-state"), "stateId": id])
             ]),
-            "as": .choice(["string", "number", "boolean", "entity-id"]), "missing": fixed("unavailable")
+            "as": .choice(["string", "number", "boolean", "entity-id", "list"]), "missing": fixed("unavailable")
         ]
         var variants: [String: Shape] = ["literal": object(["type": fixed("literal"), "value": literal])]
         if let fallback {
@@ -373,6 +382,8 @@ enum ServerUICompositionShape {
             variants["expr"] = object(["type": fixed("expr"), "value": operand, "fallback": .optional(fallback), "whenUnavailable": policy])
         }
         variants["read"] = object(read)
+        variants["present-arg"] = object(["type": fixed("present-arg"), "name": .pattern("^[A-Za-z_][A-Za-z0-9_]{0,31}$", 32),
+                                           "path": .optional(array(.text(64, blank: false), 8))])
         return .variant("type", variants)
     }
     static let source: Shape = {
@@ -623,7 +634,7 @@ enum ServerUICompositionShape {
         let variants: [String: Shape] = [
             "push": push,
             "select-tab": object(["type": fixed("select-tab"), "tabId": id]),
-            "present": object(["type": fixed("present"), "modalId": id, "arguments": arguments, "ifPresented": .choice(["reject", "replace"])]),
+            "present": presentAction(allowReplace: true),
             "back": object(["type": fixed("back")]),
             "dismiss": object(["type": fixed("dismiss"), "scope": fixed("current-modal")]),
             "dismiss-then-push": object(["type": fixed("dismiss-then-push"), "destination": push]),
@@ -798,7 +809,7 @@ enum ServerUICompositionShape {
                 camera: node("state-tile", [
                     "binding": object(["sourceId": id, "projection": fixed("camera-preview@1")]),
                     "props": object(["openHint": title]),
-                    "action": object(["type": fixed("present"), "modalId": id, "arguments": object([:]), "ifPresented": fixed("reject")])
+                    "action": presentAction(allowReplace: false)
                 ])),
             "action-tile": .actionTile(
                 power: node("action-tile", [

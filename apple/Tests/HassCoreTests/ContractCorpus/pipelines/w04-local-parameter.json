@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "name": "w04-local-parameter",
+  "note": "A local-state operand reaches a parameter and then a flow result.",
+  "inputs": {
+    "title": "Case",
+    "parameters": [
+      {
+        "name": "query",
+        "type": "string",
+        "value": {
+          "type": "read",
+          "from": {
+            "type": "local-state",
+            "stateId": "search"
+          },
+          "as": "string",
+          "missing": "unavailable"
+        }
+      }
+    ],
+    "request": {
+      "type": "none",
+      "value": {
+        "type": "param",
+        "name": "query"
+      }
+    },
+    "steps": [],
+    "output": {
+      "kind": "scalar"
+    },
+    "schema": {
+      "kind": "string"
+    }
+  },
+  "response": null,
+  "context": {
+    "clock": {
+      "now": "2026-11-15T09:30:00",
+      "utcOffsetMinutes": -480,
+      "timeZone": "America/Los_Angeles"
+    },
+    "localState": {
+      "search": "query"
+    }
+  },
+  "expected": {
+    "status": "ok",
+    "output": "query"
+  },
+  "compiles": true
+}

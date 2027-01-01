@@ -46,7 +46,7 @@ struct ServerUIFlowDecoder {
 
     private static func path(_ json: JSONValue?) -> [String] { json?.array?.compactMap(\.string) ?? [] }
 
-    private static func entity(_ json: JSONValue?) -> String? { json?["value"]?.string }
+    private static func entity(_ json: JSONValue?) -> String? { json?["value"]?.string ?? (json?["type"]?.string == nil ? nil : "dynamic.entity") }
 
     private mutating func flow(_ inputs: JSONValue, _ base: String) -> ServerUIFlow? {
         guard case .object(let object) = inputs, let title = object["title"]?.string else { return nil }
@@ -55,15 +55,38 @@ struct ServerUIFlowDecoder {
             let own = "\(base)/parameters/\(index)"
             guard let name = item["name"]?.string, let kind = item["type"]?.string.flatMap(ServerUICompositionDocument.ScalarKind.init(rawValue:)),
                   let value = operand(item["value"], own + "/value") else { return nil }
-            parameters.append(.init(name: name, kind: kind, value: value))
+            parameters.append(.init(name: name, kind: kind, value: value, debounceMs: item["debounceMs"]?.number.map { Int($0) }))
         }
         guard let request = request(object["request"], base + "/request"),
               let steps = steps(object["steps"], base + "/steps"),
               let output = output(object["output"], base + "/output"),
               let schema = object["schema"].flatMap(ServerUIFlowShape.init(json:)) else { return nil }
         let refresh = object["refresh"].flatMap(Self.refresh)
-        return ServerUIFlow(title: title, parameters: parameters, request: request, steps: steps, output: output, schema: schema,
+        var flow = ServerUIFlow(title: title, parameters: parameters, request: request, steps: steps, output: output, schema: schema,
                             refresh: refresh, clockZone: object["clock"]?["zone"]?.string.flatMap(ServerUIFlow.ClockZone.init(rawValue:)))
+        if let raw = object["request"] {
+            if let value = raw["entityId"], value["type"] != .string("literal") { flow.dynamicEntities["entityId"] = operand(value, base + "/request/entityId") }
+            if case .array(let ids)? = raw["entityIds"] { for (index, value) in ids.enumerated() where value["type"] != .string("literal") {
+                flow.dynamicEntities["entityIds/\(index)"] = operand(value, base + "/request/entityIds/\(index)")
+            } }
+            if let selector = raw["selector"] {
+                flow.selector = .init(domain: selector["domain"].flatMap { operand($0, base + "/request/selector/domain") },
+                                      areaId: selector["areaId"].flatMap { operand($0, base + "/request/selector/areaId") },
+                                      labelId: selector["labelId"].flatMap { operand($0, base + "/request/selector/labelId") },
+                                      includeHidden: selector["includeHidden"]?.bool ?? false, includeDisabled: selector["includeDisabled"]?.bool ?? false,
+                                      limit: selector["limit"]?.number.map { Int($0) } ?? 100)
+            }
+            if let paging = raw["paging"], let cursor = paging["cursorField"]?.string, let next = paging["nextCursor"]?.array {
+                flow.paging = .init(cursorField: cursor, nextCursor: next.compactMap(\.string), hasMore: paging["hasMore"]?.array?.compactMap(\.string),
+                                    identity: paging["identity"]?.array?.compactMap(\.string), maximumItems: paging["maximumItems"]?.number.map { Int($0) } ?? 200,
+                                    maxPages: paging["maxPages"]?.number.map { Int($0) } ?? 10)
+            }
+        }
+        if case .array(let ids)? = object["refresh"]?["entityIds"] {
+            flow.refreshEntityOperands = ids.enumerated().compactMap { operand($0.element, base + "/refresh/entityIds/\($0.offset)") }
+        }
+        flow.intervalSeconds = object["refresh"]?["intervalSeconds"]?.number.map { Int($0) }
+        return flow
     }
 
     private mutating func request(_ json: JSONValue?, _ pointer: String) -> ServerUIFlow.Request? {

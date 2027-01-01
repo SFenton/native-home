@@ -15,7 +15,7 @@ import XCTest
 final class ServerUIFlowListHostedTests: XCTestCase {
     /// The widths of the three families: iPhone, folded Duo and iPad.
     private static let widths: [CGFloat] = [390, 744, 1024]
-    private static let clock = ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0)
+    private static let clock = ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
 
     override func tearDown() async throws {
         HostedPage.hideTracked()

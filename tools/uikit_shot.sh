@@ -48,7 +48,9 @@ if [[ $INNER == 1 ]]; then
     # UK_RECORD=1 records the inner display to DIR/<name>.mov for the length of the wait (frames: see the uikit-port notes).
     local rec=""
     if [[ "${UK_RECORD:-0}" == 1 ]]; then
-      xcrun simctl io "$UDID" recordVideo --display=primary-1 --codec=h264 --force "$OUT/$name-$suffix.mov" > /dev/null 2>&1 &
+      local display=()
+      if [[ $FAMILY == duo ]]; then display=(--display=primary-1); fi
+      xcrun simctl io "$UDID" recordVideo "${display[@]}" --codec=h264 --force "$OUT/$name-$suffix.mov" > /dev/null 2>&1 &
       rec=$!
     fi
     env "${args[@]}" xcrun simctl launch "$UDID" "$bundle" > /dev/null

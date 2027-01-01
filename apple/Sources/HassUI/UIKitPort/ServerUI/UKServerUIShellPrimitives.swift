@@ -704,7 +704,7 @@ final class UKServerUILocalControl: UKServerUIFittingView {
             field.font = UKFont.preferred(.body)
             field.adjustsFontForContentSizeCategory = true
             field.textColor = UKDesignInk.primary
-            field.placeholder = placeholder
+            field.attributedPlaceholder = NSAttributedString(string: placeholder, attributes: [.foregroundColor: UKDesignInk.secondary])
             field.accessibilityLabel = spec.title
             field.accessibilityIdentifier = spec.identifier + ".value"
             field.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true

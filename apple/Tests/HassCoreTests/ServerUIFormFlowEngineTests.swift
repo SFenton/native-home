@@ -71,7 +71,7 @@ private struct ServerUIFormFlowRichReading: ServerUIReading {
     var viewer: ServerUIViewer? { .init(userId: "user", isAdmin: true, personEntityId: "person.demo_viewer") }
     var controlValue: JSONValue? { .string("control") }
     var controlValues: [String: JSONValue] { ["stop": .number(3)] }
-    var clock: ServerUIClock? { .init(now: "2026-01-02T03:04:05", utcOffsetMinutes: 60) }
+    var clock: ServerUIClock? { .init(now: "2026-01-02T03:04:05", utcOffsetMinutes: 60, timeZone: "Etc/GMT-1") }
     var item: JSONValue? { .object(["name": .string("Item")]) }
     var index: Int? { 4 }
     func parameter(_ name: String) -> JSONValue? { .string("parameter") }
@@ -390,18 +390,18 @@ struct ServerUIFormFlowEngineTests {
     @Test func calendarDatesClampMonthsAndCrossDays() {
         let timeZone = TimeZone(identifier: "Pacific/Auckland")!
         let date = ISO8601DateFormatter().date(from: "2026-01-30T23:30:00Z")!
-        #expect(ServerUIFormFlowDates.clockToday(now: date, timeZone: timeZone) == "2026-01-31")
-        #expect(ServerUIFormFlowDates.addCalendarMonths("2026-01-31", 1) == "2026-02-28")
-        #expect(ServerUIFormFlowDates.addCalendarMonths("2024-01-31", 1) == "2024-02-29")
-        #expect(ServerUIFormFlowDates.addCalendarMonths("2024-12-31", 2) == "2025-02-28")
-        #expect(ServerUIFormFlowDates.addCalendarMonths("1900-01-31", 1) == "1900-02-28")
-        #expect(ServerUIFormFlowDates.addCalendarMonths("2000-01-31", 1) == "2000-02-29")
-        #expect(ServerUIFormFlowDates.addCalendarMonths("0001-01-01", -13).isEmpty)
-        #expect(ServerUIFormFlowDates.addCalendarMonths("bad", 1).isEmpty)
-        #expect(ServerUIFormFlowDates.addDays("2024-02-28", 1) == "2024-02-29")
-        #expect(ServerUIFormFlowDates.addDays("2024-02-29", 1) == "2024-03-01")
-        #expect(ServerUIFormFlowDates.addDays("not-a-date", 1).isEmpty)
-        #expect(ServerUIFormFlowDates.addDays("000x-01-01", 1).isEmpty)
+        #expect(ServerUIZonedTime.calendarDate(date, timeZone: timeZone) == "2026-01-31")
+        #expect(ServerUIZonedTime.addCalendarMonths("2026-01-31", 1) == "2026-02-28")
+        #expect(ServerUIZonedTime.addCalendarMonths("2024-01-31", 1) == "2024-02-29")
+        #expect(ServerUIZonedTime.addCalendarMonths("2024-12-31", 2) == "2025-02-28")
+        #expect(ServerUIZonedTime.addCalendarMonths("1900-01-31", 1) == "1900-02-28")
+        #expect(ServerUIZonedTime.addCalendarMonths("2000-01-31", 1) == "2000-02-29")
+        #expect(ServerUIZonedTime.addCalendarMonths("0001-01-01", -13).isEmpty)
+        #expect(ServerUIZonedTime.addCalendarMonths("bad", 1).isEmpty)
+        #expect(ServerUIZonedTime.addCalendarDays("2024-02-28", 1) == "2024-02-29")
+        #expect(ServerUIZonedTime.addCalendarDays("2024-02-29", 1) == "2024-03-01")
+        #expect(ServerUIZonedTime.addCalendarDays("not-a-date", 1).isEmpty)
+        #expect(ServerUIZonedTime.addCalendarDays("000x-01-01", 1).isEmpty)
     }
 
     @Test func idempotencyReusesEqualInputAndRegeneratesAfterAnEdit() async throws {
@@ -564,7 +564,7 @@ struct ServerUIFormFlowEngineTests {
         #expect(engine.draft["title"] == nil)
         await session.press("expiryPreset")
         #expect(session.presetSelected(fieldId: "expiryPreset", presetIndex: 0))
-        #expect(engine.draft["active"] == .string(ServerUIFormFlowDates.addDays(ServerUIFormFlowDates.clockToday(now: host.now(), timeZone: host.timeZone), 2)))
+        #expect(engine.draft["active"] == .string(ServerUIZonedTime.addCalendarDays(ServerUIZonedTime.calendarDate(host.now(), timeZone: host.timeZone), 2)))
         await session.detect("123")
         #expect(engine.draft["code"] == .string("123"))
         await session.capture("data:image/jpeg;base64,AA==")

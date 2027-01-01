@@ -293,6 +293,7 @@ final class UKServerUIBindings {
     /// The repeat cell whose expressions are being run now, or `nil`. It is set around a cell's observations and around a tap in a cell
     /// (``UKServerUICellScope``), never held across a turn.
     var cell: UKServerUICellScope?
+    weak var activePage: UKServerUIPage?
 
     /// A text slot's value: a literal, a typed read, or an operand (`sh.rules@1`), each with the fallback it carries
     /// (``ServerUIStringResolver``). Evaluated inside the caller's observation, so it follows exactly the entities it reads.
@@ -350,11 +351,19 @@ final class UKServerUIBindings {
     /// How many authored operands are shared right now; tests read it to prove identical copies are one value.
     var sharedOperandCount: Int { sharedOperands.sharedCount }
 
-    func entityID(for sourceID: String) -> UKServerUIValue<String> {
+    func entityID(for sourceID: String, reader: UKServerUIReader? = nil) -> UKServerUIValue<String> {
         guard let source = definitions[sourceID], let entityId = source.entityId else { return .unavailable }
         let value: UKServerUIValue<String>
         switch entityId {
         case .literal(let id): value = .ready(id)
+        case .presentArg(let name, let path):
+            guard let reader = reader ?? readerProvider?() else { return .unavailable }
+            let found = ServerUIOperand.presentArg(name: name, path: path).evaluate(reader)
+            switch found {
+            case .value(.string(let id)): value = .ready(id)
+            case .loading: value = .loading
+            default: value = .unavailable
+            }
         case .read(let read):
             switch self.read(read) {
             case .ready(.string(let id)): value = .ready(id)

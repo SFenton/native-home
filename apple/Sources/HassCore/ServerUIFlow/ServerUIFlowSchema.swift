@@ -46,8 +46,8 @@ extension ServerUICompositionShape {
             ($0, Shape.optional(flowOperand))
         }))
         let subscription = Shape.variant("kind", [
-            "todo-items": object(["type": fixed("ha-subscription"), "kind": fixed("todo-items"), "entityId": literalEntity]),
-            "weather-forecast": object(["type": fixed("ha-subscription"), "kind": fixed("weather-forecast"), "entityId": literalEntity,
+            "todo-items": object(["type": fixed("ha-subscription"), "kind": fixed("todo-items"), "entityId": flowOperand]),
+            "weather-forecast": object(["type": fixed("ha-subscription"), "kind": fixed("weather-forecast"), "entityId": flowOperand,
                                         "forecastType": .choice(ServerUIFlow.ForecastType.allCases.map(\.rawValue))])
         ])
         let request = Shape.variant("type", [
@@ -58,33 +58,37 @@ extension ServerUICompositionShape {
                 "target": .optional(target),
                 "data": .optional(object(["type": fixed("object"), "fields": .dictionary(.text(10_000, blank: true), flowOperand, 100_000)])),
                 "timeoutSeconds": .number(Double(limits.timeout.lowerBound), Double(limits.timeout.upperBound), integer: true),
-                "responseShape": .flowShape
+                "responseShape": .flowShape, "paging": .optional(object(["cursorField": id, "nextCursor": path(minimum: 1),
+                    "hasMore": .optional(path(minimum: 1)), "identity": .optional(path(minimum: 1)), "maximumItems": .optional(.number(1, 200, integer: true)), "maxPages": .optional(.number(1, 25, integer: true))]))
             ]),
-            "entity-attribute": object(["type": fixed("entity-attribute"), "entityId": literalEntity, "path": path(minimum: 1),
+            "entity-attribute": object(["type": fixed("entity-attribute"), "entityId": flowOperand, "path": path(minimum: 1),
                                         "responseShape": .flowShape]),
-            "entities": object(["type": fixed("entities"), "entityIds": array(literalEntity, limits.entities, minimum: 1),
+            "entities": object(["type": fixed("entities"), "entityIds": .optional(array(flowOperand, limits.entities, minimum: 1)),
+                                "selector": .optional(object(["domain": .optional(flowOperand), "areaId": .optional(flowOperand), "labelId": .optional(flowOperand),
+                                  "includeHidden": .optional(.bool), "includeDisabled": .optional(.bool), "limit": .optional(.number(1, 200, integer: true))])),
                                 "attributes": array(attribute, limits.entityAttributes)]),
             "none": object(["type": fixed("none"), "value": flowOperand]),
             "ha-subscription": subscription
         ])
         let output = Shape.variant("kind", [
-            "rows": object(["kind": fixed("rows"), "max": .number(1, Double(limits.rows), integer: true),
+            "rows": object(["kind": fixed("rows"), "max": .number(1, 200, integer: true),
                             "row": object(["id": flowOperand, "title": flowOperand, "subtitle": .optional(flowOperand),
                                            "value": .optional(flowOperand)])]),
             // `sh.repeat@1`
-            "records": object(["kind": fixed("records"), "max": .number(1, Double(limits.rows), integer: true)]),
+            "records": object(["kind": fixed("records"), "max": .number(1, 200, integer: true)]),
             "record": object(["kind": fixed("record")]),
             "scalar": object(["kind": fixed("scalar")])
         ])
         let refresh = Shape.object([
-            "on": array(.choice(ServerUIFlow.Refresh.Trigger.allCases.map(\.rawValue)), 3, minimum: 1),
-            "entityIds": .optional(array(literalEntity, limits.entityIds, minimum: 1)),
-            "staleAfterSeconds": .number(Double(limits.stale.lowerBound), Double(limits.stale.upperBound), integer: true)
+            "on": array(.choice(ServerUIFlow.Refresh.Trigger.allCases.map(\.rawValue)), 4, minimum: 1),
+            "entityIds": .optional(array(flowOperand, limits.entityIds, minimum: 1)),
+            "staleAfterSeconds": .number(Double(limits.stale.lowerBound), Double(limits.stale.upperBound), integer: true),
+            "intervalSeconds": .optional(.number(15, 3600, integer: true))
         ])
         return object([
             "title": .text(240, blank: false),
             "parameters": array(object(["name": parameterName, "type": .choice(["string", "number", "boolean", "entity-id"]),
-                                        "value": flowOperand]), limits.parameters),
+                                        "value": flowOperand, "debounceMs": .optional(.number(0, 2000, integer: true))]), limits.parameters),
             "request": request, "steps": array(steps, limits.steps), "output": output, "schema": .flowShape,
             "refresh": .optional(refresh), "clock": .optional(object(["zone": .choice(["device", "home"])]))
         ])

@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "name": "w04-collection-toggle",
+  "note": "Toggle removes all scalar matches in order.",
+  "subject": {
+    "operand": {
+      "type": "collection",
+      "op": "toggle-member",
+      "of": {
+        "type": "literal",
+        "value": [
+          1,
+          2,
+          1
+        ]
+      },
+      "value": {
+        "type": "literal",
+        "value": 1
+      }
+    }
+  },
+  "env": {},
+  "expected": {
+    "status": "value",
+    "value": [
+      2
+    ]
+  }
+}

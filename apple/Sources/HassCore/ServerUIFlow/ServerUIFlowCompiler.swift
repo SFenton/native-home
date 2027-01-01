@@ -48,12 +48,15 @@ public enum ServerUIFlowCompiler {
             if kinds[parameter.name] != nil { issue(.duplicateID, join(base, "parameters", index, "name")) } else { kinds[parameter.name] = parameter.kind }
         }
         var parameterRefs: [(from: String, name: String, pointer: String)] = []
-        let parameterScope = Typing.Scope(item: nil, parameters: kinds, allowsRead: true, allowsViewer: true)
+        let parameterScope = Typing.Scope(item: nil, parameters: kinds, allowsRead: true, allowsViewer: true, allowsParam: false)
         for (index, parameter) in flow.parameters.enumerated() {
             let own = join(base, "parameters", index, "value")
             var local = Typing.Facts()
             var budget = Typing.Budget()
             let shape = Typing.type(parameter.value, parameterScope, at: own, &local, budget: &budget)
+            if let debounce = parameter.debounceMs, !(0...2_000).contains(debounce) { issue(.invalidValue, join(base, "parameters", index, "debounceMs")) }
+            if parameter.debounceMs != nil, !parameter.value.hasLocalState { issue(.invalidCombination, join(base, "parameters", index, "debounceMs")) }
+            if parameter.value.hasLocalState { facts.edge.insert("local-state"); facts.edge.insert("local-state-read"); if (parameter.debounceMs ?? 250) > 0 { facts.edge.insert("pipeline-debounce") } }
             facts.issues += local.issues
             facts.reads += local.reads
             facts.needsOperands = facts.needsOperands || local.needsOperands
@@ -67,13 +70,16 @@ public enum ServerUIFlowCompiler {
                 parameterRefs.append((parameter.name, ref.name, ref.pointer))
             }
             let have = shape.withoutNull.kinds
-            let wants: Shape.Kind = parameter.kind == .number ? .number : parameter.kind == .boolean ? .boolean : .string
-            if !have.isEmpty, !have.contains(wants) { issue(.bindingType, own) }
+            let wants: Shape.Kind = parameter.kind == .number ? .number : parameter.kind == .boolean ? .boolean : parameter.kind == .list ? .array : .string
+            if !have.isEmpty, !have.contains(wants) {
+                if case .presentArg = parameter.value {} else { issue(.bindingType, own) }
+            }
             if parameter.kind == .entityID, case .literal(let value) = parameter.value {
                 if case .string(let text) = value, ServerUICompositionShape.matches(text, entityPattern) {} else { issue(.invalidValue, join(own, "value")) }
             }
         }
         for ref in parameterRefs where kinds[ref.name] != nil {
+            if ref.from == ref.name { issue(.invalidCombination, ref.pointer); continue }
             var pending = [ref.name], seen: Set<String> = []
             while let name = pending.popLast() {
                 if name == ref.from { issue(.invalidCombination, ref.pointer); break }
@@ -136,15 +142,17 @@ public enum ServerUIFlowCompiler {
             absorb(local)
             shapeCheck(responseShape, join(requestAt, "responseShape"))
         case .entityAttribute(let id, let path, let responseShape):
-            entity(id, at: join(requestAt, "entityId"))
+            if flow.dynamicEntities["entityId"] == nil { entity(id, at: join(requestAt, "entityId")) }
             Typing.checkSegments(path, at: join(requestAt, "path"), &facts)
             shapeCheck(responseShape, join(requestAt, "responseShape"))
         case .entities(let ids, let attributes):
             var seen: Set<String> = [], names: Set<String> = []
             for (index, id) in ids.enumerated() {
                 let own = join(requestAt, "entityIds", index)
-                entity(id, at: own)
-                if !seen.insert(id).inserted { issue(.invalidCombination, join(own, "value")) }
+                if flow.dynamicEntities["entityIds/\(index)"] == nil {
+                    entity(id, at: own)
+                    if !seen.insert(id).inserted { issue(.invalidCombination, join(own, "value")) }
+                }
             }
             for (index, name) in attributes.enumerated() {
                 let own = join(requestAt, "attributes", index)
@@ -159,7 +167,7 @@ public enum ServerUIFlowCompiler {
             _ = Typing.type(value, requestScope, at: join(requestAt, "value"), &local, budget: &budget)
             absorb(local)
         case .subscription(let feed):
-            entity(feed.entityId, at: join(requestAt, "entityId"), domain: ServerUIFlowSources.domain(feed))
+            if flow.dynamicEntities["entityId"] == nil { entity(feed.entityId, at: join(requestAt, "entityId"), domain: ServerUIFlowSources.domain(feed)) }
         }
 
         // Refresh: a live source takes none; the others state when they run again.
@@ -175,6 +183,11 @@ public enum ServerUIFlowCompiler {
             if flow.refresh != nil { issue(.invalidCombination, refreshAt) }
         } else if let refresh = flow.refresh {
             if Set(refresh.on).count != refresh.on.count { issue(.invalidCombination, join(refreshAt, "on")) }
+            if refresh.on.contains(.interval) {
+                facts.edge.insert("pipeline-interval")
+                if !isService { issue(.invalidCombination, join(refreshAt, "on")) }
+                if flow.intervalSeconds == nil { issue(.missingRequired, join(refreshAt, "intervalSeconds")) }
+            } else if flow.intervalSeconds != nil { issue(.invalidCombination, join(refreshAt, "intervalSeconds")) }
             let watches = refresh.on.contains(.entityChange)
             if isService {
                 if watches, refresh.entityIds == nil { issue(.invalidCombination, join(refreshAt, "on")) }
@@ -183,10 +196,45 @@ public enum ServerUIFlowCompiler {
             var seen: Set<String> = []
             for (index, id) in (refresh.entityIds ?? []).enumerated() {
                 let own = join(refreshAt, "entityIds", index)
-                entity(id, at: own)
-                if !seen.insert(id).inserted { issue(.invalidCombination, join(own, "value")) }
+                if flow.refreshEntityOperands.indices.contains(index), case .literal = flow.refreshEntityOperands[index] {
+                    entity(id, at: own)
+                    if !seen.insert(id).inserted { issue(.invalidCombination, join(own, "value")) }
+                } else if id != "dynamic.entity" {
+                    entity(id, at: own)
+                    if !seen.insert(id).inserted { issue(.invalidCombination, join(own, "value")) }
+                }
             }
         } else { issue(.missingRequired, refreshAt) }
+
+        if let paging = flow.paging {
+            facts.edge.insert("pipeline-cursor")
+            if !isService || (!flow.givesRows && !flow.givesRecords) { issue(.invalidCombination, join(requestAt, "paging")) }
+            if flow.givesRecords, paging.identity == nil { issue(.missingRequired, join(requestAt, "paging", "identity")) }
+            if case .serviceResponse(_, _, _, .object(let fields)?, _, _) = flow.request, fields[paging.cursorField] != nil {
+                issue(.invalidCombination, join(requestAt, "paging", "cursorField"))
+            }
+            for (index, step) in flow.steps.enumerated() where !["get", "map", "filter", "flatten", "unique", "default"].contains(step.name) {
+                issue(.invalidCombination, join(base, "steps", index, "op"))
+            }
+        }
+        if let selector = flow.selector {
+            facts.edge.insert("pipeline-registry")
+            let selectors = [selector.domain, selector.areaId, selector.labelId].compactMap { $0 }
+            if selectors.isEmpty { issue(.invalidCombination, join(requestAt, "selector")) }
+            for (key, operand) in [("domain", selector.domain), ("areaId", selector.areaId), ("labelId", selector.labelId)] {
+                if let operand { var local = Typing.Facts(); var budget = Typing.Budget(); _ = Typing.type(operand, requestScope, at: join(requestAt, "selector", key), &local, budget: &budget); absorb(local) }
+            }
+        }
+        if case .entities(let ids, _) = flow.request, (ids.isEmpty) == (flow.selector == nil) { issue(.invalidCombination, requestAt) }
+        for (key, operand) in flow.dynamicEntities {
+            var local = Typing.Facts(); var budget = Typing.Budget()
+            _ = Typing.type(operand, requestScope, at: join(requestAt, key), &local, budget: &budget); absorb(local)
+            facts.edge.insert("pipeline-dynamic-entity")
+        }
+        for (index, operand) in flow.refreshEntityOperands.enumerated() {
+            var local = Typing.Facts(); var budget = Typing.Budget()
+            _ = Typing.type(operand, requestScope, at: join(refreshAt, "entityIds", index), &local, budget: &budget); absorb(local)
+        }
 
         // Steps and output.
         var stepIds: Set<String> = []
@@ -206,6 +254,11 @@ public enum ServerUIFlowCompiler {
         let final = shapes.last ?? input
         let clean = facts.issues.count == before
         let outputAt = join(base, "output")
+        switch flow.output {
+        case .rows(let maximum, _), .records(let maximum):
+            if maximum > ServerUIFlow.Limits.rows, flow.paging == nil { issue(.limitExceeded, join(outputAt, "max")) }
+        default: break
+        }
         let rowScope = { (item: Shape) in Typing.Scope(item: item, parameters: kinds, allowsRead: false, allowsViewer: false) }
         if clean {
             let core = final.withoutNull, present = core.kinds
@@ -285,7 +338,7 @@ public enum ServerUIFlowCompiler {
         guard let leaf else { return ReadIssue(code: .invalidReference, suffix: "/from/path") }
         let have = leaf.withoutNull.kinds
         if have.isEmpty { return nil }
-        let want: Shape.Kind = kind == .number ? .number : kind == .boolean ? .boolean : .string
+        let want: Shape.Kind = kind == .number ? .number : kind == .boolean ? .boolean : kind == .list ? .array : .string
         return have.contains(want) ? nil : ReadIssue(code: .bindingType, suffix: "/as")
     }
 

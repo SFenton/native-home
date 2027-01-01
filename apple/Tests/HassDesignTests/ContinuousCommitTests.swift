@@ -168,6 +168,7 @@ struct ContinuousCommitTests {
             if vector.expectsWake { #expect(wakes.contains { $0 == vector.wake }, "\(vector.id)") }
             if let failed = vector.holdFailed { #expect(s.hold?.failed == failed, "\(vector.id)") }
             if let holding = vector.holding { #expect(E.isHolding(s, now: vector.inputs.last?.now ?? 0) == holding, "\(vector.id)") }
+            if let value = vector.holdValue { #expect(s.hold?.value == value, "\(vector.id)") }
             if let display = vector.display { #expect(E.displayedValue(state: s, live: live, now: vector.inputs.last?.now ?? 0) == display, "\(vector.id)") }
         }
     }

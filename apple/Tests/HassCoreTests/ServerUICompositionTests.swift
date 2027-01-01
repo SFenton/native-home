@@ -828,15 +828,128 @@ import Testing
             ("/document/navigation/chrome/groups/0/items/1/badge/type", #""count""#, "/document/navigation/chrome/groups/0/items/1/badge/type", "sh.profile-count@1"),
             ("/document/assets/0/source/type", #""public-https""#, "/document/assets/0/source/type", "sh.public-assets@1"),
             ("/document/variables", #"{"local":{"initial":false}}"#, "/document/variables", "sh.local-state@1"),
-            ("/document/pages/0/parameters", #"{"arg":{"type":"required"}}"#, "/document/pages/0/parameters", "sh.route-arguments@1"),
-            (text + "/from/type", #""parameter""#, text + "/from/type", "sh.route-arguments@1"),
-            (text + "/from/type", #""variable""#, text + "/from/type", "sh.local-state@1")
+            ("/document/pages/0/parameters", #"{"arg":{"type":"required"}}"#, "/document/pages/0/parameters", "sh.route-arguments@1")
         ]
         for (pointer, replacement, expected, capability) in cases {
             try mutation(pointer, value(replacement), .unsupportedCapability, at: expected, capability: capability)
         }
         try mutation("/document/pages/0/navigation/type", .string("navigation-columns"),
                      .missingRequired, at: "/document/pages/0/navigation/placeholder")
+        try mutation(text + "/from/type", .string("parameter"), .unknownVariant)
+        try mutation(text + "/from/type", .string("variable"), .unknownVariant)
+    }
+
+    @Test func presentArgumentChecksTheTypeOfANonliteralOperand() throws {
+        var root = try fixture()
+        var capabilities = try #require(root["capabilities"]?.array)
+        if !capabilities.contains(.string("sh.route-arguments@1")) { capabilities.append(.string("sh.route-arguments@1")) }
+        root = try changing(root, "/capabilities", .array(capabilities))
+        root = try changing(root, "/document/modals/0/parameters", value(#"{"n":{"type":"number","optional":true}}"#))
+        root = try changing(root, "/document/pages/1/components/1/action", value("""
+            {"type":"present","modalId":"modal-swatch","ifPresented":"reject","arguments":{"n":{"type":"read","from":{"type":"source","sourceId":"source-entity","path":["state"]},"as":"string","missing":"unavailable"}}}
+            """))
+        try expect(root, .bindingType, "/document/pages/1/components/1/action/arguments/n")
+    }
+
+    @Test func presentComputedRecordsSatisfyTheirExpectedShapeDirectionally() throws {
+        var root = try fixture()
+        let capabilities = try #require(root["capabilities"]?.array)
+        root = try changing(root, "/capabilities", .array((capabilities.compactMap(\.string) + ["sh.route-arguments@1", "sh.operands@1"]).sorted().map(JSONValue.string)))
+        root = try changing(root, "/document/modals/0/parameters", value(#"{"n":{"type":"record","optional":true,"shape":{"kind":"object","fields":{"id":{"shape":{"kind":"string"}},"label":{"shape":{"kind":"string"}}}}}}"#))
+        let action = "/document/pages/1/components/1/action"
+        func with(_ fields: String) throws -> JSONValue {
+            try changing(root, action, value(#"{"type":"present","modalId":"modal-swatch","ifPresented":"reject","arguments":{"n":{"type":"object","fields":\#(fields)}}}"#))
+        }
+        let id = #""id":{"type":"literal","value":"sample"}"#
+        let label = #""label":{"type":"literal","value":"Sample"}"#
+        try expect(with("{\(id)}"), .bindingType, action + "/arguments/n")
+        _ = try decode(with("{\(id),\(label)}"))
+        _ = try decode(with("{\(id),\(label),\"extra\":{\"type\":\"literal\",\"value\":true}}"))
+    }
+
+    @Test func presentArgumentChecksComputedOperandKinds() throws {
+        var root = try fixture()
+        let capabilities = try #require(root["capabilities"]?.array)
+        let action = "/document/pages/1/components/1/action"
+        func with(_ operand: String, _ extras: [String]) throws -> JSONValue {
+            let ids = (capabilities.compactMap(\.string) + ["sh.route-arguments@1", "sh.operands@1"] + extras).sorted()
+            let root = try changing(root, "/capabilities", .array(ids.map(JSONValue.string)))
+            return try changing(root, action, value(#"{"type":"present","modalId":"modal-swatch","ifPresented":"reject","arguments":{"n":\#(operand)}}"#))
+        }
+        root = try changing(root, "/document/modals/0/parameters", value(#"{"n":{"type":"number","optional":true}}"#))
+        let literal = #"{"type":"literal","value":"abc"}"#
+        let number = #"{"type":"literal","value":3}"#
+        let values = #"{"type":"list","items":[\#(literal)]}"#
+        let cases: [(String, [String])] = [
+            (#"{"type":"text","op":"trim","of":\#(literal)}"#, ["sh.text-ops@1"]),
+            (#"{"type":"text","op":"split","of":\#(literal),"separator":\#(literal)}"#, ["sh.text-ops@1"]),
+            (#"{"type":"calendar","op":"start-of-day","of":\#(literal)}"#, ["sh.calendar-ops@1"]),
+            (#"{"type":"collection","op":"join","of":\#(values),"separator":\#(literal)}"#, ["sh.collection-ops@1"]),
+            (#"{"type":"collection","op":"map","of":\#(values),"select":{"type":"item","path":[]}}"#, ["sh.collection-ops@1", "sh.pipeline-operands@1"]),
+            (#"{"type":"choose","cases":[{"when":{"type":"exists","value":\#(literal)},"then":\#(literal)}],"otherwise":\#(literal)}"#, ["sh.rules@1", "sh.conditions@1"]),
+            (#"{"type":"literal","value":["a"]}"#, []),
+            (#"{"type":"literal","value":{"key":"a"}}"#, []),
+            (#"{"type":"object","fields":{"key":\#(literal)}}"#, []),
+            (#"{"type":"list","items":[\#(literal)]}"#, []),
+            (#"{"type":"clock","part":"today"}"#, ["sh.pipeline-operands@1"]),
+            (#"{"type":"viewer","field":"isAdmin"}"#, []),
+            (#"{"type":"map","of":\#(literal),"cases":[{"equals":"a","then":\#(literal)}],"otherwise":\#(literal)}"#, []),
+            (#"{"type":"collection","op":"filter","of":\#(values),"where":{"type":"exists","value":{"type":"item","path":[]}}}"#, ["sh.collection-ops@1", "sh.pipeline-operands@1"]),
+            (#"{"type":"collection","op":"toggle-member","of":\#(values),"value":\#(literal)}"#, ["sh.collection-ops@1"]),
+            (#"{"type":"collection","op":"concat","lists":[\#(values),\#(values)]}"#, ["sh.collection-ops@1"]),
+            (#"{"type":"raw-state","sourceId":"source-entity"}"#, ["sh.raw-state@1"]),
+            (#"{"type":"last-changed","sourceId":"source-entity"}"#, ["sh.entity-time@1"]),
+            (#"{"type":"list-includes","from":{"type":"source","sourceId":"source-entity","path":["attributes"]},"value":\#(literal)}"#, ["sh.list-read@1"]),
+            (#"{"type":"format","pattern":"{v}","args":{"v":\#(literal)}}"#, ["sh.operands@1"])
+        ]
+        for (operand, extras) in cases {
+            try expect(with(operand, extras), .bindingType, action + "/arguments/n")
+        }
+        for (operand, extras) in [
+            (#"{"type":"text","op":"length","of":\#(literal)}"#, ["sh.text-ops@1"]),
+            (#"{"type":"calendar","op":"weekday","of":\#(literal)}"#, ["sh.calendar-ops@1"]),
+            (#"{"type":"collection","op":"at","of":{"type":"list","items":[\#(number)]},"index":{"type":"literal","value":0}}"#, ["sh.collection-ops@1"]),
+            (#"{"type":"choose","cases":[{"when":{"type":"exists","value":\#(literal)},"then":\#(number)}],"otherwise":\#(number)}"#, ["sh.rules@1", "sh.conditions@1"])
+        ] {
+            _ = try decode(with(operand, extras))
+        }
+    }
+
+    @Test func scopedPipelineArgumentsPropagateThroughReadsAndValidateTheirHost() throws {
+        let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/pipeline-w04-capabilities.json")
+        var root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let sources = try #require(root["document"]?["dataSources"]?.array)
+        let dynamic = try #require(sources.first { $0["id"] == .string("w04-dynamic") })
+        var scoped = try changing(dynamic, "/id", .string("w04-scoped"))
+        scoped = try changing(scoped, "/inputs/parameters/0/value", value(#"{"type":"present-arg","name":"entity"}"#))
+        var transitive = try changing(scoped, "/id", .string("w04-transitive"))
+        transitive = try changing(transitive, "/inputs/parameters/0/value", value(#"{"type":"read","from":{"type":"source","sourceId":"w04-scoped","path":["value"]},"as":"entity-id","missing":"unavailable"}"#))
+        root = try changing(root, "/document/dataSources", .array(sources + [scoped, transitive]))
+        root = try changing(root, "/document/modals/0/parameters/entity", value(#"{"type":"entity-id","optional":true}"#))
+        root = try changing(root, "/document/modals/0/components/0/props/value", value(#"{"type":"read","from":{"type":"source","sourceId":"w04-transitive","path":["value"]},"as":"string","missing":"unavailable"}"#))
+        let capabilities = try #require(root["capabilities"]?.array).filter { $0 != .string("sh.text-ops@1") }
+        root = try changing(root, "/capabilities", .array(capabilities))
+        #expect(try decode(root).document.scopedSourceIds.contains("w04-transitive"))
+        let incompatible = try changing(root, "/document/modals/0/parameters/entity", value(#"{"type":"number","optional":true}"#))
+        #expect(throws: (any Error).self) { try decode(incompatible) }
+        let missing = try changing(root, "/document/modals/0/parameters/entity", nil)
+        #expect(throws: (any Error).self) { try decode(missing) }
+    }
+
+    @Test func aModalCanForwardItsTypedArgumentToAnotherPresentation() throws {
+        var root = try fixture()
+        let capabilities = try #require(root["capabilities"]?.array)
+        let ids = (capabilities.compactMap(\.string) + ["sh.route-arguments@1", "sh.operands@1"]).sorted()
+        root = try changing(root, "/capabilities", .array(Set(ids).sorted().map(JSONValue.string)))
+        let host = try #require(root["document"]?["modals"]?.array?[0])
+        let parameter = try value(#"{"n":{"type":"number","optional":true}}"#)
+        root = try changing(root, "/document/modals/0/parameters", parameter)
+        var target = try changing(host, "/id", .string("modal-target"))
+        target = try changing(target, "/parameters", parameter)
+        target = try changing(target, "/components", .array([]))
+        root = try changing(root, "/document/modals", .array([try #require(root["document"]?["modals"]?.array?[0]), target]))
+        root = try changing(root, "/document/modals/0/components/1/action", value(#"{"type":"present","modalId":"modal-target","ifPresented":"reject","arguments":{"n":{"type":"present-arg","name":"n"}}}"#))
+        #expect(try decode(root).document.modals.count == 2)
     }
 
     @Test func unsafeBindingsSourcesAndActionsReject() throws {

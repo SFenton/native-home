@@ -28,7 +28,7 @@ public struct ServerUIRepeatRecordIdentity: Equatable, Sendable {
         case (.todoItems, .string(let text)):
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         case (.weatherForecast, .string(let text)):
-            guard ServerUIDates.wallTime(text, utcOffsetMinutes: 0) != nil else { return nil }
+            guard ServerUIDates.parse(text, utcOffsetMinutes: nil) != nil else { return nil }
         case (.todoItems, _), (.weatherForecast, _):
             return nil
         }
@@ -209,6 +209,18 @@ public struct ServerUIRepeat: Equatable, Sendable {
 
     /// The most cells a repeat draws, and the most a placeholder draws.
     public static let maximumCells = 100, maximumPlaceholders = 24
+    public static let maximumPagedCells = 200
+    public struct LoadMore: Equatable, Sendable {
+        public var label = "Load More"
+        public var loadingLabel = "Loading…"
+        public var retryLabel = "Retry"
+        public var trigger = "button"
+        public init(label: String = "Load More", loadingLabel: String = "Loading…", retryLabel: String = "Retry", trigger: String = "button") {
+            self.label = label; self.loadingLabel = loadingLabel; self.retryLabel = retryLabel; self.trigger = trigger
+        }
+    }
+    public var loadMore: LoadMore?
+    public var truncatedText: String?
     /// The upper bound of an authored minimum height. Content may grow beyond it.
     public static let maximumMinimumHeight = 320
 

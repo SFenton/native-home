@@ -57,8 +57,8 @@ public enum ServerUIDateFormat {
 
     /// The text of `text` (a date or a date and time) in `style` on `clock`, or `nil` when there is none.
     public static func text(_ style: ServerUIDateStyle, of text: String, clock: ServerUIClock?, locale: Locale? = nil) -> String? {
-        guard let time = ServerUIDates.wallTime(text, utcOffsetMinutes: clock?.utcOffsetMinutes ?? 0) else { return nil }
-        let today = clock.flatMap(Self.today)
+        guard let clock, let time = ServerUIDates.wallTime(text, clock: clock) else { return nil }
+        let today = Self.today(clock)
         if style.needsClock, today == nil { return nil }
         if let locale, !isPinned(locale) { return localized(style, time: time, today: today, clock: clock, locale: locale) }
         return pinned(style, time: time, today: today)

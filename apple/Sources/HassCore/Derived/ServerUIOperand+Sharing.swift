@@ -9,7 +9,7 @@ public extension ServerUIOperand {
     /// A repeat cell's `item` and `index`, a flow's `param` and the `control` of an action are different in each place the tree is
     /// used, and the clock's ticks start and stop with the node that reads them (and with its page being on screen), so a tree that
     /// reads one of those is evaluated where it is used.
-    var isShareable: Bool { !readsClock && isScopeFree }
+    var isShareable: Bool { !readsClock && isScopeFree() }
 
     /// The fewest distinct sources a tree reads for sharing it to pay.
     static let sharingThreshold = 3
@@ -22,6 +22,10 @@ public extension ServerUIOperand {
         var total = 0
         func add(_ operand: ServerUIOperand) { if total < cap { total += operand.readSites(upTo: cap - total) } }
         switch self {
+        case .text(_, let of, let args), .calendar(_, let of, let args, _): add(of); for value in args.values { add(value) }
+        case .collection(_, let args, let condition, _, let lists):
+            for value in args.values { add(value) }; if let condition { total += condition.readSites(upTo: cap - total) }; for value in lists ?? [] { add(value) }
+        case .presentArg, .localState: return 0
         case .read, .rawState, .lastChanged, .listCount: return 1
         case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock,
              .draft, .result, .input, .step: return 0
@@ -46,18 +50,24 @@ public extension ServerUIOperand {
         isShareable && sourceIds.count >= Self.sharingThreshold
     }
 
-    fileprivate var isScopeFree: Bool {
+    fileprivate func isScopeFree(boundItem: Bool = false) -> Bool {
         switch self {
-        case .item, .index, .param, .control, .controlStopper, .draft, .result, .input, .step: false
-        case .literal, .read, .viewer, .clock, .rawState, .lastChanged, .listCount: true
-        case .listIncludes(_, _, let value): value.isScopeFree
-        case .count(let entries): entries.allSatisfy { $0.test.isScopeFree }
-        case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.isScopeFree && to.isScopeFree
-        case .choose(let cases, let otherwise): otherwise.isScopeFree && cases.allSatisfy { $0.when.isScopeFree && $0.then.isScopeFree }
-        case .format(_, let args, _): args.values.allSatisfy(\.isScopeFree)
-        case .map(let of, let cases, let otherwise): of.isScopeFree && otherwise.isScopeFree && cases.allSatisfy { $0.then.isScopeFree }
-        case .math(_, let args), .list(let args): args.allSatisfy(\.isScopeFree)
-        case .object(let fields): fields.values.allSatisfy(\.isScopeFree)
+        case .item, .index: return boundItem
+        case .presentArg, .localState, .param, .control, .controlStopper, .draft, .result, .input, .step: return false
+        case .text(_, let of, let args), .calendar(_, let of, let args, _): return of.isScopeFree(boundItem: boundItem) && args.values.allSatisfy { $0.isScopeFree(boundItem: boundItem) }
+        case .collection(let op, let args, let condition, _, let lists):
+            let lambda = ["map", "flat-map", "filter", "some", "every", "find"].contains(op)
+            return args.allSatisfy { key, value in value.isScopeFree(boundItem: key == "of" ? boundItem : lambda || boundItem) }
+                && (condition?.isScopeFree(boundItem: lambda || boundItem) ?? true) && (lists ?? []).allSatisfy { $0.isScopeFree(boundItem: boundItem) }
+        case .literal, .read, .viewer, .clock, .rawState, .lastChanged, .listCount: return true
+        case .listIncludes(_, _, let value): return value.isScopeFree(boundItem: boundItem)
+        case .count(let entries): return entries.allSatisfy { $0.test.isScopeFree(boundItem: boundItem) }
+        case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): return from.isScopeFree(boundItem: boundItem) && to.isScopeFree(boundItem: boundItem)
+        case .choose(let cases, let otherwise): return otherwise.isScopeFree(boundItem: boundItem) && cases.allSatisfy { $0.when.isScopeFree(boundItem: boundItem) && $0.then.isScopeFree(boundItem: boundItem) }
+        case .format(_, let args, _): return args.values.allSatisfy { $0.isScopeFree(boundItem: boundItem) }
+        case .map(let of, let cases, let otherwise): return of.isScopeFree(boundItem: boundItem) && otherwise.isScopeFree(boundItem: boundItem) && cases.allSatisfy { $0.then.isScopeFree(boundItem: boundItem) }
+        case .math(_, let args), .list(let args): return args.allSatisfy { $0.isScopeFree(boundItem: boundItem) }
+        case .object(let fields): return fields.values.allSatisfy { $0.isScopeFree(boundItem: boundItem) }
         }
     }
 }
@@ -80,18 +90,18 @@ public extension ServerUIPredicate {
     }
 
     /// Whether the predicate's answer is the same wherever it is used (see ``ServerUIOperand/isShareable``).
-    var isShareable: Bool { !readsClock && isScopeFree }
+    var isShareable: Bool { !readsClock && isScopeFree() }
 
-    fileprivate var isScopeFree: Bool {
+    fileprivate func isScopeFree(boundItem: Bool = false) -> Bool {
         switch self {
         case .state, .viewer, .viewerPerson: true
         case .touched, .operation: false
-        case .numeric(_, _, let above, let below): (above?.isScopeFree ?? true) && (below?.isScopeFree ?? true)
-        case .all(let items), .any(let items): items.allSatisfy(\.isScopeFree)
-        case .not(let item): item.isScopeFree
-        case .compare(_, let left, let right): left.isScopeFree && right.isScopeFree
-        case .in(let value, let options): value.isScopeFree && options.allSatisfy(\.isScopeFree)
-        case .exists(let value): value.isScopeFree
+        case .numeric(_, _, let above, let below): (above?.isScopeFree(boundItem: boundItem) ?? true) && (below?.isScopeFree(boundItem: boundItem) ?? true)
+        case .all(let items), .any(let items): items.allSatisfy { $0.isScopeFree(boundItem: boundItem) }
+        case .not(let item): item.isScopeFree(boundItem: boundItem)
+        case .compare(_, let left, let right): left.isScopeFree(boundItem: boundItem) && right.isScopeFree(boundItem: boundItem)
+        case .in(let value, let options): value.isScopeFree(boundItem: boundItem) && options.allSatisfy { $0.isScopeFree(boundItem: boundItem) }
+        case .exists(let value): value.isScopeFree(boundItem: boundItem)
         }
     }
 }

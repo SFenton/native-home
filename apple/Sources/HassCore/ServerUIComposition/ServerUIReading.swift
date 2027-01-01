@@ -101,6 +101,10 @@ public protocol ServerUIReading {
     var index: Int? { get }
     /// The evaluated value of the flow parameter `name` (`param` operands); `nil` when the flow has no such parameter.
     func parameter(_ name: String) -> JSONValue?
+    func presentArg(_ name: String) -> JSONValue?
+    func localState(_ stateId: String) -> JSONValue?
+    func scoped(item: JSONValue, index: Int) -> any ServerUIReading
+    func collectionVisit() -> Bool
     /// Form-flow-only draft, result, operation and capture values; `nil` outside a form flow.
     var formFlow: (any ServerUIFormFlowReading)? { get }
     /// Flow mode: there is no `loading` or `unavailable`, a gap is `null` and a condition is yes or no.
@@ -124,11 +128,39 @@ public extension ServerUIReading {
     var item: JSONValue? { nil }
     var index: Int? { nil }
     func parameter(_ name: String) -> JSONValue? { nil }
+    func presentArg(_ name: String) -> JSONValue? { nil }
+    func localState(_ stateId: String) -> JSONValue? { nil }
+    func scoped(item: JSONValue, index: Int) -> any ServerUIReading { ServerUIScopedReading(base: self, item: item, index: index) }
+    func collectionVisit() -> Bool { true }
     var formFlow: (any ServerUIFormFlowReading)? { nil }
     var isFlow: Bool { false }
     var locale: Locale? { nil }
     func drawsSymbol(_ name: String) -> Bool { true }
     func spend() {}
+}
+
+struct ServerUIScopedReading: ServerUIReading {
+    let base: any ServerUIReading
+    let item: JSONValue?
+    let index: Int?
+    var viewer: ServerUIViewer? { base.viewer }
+    var clock: ServerUIClock? { base.clock }
+    var secondClock: ServerUIClock? { base.secondClock }
+    var locale: Locale? { base.locale }
+    var isFlow: Bool { base.isFlow }
+    var controlValue: JSONValue? { base.controlValue }
+    var controlValues: [String: JSONValue] { base.controlValues }
+    var formFlow: (any ServerUIFormFlowReading)? { base.formFlow }
+    func read(sourceId: String, path: [String]) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path) }
+    func readStateText(sourceId: String, path: [String]) -> ServerUIReadResult { base.readStateText(sourceId: sourceId, path: path) }
+    func readRaw(sourceId: String) -> ServerUIReadResult { base.readRaw(sourceId: sourceId) }
+    func readChanged(sourceId: String) -> ServerUIReadResult { base.readChanged(sourceId: sourceId) }
+    func viewerPersonState() -> ServerUIReadResult { base.viewerPersonState() }
+    func parameter(_ name: String) -> JSONValue? { base.parameter(name) }
+    func presentArg(_ name: String) -> JSONValue? { base.presentArg(name) }
+    func localState(_ stateId: String) -> JSONValue? { base.localState(stateId) }
+    func collectionVisit() -> Bool { base.collectionVisit() }
+    func spend() { base.spend() }
 }
 
 // MARK: - Three-valued truth

@@ -47,6 +47,11 @@
         "status": "value",
         "value": "2025-05-01T00:00:00.000Z"
       }
+    },
+    "clock": {
+      "now": "2026-11-17T00:00:00",
+      "utcOffsetMinutes": 0,
+      "timeZone": "UTC"
     }
   },
   "expected": {

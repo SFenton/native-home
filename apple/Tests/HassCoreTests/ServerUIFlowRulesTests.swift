@@ -64,6 +64,50 @@ struct ServerUIFlowRulesTests {
 
     private static let item = #"{"type": "item", "path": ["t"]}"#
 
+    @Test func dateSortUsesInstantsAndRefusesMissingClock() throws {
+        let request = #"{"type":"entity-attribute","entityId":{"type":"literal","value":"sensor.demo_case"},"path":["value"],"responseShape":{"kind":"array","of":{"kind":"object","fields":{"t":{"shape":{"kind":"string"}}}}}}"#
+        let step = #"[{"id":"s","op":"sort","by":[{"value":{"type":"item","path":["t"]},"direction":"ascending","kind":"date"}]}]"#
+        let schema = #"{"kind":"array","of":{"kind":"object","fields":{"t":{"shape":{"kind":"string"}}}}}"#
+        let input = Self.inputs(request: request, steps: step, output: #"{"kind":"records","max":20}"#, schema: schema)
+        let flow = try Self.flow(input)
+        let response = Self.json(#"[{"t":"2026-11-01T01:30:00-08:00"},{"t":"2026-11-01T01:15:00-08:00"},{"t":"2026-11-01T01:45:00-07:00"}]"#)
+        let clock = ServerUIClock(now: "2026-11-01T01:45:00", utcOffsetMinutes: -480, timeZone: "America/Los_Angeles")
+        let sorted = ServerUIFlowEvaluator.run(flow, response: response, context: .init(clock: clock))
+        #expect(sorted.output.array?.compactMap { $0["t"]?.string } == ["2026-11-01T01:45:00-07:00", "2026-11-01T01:15:00-08:00", "2026-11-01T01:30:00-08:00"])
+        let missing = ServerUIFlowEvaluator.run(flow, response: response, context: .init())
+        #expect(missing.output == response)
+    }
+
+    @Test func w04OperandsTypeTheirNestedInputsAndCollections() throws {
+        let literal = #"{"type":"literal","value":"abc"}"#
+        let list = #"{"type":"list","items":[\#(literal)]}"#
+        let cases: [(String, String)] = [
+            (#"{"type":"text","op":"contains","of":\#(literal),"search":\#(literal)}"#, #"{"kind":"boolean"}"#),
+            (#"{"type":"calendar","op":"format-pattern","of":\#(literal),"pattern":"YYYY"}"#, #"{"kind":"string"}"#),
+            (#"{"type":"collection","op":"filter","of":\#(list),"where":{"type":"exists","value":{"type":"item","path":[]}}}"#, #"{"kind":"array","of":{"kind":"string"}}"#),
+            (#"{"type":"collection","op":"some","of":\#(list),"where":{"type":"exists","value":{"type":"item","path":[]}}}"#, #"{"kind":"boolean"}"#),
+            (#"{"type":"collection","op":"every","of":\#(list),"where":{"type":"exists","value":{"type":"item","path":[]}}}"#, #"{"kind":"boolean"}"#),
+            (#"{"type":"collection","op":"join","of":\#(list),"separator":\#(literal)}"#, #"{"kind":"string"}"#),
+            (#"{"type":"collection","op":"at","of":\#(list),"index":{"type":"literal","value":0}}"#, #"{"kind":"string"}"#),
+            (#"{"type":"collection","op":"find","of":\#(list),"where":{"type":"exists","value":{"type":"item","path":[]}}}"#, #"{"kind":"string"}"#),
+            (#"{"type":"collection","op":"map","of":\#(list),"select":{"type":"item","path":[]}}"#, #"{"kind":"array","of":{"kind":"string"}}"#),
+            (#"{"type":"collection","op":"flat-map","of":\#(list),"select":{"type":"list","items":[{"type":"item","path":[]}]}}"#, #"{"kind":"array","of":{"kind":"string"}}"#),
+            (#"{"type":"collection","op":"concat","lists":[\#(list),\#(list)]}"#, #"{"kind":"array","of":{"kind":"string"}}"#),
+            (#"{"type":"collection","op":"toggle-member","of":\#(list),"value":\#(literal)}"#, #"{"kind":"array","of":{"kind":"string"}}"#),
+        ]
+        for (operand, schema) in cases {
+            let input = Self.operandFlow(operand, schema: schema)
+            let decoded = Self.decode(input)
+            #expect(decoded.issues.isEmpty, "\(operand) \(decoded.issues)")
+            if let flow = decoded.flow {
+                let checked = ServerUIFlowCompiler.check(flow, at: "")
+                if schema.contains(#""kind":"array""#) {
+                    #expect(checked.issues.allSatisfy { $0.pointer == "/inputs/output/kind" || $0.pointer == "/inputs/schema" }, "\(operand) \(checked.issues)")
+                } else { #expect(checked.issues.isEmpty, "\(operand) \(checked.issues)") }
+            }
+        }
+    }
+
     // MARK: Steps over an input that is no list
 
     @Test(arguments: [
@@ -123,7 +167,7 @@ struct ServerUIFlowRulesTests {
     @Test func progressIsTheShareOfTheSpanThatHasPassed() throws {
         let progress = #"{"type": "date", "op": "progress", "from": {"type": "literal", "value": "2026-11-15T00:00:00"}, "to": {"type": "literal", "value": "2026-11-16T00:00:00"}}"#
         let flow = Self.operandFlow(progress, schema: #"{"kind": "number"}"#)
-        let clock = ServerUIFlowContext(clock: ServerUIClock(now: "2026-11-15T12:00:00", utcOffsetMinutes: 0))
+        let clock = ServerUIFlowContext(clock: ServerUIClock(now: "2026-11-15T12:00:00", utcOffsetMinutes: 0, timeZone: "UTC"))
         #expect(try Self.run(flow, context: clock) == .number(0.5))
         #expect(try Self.run(flow) == .null, "no clock, no answer")
         let found = ServerUIFlowCompiler.check(try #require(Self.decode(flow).flow), at: "")

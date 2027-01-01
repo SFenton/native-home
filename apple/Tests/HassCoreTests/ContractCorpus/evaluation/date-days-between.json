@@ -16,7 +16,13 @@
       }
     }
   },
-  "env": {},
+  "env": {
+    "clock": {
+      "now": "2026-11-15T00:00:00",
+      "utcOffsetMinutes": 0,
+      "timeZone": "UTC"
+    }
+  },
   "expected": {
     "status": "value",
     "value": 5

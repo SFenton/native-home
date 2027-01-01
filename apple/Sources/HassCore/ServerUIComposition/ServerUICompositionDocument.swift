@@ -28,6 +28,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public internal(set) var levels: [Level] = []
     /// Forecast sources demanded by authored reads on each surface, derived after saved components expand.
     public internal(set) var forecastSourcesBySurface: [String: Set<String>] = [:]
+    public internal(set) var scopedSourceIds: Set<String> = []
     /// Whether the document wrote a `levels` list, even an empty one, and so requires `sh.sheet-levels@1`.
     ///
     /// Only such a document separates a page a sheet leaves for (a `pages[]` entry) from a drill that stays inside it (a level). A document
@@ -290,7 +291,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let id: String
         public let title: String
         public let icon: Symbol
-        public let parameters: EmptyObject
+        public var parameters: [String: ServerUIPresentArguments.Parameter] = [:]
         public let layout: BodyLayout
         public let toolbar: Toolbar
         public internal(set) var components: [Component]
@@ -367,7 +368,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
 
     /// The scalar types a typed read can produce.
     public enum ScalarKind: String, Sendable {
-        case string, number, boolean, entityID = "entity-id"
+        case string, number, boolean, entityID = "entity-id", list
     }
     /// A typed read of a data source: the source, the path into its value and the type expected.
     public struct Read: Equatable, Sendable {
@@ -395,7 +396,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case expression(ServerUIOperand, fallback: String?, whenUnavailable: ServerUIUnavailablePolicy = .fallback)
     }
     /// An entity id given literally or read from a source.
-    public enum EntityValue: Equatable, Sendable { case literal(String), read(Read) }
+    public enum EntityValue: Equatable, Sendable { case literal(String), read(Read), presentArg(String, [String]) }
     /// Reads supply typed descriptors, not ready runtime data. The power adapter must validate
     /// read-derived entity IDs against ``powerEntityDomains`` before any optimistic write/call.
     public enum Source: Equatable, Sendable {
@@ -518,7 +519,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public enum Action: Equatable, Sendable {
         case push(Push)
         case selectTab(tabId: String)
-        case present(modalId: String, arguments: EmptyObject, ifPresented: Policy)
+        case present(modalId: String, arguments: [String: ServerUIOperand], ifPresented: Policy)
         case back
         case dismiss(scope: Policy)
         case dismissThenPush(Push)

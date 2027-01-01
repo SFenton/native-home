@@ -28,6 +28,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     /// The document's authored local values (tab selections, drafts), observed by the nodes that read them.
     let localState: ServerUILocalState
     private(set) var collections: [String: ServerUIRowCollection]
+    var scopedCollection: ((String, UUID, Int) -> ServerUIRowCollection?)?
+    var detachPresentation: ((UUID) -> Void)?
+    var detachPresentationFrame: ((UUID, Int) -> Void)?
     private(set) var records: UKServerUIRecords
     /// The app-owned transport and refresh boundary for authored multi-step forms.
     private(set) var formFlowHost: (any ServerUIFormFlowHost)?
@@ -178,9 +181,18 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     /// The environment authored expressions are evaluated against: entity boxes, the optimistic overlay and the signed-in person.
-    func reader(control: JSONValue? = nil, controlValues: [String: JSONValue] = [:]) -> UKServerUIReader {
-        UKServerUIReader(bindings: bindings, viewerSource: viewerSource, runner: callRunner,
-                         controlValue: control, controlValues: controlValues)
+    func reader(control: JSONValue? = nil, controlValues: [String: JSONValue] = [:], page: UKServerUIPage? = nil) -> UKServerUIReader {
+        var reader = UKServerUIReader(bindings: bindings, viewerSource: viewerSource, runner: callRunner,
+                                      controlValue: control, controlValues: controlValues)
+        if let page {
+            reader.arguments = page.presentationID.flatMap { id in navigation.snapshot.presentations.first(where: { $0.id == id })?.arguments(at: page.depth) } ?? [:]
+        } else if let page = bindings.activePage {
+            reader.arguments = page.presentationID.flatMap { id in navigation.snapshot.presentations.first(where: { $0.id == id })?.arguments(at: page.depth) } ?? [:]
+        } else {
+            reader.arguments = navigation.snapshot.presentations.last.map { $0.arguments(at: $0.pages.count) } ?? [:]
+        }
+        reader.localValues = localState.values.mapValues(\.json)
+        return reader
     }
 
     /// The record or bedroom collection registered under `id`, or `nil`.
@@ -190,8 +202,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     /// A repeat draws records from its existing source without starting a second request.
-    func repeatContent(_ repeatNode: ServerUIRepeat) -> (plan: ServerUIRepeatPlan, values: [JSONValue], awaitsFirstRows: Bool) {
-        let (phase, values) = repeatRows(repeatNode)
+    func repeatContent(_ repeatNode: ServerUIRepeat, page: UKServerUIPage? = nil) -> (plan: ServerUIRepeatPlan, values: [JSONValue], awaitsFirstRows: Bool) {
+        let (phase, values) = repeatRows(repeatNode, page: page)
         let plan = ServerUIRepeatPlan.make(phase: phase, recordCount: values.count, limit: repeatNode.limit,
                                            placeholderCount: repeatNode.placeholder == nil ? nil : repeatNode.placeholderCount)
         return (plan, values, phase == .loading && values.isEmpty)
@@ -203,18 +215,34 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
               case .pipeline(_, let flow)? = publication.document.dataSources.first(where: { $0.id == repeatNode.providerId }) else {
             return nil
         }
+
         return flow.repeatRecordIdentity(providerId: repeatNode.providerId)
     }
 
-    private func repeatRows(_ repeatNode: ServerUIRepeat) -> (ServerUIRowCollection.Phase?, [JSONValue]) {
+    func repeatPagingIdentity(_ repeatNode: ServerUIRepeat) -> [String]? {
+        guard repeatNode.loadMore != nil,
+              case .pipeline(_, let flow)? = publication.document.dataSources.first(where: { $0.id == repeatNode.providerId }) else { return nil }
+        return flow.paging?.identity ?? (flow.givesRows ? ["id"] : nil)
+    }
+
+    func flowCollection(_ id: String, page: UKServerUIPage? = nil) -> ServerUIRowCollection? {
+        let caller = page ?? bindings.activePage
+        if publication.document.scopedSourceIds.contains(id),
+           let presentation = caller?.presentationID.flatMap({ id in navigation.snapshot.presentations.first(where: { $0.id == id }) })
+                ?? (caller == nil ? navigation.snapshot.presentations.last : nil) {
+            return scopedCollection?(id, presentation.id, presentation.frame(at: caller?.depth ?? presentation.pages.count)) ?? collections[id]
+        }
+        return collections[id]
+    }
+
+    private func repeatRows(_ repeatNode: ServerUIRepeat, page: UKServerUIPage?) -> (ServerUIRowCollection.Phase?, [JSONValue]) {
         switch repeatNode.recordSet {
         case .some(let recordSet):
             guard let weather = bindings.weather[repeatNode.providerId] else { return (.unavailable, []) }
             let (phase, values) = weather.records(recordSet, limit: repeatNode.limit)
             return (phase, values)
         case nil:
-            let collection = collections[repeatNode.providerId]
-            guard let collection else { return (nil, []) }
+            guard let collection = flowCollection(repeatNode.providerId, page: page) else { return (nil, []) }
             let projected = callRunner.engine.store.project(repeatNode.providerId, collection.records)
             return (collection.phase, projected)
         }
@@ -275,6 +303,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     init(publication: ServerUICompositionPublication, context: UKContext, backdrop: HouseBackdropStore,
          collections: [String: ServerUIRowCollection] = [:],
          records: UKServerUIRecords = .init(),
+         localState: ServerUILocalState? = nil,
          formFlowHost: (any ServerUIFormFlowHost)? = nil,
          bedroomProviders: [String: UKServerUIBedroomProvider] = [:],
          remoteProviders: [String: ServerUIRemoteSession] = [:],
@@ -349,7 +378,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         self.publication = publication
         self.collections = prepared.collections
         self.records = records
-        localState = try ServerUILocalState(fields: publication.document.localState)
+        self.localState = try localState ?? ServerUILocalState(fields: publication.document.localState)
         self.accountProvider = accountProvider
         self.shellHeader = shellHeader
         backdropStore = backdrop
@@ -392,7 +421,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         })
         tabBag.logicTally = bindings.logicTally
         bindings.readerProvider = { [unowned self] in self.reader() }
-        bindings.flowCollection = { [weak self] in self?.collections[$0] }
+        bindings.flowCollection = { [weak self] in self?.flowCollection($0) }
         nativeExitGate = .init(blocksExit: { [weak self] page in
             guard let self else { return true }
             return self.attachedSettingsProviders(from: page).contains(where: \.blocksExit)
@@ -799,7 +828,19 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                            canEditBedroom: nextCanEditBedroom)
         let prepared = try prepareDeviceProviders(candidate, collections: nextCollections, bedrooms: nextBedrooms, remotes: nextRemotes,
                                                   canEditBedroom: nextCanEditBedroom)
+        let previousPresentations = navigation.snapshot.presentations
         try navigation.apply(catalog: ServerUINavigationCatalog(composition: candidate.document))
+        for old in previousPresentations {
+            let next = navigation.snapshot.presentations.first { $0.id == old.id }
+            if next?.arguments != old.arguments { detachPresentationFrame?(old.id, 0) }
+            for (depth, _) in old.frames {
+                let replaced = depth > 0 && ((next?.pages.indices.contains(depth - 1) != true || next?.pages[depth - 1] != old.pages[depth - 1])
+                    || next?.frames[depth] != old.frames[depth]
+                )
+                if replaced { detachPresentationFrame?(old.id, depth) }
+            }
+            if next == nil { detachPresentation?(old.id) }
+        }
         try localState.apply(candidate.document.localState)
         if let nextRecords { records = nextRecords }
         if let nextFormFlowHost { formFlowHost = nextFormFlowHost }
@@ -1044,6 +1085,14 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let context = pageContext.with { $0.surface = presentation == nil ? .page : .sheet }
         let existing: [UIViewController] = presentation == nil ? logicalStacks[root] ?? [] :
             presentation == adaptive?.id ? adaptive?.pages ?? [] : nav.viewControllers
+        if let presentation {
+            for (depth, page) in existing.enumerated() where depth > 0 {
+                if let page = page as? UKServerUIPage, page.surfaceID != path[depth < path.count ? depth : 0],
+                   (depth >= path.count || page.frameWasModal) {
+                    detachPresentationFrame?(presentation, depth)
+                }
+            }
+        }
         let weatherModeScope = (existing.first as? UKServerUIPage)?.weatherModeScope
             ?? (modalDefinition?.presentation.scopesWeatherMode == true ? UKServerUIWeatherModeScope() : nil)
         var desired: [UIViewController] = []
@@ -1062,17 +1111,25 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             }
             if depth < existing.count, let page = existing[depth] as? UKServerUIPage,
                page.surfaceID == id, desired.count == depth {
+                let current = navigation.snapshot.presentations.first { $0.id == presentation }
+                let arguments = depth == 0 ? current?.arguments : current?.frames[depth]
+                if let prior = page.frameArguments, prior != arguments { detachPresentationFrame?(presentation!, depth) }
+                page.frameArguments = arguments
                 if updateBodies {
                     page.update(surface, inheritedGroups: inherited, close: close,
                                 authoredSheetSubtitle: subtitle)
                 }
                 desired.append(page)
             } else {
-                desired.append(UKServerUIPage(surface: surface, context: context, root: root, presentationID: presentation,
+                let page = UKServerUIPage(surface: surface, context: context, root: root, presentationID: presentation,
                     depth: depth, inheritedGroups: inherited, close: close, renderer: self,
                     columnPlaceholder: presentation == nil ? publication.document.pages.first { $0.id == id }?.columnPlaceholder : nil,
                     weatherModeScope: weatherModeScope,
-                    authoredSheetSubtitle: subtitle))
+                    authoredSheetSubtitle: subtitle)
+                page.frameWasModal = publication.document.modals.contains { $0.id == id }
+                let current = navigation.snapshot.presentations.first { $0.id == presentation }
+                page.frameArguments = depth == 0 ? current?.arguments : current?.frames[depth]
+                desired.append(page)
             }
         }
         if presentation == nil {
@@ -1193,6 +1250,24 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let symbol: String
     }
 
+    private struct FrozenPresent {
+        let modalId: String
+        let arguments: [String: JSONValue]
+        let policy: D.Policy
+        var action: D.Action { .present(modalId: modalId, arguments: arguments.mapValues { .literal($0) }, ifPresented: policy) }
+    }
+
+    private func freeze(_ action: D.Action, control: JSONValue?, controlValues: [String: JSONValue], page: UKServerUIPage) throws -> D.Action {
+        guard case .present(let id, let operands, let policy) = action else { return action }
+        guard let definition = publication.document.modals.first(where: { $0.id == id }) else { throw blocked("/document/modals") }
+        var failure: String?
+        guard let arguments = ServerUIPresentArguments.freeze(operands, parameters: definition.surface.parameters,
+                    environment: reader(control: control, controlValues: controlValues, page: page), failure: &failure) else {
+            throw UKServerUIRendererError(code: .argumentUnavailable, pointer: "/document/modals/\(id)/parameters/\(failure ?? "")")
+        }
+        return FrozenPresent(modalId: id, arguments: arguments, policy: policy).action
+    }
+
     /// The alert or dialog presented over the current surface, which blocks every intent until it is gone.
     var activeAlert: UIViewController? {
         func active(_ controller: UIViewController?) -> UIViewController? {
@@ -1285,7 +1360,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             completion?(true)
             return
         }
-        let action = leavingSheet(resolved, from: page)
+        let action: D.Action
+        do { action = leavingSheet(try freeze(resolved, control: control, controlValues: controlValues, page: page), from: page) }
+        catch let error as UKServerUIRendererError { onError(error); submission?(.rejected); completion?(false); return }
+        catch { onError(blocked()); submission?(.rejected); completion?(false); return }
         if settingsExit(action), attachedSettingsProviders(from: page).contains(where: \.blocksExit) {
             requestSettingsExit(from: page) { [weak self, weak page, weak source] in
                 guard let self, let page else { return }
@@ -1418,16 +1496,17 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                  clearing: OptimisticOverlay.ClearRule = .liveChange, revertAfter: TimeInterval? = nil,
                  completion: (@MainActor (Bool) -> Void)? = nil) throws {
         // A replay (a discard guard, a pending intent) comes back here with the sending view: its cell is current again.
-        let outerCell = bindings.cell
+        let outerCell = bindings.cell, outerPage = bindings.activePage
         bindings.cell = Self.cellScope(of: source) ?? outerCell
-        defer { bindings.cell = outerCell }
-        guard let resolved = action.resolved(reader(control: control, controlValues: controlValues)) else {
+        bindings.activePage = page
+        defer { bindings.cell = outerCell; bindings.activePage = outerPage }
+        guard let resolved = action.resolved(reader(control: control, controlValues: controlValues, page: page)) else {
             submission?(.rejected)
             completion?(true)
             return
         }
         // Room navigation and the Profile and Away destinations reach here without `activate`; the sheet rule holds for them too.
-        let action = leavingSheet(resolved, from: page)
+        let action = leavingSheet(try freeze(resolved, control: control, controlValues: controlValues, page: page), from: page)
         guard let nav = senderStack(page), activeAlert == nil else { throw blocked() }
         if settingsExit(action), attachedSettingsProviders(from: page).contains(where: \.blocksExit) { throw blocked() }
         if action.leavesForm, nativeExitGate?.blocksExit(page) == true { throw blocked("/document/form") }
@@ -1461,12 +1540,15 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                     break
                 }
                 if page.presentationID == nil { removeAdaptive() }
-                try navigation.push(pageID: push.pageId, fromDepth: page.depth, onRoot: page.presentationID == nil)
+                try navigation.push(pageID: push.pageId, fromDepth: page.depth, onRoot: page.presentationID == nil,
+                                    arguments: publication.document.modals.first(where: { $0.id == push.pageId }).map { ServerUIPresentArguments.defaults($0.surface.parameters) } ?? [:])
                 navigationMeasurement = pageContext.motion?.measure(.push(measuredName(forPage: push.pageId)))
                 reconcile(animated: true, updateBodies: false)
             case .selectTab(let id): removeAdaptive(); try selectTab(id)
             case .back:
                 guard page.depth > 0 else { throw blocked() }
+                if let id = page.presentationID, let presentation = navigation.snapshot.presentations.first(where: { $0.id == id }),
+                   presentation.frames[page.depth] != nil { detachPresentationFrame?(id, page.depth) }
                 if page.parent is UKColumnsViewController {
                     try navigation.trimVisiblePath(toDepth: page.depth - 1, onRoot: page.presentationID == nil)
                     reconcile(animated: true, updateBodies: false)
@@ -1474,10 +1556,23 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                     // The delegate's willShow records the pop (a tap and an edge swipe take the same path).
                     nav.popViewController(animated: nav.view.window != nil)
                 }
-            case .present(let id, _, let policy):
-                if policy == .replace, page.presentationID != nil {
-                    try replaceModal(id, from: page)
-                } else { try presentModal(id, from: page) }
+            case .present(let id, let operands, let policy):
+                guard let definition = publication.document.modals.first(where: { $0.id == id }) else { throw blocked("/document/modals") }
+                let arguments = operands.compactMapValues { if case .literal(let value) = $0 { return value }; return nil }
+                let sheet = navigation.snapshot.presentations.first(where: { $0.id == modalPresentationID && !$0.isColumn })
+                let column = navigation.snapshot.presentations.first(where: { $0.id == adaptive?.id && $0.isColumn })
+                let current = sheet ?? (definition.presentation.adaptive && page.presentationID == nil ? column : nil)
+                if let current, policy == .reject, !current.isColumn || adaptive?.id == current.id && modalPresentationID == current.id { break }
+                if let current, current.modalID == id, current.arguments == arguments {
+                    if !current.pages.isEmpty { try navigation.trimVisiblePath(toDepth: 0, onRoot: false); reconcile(animated: true, updateBodies: false) }
+                    break
+                }
+                if let current, current.isColumn {
+                    removeAdaptive()
+                    try presentModal(id, arguments: arguments, from: page)
+                } else if current != nil, policy == .replace {
+                    try replaceModal(id, arguments: arguments, from: page)
+                } else { try presentModal(id, arguments: arguments, from: page) }
             case .dismiss:
                 guard page.presentationID != nil else { throw blocked() }
                 if modal == nil, page.presentationID == adaptive?.id { removeAdaptive(); refreshNavigation() }
@@ -1623,7 +1718,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 : snapshot.presentations.first(where: { $0.id == page.presentationID })?.pages
             return path?.dropFirst(page.presentationID == nil ? page.depth + 1 : page.depth).contains(push.pageId) == true
         case .selectTab(let id): return navigation.snapshot.selection == .tab(id)
-        case .present(let id, _, _): return navigation.snapshot.presentations.last?.modalID == id
+        case .present(let id, let operands, _):
+            guard let presentation = navigation.snapshot.presentations.last, presentation.modalID == id,
+                  let definition = publication.document.modals.first(where: { $0.id == id }),
+                  let args = ServerUIPresentArguments.freeze(operands, parameters: definition.surface.parameters, environment: reader(page: page)) else { return false }
+            return presentation.arguments == args
         default: return false
         }
     }
@@ -1641,9 +1740,13 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         case .back: return page.depth > 0
         case .dismiss, .dismissThenPush: return page.presentationID != nil
         case .selectTab: return modal == nil
-        case .present(_, _, let policy): return modal == nil || (policy == .replace && page.presentationID != nil)
+        case .present(let id, _, let policy):
+            if let sheet = navigation.snapshot.presentations.first(where: { $0.id == modalPresentationID && !$0.isColumn }) {
+                return policy == .replace || sheet.modalID == id
+            }
+            return true
         case .domain(let action):
-            guard let id = bindings.entityID(for: action.sourceId).value,
+            guard let id = bindings.entityID(for: action.sourceId, reader: reader(page: page)).value,
                   let power = bindings.powers[action.sourceId] else { return false }
             return power.projection(entityID: id, symbol: "").spec.phase == .ready
         case .push: return true
@@ -1919,13 +2022,14 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     // MARK: - Modal instances and completed pops
 
-    private func replaceModal(_ id: String, from page: UKServerUIPage) throws {
+    private func replaceModal(_ id: String, arguments: [String: JSONValue], from page: UKServerUIPage) throws {
         guard publication.document.modals.contains(where: { $0.id == id }),
               let presentation = navigation.snapshot.presentations.last,
-              presentation.id == page.presentationID,
-              let presenter = adaptive?.owner ?? logicalStacks[presentation.root]?.last else {
+              (presentation.id == page.presentationID || (page.presentationID == nil && presentation.id == modalPresentationID)),
+              let presenter = (page.presentationID == nil ? page : adaptive?.owner ?? logicalStacks[presentation.root]?.last) else {
             throw blocked("/document/modals")
         }
+        detachPresentation?(presentation.id)
         handoff = true
         tabController.view.isUserInteractionEnabled = false
         modal?.view.isUserInteractionEnabled = false
@@ -1934,14 +2038,14 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             self.handoff = false
             do {
                 guard let presenter, self.senderStack(presenter) != nil else { throw self.blocked() }
-                try self.presentModal(id, from: presenter)
+                try self.presentModal(id, arguments: arguments, from: presenter)
             } catch let error as UKServerUIRendererError { self.onError(error) }
             catch { self.onError(self.blocked()) }
             self.releaseTouchesWhenSettled()
         }
     }
 
-    private func presentModal(_ id: String, from page: UKServerUIPage) throws {
+    private func presentModal(_ id: String, arguments: [String: JSONValue] = [:], from page: UKServerUIPage) throws {
         guard modal == nil, page.view.window != nil, let definition = publication.document.modals.first(where: { $0.id == id }) else {
             throw blocked("/document/modals")
         }
@@ -1952,7 +2056,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 reconcile(animated: false, updateBodies: false)
             }
         }
-        let instance = try navigation.present(modalID: id, asColumn: definition.presentation.adaptive)
+        let asColumn = definition.presentation.adaptive && page.wantsColumns && (page.columns?.isWide == true)
+        let instance = try navigation.present(modalID: id, asColumn: asColumn, arguments: arguments)
         func resetTabs(_ components: [D.Component]) throws {
             for component in components {
                 if case .localTabs(let tabs) = component, tabs.resetOnPresentation,
@@ -1984,6 +2089,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let owner = adaptive.owner
         // The owner view can still have its old bounds under the sheet. Use the arrangement just committed by the stack.
         if let columns = owner.columns, columns.isWide {
+            navigation.setColumn(adaptive.id, true)
             if let modal, modalPresentationID == adaptive.id {
                 modalFlight = true
                 modalToken = nil
@@ -2012,15 +2118,18 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             }
             refreshNavigation()
         } else if modal == nil {
+            navigation.setColumn(adaptive.id, false)
             for child in adaptive.pages.reversed() { owner.columns?.remove(child, animated: false) }
             installModal(definition, pages: adaptive.pages, instance: adaptive.id, from: owner)
         } else if modalPresentationID == adaptive.id, modal?.viewControllers != adaptive.pages {
+            navigation.setColumn(adaptive.id, false)
             modal?.setViewControllers(adaptive.pages, animated: false)
         }
     }
 
     private func removeAdaptive(dismissState: Bool = true) {
         guard let previous = adaptive else { return }
+        detachPresentation?(previous.id)
         adaptive = nil
         for child in previous.pages.reversed() { previous.owner.columns?.remove(child, animated: false) }
         if dismissState, navigation.snapshot.presentations.contains(where: { $0.id == previous.id }) {
@@ -2170,6 +2279,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     private func finishDismissal() {
         guard let dismissed = modalPresentationID else { return }
+        detachPresentation?(dismissed)
         if let page = topAuthoredModalPage {
             attachedSettingsProviders(from: page).forEach { $0.didExit() }
         }
@@ -2240,6 +2350,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             : snapshot.presentations.first(where: { $0.id == top.presentationID }).map { $0.pages.count + 1 }
         if let expected, nav.viewControllers.count < expected, senderStack(top) != nil {
             do {
+                if let presentation = top.presentationID, let prior = snapshot.presentations.first(where: { $0.id == presentation }) {
+                    for depth in (top.depth + 1)...max(top.depth + 1, prior.pages.count) where prior.frames[depth] != nil {
+                        detachPresentationFrame?(presentation, depth)
+                    }
+                }
                 if top.presentationID == nil {
                     for page in (logicalStacks[top.root] ?? []).dropFirst(top.depth + 1) {
                         try page.formView?.discard()
@@ -2606,7 +2721,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                          completion: (@MainActor (Bool) -> Void)? = nil) throws {
         guard pageContext.caller != nil else { completion?(false); throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources") }
         guard pageContext.caller != nil,
-              let resolved = call.resolve(reader(control: control, controlValues: controlValues)) else {
+              let resolved = call.resolve(reader(control: control, controlValues: controlValues, page: page)) else {
             completion?(false)
             throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
         }
@@ -2616,7 +2731,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let send: (ServerUICallService.Resolved) -> Void = { [weak self] resolved in
             guard let self else { return }
             let entities = call.optimistic.compactMap { entry in
-                (self.bindings.entityID(for: entry.sourceId).value ?? Self.entityId(entry.sourceId)).map { (entityID: $0, value: entry) }
+                (self.bindings.entityID(for: entry.sourceId, reader: self.reader(page: page)).value ?? Self.entityId(entry.sourceId)).map { (entityID: $0, value: entry) }
             }
             if let attempt = self.callRunner.run(site: identifier, call: call, resolved: resolved, entities: entities,
                                                  clearing: clearing, revertAfter: revertAfter, completion: completion,

@@ -74,6 +74,28 @@ struct ServerUIFlowSessionTests {
 
     struct Boom: Error {}
 
+    @Test func intervalRequiresReadOnlyProofAndStopsInBackground() async throws {
+        let flow = try Self.decode("""
+        {"title":"Lists","parameters":[],"request":{"type":"service-response","domain":"todo","service":"get_items","timeoutSeconds":10,
+        "responseShape":{"kind":"array","of":{"kind":"object","fields":{"id":{"shape":{"kind":"string"}},"title":{"shape":{"kind":"string"}}}}}},
+        "steps":[],"output":\(Self.rowOutput),"schema":\(Self.rowSchema),"refresh":{"on":["open","interval"],"intervalSeconds":15,"staleAfterSeconds":300}}
+        """)
+        let proof = Locked<(calls: Int, sleeps: Int)>((0, 0))
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(call: { _, _, _, _, _ in
+            proof.withLock { $0.calls += 1 }
+            return .array([])
+        }, serviceResponse: { _, _ in "unknown" }, sleep: { duration in
+            if duration == .seconds(15) { proof.withLock { $0.sleeps += 1 } }
+            try await Task.sleep(for: .milliseconds(20))
+        }))
+        session.start()
+        #expect(await eventually { proof.withLock { $0.calls } == 1 })
+        #expect(proof.withLock { $0.sleeps } == 0)
+        session.setForeground(false)
+        session.stop()
+    }
+
     // MARK: One record or value
 
     /// A flow over two held lights that counts the ones that are on.
@@ -179,6 +201,9 @@ struct ServerUIFlowSessionTests {
     // MARK: Entities
 
     @Observable final class Light { var state = "on" }
+    @Observable final class Values { var edited = "first"; var external = "first" }
+    @Observable final class Entity { var id = "todo.demo_a" }
+    @Observable final class Edits { var explicit = "a"; var changed = "a" }
 
     @Test func aChangeToAHeldEntityRunsTheFlowOnce() async throws {
         let light = Light()
@@ -236,7 +261,7 @@ struct ServerUIFlowSessionTests {
         let collection = ServerUIRowCollection()
         let host = ServerUIFlowHost(call: { _, _, _, _, _ in response },
                                     environment: { (ServerUIViewer(userId: "user-2", isAdmin: false, personEntityId: nil), nil) },
-                                    clock: { ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0) })
+                                    clock: { ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0, timeZone: "UTC") })
         let session = ServerUIFlowSession(flow: flow, collection: collection, host: host)
         session.start()
         #expect(await eventually { collection.phase != .loading })
@@ -252,6 +277,222 @@ struct ServerUIFlowSessionTests {
         let nested = ServerUIOperand.format(pattern: "{x}", args: ["x": read], formats: [:])
         #expect(nested.flowReads.count == 1)
         #expect(ServerUIOperand.literal(.null).flowReads.isEmpty)
+    }
+
+    @Test func nestedOperandsTrackSourceLocalAndPresentationReads() {
+        let read = ServerUIOperand.read(sourceId: "s", path: ["v"], as: .string)
+        let local = ServerUIOperand.localState(stateId: "local", as: .string)
+        let present = ServerUIOperand.presentArg(name: "present", path: ["v"])
+        let operands: [ServerUIOperand] = [
+            .text("trim", read, ["a": local, "b": present]), .calendar("format", read, ["a": local, "b": present], pattern: "YYYY"),
+            .collection("concat", ["a": read, "b": local], where_: .exists(present), path: nil, lists: [read]),
+            .choose(cases: [.init(when: .exists(present), then: local)], otherwise: read),
+            .format(pattern: "{a}", args: ["a": read, "b": local, "c": present], formats: [:]),
+            .object(["a": read, "b": local, "c": present]),
+            .map(of: read, cases: [.init(equals: .string("a"), then: local)], otherwise: present),
+            .math(.add, [read, local, present]), .list([read, local, present]),
+            .date(from: read, to: local), .progress(from: read, to: local), .secondsBetween(from: read, to: local),
+            .count([.init(test: .exists(read), personEntityIds: nil)]), .listIncludes(sourceId: "s", path: [], value: read),
+        ]
+        for operand in operands {
+            #expect(!operand.flowReads.isEmpty)
+        }
+        for operand in operands.prefix(9) {
+            #expect(operand.localStateReads == ["local"] && operand.presentArgReads == ["present"])
+        }
+        #expect(ServerUIOperand.literal(.null).localStateReads.isEmpty && ServerUIOperand.literal(.null).presentArgReads.isEmpty)
+        #expect(ServerUIOperand.localState(stateId: "l", as: .number).localStateReads == ["l"])
+        #expect(ServerUIOperand.presentArg(name: "p", path: []).presentArgReads == ["p"])
+    }
+
+    @Test func aLocalEditDebouncesWithoutBlockingAnExternalParameter() async throws {
+        let values = Values()
+        let flow = try Self.decode("""
+        {"title":"Scoped","parameters":[{"name":"local","type":"string","debounceMs":100,"value":{"type":"read","from":{"type":"local-state","stateId":"local"},"as":"string","missing":"unavailable"}},
+        {"name":"external","type":"string","value":{"type":"present-arg","name":"external"}}],
+        "request":{"type":"none","value":{"type":"format","pattern":"{l}:{e}","args":{"l":{"type":"param","name":"local"},"e":{"type":"param","name":"external"}}}},
+        "steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"}}
+        """)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(localState: { _ in .string(values.edited) }, presentArg: { _ in .string(values.external) }))
+        session.start()
+        #expect(await eventually { collection.read(["value"]) == .value(.string("first:first")) })
+        values.edited = "second"
+        #expect(await eventually { collection.read(["value"]) == .value(.string("second:first")) })
+        values.external = "second"
+        #expect(await eventually { collection.read(["value"]) == .value(.string("second:second")) })
+        session.stop()
+    }
+
+    @Test func debounceUsesOnlyChangedLocalParametersAndTheirDefault() async throws {
+        for explicit in [0, nil] as [Int?] {
+            let edits = Edits()
+            let parameter = explicit.map { ",\"debounceMs\":\($0)" } ?? ""
+            let flow = try Self.decode("""
+            {"title":"Debounce","parameters":[{"name":"explicit","type":"string","debounceMs":2000,"value":{"type":"read","from":{"type":"local-state","stateId":"explicit"},"as":"string","missing":"unavailable"}},
+            {"name":"changed","type":"string"\(parameter),"value":{"type":"read","from":{"type":"local-state","stateId":"changed"},"as":"string","missing":"unavailable"}}],
+            "request":{"type":"none","value":{"type":"format","pattern":"{a}:{b}","args":{"a":{"type":"param","name":"explicit"},"b":{"type":"param","name":"changed"}}}},
+            "steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"}}
+            """)
+            let collection = ServerUIRowCollection()
+            let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(localState: { $0 == "explicit" ? .string(edits.explicit) : .string(edits.changed) }))
+            session.start()
+            #expect(await eventually { collection.read(["value"]) == .value(.string("a:a")) })
+            edits.changed = "b"
+            if explicit == nil { #expect(collection.read(["value"]) == .value(.string("a:a"))) }
+            #expect(await eventually { collection.read(["value"]) == .value(.string("a:b")) })
+            session.stop()
+        }
+    }
+
+    @Test func homeClockWaitsForPendingAndRefusedConfigIsUnavailable() async throws {
+        let flow = try Self.decode("""
+        {"title":"Clock","parameters":[],"request":{"type":"none","value":{"type":"clock","part":"today"}},"steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"},"clock":{"zone":"home"}}
+        """)
+        let response = Locked<Bool>(false)
+        let store = HassRegistryStore(command: { command in
+            if command == "get_config" {
+                while !response.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(2)) }
+                throw CancellationError()
+            }
+            return .array([])
+        })
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(clock: { .init(now: "2026-11-01T01:30:00", utcOffsetMinutes: -420, timeZone: "America/Los_Angeles") }, homeZone: { store.loadHomeZone(); return store.homeZone }))
+        session.start()
+        #expect(collection.phase == .loading)
+        #expect(store.homeZone == .pending)
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(collection.phase == .loading)
+        response.withLock { $0 = true }
+        #expect(await eventually { store.homeZone == .refused && collection.phase == .unavailable })
+        session.stop()
+    }
+
+    @Test func aClockOnlyFlowReceivesCoreConfigUpdatesWithoutARegistrySelector() async throws {
+        let flow = try Self.decode("""
+        {"title":"Clock","parameters":[],"request":{"type":"none","value":{"type":"clock","part":"today"}},"steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"},"clock":{"zone":"home"}}
+        """)
+        #expect(flow.selector == nil)
+        let zone = Locked<String>("UTC")
+        let callbacks = Locked<[String: @Sendable () -> Void]>([:])
+        let registry = HassRegistryStore(command: { command in
+            command == "get_config" ? .object(["time_zone": .string(zone.withLock { $0 })]) : .array([])
+        }, subscribe: { event, callback in callbacks.withLock { $0[event] = callback }; return {} })
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(clock: {
+            .init(now: "2026-11-01T23:30:00", utcOffsetMinutes: -420, timeZone: "America/Los_Angeles")
+        }, homeZone: { registry.start(); registry.loadHomeZone(); return registry.homeZone }))
+        session.start()
+        #expect(await eventually { collection.read(["value"]) == .value(.string("2026-11-02")) })
+        #expect(callbacks.withLock { $0["core_config_updated"] != nil })
+        zone.withLock { $0 = "America/Los_Angeles" }
+        callbacks.withLock { $0["core_config_updated"] }?()
+        #expect(await eventually { collection.read(["value"]) == .value(.string("2026-11-01")) })
+        session.stop()
+        registry.stop()
+    }
+
+    @Test func selectorsAndServicePagingUseCurrentParameterValues() throws {
+        let flow = try Self.decode("""
+        {"title":"Scoped","parameters":[{"name":"p","type":"string","value":{"type":"present-arg","name":"p"}}],
+        "request":{"type":"service-response","domain":"todo","service":"get_items","target":{"entity_id":{"type":"param","name":"p"}},"data":{"type":"object","fields":{"cursor":{"type":"param","name":"p"}}},"timeoutSeconds":10,"responseShape":{"kind":"object","fields":{}}},
+        "steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"}}
+        """)
+        let context = ServerUIFlowContext(presentArgs: ["p": .string("light.demo_sample")])
+        let call = try #require(ServerUIFlowEvaluator.serviceCall(flow, context: context))
+        #expect(call.target["entity_id"] == .string("light.demo_sample") && call.data["cursor"] == .string("light.demo_sample"))
+        #expect(ServerUIFlowEvaluator.serviceCall(flow, context: context, budget: 0) == nil)
+        #expect(ServerUIFlowEvaluator.pagingIdentity(flow, context: context).contains("light.demo_sample"))
+        let selector = ServerUIFlow.Selector(domain: .literal(.array([.string("light")])), areaId: .literal(.string("room")), labelId: nil, includeHidden: false, includeDisabled: false, limit: 10)
+        let values = ServerUIFlowEvaluator.selector(selector, flow: flow, context: context)
+        #expect(values.domain == ["light"] && values.area == ["room"] && values.label == nil)
+    }
+
+    @Test func servicePagingPublishesDeduplicatesAndResetsOnNewParameters() async throws {
+        let flow = try Self.decode("""
+        {"title":"Paged","parameters":[{"name":"p","type":"string","value":{"type":"present-arg","name":"p"}}],
+        "request":{"type":"service-response","domain":"todo","service":"get_items","data":{"type":"object","fields":{"page":{"type":"param","name":"p"}}},"timeoutSeconds":10,"responseShape":{"kind":"object","fields":{}},"paging":{"cursorField":"cursor","nextCursor":["next"],"hasMore":["more"],"identity":["id"]}},
+        "steps":[{"id":"items","op":"get","path":["items"]}],"output":{"kind":"rows","max":20,"row":{"id":{"type":"item","path":["id"]},"title":{"type":"item","path":["title"]}}},
+        "schema":{"kind":"array","of":{"kind":"object","fields":{"id":{"shape":{"kind":"string"}},"title":{"shape":{"kind":"string"}}}}}}
+        """)
+        let calls = Locked<Int>(0)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(call: { _, _, _, data, _ in
+            let call = calls.withLock { $0 += 1; return $0 }
+            if call == 1 { return .object(["items": .array([.object(["id": .string("a"), "title": .string("A")])]), "next": .string("two"), "more": .bool(true)]) }
+            return .object(["items": .array([.object(["id": .string("a"), "title": .string("Updated")]), .object(["id": .string("b"), "title": .string("B")])]), "next": .string("three"), "more": .bool(false)])
+        }, presentArg: { _ in .string("value") }))
+        session.start()
+        #expect(await eventually { collection.rows.map(\.title) == ["A"] })
+        session.loadMore()
+        #expect(await eventually { collection.rows.map(\.title) == ["Updated", "B"] })
+        #expect(calls.withLock { $0 } == 2)
+        await session.refresh()
+        #expect(collection.rows.map(\.title) == ["Updated", "B"])
+        session.stop()
+    }
+
+    @Test func dynamicEntitiesAndSubscriptionsFollowTheirResolvedEntity() async throws {
+        let entity = Entity()
+        let feed = FakeFlowFeed()
+        let flow = try Self.decode("""
+        {"title":"Dynamic","parameters":[{"name":"p","type":"string","value":{"type":"present-arg","name":"id"}}],
+        "request":{"type":"ha-subscription","kind":"todo-items","entityId":{"type":"param","name":"p"}},
+        "steps":[{"id":"items","op":"get","path":["items"]},{"id":"shape","op":"map","fields":{"id":{"type":"item","path":["uid"]},"title":{"type":"item","path":["summary"]}}}],
+        "output":\(Self.rowOutput),"schema":\(Self.rowSchema)}
+        """)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(feed: feed, presentArg: { _ in .string(entity.id) }))
+        session.start()
+        #expect(feed.subscriptions == [.todoItems(entityId: "todo.demo_a")])
+        feed.send(.success(Self.push(["A"])))
+        #expect(await eventually { collection.rows.map(\.title) == ["A"] })
+        entity.id = "todo.demo_b"
+        #expect(await eventually { feed.subscriptions == [.todoItems(entityId: "todo.demo_a"), .todoItems(entityId: "todo.demo_b")] })
+        feed.send(.success(Self.push(["B"])))
+        #expect(await eventually { collection.rows.map(\.title) == ["B"] })
+        entity.id = "invalid"
+        #expect(await eventually { collection.phase == .unavailable })
+        session.stop()
+    }
+
+    @Test func aRegistrySelectorWaitsThenUsesTheHeldEntities() async throws {
+        let flow = try Self.decode("""
+        {"title":"Registry","parameters":[],"request":{"type":"entities","selector":{"domain":{"type":"literal","value":"light"},"areaId":{"type":"literal","value":"room"},"labelId":{"type":"literal","value":"own"}},"attributes":[]},
+        "steps":[{"id":"count","op":"count"}],"output":{"kind":"scalar"},"schema":{"kind":"number"}}
+        """)
+        let registry = HassRegistryStore(command: { command in
+            switch command {
+            case "config/area_registry/list": return .array([.object(["area_id": .string("room"), "name": .string("Room")])])
+            case "config/entity_registry/list": return .array([.object(["entity_id": .string("light.demo_a"), "area_id": .string("room"), "labels": .array([.string("own")])])])
+            default: return .array([])
+            }
+        })
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(held: { _ in .init(state: "on") }, registry: { registry }, entityIds: { ["light.demo_a", "light.demo_b"] }))
+        session.start()
+        #expect(collection.phase == .loading)
+        registry.reload()
+        #expect(await eventually { collection.read(["value"]) == .value(.number(1)) })
+        session.stop()
+    }
+
+    @Test func anIntervalRunsAfterReadOnlyProofAndItsDeadline() async throws {
+        let flow = try Self.decode("""
+        {"title":"Interval","parameters":[],"request":{"type":"service-response","domain":"todo","service":"get_items","timeoutSeconds":10,"responseShape":{"kind":"array","of":{"kind":"object","fields":{}}}},
+        "steps":[],"output":{"kind":"records","max":20},"schema":{"kind":"array","of":{"kind":"object","fields":{}}},"refresh":{"on":["open","interval"],"intervalSeconds":15,"staleAfterSeconds":300}}
+        """)
+        let calls = Locked<Int>(0)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(call: { _, _, _, _, _ in
+            calls.withLock { $0 += 1 }
+            return .array([.object(["id": .string("a")])])
+        }, serviceResponse: { _, _ in "reads" }, sleep: { _ in try await Task.sleep(for: .milliseconds(40)) }))
+        session.start()
+        #expect(await eventually { calls.withLock { $0 } >= 2 })
+        session.setForeground(false)
+        session.stop()
     }
 
     // MARK: The connection feed
@@ -412,7 +653,7 @@ struct ServerUIFlowSessionTests {
     // MARK: The clock
 
     @Observable final class Ticking {
-        var clock = ServerUIClock(now: "2026-11-16T23:59:00", utcOffsetMinutes: 0)
+        var clock = ServerUIClock(now: "2026-11-16T23:59:00", utcOffsetMinutes: 0, timeZone: "UTC")
         @ObservationIgnored var reads = 0
         func read() -> ServerUIClock { reads += 1; return clock }
     }
@@ -440,17 +681,17 @@ struct ServerUIFlowSessionTests {
         #expect(calls == 1)
 
         // Midnight: the app's clock publishes the new minute.
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { collection.rows.first?.subtitle != "Due tomorrow" && collection.rows.first?.subtitle != nil })
         #expect(collection.rows.first?.subtitle == "Due today")
         #expect(calls == 1, "a tick never calls the service")
 
         // And it keeps watching: the next minute runs it again, and a stopped session does not.
         let published = session.publications
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:01:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:01:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { session.publications == published + 1 })
         session.stop()
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:02:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:02:00", utcOffsetMinutes: 0, timeZone: "UTC")
         try? await Task.sleep(for: .milliseconds(100))
         #expect(session.publications == published + 1)
         #expect(calls == 1)
@@ -483,14 +724,14 @@ struct ServerUIFlowSessionTests {
         session.start()
         #expect(await eventually { collection.phase == .ready && calls == 1 })
 
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { collection.rows.first?.subtitle == "Due today" })
         #expect(calls == 1)
 
         light.state = "off"
         #expect(await eventually { calls == 2 }, "the watched entity still refreshes the flow after a tick")
         // And a second tick still re-dates the rows, without another call.
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:01:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:01:00", utcOffsetMinutes: 0, timeZone: "UTC")
         let published = session.publications
         #expect(await eventually { session.publications > published })
         #expect(calls == 2)
@@ -520,7 +761,7 @@ struct ServerUIFlowSessionTests {
         await pull.value
         #expect(collection.phase == .stale)
 
-        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T00:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { collection.rows.first?.subtitle == "Due today" }, "the rows are re-dated")
         #expect(collection.phase == .stale, "no newer answer has come")
 
@@ -534,7 +775,7 @@ struct ServerUIFlowSessionTests {
         #expect(flow.readsClock && flow.subscription != nil)
         let feed = FakeFlowFeed()
         let ticking = Ticking()
-        ticking.clock = ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-16T09:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         let collection = ServerUIRowCollection()
         let host = ServerUIFlowHost(feed: feed, environment: { (ServerUIViewer(userId: "user-2", isAdmin: false, personEntityId: nil), nil) },
                                     clock: { ticking.read() })
@@ -546,7 +787,7 @@ struct ServerUIFlowSessionTests {
 
         feed.send(.failure(Boom()))
         #expect(await eventually { collection.phase == .stale })
-        ticking.clock = ServerUIClock(now: "2026-11-17T09:00:00", utcOffsetMinutes: 0)
+        ticking.clock = ServerUIClock(now: "2026-11-17T09:00:00", utcOffsetMinutes: 0, timeZone: "UTC")
         #expect(await eventually { collection.rows.first?.subtitle != title })
         #expect(collection.phase == .stale, "the refused subscription has not recovered")
 

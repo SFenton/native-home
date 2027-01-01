@@ -31,10 +31,17 @@ public final class ServerUINavigationState {
         /// The root stack the presentation sits over.
         public let root: Root
         /// Whether it is an adaptive detail column beside the page rather than a sheet over it.
-        public let isColumn: Bool
+        public fileprivate(set) var isColumn: Bool
+        public var arguments: [String: JSONValue] = [:]
+        public var frames: [Int: [String: JSONValue]] = [:]
         /// Pages pushed inside the presentation.
         public fileprivate(set) var pages: [String]
         fileprivate var presenterPath: [String]
+        public func frame(at depth: Int) -> Int { (0...max(0, min(depth, pages.count))).reversed().first { $0 == 0 || frames[$0] != nil } ?? 0 }
+        public func arguments(at depth: Int) -> [String: JSONValue] {
+            let frame = frame(at: depth)
+            return frame == 0 ? arguments : frames[frame] ?? [:]
+        }
     }
 
     /// One observable navigation transaction. Stack arrays include their root page.
@@ -76,7 +83,7 @@ public final class ServerUINavigationState {
     }
 
     /// Pushes on the visible modal's stack, or on the selected root stack when no modal is open.
-    public func push(pageID: String) throws {
+    public func push(pageID: String, arguments: [String: JSONValue] = [:]) throws {
         if let index = snapshot.presentations.indices.last {
             guard catalog.pages.contains(pageID) || catalog.modals.contains(pageID) else { throw Failure.unknownPage }
             if pageID == snapshot.presentations[index].modalID {
@@ -85,6 +92,7 @@ public final class ServerUINavigationState {
             }
             guard snapshot.presentations[index].pages.count < 32 else { throw Failure.limitExceeded }
             snapshot.presentations[index].pages.append(pageID)
+            if catalog.modals.contains(pageID) { snapshot.presentations[index].frames[snapshot.presentations[index].pages.count] = arguments }
         } else {
             guard catalog.pages.contains(pageID) else { throw Failure.unknownPage }
             guard var path = snapshot.stacks[snapshot.selection] else { throw Failure.invalidDocument }
@@ -125,7 +133,7 @@ public final class ServerUINavigationState {
     ///
     /// Depth counts pushed pages. The coordinator must validate sender identity and exit guards first.
     /// No intermediate trimmed-only snapshot is observable if the destination or depth is invalid.
-    public func push(pageID: String, fromDepth depth: Int, onRoot: Bool = false) throws {
+    public func push(pageID: String, fromDepth depth: Int, onRoot: Bool = false, arguments: [String: JSONValue] = [:]) throws {
         guard depth >= 0 else { throw Failure.invalidDepth }
         var next = snapshot
         if !onRoot, let index = next.presentations.indices.last {
@@ -134,6 +142,7 @@ public final class ServerUINavigationState {
             guard depth <= path.count else { throw Failure.invalidDepth }
             if pageID == next.presentations[index].modalID {
                 next.presentations[index].pages = []
+                next.presentations[index].frames = [:]
                 if next != snapshot { snapshot = next }
                 return
             }
@@ -145,6 +154,10 @@ public final class ServerUINavigationState {
                 destination.append(pageID)
             }
             next.presentations[index].pages = destination
+            next.presentations[index].frames = next.presentations[index].frames.filter { $0.key <= destination.count }
+            if catalog.modals.contains(pageID), destination.last == pageID, destination.count == depth + 1 {
+                next.presentations[index].frames[destination.count] = arguments
+            }
         } else {
             guard catalog.pages.contains(pageID) else { throw Failure.unknownPage }
             guard let path = next.stacks[next.selection], depth < path.count else { throw Failure.invalidDepth }
@@ -169,6 +182,7 @@ public final class ServerUINavigationState {
         if !onRoot, let index = snapshot.presentations.indices.last {
             guard depth <= snapshot.presentations[index].pages.count else { throw Failure.invalidDepth }
             snapshot.presentations[index].pages = Array(snapshot.presentations[index].pages.prefix(depth))
+            snapshot.presentations[index].frames = snapshot.presentations[index].frames.filter { $0.key <= depth }
         } else {
             guard let path = snapshot.stacks[snapshot.selection], depth < path.count else { throw Failure.invalidDepth }
             var next = snapshot
@@ -188,14 +202,14 @@ public final class ServerUINavigationState {
 
     /// Opens an instance of a configured modal. No modal identity is compiled into the navigator.
     @discardableResult
-    public func present(modalID: String, asColumn: Bool = false) throws -> UUID {
+    public func present(modalID: String, asColumn: Bool = false, arguments: [String: JSONValue] = [:]) throws -> UUID {
         guard catalog.modals.contains(modalID) else { throw Failure.unknownModal }
         guard asColumn ? snapshot.presentations.isEmpty :
             snapshot.presentations.filter({ !$0.isColumn }).count < Self.maximumPresentations else { throw Failure.interactionBlocked }
         let root = snapshot.presentations.last?.root ?? snapshot.selection
         guard let rootPath = snapshot.stacks[root] else { throw Failure.invalidDocument }
         let presenterPath = snapshot.presentations.last?.pages ?? rootPath
-        let presentation = Presentation(id: UUID(), modalID: modalID, root: root, isColumn: asColumn, pages: [], presenterPath: presenterPath)
+        let presentation = Presentation(id: UUID(), modalID: modalID, root: root, isColumn: asColumn, arguments: arguments, pages: [], presenterPath: presenterPath)
         snapshot.presentations.append(presentation)
         return presentation.id
     }
@@ -206,6 +220,12 @@ public final class ServerUINavigationState {
             throw Failure.unknownPresentation
         }
         snapshot.presentations.removeSubrange(index...)
+    }
+
+    public func setColumn(_ presentationID: UUID, _ value: Bool) {
+        guard let index = snapshot.presentations.firstIndex(where: { $0.id == presentationID }),
+              snapshot.presentations[index].isColumn != value else { return }
+        snapshot.presentations[index].isColumn = value
     }
 
     // MARK: - Publication reconciliation
@@ -230,7 +250,20 @@ public final class ServerUINavigationState {
             guard next.modals.contains(presentation.modalID),
                   let parentPath = presentations.last?.pages ?? stacks[presentation.root],
                   parentPath.starts(with: presentation.presenterPath) else { break }
+            guard let rootArguments = reconcile(presentation.arguments, parameters: next.parameters[presentation.modalID] ?? [:]) else { break }
+            presentation.arguments = rootArguments
             presentation.pages = Array(presentation.pages.prefix(while: { next.pages.contains($0) || next.modals.contains($0) }))
+            for (depth, arguments) in presentation.frames {
+                guard depth > 0, depth <= presentation.pages.count, next.modals.contains(presentation.pages[depth - 1]) else {
+                    presentation.frames.removeValue(forKey: depth); continue
+                }
+                guard let compatible = reconcile(arguments, parameters: next.parameters[presentation.pages[depth - 1]] ?? [:]) else {
+                    presentation.pages = Array(presentation.pages.prefix(depth - 1))
+                    presentation.frames = presentation.frames.filter { $0.key < depth }
+                    break
+                }
+                presentation.frames[depth] = compatible
+            }
             presentations.append(presentation)
         }
         let selection = stacks[snapshot.selection] == nil ? next.initialSelection : snapshot.selection
@@ -242,9 +275,20 @@ public final class ServerUINavigationState {
 
     // MARK: - Destination catalog
 
+    private func reconcile(_ arguments: [String: JSONValue], parameters: [String: ServerUIPresentArguments.Parameter]) -> [String: JSONValue]? {
+        var result = ServerUIPresentArguments.defaults(parameters)
+        for (name, value) in arguments {
+            guard let parameter = parameters[name] else { continue }
+            guard ServerUIPresentArguments.fits(value, parameter) else { return nil }
+            result[name] = value
+        }
+        return parameters.allSatisfy { name, parameter in parameter.optional || parameter.default != nil || result[name] != nil } ? result : nil
+    }
+
     private struct Catalog {
         let pages: Set<String>
         let modals: Set<String>
+        let parameters: [String: [String: ServerUIPresentArguments.Parameter]]
         let tabRoots: [String: String]
         let initialSelection: Root
         let rootStacks: [Root: [String]]
@@ -263,6 +307,7 @@ public final class ServerUINavigationState {
             }
             self.pages = pages
             self.modals = modals
+            parameters = document.modalParameters
             tabRoots = Dictionary(tabs.map { ($0.id, $0.pageId) }, uniquingKeysWith: { first, _ in first })
             initialSelection = document.initialTabID.map(Root.tab) ?? .initial
             var stacks: [Root: [String]] = [.initial: [document.initialPageID]]

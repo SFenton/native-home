@@ -20,18 +20,18 @@ final class OnScreenMonitor {
     private weak var view: UIView?
     private let onChange: @MainActor (Bool) -> Void
     private(set) var isOnScreen = false
-    private var observers: [NSObjectProtocol] = []
+    nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
     private var offsetObservations: [NSKeyValueObservation] = []
     private var lastWindowSize: CGSize?
     private var inTransition = false
-    private var settleTask: Task<Void, Never>?
+    nonisolated(unsafe) private var settleTask: Task<Void, Never>?
 
     init(view: UIView, onChange: @escaping @MainActor (Bool) -> Void) {
         self.view = view
         self.onChange = onChange
     }
 
-    isolated deinit {
+    nonisolated deinit {
         settleTask?.cancel()
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
     }
