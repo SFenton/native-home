@@ -9,6 +9,8 @@ final class UKColorPickerControl: UIStackView, UIColorPickerViewControllerDelega
     private let kelvin = UISlider()
     private let send: (String, JSONValue) -> Void
     private var mode = "rgb"
+    private var wellMode = "rgb"
+    private var quietMs = 250
     private var kelvinRange: ServerUICompositionDocument.BoundControl.Range?
     private var timer: Task<Void, Never>?
     private var inFlight = false
@@ -29,13 +31,21 @@ final class UKColorPickerControl: UIStackView, UIColorPickerViewControllerDelega
         if channels.contains(where: { $0.mode == "rgb" || $0.mode == "hs" }) || channels.isEmpty { addArrangedSubview(well) }
         if let channel = channels.first(where: { $0.mode == "kelvin" }), let range = channel.range {
             kelvinRange = range; kelvin.minimumValue = 0; kelvin.maximumValue = Float((range.maximum - range.minimum) / range.step)
-            kelvin.accessibilityIdentifier = identifier + ".kelvin"; kelvin.minimumTrackTintColor = .systemOrange; kelvin.maximumTrackTintColor = .systemBlue
+            kelvin.accessibilityIdentifier = identifier + ".kelvin"; kelvin.minimumTrackTintColor = .clear; kelvin.maximumTrackTintColor = .clear
             kelvin.addAction(UIAction { [weak self] _ in guard let self, let range = self.kelvinRange else { return }; self.settle("kelvin", .number(range.minimum + Double(self.kelvin.value.rounded()) * range.step)) }, for: .valueChanged)
-            addArrangedSubview(kelvin)
+            let track = KelvinTrack(); track.heightAnchor.constraint(equalToConstant: 6).isActive = true
+            let holder = UIView(); holder.addSubview(track); holder.addSubview(kelvin); track.translatesAutoresizingMaskIntoConstraints = false; kelvin.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([track.leadingAnchor.constraint(equalTo: holder.leadingAnchor), track.trailingAnchor.constraint(equalTo: holder.trailingAnchor), track.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+                kelvin.leadingAnchor.constraint(equalTo: holder.leadingAnchor), kelvin.trailingAnchor.constraint(equalTo: holder.trailingAnchor), kelvin.topAnchor.constraint(equalTo: holder.topAnchor), kelvin.bottomAnchor.constraint(equalTo: holder.bottomAnchor)])
+            holder.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+            addArrangedSubview(holder)
         }
         if let first = channels.first { mode = first.mode }
+        wellMode = channels.first(where: { $0.mode == "rgb" || $0.mode == "hs" })?.mode ?? "rgb"
     }
     required init(coder: NSCoder) { fatalError() }
+    func quiet(_ milliseconds: Int) { quietMs = milliseconds }
+    func active(_ mode: String) { self.mode = mode }
     func show(mode: String, value: JSONValue) {
         self.mode = mode
         if mode == "kelvin", let number = value.finiteNumber, let range = kelvinRange { kelvin.value = Float((number - range.minimum) / range.step) }
@@ -44,13 +54,13 @@ final class UKColorPickerControl: UIStackView, UIColorPickerViewControllerDelega
     }
     private func emitWell() {
         guard let color = well.selectedColor else { return }
-        if mode == "hs" { var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; color.getHue(&h, saturation: &s, brightness: &b, alpha: &a); settle("hs", .array([.number((h * 3600).rounded() / 10), .number((s * 1000).rounded() / 10)])) }
+        if wellMode == "hs" { var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; color.getHue(&h, saturation: &s, brightness: &b, alpha: &a); settle("hs", .array([.number((h * 3600).rounded() / 10), .number((s * 1000).rounded() / 10)])) }
         else if let components = color.cgColor.components { settle("rgb", .array(components.prefix(3).map { .number(Double($0 * 255).rounded()) })) }
     }
     private func settle(_ mode: String, _ value: JSONValue) {
         latest = (mode, value); timer?.cancel()
         timer = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(250)); guard let self, !Task.isCancelled else { return }; self.flush()
+            try? await Task.sleep(for: .milliseconds(self?.quietMs ?? 250)); guard let self, !Task.isCancelled else { return }; self.flush()
         }
     }
     private func flush() {
@@ -60,5 +70,16 @@ final class UKColorPickerControl: UIStackView, UIColorPickerViewControllerDelega
     }
     func colorPickerViewControllerDidSelectColor(_ viewController: UIColorPickerViewController) { well.selectedColor = viewController.selectedColor; emitWell() }
     func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {}
+}
+
+private final class KelvinTrack: UIView {
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        let gradient = layer as! CAGradientLayer
+        gradient.colors = [UIColor.systemOrange.cgColor, UIColor.white.cgColor, UIColor.systemBlue.cgColor]
+        gradient.startPoint = CGPoint(x: 0, y: 0.5); gradient.endPoint = CGPoint(x: 1, y: 0.5); gradient.cornerRadius = 3
+    }
+    required init?(coder: NSCoder) { fatalError() }
 }
 #endif

@@ -51,6 +51,7 @@ extension ServerUICompositionDocument {
                     public let value: ServerUIFormFlow.InitialValue
                     public let action: ServerUICallService
                     public let range: Range?
+                    public init(mode: String, value: ServerUIFormFlow.InitialValue, action: ServerUICallService, range: Range? = nil) { self.mode = mode; self.value = value; self.action = action; self.range = range }
                 }
                 public struct Preset: Equatable, Sendable { public let id: String; public let label: String; public let mode: String; public let value: JSONValue }
                 public let channels: [Channel]

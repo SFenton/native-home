@@ -38,10 +38,13 @@ final class UKValueSliderRow: UKRowView {
         self.title = title; self.identifier = identifier; self.range = range; self.step = step; self.format = format
         self.value = value; self.onChange = onChange
         var content = UKRowContent(title, style: .form)
+        content.titleInk = .label; content.valueInk = .label
         content.horizontalPadding = horizontalPadding; content.outerInsets = insets
         super.init(content)
         slider.minimumValue = 0; slider.maximumValue = Float(ServerUINumberGrid.count(min: range.lowerBound, max: range.upperBound, step: step)); slider.value = Float(ServerUINumberGrid.index(value, min: range.lowerBound, max: range.upperBound, step: step))
-        slider.minimumTrackTintColor = UKDesignInk.action; slider.maximumTrackTintColor = UKDesignInk.secondary
+        slider.minimumTrackTintColor = .systemBlue; slider.maximumTrackTintColor = .systemGray3
+        slider.tintColor = .systemBlue; slider.thumbTintColor = .systemBlue
+        slider.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         slider.addAction(UIAction { [weak self] _ in self?.slid() }, for: .valueChanged)
         slider.addAction(UIAction { [weak self] _ in self?.start() }, for: .touchDown)
         slider.addAction(UIAction { [weak self] _ in self?.end() }, for: [.touchUpInside, .touchUpOutside])
@@ -58,10 +61,11 @@ final class UKValueSliderRow: UKRowView {
         let count = Int(((range.upperBound - range.lowerBound) / interval).rounded())
         for index in 0...min(count, 40) {
             let value = range.lowerBound + Double(index) * interval
-            let label = UILabel(); label.font = .preferredFont(forTextStyle: .caption2)
+            let label = UILabel(); label.font = .preferredFont(forTextStyle: .caption2); label.textColor = .label
             label.text = labels[value] ?? (index == 0 || index == count ? value.formatted(.number.precision(.fractionLength(0...6))) : "·")
             marks.addArrangedSubview(label)
         }
+        setBody(nil)
         let column = UIStackView(arrangedSubviews: [slider, marks]); column.axis = .vertical; setBody(column)
     }
 
@@ -75,7 +79,7 @@ final class UKValueSliderRow: UKRowView {
 
     private func show() {
         var content = rowContent
-        content.value = text(value); update(content)
+        content.titleInk = .label; content.valueInk = .label; content.value = text(value); update(content)
         accessibilityValue = tickLabels[value] ?? (format == nil ? "\(text(value)) percent" : text(value))
     }
 

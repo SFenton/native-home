@@ -806,7 +806,7 @@ public final class ServerUIFormFlowEngine {
         }
         for (key, result) in uploadResults {
             let field = flow.steps.flatMap(\.groups).flatMap(\.fields).first { $0.identity == key }
-            let shown = field.map { condition($0.visibleWhen) } ?? true
+            let shown = field.map { $0.visibleWhen?.evaluate(baseReading(input: input, current: current, draftOverride: draftOverride)) != .no } ?? true
             values["$uploads:\(key)"] = .array(shown ? (attachmentFiles[key] ?? []).compactMap { result[$0.id] } : [])
         }
         return EngineReading(
@@ -816,6 +816,14 @@ public final class ServerUIFormFlowEngine {
                               step: stepIndex, stepId: flow.steps[stepIndex].id,
                               stepCount: flow.steps.count, input: input)
         )
+    }
+
+    private func baseReading(input: JSONValue?, current: (id: String, response: JSONValue)? = nil,
+                             draftOverride: [String: JSONValue]? = nil) -> EngineReading {
+        var states = operationState(), responses = results
+        if let current { states[current.id] = .succeeded; responses[current.id] = current.response }
+        return EngineReading(base: reader, flow: FlowReading(draft: draftOverride ?? draft, touched: touched, results: responses, states: states,
+            step: stepIndex, stepId: flow.steps[stepIndex].id, stepCount: flow.steps.count, input: input))
     }
 
     // MARK: Operations and scheduler

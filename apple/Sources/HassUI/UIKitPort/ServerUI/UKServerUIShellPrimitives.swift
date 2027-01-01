@@ -467,6 +467,11 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         let raw = binding.value()
         let value = (binding as? UKServerUIBoundBinding)?.control.kind == .colorPicker && raw != nil ? .string("") : sliderValue(raw.flatMap(D.LocalValue.init(json:)))
         let details = binding.rowDetails()
+        if let bound = binding as? UKServerUIBoundBinding, let picker = control as? UKDatePickerLine {
+            let min = bound.control.limits?.min?.evaluate(bound.reader).json?.string
+            let max = bound.control.limits?.max?.evaluate(bound.reader).json?.string
+            picker.applyLimits(min: min, max: max)
+        }
         rowToggle?.update(details)
         setAvailable(value != nil, spec: spec)
         if let value { show(value) }
@@ -577,10 +582,14 @@ final class UKServerUILocalControl: UKServerUIFittingView {
                 control = view; show = { if case .string(let text) = $0 { view.show(text) } }; content = view; addSubview(view); view.ukPin(to: self); return
             case .colorPicker:
                 let view = UKColorPickerControl(title: spec.title, presets: bound.control.color?.presets ?? [], identifier: spec.identifier, channels: bound.control.color?.channels ?? []) { mode, value in bound.sendColor(mode, value) }
+                if case .settle(let ms) = bound.control.commit { view.quiet(ms) }
                 view.completion = { mode, value, done in bound.sendColor(mode, value, completion: done) }
                 control = view; show = { [weak view] value in
-                    guard let view, let mode = bound.colorMode, let value = bound.colorValue(mode) else { return }
-                    view.show(mode: mode, value: value)
+                    guard let view else { return }
+                    for channel in bound.control.color?.channels ?? [] {
+                        if let value = bound.colorValue(channel.mode) { view.show(mode: channel.mode, value: value) }
+                    }
+                    if let mode = bound.colorMode { view.active(mode) }
                 }; content = view; addSubview(view); view.ukPin(to: self); return
             case .timePicker, .datePicker:
                 let date = bound.control.kind == .datePicker

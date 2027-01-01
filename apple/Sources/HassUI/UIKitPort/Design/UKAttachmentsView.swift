@@ -17,6 +17,7 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
     private var pending: [ServerUIUploadPayload] = []
     private weak var button: UIButton?
     private var rowRenderer: ((ServerUIUploadPayload, @escaping () -> Void) -> UIView)?
+    private var rowFiles: [String: ServerUIUploadPayload] = [:]
     init(config: ServerUIFormFlow.Attachments, identifier: String, buttonIdentifier: String? = nil, add: @escaping (ServerUIUploadPayload) -> Void) {
         self.config = config; self.add = add; self.identifier = identifier; super.init(frame: .zero); axis = .vertical
         let button = UIButton(type: .system); button.setTitle(config.addLabel, for: .normal); button.accessibilityIdentifier = buttonIdentifier ?? identifier + ".add"
@@ -29,7 +30,11 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
     func batch(start: @escaping () throws -> Void, end: @escaping ([ServerUIUploadPayload], (any Error)?) -> Void) { pickStart = start; pickEnd = end }
     func show(_ files: [ServerUIUploadPayload], failed: String?) {
         for (id, view) in rows where !files.contains(where: { $0.id == id }) { view.removeFromSuperview(); rows[id] = nil }
+        for file in files where rows[file.id] != nil && rowFiles[file.id] != file {
+            rows[file.id]?.removeFromSuperview(); rows[file.id] = nil
+        }
         for file in files where rows[file.id] == nil {
+            rowFiles[file.id] = file
             if let rowRenderer {
                 let row = rowRenderer(file) { [weak self] in self?.remove?(file.id) }
                 addArrangedSubview(row); rows[file.id] = row; continue

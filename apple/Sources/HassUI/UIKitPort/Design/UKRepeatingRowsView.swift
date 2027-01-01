@@ -57,7 +57,7 @@ final class UKRepeatingRowsView: UIStackView {
                 if view.isHidden { continue }
                 stack.addArrangedSubview(UKLabeledField.labeled(definition.label, field: view))
             }
-            let actions = UIStackView(); actions.spacing = HassTokens.Spacing.s
+            let actions = UIStackView(); actions.spacing = 8
             let moves: [(String, () -> Void)] = config.reorder ? [("Move Up", { move(id, index - 1) }), ("Move Down", { move(id, index + 1) })] : []
             for (title, action) in moves + [(config.removeLabel, { remove(id) })] {
                 let button = UIButton(type: .system); button.setTitle(title, for: .normal); button.accessibilityIdentifier = identifier + "." + id + "." + title

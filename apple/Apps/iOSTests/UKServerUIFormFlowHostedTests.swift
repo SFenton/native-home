@@ -8,11 +8,6 @@ import XCTest
 /// The generic authored form rows: retained chrome, live busy/completion states, camera geometry and all-family accessibility.
 @MainActor
 final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
-    override func tearDown() async throws {
-        HostedPage.hideTracked()
-        HostedPage.resetGlobals()
-        try await super.tearDown()
-    }
     private static let detect = ServerUIFormFlow.Camera.detect(.init(formats: ["demo.format"], cooldownMilliseconds: 800, onValue: []))
     private static let photo = ServerUIFormFlow.Camera.photo(.init(maxSide: 1600, quality: 0.8, shutterLabel: "Read Date", onCapture: []))
 

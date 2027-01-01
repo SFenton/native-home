@@ -186,9 +186,10 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     }
 
     var hostsCamera: Bool {
-        controls.values.contains {
+        if let session = session as? any UKServerUIFormSessionViews { return session.hostsCameraViewfinder }
+        return controls.values.contains {
             $0.view is any UKFormCameraGeometryHost && $0.view.window != nil && !$0.view.isHidden && $0.view.alpha > 0
-        } || (session as? any UKServerUIFormSessionViews)?.hostsCameraViewfinder == true
+        }
     }
 
     /// Applies camera geometry synchronously from the page's layout pass.

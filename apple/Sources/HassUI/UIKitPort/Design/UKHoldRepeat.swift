@@ -7,6 +7,7 @@ final class UKHoldRepeat {
     private var calls = 0
     private var inFlight = false
     private var sent = false
+    private var active = false
     private let initial: TimeInterval
     private let interval: TimeInterval
     private var send: (@escaping @MainActor @Sendable (Bool) -> Void) -> Void
@@ -24,14 +25,14 @@ final class UKHoldRepeat {
         return hold
     }
     func begin() {
-        stop(); sent = false; calls = 0
+        stop(); active = true; sent = false; calls = 0
         timer = Timer.scheduledTimer(withTimeInterval: initial, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick(); self?.repeatTimer() }
+            MainActor.assumeIsolated { guard let self, self.active else { return }; self.tick(); if self.active { self.repeatTimer() } }
         }
     }
     func end() { let held = sent; stop(); if !held { fire() } }
-    func cancel() { stop(); sent = true }
-    func stop() { timer?.invalidate(); timer = nil }
+    func cancel() { active = false; stop(); sent = true }
+    func stop() { active = false; timer?.invalidate(); timer = nil }
     private func repeatTimer() { timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } } }
     private func tick() { guard button?.window != nil || button == nil, button?.isEnabled != false else { cancel(); return }; guard !inFlight, calls < 200 else { if calls >= 200 { stop() }; return }; fire() }
     private func fire() { inFlight = true; sent = true; calls += 1; send { [weak self] success in self?.inFlight = false; if !success { self?.stop() } } }

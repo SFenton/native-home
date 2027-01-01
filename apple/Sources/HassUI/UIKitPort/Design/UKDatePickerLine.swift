@@ -29,6 +29,12 @@ final class UKDatePickerLine: UIView {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    func applyLimits(min: String?, max: String?) {
+        let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = picker.datePickerMode == .date ? "yyyy-MM-dd" : "HH:mm"
+        picker.isEnabled = !(min != nil && max != nil && min! > max!)
+        picker.minimumDate = min.flatMap { formatter.date(from: $0) }
+        picker.maximumDate = max.flatMap { formatter.date(from: $0) }
+    }
 }
 
 #endif

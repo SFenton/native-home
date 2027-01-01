@@ -16,13 +16,20 @@ public final class DerivedReaders {
     /// The collector of the observation run in progress, `nil` outside one: who is reading right now.
     static var current: DerivedReaders? { active }
     private var held: [ObjectIdentifier: AnyObject] = [:]
-    private var endActions: [AnyHashable: @MainActor () -> Void] = [:]
+    nonisolated(unsafe) private var endActions: [AnyHashable: @MainActor () -> Void] = [:]
 
     /// Creates an empty collector, one per observation.
     public init() {}
 
-    isolated deinit {
-        for action in endActions.values { action() }
+    deinit {
+        let actions = endActions
+        // An isolated deinit creates a Swift task-local lookup scope; UIKit can release this collector during autorelease teardown,
+        // where stopping that scope freed a static/dyld address. Run inline on the main actor without creating that scope.
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { for action in actions.values { action() } }
+        } else {
+            Task { @MainActor in for action in actions.values { action() } }
+        }
     }
 
     /// Runs `action` when this collector ends, which is when the observation it belongs to has gone (its page closed). A second call with

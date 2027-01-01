@@ -1,4 +1,4 @@
-import HassCore
+@testable import HassCore
 import UIKit
 import XCTest
 @testable import HassUI
@@ -38,5 +38,38 @@ import XCTest
         XCTAssertEqual(slider?.maximumValue, 1000)
         row.accessibilityIncrement()
         XCTAssertEqual(row.value, 999999.000001, accuracy: 0.0000001)
+    }
+    func testDualColorWellUsesAuthoredHSWhileActiveModeIsKelvin() async {
+        let action = ServerUICallService(domain: "example", service: "set")
+        let channels = [
+            ServerUICompositionDocument.BoundControl.Color.Channel(mode: "hs", value: .structured(.init(sourceId: "example_color", path: ["attributes", "hs"])), action: action, range: nil),
+            .init(mode: "kelvin", value: .operand(.literal(.number(3000))), action: action, range: .init(minimum: 2000, maximum: 6000, step: 100))
+        ]
+        var sent: String?
+        let view = UKColorPickerControl(title: "Color", presets: [], identifier: "color", channels: channels) { mode, _ in sent = mode }
+        view.quiet(10); view.active("kelvin")
+        let well = HostedPage.descendants(of: view).compactMap { $0 as? UIColorWell }.first!
+        well.selectedColor = UIColor(hue: 0.5, saturation: 0.8, brightness: 1, alpha: 1); well.sendActions(for: .valueChanged)
+        let done = await FeatureHost.settleAsync(until: { sent != nil })
+        XCTAssertTrue(done); XCTAssertEqual(sent, "hs")
+    }
+    func testHoldFirstSynchronousFailureDoesNotScheduleRepeats() async {
+        var calls = 0
+        let hold = UKHoldRepeat(initial: 0.01, interval: 0.01) { done in calls += 1; done(false) }
+        hold.begin(); await FeatureHost.settleAsync(0.08)
+        XCTAssertEqual(calls, 1)
+    }
+    func testAdminAttachmentIDsSurviveRemovingFirstImage() {
+        let a = AdminTodoUpload.Image(data: Data([1]), filename: "a.png", mimeType: "image/png")
+        let b = AdminTodoUpload.Image(data: Data([2]), filename: "b.png", mimeType: "image/png")
+        let ids = UKAdminTodoAttachments.identifiers([a,b], previous: [], ids: [])
+        let next = UKAdminTodoAttachments.identifiers([b], previous: [a,b], ids: ids)
+        XCTAssertEqual(next, [ids[1]])
+        XCTAssertNotEqual(ids[0], ids[1])
+    }
+    func testDateLimitsReverseAndRecover() {
+        let picker = UKDatePickerLine(title: "Date", mode: .date, date: Date(), identifier: "date") { _ in }
+        picker.applyLimits(min: "2027-01-02", max: "2027-01-01"); XCTAssertFalse(picker.picker.isEnabled)
+        picker.applyLimits(min: "2027-01-01", max: "2027-01-02"); XCTAssertTrue(picker.picker.isEnabled)
     }
 }

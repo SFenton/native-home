@@ -24,7 +24,10 @@ extension UKGallery {
         let text = UKTextSubmitRow(title: "Text submit", label: "Send", placeholder: "Type here", identifier: "bound-text") { _ in }
         let list = UKStringListView(label: "Add", placeholder: "Item", identifier: "form-list") { _ in }
         let weekdays = UKWeekdayPicker(title: "Weekdays", days: [.monday], identifier: "form-days") { _ in }
-        let color = UKColorPickerControl(title: "Color", presets: [], identifier: "bound-color") { _, _ in }
+        let color = UKColorPickerControl(title: "Color", presets: [], identifier: "bound-color", channels: [
+            .init(mode: "hs", value: .structured(.init(sourceId: "example_color", path: ["attributes", "hs_color"])), action: .init(domain: "example", service: "set")),
+            .init(mode: "kelvin", value: .operand(.literal(.number(3000))), action: .init(domain: "example", service: "set"), range: .init(minimum: 2000, maximum: 6000, step: 100))
+        ]) { _, _ in }
         let time = UKClockTimeField.make(title: "Time", time: "07:00", identifier: "bound-time") { _ in }
         let date = UKDatePickerLine(title: "Date", mode: .date, date: Date(), identifier: "bound-date") { _ in }
         let slider = UKValueSliderRow("Decimal slider", value: 0.3, identifier: "bound-slider", range: 0...1, step: 0.1, format: "{value}") { _ in }
@@ -50,20 +53,23 @@ extension UKGallery {
         let repeatControl = UKHoldRepeat(initial: 0.4, interval: 0.2) { done in count += 1; counter.text = "\(count) calls"; done(true) }
         hold.addAction(UIAction { _ in repeatControl.begin() }, for: .touchDown)
         hold.addAction(UIAction { _ in repeatControl.end() }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
-        let copy = UIButton(type: .system); copy.setTitle("Copy to Days", for: .normal); copy.accessibilityIdentifier = "example_schedule_copy"
-        copy.addAction(UIAction { _ in let picker = UKWeekdayPicker(title: "Copy to Days", days: [], identifier: "example_schedule_copy_days") { _ in }; stack.addArrangedSubview(picker) }, for: .touchUpInside)
-        [text, list, weekdays, rows, attachments, color, time, date, slider, hold, counter, schedule, copy].forEach { stack.addArrangedSubview($0) }
+        [color, slider, schedule, rows, text, list, weekdays, attachments, time, date, hold, counter].forEach { stack.addArrangedSubview($0) }
         if ProcessInfo.processInfo.environment["FENTON_GALLERY_INTERACTIVE"] == "1" {
             Task { @MainActor [weak self] in
                 for (index, action) in [ { [weak weekdays] in if let weekday = weekdays?.subviews.compactMap({ $0 as? UKChipButton }).first { weekday.sendActions(for: .touchUpInside) } },
                     { [weak hold] in hold?.sendActions(for: .touchDown) },
                     { [weak hold] in hold?.sendActions(for: .touchUpInside) },
-                    { [weak copy] in copy?.sendActions(for: .touchUpInside) } ].enumerated() {
+                    { [weak schedule] in if let schedule, let button = Self.find("example_schedule.monday.copy", in: schedule) as? UIButton { button.sendActions(for: .touchUpInside) } } ].enumerated() {
                     try? await Task.sleep(for: .seconds(index == 2 ? 2 : 1))
                     guard self != nil else { return }; action()
                 }
             }
         }
+    }
+    private static func find(_ id: String, in root: UIView) -> UIView? {
+        if root.accessibilityIdentifier == id { return root }
+        for child in root.subviews { if let found = find(id, in: child) { return found } }
+        return nil
     }
 }
 
