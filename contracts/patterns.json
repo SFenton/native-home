@@ -96,15 +96,37 @@
       "status": "current",
       "doc": ".agents/patterns/action-toast.md",
       "summary": "one scene-owned floating Undo and action-failure card; never steals focus.",
-      "keywords": ["undo", "toast", "action", "notice", "failure"],
+      "keywords": [
+        "undo",
+        "toast",
+        "action",
+        "notice",
+        "failure"
+      ],
       "web": [],
-      "canonical": {"apple": [
-        {"path": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift", "symbol": "UKActionToastView"},
-        {"path": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift", "symbol": "UKNoticeCard"}
-      ]},
-      "owns": ["apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift", "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift"],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift",
+            "symbol": "UKActionToastView"
+          },
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift",
+            "symbol": "UKNoticeCard"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift"
+      ],
       "guards": [],
-      "related": {"patterns": ["optimistic-actions", "alerts"]},
+      "related": {
+        "patterns": [
+          "optimistic-actions",
+          "alerts"
+        ]
+      },
       "supersedes": [],
       "supersededBy": null
     },
@@ -228,10 +250,10 @@
       "supersededBy": null
     },
     {
-      "id": "camera-streams",
+      "id": "video-player",
       "title": "Camera streams",
       "status": "current",
-      "doc": ".agents/patterns/camera-streams.md",
+      "doc": ".agents/patterns/video-player.md",
       "summary": "how live camera video is shared, started, stopped and brought back.",
       "keywords": [
         "camera",
@@ -243,40 +265,37 @@
         "viewer"
       ],
       "web": [
-        "SFenton/WebRTC",
+        "go2rtc",
         "www/stream-manager.js",
         "rtcStreamRetention.ts"
       ],
       "canonical": {
         "apple": [
           {
-            "path": "apple/Sources/HassUI/Features/Cameras/CameraStreamPool.swift",
-            "symbol": "CameraStreamPool"
+            "path": "apple/Sources/HassUI/Features/Streams/StreamPool.swift",
+            "symbol": "StreamPool"
           },
           {
-            "path": "apple/Sources/HassUI/Features/Cameras/CameraLiveModel.swift",
-            "symbol": "CameraLiveModel"
+            "path": "apple/Sources/HassUI/Features/Streams/StreamLiveModel.swift",
+            "symbol": "StreamLiveModel"
           },
           {
-            "path": "apple/Sources/HassCore/Cameras/CameraStream.swift",
-            "symbol": "CameraStreamRetention"
+            "path": "apple/Sources/HassCore/Streams/StreamRetention.swift",
+            "symbol": "StreamRetention"
           },
           {
-            "path": "apple/Sources/HassUI/UIKitPort/Design/UKCameraControlStrip.swift",
-            "symbol": "UKCameraControlStripView"
-          },
-          {
-            "path": "apple/Sources/HassUI/UIKitPort/Design/UKCameraViewerGeometry.swift",
-            "symbol": "UKCameraViewerGeometry"
+            "path": "apple/Sources/HassUI/UIKitPort/Features/Streams/UKStreamVideoView.swift",
+            "symbol": "UKStreamVideoView"
           }
         ]
       },
       "owns": [
-        "apple/Sources/HassUI/Features/Cameras/**",
-        "apple/Sources/HassCore/Cameras/**",
-        "apple/Sources/HassCore/ServerUIComposition/ServerUICamera.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Cameras/**",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICamera*.swift"
+        "apple/Sources/HassUI/Features/Streams/**",
+        "apple/Sources/HassCore/Streams/**",
+        "apple/Sources/HassUI/UIKitPort/Features/Streams/**",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICamera*.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/OnScreenMonitor.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIStream.swift"
       ],
       "guards": [],
       "related": {
@@ -769,7 +788,7 @@
       "title": "Media remote",
       "status": "current",
       "doc": ".agents/patterns/media-remote.md",
-      "summary": "the media remote sheet (the 3×3 remote grid with power, and the Remote/Apps/Devices/Hue Sync sections) shared by every TV in the house.",
+      "summary": "the media remote sheet (the 3\u00d73 remote grid with power, and the Remote/Apps/Devices/Hue Sync sections) shared by every TV in the house.",
       "keywords": [
         "media remote",
         "tv",
@@ -1287,8 +1306,7 @@
         ]
       },
       "owns": [
-        "apple/Sources/HassDesign/ScheduleDate*.swift"
-      ,
+        "apple/Sources/HassDesign/ScheduleDate*.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKDatePickerLine.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKWeekdayPicker.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKLabeledField.swift"
@@ -2520,9 +2538,24 @@
       "status": "current",
       "doc": ".agents/patterns/continuous-commit.md",
       "summary": "one generic paced reducer for swipe, dial and authored slider values.",
-      "keywords": ["commit", "drag", "release", "slider", "dial", "swipe", "pacing"],
+      "keywords": [
+        "commit",
+        "drag",
+        "release",
+        "slider",
+        "dial",
+        "swipe",
+        "pacing"
+      ],
       "web": [],
-      "canonical": {"apple": [{"path": "apple/Sources/HassDesign/ContinuousCommit.swift", "symbol": "ContinuousCommit"}]},
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassDesign/ContinuousCommit.swift",
+            "symbol": "ContinuousCommit"
+          }
+        ]
+      },
       "owns": [
         "apple/Sources/HassDesign/ContinuousCommit.swift",
         "apple/Sources/HassDesign/ContinuousFollow.swift",
@@ -2546,14 +2579,63 @@
         "apple/Tests/HassTestSupport/DelayedMockServiceCaller.swift"
       ],
       "guards": [
-        {"id": "no-domain-drag-engine", "glob": "apple/Sources/HassDesign/ContinuousCommit.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-runtime", "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIContinuousCommit.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-swipe", "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUITileSwipe.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-dial", "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIDialControl.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-slider", "glob": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."},
-        {"id": "no-domain-drag-dial-view", "glob": "apple/Sources/HassUI/UIKitPort/Design/UKDialControlView.swift", "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b", "allow": [], "debt": {}, "message": "Continuous commit is generic."}
+        {
+          "id": "no-domain-drag-engine",
+          "glob": "apple/Sources/HassDesign/ContinuousCommit.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-runtime",
+          "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIContinuousCommit.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-swipe",
+          "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUITileSwipe.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-dial",
+          "glob": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIDialControl.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-slider",
+          "glob": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        },
+        {
+          "id": "no-domain-drag-dial-view",
+          "glob": "apple/Sources/HassUI/UIKitPort/Design/UKDialControlView.swift",
+          "regex": "\\b(light|fan|climate|cover|media_player)\\.|\\bpercentage_step\\b|\\bbrightness\\b",
+          "allow": [],
+          "debt": {},
+          "message": "Continuous commit is generic."
+        }
       ],
-      "related": {"patterns": ["tile-swipe", "dial", "tap-feedback", "optimistic-actions"]},
+      "related": {
+        "patterns": [
+          "tile-swipe",
+          "dial",
+          "tap-feedback",
+          "optimistic-actions"
+        ]
+      },
       "supersedes": [],
       "supersededBy": null
     },
@@ -2718,8 +2800,7 @@
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlow*.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift"
-      ,
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKAttachmentsView.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKStringListView.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKRepeatingRowsView.swift"

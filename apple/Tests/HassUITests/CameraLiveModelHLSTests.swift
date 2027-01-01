@@ -10,8 +10,8 @@ import Testing
 /// stream, building the player, and what happens when the picture never arrives or stops.
 @MainActor
 @Suite(.demoHouse)
-struct CameraLiveModelHLSTests {
-    private let camera = HomeConfig.cameras[0]
+struct StreamLiveModelHLSTests {
+    private let camera = StreamDescriptor(id: "camera.demo_front", entityId: "camera.demo_front", rtcStreamId: "demo_front")
 
     private func connected() async -> (HassConnection, HAMockConnection) {
         let mock = HAMockConnection()
@@ -40,7 +40,7 @@ struct CameraLiveModelHLSTests {
 
     @Test func aPlaylistThatCannotBeLoadedFailsTheModeAndLeavesTheSnapshot() async throws {
         let (connection, mock) = await connected()
-        let model = CameraLiveModel(camera: camera, modes: [.hls], firstFrameTimeout: { _ in .seconds(30) }, upgradeDelays: [])
+        let model = StreamLiveModel(camera: camera, modes: [.hls], firstFrameTimeout: { _ in .seconds(30) }, upgradeDelays: [])
         var exhausted = 0
         model.onExhausted = { exhausted += 1 }
         model.start(connection: connection)
@@ -53,7 +53,7 @@ struct CameraLiveModelHLSTests {
 
     @Test func aRefusedStreamRequestFailsTheMode() async throws {
         let (connection, mock) = await connected()
-        let model = CameraLiveModel(camera: camera, modes: [.hls], firstFrameTimeout: { _ in .seconds(30) }, upgradeDelays: [])
+        let model = StreamLiveModel(camera: camera, modes: [.hls], firstFrameTimeout: { _ in .seconds(30) }, upgradeDelays: [])
         var exhausted = 0
         model.onExhausted = { exhausted += 1 }
         model.start(connection: connection)

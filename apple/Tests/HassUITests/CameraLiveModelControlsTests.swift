@@ -9,12 +9,12 @@ import HassTestSupport
 /// What a person controls on a live camera: sound, and the picture kept when the stream is paused.
 @MainActor
 @Suite(.demoHouse)
-struct CameraLiveModelControlsTests {
-    private let camera = HomeConfig.cameras[0]
+struct StreamLiveModelControlsTests {
+    private let camera = StreamDescriptor(id: "camera.demo_front", entityId: "camera.demo_front", rtcStreamId: "demo_front")
     private let connection = HassConnection(server: .example, tokens: TokenManager(store: InMemoryTokenStore()), store: EntityStore())
 
     @Test func camerasOpenMutedAndOnlyAChangeTellsThePool() {
-        let model = CameraLiveModel(camera: camera, modes: [], upgradeDelays: [])
+        let model = StreamLiveModel(camera: camera, modes: [], upgradeDelays: [])
         var changes = 0
         model.onMuteChange = { changes += 1 }
         #expect(model.isMuted)
@@ -29,7 +29,7 @@ struct CameraLiveModelControlsTests {
     }
 
     @Test func aModelWithNoLiveModeGivesUpAtOnceAndKeepsTheSnapshot() {
-        let model = CameraLiveModel(camera: camera, modes: [], upgradeDelays: [])
+        let model = StreamLiveModel(camera: camera, modes: [], upgradeDelays: [])
         var exhausted = 0
         model.onExhausted = { exhausted += 1 }
         model.start(connection: connection)
@@ -39,14 +39,14 @@ struct CameraLiveModelControlsTests {
     }
 
     @Test func pausingWithNoPictureLeavesNothingOverTheSnapshot() async {
-        let model = CameraLiveModel(camera: camera, modes: [], upgradeDelays: [])
+        let model = StreamLiveModel(camera: camera, modes: [], upgradeDelays: [])
         await model.pause()
         #expect(model.pausedFrame == nil && !model.isRunning)
     }
 
     @Test func suspendingALiveStreamRemembersWhenItWasLast() async {
         let opened = Opened()
-        let model = CameraLiveModel(camera: camera, modes: [.hls], opener: { _, _, _, _ in opened.count += 1 },
+        let model = StreamLiveModel(camera: camera, modes: [.hls], opener: { _, _, _, _ in opened.count += 1 },
                                     firstFrameTimeout: { _ in .seconds(30) }, upgradeDelays: [])
         model.start(connection: connection)
         for _ in 0..<200 where opened.count == 0 { try? await Task.sleep(for: .milliseconds(10)) }

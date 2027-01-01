@@ -49,8 +49,7 @@ final class UKServerUIPreview: UIViewController {
 
         init(publication: ServerUICompositionPublication, context: UKContext,
              assets: ServerUIStagedAssets, backdrop: HouseBackdropStore, renderDirectory: URL,
-             cameraPool: CameraStreamPool = .shared,
-             weatherReader: ServerUIWeatherReader? = nil, cameraReader: UKCameraReadProvider? = nil,
+             cameraPool: StreamPool = .shared, weatherReader: ServerUIWeatherReader? = nil,
              fixtures: UKServerUIPreviewFixtures? = nil, live: UKServerUIPreviewLiveProviders.Supply? = nil) throws {
             try fixtures?.prepare(publication, backdrop: backdrop)
             renderer = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
@@ -60,8 +59,7 @@ final class UKServerUIPreview: UIViewController {
                 deviceResponder: live?.responder ?? fixtures?.caller,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),
                 stagedAssetURL: { [assets] id in assets.assets.first { $0.id == id }?.fileURL },
-                roomResidentId: { live?.roomResidentId() ?? fixtures?.viewerKey },
-                cameraPool: cameraPool, weatherReader: weatherReader, cameraReader: cameraReader,
+                roomResidentId: { live?.roomResidentId() ?? fixtures?.viewerKey }, cameraPool: cameraPool, weatherReader: weatherReader,
                 accountProvider: live?.account ?? fixtures,
                 settingsProviders: live?.settings ?? fixtures?.settings ?? [:], shellHeader: live?.shellHeader ?? fixtures?.header)
             renderer.scopedCollection = { [weak renderer, weak fixtures] source, presentation, frame in
@@ -372,8 +370,7 @@ final class UKServerUIPreview: UIViewController {
                 assets: assets, backdrop: backdrop, renderDirectory: directory,
                 weatherReader: live?.weatherReader(for: publication.document) ?? fixtures?.weatherReader(for: publication.document)
                     ?? UKServerUIPreviewPlaceholders.weatherReader(for: publication.document),
-                cameraReader: live?.cameraReader(for: publication.document)
-                    ?? UKServerUIPreviewPlaceholders.cameraReader(for: publication.document), fixtures: fixtures,
+                fixtures: fixtures,
                 live: liveProviders?.supply(for: publication, blur: backdrop.blur))
         } catch {
             try await stager.discard(assets, retaining: context.protected.map(\.assets))

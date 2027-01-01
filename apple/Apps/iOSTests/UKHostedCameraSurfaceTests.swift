@@ -136,7 +136,7 @@ final class OnScreenMonitorHostedTests: XCTestCase {
 
 /// The Metal video view joins a track only while it is visible and leaves it the moment it is not.
 @MainActor
-final class LiveVideoSurfaceHostedTests: XCTestCase {
+final class StreamVideoSurfaceHostedTests: XCTestCase {
     private let factory = RTCPeerConnectionFactory()
 
     private func track() -> RTCVideoTrack {
@@ -147,7 +147,7 @@ final class LiveVideoSurfaceHostedTests: XCTestCase {
         let controller = UIViewController()
         let window = HostedPage.show(controller)
         defer { window.isHidden = true }
-        let surface = LiveVideoSurface(frame: CGRect(x: 0, y: 100, width: 300, height: 200))
+        let surface = StreamVideoSurface(frame: CGRect(x: 0, y: 100, width: 300, height: 200))
         XCTAssertFalse(surface.isDrawing)
         XCTAssertFalse(surface.isOnScreen)
         let video = track()
@@ -167,7 +167,7 @@ final class LiveVideoSurfaceHostedTests: XCTestCase {
         let controller = UIViewController()
         let window = HostedPage.show(controller)
         defer { window.isHidden = true }
-        let surface = LiveVideoSurface(frame: CGRect(x: 0, y: 100, width: 300, height: 200))
+        let surface = StreamVideoSurface(frame: CGRect(x: 0, y: 100, width: 300, height: 200))
         controller.view.addSubview(surface)
         surface.layoutIfNeeded()
         let first = track(), second = track()
@@ -181,7 +181,7 @@ final class LiveVideoSurfaceHostedTests: XCTestCase {
     }
 
     func testFillCropsTheFrameAndFitLetterboxesIt() {
-        let surface = LiveVideoSurface(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+        let surface = StreamVideoSurface(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
         XCTAssertFalse(surface.fills)
         surface.fills = true
         surface.layoutIfNeeded()

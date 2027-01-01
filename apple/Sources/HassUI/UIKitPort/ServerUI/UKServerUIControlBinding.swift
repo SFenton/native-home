@@ -207,7 +207,7 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
         }
     }
     func sendText(_ value: String, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
-        guard let action = control.action else { completion(false); return }
+        guard let action = control.action?.call else { completion(false); return }
         withCurrentSender { if let sendResult { sendResult(action, .string(value), "set", completion) } else { dispatch(action, .string(value), "set"); completion(true) } }
     }
     func sendColor(_ mode: String, _ value: JSONValue, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
@@ -234,7 +234,7 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
     var colorMode: String? { control.color?.activeMode?.evaluate(reader).json?.string ?? control.color?.channels.first?.mode }
 
     func sendContinuous(_ value: Double, completion: @escaping @MainActor (Bool) -> Void) {
-        guard let action = control.action else { completion(true); return }
+        guard let action = control.action?.call else { completion(true); return }
         withCurrentSender { continuous?(action, value, completion) ?? completion(true) }
     }
 
@@ -252,15 +252,15 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
             let current = control.isOn?.evaluate(reader) ?? .unknown
             guard current != .unknown, on != (current == .yes),
                   let call = on ? control.onAction : control.offAction else { return }
-            dispatch(call, .bool(on), on ? "on" : "off")
+            if let action = call.call { dispatch(action, .bool(on), on ? "on" : "off") }
         case (.stepper, .number(let number)), (.slider, .number(let number)):
-            if let call = control.action { dispatch(call, .number(number), "set") }
+            if let call = control.action?.call { dispatch(call, .number(number), "set") }
         case (.choice, .string(let id)):
             if let read = control.optionsFrom, let items = read.options(in: reader), items.contains(where: { $0.value == id }) {
                 dispatch(read.action, .string(id), "option-\(id)")
             } else if let option = control.options.first(where: { $0.id == id }) { dispatch(option.action, .string(id), "option-\(id)") }
         case (.textSubmit, .string), (.timePicker, .string), (.datePicker, .string):
-            if let action = control.action { dispatch(action, value, "set") }
+            if let action = control.action?.call { dispatch(action, value, "set") }
         case (.colorPicker, _):
             let mode = value.finiteNumber != nil ? "kelvin" : value.array?.count == 2 ? "hs" : "rgb"
             if let channel = control.color?.channels.first(where: { $0.mode == mode }) { dispatch(channel.action, value, channel.mode) }

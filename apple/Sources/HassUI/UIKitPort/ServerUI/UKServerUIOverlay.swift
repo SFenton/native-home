@@ -52,6 +52,7 @@ final class UKServerUIOverlayView: UIView, UKGridMeasuring {
         for old in self.controls where !kept.contains(ObjectIdentifier(old.view)) { old.view.removeFromSuperview() }
         for control in controls where control.view.superview !== self { addSubview(control.view) }
         self.controls = controls
+        for control in controls { let component = value.children.first { $0.node.id == control.id }; control.view.isUserInteractionEnabled = component.map(Self.interactive) ?? false }
         accessibilityElements = ([base].compactMap { $0 }) + controls.sorted { order(of: $0.id) < order(of: $1.id) }.map(\.view)
         setNeedsLayout()
     }
@@ -97,11 +98,18 @@ final class UKServerUIOverlayView: UIView, UKGridMeasuring {
 
     /// The size a control takes: its own fitted size, never under 44 pt either way and never wider than the base less its insets.
     private func size(of view: UIView, inset: CGFloat) -> CGSize {
+        if let place = definition?.placement(of: controls.first(where: { $0.view === view })?.id ?? ""), place.width == "fill" { let room = max(0, bounds.width - 2 * inset); let height = (view as? UKGridMeasuring)?.gridHeight(forWidth: room) ?? view.sizeThatFits(.init(width: room, height: .greatestFiniteMagnitude)).height; return .init(width: room, height: ceil(height)) }
         let fitted = view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize, withHorizontalFittingPriority: .fittingSizeLevel,
                                                   verticalFittingPriority: .fittingSizeLevel)
         let room = max(ServerUIOverlay.minimumTarget, bounds.width - 2 * inset)
-        return CGSize(width: min(room, max(ServerUIOverlay.minimumTarget, ceil(fitted.width))),
-                      height: max(ServerUIOverlay.minimumTarget, ceil(fitted.height)))
+        let minimum = view.isUserInteractionEnabled ? ServerUIOverlay.minimumTarget : 0
+        return CGSize(width: min(room, max(minimum, ceil(fitted.width))), height: max(minimum, ceil(fitted.height)))
+    }
+
+    private static func interactive(_ component: ServerUICompositionDocument.Component) -> Bool {
+        if !component.ownActions.isEmpty { return true }
+        if case .boundControl = component { return true }
+        return component.childComponents.contains(where: interactive)
     }
 
     override func layoutSubviews() {

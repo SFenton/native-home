@@ -471,10 +471,6 @@
   "account-header",
   "bedroom-control",
   "bootstrap-message",
-  "camera-controls",
-  "camera-tile",
-  "camera-video",
-  "camera-viewer",
   "climate-control",
   "info-box",
   "inline-alert",
@@ -495,6 +491,7 @@
   "text",
   "tile-grid",
   "vacuum-control",
+  "video",
   "video",
   "weather-panel"
  ],

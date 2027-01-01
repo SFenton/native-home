@@ -11,6 +11,7 @@ public struct ServerUINormalizedCall: Sendable {
     public let service: String
     public var target: JSONValue?
     public var data: JSONValue = .object([:])
+    public var player: @MainActor (String, String) async -> ServerUIActionState = { _, _ in .ignored }
     public var http: ServerUIHttpRequest?
     public var upload: ServerUIUploadPayload?
     public var response = false
@@ -43,6 +44,7 @@ public struct ServerUIActionOutcome: Equatable, Sendable {
 @MainActor
 public struct ServerUIActionHost {
     public var call: @MainActor (ServerUINormalizedCall) async throws -> JSONValue
+    public var player: @MainActor (String, String) async -> ServerUIActionState = { _, _ in .ignored }
     public var http: @MainActor (ServerUINormalizedCall) async throws -> JSONValue = { _ in throw ServerUIActionFailure.transport }
     public var sleep: @MainActor (Int) async -> Void = { try? await Task.sleep(for: .milliseconds($0)) }
     public var later: @MainActor (Int, @escaping @MainActor () -> Void) -> any ScheduledWork = { ms, work in
@@ -474,6 +476,8 @@ public final class ServerUIActionEngine {
                         try? await refresh(.object(["sourceId": target]), timeout: 10000)
                     }
                     if let branch = step["onSuccess"]?.array { let next = await run(branch, depth: depth + 1); if next.state != .succeeded { return next } }
+                case "player":
+                    if let source = step["sourceId"]?.string, let command = step["command"]?.string { let result = await host.player(source, command); if result == .failed || result == .cancelled { return .init(result) } }
                 case "call-service":
                     operationStates[id] = .running
                     guard let domain = step["domain"]?.string, let service = step["service"]?.string else { return failure(step) }

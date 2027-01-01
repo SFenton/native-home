@@ -45,7 +45,7 @@ struct HouseConfigTests {
 
     @Test func sectionsAreWhatTheFacadesRead() {
         let demo = DemoHouse.config
-        #expect(demo.home.cameras == HomeConfig.cameras)
+        #expect(demo.home.cameras == HouseConfigSource.active.read { $0.home.cameras })
         #expect(demo.climate.rooms == ClimateConfig.rooms)
         #expect(demo.customLights.lights == CustomLightsConfig.lights)
         #expect(demo.food.spaces == FoodConfig.spaces)

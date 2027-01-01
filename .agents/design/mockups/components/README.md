@@ -9,13 +9,6 @@
 | [Bed side and wake light tiles](bedroom/bed-side-tile/bed-side-tile.html) | `bed-side-tile` | shipped | iphone, duo, ipad |  |
 | [Bedroom rows, choice grid, weekday picker, clock field, notice](bedroom/bedroom-controls/bedroom-controls.html) | `bedroom-controls` | shipped | iphone, duo, ipad |  |
 
-## cameras (2)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Camera controls (Snapshot, Sound, Record)](cameras/camera-controls/camera-controls.html) | `camera-controls` | shipped | iphone, duo, ipad |  |
-| [Camera tile and grid (2x2, live over snapshot)](cameras/camera-tile/camera-tile.html) | `camera-tile` | shipped | iphone, duo, ipad | opens `camera-viewer` |
-
 ## chores (3)
 
 | Mockup | Id | Status | Surfaces | Relations |

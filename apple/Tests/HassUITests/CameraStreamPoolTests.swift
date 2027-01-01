@@ -9,7 +9,7 @@ import HassTestSupport
 /// and what is left alone (owner report 2026-10-16: cameras did not reconnect after the app was backgrounded).
 @MainActor
 @Suite(.demoHouse)
-struct CameraStreamPoolTests {
+struct StreamPoolTests {
     /// Records every open and answers like the network would.
     @MainActor
     final class FakeStreams {
@@ -25,7 +25,7 @@ struct CameraStreamPoolTests {
         var frames = 0
         var advancing = true
 
-        var opener: CameraStreamOpener {
+        var opener: StreamOpener {
             { [self] model, _, _, _ in
                 opens[model.camera.rtcStreamId, default: 0] += 1
                 if fails { throw URLError(.cannotConnectToHost) }
@@ -44,12 +44,12 @@ struct CameraStreamPoolTests {
         }
     }
 
-    private let front = HomeConfig.cameras[0]
-    private let driveway = HomeConfig.cameras[1]
+    private let front = StreamDescriptor(id: "camera.demo_front", entityId: "camera.demo_front", rtcStreamId: "demo_front")
+    private let driveway = StreamDescriptor(id: "camera.demo_driveway", entityId: "camera.demo_driveway", rtcStreamId: "demo_garage")
 
     private func makePool(_ streams: FakeStreams, retryDelays: [Duration] = [], pauseAfterHidden: Duration = .seconds(60),
-                          stallAfter: Duration = .seconds(60)) -> (CameraStreamPool, HassConnection) {
-        let pool = CameraStreamPool(
+                          stallAfter: Duration = .seconds(60)) -> (StreamPool, HassConnection) {
+        let pool = StreamPool(
             modes: [.webRTC, .hls], observesApp: false, census: ResourceCensus(),
             opener: streams.opener, retryDelays: retryDelays,
             pauseAfterHidden: pauseAfterHidden, stallAfter: stallAfter, stallCheckInterval: .milliseconds(10),
@@ -67,7 +67,7 @@ struct CameraStreamPoolTests {
         for _ in 0..<300 where !condition() { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
-    private func goLive(_ model: CameraLiveModel) {
+    private func goLive(_ model: StreamLiveModel) {
         model.firstFrame(.webRTC)
         #expect(model.state.phase == .live)
     }
@@ -77,8 +77,8 @@ struct CameraStreamPoolTests {
     @Test func aPoolRegistersInOnlyTheInjectedCensusUntilItDeallocates() {
         let selected = ResourceCensus()
         let isolated = ResourceCensus()
-        var pool: CameraStreamPool? = CameraStreamPool(modes: [], observesApp: false, census: selected)
-        weak var releasedPool: CameraStreamPool?
+        var pool: StreamPool? = StreamPool(modes: [], observesApp: false, census: selected)
+        weak var releasedPool: StreamPool?
         releasedPool = pool
         let expected = [
             "CameraPool.observers": 0,
@@ -103,7 +103,7 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
 
         pool.enterBackground()
@@ -111,11 +111,11 @@ struct CameraStreamPoolTests {
         #expect(model.state.phase == .connecting, "The snapshot is back over the empty player; nothing reads Live over a black frame")
 
         pool.enterForeground()
-        await waitUntil { streams.opens["front_door"] == 2 }
-        #expect(streams.opens["front_door"] == 2)
+        await waitUntil { streams.opens["demo_front"] == 2 }
+        #expect(streams.opens["demo_front"] == 2)
         #expect(model.isRunning)
         try? await Task.sleep(for: .milliseconds(150))
-        #expect(streams.opens["front_door"] == 2, "Rebuilt once, not once per trigger")
+        #expect(streams.opens["demo_front"] == 2, "Rebuilt once, not once per trigger")
         #expect(streams.checks == 1, "The connection was checked before the streams restarted")
     }
 
@@ -123,7 +123,7 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         pool.enterBackground()
 
@@ -131,19 +131,19 @@ struct CameraStreamPoolTests {
         pool.enterForeground()
         await waitUntil { streams.checks == 1 }
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(streams.opens["front_door"] == 1, "No stream is asked for while the socket is unconfirmed")
+        #expect(streams.opens["demo_front"] == 1, "No stream is asked for while the socket is unconfirmed")
         #expect(model.state.phase == .connecting)
 
         streams.release()
-        await waitUntil { streams.opens["front_door"] == 2 }
-        #expect(streams.opens["front_door"] == 2)
+        await waitUntil { streams.opens["demo_front"] == 2 }
+        #expect(streams.opens["demo_front"] == 2)
     }
 
     @Test func aViewAppearingDuringTheCheckDoesNotStartAheadOfIt() async {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         _ = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         pool.enterBackground()
         streams.holdsCheck = true
         pool.enterForeground()
@@ -151,19 +151,19 @@ struct CameraStreamPoolTests {
 
         _ = pool.appear(driveway, connection: connection)
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(streams.opens["garage_camera"] == nil, "Held for the connection check with the rest")
+        #expect(streams.opens["demo_garage"] == nil, "Held for the connection check with the rest")
 
         streams.release()
-        await waitUntil { streams.opens["garage_camera"] == 1 && streams.opens["front_door"] == 2 }
-        #expect(streams.opens["garage_camera"] == 1)
-        #expect(streams.opens["front_door"] == 2)
+        await waitUntil { streams.opens["demo_garage"] == 1 && streams.opens["demo_front"] == 2 }
+        #expect(streams.opens["demo_garage"] == 1)
+        #expect(streams.opens["demo_front"] == 2)
     }
 
     @Test func leavingAgainBeforeTheCheckEndsCancelsTheRestart() async {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         _ = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         pool.enterBackground()
         streams.holdsCheck = true
         pool.enterForeground()
@@ -171,7 +171,7 @@ struct CameraStreamPoolTests {
         pool.enterBackground()
         streams.release()
         try? await Task.sleep(for: .milliseconds(150))
-        #expect(streams.opens["front_door"] == 1, "A stream is never started behind a backgrounded app")
+        #expect(streams.opens["demo_front"] == 1, "A stream is never started behind a backgrounded app")
     }
 
     @Test func retainedStreamsWithNoViewRestartOnReturnAndUnshownOnesStayOff() async {
@@ -180,12 +180,12 @@ struct CameraStreamPoolTests {
         _ = pool.appear(front, connection: connection)
         pool.disappear(front) // Retained for the session.
         _ = pool.model(for: driveway) // Never shown.
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         pool.enterBackground()
         pool.enterForeground()
-        await waitUntil { streams.opens["front_door"] == 2 }
-        #expect(streams.opens["front_door"] == 2)
-        #expect(streams.opens["garage_camera"] == nil)
+        await waitUntil { streams.opens["demo_front"] == 2 }
+        #expect(streams.opens["demo_front"] == 2)
+        #expect(streams.opens["demo_garage"] == nil)
     }
 
     // MARK: - Socket reconnects
@@ -194,12 +194,12 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
 
         pool.connectionBecameReady()
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(streams.opens["front_door"] == 1)
+        #expect(streams.opens["demo_front"] == 1)
         #expect(model.state.phase == .live)
     }
 
@@ -207,12 +207,12 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         #expect(model.state.phase == .connecting)
 
         pool.connectionBecameReady() // The first connect at launch.
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(streams.opens["front_door"] == 1)
+        #expect(streams.opens["demo_front"] == 1)
     }
 
     @Test func aStreamThatGaveUpWhileTheSocketWasDownRestartsWhenItReturns() async {
@@ -222,12 +222,12 @@ struct CameraStreamPoolTests {
         let model = pool.appear(front, connection: connection)
         await waitUntil { model.state.phase == .failed }
         #expect(model.state.phase == .failed)
-        #expect(streams.opens["front_door"] == 2, "WebRTC, then HLS")
+        #expect(streams.opens["demo_front"] == 2, "WebRTC, then HLS")
 
         streams.fails = false
         pool.connectionBecameReady()
-        await waitUntil { streams.opens["front_door"] == 3 }
-        #expect(streams.opens["front_door"] == 3)
+        await waitUntil { streams.opens["demo_front"] == 3 }
+        #expect(streams.opens["demo_front"] == 3)
         #expect(model.isRunning)
         #expect(model.state.phase == .connecting)
     }
@@ -243,7 +243,7 @@ struct CameraStreamPoolTests {
 
         pool.connectionBecameReady()
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(streams.opens["front_door"] == 2, "Failed streams drop their retention; no view wants it")
+        #expect(streams.opens["demo_front"] == 2, "Failed streams drop their retention; no view wants it")
     }
 
     @Test func noRestartsWhileTheAppIsInTheBackground() async {
@@ -255,7 +255,7 @@ struct CameraStreamPoolTests {
         pool.enterBackground()
         pool.connectionBecameReady()
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(streams.opens["front_door"] == 2)
+        #expect(streams.opens["demo_front"] == 2)
     }
 
     // MARK: - Sharing across surfaces
@@ -264,14 +264,14 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         let home = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(home)
 
         let security = pool.appear(front, connection: connection) // Security's tile for the same camera
         #expect(security === home, "One model per camera, whichever page shows it")
         #expect(security.state.phase == .live, "Security's tile is live on its first read")
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(streams.opens["front_door"] == 1, "No second stream was opened")
+        #expect(streams.opens["demo_front"] == 1, "No second stream was opened")
         #expect(pool.model(for: front) === home)
     }
 
@@ -279,7 +279,7 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         let model = pool.appear(front, connection: connection) // Home
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         _ = pool.appear(front, connection: connection) // Security
         pool.disappear(front) // Home's tile leaves with the tab switch
@@ -293,7 +293,7 @@ struct CameraStreamPoolTests {
 
         _ = pool.appear(front, connection: connection) // Back on Home
         try? await Task.sleep(for: .milliseconds(100))
-        #expect(streams.opens["front_door"] == 1, "Returning to a page attaches to the running stream")
+        #expect(streams.opens["demo_front"] == 1, "Returning to a page attaches to the running stream")
         #expect(model.state.phase == .live)
     }
 
@@ -301,13 +301,13 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         let tile = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(tile)
         let viewer = pool.appear(front, connection: connection)
         #expect(viewer === tile)
         pool.disappear(front) // The viewer closes
         #expect(tile.isRunning)
-        #expect(streams.opens["front_door"] == 1)
+        #expect(streams.opens["demo_front"] == 1)
     }
 
     // MARK: - Live after returning
@@ -316,12 +316,12 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         pool.enterBackground()
         #expect(model.state.phase == .connecting)
         pool.enterForeground()
-        await waitUntil { streams.opens["front_door"] == 2 }
+        await waitUntil { streams.opens["demo_front"] == 2 }
         model.firstFrame(.webRTC)
         #expect(model.state.phase == .live, "The tile reads Live again once the restarted stream shows a frame")
     }
@@ -334,11 +334,11 @@ struct CameraStreamPoolTests {
         let (pool, connection) = makePool(streams, retryDelays: [.milliseconds(30), .milliseconds(30)])
         let model = pool.appear(front, connection: connection)
         await waitUntil { model.state.phase == .failed }
-        #expect(streams.opens["front_door"] == 2, "WebRTC, then HLS")
+        #expect(streams.opens["demo_front"] == 2, "WebRTC, then HLS")
 
         streams.fails = false
-        await waitUntil { streams.opens["front_door"] == 3 }
-        #expect(streams.opens["front_door"] == 3, "Retried with no socket event and no new view")
+        await waitUntil { streams.opens["demo_front"] == 3 }
+        #expect(streams.opens["demo_front"] == 3, "Retried with no socket event and no new view")
         #expect(model.isRunning)
         model.firstFrame(.webRTC)
         #expect(model.state.phase == .live)
@@ -349,15 +349,15 @@ struct CameraStreamPoolTests {
         streams.fails = true
         let (pool, connection) = makePool(streams, retryDelays: [.milliseconds(20)])
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 4 } // Two modes, then one retry of two modes.
+        await waitUntil { streams.opens["demo_front"] == 4 } // Two modes, then one retry of two modes.
         try? await Task.sleep(for: .milliseconds(150))
-        #expect(streams.opens["front_door"] == 4, "One retry, then it waits for a trigger")
+        #expect(streams.opens["demo_front"] == 4, "One retry, then it waits for a trigger")
         #expect(model.state.phase == .failed)
 
         streams.fails = false
         _ = pool.appear(front, connection: connection) // The next view that shows it tries again.
-        await waitUntil { streams.opens["front_door"] == 5 }
-        #expect(streams.opens["front_door"] == 5)
+        await waitUntil { streams.opens["demo_front"] == 5 }
+        #expect(streams.opens["demo_front"] == 5)
     }
 
     @Test func noRetryForAStreamNobodyShowsOrBehindABackgroundedApp() async {
@@ -368,13 +368,13 @@ struct CameraStreamPoolTests {
         pool.disappear(front)
         await waitUntil { model.state.phase == .failed }
         try? await Task.sleep(for: .milliseconds(120))
-        #expect(streams.opens["front_door"] == 2, "No view wants a failed stream, so it stays down")
+        #expect(streams.opens["demo_front"] == 2, "No view wants a failed stream, so it stays down")
 
         _ = pool.appear(driveway, connection: connection)
-        await waitUntil { streams.opens["garage_camera"] == 2 }
+        await waitUntil { streams.opens["demo_garage"] == 2 }
         pool.enterBackground()
         try? await Task.sleep(for: .milliseconds(120))
-        #expect(streams.opens["garage_camera"] == 2, "Retries are cancelled when the app leaves the foreground")
+        #expect(streams.opens["demo_garage"] == 2, "Retries are cancelled when the app leaves the foreground")
     }
 
     // MARK: - Frame stalls
@@ -383,22 +383,22 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams, retryDelays: [.milliseconds(20)], stallAfter: .milliseconds(80))
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         streams.advancing = false // The camera stops sending.
 
         await waitUntil { model.state.phase != .live }
         #expect(model.state.phase == .connecting, "Back on the snapshot: the tile's dot goes")
         #expect(model.lastLiveAt != nil, "The viewer's pill can say when it was last live")
-        #expect(!model.isRunning || streams.opens["front_door"] == 2)
+        #expect(!model.isRunning || streams.opens["demo_front"] == 2)
 
         streams.advancing = true // The restarted stream delivers frames.
-        await waitUntil { streams.opens["front_door"] == 2 }
-        #expect(streams.opens["front_door"] == 2, "Restarted through the pool's retry")
+        await waitUntil { streams.opens["demo_front"] == 2 }
+        #expect(streams.opens["demo_front"] == 2, "Restarted through the pool's retry")
         goLive(model)
         #expect(model.lastLiveAt == nil)
         try? await Task.sleep(for: .milliseconds(250))
-        #expect(streams.opens["front_door"] == 2, "Restarted once, not once per check")
+        #expect(streams.opens["demo_front"] == 2, "Restarted once, not once per check")
         #expect(model.state.phase == .live)
     }
 
@@ -406,10 +406,10 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams, retryDelays: [.milliseconds(20)], stallAfter: .milliseconds(80))
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         try? await Task.sleep(for: .milliseconds(300))
-        #expect(streams.opens["front_door"] == 1)
+        #expect(streams.opens["demo_front"] == 1)
         #expect(model.state.phase == .live)
     }
 
@@ -417,13 +417,13 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams, retryDelays: [.milliseconds(20)], stallAfter: .milliseconds(200))
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         streams.advancing = false
         try? await Task.sleep(for: .milliseconds(80))
         streams.advancing = true
         try? await Task.sleep(for: .milliseconds(300))
-        #expect(streams.opens["front_door"] == 1)
+        #expect(streams.opens["demo_front"] == 1)
         #expect(model.state.phase == .live)
     }
 
@@ -431,7 +431,7 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams, retryDelays: [.milliseconds(20)], stallAfter: .milliseconds(60))
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         #expect(model.liveResources["Camera.watchdogs"] == 1)
 
@@ -439,7 +439,7 @@ struct CameraStreamPoolTests {
         pool.enterBackground()
         #expect(model.liveResources["Camera.watchdogs"] == 0, "No watchdog behind a backgrounded app")
         try? await Task.sleep(for: .milliseconds(250))
-        #expect(streams.opens["front_door"] == 1, "A frozen count in the background restarts nothing")
+        #expect(streams.opens["demo_front"] == 1, "A frozen count in the background restarts nothing")
         #expect(model.state.phase == .connecting)
     }
 
@@ -447,21 +447,21 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams, retryDelays: [.milliseconds(10)], stallAfter: .milliseconds(60))
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         for cycle in 1...4 {
             goLive(model)
             #expect(model.liveResources["Camera.watchdogs"] == 1, "Cycle \(cycle)")
             streams.advancing = false
             await waitUntil { model.state.phase != .live }
             streams.advancing = true
-            await waitUntil { streams.opens["front_door"] == cycle + 1 }
-            #expect(streams.opens["front_door"] == cycle + 1)
+            await waitUntil { streams.opens["demo_front"] == cycle + 1 }
+            #expect(streams.opens["demo_front"] == cycle + 1)
             #expect(model.liveResources["Camera.watchdogs"] == 0, "Cycle \(cycle): none while connecting")
         }
         goLive(model)
         pool.enterBackground()
         pool.enterForeground()
-        await waitUntil { streams.opens["front_door"] == 6 }
+        await waitUntil { streams.opens["demo_front"] == 6 }
         goLive(model)
         #expect(model.liveResources["Camera.watchdogs"] == 1)
         #expect(pool.liveResources["CameraPool.running"] == 1)
@@ -490,7 +490,7 @@ struct CameraStreamPoolTests {
         let (pool, connection) = makePool(streams)
         let model = pool.appear(front, connection: connection)
         _ = pool.appear(driveway, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 && streams.opens["garage_camera"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 && streams.opens["demo_garage"] == 1 }
         goLive(model)
         let launch = pool.liveResources
         let launchModel = model.liveResources
@@ -498,17 +498,17 @@ struct CameraStreamPoolTests {
             pool.enterBackground()
             #expect(pool.liveResources["CameraPool.running"] == 0, "Nothing streams in the background")
             pool.enterForeground()
-            await waitUntil { streams.opens["front_door"] == cycle && pool.liveResources["CameraPool.resumeTask"] == 0 }
+            await waitUntil { streams.opens["demo_front"] == cycle && pool.liveResources["CameraPool.resumeTask"] == 0 }
             goLive(model)
         }
         #expect(pool.liveResources == launch, "A resume registers nothing the next background does not take away")
         #expect(model.liveResources == launchModel)
-        #expect(streams.opens["front_door"] == 7, "One restart per resume")
+        #expect(streams.opens["demo_front"] == 7, "One restart per resume")
     }
 
     @Test func aPoolHoldsItsAppObserversOnceAcrossResumes() {
         // macOS has no UIKit scene notifications; the ready notification is always observed.
-        let pool = CameraStreamPool(modes: [.hls], observesApp: true, census: ResourceCensus())
+        let pool = StreamPool(modes: [.hls], observesApp: true, census: ResourceCensus())
         let held = pool.liveResources["CameraPool.observers"] ?? 0
         #expect(held >= 1)
         for _ in 0..<5 {
@@ -522,7 +522,7 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams)
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         for _ in 0..<5 { model.start(connection: connection) }
         #expect(model.liveResources["Camera.attempts"] == 1, "One attempt task, however many starts")
         model.stop()
@@ -536,7 +536,7 @@ struct CameraStreamPoolTests {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams, pauseAfterHidden: .milliseconds(40))
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         pool.disappear(front)
         #expect(model.isRunning, "Still running through the pause delay: Home to Security must not stop it")
@@ -549,15 +549,15 @@ struct CameraStreamPoolTests {
 
         _ = pool.appear(front, connection: connection)
         #expect(model.isRunning, "A view showing it again restarts it at once")
-        await waitUntil { streams.opens["front_door"] == 2 }
-        #expect(streams.opens["front_door"] == 2)
+        await waitUntil { streams.opens["demo_front"] == 2 }
+        #expect(streams.opens["demo_front"] == 2)
     }
 
     @Test func aViewReturningInsideTheDelayKeepsTheStreamRunning() async {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams, pauseAfterHidden: .milliseconds(150))
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         pool.disappear(front) // Home's tile leaves with the tab switch
         #expect(pool.liveResources["CameraPool.pauseTasks"] == 1)
@@ -566,14 +566,14 @@ struct CameraStreamPoolTests {
         try? await Task.sleep(for: .milliseconds(250))
         #expect(model.isRunning)
         #expect(model.state.phase == .live)
-        #expect(streams.opens["front_door"] == 1, "The same stream throughout")
+        #expect(streams.opens["demo_front"] == 1, "The same stream throughout")
     }
 
     @Test func backgroundingCancelsPendingPauses() async {
         let streams = FakeStreams()
         let (pool, connection) = makePool(streams, pauseAfterHidden: .seconds(30))
         let model = pool.appear(front, connection: connection)
-        await waitUntil { streams.opens["front_door"] == 1 }
+        await waitUntil { streams.opens["demo_front"] == 1 }
         goLive(model)
         pool.disappear(front)
         #expect(pool.liveResources["CameraPool.pauseTasks"] == 1)

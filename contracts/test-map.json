@@ -1,2992 +1,3016 @@
 {
- "version": 1,
- "comment": "Path prefix -> swift test --filter regexes and iOS UI journey classes (-only-testing:FentonHomeUITests/<Class>). The longest matching prefix wins per file; equal-length matches merge. Seeded from .agents/patterns/*.md test lists and test file names. A changed test file selects its own classes. Families: affected journeys run on defaultFamilies (the primary family, iPhone) and the Smoke plan (tools/test_plans.py, `smoke` below) on the others; each family has its own journey list (tools/affected_tests.py journeys_by_family): iPhone runs every affected journey; Duo and iPad run only the layout journeys among them: a class the matched rule names in layout_journeys, or a layoutJourneys class whose own test file changed (the pose, split and wide classes of a split suite), and the Smoke plan when there are none. A rule tagged layout_sensitive with no layout_journeys (shared HassDesign components, shell, split policy, settings) is blanket: all of its journeys run on every family. A rule may also list explicit `families`. No journeys means no device run. A source file under no rule falls back to the file-name convention (Name.swift -> Name*Tests.swift and NameJourneyTests), then to its module's test target (apple/Sources/HassUI -> HassUITests); tools/affected_tests.py asks for a targeted pick only for files with no module either, and never widens to the full suite. `changedEnvironment` is the environment a `--changed` run (the pull request tier) gives the journeys, as TEST_RUNNER_ variables unless the caller already set them: `FENTON_UITEST_SPACES=all-food` makes the Inventory pages audit cover one representative space instead of all six; the nightly and release runs (no --changed) set nothing and cover all six. The UIKit port (owner, 2026-11-01) replaced the SwiftUI screens: rules for the deleted SwiftUI files were folded into their UIKitPort feature folder (apple/Sources/HassUI/UIKitPort/Features/<Feature>/, UIKitPort/App/). A hosted rule may carry `hosted_families: [\"duo\"]`, which opts the classes it lists into the Duo hosted leg as well as the iPhone one (fold, hinge and band classes: the Duo scene is the only place their geometry is real; tools/affected_tests.py --hosted --device duo picks them, --tagged duo lists them all for the nightly; tools/ci_macos.sh hosted duo). A rule may also list `hosted`: app-hosted unit-test classes (apple/Apps/iOSTests, target FentonHomeTests; exact names or `*` globs, `\"*\"` alone is every class) that tools/affected_tests.py --hosted prints for FENTON_HOSTED_FILTER. The longest prefix that has a `hosted` key wins (equal lengths merge), and a rule with `hosted` but no `swift` or `journeys` places hosted classes only. Files under UIKitPort/Features/<Area>/ with no hosted rule use the area convention (every class whose name after UKHosted, or whose file name, starts with <Area> or its singular), so most features need no rule here; the rules below cover areas whose class names differ (Home, Rooms, RoomDevices, Settings, Food, ...) and shared code (Design, App, Common, Gallery, Foundation, HassDesign, HassUI/App). A changed file under apple/Apps/iOSTests selects its own classes; a helper (UKHostedDriver, HostedFeatureSupport, DemoHouseTestCase, UKHostedScene) selects them all. A UIKitPort or iOSTests file that nothing places is a pick (--hosted exits 3), never a silent full run. tools/ios_uitest.sh --changed runs the hosted classes on iPhone after the journeys; pr-checks runs them through tools/ci_macos.sh hosted iphone.",
- "journeyTarget": "FentonHomeUITests",
- "families": [
-  "iphone",
-  "duo",
-  "ipad"
- ],
- "defaultFamilies": [
-  "iphone"
- ],
- "smoke": [
-  "LoginJourneyTests/testLoginScreenPassesAccessibilityAudit",
-  "LoginJourneyTests/testAtTheLargestTextTheFormScrollsAndSignInStaysReachable",
-  "ModalSizingJourneyTests/testShortSheetOpensAtContentHeight",
-  "ModalSizingJourneyTests/testTabBarShowsIconsOnCompactWidthAndNamesThem",
-  "TileLayoutJourneyTests/testTileLayoutAX5RowKeepsTilesReadable"
- ],
- "layoutJourneys": [
-  "LayoutJourneyTests",
-  "ModalSizingJourneyTests",
-  "TileLayoutJourneyTests",
-  "RoomTabLiveJourneyTests",
-  "RoomChromeLiveJourneyTests"
- ],
- "ignore": [
-  ".agents/",
-  "docs/",
-  "PROGRESS.md",
-  "AGENTS.md",
-  "README.md",
-  ".githooks/",
-  "tools/",
-  "contracts/",
-  ".github/",
-  ".gitignore",
-  ".storybook/",
-  "package.json",
-  "package-lock.json",
-  "storybook/",
-  ".gitleaks.toml",
-  ".claude/",
-  "build/",
-  "apple/Apps/iOS/Assets.xcassets",
-  "apple/TestPlans/"
- ],
- "rules": [
-  {
-   "prefix": "apple/Sources/HassCore/Schedules/ScheduleEntriesDocument.swift",
-   "swift": ["ServerUIFormInputsTests", "GenericScheduleTests", "ServerUIScheduleEditorTests"],
-   "journeys": [],
-   "hosted": ["ServerUIScheduleEditorHostedTests"]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
-   "swift": ["ServerUIFormInputsTests"],
-   "journeys": [],
-   "hosted": ["UKHostedBoundSliderTests"]
-  },
-  {
-   "prefix": "apple/Tests/HassCoreTests/ServerUIDialCorpusAnswers",
-   "swift": [
-    "ServerUIExpressionCorpusTests",
-    "ServerUIDialTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/HeaderEdgeFade",
-   "swift": [
-    "HeaderEdgeFade"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/Page/UKFixedBarTitle",
-   "swift": [],
-   "journeys": [
-    "PageTitleJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/PageIndicator",
-   "swift": [
-    "PageIndicator"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/PagedRow",
-   "swift": [
-    "PagedRow"
-   ],
-   "journeys": [],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPaging",
-   "swift": [
-    "PagedRow",
-    "PageIndicator"
-   ],
-   "journeys": [],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/SheetFit",
-   "swift": [
-    "SheetFit"
-   ],
-   "journeys": [
-    "ModalSizingJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/SheetChrome",
-   "swift": [
-    "SheetFit"
-   ],
-   "journeys": [
-    "ModalSizingJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/HassModal",
-   "swift": [
-    "SheetFit"
-   ],
-   "journeys": [
-    "ModalSizingJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKForm",
-   "swift": [
-    "SheetFit"
-   ],
-   "journeys": [
-    "ModalSizingJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/OptionPickerSheet",
-   "swift": [
-    "SheetFit"
-   ],
-   "journeys": [
-    "ModalSizingJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/Page/UKScrollFit",
-   "swift": [
-    "SheetFit"
-   ],
-   "journeys": [
-    "ModalSizingJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/SheetSubtitle",
-   "swift": [
-    "SheetFit"
-   ],
-   "journeys": [
-    "ModalSizingJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/SheetEditToolbar",
-   "swift": [
-    "SheetFit"
-   ],
-   "journeys": [
-    "ModalSizingJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/HingeAvoidance",
-   "swift": [
-    "HingeAvoidance"
-   ],
-   "journeys": [],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/WindowHinge",
-   "swift": [
-    "HingeAvoidance"
-   ],
-   "journeys": [],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/DynamicGridLayout",
-   "swift": [
-    "DynamicGrid"
-   ],
-   "journeys": [
-    "TileLayoutJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileLayout",
-   "swift": [
-    "DynamicGrid",
-    "TileLayout"
-   ],
-   "journeys": [
-    "TileLayoutJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileMetrics",
-   "swift": [
-    "DynamicGrid",
-    "TileLayout"
-   ],
-   "journeys": [
-    "TileLayoutJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileTextMeasure",
-   "swift": [
-    "DynamicGrid",
-    "TileLayout"
-   ],
-   "journeys": [
-    "TileLayoutJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileMinimumWidth",
-   "swift": [
-    "DynamicGrid"
-   ],
-   "journeys": [
-    "TileLayoutJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileActions",
-   "swift": [
-    "TileAction"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/GlassTile",
-   "swift": [
-    "TileLayout"
-   ],
-   "journeys": [
-    "TileLayoutJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileGround",
-   "swift": [
-    "ChipTint",
-    "ColorFamily"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileFace",
-   "swift": [
-    "TileLayout",
-    "ChipTint"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileFinish",
-   "swift": [
-    "TileLayout",
-    "ChipTint"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileSurface",
-   "swift": [
-    "TileLayout",
-    "ChipTint"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TileAppearance",
-   "swift": [
-    "TileLayout",
-    "ChipTint"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ThermostatDial",
-   "swift": [
-    "ThermostatDial"
-   ],
-   "journeys": [
-    "ThermostatDialJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ThermostatDial/DialControlMath",
-   "swift": [
-    "DialControlEditorTests",
-    "ServerUIExpressionCorpusTests"
-   ],
-   "journeys": [],
-   "hosted": [
-    "ServerUIDialControlHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ThermostatTileFace",
-   "swift": [
-    "ThermostatDial"
-   ],
-   "journeys": [
-    "ThermostatDialJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ChipRail",
-   "swift": [
-    "ChipRail"
-   ],
-   "journeys": [],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ChipTint",
-   "swift": [
-    "ChipTint"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/FloatingActionBar",
-   "swift": [
-    "FloatingActionBar"
-   ],
-   "journeys": [
-    "FloatingActionsJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKFloatingActionBar",
-   "swift": [
-    "FloatingActionBar"
-   ],
-   "journeys": [
-    "FloatingActionsJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStateMessage",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/StatusPill",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ImageCard",
-   "swift": [
-    "ImageCard"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/Images",
-   "swift": [
-    "ImagePipeline",
-    "ImageCard"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ModuleRow",
-   "swift": [
-    "Module"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKModule",
-   "swift": [
-    "Module"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/Module.swift",
-   "swift": [
-    "Module"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKModuleToggleRow",
-   "swift": [
-    "Module"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/InfoBox",
-   "swift": [
-    "Module"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/Motion",
-   "swift": [
-    "Motion"
-   ],
-   "journeys": [
-    "MotionJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ArcSpinner",
-   "swift": [
-    "ArcSpinner"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ArcProgress",
-   "swift": [
-    "ArcSpinner"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/TapFeedback",
-   "swift": [
-    "TapFeedback"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ScheduleDate",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/HassTokens",
-   "swift": [
-    "HassTokens",
-    "ColourContrast"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ColorFamily",
-   "swift": [
-    "ColorFamily",
-    "ColourContrast"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/Loading",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/DiscardGuard",
-   "swift": [
-    "DiscardGuard"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/SymbolMap",
-   "swift": [
-    "SymbolMap"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/Ticker",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/PerfSwitches",
-   "swift": [
-    "PerfSwitches"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/SystemAppearance",
-   "swift": [
-    "HassDesignTests"
-   ],
-   "journeys": [
-    "LightAppearanceSystemJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/PrimaryButton",
-   "swift": [
-    "PrimaryButton"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/BrightnessTile",
-   "swift": [
-    "BrightnessTile"
-   ],
-   "journeys": [
-    "LightAppearanceLightsJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKControllerControls",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/Avatar",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/RoomPalette",
-   "swift": [
-    "RoomPalette"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/UKScrollRate",
-   "swift": [
-    "ScrollActivityTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/",
-   "swift": [
-    "HassDesignTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/Layout",
-   "swift": [
-    "SplitPolicyTests",
-    "ColumnWidthsTests",
-    "OrientationPolicyTests",
-    "HomeColumnsTests"
-   ],
-   "journeys": [
-    "LayoutJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/Motion",
-   "swift": [
-    "Motion"
-   ],
-   "journeys": [
-    "MotionJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/Push",
-   "swift": [
-    "PushCoordinator"
-   ],
-   "journeys": [
-    "PushJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/Location",
-   "swift": [
-    "LocationCoordinator",
-    "LocationLaunchPolicy"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/LiveActivity",
-   "swift": [
-    "LiveActivity"
-   ],
-   "journeys": [
-    "LiveActivityJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/MobileApp",
-   "swift": [
-    "MobileAppCoordinator"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/AppSession",
-   "swift": [
-    "AppSessionTests"
-   ],
-   "journeys": [
-    "LoginJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Common/ModalTabBar",
-   "swift": [],
-   "journeys": [
-    "ModalSizingJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Common/BackdropRenderer",
-   "swift": [
-    "BackdropBlur"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Common/HouseBackdrop",
-   "swift": [
-    "BackdropBlur"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Common/AlertCopy",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Common/ScreenshotPrivacy",
-   "swift": [
-    "ScreenshotPrivacy"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Common/",
-   "swift": [
-    "HassUITests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Controls/Thermostat",
-   "swift": [
-    "ThermostatDial"
-   ],
-   "journeys": [
-    "ThermostatDialJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Diagnostics",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Bedroom",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Bedroom/BedSideSheet",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Bedroom/BedroomComponents",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Bedroom/BedDial",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Bedroom/BedScopeCopy",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Bedroom/WakeLightSheet",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Cameras",
-   "swift": [
-    "CameraUpgrade"
-   ],
-   "journeys": [
-    "CameraViewerFitJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/ChoresModel",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoListSection.swift",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageLayout.swift",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoItemRow",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoCheckUndo",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoListSection+Swipe",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoListSection+Delete",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/DonetickTask",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageView+List",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageSheets",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoDraftStore",
-   "swift": [],
-   "journeys": [],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/DonetickTaskForm",
-   "swift": [
-    "DonetickTaskForm"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/TodoItem.swift",
-   "swift": [
-    "TodoItem"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/TodoListController",
-   "swift": [
-    "TodoList"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/TodoRowActions",
-   "swift": [
-    "TodoItem"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/TodoServicing",
-   "swift": [
-    "TodoServicing"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Config/ChoresConfig",
-   "swift": [
-    "ChoresConfig"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Climate",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Climate/ClimateComponents",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/CustomLights",
-   "swift": [
-    "LightSheet"
-   ],
-   "journeys": [
-    "LightAppearanceLightsJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food/FoodModels.swift",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food/SuggestedRecipesCarousel.swift",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food/SuggestedRecipesModel.swift",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food/RecipeGrid.swift",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food/RecipeFilters.swift",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food/RecipeCollectionModel.swift",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food/RecipeDetailView.swift",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food/RecipeDetailRows.swift",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Food/RecipeDetailModel.swift",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Gallery",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Gallery/GalleryReset.swift",
-   "swift": [
-    "GalleryReset"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Home",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Inventory",
-   "swift": [
-    "Inventory"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Inventory/InventoryScreen.swift",
-   "swift": [
-    "Inventory"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Inventory/InventorySections.swift",
-   "swift": [
-    "Inventory"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Inventory/InventoryListModel+Summary.swift",
-   "swift": [
-    "Inventory"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Inventory/InventoryItemEditor.swift",
-   "swift": [
-    "Inventory"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Camera/",
-   "swift": [
-    "FormCamera",
-    "ServerUIFormFlow"
-   ],
-   "journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "layout_journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "hosted": [
-    "FormCameraHostedTests",
-    "UKServerUIFormFlowHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Camera/",
-   "swift": [
-    "FormCamera",
-    "ServerUIFormFlow"
-   ],
-   "journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "layout_journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "hosted": [
-    "FormCameraHostedTests",
-    "UKServerUIFormFlowHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Location",
-   "swift": [
-    "Location"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Login",
-   "swift": [],
-   "journeys": [
-    "LoginJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/MediaRemote",
-   "swift": [
-    "MediaRemote"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Media",
-   "swift": [
-    "MediaRemote"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Notifications",
-   "swift": [
-    "PushCoordinator"
-   ],
-   "journeys": [
-    "PushJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/RoomDevices",
-   "swift": [],
-   "journeys": [
-    "RoomDevicesGrillJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/RoomDevices/BathroomFanSheet",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Rooms",
-   "swift": [
-    "RoomOverview"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Rooms/RoomSupport",
-   "swift": [
-    "RoomOverview"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Settings",
-   "swift": [],
-   "journeys": [
-    "SettingsJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Settings/AboutSettingsSection",
-   "swift": [],
-   "journeys": [
-    "SettingsJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Settings/SignOutRow",
-   "swift": [],
-   "journeys": [
-    "SettingsJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Settings/HomeAssistant",
-   "swift": [],
-   "journeys": [
-    "SettingsJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Settings/AppIcon/",
-   "swift": [
-    "AppIcon"
-   ],
-   "journeys": [
-    "AppIconJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Settings/Feedback/",
-   "swift": [
-    "Feedback"
-   ],
-   "journeys": [
-    "FeedbackJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Settings/Household/HouseholdSettingsPage",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Settings/Household/",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Settings/Profile/",
-   "swift": [],
-   "journeys": [
-    "LightAppearanceAccountSheetJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Setup",
-   "swift": [
-    "SetupFlow"
-   ],
-   "journeys": [
-    "SetupJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Sprinklers",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/TileActions",
-   "swift": [
-    "TileAction"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacation",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacation/VacationComponents.swift",
-   "swift": [
-    "VacationModeController",
-    "SoloTripController"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacation/VacationScheduleDates.swift",
-   "swift": [
-    "VacationModeController",
-    "SoloTripController"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumSheet",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumComponents",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/ValetudoMapView",
-   "swift": [
-    "ValetudoMap"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumAreaEditor",
-   "swift": [
-    "MapAreaEdit"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Bedroom",
-   "swift": [
-    "Bedroom"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Cameras",
-   "swift": [
-    "CameraStream"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Climate",
-   "swift": [
-    "Climate"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Config",
-   "swift": [
-    "ChoresConfig",
-    "FoodConfig",
-    "VacationConfig",
-    "ClimateLogic",
-    "ClimateController",
-    "MediaPageConfig",
-    "CustomLightsConfig",
-    "Sprinkler",
-    "HouseholdSettings",
-    "MediaRemote",
-    "GrillController",
-    "BathroomFan",
-    "Vacuum",
-    "ValetudoMap",
-    "HouseConfig"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Connection",
-   "swift": [
-    "HassConnection",
-    "EntityStore",
-    "WebSocketFraming",
-    "FirstState",
-    "EntityDelivery"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Entities",
-   "swift": [
-    "EntityStore",
-    "EntitySnapshotCache",
-    "EntityDelivery",
-    "StateText",
-    "OptimisticActions",
-    "OptimisticFailure"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Feedback",
-   "swift": [
-    "Feedback"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/HouseholdAway",
-   "swift": [
-    "HouseholdAway"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Inventory",
-   "swift": [
-    "Inventory"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Lights",
-   "swift": [
-    "LightControl"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/LiveActivity",
-   "swift": [
-    "LiveActivity"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Location",
-   "swift": [
-    "LocationReporter"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/MediaRemote",
-   "swift": [
-    "MediaRemote"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/MobileApp",
-   "swift": [
-    "MobileApp"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Optimism",
-   "swift": [
-    "Optimistic"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Profile",
-   "swift": [
-    "ProfileSummary"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Push",
-   "swift": [
-    "PushLinkTests",
-    "PushConfigTests",
-    "HomeAssistantPushClientTests",
-    "MobileAppRegistrarTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Recipes",
-   "swift": [
-    "Recipe"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/RoomDevices",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Rooms",
-   "swift": [
-    "Rooms",
-    "RoomOverview"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Routes",
-   "swift": [
-    "ServerUIExtensionRouteTests",
-    "PushLinkTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Settings",
-   "swift": [
-    "HouseholdSettings"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Spotlight",
-   "swift": [
-    "SpotlightCatalog",
-    "SpotlightCatalogTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Text",
-   "swift": [
-    "StateText",
-    "CopyWording"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/TileActions",
-   "swift": [
-    "TileAction"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo",
-   "swift": [
-    "TodoList",
-    "TodoItem",
-    "TodoServicing"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Vacuums",
-   "swift": [
-    "Vacuum",
-    "ValetudoMap"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Weather",
-   "swift": [
-    "Weather"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Auth",
-   "swift": [
-    "HassLoginFlow",
-    "TokenManager",
-    "RememberedAccount"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/AppInfo",
-   "swift": [
-    "AppBuildInfo",
-    "AppIconChoice"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/",
-   "swift": [
-    "HassCoreTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/FentonActivityModel",
-   "swift": [
-    "FentonActivityModelTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/FentonActivityViews",
-   "swift": [
-    "ProblemCardNoticeTests"
-   ],
-   "journeys": [
-    "LiveActivityJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassTelemetry",
-   "swift": [
-    "HassTelemetryTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Apps/iOS/",
-   "swift": [],
-   "journeys": [
-    "LoginJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/Widgets",
-   "swift": [
-    "FentonActivityModelTests"
-   ],
-   "journeys": [
-    "LiveActivityJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/NotificationContent",
-   "swift": [],
-   "journeys": [
-    "PushJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Apps/watchOS",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDemoHouse",
-   "swift": [
-    "DemoHouseTests",
-    "DemoHouseExportTests",
-    "HassUITests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassUITests/ControlProbe.swift",
-   "swift": [
-    "ProblemCardNoticeTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassUITests/FakeRecipeService.swift",
-   "swift": [
-    "RecipeCollectionModelTests",
-    "RecipeDetailModelTests",
-    "SuggestedRecipesModelTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassUITests/HostedGate.swift",
-   "swift": [
-    "HassUITests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassTestSupport",
-   "swift": [
-    "HassCoreTests",
-    "HassUITests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/project.yml",
-   "swift": [],
-   "journeys": [
-    "LoginJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Package.swift",
-   "swift": [],
-   "journeys": [
-    "LoginJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Package.resolved",
-   "swift": [],
-   "journeys": [
-    "LoginJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSUITests/FentonHomeApp.swift",
-   "swift": [],
-   "journeys": [
-    "LoginJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSUITests/AppReuse.swift",
-   "swift": [],
-   "journeys": [
-    "LoginJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSUITests/JourneyTestCase.swift",
-   "swift": [],
-   "journeys": [
-    "LoginJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSUITests/JourneyExpectations.swift",
-   "swift": [],
-   "journeys": [
-    "JourneyExpectationsTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSUITests/RoomLiveJourneyTestCase.swift",
-   "swift": [],
-   "layout_sensitive": true,
-   "journeys": [
-    "RoomTabLiveJourneyTests",
-    "RoomChromeLiveJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSUITests/RoomDevicesJourneyTestCase.swift",
-   "swift": [],
-   "journeys": [
-    "RoomDevicesGrillJourneyTests",
-    "RoomDevicesCaptureJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSUITests/LightAppearanceJourneyTestCase.swift",
-   "swift": [],
-   "journeys": [
-    "LightAppearanceLightsJourneyTests",
-    "LightAppearanceSystemJourneyTests",
-    "LightAppearanceRoomDeviceSheetJourneyTests",
-    "LightAppearanceAccountSheetJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/Shell",
-   "swift": [],
-   "journeys": [
-    "PageTitleJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/",
-   "swift": [],
-   "journeys": [
-    "PageTitleJourneyTests"
-   ],
-   "families": [
+  "version": 1,
+  "comment": "Path prefix -> swift test --filter regexes and iOS UI journey classes (-only-testing:FentonHomeUITests/<Class>). The longest matching prefix wins per file; equal-length matches merge. Seeded from .agents/patterns/*.md test lists and test file names. A changed test file selects its own classes. Families: affected journeys run on defaultFamilies (the primary family, iPhone) and the Smoke plan (tools/test_plans.py, `smoke` below) on the others; each family has its own journey list (tools/affected_tests.py journeys_by_family): iPhone runs every affected journey; Duo and iPad run only the layout journeys among them: a class the matched rule names in layout_journeys, or a layoutJourneys class whose own test file changed (the pose, split and wide classes of a split suite), and the Smoke plan when there are none. A rule tagged layout_sensitive with no layout_journeys (shared HassDesign components, shell, split policy, settings) is blanket: all of its journeys run on every family. A rule may also list explicit `families`. No journeys means no device run. A source file under no rule falls back to the file-name convention (Name.swift -> Name*Tests.swift and NameJourneyTests), then to its module's test target (apple/Sources/HassUI -> HassUITests); tools/affected_tests.py asks for a targeted pick only for files with no module either, and never widens to the full suite. `changedEnvironment` is the environment a `--changed` run (the pull request tier) gives the journeys, as TEST_RUNNER_ variables unless the caller already set them: `FENTON_UITEST_SPACES=all-food` makes the Inventory pages audit cover one representative space instead of all six; the nightly and release runs (no --changed) set nothing and cover all six. The UIKit port (owner, 2026-11-01) replaced the SwiftUI screens: rules for the deleted SwiftUI files were folded into their UIKitPort feature folder (apple/Sources/HassUI/UIKitPort/Features/<Feature>/, UIKitPort/App/). A hosted rule may carry `hosted_families: [\"duo\"]`, which opts the classes it lists into the Duo hosted leg as well as the iPhone one (fold, hinge and band classes: the Duo scene is the only place their geometry is real; tools/affected_tests.py --hosted --device duo picks them, --tagged duo lists them all for the nightly; tools/ci_macos.sh hosted duo). A rule may also list `hosted`: app-hosted unit-test classes (apple/Apps/iOSTests, target FentonHomeTests; exact names or `*` globs, `\"*\"` alone is every class) that tools/affected_tests.py --hosted prints for FENTON_HOSTED_FILTER. The longest prefix that has a `hosted` key wins (equal lengths merge), and a rule with `hosted` but no `swift` or `journeys` places hosted classes only. Files under UIKitPort/Features/<Area>/ with no hosted rule use the area convention (every class whose name after UKHosted, or whose file name, starts with <Area> or its singular), so most features need no rule here; the rules below cover areas whose class names differ (Home, Rooms, RoomDevices, Settings, Food, ...) and shared code (Design, App, Common, Gallery, Foundation, HassDesign, HassUI/App). A changed file under apple/Apps/iOSTests selects its own classes; a helper (UKHostedDriver, HostedFeatureSupport, DemoHouseTestCase, UKHostedScene) selects them all. A UIKitPort or iOSTests file that nothing places is a pick (--hosted exits 3), never a silent full run. tools/ios_uitest.sh --changed runs the hosted classes on iPhone after the journeys; pr-checks runs them through tools/ci_macos.sh hosted iphone.",
+  "journeyTarget": "FentonHomeUITests",
+  "families": [
     "iphone",
     "duo",
     "ipad"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Bedroom/",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Food/",
-   "swift": [
-    "Food"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Home/",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Inventory/",
-   "swift": [
-    "Inventory"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/",
-   "swift": [],
-   "journeys": [
-    "LightAppearanceRoomDeviceSheetJourneyTests",
-    "RoomDevicesGrillJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
-   "swift": [
-    "RoomOverview"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Settings/",
-   "swift": [
-    "Feedback"
-   ],
-   "journeys": [
-    "SettingsJourneyTests",
-    "FeedbackJourneyTests"
-   ],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKVacation",
-   "swift": [
-    "VacationModeController",
-    "SoloTripController",
-    "HouseholdAwayController"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Cameras/",
-   "swift": [
-    "CameraUpgrade"
-   ],
-   "journeys": [
-    "CameraViewerFitJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Setup/",
-   "swift": [
-    "SetupFlow"
-   ],
-   "journeys": [
-    "SetupJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/UKTodoItemRow",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/UKClimateSheet",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKLocation",
-   "swift": [
-    "Location"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKTileActions",
-   "swift": [
-    "TileAction"
-   ],
-   "journeys": [
-    "StateTileJourneyTests"
-   ],
-   "hosted": [
-    "UKHostedStateTileViewTests",
-    "UKHostedTileActionTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumComponents",
-   "swift": [
-    "Vacuum"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumMapPanel",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKValetudoMapView",
-   "swift": [
-    "ValetudoMap"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumAreaEditor",
-   "swift": [
-    "MapAreaEdit"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/Shell/UKStackMotion",
-   "swift": [],
-   "journeys": [],
-   "families": [
-    "iphone",
-    "duo",
-    "ipad"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKDynamicGrid",
-   "swift": [
-    "DynamicGrid"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKHouseholdParts",
-   "swift": [
-    "DynamicGrid"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/UKRoomsBinding",
-   "swift": [
-    "DynamicGrid"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKFoldColumns",
-   "swift": [
-    "FoldColumnsTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/Layout/FoldColumns",
-   "swift": [
-    "FoldColumnsTests",
-    "HomeColumnsTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Connection/ServiceCall",
-   "swift": [
-    "HouseholdSettings",
-    "MediaRemote",
-    "OptimisticActions",
-    "VacationConfig",
-    "VacuumController"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Bedroom/",
-   "hosted": [
-    "ServerUIBedroomControlTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/",
-   "hosted": [
-    "UKHostedServerUIClimateTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/",
-   "hosted": [
-    "ServerUITodoCollectionHostedTests",
-    "ServerUIRecordCollectionTests",
-    "ServerUIRecordScrollerTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Food/",
-   "hosted": [
-    "ServerUIRecordCollectionTests",
-    "ServerUIRecordScrollerTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Home/",
-   "hosted": [
-    "UKHostedSharedWeatherViewsTests",
-    "UKHostedGateAndOverviewTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/",
-   "hosted": [
-    "UKHostedVacationTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKVacation",
-   "hosted": [
-    "UKHostedVacationTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Inventory/",
-   "hosted": [
-    "ServerUIBootstrapHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/",
-   "hosted": [
-    "UKHostedDeviceKitGapTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
-   "hosted": [
-    "UKHostedCustomLightSheetTests",
-    "UKHostedCustomRowTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/CustomLights/",
-   "hosted": [
-    "UKHostedCustomLightSheetTests",
-    "UKHostedCustomRowTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/MediaRemote/",
-   "hosted": [
-    "ServerUIRemoteRendererTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/Sprinklers/",
-   "hosted": [
-    "UKHostedSprinkler*Tests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Settings/",
-   "hosted": [
-    "UKHostedHomeAssistantTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Settings/UKFeedback",
-   "hosted": [
-    "ServerUISettingsRendererTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Settings/UKHomeAssistantWebPage",
-   "hosted": [
-    "UKHostedHomeAssistantTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/",
-   "hosted": [
-    "UKHostedRootTests",
-    "UKHostedSignalsTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/Login/",
-   "hosted": [
-    "UKHostedLogin*Tests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/Shell/",
-   "hosted": [
-    "UKHostedEarlierBarTests",
-    "StackMotionTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/Shell/UKStackMotion",
-   "hosted": [
-    "StackMotionTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/Layout/",
-   "hosted": [
-    "UKHostedColumnsTests",
-    "UKHostedColumnBarOffscreenTests",
-    "UKHostedSignalsTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/Page/",
-   "hosted": [
-    "UKHostedPageBaseTests",
-    "UKHostedColumnsTests",
-    "UKHostedColumnBarOffscreenTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/App/Motion/",
-   "hosted": [
-    "StackMotionTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/",
-   "hosted": [
-    "UKHostedFloatingBarTests",
-    "UKHostedChipUndersizedTests",
-    "UKHostedImageTests",
-    "UKHostedFormTests",
-    "UKHostedModalTests",
-    "UKHostedTabLiftTests",
-    "UKHostedCustomRowTests",
-    "UKHostedSmoothSwapTests",
-    "HassRGBTokenTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast",
-   "hosted": ["UKActionToastHostedTests"]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard",
-   "hosted": ["UKActionToastHostedTests"]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKActionEngineGallery",
-   "journeys": ["ActionEngineJourneyTests"]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKTile",
-   "hosted": [
-    "UKHostedDesignBrightnessModalTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKGlassTile",
-   "hosted": [
-    "UKHostedDesignBrightnessModalTests",
-    "UKHostedStateTileViewTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKBrightnessTileView",
-   "hosted": [
-    "UKHostedDesignBrightnessModalTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKDynamicGrid",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKWrapWidth",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKLayoutViews",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKFoldColumns",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKFloatingActionBar",
-   "hosted": [
-    "UKHostedFloatingBarTests",
-    "UKHostedEarlierBarTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPagePinnedBar",
-   "hosted": [
-    "UKHostedFloatingBarTests",
-    "UKHostedEarlierBarTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPinnedBar",
-   "hosted": [
-    "UKHostedFloatingBarTests",
-    "UKHostedEarlierBarTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPendingValueBar",
-   "hosted": [
-    "UKHostedFloatingBarTests",
-    "UKHostedEarlierBarTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKHassModal",
-   "hosted": [
-    "UKHostedDesignSheetsTests",
-    "UKHostedModalTests",
-    "UKHostedDesignBrightnessModalTests",
-    "UKHostedFormTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKForm",
-   "hosted": [
-    "UKHostedDesignSheetsTests",
-    "UKHostedModalTests",
-    "UKHostedDesignBrightnessModalTests",
-    "UKHostedFormTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKSheet",
-   "hosted": [
-    "UKHostedDesignSheetsTests",
-    "UKHostedModalTests",
-    "UKHostedDesignBrightnessModalTests",
-    "UKHostedFormTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKImageViews",
-   "hosted": [
-    "UKHostedImageTests",
-    "UKHostedFormTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKRow",
-   "hosted": [
-    "UKHostedDesignRowTests",
-    "UKHostedCustomRowTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKCheckRow",
-   "hosted": [
-    "UKHostedDesignRowTests",
-    "UKHostedCustomRowTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKModule",
-   "hosted": [
-    "UKHostedDesignRowTests",
-    "UKHostedCustomRowTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow",
-   "hosted": [
-    "UKHostedDesignRowTests",
-    "UKHostedDesignVolumeSliderTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKSettingsSection",
-   "hosted": [
-    "UKHostedDesignRowTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKSwipeActions",
-   "hosted": [
-    "UKHostedDesignRowTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStatusChipView",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStatusPillView",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKSegmentedControls",
-   "hosted": [
-    "UKHostedDesignControlsTests",
-    "UKHostedDesignVolumeSliderTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKControllerControls",
-   "hosted": [
-    "UKHostedDesignControlsTests",
-    "UKHostedDesignVolumeSliderTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Common/",
-   "hosted": [
-    "UKHostedSmoothSwapTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Diagnostics/",
-   "hosted": [
-    "LayerCensusHostedTests",
-    "SystemDeviceStatusSourceHostedTests",
-    "CameraAudioHostedTests",
-    "WebRTCCameraPeerHostedTests",
-    "FormCameraHostedTests",
-    "ScrollCostDriverHostedTests",
-    "LaunchCostProbeHostedTests",
-    "FramePacingHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/",
-   "hosted": [
-    "ScrollCostDriverHostedTests",
-    "FramePacingHostedTests",
-    "LaunchCostProbeHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/UKColor",
-   "hosted": [
-    "UKHostedTileFaceInkColourTests",
-    "HassRGBTokenTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/UKContext",
-   "hosted": [
-    "*"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/UKObservation",
-   "hosted": [
-    "*"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/",
-   "hosted": [
-    "UKHostedGallery*Tests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKGalleryChrome",
-   "hosted": [
-    "*"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/",
-   "hosted": [
-    "UKHostedFloatingBarTests",
-    "UKHostedChipUndersizedTests",
-    "UKHostedImageTests",
-    "UKHostedFormTests",
-    "UKHostedModalTests",
-    "UKHostedTabLiftTests",
-    "UKHostedCustomRowTests",
-    "UKHostedSmoothSwapTests",
-    "HassRGBTokenTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/Tile",
-   "hosted": [
-    "UKHostedDesignBrightnessModalTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/GlassTile",
-   "hosted": [
-    "UKHostedDesignBrightnessModalTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/BrightnessTile",
-   "hosted": [
-    "UKHostedDesignBrightnessModalTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/Sheet",
-   "hosted": [
-    "UKHostedDesignSheetsTests",
-    "UKHostedModalTests",
-    "UKHostedDesignBrightnessModalTests",
-    "UKHostedFormTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/HassModal",
-   "hosted": [
-    "UKHostedDesignSheetsTests",
-    "UKHostedModalTests",
-    "UKHostedDesignBrightnessModalTests",
-    "UKHostedFormTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/DynamicGridLayout",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/PagedRow",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/FloatingActionBar",
-   "hosted": [
-    "UKHostedFloatingBarTests",
-    "UKHostedEarlierBarTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/StatusPill",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/ChipRail",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/",
-   "hosted": [
-    "UKHostedRootTests",
-    "UKHostedSignalsTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/Layout",
-   "hosted": [
-    "UKHostedColumnsTests",
-    "UKHostedColumnBarOffscreenTests",
-    "UKHostedSignalsTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/App/Shell",
-   "hosted": [
-    "UKHostedEarlierBarTests",
-    "StackMotionTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Diagnostics/",
-   "hosted": [
-    "LayerCensusHostedTests",
-    "SystemDeviceStatusSourceHostedTests",
-    "CameraAudioHostedTests",
-    "WebRTCCameraPeerHostedTests",
-    "FormCameraHostedTests",
-    "ScrollCostDriverHostedTests",
-    "LaunchCostProbeHostedTests",
-    "FramePacingHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/VacuumsByPosition",
-   "hosted": [
-    "UKHostedVacuum*Tests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/HostedWindow",
-   "hosted": [
-    "ServerUIBoundaryHostedTests",
-    "ServerUIFoldSidesHostedTests",
-    "ServerUIRecordScrollerTests",
-    "ServerUIRoomsRendererTests",
-    "UKHostedColumnsTests",
-    "UKHostedDesignRowTests",
-    "UKHostedGridTests",
-    "UKHostedLoginTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/ServerUIBoundaryHostedTests",
-   "hosted": [
-    "ServerUIBoundaryHostedTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/ServerUIFoldSidesHostedTests",
-   "hosted": [
-    "ServerUIFoldSidesHostedTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/ServerUIRecordScrollerTests",
-   "hosted": [
-    "ServerUIRecordScrollerTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/ServerUIRoomsRendererTests",
-   "hosted": [
-    "ServerUIRoomsRendererTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/UKHostedColumnsTests",
-   "hosted": [
-    "UKHostedColumnsTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/UKHostedDesignRowTests",
-   "hosted": [
-    "UKHostedDesignRowTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/UKHostedGridTests",
-   "hosted": [
-    "UKHostedGridTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/UKHostedLoginTests",
-   "hosted": [
-    "UKHostedLoginTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/HostedScrollInvariants",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "UKHostedLoginTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "ServerUIBootstrapHostedTests",
-    "ServerUIRendererNavigationTests",
-    "ServerUIShellRendererTests",
-    "ServerUISettingsRendererTests",
-    "ServerUIRendererBindingsTests",
-    "ServerUIRendererPreflightTests",
-    "ServerUIHomeHostedTests",
-    "ServerUIRoomsRendererTests",
-    "UKHostedShellTests",
-    "UKHostedRootTests",
-    "ServerUILogicCountersHostedTests",
-    "UKServerUIFormFlowHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRenderer.swift",
-   "swift": [],
-   "journeys": [
+  ],
+  "defaultFamilies": [
+    "iphone"
+  ],
+  "smoke": [
+    "LoginJourneyTests/testLoginScreenPassesAccessibilityAudit",
+    "LoginJourneyTests/testAtTheLargestTextTheFormScrollsAndSignInStaysReachable",
+    "ModalSizingJourneyTests/testShortSheetOpensAtContentHeight",
+    "ModalSizingJourneyTests/testTabBarShowsIconsOnCompactWidthAndNamesThem",
+    "TileLayoutJourneyTests/testTileLayoutAX5RowKeepsTilesReadable"
+  ],
+  "layoutJourneys": [
+    "LayoutJourneyTests",
+    "ModalSizingJourneyTests",
+    "TileLayoutJourneyTests",
     "RoomTabLiveJourneyTests",
     "RoomChromeLiveJourneyTests"
-   ],
-   "hosted": [
-    "ServerUIBootstrapHostedTests",
-    "ServerUIRendererNavigationTests",
-    "ServerUIShellRendererTests",
-    "ServerUISettingsRendererTests",
-    "ServerUIRendererBindingsTests",
-    "ServerUIRendererPreflightTests",
-    "ServerUIHomeHostedTests",
-    "ServerUIRoomsRendererTests",
-    "UKHostedShellTests",
-    "UKHostedRootTests",
-    "ServerUILogicCountersHostedTests",
-    "ServerUISheetOriginHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecord",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "ServerUIRecordScrollerTests",
-    "ServerUIRecordCollectionTests",
-    "ServerUIBootstrapHostedTests",
-    "ServerUIRendererNavigationTests",
-    "ServerUIShellRendererTests",
-    "ServerUISettingsRendererTests",
-    "ServerUIRendererBindingsTests",
-    "ServerUIRendererPreflightTests",
-    "ServerUIHomeHostedTests",
-    "ServerUIRoomsRendererTests",
-    "UKHostedShellTests",
-    "UKHostedRootTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "ServerUIRecordScrollerTests",
-    "ServerUIRecordCollectionTests",
-    "ServerUIBootstrapHostedTests",
-    "ServerUIRendererNavigationTests",
-    "ServerUIShellRendererTests",
-    "ServerUISettingsRendererTests",
-    "ServerUIRendererBindingsTests",
-    "ServerUIRendererPreflightTests",
-    "ServerUIHomeHostedTests",
-    "ServerUIRoomsRendererTests",
-    "UKHostedShellTests",
-    "UKHostedRootTests",
-    "ServerUILogicCountersHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIDialControl",
-   "swift": [
-    "ServerUIDialControlTests",
-    "ServerUIExpressionCorpusTests"
-   ],
-   "journeys": [],
-   "hosted": [
-    "ServerUIDialControlHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKDialControlView",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "ServerUIDialControlHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIDialControl",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "ServerUIDialControlHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTile",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "ServerUITileBodyHostedTests",
-    "ServerUIPartsHostedTests",
-    "ServerUIBedroomTilesHostedTests",
-    "ServerUIDeviceGapHostedTests",
-    "UKHostedSliderPowerSpinTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICallRunner",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "ServerUIDialControlHostedTests",
-    "ServerUIPreviewFlagsTests",
-    "ServerUIPartsHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBedroomControl",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "ServerUIBedroomControlTests",
-    "ServerUIBedroomTilesHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Home/Weather/WeatherAtmosphereStyle",
-   "swift": [
-    "WeatherAtmosphereStyleTests"
-   ],
-   "journeys": [],
-   "hosted": [
-    "ServerUIHomeHostedTests",
-    "UKHostedSharedWeatherViewsTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKRecordCollectionController",
-   "swift": [],
-   "journeys": [],
-   "hosted": [
-    "ServerUIRecordScrollerTests",
-    "ServerUIRecordCollectionTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStateTile",
-   "swift": [
-    "StateTile"
-   ],
-   "hosted": [
-    "UKHostedStateTile*Tests"
-   ],
-   "journeys": [
-    "StateTileJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKArcSpinnerView",
-   "swift": [
-    "ArcSpinner"
-   ],
-   "hosted": [
-    "UKHostedStateTileViewTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKStateTileGallery",
-   "swift": [],
-   "hosted": [
-    "UKHostedStateTileViewTests"
-   ],
-   "journeys": [
-    "StateTileJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/UKHostedStateTile",
-   "swift": [],
-   "hosted": [
-    "UKHostedStateTile*Tests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Apps/iOSUITests/StateTileJourneyTests",
-   "swift": [],
-   "journeys": [
-    "StateTileJourneyTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIInk",
-   "swift": [
-    "ServerUIInkRules"
-   ],
-   "hosted": [
-    "ServerUIInkRulesHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIVacuumLowering",
-   "swift": [
-    "ServerUIVacuum",
-    "VacuumLoweringSymbolTests"
-   ],
-   "hosted": [
-    "ServerUIConfiguredVacuumTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassCoreTests/ServerUIVacuumLoweringSupport.swift",
-   "swift": [
-    "ServerUIVacuum",
-    "VacuumLoweringSymbolTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassCoreTests/ServerUIFlowInference.swift",
-   "swift": [
-    "ServerUIPipelineCorpusTests",
-    "ServerUIFlowRulesTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/ServerUIFormFlow/",
-   "swift": [
-    "ServerUIFormFlowEngineTests",
-    "ServerUIFormFlowEvaluationTests",
-    "ServerUIFormFlowCompilerTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIAction",
-   "swift": ["ServerUIActionEngineTests", "ServerUIActionEvaluationTests", "ServerUIContractCorpusTests"],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Optimism/GenericOptimisticStore",
-   "swift": ["GenericOptimisticStoreTests", "ServerUIActionEvaluationTests", "OptimisticActionsTests", "OptimisticFailureTests"],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassCoreTests/ContractCorpus/evaluation/action-engine-",
-   "swift": ["ServerUIActionEvaluationTests"],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassCoreTests/ContractCorpus/evaluation/form-flow-",
-   "swift": [
-    "ServerUIFormFlowEvaluationTests",
-    "ServerUIExpressionCorpusTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/ServerUIFlow/",
-   "swift": [
-    "ServerUIFlowSessionTests",
-    "ServerUIPipelineCorpusTests",
-    "ServerUIContractCorpusTests"
-   ],
-   "hosted": [
-    "ServerUIFlowListHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFlowWindows",
-   "swift": [
-    "ServerUIFlowSessionTests"
-   ],
-   "hosted": [
-    "ServerUIFlowListHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUITileInk",
-   "swift": [
-    "ServerUITileInkTests",
-    "ServerUIContractCorpusTests"
-   ],
-   "hosted": [
-    "ServerUITileInkHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/TileActions/StateFillInk",
-   "swift": [
-    "ServerUITileInkTests",
-    "StateStyle"
-   ],
-   "hosted": [
-    "ServerUITileInkHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassDesign/AuthoredTileInk",
-   "swift": [
-    "AuthoredTileInkTests",
-    "TileAction"
-   ],
-   "hosted": [
-    "ServerUITileInkHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUITileInk",
-   "swift": [],
-   "hosted": [
-    "ServerUITileInkHostedTests",
-    "ServerUIStateStyleHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/CaptureProvenance",
-   "swift": [],
-   "hosted": [
-    "CaptureProvenanceTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/HostedPage.swift",
-   "swift": [],
-   "hosted": [
-    "*"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/LogicWorstCase",
-   "swift": [],
-   "hosted": [
-    "LogicWorstCasePerformanceTests",
-    "ServerUILogicCountersHostedTests",
-    "LogicDocumentCapabilityTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/ServerUILogicCounters",
-   "swift": [],
-   "hosted": [
-    "ServerUILogicCountersHostedTests",
-    "LogicDocumentCapabilityTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/ServerUIChartFixture",
-   "swift": [],
-   "hosted": [
-    "ServerUIChartHostedTests",
-    "ServerUIDialHostedTests",
-    "ServerUITextKeepRerenderHostedTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassTelemetry/LogicCost",
-   "swift": [
-    "LogicCostTests"
-   ],
-   "hosted": [
-    "ServerUILogicCountersHostedTests",
-    "LogicDocumentCapabilityTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassTelemetryTests/LogicCost",
-   "swift": [
-    "LogicCostTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Tests/HassCoreTests/ServerUILogicEvaluation",
-   "swift": [
-    "ServerUILogicEvaluationTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView",
-   "swift": [
-    "Inventory",
-    "ServerUIFormFlow"
-   ],
-   "journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "layout_journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "hosted": [
-    "ServerUIShellRendererTests",
-    "UKServerUIFormFlowHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecordProviders",
-   "swift": [
-    "Inventory"
-   ],
-   "journeys": [],
-   "hosted": [
-    "ServerUIBootstrapHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Tests/HassCoreTests/InventoryTestSupport.swift",
-   "swift": [
-    "Inventory",
-    "EverShelfClientTests"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlow",
-   "swift": [
-    "ServerUIFormFlow",
-    "FormCamera"
-   ],
-   "journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "layout_journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "hosted": [
-    "UKServerUIFormFlowHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow",
-   "swift": [
-    "ServerUIFormFlow",
-    "FormCamera"
-   ],
-   "journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "layout_journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "hosted": [
-    "UKServerUIFormFlowHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKFormFlowGallery",
-   "swift": [
-    "ServerUIFormFlow"
-   ],
-   "journeys": [
-    "FormFlowJourneyTests"
-   ],
-   "hosted": [
-    "UKServerUIFormFlowHostedTests"
-   ]
+  ],
+  "ignore": [
+    ".agents/",
+    "docs/",
+    "PROGRESS.md",
+    "AGENTS.md",
+    "README.md",
+    ".githooks/",
+    "tools/",
+    "contracts/",
+    ".github/",
+    ".gitignore",
+    ".storybook/",
+    "package.json",
+    "package-lock.json",
+    "storybook/",
+    ".gitleaks.toml",
+    ".claude/",
+    "build/",
+    "apple/Apps/iOS/Assets.xcassets",
+    "apple/TestPlans/"
+  ],
+  "rules": [
+    {
+      "prefix": "apple/Sources/HassCore/Schedules/ScheduleEntriesDocument.swift",
+      "swift": [
+        "ServerUIFormInputsTests",
+        "GenericScheduleTests",
+        "ServerUIScheduleEditorTests"
+      ],
+      "journeys": [],
+      "hosted": [
+        "ServerUIScheduleEditorHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
+      "swift": [
+        "ServerUIFormInputsTests"
+      ],
+      "journeys": [],
+      "hosted": [
+        "UKHostedBoundSliderTests"
+      ]
+    },
+    {
+      "prefix": "apple/Tests/HassCoreTests/ServerUIDialCorpusAnswers",
+      "swift": [
+        "ServerUIExpressionCorpusTests",
+        "ServerUIDialTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/HeaderEdgeFade",
+      "swift": [
+        "HeaderEdgeFade"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/Page/UKFixedBarTitle",
+      "swift": [],
+      "journeys": [
+        "PageTitleJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/PageIndicator",
+      "swift": [
+        "PageIndicator"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/PagedRow",
+      "swift": [
+        "PagedRow"
+      ],
+      "journeys": [],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPaging",
+      "swift": [
+        "PagedRow",
+        "PageIndicator"
+      ],
+      "journeys": [],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/SheetFit",
+      "swift": [
+        "SheetFit"
+      ],
+      "journeys": [
+        "ModalSizingJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/SheetChrome",
+      "swift": [
+        "SheetFit"
+      ],
+      "journeys": [
+        "ModalSizingJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/HassModal",
+      "swift": [
+        "SheetFit"
+      ],
+      "journeys": [
+        "ModalSizingJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKForm",
+      "swift": [
+        "SheetFit"
+      ],
+      "journeys": [
+        "ModalSizingJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/OptionPickerSheet",
+      "swift": [
+        "SheetFit"
+      ],
+      "journeys": [
+        "ModalSizingJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/Page/UKScrollFit",
+      "swift": [
+        "SheetFit"
+      ],
+      "journeys": [
+        "ModalSizingJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/SheetSubtitle",
+      "swift": [
+        "SheetFit"
+      ],
+      "journeys": [
+        "ModalSizingJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/SheetEditToolbar",
+      "swift": [
+        "SheetFit"
+      ],
+      "journeys": [
+        "ModalSizingJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/HingeAvoidance",
+      "swift": [
+        "HingeAvoidance"
+      ],
+      "journeys": [],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/WindowHinge",
+      "swift": [
+        "HingeAvoidance"
+      ],
+      "journeys": [],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/DynamicGridLayout",
+      "swift": [
+        "DynamicGrid"
+      ],
+      "journeys": [
+        "TileLayoutJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileLayout",
+      "swift": [
+        "DynamicGrid",
+        "TileLayout"
+      ],
+      "journeys": [
+        "TileLayoutJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileMetrics",
+      "swift": [
+        "DynamicGrid",
+        "TileLayout"
+      ],
+      "journeys": [
+        "TileLayoutJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileTextMeasure",
+      "swift": [
+        "DynamicGrid",
+        "TileLayout"
+      ],
+      "journeys": [
+        "TileLayoutJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileMinimumWidth",
+      "swift": [
+        "DynamicGrid"
+      ],
+      "journeys": [
+        "TileLayoutJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileActions",
+      "swift": [
+        "TileAction"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/GlassTile",
+      "swift": [
+        "TileLayout"
+      ],
+      "journeys": [
+        "TileLayoutJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileGround",
+      "swift": [
+        "ChipTint",
+        "ColorFamily"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileFace",
+      "swift": [
+        "TileLayout",
+        "ChipTint"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileFinish",
+      "swift": [
+        "TileLayout",
+        "ChipTint"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileSurface",
+      "swift": [
+        "TileLayout",
+        "ChipTint"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TileAppearance",
+      "swift": [
+        "TileLayout",
+        "ChipTint"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ThermostatDial",
+      "swift": [
+        "ThermostatDial"
+      ],
+      "journeys": [
+        "ThermostatDialJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ThermostatDial/DialControlMath",
+      "swift": [
+        "DialControlEditorTests",
+        "ServerUIExpressionCorpusTests"
+      ],
+      "journeys": [],
+      "hosted": [
+        "ServerUIDialControlHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ThermostatTileFace",
+      "swift": [
+        "ThermostatDial"
+      ],
+      "journeys": [
+        "ThermostatDialJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ChipRail",
+      "swift": [
+        "ChipRail"
+      ],
+      "journeys": [],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ChipTint",
+      "swift": [
+        "ChipTint"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/FloatingActionBar",
+      "swift": [
+        "FloatingActionBar"
+      ],
+      "journeys": [
+        "FloatingActionsJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKFloatingActionBar",
+      "swift": [
+        "FloatingActionBar"
+      ],
+      "journeys": [
+        "FloatingActionsJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStateMessage",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/StatusPill",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ImageCard",
+      "swift": [
+        "ImageCard"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/Images",
+      "swift": [
+        "ImagePipeline",
+        "ImageCard"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ModuleRow",
+      "swift": [
+        "Module"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKModule",
+      "swift": [
+        "Module"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/Module.swift",
+      "swift": [
+        "Module"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKModuleToggleRow",
+      "swift": [
+        "Module"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/InfoBox",
+      "swift": [
+        "Module"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/Motion",
+      "swift": [
+        "Motion"
+      ],
+      "journeys": [
+        "MotionJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ArcSpinner",
+      "swift": [
+        "ArcSpinner"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ArcProgress",
+      "swift": [
+        "ArcSpinner"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/TapFeedback",
+      "swift": [
+        "TapFeedback"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ScheduleDate",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/HassTokens",
+      "swift": [
+        "HassTokens",
+        "ColourContrast"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ColorFamily",
+      "swift": [
+        "ColorFamily",
+        "ColourContrast"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/Loading",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/DiscardGuard",
+      "swift": [
+        "DiscardGuard"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/SymbolMap",
+      "swift": [
+        "SymbolMap"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/Ticker",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/PerfSwitches",
+      "swift": [
+        "PerfSwitches"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/SystemAppearance",
+      "swift": [
+        "HassDesignTests"
+      ],
+      "journeys": [
+        "LightAppearanceSystemJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/PrimaryButton",
+      "swift": [
+        "PrimaryButton"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/BrightnessTile",
+      "swift": [
+        "BrightnessTile"
+      ],
+      "journeys": [
+        "LightAppearanceLightsJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKControllerControls",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/Avatar",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/RoomPalette",
+      "swift": [
+        "RoomPalette"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/UKScrollRate",
+      "swift": [
+        "ScrollActivityTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/",
+      "swift": [
+        "HassDesignTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/Layout",
+      "swift": [
+        "SplitPolicyTests",
+        "ColumnWidthsTests",
+        "OrientationPolicyTests",
+        "HomeColumnsTests"
+      ],
+      "journeys": [
+        "LayoutJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/Motion",
+      "swift": [
+        "Motion"
+      ],
+      "journeys": [
+        "MotionJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/Push",
+      "swift": [
+        "PushCoordinator"
+      ],
+      "journeys": [
+        "PushJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/Location",
+      "swift": [
+        "LocationCoordinator",
+        "LocationLaunchPolicy"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/LiveActivity",
+      "swift": [
+        "LiveActivity"
+      ],
+      "journeys": [
+        "LiveActivityJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/MobileApp",
+      "swift": [
+        "MobileAppCoordinator"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/AppSession",
+      "swift": [
+        "AppSessionTests"
+      ],
+      "journeys": [
+        "LoginJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Common/ModalTabBar",
+      "swift": [],
+      "journeys": [
+        "ModalSizingJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Common/BackdropRenderer",
+      "swift": [
+        "BackdropBlur"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Common/HouseBackdrop",
+      "swift": [
+        "BackdropBlur"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Common/AlertCopy",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Common/ScreenshotPrivacy",
+      "swift": [
+        "ScreenshotPrivacy"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Common/",
+      "swift": [
+        "HassUITests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Controls/Thermostat",
+      "swift": [
+        "ThermostatDial"
+      ],
+      "journeys": [
+        "ThermostatDialJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Diagnostics",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Bedroom",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Bedroom/BedSideSheet",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Bedroom/BedroomComponents",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Bedroom/BedDial",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Bedroom/BedScopeCopy",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Bedroom/WakeLightSheet",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Streams",
+      "swift": [
+        "CameraUpgrade"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/ChoresModel",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/TodoListSection.swift",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageLayout.swift",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/TodoItemRow",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/TodoCheckUndo",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/TodoListSection+Swipe",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/TodoListSection+Delete",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/DonetickTask",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageView+List",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageSheets",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Chores/TodoDraftStore",
+      "swift": [],
+      "journeys": [],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Todo/DonetickTaskForm",
+      "swift": [
+        "DonetickTaskForm"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Todo/TodoItem.swift",
+      "swift": [
+        "TodoItem"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Todo/TodoListController",
+      "swift": [
+        "TodoList"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Todo/TodoRowActions",
+      "swift": [
+        "TodoItem"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Todo/TodoServicing",
+      "swift": [
+        "TodoServicing"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Config/ChoresConfig",
+      "swift": [
+        "ChoresConfig"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Climate",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Climate/ClimateComponents",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/CustomLights",
+      "swift": [
+        "LightSheet"
+      ],
+      "journeys": [
+        "LightAppearanceLightsJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food/FoodModels.swift",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food/SuggestedRecipesCarousel.swift",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food/SuggestedRecipesModel.swift",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food/RecipeGrid.swift",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food/RecipeFilters.swift",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food/RecipeCollectionModel.swift",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food/RecipeDetailView.swift",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food/RecipeDetailRows.swift",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Food/RecipeDetailModel.swift",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Gallery",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Gallery/GalleryReset.swift",
+      "swift": [
+        "GalleryReset"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Home",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Inventory",
+      "swift": [
+        "Inventory"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Inventory/InventoryScreen.swift",
+      "swift": [
+        "Inventory"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Inventory/InventorySections.swift",
+      "swift": [
+        "Inventory"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Inventory/InventoryListModel+Summary.swift",
+      "swift": [
+        "Inventory"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Inventory/InventoryItemEditor.swift",
+      "swift": [
+        "Inventory"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Camera/",
+      "swift": [
+        "FormCamera",
+        "ServerUIFormFlow"
+      ],
+      "journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "layout_journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "hosted": [
+        "FormCameraHostedTests",
+        "UKServerUIFormFlowHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Camera/",
+      "swift": [
+        "FormCamera",
+        "ServerUIFormFlow"
+      ],
+      "journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "layout_journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "hosted": [
+        "FormCameraHostedTests",
+        "UKServerUIFormFlowHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Location",
+      "swift": [
+        "Location"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Login",
+      "swift": [],
+      "journeys": [
+        "LoginJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/MediaRemote",
+      "swift": [
+        "MediaRemote"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Media",
+      "swift": [
+        "MediaRemote"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Notifications",
+      "swift": [
+        "PushCoordinator"
+      ],
+      "journeys": [
+        "PushJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/RoomDevices",
+      "swift": [],
+      "journeys": [
+        "RoomDevicesGrillJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/RoomDevices/BathroomFanSheet",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Rooms",
+      "swift": [
+        "RoomOverview"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Rooms/RoomSupport",
+      "swift": [
+        "RoomOverview"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Settings",
+      "swift": [],
+      "journeys": [
+        "SettingsJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Settings/AboutSettingsSection",
+      "swift": [],
+      "journeys": [
+        "SettingsJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Settings/SignOutRow",
+      "swift": [],
+      "journeys": [
+        "SettingsJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Settings/HomeAssistant",
+      "swift": [],
+      "journeys": [
+        "SettingsJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Settings/AppIcon/",
+      "swift": [
+        "AppIcon"
+      ],
+      "journeys": [
+        "AppIconJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Settings/Feedback/",
+      "swift": [
+        "Feedback"
+      ],
+      "journeys": [
+        "FeedbackJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Settings/Household/HouseholdSettingsPage",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Settings/Household/",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Settings/Profile/",
+      "swift": [],
+      "journeys": [
+        "LightAppearanceAccountSheetJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Setup",
+      "swift": [
+        "SetupFlow"
+      ],
+      "journeys": [
+        "SetupJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Sprinklers",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/TileActions",
+      "swift": [
+        "TileAction"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Vacation",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Vacation/VacationComponents.swift",
+      "swift": [
+        "VacationModeController",
+        "SoloTripController"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Vacation/VacationScheduleDates.swift",
+      "swift": [
+        "VacationModeController",
+        "SoloTripController"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Vacuums",
+      "swift": [
+        "Vacuum"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumSheet",
+      "swift": [
+        "Vacuum"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumComponents",
+      "swift": [
+        "Vacuum"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Vacuums/ValetudoMapView",
+      "swift": [
+        "ValetudoMap"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Vacuums/VacuumAreaEditor",
+      "swift": [
+        "MapAreaEdit"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Bedroom",
+      "swift": [
+        "Bedroom"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Streams",
+      "swift": [
+        "CameraStream"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Climate",
+      "swift": [
+        "Climate"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Config",
+      "swift": [
+        "ChoresConfig",
+        "FoodConfig",
+        "VacationConfig",
+        "ClimateLogic",
+        "ClimateController",
+        "MediaPageConfig",
+        "CustomLightsConfig",
+        "Sprinkler",
+        "HouseholdSettings",
+        "MediaRemote",
+        "GrillController",
+        "BathroomFan",
+        "Vacuum",
+        "ValetudoMap",
+        "HouseConfig"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Connection",
+      "swift": [
+        "HassConnection",
+        "EntityStore",
+        "WebSocketFraming",
+        "FirstState",
+        "EntityDelivery"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Entities",
+      "swift": [
+        "EntityStore",
+        "EntitySnapshotCache",
+        "EntityDelivery",
+        "StateText",
+        "OptimisticActions",
+        "OptimisticFailure"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Feedback",
+      "swift": [
+        "Feedback"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/HouseholdAway",
+      "swift": [
+        "HouseholdAway"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Inventory",
+      "swift": [
+        "Inventory"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Lights",
+      "swift": [
+        "LightControl"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/LiveActivity",
+      "swift": [
+        "LiveActivity"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Location",
+      "swift": [
+        "LocationReporter"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/MediaRemote",
+      "swift": [
+        "MediaRemote"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/MobileApp",
+      "swift": [
+        "MobileApp"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Optimism",
+      "swift": [
+        "Optimistic"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Profile",
+      "swift": [
+        "ProfileSummary"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Push",
+      "swift": [
+        "PushLinkTests",
+        "PushConfigTests",
+        "HomeAssistantPushClientTests",
+        "MobileAppRegistrarTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Recipes",
+      "swift": [
+        "Recipe"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/RoomDevices",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Rooms",
+      "swift": [
+        "Rooms",
+        "RoomOverview"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Routes",
+      "swift": [
+        "ServerUIExtensionRouteTests",
+        "PushLinkTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Settings",
+      "swift": [
+        "HouseholdSettings"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Spotlight",
+      "swift": [
+        "SpotlightCatalog",
+        "SpotlightCatalogTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Text",
+      "swift": [
+        "StateText",
+        "CopyWording"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/TileActions",
+      "swift": [
+        "TileAction"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Todo",
+      "swift": [
+        "TodoList",
+        "TodoItem",
+        "TodoServicing"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Vacuums",
+      "swift": [
+        "Vacuum",
+        "ValetudoMap"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Weather",
+      "swift": [
+        "Weather"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Auth",
+      "swift": [
+        "HassLoginFlow",
+        "TokenManager",
+        "RememberedAccount"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/AppInfo",
+      "swift": [
+        "AppBuildInfo",
+        "AppIconChoice"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/",
+      "swift": [
+        "HassCoreTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/FentonActivityModel",
+      "swift": [
+        "FentonActivityModelTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/FentonActivityViews",
+      "swift": [
+        "ProblemCardNoticeTests"
+      ],
+      "journeys": [
+        "LiveActivityJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassTelemetry",
+      "swift": [
+        "HassTelemetryTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Apps/iOS/",
+      "swift": [],
+      "journeys": [
+        "LoginJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/Widgets",
+      "swift": [
+        "FentonActivityModelTests"
+      ],
+      "journeys": [
+        "LiveActivityJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/NotificationContent",
+      "swift": [],
+      "journeys": [
+        "PushJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Apps/watchOS",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDemoHouse",
+      "swift": [
+        "DemoHouseTests",
+        "DemoHouseExportTests",
+        "HassUITests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassUITests/ControlProbe.swift",
+      "swift": [
+        "ProblemCardNoticeTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassUITests/FakeRecipeService.swift",
+      "swift": [
+        "RecipeCollectionModelTests",
+        "RecipeDetailModelTests",
+        "SuggestedRecipesModelTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassUITests/HostedGate.swift",
+      "swift": [
+        "HassUITests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassTestSupport",
+      "swift": [
+        "HassCoreTests",
+        "HassUITests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/project.yml",
+      "swift": [],
+      "journeys": [
+        "LoginJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Package.swift",
+      "swift": [],
+      "journeys": [
+        "LoginJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Package.resolved",
+      "swift": [],
+      "journeys": [
+        "LoginJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSUITests/FentonHomeApp.swift",
+      "swift": [],
+      "journeys": [
+        "LoginJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSUITests/AppReuse.swift",
+      "swift": [],
+      "journeys": [
+        "LoginJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSUITests/JourneyTestCase.swift",
+      "swift": [],
+      "journeys": [
+        "LoginJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSUITests/JourneyExpectations.swift",
+      "swift": [],
+      "journeys": [
+        "JourneyExpectationsTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSUITests/RoomLiveJourneyTestCase.swift",
+      "swift": [],
+      "layout_sensitive": true,
+      "journeys": [
+        "RoomTabLiveJourneyTests",
+        "RoomChromeLiveJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSUITests/RoomDevicesJourneyTestCase.swift",
+      "swift": [],
+      "journeys": [
+        "RoomDevicesGrillJourneyTests",
+        "RoomDevicesCaptureJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSUITests/LightAppearanceJourneyTestCase.swift",
+      "swift": [],
+      "journeys": [
+        "LightAppearanceLightsJourneyTests",
+        "LightAppearanceSystemJourneyTests",
+        "LightAppearanceRoomDeviceSheetJourneyTests",
+        "LightAppearanceAccountSheetJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/Shell",
+      "swift": [],
+      "journeys": [
+        "PageTitleJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/",
+      "swift": [],
+      "journeys": [
+        "PageTitleJourneyTests"
+      ],
+      "families": [
+        "iphone",
+        "duo",
+        "ipad"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Bedroom/",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Food/",
+      "swift": [
+        "Food"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Home/",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Inventory/",
+      "swift": [
+        "Inventory"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/",
+      "swift": [],
+      "journeys": [
+        "LightAppearanceRoomDeviceSheetJourneyTests",
+        "RoomDevicesGrillJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
+      "swift": [
+        "RoomOverview"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Settings/",
+      "swift": [
+        "Feedback"
+      ],
+      "journeys": [
+        "SettingsJourneyTests",
+        "FeedbackJourneyTests"
+      ],
+      "layout_sensitive": true
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKVacation",
+      "swift": [
+        "VacationModeController",
+        "SoloTripController",
+        "HouseholdAwayController"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/",
+      "swift": [
+        "Vacuum"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Streams/",
+      "swift": [
+        "CameraUpgrade"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Setup/",
+      "swift": [
+        "SetupFlow"
+      ],
+      "journeys": [
+        "SetupJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/UKTodoItemRow",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/UKClimateSheet",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKLocation",
+      "swift": [
+        "Location"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKTileActions",
+      "swift": [
+        "TileAction"
+      ],
+      "journeys": [
+        "StateTileJourneyTests"
+      ],
+      "hosted": [
+        "UKHostedStateTileViewTests",
+        "UKHostedTileActionTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumComponents",
+      "swift": [
+        "Vacuum"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumMapPanel",
+      "swift": [],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKValetudoMapView",
+      "swift": [
+        "ValetudoMap"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumAreaEditor",
+      "swift": [
+        "MapAreaEdit"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/Shell/UKStackMotion",
+      "swift": [],
+      "journeys": [],
+      "families": [
+        "iphone",
+        "duo",
+        "ipad"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKDynamicGrid",
+      "swift": [
+        "DynamicGrid"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKHouseholdParts",
+      "swift": [
+        "DynamicGrid"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/UKRoomsBinding",
+      "swift": [
+        "DynamicGrid"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKFoldColumns",
+      "swift": [
+        "FoldColumnsTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/Layout/FoldColumns",
+      "swift": [
+        "FoldColumnsTests",
+        "HomeColumnsTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Connection/ServiceCall",
+      "swift": [
+        "HouseholdSettings",
+        "MediaRemote",
+        "OptimisticActions",
+        "VacationConfig",
+        "VacuumController"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Bedroom/",
+      "hosted": [
+        "ServerUIBedroomControlTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/",
+      "hosted": [
+        "UKHostedServerUIClimateTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/",
+      "hosted": [
+        "ServerUITodoCollectionHostedTests",
+        "ServerUIRecordCollectionTests",
+        "ServerUIRecordScrollerTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Food/",
+      "hosted": [
+        "ServerUIRecordCollectionTests",
+        "ServerUIRecordScrollerTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Home/",
+      "hosted": [
+        "UKHostedSharedWeatherViewsTests",
+        "UKHostedGateAndOverviewTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/",
+      "hosted": [
+        "UKHostedVacationTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Household/UKVacation",
+      "hosted": [
+        "UKHostedVacationTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Inventory/",
+      "hosted": [
+        "ServerUIBootstrapHostedTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/",
+      "hosted": [
+        "UKHostedDeviceKitGapTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
+      "hosted": [
+        "UKHostedCustomLightSheetTests",
+        "UKHostedCustomRowTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/CustomLights/",
+      "hosted": [
+        "UKHostedCustomLightSheetTests",
+        "UKHostedCustomRowTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/MediaRemote/",
+      "hosted": [
+        "ServerUIRemoteRendererTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/Sprinklers/",
+      "hosted": [
+        "UKHostedSprinkler*Tests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Settings/",
+      "hosted": [
+        "UKHostedHomeAssistantTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Settings/UKFeedback",
+      "hosted": [
+        "ServerUISettingsRendererTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Features/Settings/UKHomeAssistantWebPage",
+      "hosted": [
+        "UKHostedHomeAssistantTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/",
+      "hosted": [
+        "UKHostedRootTests",
+        "UKHostedSignalsTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/Login/",
+      "hosted": [
+        "UKHostedLogin*Tests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/Shell/",
+      "hosted": [
+        "UKHostedEarlierBarTests",
+        "StackMotionTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/Shell/UKStackMotion",
+      "hosted": [
+        "StackMotionTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/Layout/",
+      "hosted": [
+        "UKHostedColumnsTests",
+        "UKHostedColumnBarOffscreenTests",
+        "UKHostedSignalsTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/Page/",
+      "hosted": [
+        "UKHostedPageBaseTests",
+        "UKHostedColumnsTests",
+        "UKHostedColumnBarOffscreenTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/App/Motion/",
+      "hosted": [
+        "StackMotionTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/",
+      "hosted": [
+        "UKHostedFloatingBarTests",
+        "UKHostedChipUndersizedTests",
+        "UKHostedImageTests",
+        "UKHostedFormTests",
+        "UKHostedModalTests",
+        "UKHostedTabLiftTests",
+        "UKHostedCustomRowTests",
+        "UKHostedSmoothSwapTests",
+        "HassRGBTokenTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast",
+      "hosted": [
+        "UKActionToastHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard",
+      "hosted": [
+        "UKActionToastHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKActionEngineGallery",
+      "journeys": [
+        "ActionEngineJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKTile",
+      "hosted": [
+        "UKHostedDesignBrightnessModalTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKGlassTile",
+      "hosted": [
+        "UKHostedDesignBrightnessModalTests",
+        "UKHostedStateTileViewTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKBrightnessTileView",
+      "hosted": [
+        "UKHostedDesignBrightnessModalTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKDynamicGrid",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKWrapWidth",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKLayoutViews",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKFoldColumns",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKFloatingActionBar",
+      "hosted": [
+        "UKHostedFloatingBarTests",
+        "UKHostedEarlierBarTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPagePinnedBar",
+      "hosted": [
+        "UKHostedFloatingBarTests",
+        "UKHostedEarlierBarTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPinnedBar",
+      "hosted": [
+        "UKHostedFloatingBarTests",
+        "UKHostedEarlierBarTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKPendingValueBar",
+      "hosted": [
+        "UKHostedFloatingBarTests",
+        "UKHostedEarlierBarTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKHassModal",
+      "hosted": [
+        "UKHostedDesignSheetsTests",
+        "UKHostedModalTests",
+        "UKHostedDesignBrightnessModalTests",
+        "UKHostedFormTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKForm",
+      "hosted": [
+        "UKHostedDesignSheetsTests",
+        "UKHostedModalTests",
+        "UKHostedDesignBrightnessModalTests",
+        "UKHostedFormTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKSheet",
+      "hosted": [
+        "UKHostedDesignSheetsTests",
+        "UKHostedModalTests",
+        "UKHostedDesignBrightnessModalTests",
+        "UKHostedFormTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKImageViews",
+      "hosted": [
+        "UKHostedImageTests",
+        "UKHostedFormTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKRow",
+      "hosted": [
+        "UKHostedDesignRowTests",
+        "UKHostedCustomRowTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKCheckRow",
+      "hosted": [
+        "UKHostedDesignRowTests",
+        "UKHostedCustomRowTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKModule",
+      "hosted": [
+        "UKHostedDesignRowTests",
+        "UKHostedCustomRowTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow",
+      "hosted": [
+        "UKHostedDesignRowTests",
+        "UKHostedDesignVolumeSliderTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKSettingsSection",
+      "hosted": [
+        "UKHostedDesignRowTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKSwipeActions",
+      "hosted": [
+        "UKHostedDesignRowTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStatusChipView",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStatusPillView",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKSegmentedControls",
+      "hosted": [
+        "UKHostedDesignControlsTests",
+        "UKHostedDesignVolumeSliderTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKControllerControls",
+      "hosted": [
+        "UKHostedDesignControlsTests",
+        "UKHostedDesignVolumeSliderTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Common/",
+      "hosted": [
+        "UKHostedSmoothSwapTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Diagnostics/",
+      "hosted": [
+        "LayerCensusHostedTests",
+        "SystemDeviceStatusSourceHostedTests",
+        "CameraAudioHostedTests",
+        "WebRTCStreamPeerHostedTests",
+        "FormCameraHostedTests",
+        "ScrollCostDriverHostedTests",
+        "LaunchCostProbeHostedTests",
+        "FramePacingHostedTests",
+        "CameraAudioHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/",
+      "hosted": [
+        "ScrollCostDriverHostedTests",
+        "FramePacingHostedTests",
+        "LaunchCostProbeHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/UKColor",
+      "hosted": [
+        "UKHostedTileFaceInkColourTests",
+        "HassRGBTokenTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/UKContext",
+      "hosted": [
+        "*"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Foundation/UKObservation",
+      "hosted": [
+        "*"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/",
+      "hosted": [
+        "UKHostedGallery*Tests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKGalleryChrome",
+      "hosted": [
+        "*"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/",
+      "hosted": [
+        "UKHostedFloatingBarTests",
+        "UKHostedChipUndersizedTests",
+        "UKHostedImageTests",
+        "UKHostedFormTests",
+        "UKHostedModalTests",
+        "UKHostedTabLiftTests",
+        "UKHostedCustomRowTests",
+        "UKHostedSmoothSwapTests",
+        "HassRGBTokenTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/Tile",
+      "hosted": [
+        "UKHostedDesignBrightnessModalTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/GlassTile",
+      "hosted": [
+        "UKHostedDesignBrightnessModalTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/BrightnessTile",
+      "hosted": [
+        "UKHostedDesignBrightnessModalTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/Sheet",
+      "hosted": [
+        "UKHostedDesignSheetsTests",
+        "UKHostedModalTests",
+        "UKHostedDesignBrightnessModalTests",
+        "UKHostedFormTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/HassModal",
+      "hosted": [
+        "UKHostedDesignSheetsTests",
+        "UKHostedModalTests",
+        "UKHostedDesignBrightnessModalTests",
+        "UKHostedFormTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/DynamicGridLayout",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/PagedRow",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/FloatingActionBar",
+      "hosted": [
+        "UKHostedFloatingBarTests",
+        "UKHostedEarlierBarTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/StatusPill",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/ChipRail",
+      "hosted": [
+        "UKHostedChipUndersizedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/",
+      "hosted": [
+        "UKHostedRootTests",
+        "UKHostedSignalsTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/Layout",
+      "hosted": [
+        "UKHostedColumnsTests",
+        "UKHostedColumnBarOffscreenTests",
+        "UKHostedSignalsTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/App/Shell",
+      "hosted": [
+        "UKHostedEarlierBarTests",
+        "StackMotionTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Diagnostics/",
+      "hosted": [
+        "LayerCensusHostedTests",
+        "SystemDeviceStatusSourceHostedTests",
+        "CameraAudioHostedTests",
+        "WebRTCStreamPeerHostedTests",
+        "FormCameraHostedTests",
+        "ScrollCostDriverHostedTests",
+        "LaunchCostProbeHostedTests",
+        "FramePacingHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/VacuumsByPosition",
+      "hosted": [
+        "UKHostedVacuum*Tests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/HostedWindow",
+      "hosted": [
+        "ServerUIBoundaryHostedTests",
+        "ServerUIFoldSidesHostedTests",
+        "ServerUIRecordScrollerTests",
+        "ServerUIRoomsRendererTests",
+        "UKHostedColumnsTests",
+        "UKHostedDesignRowTests",
+        "UKHostedGridTests",
+        "UKHostedLoginTests"
+      ],
+      "hosted_families": [
+        "duo"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/ServerUIBoundaryHostedTests",
+      "hosted": [
+        "ServerUIBoundaryHostedTests"
+      ],
+      "hosted_families": [
+        "duo"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/ServerUIFoldSidesHostedTests",
+      "hosted": [
+        "ServerUIFoldSidesHostedTests"
+      ],
+      "hosted_families": [
+        "duo"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/ServerUIRecordScrollerTests",
+      "hosted": [
+        "ServerUIRecordScrollerTests"
+      ],
+      "hosted_families": [
+        "duo"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/ServerUIRoomsRendererTests",
+      "hosted": [
+        "ServerUIRoomsRendererTests"
+      ],
+      "hosted_families": [
+        "duo"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/UKHostedColumnsTests",
+      "hosted": [
+        "UKHostedColumnsTests"
+      ],
+      "hosted_families": [
+        "duo"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/UKHostedDesignRowTests",
+      "hosted": [
+        "UKHostedDesignRowTests"
+      ],
+      "hosted_families": [
+        "duo"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/UKHostedGridTests",
+      "hosted": [
+        "UKHostedGridTests"
+      ],
+      "hosted_families": [
+        "duo"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/UKHostedLoginTests",
+      "hosted": [
+        "UKHostedLoginTests"
+      ],
+      "hosted_families": [
+        "duo"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/HostedScrollInvariants",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "UKHostedLoginTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "ServerUIBootstrapHostedTests",
+        "ServerUIRendererNavigationTests",
+        "ServerUIShellRendererTests",
+        "ServerUISettingsRendererTests",
+        "ServerUIRendererBindingsTests",
+        "ServerUIRendererPreflightTests",
+        "ServerUIHomeHostedTests",
+        "ServerUIRoomsRendererTests",
+        "UKHostedShellTests",
+        "UKHostedRootTests",
+        "ServerUILogicCountersHostedTests",
+        "UKServerUIFormFlowHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRenderer.swift",
+      "swift": [],
+      "journeys": [
+        "RoomTabLiveJourneyTests",
+        "RoomChromeLiveJourneyTests"
+      ],
+      "hosted": [
+        "ServerUIBootstrapHostedTests",
+        "ServerUIRendererNavigationTests",
+        "ServerUIShellRendererTests",
+        "ServerUISettingsRendererTests",
+        "ServerUIRendererBindingsTests",
+        "ServerUIRendererPreflightTests",
+        "ServerUIHomeHostedTests",
+        "ServerUIRoomsRendererTests",
+        "UKHostedShellTests",
+        "UKHostedRootTests",
+        "ServerUILogicCountersHostedTests",
+        "ServerUISheetOriginHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecord",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "ServerUIRecordScrollerTests",
+        "ServerUIRecordCollectionTests",
+        "ServerUIBootstrapHostedTests",
+        "ServerUIRendererNavigationTests",
+        "ServerUIShellRendererTests",
+        "ServerUISettingsRendererTests",
+        "ServerUIRendererBindingsTests",
+        "ServerUIRendererPreflightTests",
+        "ServerUIHomeHostedTests",
+        "ServerUIRoomsRendererTests",
+        "UKHostedShellTests",
+        "UKHostedRootTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "ServerUIRecordScrollerTests",
+        "ServerUIRecordCollectionTests",
+        "ServerUIBootstrapHostedTests",
+        "ServerUIRendererNavigationTests",
+        "ServerUIShellRendererTests",
+        "ServerUISettingsRendererTests",
+        "ServerUIRendererBindingsTests",
+        "ServerUIRendererPreflightTests",
+        "ServerUIHomeHostedTests",
+        "ServerUIRoomsRendererTests",
+        "UKHostedShellTests",
+        "UKHostedRootTests",
+        "ServerUILogicCountersHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIDialControl",
+      "swift": [
+        "ServerUIDialControlTests",
+        "ServerUIExpressionCorpusTests"
+      ],
+      "journeys": [],
+      "hosted": [
+        "ServerUIDialControlHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKDialControlView",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "ServerUIDialControlHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIDialControl",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "ServerUIDialControlHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTile",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "ServerUITileBodyHostedTests",
+        "ServerUIPartsHostedTests",
+        "ServerUIBedroomTilesHostedTests",
+        "ServerUIDeviceGapHostedTests",
+        "UKHostedSliderPowerSpinTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICallRunner",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "ServerUIDialControlHostedTests",
+        "ServerUIPreviewFlagsTests",
+        "ServerUIPartsHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIBedroomControl",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "ServerUIBedroomControlTests",
+        "ServerUIBedroomTilesHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/Features/Home/Weather/WeatherAtmosphereStyle",
+      "swift": [
+        "WeatherAtmosphereStyleTests"
+      ],
+      "journeys": [],
+      "hosted": [
+        "ServerUIHomeHostedTests",
+        "UKHostedSharedWeatherViewsTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKRecordCollectionController",
+      "swift": [],
+      "journeys": [],
+      "hosted": [
+        "ServerUIRecordScrollerTests",
+        "ServerUIRecordCollectionTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStateTile",
+      "swift": [
+        "StateTile"
+      ],
+      "hosted": [
+        "UKHostedStateTile*Tests"
+      ],
+      "journeys": [
+        "StateTileJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKArcSpinnerView",
+      "swift": [
+        "ArcSpinner"
+      ],
+      "hosted": [
+        "UKHostedStateTileViewTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKStateTileGallery",
+      "swift": [],
+      "hosted": [
+        "UKHostedStateTileViewTests"
+      ],
+      "journeys": [
+        "StateTileJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/UKHostedStateTile",
+      "swift": [],
+      "hosted": [
+        "UKHostedStateTile*Tests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Apps/iOSUITests/StateTileJourneyTests",
+      "swift": [],
+      "journeys": [
+        "StateTileJourneyTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIInk",
+      "swift": [
+        "ServerUIInkRules"
+      ],
+      "hosted": [
+        "ServerUIInkRulesHostedTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIVacuumLowering",
+      "swift": [
+        "ServerUIVacuum",
+        "VacuumLoweringSymbolTests"
+      ],
+      "hosted": [
+        "ServerUIConfiguredVacuumTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassCoreTests/ServerUIVacuumLoweringSupport.swift",
+      "swift": [
+        "ServerUIVacuum",
+        "VacuumLoweringSymbolTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassCoreTests/ServerUIFlowInference.swift",
+      "swift": [
+        "ServerUIPipelineCorpusTests",
+        "ServerUIFlowRulesTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/ServerUIFormFlow/",
+      "swift": [
+        "ServerUIFormFlowEngineTests",
+        "ServerUIFormFlowEvaluationTests",
+        "ServerUIFormFlowCompilerTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIAction",
+      "swift": [
+        "ServerUIActionEngineTests",
+        "ServerUIActionEvaluationTests",
+        "ServerUIContractCorpusTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/Optimism/GenericOptimisticStore",
+      "swift": [
+        "GenericOptimisticStoreTests",
+        "ServerUIActionEvaluationTests",
+        "OptimisticActionsTests",
+        "OptimisticFailureTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassCoreTests/ContractCorpus/evaluation/action-engine-",
+      "swift": [
+        "ServerUIActionEvaluationTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassCoreTests/ContractCorpus/evaluation/form-flow-",
+      "swift": [
+        "ServerUIFormFlowEvaluationTests",
+        "ServerUIExpressionCorpusTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/ServerUIFlow/",
+      "swift": [
+        "ServerUIFlowSessionTests",
+        "ServerUIPipelineCorpusTests",
+        "ServerUIContractCorpusTests"
+      ],
+      "hosted": [
+        "ServerUIFlowListHostedTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFlowWindows",
+      "swift": [
+        "ServerUIFlowSessionTests"
+      ],
+      "hosted": [
+        "ServerUIFlowListHostedTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUITileInk",
+      "swift": [
+        "ServerUITileInkTests",
+        "ServerUIContractCorpusTests"
+      ],
+      "hosted": [
+        "ServerUITileInkHostedTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassCore/TileActions/StateFillInk",
+      "swift": [
+        "ServerUITileInkTests",
+        "StateStyle"
+      ],
+      "hosted": [
+        "ServerUITileInkHostedTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassDesign/AuthoredTileInk",
+      "swift": [
+        "AuthoredTileInkTests",
+        "TileAction"
+      ],
+      "hosted": [
+        "ServerUITileInkHostedTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUITileInk",
+      "swift": [],
+      "hosted": [
+        "ServerUITileInkHostedTests",
+        "ServerUIStateStyleHostedTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/CaptureProvenance",
+      "swift": [],
+      "hosted": [
+        "CaptureProvenanceTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/HostedPage.swift",
+      "swift": [],
+      "hosted": [
+        "*"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/LogicWorstCase",
+      "swift": [],
+      "hosted": [
+        "LogicWorstCasePerformanceTests",
+        "ServerUILogicCountersHostedTests",
+        "LogicDocumentCapabilityTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/ServerUILogicCounters",
+      "swift": [],
+      "hosted": [
+        "ServerUILogicCountersHostedTests",
+        "LogicDocumentCapabilityTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Apps/iOSTests/ServerUIChartFixture",
+      "swift": [],
+      "hosted": [
+        "ServerUIChartHostedTests",
+        "ServerUIDialHostedTests",
+        "ServerUITextKeepRerenderHostedTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassTelemetry/LogicCost",
+      "swift": [
+        "LogicCostTests"
+      ],
+      "hosted": [
+        "ServerUILogicCountersHostedTests",
+        "LogicDocumentCapabilityTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassTelemetryTests/LogicCost",
+      "swift": [
+        "LogicCostTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Tests/HassCoreTests/ServerUILogicEvaluation",
+      "swift": [
+        "ServerUILogicEvaluationTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormView",
+      "swift": [
+        "Inventory",
+        "ServerUIFormFlow"
+      ],
+      "journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "layout_journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "hosted": [
+        "ServerUIShellRendererTests",
+        "UKServerUIFormFlowHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRecordProviders",
+      "swift": [
+        "Inventory"
+      ],
+      "journeys": [],
+      "hosted": [
+        "ServerUIBootstrapHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Tests/HassCoreTests/InventoryTestSupport.swift",
+      "swift": [
+        "Inventory",
+        "EverShelfClientTests"
+      ],
+      "journeys": []
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIFormFlow",
+      "swift": [
+        "ServerUIFormFlow",
+        "FormCamera"
+      ],
+      "journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "layout_journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "hosted": [
+        "UKServerUIFormFlowHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow",
+      "swift": [
+        "ServerUIFormFlow",
+        "FormCamera"
+      ],
+      "journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "layout_journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "hosted": [
+        "UKServerUIFormFlowHostedTests"
+      ]
+    },
+    {
+      "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKFormFlowGallery",
+      "swift": [
+        "ServerUIFormFlow"
+      ],
+      "journeys": [
+        "FormFlowJourneyTests"
+      ],
+      "hosted": [
+        "UKServerUIFormFlowHostedTests"
+      ]
+    }
+  ],
+  "changedEnvironment": {
+    "FENTON_UITEST_SPACES": "all-food"
   }
- ],
- "changedEnvironment": {
-  "FENTON_UITEST_SPACES": "all-food"
- }
 }

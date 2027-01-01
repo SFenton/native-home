@@ -33,7 +33,7 @@ final class ServerUIPreviewPlaceholderTests: XCTestCase {
         let apple = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let tests = apple.appendingPathComponent("Tests/HassCoreTests")
         var root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: tests.appendingPathComponent("ServerUIHomeFixture.json")))
-        let camera = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: tests.appendingPathComponent("ServerUICameraFixture.json")))
+
         root = try ServerUIRendererFixture.changing(root, path: "/document/assets", to: .array([]))
         root = try ServerUIRendererFixture.changing(root, path: "/document/theme/background",
             to: .object(["type": "solid", "token": "shell-base@1"]))
@@ -43,14 +43,12 @@ final class ServerUIPreviewPlaceholderTests: XCTestCase {
             "inputs": .object(["providerId": "away", "domain": "away"])])
         let sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
         root = try ServerUIRendererFixture.changing(root, path: "/document/dataSources",
-            to: .array(sources + [try XCTUnwrap(camera["source"]), away]))
-        guard case .object(var tileFields)? = camera["tile"] else { throw NSError(domain: "PlaceholderFixture", code: 1) }
-        tileFields["action"] = .object(["type": "present", "modalId": "fixture-camera-viewer", "arguments": .object([:]), "ifPresented": "reject"])
-        let tile: JSONValue = .object(tileFields)
+            to: .array(sources + [away]))
+        let tile: JSONValue = .object(["id": "demo-camera-tile", "title": "Camera", "type": "text", "layout": .object(["span": .number(1)]), "props": .object(["value": .object(["type": "literal", "value": "Camera"]), "style": "body", "unavailableText": "Camera"])])
         let modals = try XCTUnwrap(root["document"]?["modals"]?.array)
         guard case .object(var viewerModal)? = modals.first else { throw NSError(domain: "PlaceholderFixture", code: 2) }
         viewerModal["id"] = "fixture-camera-viewer"
-        viewerModal["components"] = .array([try XCTUnwrap(camera["viewer"])])
+        viewerModal["components"] = .array([])
         root = try ServerUIRendererFixture.changing(root, path: "/document/modals", to: .array(modals + [.object(viewerModal)]))
         let symbol: JSONValue = .object(["type": "sf-symbol", "name": "checkmark.circle", "rendering": "canonical", "unavailable": "reject"])
         let check: JSONValue = .object(["id": "fixture-vacation-check", "title": "Placeholder task", "type": "settings-control",
@@ -60,8 +58,7 @@ final class ServerUIPreviewPlaceholderTests: XCTestCase {
         root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components", to: .array(components + [tile, check]))
         let capabilities = try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string)
             .filter { $0 != "sh.assets.publisher@1" }
-            + ["sh.camera-stream@1", "sh.camera-tile@1", "sh.camera-video@1", "sh.camera-controls@1",
-               "sh.camera-viewer@1", "sh.settings-controls@1"]
+            + ["sh.settings-controls@1"]
         return try ServerUIRendererFixture.changing(root, path: "/capabilities",
             to: .array(Set(capabilities).sorted().map(JSONValue.string)))
     }
@@ -89,22 +86,6 @@ final class ServerUIPreviewPlaceholderTests: XCTestCase {
                        "Items already present are not added twice.")
     }
 
-    func testLiveValidatorStillRefusesCameraAndWeatherSourcesWithNoReader() throws {
-        let publication = try Self.publication()
-        let context = UKContext(store: EntityStore())
-        XCTAssertNil(context.connection)
-        XCTAssertThrowsError(try UKServerUIRenderer(publication: publication, context: context,
-                                                    backdrop: ServerUIRendererFixture.backdrop())) {
-            XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .unavailableSource)
-        }
-        let weather = UKServerUIPreviewPlaceholders.weatherReader(for: publication.document)
-        XCTAssertThrowsError(try UKServerUIRenderer(publication: publication, context: context,
-            backdrop: ServerUIRendererFixture.backdrop(), weatherReader: weather)) {
-            XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .unavailableSource,
-                           "The camera source is still refused with no camera reader.")
-        }
-    }
-
     func testPlaceholderReadersApproveOnlyTheDocumentsSourcesAndStayOffline() async throws {
         let document = try Self.publication().document
         let weather = UKServerUIPreviewPlaceholders.weatherReader(for: document)
@@ -114,13 +95,7 @@ final class ServerUIPreviewPlaceholderTests: XCTestCase {
             _ = try await weather.forecast(entityId: "weather.demo_forecast", kind: .hourly)
             XCTFail("A placeholder never answers a forecast")
         } catch { XCTAssertEqual(error as? ServerUIWeatherReader.Failure, .unapprovedEntity) }
-        let cameras = UKServerUIPreviewPlaceholders.cameraReader(for: document)
-        XCTAssertTrue(cameras.isOffline)
-        XCTAssertNil(cameras.snapshotURL("camera.demo_still"))
-        guard case .camera(_, let descriptor) = document.dataSources.first(where: {
-            if case .camera = $0 { true } else { false }
-        }) else { return XCTFail("Camera source") }
-        XCTAssertTrue(cameras.accepts(descriptor))
+
     }
 
     // MARK: Hosted UX and accessibility
@@ -148,22 +123,13 @@ final class ServerUIPreviewPlaceholderTests: XCTestCase {
             let prepared = try UKServerUIPreview.Prepared(publication: publication, context: fixtures.context, assets: assets,
                 backdrop: ServerUIRendererFixture.backdrop(), renderDirectory: directory,
                 weatherReader: UKServerUIPreviewPlaceholders.weatherReader(for: publication.document),
-                cameraReader: UKServerUIPreviewPlaceholders.cameraReader(for: publication.document), fixtures: fixtures)
+                fixtures: fixtures)
             let renderer = prepared.renderer
             let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
             defer { window.isHidden = true }
             HostedPage.layoutTracked()
             let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage, family)
             XCTAssertNil(fixtures.context.connection, family)
-
-            let camera = try XCTUnwrap(page.nodes["demo-camera-tile"]?.view, family)
-            let source = try XCTUnwrap(renderer.bindings.cameras["demo-camera-source"], family)
-            XCTAssertEqual(source.status, "Camera unavailable", family)
-            XCTAssertFalse(source.isAvailable, family)
-            XCTAssertTrue(HostedPage.labels(in: camera).contains("Camera unavailable"), "\(family): \(HostedPage.labels(in: camera))")
-            XCTAssertTrue(camera.accessibilityElementsHidden == false && (camera.isAccessibilityElement
-                          || !HostedPage.labels(in: camera).isEmpty), family)
-            XCTAssertThrowsError(try source.perform(.snapshot), family)
 
             let weather = try XCTUnwrap(renderer.bindings.weather["fixture-weather"], family)
             XCTAssertTrue(weather.offline, family)

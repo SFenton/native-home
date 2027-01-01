@@ -13,6 +13,9 @@ import UIKit
 /// Decorative: callers label the element that contains it.
 @MainActor
 final class UKCachedImageView: UIView {
+    var refreshInterval: TimeInterval? { didSet { scheduleRefresh() } }
+    private var refreshTask: Task<Void, Never>?
+    private lazy var monitor = OnScreenMonitor(view: self) { [weak self] _ in self?.scheduleRefresh() }
     var url: URL? { didSet { if url != oldValue { urlChanged() } } }
     var pipeline: ImagePipeline = .shared
     override var contentMode: UIView.ContentMode { didSet { imageView.contentMode = contentMode } }
@@ -90,6 +93,7 @@ final class UKCachedImageView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        monitor.layoutDidRun()
         imageView.frame = bounds
         placeholder?.frame = bounds
         let scale = traitCollection.displayScale
@@ -102,7 +106,18 @@ final class UKCachedImageView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        monitor.windowDidChange()
         if window != nil { startLoading() } else { loadTask?.cancel(); loadTask = nil }
+        scheduleRefresh()
+    }
+
+    private func scheduleRefresh() {
+        refreshTask?.cancel(); refreshTask = nil
+        guard let interval = refreshInterval, monitor.isOnScreen, window != nil, let url, pixelSize > 0 else { return }
+        let pixels = pixelSize
+        refreshTask = Task { [weak self, pipeline] in
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(interval)); guard !Task.isCancelled, let self, self.monitor.isOnScreen, self.window != nil else { return }; for await image in pipeline.refresh(url, maxPixel: pixels) { guard !Task.isCancelled else { return }; self.show(UIImage(cgImage: image), key: pipeline.cacheKey(for: url)) } }
+        }
     }
 
     private func startLoading() {
@@ -152,6 +167,8 @@ final class UKRemoteImageView: UIView {
     private let cached = UKCachedImageView()
     private let placeholderView = UIImageView()
     private var useFallback = false
+    var refreshInterval: TimeInterval? { get { cached.refreshInterval } set { cached.refreshInterval = newValue } }
+    var hasImage: Bool { cached.hasImage }
     private(set) var url: URL?
     private(set) var fallbackURL: URL?
     private(set) var placeholderSymbol: String

@@ -1,5 +1,23 @@
 import Foundation
 
+public enum ServerUIControlAction: Equatable, Sendable {
+    case call(ServerUICallService), player(sourceId: String, command: String)
+    public var call: ServerUICallService? { if case .call(let call) = self { call } else { nil } }
+    public var action: ServerUICompositionDocument.Action { switch self { case .call(let call): .callService(call); case .player(let id, let command): .player(sourceId: id, command: command) } }
+    public var confirmation: ServerUICompositionDocument.Confirmation? { call?.confirmation }
+    public var usesControl: Bool { call?.usesControl ?? false }
+    public var target: [String: ServerUIOperand] { call?.target ?? [:] }
+    public var data: [String: ServerUIOperand] { call?.data ?? [:] }
+    public var exemptUserIds: [String] { call?.exemptUserIds ?? [] }
+    public var sourceIds: Set<String> { call?.sourceIds ?? [] }
+    public var service: String? { call?.service }
+    public var optimistic: [ServerUICallService.Optimistic] { call?.optimistic ?? [] }
+    public var domain: String? { call?.domain }
+    public func asksConfirmation(of viewer: ServerUIViewer?, in reader: some ServerUIReading) -> Bool { call?.asksConfirmation(of: viewer, in: reader) ?? false }
+    public func resolve(_ reader: some ServerUIReading) -> ServerUICallService.Resolved? { call?.resolve(reader) }
+}
+
+
 // MARK: - Bound controls
 
 extension ServerUICompositionDocument {
@@ -91,11 +109,11 @@ extension ServerUICompositionDocument {
         public var onRelease: ServerUIContinuousAction?
         public let options: [Option]
         /// Toggle: the call that turns it on.
-        public let onAction: ServerUICallService?
+        public let onAction: ServerUIControlAction?
         /// Toggle: the call that turns it off.
-        public let offAction: ServerUICallService?
+        public let offAction: ServerUIControlAction?
         /// Stepper, slider and button: the call (`{control}` is the new number).
-        public let action: ServerUICallService?
+        public let action: ServerUIControlAction?
         /// Said while the value cannot be read.
         public let unavailableText: String
         /// A choice's options read from an entity's list, the authored ``options`` standing as the fallback (`sh.bound-options-read@1`).
@@ -105,7 +123,7 @@ extension ServerUICompositionDocument {
 
         /// Every call the control can send.
         public var actions: [ServerUICallService] {
-            [onAction, offAction, action].compactMap { $0 } + options.map(\.action) + [optionsFrom?.action].compactMap { $0 } + (color?.channels.map(\.action) ?? [])
+            [onAction, offAction, action].compactMap { $0?.call } + options.map(\.action) + [optionsFrom?.action].compactMap { $0 } + (color?.channels.map(\.action) ?? [])
         }
 
         /// The source ids the shown value depends on (what an observation of the control tracks).

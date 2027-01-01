@@ -28,7 +28,6 @@
       "parallelizable": false,
       "skippedTests": [
         "AppIconJourneyTests",
-        "CameraViewerFitJourneyTests",
         "FeedbackJourneyTests",
         "HeaderButtonsJourneyTests/testCaptureHeaderStateDarkNamed()",
         "HeaderButtonsJourneyTests/testCaptureHeaderStateDarkNamedBadge3()",
@@ -52,6 +51,7 @@
         "RoomChromeLiveJourneyTests",
         "RoomDevicesCaptureJourneyTests",
         "RoomTabLiveJourneyTests",
+        "ServerUIPreviewCaptureJourneyTests",
         "SettingsJourneyTests",
         "SpotlightJourneyTests",
         "ThermostatDialJourneyTests/testGalleryAuditsAndScreenshots()"

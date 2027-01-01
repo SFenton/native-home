@@ -23,6 +23,7 @@ public struct ServerUIStack: Equatable, Sendable {
         case accessibilitySize = "accessibility-size"
         /// The children that must fit beside each other do not.
         case overflow
+        case singlePane = "single-pane"
     }
 
     /// One group of a stack's children: the children it holds, by id, laid out along the stack's other axis.

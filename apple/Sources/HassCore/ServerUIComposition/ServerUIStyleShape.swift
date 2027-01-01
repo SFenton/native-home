@@ -69,7 +69,7 @@ extension ServerUICompositionShape {
         "groups": .optional(array(stackGroup, 16)),
         "actionScope": .optional(.choice(ServerUIStack.ActionScope.allCases.map(\.rawValue))),
         "collapse": .optional(object([
-            "to": fixed("vertical"), "when": array(.choice(ServerUIStack.Trigger.allCases.map(\.rawValue)), 2, minimum: 1),
+            "to": fixed("vertical"), "when": array(.choice(ServerUIStack.Trigger.allCases.map(\.rawValue)), 3, minimum: 1),
             "fits": .optional(array(id, 16)), "spacing": .optional(space), "groups": .optional(array(stackGroup, 16))
         ])),
         "dividers": .optional(line),

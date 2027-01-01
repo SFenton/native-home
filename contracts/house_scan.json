@@ -68,10 +68,7 @@
       "button.vs",
       "calendar.badge",
       "camera.apns",
-      "camera.control",
       "camera.fill",
-      "camera.layout",
-      "camera.viewer",
       "climate.columns",
       "climate.contact",
       "climate.detail",
@@ -348,7 +345,7 @@
           "apple/Sources/": 555
         },
         "vacuum": {
-          "apple/Sources/": 1283
+          "apple/Sources/": 1281
         },
         "wake light": {
           "apple/Sources/": 306

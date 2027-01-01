@@ -6,7 +6,7 @@
 
 | Topic | Docs say | Code does | Where |
 |---|---|---|---|
-| Camera viewer | `split-view.md`: full-screen modal; `iphone.md`: `.large` detents | `hassSheet(.page, .full, appearance: .dark)`; fitted detent is uncommitted in the primary checkout | `components/cameras`, `proposals/camera-viewer-fit` |
+| Camera viewer | `split-view.md`: full-screen modal; `iphone.md`: `.large` detents | `hassSheet(.page, .full, appearance: .dark)`; fitted detent is uncommitted in the primary checkout | `components/cameras`, `proposals/video-player-fit` |
 | Sign-in | `split-view.md`: full-screen modal | A root layer under `RootView`, not a modal | `pages/login` |
 | Settings and Chores splits | `split-view.md`: Settings leading pane + detail; Chores lists split to detail | Settings is a tab with pushes; `OnDemandSplitStack` has no adopter; chore edits are sheets, sub-pages push full width | `pages/settings`, `pages/chores` |
 | Zoom transitions | `motion.md` s3: room, camera, recipe tiles zoom; `patterns/motion.md`: overview room tiles; owner 2026-10-22: none inside sheets | `zoomSource` and `zoomDestination` have no call sites; plain push or sheet | `flows/zoom-transition` (`designed-not-wired`) |

@@ -24,9 +24,9 @@
   Mock.mount({
     kind: 'page', id: 'security', title: 'Security', area: 'security', status: 'shipped',
     summary: 'The Security tab: the Security and Contact Sensors chips, the alarm card on a module, Doors as tiles (a lock and two garage doors), guests while a toggle is on, cameras, and the hidden Car section. Sample data is the debug gallery fixture.',
-    source: ['apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift', 'apple/Sources/HassUI/Features/Home/CameraGrid.swift', 'apple/Sources/HassCore/TileActions/StateStyle.swift'],
+    source: ['apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift', 'apple/Sources/HassUI/UIKitPort/Features/Streams/UKStreamVideoView.swift', 'apple/Sources/HassCore/TileActions/StateStyle.swift'],
     spec: ['.agents/pages/security/spec.md', '.agents/pages/security/ios.md', '.agents/design/direction-g.md'],
-    patterns: ['status-rail', 'dynamic-grid', 'camera-streams', 'entity-tile', 'optimistic-actions', 'motion'],
+    patterns: ['status-rail', 'dynamic-grid', 'video-player', 'entity-tile', 'optimistic-actions', 'motion'],
     hig: ['Tab bars', 'Alerts', 'Color', 'Dynamic Type', 'HomeKit: cameras'],
     entities: ['alarm_control_panel.demo_alarm_control_panel_1', 'lock.demo_lock_2', 'cover.demo_garage_door_2', 'cover.demo_garage_door_1', 'binary_sensor.demo_contact_2', 'lock.demo_lock_1'],
     kitComponents: ['ChipRail', 'StatusChip', 'AlarmPanel', 'GlassTile', 'TileGrid', 'PageSectionHeader', 'CameraTile', 'TabBar', 'NavigationGlass', 'ReconnectingArc', 'OfflineChip'],

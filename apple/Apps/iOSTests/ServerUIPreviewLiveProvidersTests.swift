@@ -439,11 +439,9 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
                                       EntityState(entityId: item.entityId, state: "off")] + BedroomFixtures.states(.waking) + self.commandableSnapshots(adminLists: adminPage.lists))
             let backdrop = try ServerUIRendererFixture.backdrop()
             let supply = try providers.supply(for: publication, blur: backdrop.blur)
-            let cameraPool = ServerUICameraHostedFixture.inertPool()
-            let cameraReader = live.cameraReader(for: publication.document, pool: cameraPool)
+            let cameraPool = StreamPool(modes: [], observesApp: false)
             let prepared = try UKServerUIPreview.Prepared(publication: publication, context: live.context, assets: assets,
                 backdrop: backdrop, renderDirectory: directory, cameraPool: cameraPool,
-                weatherReader: live.weatherReader(for: publication.document), cameraReader: cameraReader,
                 live: supply)
             let renderer = prepared.renderer
             XCTAssertTrue(renderer.bindings.cameraPool === cameraPool, family)
@@ -698,12 +696,10 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
             let (live, providers, _) = try make()
             let backdrop = try ServerUIRendererFixture.backdrop()
             let supply = try providers.supply(for: publication, blur: backdrop.blur)
-            let cameraPool = ServerUICameraHostedFixture.inertPool()
-            let cameraReader = live.cameraReader(for: publication.document, pool: cameraPool)
+            let cameraPool = StreamPool(modes: [], observesApp: false)
             let prepared = try UKServerUIPreview.Prepared(publication: publication, context: live.context, assets: assets,
                 backdrop: backdrop, renderDirectory: directory, cameraPool: cameraPool,
                 weatherReader: live.weatherReader(for: publication.document),
-                cameraReader: cameraReader,
                 live: supply)
             let renderer = prepared.renderer
             XCTAssertTrue(renderer.bindings.cameraPool === cameraPool, family)
@@ -731,21 +727,13 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         let assets = try await stagedAssets(publication)
         let (live, providers, _) = try make()
         let backdrop = try ServerUIRendererFixture.backdrop()
-        let cameraPool = ServerUICameraHostedFixture.inertPool()
-        let cameraReader = live.cameraReader(for: publication.document, pool: cameraPool)
+        let cameraPool = StreamPool(modes: [], observesApp: false)
         let prepared = try UKServerUIPreview.Prepared(publication: publication, context: live.context, assets: assets,
             backdrop: backdrop, renderDirectory: directory, cameraPool: cameraPool,
-            weatherReader: live.weatherReader(for: publication.document), cameraReader: cameraReader,
             live: providers.supply(for: publication, blur: backdrop.blur))
-        let source = try XCTUnwrap(prepared.renderer.bindings.cameras["demo-camera-source"])
+
 
         XCTAssertTrue(prepared.renderer.bindings.cameraPool === cameraPool)
-        XCTAssertTrue(source.pool === cameraPool)
-        XCTAssertTrue(source.reader === cameraReader)
-        XCTAssertFalse(cameraPool.shouldRun(source.camera))
-        cameraReader.setVisible(source.camera, true)
-        XCTAssertTrue(cameraPool.shouldRun(source.camera), "The reader's lease must be visible to the renderer's pool")
-        cameraReader.setVisible(source.camera, false)
     }
 
     func testFixturesModeKeepsTheDemoHouseProviders() async throws {
@@ -761,7 +749,7 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         let prepared = try UKServerUIPreview.Prepared(publication: publication, context: fixtures.context, assets: assets,
             backdrop: ServerUIRendererFixture.backdrop(), renderDirectory: directory,
             weatherReader: fixtures.weatherReader(for: publication.document),
-            cameraReader: UKServerUIPreviewPlaceholders.cameraReader(for: publication.document), fixtures: fixtures)
+            fixtures: fixtures)
         XCTAssertEqual(Set(fixtures.settings.keys), ["household", "away", "profile", "preferences", "performance",
                                                     "feedback-bug", "feedback-feature"])
         XCTAssertTrue(fixtures.records.collections["records-groceries"] is UKServerUIChoresCollection)

@@ -94,6 +94,7 @@ extension ServerUICompositionCompiler {
             let collapse = try props.field("collapse")
             if value.axis != .horizontal { add(.invalidCombination, collapse.pointer) }
             let when: [ServerUIStack.Trigger] = try collapse.field("when").array().map { try $0.enumeration() }
+            if when.contains(.singlePane) { require("stack-single-pane") }
             if Set(when).count != when.count { add(.invalidValue, collapse.path("when")) }
             var fits: [String] = []
             if collapse.value["fits"] != nil {

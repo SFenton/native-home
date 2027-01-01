@@ -198,7 +198,7 @@ private final class StubAudioDelegate: NSObject, RTCAudioDeviceDelegate, @unchec
 @MainActor
 final class CameraAudioHostedTests: XCTestCase {
     func testSoundIsOffUntilACameraIsUnmutedAndTurnsOffAgain() {
-        let session = CameraAudioSession.shared
+        let session = StreamAudioSession.shared
         session.setAudible(false)
         XCTAssertFalse(session.isAudible)
         session.setAudible(true)
@@ -210,7 +210,7 @@ final class CameraAudioHostedTests: XCTestCase {
     }
 
     func testThePlayoutDeviceIsReceiveOnlyAndNeverRecords() {
-        let device = CameraPlayoutDevice.shared
+        let device = StreamPlayoutDevice.shared
         XCTAssertEqual(device.deviceOutputSampleRate, 48_000)
         XCTAssertEqual(device.deviceInputSampleRate, 48_000)
         XCTAssertEqual(device.outputNumberOfChannels, 1)
@@ -227,7 +227,7 @@ final class CameraAudioHostedTests: XCTestCase {
     }
 
     func testPlayoutStartsAndStopsWithWebRTCAndOnlyRunsWhileAudible() {
-        let device = CameraPlayoutDevice.shared
+        let device = StreamPlayoutDevice.shared
         let delegate = StubAudioDelegate()
         XCTAssertTrue(device.initialize(with: delegate))
         XCTAssertTrue(device.isInitialized && device.isPlayoutInitialized)
@@ -360,7 +360,7 @@ private final class PeerReports: @unchecked Sendable {
 }
 
 @MainActor
-final class WebRTCCameraPeerHostedTests: XCTestCase {
+final class WebRTCStreamPeerHostedTests: XCTestCase {
     private func waitUntil(_ timeout: TimeInterval = 8, _ condition: () -> Bool) async {
         let end = Date().addingTimeInterval(timeout)
         while !condition(), Date() < end { try? await Task.sleep(for: .milliseconds(50)) }
@@ -368,7 +368,7 @@ final class WebRTCCameraPeerHostedTests: XCTestCase {
 
     func testANewPeerIsReceiveOnlyWithMutedAudio() async throws {
         let reports = PeerReports()
-        let peer = try XCTUnwrap(WebRTCCameraPeer(socketURL: URL(string: "ws://127.0.0.1:1/x")!, onFirstFrame: reports.frame, onFailure: reports.failed))
+        let peer = try XCTUnwrap(WebRTCStreamPeer(socketURL: URL(string: "ws://127.0.0.1:1/x")!, onFirstFrame: reports.frame, onFailure: reports.failed))
         XCTAssertNotNil(peer.videoTrack)
         XCTAssertNotNil(peer.audioTrack)
         XCTAssertTrue(peer.isMuted, "Cameras open muted")
@@ -384,7 +384,7 @@ final class WebRTCCameraPeerHostedTests: XCTestCase {
 
     func testAnUnreachableSignallingServerFailsOnceAndStopsReportingAfterThat() async throws {
         let reports = PeerReports()
-        let peer = try XCTUnwrap(WebRTCCameraPeer(socketURL: URL(string: "ws://127.0.0.1:1/api/webrtc/ws")!, onFirstFrame: reports.frame, onFailure: reports.failed))
+        let peer = try XCTUnwrap(WebRTCStreamPeer(socketURL: URL(string: "ws://127.0.0.1:1/api/webrtc/ws")!, onFirstFrame: reports.frame, onFailure: reports.failed))
         peer.start()
         await waitUntil { reports.snapshot.failures > 0 }
         XCTAssertEqual(reports.snapshot.failures, 1)
@@ -398,7 +398,7 @@ final class WebRTCCameraPeerHostedTests: XCTestCase {
         let url = await server.start()
         defer { server.stop() }
         let reports = PeerReports()
-        let peer = try XCTUnwrap(WebRTCCameraPeer(socketURL: url, onFirstFrame: reports.frame, onFailure: reports.failed))
+        let peer = try XCTUnwrap(WebRTCStreamPeer(socketURL: url, onFirstFrame: reports.frame, onFailure: reports.failed))
         peer.start()
         await waitUntil { server.messages.contains { text in if case .offer? = WebRTCSignal(text: text) { true } else { false } } }
         let offer = try XCTUnwrap(server.messages.compactMap { text -> String? in
@@ -417,7 +417,7 @@ final class WebRTCCameraPeerHostedTests: XCTestCase {
         let url = await server.start()
         defer { server.stop() }
         let reports = PeerReports()
-        let peer = try XCTUnwrap(WebRTCCameraPeer(socketURL: url, onFirstFrame: reports.frame, onFailure: reports.failed))
+        let peer = try XCTUnwrap(WebRTCStreamPeer(socketURL: url, onFirstFrame: reports.frame, onFailure: reports.failed))
         peer.start()
         await waitUntil { reports.snapshot.failures > 0 }
         XCTAssertEqual(reports.snapshot.failures, 1)
@@ -425,7 +425,7 @@ final class WebRTCCameraPeerHostedTests: XCTestCase {
 
     func testThePeerReportsFailureWhenWebRTCSaysItFailedOrClosed() async throws {
         let reports = PeerReports()
-        let peer = try XCTUnwrap(WebRTCCameraPeer(socketURL: URL(string: "ws://127.0.0.1:1/x")!, onFirstFrame: reports.frame, onFailure: reports.failed))
+        let peer = try XCTUnwrap(WebRTCStreamPeer(socketURL: URL(string: "ws://127.0.0.1:1/x")!, onFirstFrame: reports.frame, onFailure: reports.failed))
         let rtc = RTCPeerConnectionFactory()
         let other = try XCTUnwrap(rtc.peerConnection(with: RTCConfiguration(), constraints: RTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil), delegate: nil))
         peer.peerConnection(other, didChange: RTCPeerConnectionState.connected)

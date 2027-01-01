@@ -9,7 +9,7 @@ Decision: [action-navigation-tiles](../design/action-navigation-tiles.md). Archi
 - **State tile:** `state-tile` is a generic node. It binds an entity and an authored style id; its optional discs are authored in `props` and use `action` rules. The body may run a named disc through `bodyDiscId`. The wire does not name devices, room power or preset action kinds.
 - **Navigation tile:** `navigation-tile` supplies a chevron and optional discs; its action is navigation. Optional `titleProviderId` resolves a title from the configured source. `props.family` is not supported.
 - **Inline alert:** `inline-alert` is an independent generic node. It carries severity, a message, optional title and symbol, and an optional labelled action. It is not an action tile. See [the inline alert design](../design/action-navigation-tiles.md).
-- **Retained standalone nodes:** `room-card` (no `props.power`), `room-chip`, `room-overview-tile` (no `props.powerSourceId`), `camera-tile` and `remote-control(kind: "app")` remain. Explicit generic service actions replace retired power, script, source-selection and action tile providers.
+- **Retained standalone nodes:** `room-card` (no `props.power`), `room-chip`, `room-overview-tile` (no `props.powerSourceId`), `video` and `remote-control(kind: "app")` remain. Explicit generic service actions replace retired power, script, source-selection and action tile providers.
 - **Security System:** an authored stack of generic parts, not an application-specific node. See [cards built from parts](../design/state-styles.md#cards-built-from-parts).
 
 ## Actions and feedback

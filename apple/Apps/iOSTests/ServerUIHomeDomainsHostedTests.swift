@@ -22,10 +22,6 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
             if case .homeWeather(_, let config) = source { return config.weatherEntityId }
             return nil
         }
-        let cameras = publication.document.dataSources.compactMap { source -> ServerUICameraDescriptor? in
-            if case .camera(_, let config) = source { return config }
-            return nil
-        }
         let ids = publication.document.dataSources.flatMap { source -> [String] in
             if case .homeStatus(_, let config) = source { return config.entityIds }
             if case .haEntity(_, .literal(let entity)) = source { return [entity] }
@@ -40,11 +36,8 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         let reader = ServerUIWeatherReader(entityIds: Set(weather)) { entity, _ in
             .object([entity: .object(["forecast": .array([])])])
         }
-        let cameraReader = UKCameraReadProvider(descriptors: cameras, appear: { _ in }, disappear: { _ in },
-            retry: { _ in }, snapshotURL: { _ in nil }, offline: { false })
         return try UKServerUIRenderer(publication: publication, context: UKContext(store: store, caller: caller),
-            backdrop: ServerUIRendererFixture.backdrop(), cameraPool: ServerUICameraHostedFixture.inertPool(),
-            weatherReader: reader, cameraReader: cameraReader)
+            backdrop: ServerUIRendererFixture.backdrop(), weatherReader: reader)
     }
 
     override func tearDown() async throws {

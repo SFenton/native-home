@@ -4,18 +4,14 @@
   "suites": {
     "action-engine": {
       "description": "Isolated action engine gallery prompts, Undo and failure feedback",
-      "include": ["ActionEngineJourneyTests"]
+      "include": [
+        "ActionEngineJourneyTests"
+      ]
     },
     "room-devices": {
       "description": "RoomDevices*JourneyTests (feature area)",
       "include": [
         "RoomDevices*JourneyTests"
-      ]
-    },
-    "camera": {
-      "description": "Camera*JourneyTests (feature area)",
-      "include": [
-        "Camera*JourneyTests"
       ]
     },
     "light-appearance": {
@@ -344,6 +340,12 @@
       "include": [
         "TileLayoutJourneyTests/testTileLayout*KeepsTargetsAndEqualRowHeights",
         "TileLayoutJourneyTests/testTileLayoutRowShorterThanStack"
+      ]
+    },
+    "camera": {
+      "description": "Preserved form-camera journey",
+      "include": [
+        "FormFlowJourneyTests"
       ]
     }
   }

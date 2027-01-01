@@ -54,14 +54,9 @@ public enum HomeConfig {
             self.recordingScriptEntityId = recordingScriptEntityId
         }
 
-        /// Starts or stops a manual recording (web `toggleRecording`: `script.turn_on`; the script toggles).
-        public var recordCall: ServiceCall? {
-            recordingScriptEntityId.map { ServiceCall("script", "turn_on", target: $0) }
-        }
+
     }
 
-    /// Home cameras in web order: the server's document.
-    public static var cameras: [Camera] { HouseConfigSource.active.read { $0.home.cameras } ?? [] }
 
     // MARK: - Lights
 

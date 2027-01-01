@@ -41,6 +41,7 @@ extension ServerUIComponentExpansion {
         private(set) var usesValues = false
         /// Whether any entry owns a Data Flow, so the document needs `sh.repeat@1`.
         private(set) var ownsFlows = false
+        private(set) var ownsStreams = false
 
         // MARK: - Walk
 
@@ -88,6 +89,7 @@ extension ServerUIComponentExpansion {
                 let body = sanitize(item["node"] ?? .null, at: at + "/node")
                 let entities = item["sources"]?.array ?? [], flows = item["flows"]?.array ?? []
                 if !flows.isEmpty { ownsFlows = true }
+                if entities.contains(where: { $0["model"]?.string == "stream@1" }) { ownsStreams = true }
                 let sources = entities + flows
                 let entry = Entry(
                     index: index, id: id, node: body,

@@ -70,8 +70,17 @@ extension UKServerUIPage {
                           renderer: UKServerUIRenderer) {
         let installation = entry.installBoundCallbacks(nodeKey: nodeKey, control: control)
         switch (control.kind, control.surface) {
+        case (.button, .tile):
+            guard let view = entry.view as? UKGlassTileView, let action = control.action else { return }
+            entry.bag.observe { [weak self, weak view, weak renderer] in
+                guard let self, let view, let renderer else { return }
+                let subtitle = control.row.subtitle.flatMap { renderer.bindings.string($0).value }
+                let spec = TileActionSpec(id: "button", verb: control.node.title, symbol: control.icon?.drawn ?? "play", isOn: false, phase: installation.isEnabled(control.node, in: renderer.reader()) ? .ready : .unavailable, feedback: .optimistic)
+                let model = UKGlassTileModel(title: control.node.title, subtitle: subtitle, symbol: control.icon?.drawn ?? "play", family: .neutral, isActive: false, behavior: .perform("button"), actions: [spec].items, identifier: control.node.id)
+                view.configure(model, environment: UKTileEnvironment(context: self.context), animated: false, perform: { [weak self, weak view] _ in guard let self, let view else { return }; renderer.activate(action.action, from: self, source: view, site: control.node.id) })
+            }
         case (.button, _):
-            guard let wrapper = entry.view as? UKServerUIPrimaryButton, let call = control.action else { return }
+            guard let wrapper = entry.view as? UKServerUIPrimaryButton, let action = control.action, let call = action.call else { return }
             entry.bag.observe { [weak self, weak entry, weak wrapper, weak renderer] in
                 guard let self, let entry, let wrapper, let renderer,
                       self.renderer === renderer, entry.view === wrapper,
@@ -143,7 +152,7 @@ extension UKServerUIPage {
                 let isOn = state == .yes, unknown = state == .unknown
                 let busy = renderer.callRunner.isBusy(node: control.node.id)
                 let failed = renderer.callRunner.isFailed(node: control.node.id)
-                let call = isOn ? control.offAction : control.onAction
+                let call = (isOn ? control.offAction : control.onAction)?.call
                 let allowed = installation.isEnabled(control.node, in: renderer.reader())
                 let symbol = control.icon?.drawn ?? "power"
                 var confirmation: TileActionSpec.Confirmation?
@@ -155,7 +164,7 @@ extension UKServerUIPage {
                 let spec = TileActionSpec(id: "toggle", verb: isOn ? "Turn Off" : "Turn On", symbol: symbol, isOn: isOn,
                                           phase: unknown || !allowed ? .unavailable : (busy ? .inFlight : .ready), feedback: .optimistic,
                                           isError: failed, confirmation: confirmation)
-                var model = UKGlassTileModel(title: control.node.title, subtitle: unknown ? control.unavailableText : (isOn ? "On" : "Off"),
+                var model = UKGlassTileModel(title: control.node.title, subtitle: control.row.subtitle.flatMap { renderer.bindings.string($0).value } ?? (unknown ? control.unavailableText : (isOn ? "On" : "Off")),
                                              symbol: symbol, family: .neutral, isActive: isOn, isUnavailable: unknown, isError: failed,
                                              behavior: .perform("toggle"), actions: [spec].items, identifier: control.node.id)
                 model.stateCandidates = ["On", "Off", control.unavailableText]
@@ -165,7 +174,7 @@ extension UKServerUIPage {
                     renderer.withCellScope(of: view) {
                         let now = control.isOn?.evaluate(renderer.reader()) ?? .unknown
                         guard now != .unknown, installation.isEnabled(control.node, in: renderer.reader()),
-                              let call = now == .yes ? control.offAction : control.onAction else { return }
+                              let call = (now == .yes ? control.offAction : control.onAction)?.call else { return }
                         // The tile already asked the question it was configured with, when the direction has not flipped since.
                         renderer.activate(.callService(call), from: self, source: view, control: .bool(now != .yes),
                                           site: control.node.id + (now == .yes ? "#off" : "#on"),
@@ -191,7 +200,7 @@ extension UKServerUIPage {
                         guard installation.isEnabled(control.node, in: renderer.reader()),
                               case .bool(let requested)? = value,
                               slot == (requested ? "on" : "off"),
-                              (requested ? control.onAction : control.offAction) == call else { return }
+                              (requested ? control.onAction : control.offAction)?.call == call else { return }
                         let current = control.isOn?.evaluate(renderer.reader()) ?? .unknown
                         guard current != .unknown, requested != (current == .yes) else { return }
                     }
@@ -218,7 +227,7 @@ extension UKServerUIPage {
                                 case .unknown: currentOn = nil
                                 }
                                 let enabled = installation.isEnabled(control.node, in: renderer.reader())
-                                let currentAction = requested ? control.onAction : control.offAction
+                                let currentAction = (requested ? control.onAction : control.offAction)?.call
                                 guard confirmation.admits(ownerIsCurrent: true, enabled: enabled,
                                                           currentOn: currentOn, currentAction: currentAction) else {
                                     return nil

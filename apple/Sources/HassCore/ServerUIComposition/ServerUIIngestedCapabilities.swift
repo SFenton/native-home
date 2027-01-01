@@ -111,7 +111,7 @@ public enum ServerUIIngestedCapabilities {
     /// A Tile Grid populated by a typed navigation collection.
     public static let navigationItemsGrid = ["sh.grid-navigation-items@1"]
     /// A Video with an optional provider-owned control strip.
-    public static let videoCameraSource = ["sh.video-camera-source@1"]
+    public static let videoCameraSource: [String] = []
     public static let weatherCurrentReads = ["sh.weather-current-reads@1"]
     public static let weatherForecastReads = ["sh.weather-forecast-reads@1"]
     /// Generic reads of the frozen briefing and its ordered sentence records.

@@ -119,13 +119,14 @@ extension ServerUICompositionDocument {
 }
 
 public struct ServerUITileArtwork: Equatable, Sendable {
-    public enum Source: Equatable, Sendable { case asset(String), entityPicture(String) }
+    public enum Source: Equatable, Sendable { case asset(String), entityPicture(String), entityPictureOperand(ServerUIOperand), request(ServerUIHttpReference) }
     public enum Placement: String, Sendable { case icon, fill }
     public enum Fit: String, Sendable { case contain, cover }
     public let source: Source
     public let placement: Placement
     public let fit: Fit
     public let background: ServerUICompositionDocument.TileFill?
+    public var refreshSeconds: Int? = nil
 }
 
 // MARK: - Overrides

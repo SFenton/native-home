@@ -74,6 +74,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
 
     /// Additional strictly negotiated extensions understood by the pure compiler.
     public static let supportedCapabilities = firstSliceCapabilities + [
+        "sh.stream@1", "sh.video@1", "sh.player-action@1", "sh.overlay-content@1", "sh.stack-single-pane@1", "sh.control-tile-parts@1", "sh.component-stream-source@1", "sh.dynamic-artwork@1", "sh.image-refresh@1",
         "sh.supporting-text-styles@1",
         "sh.section-title@1",
         "sh.surface-title-source@1",
@@ -108,9 +109,9 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.remote-hue-input@1", "sh.remote-card@1", "sh.sprinkler-state@1",
         "sh.vacuum@1", "sh.vacuum-map@1", "sh.vacuum-controls@1", "sh.vacuum-auto-clean@1",
         "sh.vacuum-outcomes@1", "sh.vacuum-area@1", "sh.inventory-list@1",
-        "sh.household-away-status@1", "sh.profile-account@1", "sh.camera-stream@1", "sh.settings-controls@1",
-        "sh.camera-tile@1", "sh.camera-video@1", "sh.camera-controls@1",
-        "sh.camera-viewer@1", "sh.bootstrap-policy@1", "sh.bootstrap-message@1",
+        "sh.household-away-status@1", "sh.profile-account@1", "sh.settings-controls@1",
+
+        "sh.bootstrap-policy@1", "sh.bootstrap-message@1",
         "sh.bootstrap-notifications@1", "sh.activity-presentation@1", "sh.native-extensions@1", "sh.route-links@1",
         "sh.media-remote-config@1", "sh.bedroom-config@1", "sh.custom-lights@1", "sh.sprinkler-controller@1",
         "sh.remote-speaker-targets@1",

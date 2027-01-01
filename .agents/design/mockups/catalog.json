@@ -45,7 +45,7 @@
         "status-rail",
         "dynamic-grid",
         "weather",
-        "camera-streams",
+        "video-player",
         "page-backdrop"
       ],
       "presentedFrom": [],
@@ -53,7 +53,7 @@
         "room-overview-lights",
         "room-overview-occupancy",
         "security-system-sheet",
-        "camera-viewer",
+        "video-player",
         "weather-sheet"
       ],
       "devices": [
@@ -101,12 +101,12 @@
       "patterns": [
         "status-rail",
         "dynamic-grid",
-        "camera-streams"
+        "video-player"
       ],
       "presentedFrom": [],
       "presents": [
         "security-system-sheet",
-        "camera-viewer"
+        "video-player"
       ],
       "devices": [
         "iphone",
@@ -3828,64 +3828,30 @@
       "weight": 0.5
     },
     {
-      "id": "camera-photos-denied-alert",
+      "id": "video-player",
       "kind": "modal",
       "area": "cameras",
-      "title": "Allow Photos Access (alert)",
-      "path": "modals/cameras/camera-photos-denied-alert",
+      "title": "Video player",
+      "path": "modals/cameras/video-player",
       "sources": [
-        "apple/Sources/HassUI/Features/Cameras/CameraViewer.swift"
-      ],
-      "docs": [],
-      "patterns": [],
-      "presentedFrom": [
-        "camera-viewer"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "always-dark",
-      "statesHint": [
-        "default"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "media-lights-cameras",
-      "mockup": "modals/cameras/camera-photos-denied-alert/camera-photos-denied-alert.html",
-      "status": "shipped",
-      "presentation": "alert",
-      "weight": 0.5
-    },
-    {
-      "id": "camera-viewer",
-      "kind": "modal",
-      "area": "cameras",
-      "title": "Camera viewer (live video, always dark)",
-      "path": "modals/cameras/camera-viewer",
-      "sources": [
-        "apple/Sources/HassUI/Features/Cameras/CameraViewer.swift",
-        "apple/Sources/HassUI/Features/Cameras/CameraLiveView.swift",
-        "apple/Sources/HassUI/Features/Cameras/CameraLiveModel.swift"
+        "apple/Sources/HassUI/UIKitPort/Features/Streams/UKStreamVideoView.swift",
+        "apple/Sources/HassUI/Features/Streams/StreamPool.swift",
+        "apple/Sources/HassUI/Features/Streams/StreamLiveModel.swift"
       ],
       "docs": [
-        ".agents/patterns/camera-streams.md",
+        ".agents/patterns/video-player.md",
         ".agents/pages/home/ios.md",
         ".agents/design/direction-g.md"
       ],
       "patterns": [
-        "camera-streams",
+        "video-player",
         "modal-sheet"
       ],
       "presentedFrom": [
         "home",
         "security"
       ],
-      "presents": [
-        "camera-photos-denied-alert"
-      ],
+      "presents": [],
       "devices": [
         "iphone",
         "duo",
@@ -3911,7 +3877,7 @@
       ],
       "inFlight": null,
       "owner": "media-lights-cameras",
-      "mockup": "modals/cameras/camera-viewer/camera-viewer.html",
+      "mockup": "modals/cameras/video-player/video-player.html",
       "status": "shipped",
       "presentation": "sheet (page, dark; full on main, fitted in flight)",
       "deviceNote": "iPad: page sheet, split (video left, controls right) when the sheet is >= 640 pt wide. The fitted change drops full height.",
@@ -5882,93 +5848,6 @@
       "mockup": "components/vacation/vacation-date-fields/vacation-date-fields.html",
       "status": "shipped",
       "weight": 1
-    },
-    {
-      "id": "camera-controls",
-      "kind": "component",
-      "area": "cameras",
-      "title": "Camera controls (Snapshot, Sound, Record)",
-      "path": "components/cameras/camera-controls",
-      "sources": [
-        "apple/Sources/HassUI/Features/Cameras/CameraViewer.swift"
-      ],
-      "docs": [
-        ".agents/design/direction-g.md"
-      ],
-      "patterns": [],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "always-dark",
-      "statesHint": [
-        "idle",
-        "saving (pulse)",
-        "saved",
-        "not saved",
-        "muted|sound on",
-        "record off|recording",
-        "stacked vertical at AX"
-      ],
-      "motionHint": [
-        "recording pulses; snapshot pulses while saving"
-      ],
-      "inFlight": null,
-      "owner": "media-lights-cameras",
-      "mockup": "components/cameras/camera-controls/camera-controls.html",
-      "status": "shipped",
-      "weight": 1
-    },
-    {
-      "id": "camera-tile",
-      "kind": "component",
-      "area": "cameras",
-      "title": "Camera tile and grid (2x2, live over snapshot)",
-      "path": "components/cameras/camera-tile",
-      "sources": [
-        "apple/Sources/HassUI/Features/Home/CameraGrid.swift",
-        "apple/Sources/HassUI/Features/Cameras/CameraLiveView.swift",
-        "apple/Sources/HassUI/Features/Cameras/CameraStreamPool.swift"
-      ],
-      "docs": [
-        ".agents/patterns/camera-streams.md",
-        ".agents/design/direction-g.md"
-      ],
-      "patterns": [
-        "camera-streams",
-        "dynamic-grid",
-        "image-cache"
-      ],
-      "presentedFrom": [],
-      "presents": [
-        "camera-viewer"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page",
-      "statesHint": [
-        "connecting (snapshot only)",
-        "live (red dot + name)",
-        "stalled/failed (snapshot)",
-        "four tiles 1:0.78",
-        "redacted",
-        "behind another tab (stream stops)"
-      ],
-      "motionHint": [
-        "tiles rise one after another on arrival",
-        "shared stream pool: a tile and the viewer show the same stream"
-      ],
-      "inFlight": null,
-      "owner": "media-lights-cameras",
-      "mockup": "components/cameras/camera-tile/camera-tile.html",
-      "status": "shipped",
-      "weight": 2
     },
     {
       "id": "location-account-section",
@@ -8654,19 +8533,6 @@
       "mockup": "proposals/alert-conventions/alert-conventions.html",
       "note": "Decided 2026-10-24: the table as written.",
       "shippedIn": "#163"
-    },
-    {
-      "id": "camera-viewer-fit",
-      "kind": "proposal",
-      "area": "proposals",
-      "title": "Camera Viewer Fit",
-      "path": "proposals/camera-viewer-fit",
-      "sources": [],
-      "status": "decided",
-      "decision": ".agents/patterns/modal-sheet.md",
-      "mockup": "proposals/camera-viewer-fit/camera-viewer-fit.html",
-      "note": "Owner 2026-10-23: the viewer is fitted like Security System.",
-      "shippedIn": "#180"
     },
     {
       "id": "colour-contrast",

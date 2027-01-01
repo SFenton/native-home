@@ -57,7 +57,7 @@ final class UKHostedGalleryDriveTests: DemoHouseTestCase {
     }
 
     func testDesignControlsAndListsGalleriesTakeInput() {
-        run([Variant(.thermostatDial), Variant(.motion), Variant(.cameraViewer), Variant(.floatingActions, ["FENTON_UK_EXTRAS": "1"]), Variant(.modalSizing, ["FENTON_GALLERY_MODAL_OPEN": "1"])],
+        run([Variant(.thermostatDial), Variant(.motion), Variant(.floatingActions, ["FENTON_UK_EXTRAS": "1"]), Variant(.modalSizing, ["FENTON_GALLERY_MODAL_OPEN": "1"])],
             size: CGSize(width: 393, height: 2400))
     }
 }

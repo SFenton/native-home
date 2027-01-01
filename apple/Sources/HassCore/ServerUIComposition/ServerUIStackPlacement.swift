@@ -98,6 +98,8 @@ public enum ServerUIStackPlacement {
                                 align: ServerUIStack.Align, distribution: ServerUIStack.Distribution, dividerWidth: Double?,
                                 width: Double, height: (String, Double) -> Double) -> Result {
         var widths = groups.map { $0.1.map(\.width).max() ?? 0 }
+        let growers = groups.indices.filter { groups[$0].0.grow }
+        if growers.count > 1 { for index in growers { widths[index] = 0 } }
         let gaps = between * Double(groups.count - 1)
         let total = widths.reduce(0, +) + gaps
         var extraGap = 0.0
@@ -115,7 +117,6 @@ public enum ServerUIStackPlacement {
             }
         } else {
             let leftover = width - total
-            let growers = groups.indices.filter { groups[$0].0.grow }
             if !growers.isEmpty {
                 for index in growers { widths[index] += leftover / Double(growers.count) }
             } else if distribution == .spread, groups.count > 1 {

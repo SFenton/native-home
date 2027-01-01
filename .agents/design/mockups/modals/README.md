@@ -15,12 +15,11 @@
 | [Wake alarm editor (pushed)](bedroom/wake-light-editor/wake-light-editor.html) | `wake-light-editor` | shipped | iphone, duo, ipad | from `wake-light-sheet`; opens `schedule-delete-dialog` |
 | [Wake light sheet (Wake Alarms, Defaults)](bedroom/wake-light-sheet/wake-light-sheet.html) | `wake-light-sheet` | shipped | iphone, duo, ipad | from `room-master-bedroom`; opens `wake-light-editor`, `bed-side-sheet` |
 
-## cameras (2)
+## cameras (1)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Allow Photos Access (alert)](cameras/camera-photos-denied-alert/camera-photos-denied-alert.html) | `camera-photos-denied-alert` | shipped | iphone, duo, ipad | from `camera-viewer` |
-| [Camera viewer (live video, always dark)](cameras/camera-viewer/camera-viewer.html) | `camera-viewer` | shipped | iphone, duo, ipad | from `home`, `security`; opens `camera-photos-denied-alert` |
+| [Video player](cameras/video-player/video-player.html) | `video-player` | shipped | iphone, duo, ipad | from `home`, `security` |
 
 ## chores (5)
 

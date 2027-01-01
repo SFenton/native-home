@@ -175,8 +175,8 @@ extension ServerUIVacuumLowering {
             let domain = String(entityId.prefix { $0 != "." })
             return D.BoundControl(
                 node: node, icon: nil, kind: .toggle, surface: .tile, isOn: state(entityId, ["off"]), value: nil, range: nil, valueFormat: nil,
-                options: [], onAction: call(domain, "turn_off", on: entityId, showing: "off", failing: true),
-                offAction: call(domain, "turn_on", on: entityId, showing: "on", failing: true), action: nil, unavailableText: "Unavailable")
+                options: [], onAction: .call(call(domain, "turn_off", on: entityId, showing: "off", failing: true)),
+                offAction: .call(call(domain, "turn_on", on: entityId, showing: "on", failing: true)), action: nil, unavailableText: "Unavailable")
         }
 
         /// The Auto-Clean switch: an automation (on is enabled) or the coordinator's pause switch (off is enabled). Its row draws the clock
@@ -187,8 +187,8 @@ extension ServerUIVacuumLowering {
             var result = D.BoundControl(
                 node: node, icon: symbol("clock.arrow.circlepath"), kind: .toggle, surface: .row,
                 isOn: state(control.entityId, [enabled]), value: nil, range: nil, valueFormat: nil, options: [],
-                onAction: call(configuration.domain, "turn_\(enabled)", on: control.entityId, showing: enabled, failing: true),
-                offAction: call(configuration.domain, "turn_\(disabled)", on: control.entityId, showing: disabled, failing: true),
+                onAction: .call(call(configuration.domain, "turn_\(enabled)", on: control.entityId, showing: enabled, failing: true)),
+                offAction: .call(call(configuration.domain, "turn_\(disabled)", on: control.entityId, showing: disabled, failing: true)),
                 action: nil, unavailableText: "Unavailable")
             var row = ServerUIRowParts()
             let glyph = Self.cleaningGlyph

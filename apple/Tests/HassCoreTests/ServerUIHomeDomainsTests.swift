@@ -15,7 +15,7 @@ struct ServerUIHomeDomainsTests {
         #expect(publication.document.pages.contains { $0.surface.id == "page-home" })
         #expect(publication.document.pages.contains { $0.surface.id == "hc-predictive-detail" })
         #expect(publication.document.modals.contains { $0.surface.id == "hc-climate-sheet" })
-        #expect(publication.capabilities.contains("sh.camera-viewer@1"))
+        #expect(publication.capabilities.contains("sh.video@1"))
         #expect(publication.capabilities.contains("sh.room-visibility@1"))
         #expect(publication.capabilities.contains("sh.climate-link@1"))
         #expect(publication.capabilities.contains("sh.climate-room-tile@1"))

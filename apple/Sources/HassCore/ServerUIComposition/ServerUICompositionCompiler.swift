@@ -63,8 +63,7 @@ struct ServerUICompositionCompiler {
     private var vacuumRefs: [(D.VacuumControl, String)] = []
     private var profileRefs: [(String, String)] = []
     private var settingsRefs: [(ServerUISettingsControl, String)] = []
-    private var cameraRefs: [(String, String, Bool)] = []
-    private var cameraPresentations: [(String, String, String)] = []
+    private var streamRefs: [(String, String)] = []
     var dependencies: [(String, String, String)] = []
     /// The Data Flows compiled so far, and the nodes that name a flow (or any source) as the provider of their rows (`sh.pipeline@1`).
     var flowCount = 0
@@ -151,6 +150,7 @@ struct ServerUICompositionCompiler {
             if let id = source["id"]?.string, rawSources[id] == nil { rawSources[id] = source }
         }
         if components.ownsFlows { require("repeat") }
+        if components.ownsStreams { require("component-stream-source") }
         var document = try document(root.field("document"))
         checkContinuousFollow(in: try root.field("document").value)
         if let held = root.value["document"], ServerUIAppearanceScan.holdsPair(held) { require(ServerUIAppearanceScan.capability) }
@@ -751,29 +751,69 @@ struct ServerUICompositionCompiler {
             require("app-state")
             return try .appState(id: id, topic: c.field("inputs").e("topic"))
         }
-        if model == "camera-stream@1" {
-            require("camera-stream")
-            let inputs = try c.field("inputs"), labels = try c.field("labels"), recording = try inputs.field("recording")
-            let record: ServerUICameraDescriptor.Recording
-            if try recording.s("type") == "disabled" { record = .disabled }
-            else {
-                record = try .script(stateEntityId: literalEntity(recording.field("stateEntityId"), domain: "input_boolean"),
-                                     scriptEntityId: literalEntity(recording.field("scriptEntityId"), domain: "script"))
+        if model == "stream@1" {
+            require("stream")
+            if c.pointer.contains("/componentLibrary/") { require("component-stream-source") }
+            let inputs = try c.field("inputs")
+            let entity = inputs.value["entityId"]?["value"]?.string
+            if let entity, !ServerUICompositionShape.matches(entity, "^camera\\.[a-z0-9_]+$") { add(.invalidValue, inputs.path("entityId") + "/value") }
+            var seen = Set<ServerUIStream.Transport>()
+            var transports: [ServerUIStream.Transport] = []
+            for (index, raw) in (inputs.value["transports"]?.array ?? []).enumerated() {
+                let at = inputs.path("transports") + "/\(index)"
+                let type = raw["type"]?.string ?? "", path = raw["path"]?.string, url = raw["url"]?.string
+                if let path, !ServerUIStream.validHAPath(path) { add(.invalidValue, at + "/path") }
+                if let url, !ServerUIStream.validURL(url, rtsp: type == "rtsp") { add(.invalidValue, at + "/url") }
+                let transport: ServerUIStream.Transport
+                switch type {
+                case "webrtc":
+                    if (path == nil) == (url == nil) { add(.invalidCombination, at) }
+                    let signalling = raw["signalling"]?.string ?? "", stream = raw["stream"]?.string
+                    if signalling == "go2rtc" && stream == nil { add(.missingRequired, at + "/stream") }
+                    if signalling == "whep" && stream != nil { add(.invalidCombination, at + "/stream") }
+                    transport = .webrtc(signalling: signalling, path: path, url: url, stream: stream)
+                case "rtsp":
+                    let gateway = raw["gateway"], gp = gateway?["path"]?.string, gu = gateway?["url"]?.string
+                    if gateway != nil && (gp == nil) == (gu == nil) { add(.invalidCombination, at + "/gateway") }
+                    if let gp, !ServerUIStream.validHAPath(gp) { add(.invalidValue, at + "/gateway/path") }
+                    if let gu, !ServerUIStream.validURL(gu) { add(.invalidValue, at + "/gateway/url") }
+                    transport = .rtsp(url: url ?? "", gatewayPath: gp, gatewayURL: gu)
+                case "hls":
+                    if url == nil && entity == nil { add(.missingRequired, inputs.path("entityId")) }; transport = .hls(url: url)
+                default:
+                    if path != nil && url != nil { add(.invalidCombination, at) }
+                    if path == nil && url == nil && entity == nil { add(.missingRequired, inputs.path("entityId")) }; transport = .mjpeg(path: path, url: url)
+                }
+                if !seen.insert(transport).inserted { add(.invalidCombination, at) }; transports.append(transport)
             }
-            let stream = try inputs.s("rtcStreamId")
-            if !ServerUICompositionShape.matches(stream, "^[A-Za-z0-9_][A-Za-z0-9_.-]*$") {
-                add(.invalidValue, inputs.path("rtcStreamId"))
+            let posterRaw = inputs.value["poster"]
+            if transports.isEmpty && entity == nil && posterRaw == nil { add(.missingRequired, inputs.path("transports")) }
+            var poster: ServerUIStream.Poster?
+            if posterRaw?["type"]?.string == "entity-picture" {
+                if let value = posterRaw?["entityId"]?["value"]?.string {
+                    if !ServerUICompositionShape.matches(value, "^(camera|image|media_player)\\.[a-z0-9_]+$") { add(.invalidValue, inputs.path("poster") + "/entityId/value") }
+                    poster = .entityPicture(value)
+                }
+            } else if let posterRaw {
+                require("http-request")
+                var parser = ServerUIExpressionParser(scope: nil)
+                if let ref = ServerUIHttpComposition.reference(posterRaw, at: inputs.path("poster"), parser: &parser) { poster = .request(ref) }
+                try absorb(parser)
+                for (key, raw) in posterRaw["params"]?.objectValue ?? [:] {
+                    let at = inputs.path("poster") + "/params/" + key
+                    if ServerUIHttpComposition.containsURL(raw) { add(.invalidValue, at) }
+                    func walk(_ item: JSONValue) {
+                        if let type = item["type"]?.string {
+                            if ["item", "index", "control"].contains(type) { add(.invalidCombination, at) }
+                            if type == "read", item["from"]?["type"]?.string == "source", let from = item["from"]?["sourceId"]?.string, from == id { add(.invalidReference, at) }
+                        }
+                        if let values = item.array { values.forEach(walk) }; if let values = item.objectValue { values.values.forEach(walk) }
+                    }; walk(raw)
+                }
             }
-            return try .camera(id: id, configuration: .init(
-                entityId: literalEntity(inputs.field("entityId"), domain: "camera"),
-                snapshotEntityId: literalEntity(inputs.field("snapshotEntityId"), domain: "camera"),
-                rtcStreamId: stream, aspectRatio: inputs.n("aspectRatio"), recording: record,
-                labels: .init(loading: labels.s("loading"), unavailable: labels.s("unavailable"), hidden: labels.s("hidden"),
-                              connecting: labels.s("connecting"), live: labels.s("live"), delayed: labels.s("delayed"),
-                              snapshot: labels.s("snapshot"), retry: labels.s("retry"), recordFailed: labels.s("recordFailed"),
-                              photosTitle: labels.s("photosTitle"), photosMessage: labels.s("photosMessage"),
-                              settings: labels.s("settings"), cancel: labels.s("cancel"))
-            ))
+            let refresh = try inputs.value["snapshotRefreshSeconds"].map { _ in try inputs.i("snapshotRefreshSeconds") }
+            if refresh != nil { require("image-refresh") }
+            return try .stream(id: id, configuration: .init(entityId: entity, transports: transports, aspectRatio: inputs.value["aspectRatio"] == nil ? 16.0/9 : inputs.n("aspectRatio"), poster: poster, snapshotRefreshSeconds: refresh))
         }
         if model == "sprinkler-state@1" {
             require("sprinkler-state")
@@ -1175,6 +1215,8 @@ struct ServerUICompositionCompiler {
         default: return nil
         }
     }
+    mutating func streamReference(_ id: String, at pointer: String) { streamRefs.append((id, pointer)) }
+
     mutating func action(_ c: Cursor, scopedDisc: Bool = false) throws -> D.Action {
         switch try c.s("type") {
         case "set-local":
@@ -1200,6 +1242,11 @@ struct ServerUICompositionCompiler {
                                       confirmWhen: confirmWhen(c.field("confirmation"))))
         case "conditional": return try conditionalAction(c, scopedDisc: scopedDisc)
         case "call-service": return try .callService(callService(c))
+        case "player":
+            require("player-action")
+            let source = try c.s("sourceId")
+            streamRefs.append((source, c.path("sourceId")))
+            return try .player(sourceId: source, command: c.s("command"))
         case "sequence":
             require("action-sequence")
             let sequence = try ServerUIActionSequence(c.value, at: c.pointer, compiler: &self)
@@ -1340,7 +1387,8 @@ struct ServerUICompositionCompiler {
         require("bound-control")
         let kind: D.BoundControl.Kind = try props.e("kind")
         let surface: D.BoundControl.Surface = try props.value["surface"] == nil ? .row : props.e("surface")
-        if props.value["surface"] != nil, kind != .toggle { add(.invalidCombination, props.path("surface")) }
+        if props.value["surface"] != nil, kind != .toggle && kind != .button { add(.invalidCombination, props.path("surface")) }
+        if surface == .tile && (kind == .button || props.value["subtitle"] != nil) { require("control-tile-parts") }
         // The fields each kind uses, and only those.
         let allowed: [D.BoundControl.Kind: Set<String>] = [
             .toggle: ["isOn"], .stepper: ["value", "range", "format"], .slider: ["value", "range", "format", "commit"],
@@ -1369,9 +1417,10 @@ struct ServerUICompositionCompiler {
         // A slider is the canonical percent row, and a stepper's two ends and its step are whole numbers it can land on.
         controlContext = kind != .button
         defer { controlContext = false }
-        func call(_ key: String, in compiler: inout Self) throws -> ServerUICallService? {
+        func call(_ key: String, in compiler: inout Self) throws -> ServerUIControlAction? {
             guard c.value[key] != nil else { return nil }
-            return try compiler.callService(c.field(key))
+            if c.value[key]?["type"]?.string == "player" { let raw = try c.field(key); if kind != .toggle && kind != .button { compiler.add(.invalidCombination, raw.path("type")) }; let source = try raw.s("sourceId"); compiler.streamReference(source, at: raw.path("sourceId")); compiler.require("player-action"); return try .player(sourceId: source, command: raw.s("command")) }
+            return try .call(compiler.callService(c.field(key)))
         }
         let onAction = try call("onAction", in: &self), offAction = try call("offAction", in: &self)
         let action = try call("action", in: &self)
@@ -1446,7 +1495,7 @@ struct ServerUICompositionCompiler {
             let raw = try props.field("holdRepeat")
             control.holdRepeat = try .init(initialDelayMs: raw.i("initialDelayMs"), repeatIntervalMs: raw.i("repeatIntervalMs"))
             if let action, case .additional = action.confirmation { add(.invalidCombination, props.path("holdRepeat")) }
-            if let action, ["lock", "alarm_control_panel", "cover", "valve", "homeassistant"].contains(action.domain) { add(.invalidCombination, props.path("holdRepeat")) }
+            if let action, let domain = action.domain, ["lock", "alarm_control_panel", "cover", "valve", "homeassistant"].contains(domain) { add(.invalidCombination, props.path("holdRepeat")) }
             _ = hold
         }
         if props.value["input"] != nil {
@@ -1665,10 +1714,12 @@ struct ServerUICompositionCompiler {
                   let corner = ServerUIRemoteImage.Corner(rawValue: try props.s("corner")) else { throw Issue(.invalidValue, props.pointer) }
             try absorb(parser)
             let a11y = try c.field("a11y")
+            let refresh = try props.value["refreshSeconds"].map { _ in try props.i("refreshSeconds") }
+            if refresh != nil { require("image-refresh") }
             let accessibility: ServerUIRemoteImage.Accessibility = try a11y.s("element") == "hidden" ? .hidden : .image(stringValue(a11y.field("label")))
             return .remoteImage(.init(node: node, image: image, aspect: aspect, fit: fit, corner: corner,
                 placeholderSymbol: try props.s("placeholderSymbol"), a11y: accessibility,
-                action: c.value["action"] == nil ? nil : try action(c.field("action"))))
+                action: c.value["action"] == nil ? nil : try action(c.field("action")), refreshSeconds: refresh))
         }
         if depth > 1, ["form", "pinned-actions"].contains(try c.s("type")) {
             add(.invalidCombination, c.path("type"))
@@ -2274,34 +2325,13 @@ struct ServerUICompositionCompiler {
             return try .accountHeader(.init(node: node, sourceId: sourceId,
                                              fallbackName: props.s("fallbackName"), loadingText: props.s("loadingText"),
                                              unavailableText: props.s("unavailableText")))
-        case "camera-tile":
-            require("camera-tile")
-            return try .cameraTile(cameraTile(c, node: node, binding: props, props: props))
-        case "camera-video", "camera-controls", "camera-viewer", "video":
-            let type = try c.s("type")
-            let binding = try type == "video" ? c.field("binding") : props
-            let source = try binding.s("sourceId")
-            require("bindings")
-            if type == "video" { require("video-camera-source") }
-            if type == "camera-viewer" { require("camera-viewer") }
-            if type != "camera-controls" { require("camera-video") }
-            if type == "camera-video" || (type == "video" && props.value["controls"] == nil) {
-                cameraRefs.append((source, binding.path("sourceId"), false))
-                return .cameraVideo(.init(node: node, sourceId: source))
-            }
-            require("camera-controls")
-            var seen: Set<D.CameraIntent> = []
-            let controls = try props.field("controls").array().map { control -> D.CameraControl in
-                let intent: D.CameraIntent = try control.e("intent")
-                if !seen.insert(intent).inserted { add(.invalidCombination, control.path("intent")) }
-                return try .init(intent: intent, title: control.s("title"), activeTitle: control.s("activeTitle"),
-                                 busyTitle: control.s("busyTitle"), failureTitle: control.s("failureTitle"),
-                                 icon: symbol(control.field("icon")), activeIcon: symbol(control.field("activeIcon")),
-                                 failureIcon: symbol(control.field("failureIcon")), tint: control.e("tint"))
-            }
-            cameraRefs.append((source, binding.path("sourceId"), seen.contains(.record)))
-            let value = D.CameraControls(node: node, sourceId: source, controls: controls)
-            return type == "camera-controls" ? .cameraControls(value) : .cameraViewer(value)
+        case "video":
+            require("video"); require("bindings")
+            let source = try props.s("sourceId")
+            streamRefs.append((source, props.path("sourceId")))
+            let a11y = c.value["a11y"]
+            let accessibility: ServerUIRemoteImage.Accessibility = a11y?["element"]?.string == "image" ? .image(try stringValue(c.field("a11y").field("label"))) : .hidden
+            return .video(.init(node: node, sourceId: source, aspect: props.value["aspect"]?.string ?? "source", fit: props.value["fit"]?.string ?? "contain", corner: props.value["corner"]?.string ?? "card", placeholderSymbol: props.value["placeholderSymbol"]?.string ?? "video", a11y: accessibility))
         case "notification-permission-banner":
             require("bootstrap-notifications")
             return try .notificationBanner(.init(node: node, message: props.s("message"),
@@ -2389,15 +2419,31 @@ struct ServerUICompositionCompiler {
                 let placement = try art.optionalString("placement").flatMap(ServerUITileArtwork.Placement.init(rawValue:)) ?? .icon
                 let fit = try art.optionalString("fit").flatMap(ServerUITileArtwork.Fit.init(rawValue:))
                 let background = art.value["background"].flatMap(ServerUIRuleDecoder.exactFill)
+                let refresh = try art.value["refreshSeconds"].map { _ in try art.i("refreshSeconds") }
+                if refresh != nil { require("image-refresh") }
                 if try art.s("type") == "asset" {
                     require("assets.publisher")
                     let assetID = try art.s("assetId")
                     artworkAssets.append((assetID, art.path("assetId")))
-                    tile.artwork = .init(source: .asset(assetID), placement: placement, fit: fit ?? (placement == .icon ? .contain : .cover), background: background)
+                    tile.artwork = .init(source: .asset(assetID), placement: placement, fit: fit ?? (placement == .icon ? .contain : .cover), background: background, refreshSeconds: refresh)
+                } else if try art.s("type") == "entity-picture" {
+                    let source = art.value["sourceId"]?.string, entity = art.value["entity"]
+                    if source != nil && entity != nil { add(.invalidCombination, art.path("entity")) }
+                    if source == nil && entity == nil { add(.missingRequired, art.path("sourceId")) }
+                    if let source { artworkSources.append((source, art.path("sourceId"))); tile.artwork = .init(source: .entityPicture(source), placement: placement, fit: fit ?? .cover, background: background, refreshSeconds: refresh) }
+                    if let raw = entity {
+                        require("dynamic-artwork"); require("operands"); require("bindings")
+                        let value = try operand(art.field("entity")); if let kind = value.staticKind, kind != .string { add(.bindingType, art.path("entity")) }
+                        tile.artwork = .init(source: .entityPictureOperand(value), placement: placement, fit: fit ?? .cover, background: background, refreshSeconds: refresh)
+                        _ = raw
+                    }
                 } else {
-                    let sourceID = try art.s("sourceId")
-                    artworkSources.append((sourceID, art.path("sourceId")))
-                    tile.artwork = .init(source: .entityPicture(sourceID), placement: placement, fit: fit ?? .cover, background: background)
+                    require("dynamic-artwork"); require("http-request")
+                    var parser = ServerUIExpressionParser(scope: repeatScope)
+                    guard let ref = ServerUIHttpComposition.reference(art.value, at: art.pointer, parser: &parser) else { throw Issue(.invalidValue, art.pointer) }
+                    try absorb(parser)
+                    for (key, value) in art.value["params"]?.objectValue ?? [:] where ServerUIHttpComposition.containsURL(value) { add(.invalidValue, art.path("params") + "/" + key) }
+                    tile.artwork = .init(source: .request(ref), placement: placement, fit: fit ?? .cover, background: background, refreshSeconds: refresh)
                 }
             }
             try tileParts(c, props: props, into: &tile)
@@ -2542,16 +2588,6 @@ struct ServerUICompositionCompiler {
                              activeText: item.s("activeText"), inactiveText: item.s("inactiveText"))
         }
         return keys
-    }
-
-    private mutating func cameraTile(_ c: Cursor, node: D.Node, binding: Cursor, props: Cursor) throws -> D.CameraTile {
-        require("bindings")
-        let source = try binding.s("sourceId")
-        cameraRefs.append((source, binding.path("sourceId"), false))
-        let intent = try action(c.field("action"))
-        guard case .present(let modalID, _, _) = intent else { throw Issue(.invalidCombination, c.path("action") + "/type") }
-        cameraPresentations.append((source, modalID, c.path("action") + "/modalId"))
-        return try .init(node: node, sourceId: source, openHint: props.s("openHint"), action: intent)
     }
 
     private mutating func remoteApp(_ c: Cursor, icon: Cursor) throws -> D.RemoteControl {
@@ -3056,36 +3092,9 @@ struct ServerUICompositionCompiler {
             guard case .settingsProvider(_, let configuration) = source,
                   configuration.domain == control.kind.domain else { add(.bindingType, pointer); continue }
         }
-        var cameraEntities: Set<String> = []
-        for (index, source) in document.dataSources.enumerated() {
-            if case .camera(_, let configuration) = source, !cameraEntities.insert(configuration.entityId).inserted {
-                add(.invalidCombination, "/document/dataSources/\(index)/inputs/entityId")
-            }
-        }
-        for (id, pointer, records) in cameraRefs {
+        for (id, pointer) in streamRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
-            guard case .camera(_, let configuration) = source else { add(.bindingType, pointer); continue }
-            if records, configuration.recording == .disabled { add(.invalidCombination, pointer) }
-        }
-        func videoSources(_ nodes: [D.Component]) -> Set<String> {
-            nodes.reduce(into: Set<String>()) { result, node in
-                switch node {
-                case .cameraVideo(let video): result.insert(video.sourceId)
-                case .cameraViewer(let viewer): result.insert(viewer.sourceId)
-                default: break
-                }
-                result.formUnion(videoSources(node.childComponents))
-            }
-        }
-        for (index, modal) in document.modals.enumerated() where !videoSources(modal.surface.components).isEmpty {
-            let path = "/document/modals/\(index)/presentation"
-            if modal.presentation.height != .full { add(.invalidCombination, path + "/height") }
-            if modal.presentation.width != .page { add(.invalidCombination, path + "/width") }
-            if modal.presentation.appearance != .dark { add(.invalidCombination, path + "/appearance") }
-        }
-        for (source, modalID, pointer) in cameraPresentations {
-            if let modal = document.modals.first(where: { $0.id == modalID }),
-               !videoSources(modal.surface.components).contains(source) { add(.invalidCombination, pointer) }
+            if case .stream = source {} else { add(.bindingType, pointer) }
         }
         for ref in expressionRefs {
             let nested = ref.access == .list || (ref.access == .value && ref.kind != nil)
@@ -3148,7 +3157,7 @@ struct ServerUICompositionCompiler {
             case .inventoryList, .todoCollection:
                 add(.invalidReference, pointer + "/from/path")
             case .inventorySummary, .todoCounts,
-                 .vacuum, .householdAwayStatus, .camera:
+                 .vacuum, .householdAwayStatus:
                 let fields: [String]
                 switch source {
                 case .vacuum: fields = ["stateText", "batteryText", "phase"]
@@ -3160,7 +3169,7 @@ struct ServerUICompositionCompiler {
                 } else if read.kind != .string {
                     add(.bindingType, pointer + "/as")
                 }
-            case .climate, .homeStatus, .homeWeather, .appState, .pipeline, .roomDevice:
+            case .climate, .homeStatus, .homeWeather, .appState, .pipeline, .roomDevice, .stream:
                 switch ServerUIModelReads.check(source, path: read.path, kind: read.kind) {
                 case .issue(let code, let suffix)?: add(code, pointer + suffix)
                 case .needs(let capability)?: requireRead(capability, sourceID: read.sourceId, at: pointer, path: read.path)

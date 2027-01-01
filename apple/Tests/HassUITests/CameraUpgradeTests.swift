@@ -16,10 +16,11 @@ struct CameraUpgradeTests {
         var hls = 0
         var later = Later.hangs
 
-        var opener: CameraStreamOpener {
+        var opener: StreamOpener {
             { [self] _, mode, _, _ in
                 switch mode {
                 case .hls: hls += 1
+                case .mjpeg, .rtsp: break
                 case .webRTC:
                     webRTC += 1
                     if webRTC == 1 || later == .fails { throw URLError(.cannotConnectToHost) }
@@ -28,12 +29,12 @@ struct CameraUpgradeTests {
         }
     }
 
-    private let camera = HomeConfig.cameras[0]
+    private let camera = StreamDescriptor(id: "camera.demo_front", entityId: "camera.demo_front", rtcStreamId: "demo_front")
     /// Held for the test: the model only keeps its connection weakly.
     private let connection = HassConnection(server: .example, tokens: TokenManager(store: InMemoryTokenStore()), store: EntityStore())
 
-    private func makeModel(_ opens: Opens, delays: [Duration], timeout: Duration = .seconds(30)) -> CameraLiveModel {
-        CameraLiveModel(camera: camera, modes: [.webRTC, .hls], opener: opens.opener, firstFrameTimeout: { _ in timeout },
+    private func makeModel(_ opens: Opens, delays: [Duration], timeout: Duration = .seconds(30)) -> StreamLiveModel {
+        StreamLiveModel(camera: camera, modes: [.webRTC, .hls], opener: opens.opener, firstFrameTimeout: { _ in timeout },
                         upgradeDelays: delays)
     }
 
@@ -42,7 +43,7 @@ struct CameraUpgradeTests {
     }
 
     /// Starts the model and puts it live on HLS, as a stream whose WebRTC missed its budget would be.
-    private func liveOnHLS(_ model: CameraLiveModel, _ opens: Opens) async {
+    private func liveOnHLS(_ model: StreamLiveModel, _ opens: Opens) async {
         model.start(connection: connection)
         await waitUntil { opens.hls == 1 }
         model.firstFrame(.hls)
@@ -115,7 +116,7 @@ struct CameraUpgradeTests {
         #expect(opens.webRTC == 1, "empty delays turn upgrades off")
         off.stop()
 
-        let direct = CameraLiveModel(camera: camera, modes: [.webRTC, .hls], opener: { _, _, _, _ in },
+        let direct = StreamLiveModel(camera: camera, modes: [.webRTC, .hls], opener: { _, _, _, _ in },
                                      firstFrameTimeout: { _ in .seconds(30) }, upgradeDelays: [.milliseconds(10)])
         direct.start(connection: connection)
         direct.firstFrame(.webRTC)
@@ -126,7 +127,7 @@ struct CameraUpgradeTests {
     @Test func aStalledStreamRestartsFromWebRTCNotFromTheUpgrade() async {
         let opens = Opens()
         let frames = 0
-        let model = CameraLiveModel(camera: camera, modes: [.webRTC, .hls], opener: opens.opener,
+        let model = StreamLiveModel(camera: camera, modes: [.webRTC, .hls], opener: opens.opener,
                                     firstFrameTimeout: { _ in .seconds(30) }, stallAfter: .milliseconds(50),
                                     stallCheckInterval: .milliseconds(10), upgradeDelays: [.seconds(30)],
                                     frameCounter: { _ in frames })
