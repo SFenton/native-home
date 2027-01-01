@@ -25,4 +25,23 @@ struct StreamW10RuntimeTests {
         await Task.yield()
         #expect(opens == 0)
     }
+    @Test func closingUnmutingSurfaceKeepsSoundForPiPThenMutesOnStop() {
+        let model = StreamLiveModel(camera: .init(id: "stream"), modes: [], upgradeDelays: [])
+        let pip = StreamPiPController()
+        let surface = NSObject(), other = NSObject()
+        let owner = ObjectIdentifier(surface), another = ObjectIdentifier(other)
+        pip.configure(model, lease: { _ in }, stopped: { model.soundPiPStopped() })
+        model.setMuted(false); model.ownSound(owner); pip.started()
+        model.soundOwnerClosed(another, pipActive: pip.active)
+        #expect(!model.isMuted && model.soundOwner == owner)
+        model.soundOwnerClosed(owner, pipActive: pip.active)
+        #expect(!model.isMuted && model.soundOwner == owner)
+        pip.ended()
+        #expect(model.isMuted && model.soundOwner == nil)
+        model.setMuted(false); model.ownSound(owner); pip.started()
+        model.soundOwnerClosed(owner, pipActive: pip.active); model.soundOwnerAppeared(owner); pip.ended()
+        #expect(!model.isMuted && model.soundOwner == owner)
+        model.soundOwnerClosed(owner, pipActive: pip.active)
+        #expect(model.isMuted && model.soundOwner == nil)
+    }
 }

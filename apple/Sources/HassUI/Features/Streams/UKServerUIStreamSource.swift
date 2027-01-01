@@ -35,18 +35,19 @@ final class UKServerUIStreamSource {
         }
     }
     func visible(_ owner: ObjectIdentifier, _ visible: Bool) {
-        if visible { if owners.insert(owner).inserted, let connection = context.connection { pool.appear(descriptor, connection: connection) } }
+        if visible { model.soundOwnerAppeared(owner); if owners.insert(owner).inserted, let connection = context.connection { pool.appear(descriptor, connection: connection) } }
         else if owners.remove(owner) != nil { pool.disappear(descriptor); closed(owner) }
     }
-    func closed(_ owner: ObjectIdentifier) { if model.soundOwner == owner { model.setMuted(true); model.soundOwner = nil } }
+    func appeared(_ owner: ObjectIdentifier) { model.soundOwnerAppeared(owner) }
+    func closed(_ owner: ObjectIdentifier) { model.soundOwnerClosed(owner, pipActive: pip.active) }
     func acknowledgePhotosDenied() { photosDenied = false }
     func command(_ command: String, owner: ObjectIdentifier? = nil) async -> ServerUIActionState {
         guard !isPrivate else { return .ignored }
         switch command {
-        case "mute": model.setMuted(true); if let owner, model.soundOwner == owner { model.soundOwner = nil }
-        case "unmute": model.setMuted(false); model.soundOwner = owner
+        case "mute": model.setMuted(true); if let owner, model.soundOwner == owner { model.ownSound(nil) }
+        case "unmute": model.setMuted(false); model.ownSound(owner)
         case "retry": if let connection = context.connection { pool.retry(descriptor, connection: connection) }
-        case "start-pip": pip.configure(model, lease: { [weak self] active in guard let self else { return }; self.pool.setPiP(self.descriptor, active: active) }); return pip.start() ? .succeeded : .ignored
+        case "start-pip": refreshPiP(); return pip.start() ? .succeeded : .ignored
         case "stop-pip": pip.stop()
         case "save-frame":
             guard snapshotState != "saving" else { return .ignored }; snapshotState = "saving"
@@ -56,7 +57,7 @@ final class UKServerUIStreamSource {
         }
         return .succeeded
     }
-    func refreshPiP() { pip.configure(model, lease: { [weak self] active in guard let self else { return }; self.pool.setPiP(self.descriptor, active: active) }) }
+    func refreshPiP() { pip.configure(model, lease: { [weak self] active in guard let self else { return }; self.pool.setPiP(self.descriptor, active: active) }, stopped: { [weak self] in self?.model.soundPiPStopped() }) }
     func read(_ field: String) -> JSONValue? {
         if field == "pipAvailable" { refreshPiP() }
         return switch field {

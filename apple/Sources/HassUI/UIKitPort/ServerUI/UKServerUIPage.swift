@@ -492,6 +492,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         formAppearanceIsSettled = true
+        renderer?.bindings.cameras.values.forEach { $0.appeared(ObjectIdentifier(self)) }
         formView?.requestInitialFocus()
     }
 

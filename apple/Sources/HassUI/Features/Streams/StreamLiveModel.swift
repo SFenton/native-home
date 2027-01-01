@@ -43,6 +43,7 @@ final class StreamLiveModel {
     /// Whether the camera's sound is off (the default; web cameras open muted).
     private(set) var isMuted = true
     var soundOwner: ObjectIdentifier?
+    @ObservationIgnored private var deferredSoundOwner: ObjectIdentifier?
     /// Whether a stream is connecting or playing (``start(connection:)`` ran and ``stop()`` has not).
     private(set) var isRunning = false
     /// When the stream last stopped showing frames (stalled, or suspended in the background); cleared by the next
@@ -205,6 +206,24 @@ final class StreamLiveModel {
     }
 
     // MARK: - Controls
+
+    /// A PiP lease keeps the unmuting surface's sound until AVKit reports that PiP stopped.
+    func soundOwnerAppeared(_ owner: ObjectIdentifier) {
+        if deferredSoundOwner == owner { deferredSoundOwner = nil }
+    }
+    func soundOwnerClosed(_ owner: ObjectIdentifier, pipActive: Bool) {
+        guard soundOwner == owner else { return }
+        if pipActive { deferredSoundOwner = owner; return }
+        setMuted(true); soundOwner = nil; deferredSoundOwner = nil
+    }
+    func soundPiPStopped() {
+        guard let owner = deferredSoundOwner, soundOwner == owner else { return }
+        setMuted(true); soundOwner = nil; deferredSoundOwner = nil
+    }
+    func ownSound(_ owner: ObjectIdentifier?) {
+        soundOwner = owner
+        if deferredSoundOwner != owner { deferredSoundOwner = nil }
+    }
 
     /// Turns the camera's sound on or off (web `toggleCameraStreamMuted`).
     func setMuted(_ muted: Bool) {

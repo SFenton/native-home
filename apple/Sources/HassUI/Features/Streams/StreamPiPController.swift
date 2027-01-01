@@ -14,6 +14,7 @@ final class StreamPiPController: NSObject {
     private(set) var active = false
     private(set) var available = false
     @ObservationIgnored private var lease: ((Bool) -> Void)?
+    @ObservationIgnored private var stopped: (() -> Void)?
     #if os(iOS)
     @ObservationIgnored private var controller: AVPictureInPictureController?
     @ObservationIgnored private var delegate: StreamPiPDelegate?
@@ -23,8 +24,8 @@ final class StreamPiPController: NSObject {
     @ObservationIgnored private var configuredMode: StreamMode?
     @ObservationIgnored private weak var configuredPlayer: AVPlayer?
     #endif
-    func configure(_ model: StreamLiveModel, lease: @escaping (Bool) -> Void) {
-        self.lease = lease
+    func configure(_ model: StreamLiveModel, lease: @escaping (Bool) -> Void, stopped: @escaping () -> Void = {}) {
+        self.lease = lease; self.stopped = stopped
         #if os(iOS)
         #if targetEnvironment(simulator)
         available = false
@@ -56,15 +57,17 @@ final class StreamPiPController: NSObject {
         controller?.stopPictureInPicture(); feed?.cancel(); feed = nil
         #endif
         #if os(iOS)
-        if controller == nil, active { active = false; lease?(false) }
+        if controller == nil { ended() }
         #else
-        if active { active = false; lease?(false) }
+        ended()
         #endif
     }
-    #if os(iOS)
     func started() { active = true; lease?(true) }
-    func ended() { if active { active = false; lease?(false) }; feed?.cancel(); feed = nil }
-    #endif
+    func ended() { if active { active = false; lease?(false) }; stopped?()
+        #if os(iOS)
+        feed?.cancel(); feed = nil
+        #endif
+    }
     #if os(iOS)
     private func startSampleFeed(_ model: StreamLiveModel) {
         feed?.cancel(); feed = Task { [weak self] in
