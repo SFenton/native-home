@@ -74,6 +74,28 @@ struct ServerUIFlowSessionTests {
 
     struct Boom: Error {}
 
+    @Test func intervalRequiresReadOnlyProofAndStopsInBackground() async throws {
+        let flow = try Self.decode("""
+        {"title":"Lists","parameters":[],"request":{"type":"service-response","domain":"todo","service":"get_items","timeoutSeconds":10,
+        "responseShape":{"kind":"array","of":{"kind":"object","fields":{"id":{"shape":{"kind":"string"}},"title":{"shape":{"kind":"string"}}}}}},
+        "steps":[],"output":\(Self.rowOutput),"schema":\(Self.rowSchema),"refresh":{"on":["open","interval"],"intervalSeconds":15,"staleAfterSeconds":300}}
+        """)
+        let proof = Locked<(calls: Int, sleeps: Int)>((0, 0))
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(call: { _, _, _, _, _ in
+            proof.withLock { $0.calls += 1 }
+            return .array([])
+        }, serviceResponse: { _, _ in "unknown" }, sleep: { duration in
+            if duration == .seconds(15) { proof.withLock { $0.sleeps += 1 } }
+            try await Task.sleep(for: .milliseconds(20))
+        }))
+        session.start()
+        #expect(await eventually { proof.withLock { $0.calls } == 1 })
+        #expect(proof.withLock { $0.sleeps } == 0)
+        session.setForeground(false)
+        session.stop()
+    }
+
     // MARK: One record or value
 
     /// A flow over two held lights that counts the ones that are on.

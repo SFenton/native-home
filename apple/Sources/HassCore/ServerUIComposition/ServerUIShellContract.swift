@@ -6,6 +6,13 @@ extension ServerUICompositionDocument {
     /// Scene-local UI values, never Home Assistant state or a persisted credential.
     public enum LocalValue: Equatable, Sendable {
         case string(String), number(Double), boolean(Bool)
+        public var json: JSONValue {
+            switch self {
+            case .string(let value): .string(value)
+            case .number(let value): .number(value)
+            case .boolean(let value): .bool(value)
+            }
+        }
     }
 
     /// Closed validation, shared by local controls and native domain draft adapters.

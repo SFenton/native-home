@@ -53,7 +53,7 @@ private func wrappers(around leaf: Operand) -> [(name: String, operand: Operand)
 
     @Test func theClockIsFoundAtEveryDepth() {
         for (name, operand) in wrappers(around: .clock(.now)) { #expect(operand.readsClock, "\(name)") }
-        for (name, operand) in wrappers(around: filler) { #expect(!operand.readsClock, "\(name)") }
+        for (name, operand) in wrappers(around: filler) { #expect(operand.readsClock == (name == "date-from" || name == "date-to"), "\(name)") }
     }
 
     @Test func eachViewerFactIsReadOrUnavailableAndNoViewerIsLoading() {

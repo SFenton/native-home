@@ -34,7 +34,8 @@
     },
     "clock": {
       "now": "2026-11-17T10:05:01",
-      "utcOffsetMinutes": 0
+      "utcOffsetMinutes": 0,
+      "timeZone": "UTC"
     }
   },
   "expected": {

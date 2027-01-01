@@ -79,6 +79,7 @@ struct ServerUIExpressionParser {
         case cell(ServerUIFlowShape, placeholder: Bool)
     }
     private let scope: Scope?
+    private var inLambda = false
 
     init(allowControl: Bool = false, controlStoppers: [String]? = nil, flow: Bool = false,
          formFlow: Bool = false, formFlowInitial: Bool = false, formFlowCapture: Bool = false,
@@ -166,6 +167,13 @@ struct ServerUIExpressionParser {
         guard let tag = object["type"] else { add(.missingRequired, pointer + "/type"); return nil }
         guard case .string(let type) = tag else { add(.invalidValue, pointer + "/type"); return nil }
         switch type {
+        case "text", "collection", "calendar": return operation(json, pointer, depth: depth, type: type)
+        case "present-arg":
+            needs.insert("route-arguments")
+            guard let object = fields(json, pointer, ["type", "name"], ["path"]), let name = object["name"]?.string,
+                  ServerUICompositionShape.matches(name, "^[A-Za-z_][A-Za-z0-9_]{0,31}$") else { add(.invalidValue, pointer + "/name"); return nil }
+            let path = object["path"].map { path($0, pointer + "/path") } ?? []
+            return .presentArg(name: name, path: path)
         case "literal":
             guard let object = fields(json, pointer, ["type", "value"]), let value = object["value"] else { return nil }
             return literal(value, pointer + "/value", depth: 1) ? .literal(value) : nil
@@ -174,6 +182,14 @@ struct ServerUIExpressionParser {
             if object["missing"] != .string("unavailable") { add(.unknownVariant, pointer + "/missing") }
             let flowReadTypes = ["draft", "result", "input"]
             let rawFromType = object["from"]?["type"]?.string
+            if rawFromType == "local-state" {
+                needs.insert("local-state-read"); needs.insert("local-state")
+                guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "stateId"]),
+                      let id = identifier(from["stateId"], pointer + "/from/stateId", pattern: "^[A-Za-z_][A-Za-z0-9_-]{0,63}$"),
+                      let raw = object["as"]?.string, let kind = ServerUICompositionDocument.ScalarKind(rawValue: raw) else { return nil }
+                if kind == .list { add(.invalidCombination, pointer + "/as") }
+                return .localState(stateId: id, as: kind)
+            }
             if !formFlow, rawFromType.map({ !flowReadTypes.contains($0) }) ?? true {
                 guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "sourceId", "path"]) else { return nil }
                 if from["type"] != .string("source") { add(.unknownVariant, pointer + "/from/type") }
@@ -252,6 +268,8 @@ struct ServerUIExpressionParser {
             if flow || formFlow {
                 // A flow's own scope.
                 if formFlow, !formFlowStructureOnly { add(.invalidCombination, pointer) }
+            } else if inLambda {
+                itemShape = nil
             } else if let scope {
                 needs.insert("repeat")
                 if case .cell(let shape, let placeholder) = scope {
@@ -278,7 +296,7 @@ struct ServerUIExpressionParser {
         case "index":
             needs.insert("repeat")
             guard fields(json, pointer, ["type"]) != nil else { return nil }
-            if !flow, !formFlow, scope == nil { add(.invalidCombination, pointer) }
+            if !flow, !formFlow, scope == nil, !inLambda { add(.invalidCombination, pointer) }
             if formFlow, !formFlowStructureOnly { add(.invalidCombination, pointer) }
             return .index
         case "param":
@@ -289,16 +307,16 @@ struct ServerUIExpressionParser {
                 add(object["name"] == nil ? .missingRequired : .invalidValue, pointer + "/name")
                 return nil
             }
+
             return .param(name: name)
         case "clock":
             needs.insert("pipeline-operands")
             guard let object = fields(json, pointer, ["type", "part"]) else { return nil }
             guard case .string(let raw)? = object["part"], let part = ServerUIOperand.ClockPart(rawValue: raw) else {
-                add(object["part"] == nil ? .missingRequired : .unknownVariant, pointer + "/part")
+                add(json["part"] == nil ? .missingRequired : .unknownVariant, pointer + "/part")
                 return nil
             }
             if part == .nowSecond {
-                // The second clock is the page's own 1 Hz tick; a flow runs once on the minute clock it is given.
                 needs.insert("countdown")
                 if flow || (formFlow && !formFlowStructureOnly) { add(.invalidCombination, pointer) }
             }
@@ -319,7 +337,7 @@ struct ServerUIExpressionParser {
             guard let object = fields(json, pointer, ["type", "part"]),
                   case .string(let rawPart)? = object["part"],
                   let part = ServerUIOperand.StepPart(rawValue: rawPart) else {
-                add(object["part"] == nil ? .missingRequired : .unknownVariant, pointer + "/part")
+                add(json["part"] == nil ? .missingRequired : .unknownVariant, pointer + "/part")
                 return nil
             }
             if !formFlow || (formFlowInitial && !formFlowStructureOnly) { add(.invalidCombination, pointer) }
@@ -377,6 +395,71 @@ struct ServerUIExpressionParser {
             return nil
         }
     }
+
+    private mutating func path(_ json: JSONValue, _ pointer: String) -> [String] {
+                guard case .array(let items) = json else { add(.invalidValue, pointer); return [] }
+                if items.count > 8 { add(.limitExceeded, pointer) }
+                return items.enumerated().compactMap { index, item in
+                    guard let segment = item.string, !segment.isEmpty, segment.utf8.count <= 160,
+                          ServerUICompositionShape.matches(segment, "^[A-Za-z0-9_-]+$"), !segment.allSatisfy(\.isNumber),
+                          !["__proto__", "prototype", "constructor"].contains(segment) else { add(.invalidReference, "\(pointer)/\(index)"); return nil }
+                    return segment
+                }
+            }
+
+    private mutating func operation(_ json: JSONValue, _ pointer: String, depth: Int, type: String) -> ServerUIOperand? {
+                let text = ["trim", "lower", "upper", "length", "contains", "starts-with", "replace", "split", "slice"]
+                let collection = ["map", "flat-map", "filter", "some", "every", "find", "at", "join", "concat", "toggle-member"]
+                let calendar = ["start-of-day", "add-days", "parse-time", "format-pattern", "weekday"]
+                needs.insert(type == "text" ? "text-ops" : type == "collection" ? "collection-ops" : "calendar-ops")
+                guard case .object(let object) = json, let op = object["op"]?.string else { add(.missingRequired, pointer + "/op"); return nil }
+                guard (type == "text" ? text : type == "collection" ? collection : calendar).contains(op) else { add(.unknownVariant, pointer + "/op"); return nil }
+                let required: [String: [String]] = ["contains": ["search"], "starts-with": ["search"], "replace": ["search", "with"], "split": ["separator"], "slice": ["start"], "map": ["select"], "flat-map": ["select"], "filter": ["where"], "some": ["where"], "every": ["where"], "find": ["where"], "at": ["index"], "join": ["separator"], "concat": ["lists"], "toggle-member": ["value"], "add-days": ["days"], "format-pattern": ["pattern"]]
+                let optional: [String: [String]] = ["slice": ["end"], "find": ["path"], "at": ["path"], "parse-time": ["on"]]
+                let keys = ["type", "op"] + (op == "concat" ? [] : ["of"]) + (required[op] ?? []) + (optional[op] ?? [])
+                guard fields(json, pointer, keys.filter { !(optional[op] ?? []).contains($0) }, optional[op] ?? []) != nil else { return nil }
+                func get(_ name: String) -> ServerUIOperand? { operand(object[name] ?? .null, pointer + "/\(name)", depth: depth + 1) }
+                if type == "text" {
+                    guard let of = get("of") else { return nil }
+                    var args: [String: ServerUIOperand] = [:]
+                    for key in (required[op] ?? []) + (optional[op] ?? []) where object[key] != nil {
+                        guard let value = get(key) else { return nil }; args[key] = value
+                    }
+                    if op == "split", case .literal(.string(""))? = args["separator"] { add(.invalidValue, pointer + "/separator") }
+                    return .text(op, of, args)
+                }
+                if type == "calendar" {
+                    guard let of = get("of") else { return nil }
+                    var args: [String: ServerUIOperand] = [:]
+                    for key in ["days", "on"] where object[key] != nil { guard let value = get(key) else { return nil }; args[key] = value }
+                    let pattern = object["pattern"]?.string
+                    if op == "format-pattern" {
+                        if let pattern, (1...64).contains(pattern.unicodeScalars.count), ServerUIZonedTime.patternTokens(pattern) != nil {} else { add(.invalidValue, pointer + "/pattern") }
+                    }
+                    return .calendar(op, of, args, pattern: pattern)
+                }
+                var args: [String: ServerUIOperand] = [:]
+                if op != "concat" { guard let of = get("of") else { return nil }; args["of"] = of }
+                if op == "map" || op == "flat-map" {
+                    let outer = inLambda; inLambda = true; defer { inLambda = outer }
+                    guard let select = get("select") else { return nil }; args["select"] = select
+                }
+                for key in ["index", "separator", "value"] where object[key] != nil { guard let value = get(key) else { return nil }; args[key] = value }
+                var condition: ServerUIPredicate?
+                if ["filter", "some", "every", "find"].contains(op) {
+                    let outer = inLambda; inLambda = true; defer { inLambda = outer }
+                    condition = predicate(object["where"] ?? .null, pointer + "/where", depth: depth + 1, conditionDepth: 1)
+                    if condition == nil { return nil }
+                }
+                let fieldPath = object["path"].map { path($0, pointer + "/path") }
+                var lists: [ServerUIOperand]?
+                if op == "concat" {
+                    guard case .array(let items)? = object["lists"], (2...8).contains(items.count) else { add(.limitExceeded, pointer + "/lists"); return nil }
+                    lists = items.enumerated().compactMap { operand($0.element, pointer + "/lists/\($0.offset)", depth: depth + 1) }
+                    if lists?.count != items.count { return nil }
+                }
+                return .collection(op, args, where_: condition, path: fieldPath, lists: lists)
+            }
 
     private mutating func format(_ json: JSONValue, _ pointer: String, depth: Int) -> ServerUIOperand? {
         guard let object = fields(json, pointer, ["type", "pattern", "args"], ["formats"]) else { return nil }
@@ -605,6 +688,7 @@ struct ServerUIExpressionParser {
             case .string, .entityID: .string
             case .number: .number
             case .boolean: .boolean
+            case .list: .structure
             }
         case .viewer(let field): field == .isAdmin ? .boolean : .string
         case .draft(_, let kind), .result(_, _, let kind), .input(let kind):
@@ -612,6 +696,7 @@ struct ServerUIExpressionParser {
             case .string, .entityID: .string
             case .number: .number
             case .boolean: .boolean
+            case .list: .structure
             }
         case .step(let part): part == .number || part == .count ? .number : .string
         case .format, .clock, .rawState, .lastChanged: .string
@@ -620,6 +705,11 @@ struct ServerUIExpressionParser {
         case .object, .list: .structure
         case .map(_, _, let otherwise), .choose(_, let otherwise): kind(otherwise)
         case .control, .controlStopper, .item, .param: nil
+        case .text(let op, _, _): op == "length" ? .number : ["contains", "starts-with"].contains(op) ? .boolean : op == "split" ? .structure : .string
+        case .collection(let op, _, _, _, _): ["some", "every"].contains(op) ? .boolean : ["map", "flat-map", "filter", "concat"].contains(op) ? .structure : op == "join" ? .string : nil
+        case .calendar(let op, _, _, _): op == "weekday" ? .number : .string
+        case .presentArg: nil
+        case .localState(_, let kind): kind == .number ? .number : kind == .boolean ? .boolean : kind == .list ? .structure : .string
         }
     }
 
@@ -903,8 +993,8 @@ struct ServerUIExpressionParser {
         return text
     }
 
-    private mutating func identifier(_ value: JSONValue?, _ pointer: String) -> String? {
-        guard case .string(let text)? = value, ServerUICompositionShape.matches(text, "^[a-z][a-z0-9_]{0,63}$") else {
+    private mutating func identifier(_ value: JSONValue?, _ pointer: String, pattern: String = "^[a-z][a-z0-9_]{0,63}$") -> String? {
+        guard case .string(let text)? = value, ServerUICompositionShape.matches(text, pattern) else {
             add(value == nil ? .missingRequired : .invalidValue, pointer)
             return nil
         }

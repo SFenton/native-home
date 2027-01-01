@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "w04-text-trim",
+  "note": "Trim removes the pinned Unicode whitespace set.",
+  "subject": {
+    "operand": {
+      "type": "text",
+      "op": "trim",
+      "of": {
+        "type": "literal",
+        "value": "a﻿"
+      }
+    }
+  },
+  "env": {},
+  "expected": {
+    "status": "value",
+    "value": "a"
+  }
+}

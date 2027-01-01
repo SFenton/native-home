@@ -136,7 +136,7 @@ struct ServerUIExpressionCorpusTests {
                                            personEntityId: viewer["personEntityId"]?.string)
         }
         if case .object(let clock)? = env["clock"], let now = clock["now"]?.string, let offset = clock["utcOffsetMinutes"]?.number {
-            result.clock = ServerUIClock(now: now, utcOffsetMinutes: Int(offset))
+            result.clock = ServerUIClock(now: now, utcOffsetMinutes: Int(offset), timeZone: clock["timeZone"]?.string)
         }
         result.item = env["item"]
         result.index = env["index"]?.number.map { Int($0) }

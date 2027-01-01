@@ -58,6 +58,8 @@ struct UKServerUIReader: ServerUIReading {
     let runner: UKServerUICallRunner?
     var controlValue: JSONValue?
     var controlValues: [String: JSONValue] = [:]
+    var arguments: [String: JSONValue] = [:]
+    var localValues: [String: JSONValue] = [:]
 
     init(bindings: UKServerUIBindings, viewerSource: UKServerUIViewerSource, runner: UKServerUICallRunner?, controlValue: JSONValue? = nil,
          controlValues: [String: JSONValue] = [:]) {
@@ -87,6 +89,8 @@ struct UKServerUIReader: ServerUIReading {
 
     /// Dates are drawn in the phone's language and region.
     var locale: Locale? { .autoupdatingCurrent }
+    func presentArg(_ name: String) -> JSONValue? { arguments[name] }
+    func localState(_ stateId: String) -> JSONValue? { localValues[stateId] }
 
     func drawsSymbol(_ name: String) -> Bool { UIImage(systemName: name) != nil }
 

@@ -19,7 +19,7 @@ extension ServerUIOperand {
             case .null: nil
             default: .structure
             }
-        case .read(_, _, let kind): kind == .number ? .number : kind == .boolean ? .boolean : .string
+        case .read(_, _, let kind), .localState(_, let kind): kind == .number ? .number : kind == .boolean ? .boolean : kind == .list ? .structure : .string
         case .viewer(let field): field == .isAdmin ? .boolean : .string
         case .format, .rawState, .lastChanged: .string
         case .listCount, .count: .number
@@ -27,7 +27,10 @@ extension ServerUIOperand {
         case .math: .number
         case .object, .list: .structure
         case .map(_, _, let otherwise): otherwise.staticKind
-        default: nil
+        case .text(let op, _, _): op == "length" ? .number : ["contains", "starts-with"].contains(op) ? .boolean : op == "split" ? .structure : .string
+        case .collection(let op, _, _, _, _): ["some", "every"].contains(op) ? .boolean : ["map", "flat-map", "filter", "concat"].contains(op) ? .structure : op == "join" ? .string : nil
+        case .calendar(let op, _, _, _): op == "weekday" ? .number : .string
+        case .draft, .result, .input, .step, .control, .controlStopper, .item, .param, .clock, .date, .progress, .secondsBetween, .index, .choose, .presentArg: nil
         }
     }
 }

@@ -1051,6 +1051,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     let showsStale = value.presentation.stale != .hidden
                     view.apply(value, cells: hosts, word: word, footnote: plan.isStale && showsStale ? value.words.stale : nil,
                                isPlaceholder: isPlaceholder)
+                    if let more = value.loadMore, let collection = renderer.flowCollection(value.providerId) {
+                        view.paging(more, failed: collection.nextPageFailed, loading: collection.nextPageLoading,
+                                    available: collection.nextPage != nil, action: collection.nextPage)
+                    }
                     view.reportSheetWait(awaitsFirstRows, to: sheetReadiness)
                     let drawn = plan
                     var last = records
@@ -1059,6 +1063,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             // One write for each record that differs, to that cell's own scope; a different count or state re-arranges once.
                             guard let renderer, let view else { return }
                             let (now, records, awaitsFirstRows) = renderer.repeatContent(value)
+                            if let more = value.loadMore, let collection = renderer.flowCollection(value.providerId) {
+                                view.paging(more, failed: collection.nextPageFailed, loading: collection.nextPageLoading,
+                                            available: collection.nextPage != nil, action: collection.nextPage)
+                            }
                             if now.body != drawn.body || (showsStale && now.isStale != drawn.isStale) {
                                 DispatchQueue.main.async { [weak self] in self?.render() }
                                 return

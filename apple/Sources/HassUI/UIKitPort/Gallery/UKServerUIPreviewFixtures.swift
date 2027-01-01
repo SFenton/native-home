@@ -45,6 +45,7 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
     private let defaults: UserDefaults
     private let defaultsName = "ServerUIPreviewFixtures-" + UUID().uuidString
     private let performanceDependencies: UKServerUIPerformanceProvider.Dependencies
+    private let recordPassing = UKRecordPassingGallery()
 
     init(configuration: Configuration, store: EntityStore, flags: UKServerUIPreviewFlags = .init(),
          performanceDependencies: UKServerUIPerformanceProvider.Dependencies = .preview) throws {
@@ -179,7 +180,10 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
         let entities = UKServerUIProductionProviders.entitySources(of: document)
         var result = flows.collections(for: document, window: flowWindow, start: true, hostKey: entities) {
             UKServerUIProductionProviders.flowHost(store: store, feed: nil, entitySources: entities, user: { nil }, appState: nil,
-                                                   call: { _, _, _, _, _ in throw UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery") })
+                                                   call: { [recordPassing] domain, service, _, data, _ in
+                if let result = try recordPassing.call(domain, service, data) { return result }
+                throw UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery")
+            })
         }
         for case let provider as UKServerUIPerformanceProvider in settings.values {
             for (key, value) in provider.collections {

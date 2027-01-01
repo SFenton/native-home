@@ -3,6 +3,52 @@
   "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code. houseScripts lists the script service names the house document declares for its remotes.",
   "cases": [
     {
+      "file": "accept/schedule-editor-basic.json",
+      "outcome": "accept",
+      "note": "A generic schedule editor with no custom fields."
+    },
+    {
+      "file": "accept/schedule-editor-fields.json",
+      "outcome": "accept",
+      "note": "Generic schedule choices, dials, a stepper, boolean and text with conditional summaries."
+    },
+    {
+      "file": "reject/schedule-editor-duplicate-key.json",
+      "outcome": "reject",
+      "note": "Duplicate schedule field keys are refused.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/pages/0/components/0/props/fields/1/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-reserved-key.json",
+      "outcome": "reject",
+      "note": "A reserved HA schedule data key is refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-unknown-when-field.json",
+      "outcome": "reject",
+      "note": "A condition must name a declared field.",
+      "issue": {
+        "code": "unknown_reference",
+        "pointer": "/document/pages/0/components/0/props/fields/0/visibleWhen/field"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-invalid-choice-default.json",
+      "outcome": "reject",
+      "note": "A choice default must name an option.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/defaultValue"
+      }
+    },
+    {
       "file": "reject/pending-conditions-room-device-reads.json",
       "outcome": "reject",
       "note": "A room-device condition reads phase directly and stateText through a typed operand.",
@@ -12647,10 +12693,10 @@
     {
       "file": "reject/pipeline-refresh-interval.json",
       "outcome": "reject",
-      "note": "There is no timer: refresh is open, manual and entity-change.",
+      "note": "An interval trigger needs a bounded interval in seconds.",
       "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/dataSources/2/inputs/refresh/on/0"
+        "code": "missing_required",
+        "pointer": "/document/dataSources/2/inputs/refresh/intervalSeconds"
       }
     },
     {
@@ -16996,49 +17042,53 @@
       }
     },
     {
-      "file": "accept/schedule-editor-basic.json",
+      "file": "accept/pipeline-w04-capabilities.json",
       "outcome": "accept",
-      "note": "A generic schedule editor with no custom fields."
+      "note": "W04 text, collection, calendar, route arguments, scoped reads, registry, pagination and refresh share one accepted envelope."
     },
     {
-      "file": "accept/schedule-editor-fields.json",
-      "outcome": "accept",
-      "note": "Generic schedule choices, dials, a stepper, boolean and text with conditional summaries."
-    },
-    {
-      "file": "reject/schedule-editor-duplicate-key.json",
+      "file": "reject/pipeline-w04-selector-empty.json",
       "outcome": "reject",
-      "note": "Duplicate schedule field keys are refused.",
+      "note": "A registry selector must name at least one facet.",
       "issue": {
-        "code": "duplicate_id",
-        "pointer": "/document/pages/0/components/0/props/fields/1/key"
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/request/selector"
       }
     },
     {
-      "file": "reject/schedule-editor-reserved-key.json",
+      "file": "reject/pipeline-w04-selector-exclusive.json",
       "outcome": "reject",
-      "note": "A reserved HA schedule data key is refused.",
+      "note": "Explicit entities and a registry selector are mutually exclusive.",
       "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/0/components/0/props/fields/0/key"
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/request"
       }
     },
     {
-      "file": "reject/schedule-editor-unknown-when-field.json",
+      "file": "reject/pipeline-w04-paging-identity.json",
       "outcome": "reject",
-      "note": "A condition must name a declared field.",
+      "note": "Records paging requires an identity path.",
       "issue": {
-        "code": "unknown_reference",
-        "pointer": "/document/pages/0/components/0/props/fields/0/visibleWhen/field"
+        "code": "missing_required",
+        "pointer": "/document/dataSources/2/inputs/request/paging/identity"
       }
     },
     {
-      "file": "reject/schedule-editor-invalid-choice-default.json",
+      "file": "reject/pipeline-w04-paging-step.json",
       "outcome": "reject",
-      "note": "A choice default must name an option.",
+      "note": "Paged requests refuse whole-list steps.",
       "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/0/components/0/props/fields/0/defaultValue"
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/steps/0/op"
+      }
+    },
+    {
+      "file": "reject/pipeline-w04-interval-missing.json",
+      "outcome": "reject",
+      "note": "An interval requires its bounded seconds.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/refresh/entityIds"
       }
     }
   ]

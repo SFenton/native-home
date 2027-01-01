@@ -134,7 +134,8 @@
   "context": {
     "clock": {
       "now": "2026-11-15T09:30:00",
-      "utcOffsetMinutes": -480
+      "utcOffsetMinutes": -480,
+      "timeZone": "America/Los_Angeles"
     }
   },
   "expected": {

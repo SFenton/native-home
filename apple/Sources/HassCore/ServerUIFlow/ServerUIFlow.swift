@@ -38,6 +38,27 @@ public struct ServerUIFlow: Equatable, Sendable {
     public let refresh: Refresh?
     /// Which clock the flow's dates use.
     public let clockZone: ClockZone?
+    public var dynamicEntities: [String: ServerUIOperand] = [:]
+    public var refreshEntityOperands: [ServerUIOperand] = []
+    public var paging: Paging?
+    public var selector: Selector?
+    public var intervalSeconds: Int?
+    public struct Paging: Equatable, Sendable {
+        public var cursorField: String
+        public var nextCursor: [String]
+        public var hasMore: [String]?
+        public var identity: [String]?
+        public var maximumItems = 200
+        public var maxPages = 10
+    }
+    public struct Selector: Equatable, Sendable {
+        public var domain: ServerUIOperand?
+        public var areaId: ServerUIOperand?
+        public var labelId: ServerUIOperand?
+        public var includeHidden = false
+        public var includeDisabled = false
+        public var limit = 100
+    }
 
     /// A declared parameter: a name, the kind its value is read as and the operand that gives it.
     public struct Parameter: Equatable, Sendable {
@@ -47,6 +68,7 @@ public struct ServerUIFlow: Equatable, Sendable {
         public let kind: ServerUICompositionDocument.ScalarKind
         /// The operand that gives the value.
         public let value: ServerUIOperand
+        public var debounceMs: Int? = nil
     }
 
     /// The live feeds a flow can hold on the app's one connection.
@@ -192,7 +214,7 @@ public struct ServerUIFlow: Equatable, Sendable {
 
     /// When a flow runs again. There is no timer: Home Assistant reports changes, and a person can pull to refresh.
     public struct Refresh: Equatable, Sendable {
-        public enum Trigger: String, Sendable, CaseIterable { case open, manual, entityChange = "entity-change" }
+        public enum Trigger: String, Sendable, CaseIterable { case open, manual, entityChange = "entity-change", interval }
         public let on: [Trigger]
         public let entityIds: [String]?
         public let staleAfterSeconds: Int
@@ -276,4 +298,5 @@ public struct ServerUIFlow: Equatable, Sendable {
     public var readsViewer: Bool { operands.contains { $0.readsViewer } || predicates.contains { $0.readsViewer } }
     /// Whether the flow reads the clock anywhere, so a minute that passes runs it again (on the answer it already has).
     public var readsClock: Bool { operands.contains { $0.readsClock } || predicates.contains { $0.readsClock } }
+    public var readsPresentArgs: Bool { parameters.contains { !$0.value.presentArgReads.isEmpty } }
 }

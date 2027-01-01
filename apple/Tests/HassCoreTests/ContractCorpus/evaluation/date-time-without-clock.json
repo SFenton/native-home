@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "date-time-without-clock",
-  "note": "The time needs no clock: it reads the value on offset 0.",
+  "note": "A date format without a clock has no text.",
   "subject": {
     "operand": {
       "type": "format",
@@ -25,7 +25,6 @@
     "locale": "en_US"
   },
   "expected": {
-    "status": "value",
-    "value": "9:41 AM"
+    "status": "unavailable"
   }
 }

@@ -34,6 +34,7 @@ struct ServerUICompositionCompiler {
     private var catalogs: [String: [String: String]] = [:]
     private var pageRefs: [(String, String)] = []
     private var modalRefs: [(String, String)] = []
+    private var presentRefs: [(String, String, [String: ServerUIOperand])] = []
     private var tabRefs: [(String, String)] = []
     /// What kind of surface the walk is inside: a push to a level of a sheet is valid only from a modal or a level (`sh.sheet-levels@1`).
     private enum SurfaceKind { case page, modal, level, leavingSheet, library }
@@ -536,8 +537,24 @@ struct ServerUICompositionCompiler {
             titleSourceRefs.append((titleSource, c.path("titleSourceId")))
             if !containsSource(children, id: titleSource) { add(.invalidCombination, c.path("titleSourceId")) }
         }
+        if surfaceKind == .modal, let fields = c.value["parameters"]?.objectValue, !fields.isEmpty {
+            require("route-arguments")
+            for (name, raw) in fields.sorted(by: { $0.key < $1.key }) {
+                let type = raw["type"]?.string, shape = raw["shape"].flatMap(ServerUIFlowShape.init(json:))
+                let own = c.path("parameters") + "/\(name)"
+                if (type == "record" || type == "list") ? (shape == nil || (type == "record" ? !shape!.hasObject : shape!.element == nil)) : shape != nil {
+                    add(.invalidCombination, own)
+                }
+                if raw["optional"] == .bool(true), raw["default"] != nil { add(.invalidCombination, own) }
+                if let value = raw["default"], let parameter = ServerUIPresentArguments.decode(.object([name: raw]))[name],
+                   !ServerUIPresentArguments.fits(value, parameter) { add(.invalidValue, own + "/default") }
+                if let value = raw["sample"], let parameter = ServerUIPresentArguments.decode(.object([name: raw]))[name],
+                   !ServerUIPresentArguments.fits(value, parameter) { add(.invalidValue, own + "/sample") }
+            }
+        }
         return try .init(
-            id: c.s("id"), title: c.s("title"), icon: symbol(c.field("icon")), parameters: .init(),
+            id: c.s("id"), title: c.s("title"), icon: symbol(c.field("icon")),
+            parameters: surfaceKind == .modal ? ServerUIPresentArguments.decode(c.value["parameters"] ?? .null) : [:],
             layout: body(c.field("layout")), toolbar: toolbar(c.field("toolbar")),
             components: children, titleSourceId: titleSource
         )
@@ -1005,6 +1022,13 @@ struct ServerUICompositionCompiler {
 
     private mutating func entityValue(_ c: Cursor, power: Bool) throws -> D.EntityValue {
         if try c.s("type") == "read" { return try .read(read(c, expected: .entityID)) }
+        if try c.s("type") == "present-arg" {
+            if power { add(.invalidCombination, c.path("type")) }
+            require("route-arguments")
+            let name = try c.s("name")
+            let path = c.value["path"]?.array?.compactMap(\.string) ?? []
+            return .presentArg(name, path)
+        }
         let value = try c.s("value")
         if !ServerUICompositionShape.matches(value, "^[a-z][a-z0-9_]*\\.[a-z0-9_]+$") {
             add(.invalidValue, c.path("value"))
@@ -1202,7 +1226,15 @@ struct ServerUICompositionCompiler {
             if c.value["ifPresented"] == .string("replace") { require("modal-handoff") }
             let id = try c.s("modalId")
             modalRefs.append((id, c.path("modalId")))
-            return try .present(modalId: id, arguments: .init(), ifPresented: c.e("ifPresented"))
+            var arguments: [String: ServerUIOperand] = [:]
+            if case .object(let fields)? = c.value["arguments"] {
+                if !fields.isEmpty { require("route-arguments") }
+                for (name, value) in fields.sorted(by: { $0.key < $1.key }) {
+                    arguments[name] = try operand(Cursor(value, c.path("arguments") + "/\(name)"))
+                }
+            }
+            presentRefs.append((id, c.path("arguments"), arguments))
+            return try .present(modalId: id, arguments: arguments, ifPresented: c.e("ifPresented"))
         case "back": require("actions.navigation"); return .back
         case "dismiss": require("actions.navigation"); return try .dismiss(scope: c.e("scope"))
         case "dismiss-then-push":
@@ -2491,6 +2523,20 @@ struct ServerUICompositionCompiler {
             } else { add(.invalidReference, pointer) }
         }
         for (id, pointer) in modalRefs where catalogs["modal"]?[id] == nil { add(.invalidReference, pointer) }
+        for (id, pointer, operands) in presentRefs {
+            guard let target = document.modals.first(where: { $0.id == id }) else { continue }
+            let parameters = target.surface.parameters
+            for name in operands.keys.sorted() where parameters[name] == nil { add(.unknownField, pointer + "/\(name)") }
+            for name in parameters.keys.sorted() where parameters[name]?.optional == false && parameters[name]?.default == nil && operands[name] == nil {
+                add(.missingRequired, pointer + "/\(name)")
+            }
+        }
+        for (id, pointer, kind, _) in pushRefs where kind != .page && kind != .leavingSheet {
+            guard let target = document.modals.first(where: { $0.id == id }) else { continue }
+            for name in target.surface.parameters.keys.sorted() where target.surface.parameters[name]?.optional == false && target.surface.parameters[name]?.default == nil {
+                add(.missingRequired, String(pointer.dropLast("/pageId".count)) + "/arguments/\(name)")
+            }
+        }
         for (id, pointer) in tabRefs where catalogs["tab"]?[id] == nil { add(.invalidReference, pointer) }
         // Duplicate IDs are diagnosed before using the first definition as a lookup.
         let sources = Dictionary(document.dataSources.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

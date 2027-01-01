@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "name": "w04-present-parameter",
+  "note": "A present argument reaches a parameter and then a flow result.",
+  "inputs": {
+    "title": "Case",
+    "parameters": [
+      {
+        "name": "record",
+        "type": "string",
+        "value": {
+          "type": "present-arg",
+          "name": "recordId"
+        }
+      }
+    ],
+    "request": {
+      "type": "none",
+      "value": {
+        "type": "param",
+        "name": "record"
+      }
+    },
+    "steps": [],
+    "output": {
+      "kind": "scalar"
+    },
+    "schema": {
+      "kind": "string"
+    }
+  },
+  "response": null,
+  "context": {
+    "clock": {
+      "now": "2026-11-15T09:30:00",
+      "utcOffsetMinutes": -480,
+      "timeZone": "America/Los_Angeles"
+    },
+    "presentArgs": {
+      "recordId": "record"
+    }
+  },
+  "expected": {
+    "status": "ok",
+    "output": "record"
+  },
+  "compiles": true
+}

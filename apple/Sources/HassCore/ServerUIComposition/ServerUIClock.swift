@@ -12,11 +12,14 @@ public struct ServerUIClock: Equatable, Sendable {
     public var now: String
     /// The offset of the wall time from UTC, in minutes.
     public var utcOffsetMinutes: Int
+    public var timeZone: String
 
     /// Creates a clock.
-    public init(now: String, utcOffsetMinutes: Int) {
+    public init(now: String, utcOffsetMinutes: Int, timeZone: String? = nil) {
         self.now = now
         self.utcOffsetMinutes = utcOffsetMinutes
+        let fallback = utcOffsetMinutes == 0 ? "UTC" : (utcOffsetMinutes % 60 == 0 && abs(utcOffsetMinutes) <= 840 ? "Etc/GMT\(utcOffsetMinutes > 0 ? "-" : "+")\(abs(utcOffsetMinutes) / 60)" : "UTC")
+        self.timeZone = timeZone.flatMap { TimeZone(identifier: $0) == nil ? nil : $0 } ?? fallback
     }
 }
 
@@ -60,7 +63,7 @@ public enum ServerUIDates {
 
     /// Whether the three numbers are a real calendar date (year 1 to 9999).
     public static func isCalendarDate(year: Int, month: Int, day: Int) -> Bool {
-        guard year >= 1, (1...12).contains(month), day >= 1 else { return false }
+        guard (1...9999).contains(year), (1...12).contains(month), day >= 1 else { return false }
         let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
         let lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
         return day <= lengths[month - 1]
@@ -68,6 +71,10 @@ public enum ServerUIDates {
 
     /// The moment `text` names on a wall clock `utcOffsetMinutes` from UTC, or `nil` when it is not a date or a date and time.
     public static func wallTime(_ text: String, utcOffsetMinutes: Int) -> ServerUIWallTime? {
+        parse(text, utcOffsetMinutes: utcOffsetMinutes)
+    }
+
+    static func parse(_ text: String, utcOffsetMinutes: Int?) -> ServerUIWallTime? {
         var scanner = Scanner(Array(text.utf8))
         guard let year = scanner.digits(4), scanner.expect("-"), let month = scanner.digits(2), scanner.expect("-"),
               let day = scanner.digits(2) else { return nil }
@@ -95,7 +102,7 @@ public enum ServerUIDates {
         guard scanner.atEnd, isCalendarDate(year: year, month: month, day: day), hour < 24, minute < 60, second < 60 else { return nil }
         let days = daysFromCivil(year: year, month: month, day: day)
         let seconds = hour * 3_600 + minute * 60 + second
-        guard let own else { return ServerUIWallTime(days: days, seconds: seconds) }
+        guard let own, let utcOffsetMinutes else { return ServerUIWallTime(days: days, seconds: seconds) }
         let total = days * 86_400 + seconds + (utcOffsetMinutes - own) * 60
         let wholeDays = floorDivide(total, 86_400)
         return ServerUIWallTime(days: wholeDays, seconds: total - wholeDays * 86_400)
@@ -106,6 +113,20 @@ public enum ServerUIDates {
         let bytes = Array(clock.now.utf8)
         guard bytes.count == 19, bytes[10] == UInt8(ascii: "T") else { return nil }
         return wallTime(clock.now, utcOffsetMinutes: clock.utcOffsetMinutes)
+    }
+
+    public static func wallTime(_ text: String, clock: ServerUIClock) -> ServerUIWallTime? {
+        ServerUIZonedTime.localDate(text, clock: clock)?.wall
+    }
+
+    public static func daysBetween(_ from: String, _ to: String, clock: ServerUIClock) -> Int? {
+        guard let a = wallTime(from, clock: clock), let b = wallTime(to, clock: clock) else { return nil }
+        return b.days - a.days
+    }
+
+    public static func secondsBetween(_ from: String, _ to: String, clock: ServerUIClock) -> Int? {
+        guard let a = ServerUIZonedTime.resolved(from, clock: clock), let b = ServerUIZonedTime.resolved(to, clock: clock) else { return nil }
+        return b - a
     }
 
     /// `YYYY-MM-DD` of the clock's day, or `nil` when `now` does not parse.
@@ -144,11 +165,11 @@ public enum ServerUIDates {
     /// whole seconds on the clock's wall. `nil` when either moment is not a date or a date and time, when the clock does not parse, or when `to` is not
     /// after `from` (there is no span to measure).
     public static func progress(from: String, to: String, clock: ServerUIClock) -> Double? {
-        guard let start = wallTime(from, utcOffsetMinutes: clock.utcOffsetMinutes), let end = wallTime(to, utcOffsetMinutes: clock.utcOffsetMinutes),
-              let now = time(of: clock) else { return nil }
-        let span = end.instant - start.instant
+        guard let start = ServerUIZonedTime.resolved(from, clock: clock), let end = ServerUIZonedTime.resolved(to, clock: clock),
+              let now = ServerUIZonedTime.clockInstant(clock) else { return nil }
+        let span = end - start
         guard span > 0 else { return nil }
-        return min(1, max(0, Double(now.instant - start.instant) / Double(span)))
+        return min(1, max(0, Double(now - start) / Double(span)))
     }
 
     /// Integer division that rounds toward negative infinity (JavaScript's `Math.floor(a / b)`).

@@ -355,6 +355,14 @@ final class UKServerUIBindings {
         let value: UKServerUIValue<String>
         switch entityId {
         case .literal(let id): value = .ready(id)
+        case .presentArg(let name, let path):
+            guard let reader = readerProvider?() else { return .unavailable }
+            let found = ServerUIOperand.presentArg(name: name, path: path).evaluate(reader)
+            switch found {
+            case .value(.string(let id)): value = .ready(id)
+            case .loading: value = .loading
+            default: value = .unavailable
+            }
         case .read(let read):
             switch self.read(read) {
             case .ready(.string(let id)): value = .ready(id)

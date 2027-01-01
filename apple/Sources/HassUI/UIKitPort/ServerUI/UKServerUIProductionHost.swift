@@ -177,6 +177,7 @@ final class UKServerUIProductionHost: UIViewController {
 
     func setForeground(_ active: Bool) {
         runtime.setForeground(active, id: sceneID)
+        runtime.providers.setForeground(active, window: sceneID)
         if active { setupPresenter?.sceneBecameActive() }
     }
 
@@ -243,6 +244,13 @@ final class UKServerUIProductionHost: UIViewController {
                 roomResidentId: { [weak providers = runtime.providers] in providers?.roomResidentID },
                 accountProvider: runtime.providers, settingsProviders: settings, shellHeader: runtime.providers.shellHeader,
                 scheduleStore: runtime.providers.caller)
+            next.scopedCollection = { [weak next, weak providers = runtime.providers, weak appState, sceneID] source, presentation, frame in
+                guard let next, let providers, let value = next.navigation.snapshot.presentations.first(where: { $0.id == presentation }) else { return nil }
+                return providers.scopedCollection(source, document: publication.document, window: sceneID, presentation: presentation, frame: frame,
+                                                  arguments: value.arguments(at: frame), appState: appState)
+            }
+            next.detachPresentation = { [weak providers = runtime.providers] presentation in providers?.flows.detachPresentation(presentation) }
+            next.detachPresentationFrame = { [weak providers = runtime.providers] presentation, frame in providers?.flows.detachPresentationFrame(presentation, frame: frame) }
             next.loadViewIfNeeded()
             next.view.frame = CGRect(origin: .zero, size: size)
             next.view.setNeedsLayout()

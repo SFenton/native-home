@@ -55,7 +55,7 @@ public enum PresenceLinker {
     public static func link(webhookID: String, user: HassUser, api: any HassCommandSending) async -> PresenceLinkOutcome {
         guard user.isAdmin || user.isOwner else { return .needsAdmin }
         do {
-            let registry = try await api.command("config/entity_registry/list", data: [:])
+            let registry = try await registry(api)
             guard let tracker = try await tracker(for: webhookID, registry: registry, api: api) else { return .trackerMissing }
             let people = try await api.command("person/list", data: [:])
             guard let person = people["storage"]?.array?.first(where: { $0["user_id"]?.string == user.id }),
@@ -84,7 +84,7 @@ public enum PresenceLinker {
     @MainActor
     public static func unlink(webhookID: String, user: HassUser, api: any HassCommandSending) async throws {
         guard user.isAdmin || user.isOwner else { return }
-        let registry = try await api.command("config/entity_registry/list", data: [:])
+        let registry = try await registry(api)
         guard let tracker = registry.array?.first(where: {
             $0["platform"]?.string == "mobile_app" && $0["unique_id"]?.string == webhookID
                 && $0["entity_id"]?.string?.hasPrefix("device_tracker.") == true
@@ -95,6 +95,12 @@ public enum PresenceLinker {
         let current = person["device_trackers"]?.array?.compactMap(\.string) ?? []
         guard current.contains(tracker) else { return }
         _ = try await api.command("person/update", data: ["person_id": personID, "device_trackers": current.filter { $0 != tracker }])
+    }
+
+    @MainActor
+    private static func registry(_ api: any HassCommandSending) async throws -> JSONValue {
+        if let connection = api as? HassConnection, connection.registry.status == .ready { return connection.registry.rawEntities }
+        return try await api.command("config/entity_registry/list", data: [:])
     }
 
     /// The `device_tracker` entity id registered for `webhookID`, enabling it if Home Assistant disabled it.

@@ -16,6 +16,12 @@ extension ServerUICompositionCompiler {
         let providerId = try props.s("providerId")
         let recordSet: ServerUIRepeat.RecordSet? = try props.value["recordSet"] == nil ? nil : props.e("recordSet")
         let axis: ServerUIRepeat.Axis = try props.e("axis")
+        let loadMore = props.value["loadMore"] == nil ? nil : try props.field("loadMore")
+        if loadMore != nil {
+            require("pipeline-cursor")
+            if axis != .vertical { add(.invalidCombination, props.path("loadMore")) }
+        }
+        if let limit = props.value["limit"]?.number, limit > Double(ServerUIRepeat.maximumCells), loadMore == nil { add(.limitExceeded, props.path("limit")) }
         var paging: ServerUIRepeat.Paging?
         if props.value["paging"] != nil {
             let field = try props.field("paging")
@@ -79,12 +85,22 @@ extension ServerUICompositionCompiler {
             repeatScope = .cell(shape ?? .any, placeholder: index == 1)
             do { children.append(try component(child, depth: depth + 1, gridChild: false)) } catch let issue as Issue { issues.append(issue) }
         }
-        return try .repeatNode(.init(
+        var repeatNode = try ServerUIRepeat(
             node: node, providerId: providerId, axis: axis, spacing: space(props.field("spacing")),
-            limit: props.value["limit"] == nil ? ServerUIRepeat.maximumCells : props.i("limit"), paging: paging, placeholderCount: placeholderCount,
+            limit: props.value["limit"] == nil ? (loadMore == nil ? ServerUIRepeat.maximumCells : ServerUIRepeat.maximumPagedCells) : props.i("limit"), paging: paging, placeholderCount: placeholderCount,
             words: .init(loading: props.s("loadingText"), empty: props.s("emptyText"), unavailable: props.s("unavailableText"),
                          error: props.s("errorText"), stale: props.s("staleText")),
-            children: children, recordSet: recordSet, presentation: presentation))
+            children: children, recordSet: recordSet, presentation: presentation)
+        if let loadMore {
+            if let flow = rawSources[providerId].flatMap({ $0["inputs"].flatMap { ServerUIFlowDecoder.decode($0, at: "").flow } }), flow.paging == nil {
+                add(.invalidCombination, props.path("loadMore"))
+            }
+            repeatNode.loadMore = .init(label: loadMore.value["label"]?.string ?? "Load More",
+                loadingLabel: loadMore.value["loadingLabel"]?.string ?? "Loading…",
+                retryLabel: loadMore.value["retryLabel"]?.string ?? "Retry", trigger: try loadMore.s("trigger"))
+        }
+        repeatNode.truncatedText = try props.optionalString("truncatedText")
+        return .repeatNode(repeatNode)
     }
 
     /// The flow a source holds, decoded once for the repeats that name it; `nil` when it does not decode (the source's own compile says why).

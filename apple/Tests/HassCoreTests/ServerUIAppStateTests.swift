@@ -59,9 +59,9 @@ import Testing
     @Test func theClockForADateIsTheWallTimeAndOffsetOfItsZone() throws {
         let zone = try #require(TimeZone(identifier: "America/Los_Angeles"))
         let date = Date(timeIntervalSince1970: 1_794_763_800)  // 2026-11-15T17:30:00Z
-        #expect(ServerUIAppState.clock(at: date, timeZone: zone) == ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: -480))
+        #expect(ServerUIAppState.clock(at: date, timeZone: zone) == ServerUIClock(now: "2026-11-15T09:30:00", utcOffsetMinutes: -480, timeZone: "America/Los_Angeles"))
         let london = try #require(TimeZone(identifier: "Europe/London"))
-        #expect(ServerUIAppState.clock(at: date, timeZone: london) == ServerUIClock(now: "2026-11-15T17:30:00", utcOffsetMinutes: 0))
+        #expect(ServerUIAppState.clock(at: date, timeZone: london) == ServerUIClock(now: "2026-11-15T17:30:00", utcOffsetMinutes: 0, timeZone: "Europe/London"))
         let before = Date(timeIntervalSince1970: -1)  // 1969-12-31T23:59:59Z
         #expect(ServerUIAppState.clock(at: before, timeZone: try #require(TimeZone(secondsFromGMT: 0))).now == "1969-12-31T23:59:59")
     }

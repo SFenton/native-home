@@ -8,6 +8,9 @@ import Foundation
 /// must also leave `capabilities.pending.json`, move its `pending-*` corpus cases to `accept/`, and be regenerated
 /// into `capabilities.json` (`FENTON_REGEN_CAPABILITIES=1 swift test --filter ServerUIContractCorpusTests`).
 public enum ServerUIIngestedCapabilities {
+    public static let w04 = ["sh.text-ops@1", "sh.collection-ops@1", "sh.calendar-ops@1", "sh.route-arguments@1",
+                             "sh.local-state-read@1", "sh.pipeline-dynamic-entity@1", "sh.pipeline-registry@1",
+                             "sh.pipeline-debounce@1", "sh.pipeline-cursor@1", "sh.pipeline-interval@1"]
     public static let scheduleEditor = ["sh.schedule-editor@1"]
     public static let continuousCommit = ["sh.continuous-commit@1"]
     public static let continuousFollow = [ServerUICapability.continuousFollow]
@@ -146,5 +149,5 @@ public enum ServerUIIngestedCapabilities {
     public static let formFlow: [String] = ["sh.form-flow@1", "sh.form-camera@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + w04 }
 }

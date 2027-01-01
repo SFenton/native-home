@@ -828,15 +828,15 @@ import Testing
             ("/document/navigation/chrome/groups/0/items/1/badge/type", #""count""#, "/document/navigation/chrome/groups/0/items/1/badge/type", "sh.profile-count@1"),
             ("/document/assets/0/source/type", #""public-https""#, "/document/assets/0/source/type", "sh.public-assets@1"),
             ("/document/variables", #"{"local":{"initial":false}}"#, "/document/variables", "sh.local-state@1"),
-            ("/document/pages/0/parameters", #"{"arg":{"type":"required"}}"#, "/document/pages/0/parameters", "sh.route-arguments@1"),
-            (text + "/from/type", #""parameter""#, text + "/from/type", "sh.route-arguments@1"),
-            (text + "/from/type", #""variable""#, text + "/from/type", "sh.local-state@1")
+            ("/document/pages/0/parameters", #"{"arg":{"type":"required"}}"#, "/document/pages/0/parameters", "sh.route-arguments@1")
         ]
         for (pointer, replacement, expected, capability) in cases {
             try mutation(pointer, value(replacement), .unsupportedCapability, at: expected, capability: capability)
         }
         try mutation("/document/pages/0/navigation/type", .string("navigation-columns"),
                      .missingRequired, at: "/document/pages/0/navigation/placeholder")
+        try mutation(text + "/from/type", .string("parameter"), .unknownVariant)
+        try mutation(text + "/from/type", .string("variable"), .unknownVariant)
     }
 
     @Test func unsafeBindingsSourcesAndActionsReject() throws {

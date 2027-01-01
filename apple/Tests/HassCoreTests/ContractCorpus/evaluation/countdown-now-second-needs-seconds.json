@@ -11,7 +11,8 @@
   "env": {
     "clock": {
       "now": "2026-11-17T10:00",
-      "utcOffsetMinutes": 0
+      "utcOffsetMinutes": 0,
+      "timeZone": "UTC"
     }
   },
   "expected": {

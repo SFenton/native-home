@@ -45,6 +45,7 @@ public struct ServerUIFlowTyping {
         var allowsRead: Bool
         /// A `viewer` operand: parameters and the request only.
         var allowsViewer: Bool
+        var allowsParam = true
     }
 
     /// The nodes left in one operand tree.
@@ -57,6 +58,7 @@ public struct ServerUIFlowTyping {
         case .number: .float
         case .boolean: .boolean
         case .entityID: .text(.entityId)
+        case .list: .array(.any)
         }
     }
 
@@ -105,6 +107,34 @@ public struct ServerUIFlowTyping {
             type(child, scope, at: parts.reduce(at) { join($0, $1) }, &facts, budget: &budget, depth: depth + 1)
         }
         switch operand {
+        case .presentArg: return .any
+        case .localState(_, let kind): return shape(of: kind).orNull
+        case .text(let op, let of, let args):
+            facts.edge.insert("text-ops")
+            let _ = sub(of, "of", facts: &facts, budget: &budget)
+            for key in args.keys.sorted() { let _ = sub(args[key]!, key, facts: &facts, budget: &budget) }
+            return op == "length" ? .integer : ["contains", "starts-with"].contains(op) ? .boolean : op == "split" ? .array(.text) : .text
+        case .calendar(let op, let of, let args, _):
+            facts.edge.insert("calendar-ops")
+            let _ = sub(of, "of", facts: &facts, budget: &budget)
+            for key in args.keys.sorted() { let _ = sub(args[key]!, key, facts: &facts, budget: &budget) }
+            return op == "weekday" ? .integer : .text
+        case .collection(let op, let args, let condition, let path, let lists):
+            facts.edge.insert("collection-ops")
+            let input = args["of"].map { sub($0, "of", facts: &facts, budget: &budget) } ?? .any
+            var nested = scope; nested.item = input.withoutNull.element ?? .any
+            let element = input.withoutNull.element ?? .any
+            if let select = args["select"] {
+                let selected = type(select, nested, at: join(at, "select"), &facts, budget: &budget, depth: depth + 1)
+                return .array(op == "flat-map" ? selected.withoutNull.element ?? .any : selected)
+            }
+            if let condition { var counter = Counter(); typeWhere(condition, nested, at: join(at, "where"), &facts, counter: &counter, depth: depth + 1) }
+            if op == "filter" { return input }
+            if op == "some" || op == "every" { return .boolean }
+            if op == "join" { return .text }
+            if op == "concat" { return .array((lists ?? []).first.map { sub($0, "lists", facts: &facts, budget: &budget).withoutNull.element ?? .any } ?? .any) }
+            if op == "at" || op == "find" { return (path.flatMap { element.shape(at: $0) } ?? element).orNull }
+            return input
         case .literal(let value):
             if !literalFits(value, level: 1) { report(&facts, .limitExceeded, join(at, "value")) }
             return inferLiteral(value)
@@ -125,6 +155,7 @@ public struct ServerUIFlowTyping {
         case .param(let name):
             facts.needsOperands = true
             facts.parameterReferences.append((name, join(at, "name")))
+            if !scope.allowsParam { report(&facts, .invalidCombination, join(at, "name")) }
             return scope.parameters[name].map { shape(of: $0).orNull } ?? .any
         case .clock(let part):
             facts.needsOperands = true

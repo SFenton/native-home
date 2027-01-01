@@ -57,6 +57,7 @@ public final class EntityStore {
     /// someone new mid-session without observing every entity. A person's state or picture changing does not move it. It is
     /// written only on that rare change, once per delivery.
     public private(set) var peopleRevision = 0
+    public private(set) var membershipRevision = 0
 
     @ObservationIgnored private var boxes: [String: EntityBox] = [:]
     @ObservationIgnored private var values: [String: EntityState] = [:]
@@ -97,6 +98,7 @@ public final class EntityStore {
         var incoming: [String: EntityState] = [:]
         incoming.reserveCapacity(states.count)
         for state in states { incoming[state.entityId] = state }
+        if Set(values.keys) != Set(incoming.keys) { membershipRevision += 1 }
         var peopleChanged = false
         for removed in values.keys where incoming[removed] == nil {
             if let old = values[removed] { displaced.append(old) }
@@ -140,6 +142,7 @@ public final class EntityStore {
                 values.values[slot] = state
             } else {
                 values[id] = state
+                membershipRevision += 1
                 if Self.isPerson(id) { peopleChanged = true }
             }
             publish(id, state)
@@ -158,14 +161,17 @@ public final class EntityStore {
     public func apply(_ changes: [EntityState], removing removed: [String], freshness: Freshness) -> [EntityState] {
         var displaced: [EntityState] = []
         var peopleRemoved = false
+        var membershipChanged = false
         for id in removed {
             guard let old = values[id] else { continue }
             displaced.append(old)
             values[id] = nil
+            membershipChanged = true
             publish(id, nil)
             if id.hasPrefix(Self.personPrefix) { peopleRemoved = true }
         }
         if peopleRemoved { peopleRevision += 1 }
+        if membershipChanged { membershipRevision += 1 }
         displaced += apply(changes)
         if self.freshness != freshness { self.freshness = freshness }
         return displaced
@@ -174,6 +180,7 @@ public final class EntityStore {
     /// Clears everything (sign out).
     public func reset() {
         let hadPeople = values.keys.contains { $0.hasPrefix(Self.personPrefix) }
+        if !values.isEmpty { membershipRevision += 1 }
         for id in values.keys { publish(id, nil) }
         if hadPeople { peopleRevision += 1 }
         values = [:]

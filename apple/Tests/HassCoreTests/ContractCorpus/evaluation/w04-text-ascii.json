@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "name": "w04-text-ascii",
+  "note": "Only ASCII letters change case.",
+  "subject": {
+    "operand": {
+      "type": "text",
+      "op": "upper",
+      "of": {
+        "type": "literal",
+        "value": "éßa"
+      }
+    }
+  },
+  "env": {},
+  "expected": {
+    "status": "value",
+    "value": "éßA"
+  }
+}

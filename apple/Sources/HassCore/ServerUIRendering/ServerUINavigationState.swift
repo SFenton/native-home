@@ -32,9 +32,16 @@ public final class ServerUINavigationState {
         public let root: Root
         /// Whether it is an adaptive detail column beside the page rather than a sheet over it.
         public let isColumn: Bool
+        public var arguments: [String: JSONValue] = [:]
+        public var frames: [Int: [String: JSONValue]] = [:]
         /// Pages pushed inside the presentation.
         public fileprivate(set) var pages: [String]
         fileprivate var presenterPath: [String]
+        public func frame(at depth: Int) -> Int { (0...max(0, min(depth, pages.count))).reversed().first { $0 == 0 || frames[$0] != nil } ?? 0 }
+        public func arguments(at depth: Int) -> [String: JSONValue] {
+            let frame = frame(at: depth)
+            return frame == 0 ? arguments : frames[frame] ?? [:]
+        }
     }
 
     /// One observable navigation transaction. Stack arrays include their root page.
@@ -76,7 +83,7 @@ public final class ServerUINavigationState {
     }
 
     /// Pushes on the visible modal's stack, or on the selected root stack when no modal is open.
-    public func push(pageID: String) throws {
+    public func push(pageID: String, arguments: [String: JSONValue] = [:]) throws {
         if let index = snapshot.presentations.indices.last {
             guard catalog.pages.contains(pageID) || catalog.modals.contains(pageID) else { throw Failure.unknownPage }
             if pageID == snapshot.presentations[index].modalID {
@@ -85,6 +92,7 @@ public final class ServerUINavigationState {
             }
             guard snapshot.presentations[index].pages.count < 32 else { throw Failure.limitExceeded }
             snapshot.presentations[index].pages.append(pageID)
+            if catalog.modals.contains(pageID) { snapshot.presentations[index].frames[snapshot.presentations[index].pages.count] = arguments }
         } else {
             guard catalog.pages.contains(pageID) else { throw Failure.unknownPage }
             guard var path = snapshot.stacks[snapshot.selection] else { throw Failure.invalidDocument }
@@ -145,6 +153,7 @@ public final class ServerUINavigationState {
                 destination.append(pageID)
             }
             next.presentations[index].pages = destination
+            next.presentations[index].frames = next.presentations[index].frames.filter { $0.key <= destination.count }
         } else {
             guard catalog.pages.contains(pageID) else { throw Failure.unknownPage }
             guard let path = next.stacks[next.selection], depth < path.count else { throw Failure.invalidDepth }
@@ -169,6 +178,7 @@ public final class ServerUINavigationState {
         if !onRoot, let index = snapshot.presentations.indices.last {
             guard depth <= snapshot.presentations[index].pages.count else { throw Failure.invalidDepth }
             snapshot.presentations[index].pages = Array(snapshot.presentations[index].pages.prefix(depth))
+            snapshot.presentations[index].frames = snapshot.presentations[index].frames.filter { $0.key <= depth }
         } else {
             guard let path = snapshot.stacks[snapshot.selection], depth < path.count else { throw Failure.invalidDepth }
             var next = snapshot
@@ -188,14 +198,14 @@ public final class ServerUINavigationState {
 
     /// Opens an instance of a configured modal. No modal identity is compiled into the navigator.
     @discardableResult
-    public func present(modalID: String, asColumn: Bool = false) throws -> UUID {
+    public func present(modalID: String, asColumn: Bool = false, arguments: [String: JSONValue] = [:]) throws -> UUID {
         guard catalog.modals.contains(modalID) else { throw Failure.unknownModal }
         guard asColumn ? snapshot.presentations.isEmpty :
             snapshot.presentations.filter({ !$0.isColumn }).count < Self.maximumPresentations else { throw Failure.interactionBlocked }
         let root = snapshot.presentations.last?.root ?? snapshot.selection
         guard let rootPath = snapshot.stacks[root] else { throw Failure.invalidDocument }
         let presenterPath = snapshot.presentations.last?.pages ?? rootPath
-        let presentation = Presentation(id: UUID(), modalID: modalID, root: root, isColumn: asColumn, pages: [], presenterPath: presenterPath)
+        let presentation = Presentation(id: UUID(), modalID: modalID, root: root, isColumn: asColumn, arguments: arguments, pages: [], presenterPath: presenterPath)
         snapshot.presentations.append(presentation)
         return presentation.id
     }

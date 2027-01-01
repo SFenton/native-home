@@ -182,7 +182,7 @@ public struct ServerUIAppState: Equatable, Sendable {
         let (year, month, day) = ServerUIDates.civil(fromDays: days)
         func two(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
         let now = "\(String(format: "%04d", year))-\(two(month))-\(two(day))T\(two(seconds / 3_600)):\(two(seconds / 60 % 60)):\(two(seconds % 60))"
-        return ServerUIClock(now: now, utcOffsetMinutes: offsetSeconds / 60)
+        return ServerUIClock(now: now, utcOffsetMinutes: offsetSeconds / 60, timeZone: timeZone.identifier)
     }
 
     /// The seconds from `date` to the start of the next minute, for a tick that fires on the minute and not before.

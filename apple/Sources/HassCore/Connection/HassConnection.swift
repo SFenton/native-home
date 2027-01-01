@@ -45,6 +45,19 @@ public final class HassConnection: Sendable {
 
     /// The entity store this connection feeds.
     public let store: EntityStore
+    @ObservationIgnored public private(set) lazy var registry: HassRegistryStore = HassRegistryStore(
+        command: { [weak self] type in
+            guard let self else { throw CancellationError() }
+            return try await self.command(type, data: [:])
+        },
+        subscribe: { [weak self] event, handler in
+            guard let self else { return {} }
+            var request = HARequest(type: .webSocket("subscribe_events"), data: ["event_type": event], shouldRetry: true)
+            request.retryDuration = nil
+            let token = self.connection.subscribe(to: request, initiated: { _ in }, handler: { _, _ in handler() })
+            nonisolated(unsafe) let held = token
+            return { held.cancel() }
+        })
 
     // MARK: - Private
 
@@ -229,6 +242,7 @@ public final class HassConnection: Sendable {
         saveSnapshotNow()
         statesSubscription?.cancel()
         statesSubscription = nil
+        if registry.hasStarted { registry.stop() }
         connection.disconnect()
     }
 
@@ -596,6 +610,7 @@ public final class HassConnection: Sendable {
         }
         if case .connected = next {
             feed { $0.socketBecameReady() }
+            if statesSubscription != nil, registry.hasStarted { registry.reload(); registry.loadHomeZone() }
             // The full set follows: what it changes is a reapply, not something that happened on screen.
             store.noteReapply()
             NotificationCenter.default.post(name: Self.didBecomeReadyNotification, object: self)

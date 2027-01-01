@@ -19,7 +19,10 @@ extension ServerUICompositionShape {
     private static let repeatProps: Shape = object([
         "providerId": id, "axis": .choice(ServerUIRepeat.Axis.allCases.map(\.rawValue)), "spacing": space,
         "recordSet": .optional(.choice(ServerUIRepeat.RecordSet.allCases.map(\.rawValue))),
-        "limit": .optional(.number(1, Double(ServerUIRepeat.maximumCells), integer: true)),
+        "limit": .optional(.number(1, Double(ServerUIRepeat.maximumPagedCells), integer: true)),
+        "loadMore": .optional(object(["label": .optional(title), "loadingLabel": .optional(title), "retryLabel": .optional(title),
+                                      "trigger": .choice(["button", "near-end"])])),
+        "truncatedText": .optional(title),
         "paging": .optional(repeatPaging),
         "placeholder": .optional(object([
             "count": .number(1, Double(ServerUIRepeat.maximumPlaceholders), integer: true),

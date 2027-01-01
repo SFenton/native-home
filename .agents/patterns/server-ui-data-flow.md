@@ -7,4 +7,5 @@
 - The session reads and calls only through `ServerUIFlowHost`. The app's host reads the one `EntityStore` and calls through `HassConnection.callServiceReturningResult(_:_:target:data:timeout:)`, the one call path for a service that answers; the flow's own `timeoutSeconds` is that call's timeout.
 - A flow over held entities waits for the first states instead of drawing them unavailable, and a result keeps showing while it runs again (no blank on reconnect).
 - Tests: `ServerUIFlowSessionTests`, `ServerUIPipelineCorpusTests`.
+- W04: a flow parameter may read local state or a frozen presentation argument; request operands read parameters instead of external values directly. Zoned dates and calendar operations use the clock's IANA zone; never infer a device offset for `home`.
 - A user-driven, multi-step draft is [server-ui-form-flow](server-ui-form-flow.md), not a Data Flow collection session.

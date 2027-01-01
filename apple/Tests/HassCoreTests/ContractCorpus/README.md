@@ -21,7 +21,7 @@ Both repositories carry the same envelope fixtures, index and pending list byte 
   Regenerate with `scripts/generate-tile-body-corpus.ts`.
 - The `sheet-subtitle-*` files cover `sh.sheet-subtitle@1`: the optional root presentation slot accepts a literal, typed
   read or expression, rejects a missing capability, invalid source or value type, and returns to an old envelope with
-  no id when removed. The accepted read uses a direct Humidifier `stateText` projection with `Unavailable` fallback and
+  no id when removed. The accepted read uses a direct Grill `stateText` projection with `Unavailable` fallback and
   is written by `scripts/generate-sheet-subtitle-corpus.ts`.
 - `accept/fixture-*.json` are the shared test fixtures, byte-identical to `tests/fixtures/*.json`. The other accept
   files were captured from documents the Studio test suite compiles, chosen so the accepted files together name every
@@ -100,13 +100,6 @@ Wake modal on its selected Alarms tab; the Studio accepts the envelope while
 the shipped manifest refuses the pending capability. `family-wake-tile`
 remains the legacy compatibility witness.
 
-The `humidifier-boolean-*` cases are written by
-`scripts/generate-humidifier-boolean-corpus.ts`. They pin the
-`sh.bound-humidifier-boolean@1` Power switch, Power capsule, Display switch, Scheduling switch and
-shared-fault shapes, plus closed-wire projection, presentation, icon, action and
-source refusals. The projected Scheduling case additionally requires `sh.bound-humidifier-scheduling@1`;
-legacy Scheduling retains `sh.humidifier-scheduling@1` without the new projection capability.
-
 The `pipeline-*` files (16 compile, 93 refused; a compiled case is `accept/pipeline-*`; the pipeline ids shipped with native-ingest, so none is pending any more) cover `sh.pipeline@1` and `sh.pipeline-operands@1`, the Data Flow data source: its
 three request kinds (a service with a response, an entity attribute, a live subscription from the closed list `todo-items` and
 `weather-forecast`), refresh, parameters, the closed step list, the output, the authored `schema` the steps must produce, and the reads
@@ -170,7 +163,7 @@ Spoken As line in a badge is refused as an unknown field. The `badge-cap-*` and 
 
 The `component-`, `ref-`, `param-` and `body-` files (and their `pending-` twins) cover the lane L-linked id `sh.component-ref@1`: the `componentLibrary`
 key, the `component-ref` node, parameters (kinds `entity-id` and `state-id`, `label`, `origin`), bindings, template-owned `sources` and `args`; the `component-example-*` files are the four
-template examples (light button, vent tile, humidifier sheet, bed sheet), compiled with placeholder entity ids. They are written by `scripts/generate-component-corpus.ts` through the same generator. The
+template examples (light button, vent tile, fan sheet, bed sheet), compiled with placeholder entity ids. They are written by `scripts/generate-component-corpus.ts` through the same generator. The
 accepted ones are pending (the app's list refuses them with `unsupported_capability`); the rejected ones name the code the Studio's compiler gives.
 
 The `text-style-`, `rgba-`, `stack-`, `shape-`, `symbol-part-` and `choice-icons-` files cover the four shipped ids of the weather-gen style lane WG-S1: `sh.text-style@1` (the `rgba` colour, which takes
@@ -205,18 +198,6 @@ the still-pending `sh.page-chrome-hide@1`, `sh.page-wide-open@1` and
 without declaring `sh.badge-nodes@1`; Studio still reports
 `capability_manifest_mismatch` for those at the envelope boundary.
 `tests/global-chrome.test.ts` checks the document separately from the envelope.
-
-The `humidifier-shared-*` files are written only by `scripts/generate-humidifier-fault-notice-corpus.ts`. The two accepted envelopes for `sh.humidifier-fault-notice@1` cover one passive notice and one explicitly suppressed Power atom. The remaining cases pin notice options, missing fault copy, legacy copy requirements and rejection of suppression on another device kind.
-
-The `humidifier-info-*` cases are written only by
-`scripts/generate-humidifier-info-corpus.ts`. They pin all ten values of the
-`sh.status-pill-humidifier-info@1` projection plus the twelve-row r14
-shape, while keeping the generic `status-pill` and
-`room-device-control`/`humidifier-info` wires accepted. The rejection cases
-hold closed binding, source/model, copy, fault-label and legacy/generic-field
-diagnostics. Non-shared nodes require both fault labels; the r14 shape uses
-shared feedback and requires its existing
-`sh.humidifier-fault-notice@1` capability as well as the new projection id.
 
 The `dialctl-bed-side-target-*` files are generated from `scripts/dialctl-corpus.ts` through
 `scripts/generate-expression-corpus.ts`. `accept/dialctl-bed-side-target.json` is the accepted
