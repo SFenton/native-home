@@ -38,6 +38,26 @@ final class UKHostedStreamTests: XCTestCase {
         source.drawn(true); XCTAssertEqual(source.read("phase"), .string("snapshot")); XCTAssertTrue(source.canSave)
         source.drawn(false); XCTAssertEqual(source.read("phase"), .string("unavailable"))
     }
+    func testCoverFitClipsLiveMJPEGAndPausedFrames() {
+        let source = source(), view = UKStreamVideoView()
+        let node = ServerUICompositionDocument.Node(id: "video", title: "Video", span: 1)
+        func configure(_ fit: String) { view.configure(.init(node: node, sourceId: "stream", aspect: "source", fit: fit, corner: "card", placeholderSymbol: "video", a11y: .hidden), source: source) }
+        configure("cover")
+        XCTAssertTrue(view.clipsToBounds)
+        let still = view.subviews.compactMap { $0 as? UIImageView }.first { $0.contentMode == .scaleAspectFill }
+        XCTAssertNotNil(still); XCTAssertTrue(still?.clipsToBounds == true)
+        configure("contain")
+        XCTAssertTrue(view.subviews.compactMap { $0 as? UIImageView }.contains { $0.contentMode == .scaleAspectFit && $0.clipsToBounds })
+    }
+    func testPoster404DoesNotEnableSnapshotUntilAnImageDraws() {
+        let connection = HassConnection(server: .example, tokens: TokenManager(store: InMemoryTokenStore()), store: EntityStore())
+        var context = UKContext(store: EntityStore()); context.connection = connection
+        let configuration = ServerUIStream(entityId: "camera.demo_feed", transports: [], aspectRatio: 1, poster: nil, snapshotRefreshSeconds: nil)
+        let source = UKServerUIStreamSource(configuration: configuration, sourceId: "stream", context: context, pool: StreamPool(modes: [], observesApp: false))
+        XCTAssertNotNil(source.posterURL); XCTAssertFalse(source.canSave)
+        source.drawn(true); XCTAssertTrue(source.canSave)
+        source.drawn(false); XCTAssertFalse(source.canSave)
+    }
     func testImageRefreshReschedulesForURLAndPixelSizeAndStopsOffscreen() {
         let view = UKCachedImageView(); let host = UIViewController(); let window = HostedPage.show(host); defer { window.isHidden = true }
         view.refreshInterval = 2; view.url = URL(string: "https://stub.test/ok.png"); host.view.addSubview(view); view.frame = CGRect(x: 0, y: 0, width: 80, height: 60)

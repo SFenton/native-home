@@ -84,7 +84,7 @@
     ],
 
     a11y: [
-      { rule: 'Reading order', note: 'The title (camera name), the video element, then Snapshot, Sound and Record, then Close. The layout container is "camera.layout.stacked" or "camera.layout.split".' },
+      { rule: 'Reading order', note: 'The title (camera name), the video element, then Snapshot, Sound and Record, then Close. The layout container is "video-player.layout.stacked" or "video-player.layout.split".' },
       { rule: 'Video', note: 'One element "<name> camera" with a value that is the stream\'s state: "Live", "Live, a few seconds behind", "Connecting to live video", or "Live video unavailable, showing the latest snapshot". The badge and live dot are decorative (read as the value). The element is a clear overlay so VoiceOver\'s outline matches the picture, not the fill-scaled snapshot.' },
       { rule: 'Controls', note: 'A group "<name> camera controls". Snapshot has value Saving, "Saved to Photos" or "Couldn\'t save the snapshot" (announced when it ends); Sound and Record are toggles (Off or On, Recording or Not recording). Voice Control accepts the label or the visible title.' },
       { rule: 'Retry Live Video', note: 'A prominent button, 44 pt minimum, only in the failed phase.' },

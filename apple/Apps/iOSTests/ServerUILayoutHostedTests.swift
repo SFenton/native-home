@@ -145,6 +145,28 @@ final class ServerUILayoutHostedTests: XCTestCase {
         }
     }
 
+    func testNaturalStatusPillInsideOverlayHasPositiveSize() throws {
+        var root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: ServerUIRendererFixture.corpus("accept/overlay.json")))
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components/0/props/anchors/0/width", to: .string("natural"))
+        let pill = try JSONDecoder().decode(JSONValue.self, from: Data(#"{"id":"on","title":"Status","type":"status-pill","layout":{"span":1},"icon":{"type":"sf-symbol","name":"video","rendering":"canonical","unavailable":"fallback"},"props":{"value":{"type":"literal","value":"Unavailable"},"detail":{"type":"literal","value":""},"tone":"neutral","unavailableText":"Unavailable"}}"#.utf8))
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components/0/children/1", to: pill)
+        var caps = try XCTUnwrap(root["capabilities"]?.array).compactMap(\.string)
+        caps.removeAll { ["sh.overlay-content@1", "sh.stack@1", "sh.text-style@1"].contains($0) }; caps.append("sh.status-pill@1")
+        root = try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(Set(caps).sorted().map(JSONValue.string)))
+        let publication = try ServerUIRendererFixture.publication(root)
+        let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()), backdrop: ServerUIRendererFixture.backdrop())
+        for width: CGFloat in [390, 744, 1024] {
+            let window = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: width, height: 900))); defer { window.isHidden = true }
+            HostedPage.wait(0.1)
+            let page = try XCTUnwrap(host.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+            let overlay = try XCTUnwrap(page.nodes["overlay"]?.view as? UKServerUIOverlayView)
+            let status = try XCTUnwrap(page.nodes["on"]?.view as? UKStatusPillView)
+            overlay.layoutIfNeeded(); status.layoutIfNeeded()
+            XCTAssertGreaterThan(status.frame.width, 20); XCTAssertGreaterThan(status.frame.height, 12)
+            HostedPage.hideTracked()
+        }
+    }
+
     /// An overlay over a map carries a status pill at the centre while the map keeps its own Locate group: they do not meet, Locate still takes
     /// its tap, and VoiceOver reads the map (with Locate inside it), then the pill. Pins the supported use of `sh.overlay@1` with
     /// `sh.surface-controls@1`; a button over a map is a map control, never an overlay child.

@@ -35,6 +35,8 @@ final class UKStreamVideoView: UIView, UKGridMeasuring {
         placeholder.image = UIImage(systemName: value.placeholderSymbol)
         player.playerLayer.videoGravity = value.fit == "cover" ? .resizeAspectFill : .resizeAspect
         poster.contentMode = value.fit == "cover" ? .scaleAspectFill : .scaleAspectFit
+        still.contentMode = value.fit == "cover" ? .scaleAspectFill : .scaleAspectFit
+        still.clipsToBounds = true
         bag.observe { [weak self] in
             guard let self else { return }; let model = source.model; source.refreshPiP()
             self.poster.configure(url: source.posterURL, placeholderSymbol: value.placeholderSymbol)

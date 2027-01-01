@@ -142,7 +142,15 @@ final class UKStatusPillView: UIView, UKGridMeasuring {
         if window != nil { ukRemeasureContainers(ifSizeChangedFrom: &measured, atWidth: bounds.width > 0 ? bounds.width : 10_000) }
     }
 
-    override func sizeThatFits(_ size: CGSize) -> CGSize { frames(width: size.width).size }
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        let unbounded = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        let text = [labelView, valueView, detailView].filter { !$0.isHidden && $0.text?.isEmpty == false }
+            .map { $0.sizeThatFits(unbounded).width }.max() ?? 0
+        let pending = valuesPending ? pendingBar.sizeThatFits(unbounded).width : 0
+        let natural = 2 * HassTokens.Spacing.m + HassTokens.Spacing.s + (iconView.image?.size.width ?? 0) + max(text, pending)
+        let width = size.width.isFinite && size.width > 0 ? min(size.width, natural) : natural
+        return frames(width: max(1, width)).size
+    }
 
     override func layoutSubviews() {
         super.layoutSubviews()

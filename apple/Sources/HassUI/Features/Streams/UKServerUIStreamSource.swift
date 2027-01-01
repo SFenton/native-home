@@ -71,7 +71,7 @@ final class UKServerUIStreamSource {
         default: nil
         }
     }
-    var canSave: Bool { !isPrivate && snapshotState != "saving" && (posterDrawn || posterURL != nil || model.liveFrameSource() != nil) }
+    var canSave: Bool { !isPrivate && snapshotState != "saving" && (posterDrawn || model.state.phase == .live) }
     func drawn(_ drawn: Bool) { if posterDrawn != drawn { posterDrawn = drawn } }
 }
 #endif
