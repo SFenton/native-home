@@ -45,7 +45,8 @@ final class UKServerUIAppStateSource {
     @ObservationIgnored private var secondReadGate: (@MainActor () -> Bool)?
     @ObservationIgnored private var secondReadInRun = false
     @ObservationIgnored private var secondTick = ServerUIMinuteTick()
-    @ObservationIgnored private var tokens: [NSObjectProtocol] = []
+    // Foundation tokens are removed by deinit; registration is confined to init.
+    @ObservationIgnored private nonisolated(unsafe) var tokens: [NSObjectProtocol] = []
 
     init(push: PushCoordinator?, defaults: UserDefaults = .standard) {
         self.push = push
@@ -66,7 +67,7 @@ final class UKServerUIAppStateSource {
         ]
     }
 
-    isolated deinit {
+    deinit {
         ticker?.cancel()
         secondTicker?.cancel()
         tokens.forEach(NotificationCenter.default.removeObserver)

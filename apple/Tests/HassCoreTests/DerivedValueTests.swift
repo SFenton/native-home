@@ -33,6 +33,8 @@ private final class Watcher {
 @MainActor
 private func settle() async { try? await Task.sleep(for: .milliseconds(80)) }
 
+private nonisolated func isMainThread() -> Bool { Thread.isMainThread }
+
 // MARK: - DerivedValue
 
 @MainActor
@@ -305,6 +307,30 @@ struct SharedLogicTests {
         let store = EntityStore()
         store.replaceAll([EntityState(entityId: "light.demo_a", state: "on")])
         return store
+    }
+
+    @Test func readerEndActionsRunOnTheMainActorAndReplaceRepeatedTokens() async {
+        var ended: [String] = []
+        var reader: DerivedReaders? = DerivedReaders()
+        reader?.whenEnded(token: "same") { ended.append("superseded") }
+        reader?.whenEnded(token: "same") { ended.append("replacement") }
+        reader?.whenEnded(token: "other") { ended.append("other") }
+        reader?.run {}
+        #expect(ended.isEmpty)
+        reader = nil
+        #expect(ended.sorted() == ["other", "replacement"])
+
+        var offMain: DerivedReaders? = DerivedReaders()
+        offMain?.whenEnded(token: "off-main") { ended.append(Thread.isMainThread ? "main" : "off-main") }
+        let release = Task.detached { [offMain] in
+            await Task.yield()
+            withExtendedLifetime(offMain) {}
+            return isMainThread()
+        }
+        offMain = nil
+        #expect(await release.value == false)
+        await settle()
+        #expect(ended.contains("main"))
     }
 
     @Test func oneReaderEvaluatesInPlaceAndMakesNoDerivedValue() async {
