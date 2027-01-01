@@ -164,11 +164,19 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
                 if let error = self.flow.engine.rowError, error.key == key { row.focus(row: error.row, field: error.field) }
             }
         case .attachments(let config):
+            weak var mounted: UKAttachmentsView?
             let row = UKAttachmentsView(config: config, identifier: identifier) { [weak self] upload in
-                if let field = authored.identity { _ = self?.flow.engine.attach(field, upload) }
+                guard let self, let field = authored.identity else { return }
+                _ = self.flow.engine.attach(field, upload)
+                mounted?.show(self.flow.engine.attachments(field), failed: self.flow.engine.failedAttachment(field))
             }
+            mounted = row
             row.actions(retry: { [weak self] id in Task { if let field = authored.identity { await self?.flow.engine.retry(field, id: id) } } },
-                        remove: { [weak self] id in if let field = authored.identity { self?.flow.engine.detach(field, id: id) } })
+                        remove: { [weak self, weak row] id in
+                            guard let self, let field = authored.identity else { return }
+                            self.flow.engine.detach(field, id: id)
+                            row?.show(self.flow.engine.attachments(field), failed: self.flow.engine.failedAttachment(field))
+                        })
             return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, enabled in
                 row.isUserInteractionEnabled = enabled
                 if let field = authored.identity { row.show(self?.flow.engine.attachments(field) ?? [], failed: self?.flow.engine.failedAttachment(field)) }

@@ -28,6 +28,7 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
     func actions(retry: @escaping (String) -> Void, remove: @escaping (String) -> Void) { self.retry = retry; self.remove = remove }
     func rows(_ renderer: @escaping (ServerUIUploadPayload, @escaping () -> Void) -> UIView) { rowRenderer = renderer }
     func batch(start: @escaping () throws -> Void, end: @escaping ([ServerUIUploadPayload], (any Error)?) -> Void) { pickStart = start; pickEnd = end }
+    func picked(_ upload: ServerUIUploadPayload) { add(upload) }
     func show(_ files: [ServerUIUploadPayload], failed: String?) {
         let keep = Set(files.map(\.id))
         rowFiles = rowFiles.filter { keep.contains($0.key) }
@@ -98,7 +99,7 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
                 var mime = type.preferredMIMEType ?? "application/octet-stream"; var bytes = data
                 if type.conforms(to: .heic), self?.config.accept.contains("image/jpeg") == true, let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.9) { bytes = jpeg; mime = "image/jpeg" }
                 let upload = await ServerUIUploadPayload.make(id: UUID().uuidString, data: bytes, contentType: mime, filename: mime == "image/jpeg" ? "image.jpg" : "image.\(type.preferredFilenameExtension ?? "dat")")
-                if let self { self.pending.append(upload); self.add(upload) }
+                if let self { self.pending.append(upload); self.picked(upload) }
             }
             self?.finish()
             } catch { self?.finish(error) }
@@ -112,7 +113,7 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
                 let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
                 guard self?.config.accept.contains(where: { $0 == mime || $0.hasSuffix("/*") && mime.hasPrefix(String($0.dropLast())) }) == true else { continue }
                 let upload = await ServerUIUploadPayload.make(id: UUID().uuidString, data: data, contentType: mime, filename: url.lastPathComponent)
-                if let self { self.pending.append(upload); self.add(upload) }
+                if let self { self.pending.append(upload); self.picked(upload) }
             }
             self?.finish()
         }

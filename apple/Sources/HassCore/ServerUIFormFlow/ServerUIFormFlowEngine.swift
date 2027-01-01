@@ -197,6 +197,7 @@ public final class ServerUIFormFlowEngine {
     @ObservationIgnored private var uploadResults: [String: [String: JSONValue]] = [:]
     @ObservationIgnored private var uploadFailures: [String: String] = [:]
     @ObservationIgnored private var attachmentDirty = false
+    private var attachmentsRevision = 0
     public private(set) var rowError: (key: String, row: String, field: String, message: String)?
 
     private static let logger = Logger(subsystem: "com.sfenton.home", category: "form-flow")
@@ -439,6 +440,7 @@ public final class ServerUIFormFlowEngine {
         closedFailures = Dictionary(uniqueKeysWithValues: flow.operations.compactMap { operation in actionEngine.failure(operation.id).map { (operation.id, $0) } })
         actionEngine.clear()
         attachmentFiles.removeAll(); uploadResults.removeAll(); uploadFailures.removeAll()
+        attachmentsRevision &+= 1
         closed = true
     }
 
@@ -459,7 +461,7 @@ public final class ServerUIFormFlowEngine {
             close()
             return .close
         }
-        if flow.exit?.withChanges == .confirm, !touched.isEmpty || attachmentDirty { return .confirmDiscard }
+        if flow.exit?.withChanges == .confirm, !touched.isEmpty || hasAttachmentChanges { return .confirmDiscard }
         close()
         return .close
     }
@@ -726,15 +728,18 @@ public final class ServerUIFormFlowEngine {
         guard !current.contains(where: { $0.id == upload.id }), current.count < config.maxFiles, upload.data.count <= config.maxFileBytes,
               attachmentFiles.values.flatMap({ $0 }).reduce(upload.data.count, { $0 + $1.data.count }) <= 30 * 1024 * 1024,
               config.accept.contains(where: { $0 == upload.contentType || $0.hasSuffix("/*") && upload.contentType.hasPrefix(String($0.dropLast())) }) else { return false }
-        attachmentFiles[field] = current + [upload]; attachmentDirty = true; return true
+        attachmentFiles[field] = current + [upload]; attachmentDirty = true; attachmentsRevision &+= 1; return true
     }
     public func detach(_ field: String, id: String) {
-        attachmentFiles[field]?.removeAll { $0.id == id }; uploadResults[field]?[id] = nil; uploadFailures[field] = nil; attachmentDirty = true
+        attachmentFiles[field]?.removeAll { $0.id == id }; uploadResults[field]?[id] = nil
+        if uploadFailures[field] == id { uploadFailures[field] = nil }
+        attachmentDirty = true; attachmentsRevision &+= 1
     }
-    public func attachments(_ field: String) -> [ServerUIUploadPayload] { attachmentFiles[field] ?? [] }
-    public func failedAttachment(_ field: String) -> String? { uploadFailures[field] }
-    public var hasAttachmentChanges: Bool { attachmentDirty }
+    public func attachments(_ field: String) -> [ServerUIUploadPayload] { _ = attachmentsRevision; return attachmentFiles[field] ?? [] }
+    public func failedAttachment(_ field: String) -> String? { _ = attachmentsRevision; return uploadFailures[field] }
+    public var hasAttachmentChanges: Bool { _ = attachmentsRevision; return attachmentDirty }
     public var hasDraftChanges: Bool {
+        _ = attachmentsRevision
         if !touched.isEmpty || attachmentDirty { return true }
         return flow.draft.contains { definition in
             guard let initial = definition.initial, let value = initial.evaluate(reading(input: nil)).json else { return false }
@@ -746,18 +751,21 @@ public final class ServerUIFormFlowEngine {
         guard let config = flow.steps.flatMap(\.groups).flatMap(\.fields).first(where: { $0.identity == field }),
               case .attachments(let settings) = config.control, let file = attachmentFiles[field]?.first(where: { $0.id == id }),
               let operation = operationDefinitions[settings.operation] else { return }
+        attachmentsRevision &+= 1
         await startOperation(operation.id, waitForCompletion: true, upload: file)
+        guard attachmentFiles[field]?.contains(where: { $0.id == id }) == true else { return }
         if states[operation.id] == .succeeded {
             let response = results[operation.id] ?? .null
             let paths = operationDefinitions[flow.submit.operation]?.data.compactMap { entry -> [String]? in
                 if case .uploads(_, field, let path, _) = entry { return path }; return nil
             } ?? []
             if paths.contains(where: { path in path.reduce(response) { $0[$1] ?? .null } == .null }) {
-                uploadFailures[field] = id; let message = text(operation.failureText); error = message; status = .init(text: message, severity: .error); return
+                uploadFailures[field] = id; attachmentsRevision &+= 1
+                let message = text(operation.failureText); error = message; status = .init(text: message, severity: .error); return
             }
-            uploadResults[field, default: [:]][id] = response; uploadFailures[field] = nil
+            uploadResults[field, default: [:]][id] = response; uploadFailures[field] = nil; attachmentsRevision &+= 1
         }
-        else { uploadFailures[field] = id }
+        else { uploadFailures[field] = id; attachmentsRevision &+= 1 }
     }
 
     private func dateValue(for offset: ServerUIFormFlow.DateOffset, today: String? = nil) -> String {
@@ -788,6 +796,7 @@ public final class ServerUIFormFlowEngine {
     private func reading(input: JSONValue?,
                          current: (id: String, response: JSONValue)? = nil,
                          draftOverride: [String: JSONValue]? = nil) -> EngineReading {
+        _ = attachmentsRevision
         var operationStates = operationState()
         var operationResults = results
         if let current {
