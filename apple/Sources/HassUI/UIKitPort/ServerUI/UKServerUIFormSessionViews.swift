@@ -14,8 +14,6 @@ protocol UKFormCameraGeometryHost: AnyObject {
 /// Hooks for sessions with native-only rows or chrome, so the generic host never identifies a feature type.
 @MainActor
 protocol UKServerUIFormSessionViews: AnyObject {
-    /// Whether this session currently owns a camera row outside the ordinary control dictionary.
-    var hostsCameraViewfinder: Bool { get }
     /// The accessibility identifier of the step Back item.
     var backIdentifier: String { get }
     /// Whether step Back leaves the modal when a blocking operation is running.
@@ -46,7 +44,6 @@ protocol UKServerUIFormSessionViews: AnyObject {
 }
 
 extension UKServerUIFormSessionViews {
-    var hostsCameraViewfinder: Bool { false }
     var backIdentifier: String { "sheet.back" }
     var backWhileBusyExits: Bool { false }
     var confirmationIdentifier: String? { nil }

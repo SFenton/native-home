@@ -121,6 +121,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         XCTAssertTrue(shutter.accessibilityTraits.contains(.button))
         await screen.session.capture("data:image/jpeg;base64,AAA=")
         await screen.session.press("primary")
+        XCTAssertEqual(screen.session.engine.stepID, "review")
         XCTAssertFalse(screen.page.formView?.hostsCamera == true, "review has no active camera step")
         try await screen.session.save()
         let doneAppeared = await FeatureHost.settleAsync(until: {
@@ -390,18 +391,63 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
     }
 
     func testTheCameraReturnsAfterManualEntry() async throws {
+        let arc = UKArcSpinnerView(.compact)
+        let shapes = arc.layer.sublayers?.first?.sublayers?.compactMap { $0 as? CAShapeLayer } ?? []
+        XCTAssertEqual(shapes.count, 3)
+        for width: CGFloat in [0, 1, 40, 0] {
+            arc.frame = CGRect(x: 0, y: 0, width: width, height: width)
+            arc.layoutSubviews()
+            XCTAssertTrue(shapes.allSatisfy { ($0.path != nil) == (width == 40) }, "an empty arc must not draw a null geometry")
+        }
+
         let screen = try await screen(size: CGSize(width: 393, height: 852))
+        let barcode = try XCTUnwrap(FeatureHost.view("formflow.barcode.barcode", in: screen.page.view) as? UKCameraViewfinder)
+        let barcodeRow = try XCTUnwrap(barcode.row.superview?.superview as? UKServerUICameraRow)
+        XCTAssertTrue(screen.page.formView?.hostsCamera == true, "the barcode camera starts active")
         XCTAssertTrue(FeatureHost.press("formflow.barcode.manualName", in: screen.page.view))
         let manualShown = await FeatureHost.settleAsync(until: {
             FeatureHost.view("formflow.barcode.scanAgain", in: screen.page.view) != nil
         })
         XCTAssertTrue(manualShown)
+        XCTAssertFalse(screen.page.formView?.hostsCamera == true, "hiding the barcode camera ends ownership")
         XCTAssertTrue(FeatureHost.press("formflow.barcode.scanAgain", in: screen.page.view))
         let cameraReturned = await FeatureHost.settleAsync(until: {
             FeatureHost.view("formflow.barcode.barcode", in: screen.page.view) != nil
         })
         XCTAssertTrue(cameraReturned, "tapping Scan Barcode Again must return to the camera")
         XCTAssertEqual(screen.session.engine.draft["manual"], .bool(false))
+        XCTAssertTrue(screen.page.formView?.hostsCamera == true, "showing the barcode camera restores ownership")
+
+        await screen.session.press("manualName")
+        screen.session.engine.set("name", .string("Oat Milk"))
+        await screen.session.press("primary")
+        XCTAssertEqual(screen.session.engine.stepID, "expiry")
+        XCTAssertTrue(screen.page.formView?.hostsCamera == true, "the expiry step has a camera")
+        let photoShown = await FeatureHost.settleAsync(until: {
+            FeatureHost.view("formflow.expiry.photo.shutter", in: screen.page.view) != nil
+        })
+        XCTAssertTrue(photoShown)
+        let photo = try XCTUnwrap(FeatureHost.view("formflow.expiry.photo", in: screen.page.view) as? UKCameraViewfinder)
+        let photoRow = try XCTUnwrap(photo.row.superview?.superview as? UKServerUICameraRow)
+
+        await screen.session.press("manualDate")
+        XCTAssertFalse(screen.page.formView?.hostsCamera == true, "hiding the expiry camera ends ownership immediately")
+        await screen.session.press("readAgain")
+        XCTAssertTrue(screen.page.formView?.hostsCamera == true, "showing the expiry camera restores ownership")
+
+        await screen.session.press("primary")
+        XCTAssertEqual(screen.session.engine.stepID, "review")
+        XCTAssertFalse(screen.page.formView?.hostsCamera == true, "review owns no camera even if UIKit retains a row")
+        let reviewShown = await FeatureHost.settleAsync(until: {
+            FeatureHost.view("formflow.review.name", in: screen.page.view) != nil
+        })
+        XCTAssertTrue(reviewShown)
+        XCTAssertEqual(barcodeRow.camera.mode, .off, "the previous step's retained camera stops")
+        XCTAssertEqual(photoRow.camera.mode, .off, "the outgoing step's retained camera stops")
+
+        await screen.session.press("__flow-back__")
+        XCTAssertEqual(screen.session.engine.stepID, "expiry")
+        XCTAssertTrue(screen.page.formView?.hostsCamera == true, "Back to expiry restores its camera")
         screen.window.isHidden = true
     }
 
