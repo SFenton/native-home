@@ -1,5 +1,7 @@
 # Room device sheets
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the device sheets opened from room tiles: bathroom fan, humidifier, grill. **Read when:** adding or changing one of them, or a new device sheet that follows the same shape.
 
 Web source: `ha-sfenton-react-dash@9ac2a46` `src/components/hass/BathroomFanModalContent.tsx`, `HumidifierModalContent.tsx`, `GrillModalContent.tsx` (spec: `plans/room-devices-spec.md` in the project files).

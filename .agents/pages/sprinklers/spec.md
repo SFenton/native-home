@@ -1,5 +1,7 @@
 # Sprinklers
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** platform-neutral spec for the Sprinklers page (web route `sprinklers`). **Read when:** changing Sprinklers on any platform.
 
 Source: `ha-sfenton-react-dash@9ac2a46:src/pages/SprinklersPage.tsx`, `src/components/hass/SprinklerController.tsx`, `sprinklerState.ts`, `src/constants/sprinklers.ts`; copy `src/i18n/locales/en/pages/sprinklers.json`. Entry: Home Quick Links "Sprinklers", shown only while `input_boolean.demo_input_boolean_3` is on.

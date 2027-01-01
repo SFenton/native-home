@@ -1,5 +1,7 @@
 # Chores, Groceries and To-Do: spec
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** platform-neutral behavior of the Chores tab, its five sub-pages and the admin To-Do. **Read when:** changing any todo page or sheet.
 
 Web source `ha-sfenton-react-dash@9ac2a46`: `src/pages/DashboardViewPage.tsx` (`TodoPageContent`, `TodoSection`, `todoListVisible`, `ChoresIntro`, `ChoreQuickLink`), `src/constants/portedDashboard.ts` (`TODO_PAGES`, `CHORE_QUICK_LINKS`), `choreQuickLinkCounts.ts`, `householdResidents.ts`, `dashboardAccess.ts`, `src/components/hass/TodoListPanel.tsx`, `useDonetickTaskForm.ts`, `donetickTaskForm.ts`, `DonetickTaskFormPage.tsx`, `CreateGroceryItemSheet.tsx`, `CreateTodoItemSheet.tsx`, `EditTodoItemSheet.tsx`, `src/hooks/useTodoOptimisticStatuses.ts`, `src/components/shell/DashboardFloatingAction.tsx`.

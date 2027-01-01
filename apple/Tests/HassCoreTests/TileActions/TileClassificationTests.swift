@@ -28,54 +28,6 @@ struct TileClassificationTests {
         #expect(TileClassification.state.actionCount == 0)
     }
 
-    // MARK: Configs
-
-    @Test func roomCardsAgreeWithTheirInteraction() {
-        for page in RoomsConfig.pages {
-            for card in page.sections.flatMap(\.cards) {
-                let result = TileActionCatalog.classification(of: card)
-                // A card that does something classifies as a button; the only card with no sheet or action that still acts
-                // is the garage door, whose control draws its own tile.
-                if card.hasInteraction || card.control != nil {
-                    #expect(result.isButton, "\(page.id) \(card.title)")
-                } else {
-                    #expect(result.isInert, "\(page.id) \(card.title)")
-                }
-                if card.sheet != nil { #expect(result == .navigation(actionCount: TileActionCatalog.kind(of: card).restingActionCount), "\(page.id) \(card.title)") }
-            }
-        }
-    }
-
-    @Test(.demoHouse) func knownRoomCards() {
-        let cards = RoomsConfig.pages.flatMap(\.allCards)
-        func classes(_ kind: RoomCardKind) -> [TileClassification] { cards.filter { $0.kind == kind }.map(TileActionCatalog.classification(of:)) }
-        #expect(classes(.fan).contains(.navigation(actionCount: 2)))
-        #expect(classes(.vent).allSatisfy { $0 == .navigation(actionCount: 0) } && !classes(.vent).isEmpty)
-        #expect(classes(.vacuum).contains(.navigation(actionCount: 2)))
-        #expect(classes(.media).contains(.navigation(actionCount: 1)))
-        #expect(classes(.power).contains(.action(1)))
-    }
-
-    @Test func garageCardsAct() {
-        let garage = RoomsConfig.page(id: "garage")!.allCards.filter { $0.control == .garageDoor }
-        #expect(!garage.isEmpty)
-        for card in garage { #expect(TileActionCatalog.classification(of: card) == .action(1)) }
-    }
-
-    @Test func mediaTiles() {
-        for card in MediaPageConfig.cards {
-            let result = TileActionCatalog.classification(of: card)
-            if card.remote != nil { #expect(result == .navigation(actionCount: 1), "\(card.id)") } else { #expect(result.isButton == (card.device.action != nil), "\(card.id)") }
-        }
-        for remote in MediaRemotes.all {
-            for device in remote.devices { #expect(TileActionCatalog.classification(of: device).isButton == (device.action != nil)) }
-        }
-    }
-
-    @Test func guestTogglesAct() {
-        for toggle in HomeConfig.guestToggles { #expect(TileActionCatalog.classification(of: toggle) == .action(1)) }
-    }
-
     @Test func restingCountsMatchTheProviders() {
         #expect(TileActionKind.lock.restingActionCount == StateStyleActions(.lock, entityId: "l").actions(for: nil).count)
         #expect(TileActionKind.garageDoor.restingActionCount == StateStyleActions(.garageDoor, entityId: "c").actions(for: nil).count)

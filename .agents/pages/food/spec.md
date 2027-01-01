@@ -1,5 +1,7 @@
 # Food & Recipes
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the Food & Recipes hub, the Recipes grid and the recipe detail. **Read when:** porting or changing `Features/Food` or the Pantryhub recipe services.
 
 Web source: `ha-sfenton-react-dash@9ac2a46` `src/pages/FoodHubPage.tsx`, `src/pages/RecipesPage.tsx`, `src/components/hass/recipes/*`, `src/constants/everShelfFood.ts`; copy from `src/i18n/locales/en/pages/food.json` and `modals/recipe.json`. Project plan: `plans/recipes-spec.md`.
@@ -28,9 +30,9 @@ Web source: `ha-sfenton-react-dash@9ac2a46` `src/pages/FoodHubPage.tsx`, `src/pa
 ## Recipe detail
 
 - `recipe_detail {recipe_id}` (`recipe_detail_v1`); errors "Recipe Details Unsupported" / "Unable to Load Recipe". Tabs General, Ingredients, Instructions.
-- **General:** hero, facts (Yield, times, Difficulty, Category only with general metadata, else the Cookidoo notice), Source, Locale, Content Language, Freshness; Devices, Optional Devices, Additional Equipment; Open Source Recipe / Open in Cookidoo.
+- **General:** hero, facts (Yield, times, Difficulty, Category only with general metadata, else the external-source notice), Source, Locale, Content Language, Freshness; Devices, Optional Devices, Additional Equipment; Open Source Recipe / Open in the named source.
 - **Ingredients:** grouped sections ("Section n", "Other Ingredients"), status per row (overrides win; uncertain reads as missing), chips, and "Add to Grocery List" (the web says "Add Missing Ingredients to Groceries"; owner rename 2026-10-16, with the description "Adds the missing ingredients for this recipe to your shopping list."): `recipe_grocery_add {recipe_id, selections [{key, position}] ≤ 100, idempotency_key, todo_entity_id: todo.demo_todo_2}`; disabled reasons and the result sentence port `recipeGroceryState.ts` and `groceryFeedback`. The idempotency key is reused until a definitive answer so a retry replays instead of doubling.
-- **Instructions:** local grouped steps, vertically centred in the sheet while they fit (owner, 2026-10-16); Cookidoo recipes never show step text and link out instead.
+- **Instructions:** local grouped steps, vertically centred in the sheet while they fit (owner, 2026-10-16); external instructions never show step text and link out instead.
 
 ## Not ported yet
 

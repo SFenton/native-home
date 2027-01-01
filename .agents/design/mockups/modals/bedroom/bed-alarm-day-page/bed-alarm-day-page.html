@@ -20,7 +20,7 @@
   Mock.mount({
     kind: 'modal', id: 'bed-alarm-day-page', title: 'Bed alarm day page (pushed)', area: 'bedroom', status: 'shipped',
     summary: 'One weekday\'s alarms for one bed side, pushed inside the bed sheet from the Alarms tab: any ringing alarm on top, one row per alarm with its own switch, and Add Alarm. Back returns to the Alarms tab; the sheet stays at the large detent.',
-    source: ['apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift', 'apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift', 'apple/Sources/HassCore/Bedroom/SleepypodSchedule.swift'],
+    source: ['apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift', 'apple/Sources/HassCore/Bedroom/SleepypodSchedule.swift'],
     spec: ['.agents/patterns/bedroom-devices.md', '.agents/patterns/modal-sheet.md'],
     patterns: ['bedroom-devices', 'modal-sheet', 'motion'],
     hig: ['Sheets', 'Navigation bars', 'Toggles', 'Lists'],
@@ -92,7 +92,7 @@
       swiftui: [
         { rule: 'Navigation: navigationDestination(for:) with a typed path', verdict: 'pass', note: 'path.append(.edit(id)) with one registration per stack (BedSideSheet.swift:94).' },
         { rule: 'Accessibility: label hidden switches', verdict: 'pass', note: 'BedAlarmToggle labels itself "<day> <time> alarm" and hides the label visually.' },
-        { rule: 'Data: avoid Binding(get:set:) in the body', verdict: 'pass', note: 'Already fixed: BedAlarmToggle uses ControllerToggle (BedAlarmsTab.swift), no inline binding.' },
+        { rule: 'Data: avoid Binding(get:set:) in the body', verdict: 'pass', note: 'Already fixed: BedAlarmToggle uses ControllerToggle, no inline binding.' },
         { rule: 'Design: flexible frames, no fixed heights', verdict: 'pass', note: 'minHeight only; frame(maxWidth: 640) centres the column on iPad.' },
       ],
     },

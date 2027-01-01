@@ -6,7 +6,7 @@
 
 House data is anything that identifies the home: entity ids, addresses and hosts, people, rooms, device names, and the name of the private request repository. It never enters the repository.
 
-- **The lint.** `tools/house_scan.py` flags house-shaped literals in tracked files and runs in `pr-checks`. Its allow-list and per-path baselines are in `contracts/house_scan.json`; a baseline only falls.
+- **The lint.** `tools/house_scan.py` flags house-shaped literals in tracked files and runs in `pr-checks`. Its allow-list and per-path structural `debt` ceilings are in `contracts/house_scan.json`; a baseline only falls. `vocabulary` separately pins vendor, house and domain terms with strict equality (growth and stale slack both fail); `--base origin/main` ratchets against merge-base without allowing a baseline to rise. `python3 tools/house_scan.py vocabulary-baseline --write` lowers stale vocabulary counts only.
 - **The denylist** is a private list of terms kept outside every repository. It is never committed or printed. Agents never open it; they report counts and `path:line` only, never a term, in chat, logs, pull requests, status blocks or evidence.
 - **Two points scan for it:** git's pre-push hook (`.githooks/pre-push`, installed by `tools/setup.sh`) and the `denylist-scan` job of `pr-checks`. A hit that the change adds refuses the push or fails CI.
 - **Never go around the hook.** Do not use `--no-verify`, alter `core.hooksPath`, or push directly to `main`.

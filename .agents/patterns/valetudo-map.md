@@ -1,5 +1,7 @@
 # Mapped map
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** decoding and drawing a Mapped map (rooms, walls, robot, dock, paths, areas). **Read when:** showing a vacuum map anywhere.
 
 Web source: `ha-sfenton-react-dash@9ac2a46:src/components/hass/ValetudoMapCard.tsx`, `ValetudoMapCard.utils.ts`, `ValetudoMapGeometry.ts`, `ValetudoMapFocus.ts`.

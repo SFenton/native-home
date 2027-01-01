@@ -1,5 +1,7 @@
 # Vacation and Solo Trip spec (routes `vacation`, `vacation-mode`, `solo-trip`)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 Source: SFenton/ha-sfenton-react-dash @ 9ac2a46. `src/pages/DashboardViewPage.tsx`: date helpers and `resetVacationChecklist` (1975-2127), `VacationModeCard` (2129), `VacationChecklistRow/Section` (2177-2214), `VacationDateControls`/`VacationDatesSection`/`VacationConfirmationModal` (2216-2300), `householdAwayModeEngaged`, `householdAwaySetupError`, `vacationFeaturePath` (2300-2311), `VacationChooserPage` (2313), `SoloTripPage` (2343-2662), `VacationModePage` (2664-2792), `DashboardViewPage` path resolution (7491). `src/constants/householdAway.ts`, `src/constants/portedDashboard.ts` (VACATION_* 397-418). `src/components/hass/householdAway/*` (contract, controller, labels, `SoloTripStatusSection`, `SoloTripEditorModal`; `SoloTripChooserCard` is unused). Copy: `src/i18n/locales/en/pages/{vacation,soloTrip,settings}.json`.
 
 ## Entities and backend contract

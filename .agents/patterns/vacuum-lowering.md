@@ -1,5 +1,7 @@
 # Vacuum kinds built from generic parts
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the `vacuum-control` kinds the compiler rewrites into generic parts, and the ones that stay native. **Read when:** you change `ServerUIVacuumLowering` or a vacuum card, row or command.
 
 The compiler checks the document as written, then `ServerUIVacuumLowering` rewrites the kinds below. The node type, capability ids and corpus stay as they are.

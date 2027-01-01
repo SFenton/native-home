@@ -1,5 +1,7 @@
 # Rooms
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the sixteen config-driven room pages, Quick Links and the room grid. **Read when:** changing a room, its cards or sheets, or adding a page Quick Links opens.
 
 Source: `ha-sfenton-react-dash@9ac2a46` `src/constants/roomPages.ts` (`ROOM_PAGE_CONFIGS`), `src/pages/DashboardViewPage.tsx` (`SourceRoomPage`, `RoomSourceModal`, `KitchenGroceriesSection`), `src/components/hass/GlobalQuickLinksAction.tsx`, `RoomNavigationGrid.tsx`, `roomAccessRanking.ts`. Native config: `HassCore/Rooms/RoomsConfig.swift` (card for card), groups in `RoomGroups.swift`.

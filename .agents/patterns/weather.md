@@ -1,5 +1,7 @@
 # Weather card and sheet
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the Home weather card, its 24-hour carousel and the Weather sheet, plus the logic under them. **Read when:** changing anything in `HassUI/Features/Home/Weather` or `HassCore/Weather`.
 
 Web source: `ha-sfenton-react-dash@f5a7bf9` `src/components/hass/WeatherSummary.tsx` (card and sheet), `useWeatherForecasts.ts`, `weatherPresentation.ts`, `weatherDayBriefing.ts` + `useWeatherDayBriefing.ts`, `precipitationTimeline.ts`, `WeatherRail.tsx`, `WeatherPrecipitationTile.tsx`, `WeatherHourlyMetricTiles.tsx`, and `i18n/locales/en/modals/weather.json` (the copy deck, ported as `WeatherCopy`).

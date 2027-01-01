@@ -6,12 +6,14 @@ Sample house data is assembled from parts so this file does not trip the scan it
 from __future__ import annotations
 
 import contextlib
+import copy
 import io
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -527,6 +529,9 @@ class SelfScanTests(unittest.TestCase):
         hits = house_scan.scan_repo(house_scan.ROOT, cfg, [])
         lines, code = house_scan.render(hits, cfg, False, True)
         self.assertEqual(code, 0, "\n".join(lines[:40]))
+        vocabulary = house_scan.scan_vocabulary(house_scan.ROOT, cfg)
+        self.assertEqual(house_scan.vocabulary_problems(house_scan.vocabulary_counts(vocabulary, cfg.vocabulary),
+                                                        cfg.vocabulary.baseline), [])
         self.assertLess(time.monotonic() - start, 30.0)
 
     def test_the_scanner_and_its_tests_carry_no_hits(self):
@@ -534,6 +539,291 @@ class SelfScanTests(unittest.TestCase):
         for rel in ("tools/house_scan.py", "tools/tests/test_house_scan.py", "tools/history_secret_scan.sh"):
             text = (house_scan.ROOT / rel).read_text(encoding="utf-8")
             self.assertEqual(house_scan.scan_text(rel, text, cfg, ()), [], rel)
+
+
+class VocabularyTests(unittest.TestCase):
+    def vocabulary(self, terms=("zebra fish",), paths=("",), baseline=None, exclude=(), allowed=(), buckets=("src/", "")):
+        return {"version": 1, "exclude": ["contracts/house_scan.json", *exclude], "allowedIdentifiers": list(allowed), "buckets": list(buckets),
+                "classes": {"vendor": {"paths": list(paths), "terms": list(terms)}}, "baseline": baseline or {}}
+
+    def matches(self, text, term, vocabulary=None):
+        vocabulary = vocabulary or house_scan.load_config().vocabulary
+        return [h for h in house_scan.vocabulary_hits("apple/Sources/a.swift", 1, text, vocabulary)
+                if h.rule == f"vocab:{term[0]}/{term[1].replace(' ', '-')}"]
+
+    def test_shared_match_vectors(self):
+        for text, term in {
+            "EverShelfClient": "ever shelf", "evershelf": "ever shelf", "ever-shelf": "ever shelf",
+            "DONETICK_URL": "done tick", "HTTPSonosClient": "sonos", "UKVacuumSheet": "vacuum",
+            "VacuumSettings": "vacuum", "VacuumsSheet": "vacuum", "VACUUMSheet": "vacuum", "VACUUMS_LIST": "vacuum",
+            "vacuumLowering": "vacuum", "TeslaSensor": "tesla", "GrillState": "grill", "XboxSeries": "xbox",
+            "RecipeStore": "recipe", "BedSideSheet": "bed side", "WakeLightSection": "wake light",
+            "HotFlashes": "hot flash", "BHyve": "b hyve", "bhyve": "b hyve", "b_hyve": "b hyve", "B-hyve": "b hyve",
+            "UKBHyve": "b hyve", "HTTPBHyve": "b hyve", "bedSide": "bed side", "BedSides": "bed side",
+            "bedside": "bed side", "groceries": "grocery", "// xbox": "xbox", r"\u0078box": "xbox",
+        }.items():
+            with self.subTest(text=text):
+                category = "domain" if term in {"vacuum", "grill", "recipe", "bed side", "wake light", "hot flash", "grocery"} else "vendor"
+                self.assertEqual(len(self.matches(text, (category, term))), 1)
+        hit = house_scan.vocabulary_hits("ValetudoIcon.png", 0, "ValetudoIcon.png", house_scan.load_config().vocabulary)
+        self.assertEqual(hit, [house_scan.Hit("ValetudoIcon.png", 0, "vocab:vendor/valetudo")])
+
+    def test_shared_negative_vectors(self):
+        for text in ("multipleDatesLabel", "animatesLayout", "lock.shield", "complexity", "duplex", "perplexed", "grilled",
+                     "com.sfenton.home", "group.com.sfenton.home", "FentonHome", "fentonhome://", "fenton_home", "S+H"):
+            with self.subTest(text=text):
+                self.assertEqual(house_scan.vocabulary_hits("apple/Sources/a.swift", 1, text, house_scan.load_config().vocabulary), [])
+
+    def test_allowed_identifiers_are_escaped_case_insensitive_and_masked_in_both_passes(self):
+        vocabulary = house_scan.parse_vocabulary(self.vocabulary(terms=("s h",), allowed=("S+H",)))
+        for text in ("S+H", "s+h", r"S\u002bH"):
+            self.assertEqual(house_scan.vocabulary_hits("src/a", 1, text, vocabulary), [])
+        self.assertEqual(len(house_scan.vocabulary_hits("src/a", 1, "SH", vocabulary)), 1)
+        self.assertEqual(len(house_scan.vocabulary_hits("src/a", 1, "SH SH", vocabulary)), 2)
+
+    def test_longest_prefilter_runs_independently_on_escaped_text(self):
+        vocabulary = house_scan.parse_vocabulary(self.vocabulary(terms=("zebra fish",)))
+        hit = house_scan.Hit("src/a", 2, "vocab:vendor/zebra-fish")
+        self.assertEqual(house_scan.vocabulary_hits("src/a", 2, r"Zebra \u0066ish", vocabulary), [hit])
+        self.assertEqual(house_scan.vocabulary_hits("src/a", 2, "Zebra &#102;ish", vocabulary), [hit])
+        self.assertEqual(house_scan.vocabulary_hits("src/a", 2, r"Zebra \u0066ish Zebra Fish", vocabulary), [hit, hit])
+
+    def test_invalid_vocabulary_schema_fails_closed(self):
+        good = self.vocabulary(baseline={"vendor": {"zebra fish": {"src/": 1}}})
+        for key, value in (("version", True), ("version", 2), ("buckets", ["src/"]), ("extra", 1),
+                           ("classes", {"other": {"paths": [""], "terms": ["zebra fish"]}}),
+                           ("allowedIdentifiers", [""]), ("exclude", ["", ""])):
+            with self.subTest(key=key):
+                bad = copy.deepcopy(good)
+                bad[key] = value
+                with self.assertRaises(ValueError):
+                    house_scan.parse_vocabulary(bad)
+        for baseline in ({"other": {}}, {"vendor": {"missing": {"src/": 1}}}, {"vendor": {"zebra fish": {"bad": 1}}},
+                         {"vendor": {"zebra fish": {"src/": 0}}}, {"vendor": {"zebra fish": {"src/": True}}},
+                         {"vendor": {"zebra fish": {"src/": "1"}}}):
+            with self.subTest(baseline=baseline):
+                bad = copy.deepcopy(good)
+                bad["baseline"] = baseline
+                with self.assertRaises(ValueError):
+                    house_scan.parse_vocabulary(bad)
+
+    def test_strict_equality_including_missing_zero(self):
+        baseline = {"vendor": {"zebra fish": {"src/": 2}}}
+        self.assertEqual(house_scan.vocabulary_problems(baseline, baseline), [])
+        self.assertIn("stale", house_scan.vocabulary_problems({"vendor": {"zebra fish": {"src/": 1}}}, baseline)[0])
+        self.assertIn("new occurrence", house_scan.vocabulary_problems({"vendor": {"zebra fish": {"src/": 3}}}, baseline)[0])
+        self.assertIn("stale", house_scan.vocabulary_problems({}, baseline)[0])
+        self.assertIn("new occurrence", house_scan.vocabulary_problems(baseline, {})[0])
+
+    def test_coverage_buckets_longest_prefix_and_domain_scope(self):
+        vocabulary = house_scan.parse_vocabulary(self.vocabulary(terms=("zebra fish",), paths=("src/",),
+                                                                  buckets=("src/", "src/deep/", "")))
+        self.assertEqual(house_scan.vocabulary_bucket("src/deep/a.md", vocabulary), "src/deep/")
+        self.assertEqual(house_scan.vocabulary_bucket("other/a.md", vocabulary), "")
+        self.assertEqual(house_scan.vocabulary_hits("other/a.md", 1, "Zebra Fish", vocabulary), [])
+
+
+class VocabularyRepoTests(unittest.TestCase):
+    vocabulary = VocabularyTests.vocabulary
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.git("init", "-q")
+        (self.root / "contracts").mkdir()
+        (self.root / "src").mkdir()
+        self.config = self.root / "contracts" / "house_scan.json"
+        self.source = self.root / "src" / "a.md"
+        self.source.write_text("Zebra Fish\n")
+        self.write()
+        self.git("add", "-A")
+        self.commit()
+        self.nodeny = mock.patch.dict("os.environ", {"HOUSE_SCAN_DENYLIST": str(self.root / "absent.txt")})
+        self.nodeny.start()
+        self.addCleanup(self.nodeny.stop)
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.root), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+    def commit(self):
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "test")
+
+    def write(self, vocabulary=None, debt=(), allow=None):
+        data = {"allow": allow or {}, "debt": list(debt)}
+        if vocabulary is not None:
+            data["vocabulary"] = vocabulary
+        self.config.write_text(json.dumps(data, indent=2))
+
+    def run_main(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = house_scan.main([*args, "--root", str(self.root)])
+        return code, out.getvalue(), err.getvalue()
+
+    def baseline(self, count=1):
+        return {"vendor": {"zebra fish": {"src/": count}}} if count else {}
+
+    def test_paths_content_excludes_and_deleted_tracked_files(self):
+        (self.root / "src" / "ZebraFish.svg").write_text("Zebra Fish")
+        (self.root / "src" / "ValetudoIcon.png").write_bytes(b"\xff")
+        (self.root / "src" / "ZebraFishGone.md").write_text("Zebra Fish")
+        (self.root / "src" / "hidden.md").write_text(ATTIC)
+        self.git("add", "-A")
+        self.source.unlink()
+        (self.root / "src" / "ZebraFishGone.md").unlink()
+        vocab = self.vocabulary(terms=("zebra fish", "valetudo"), exclude=("src/hidden.md",))
+        self.write(vocab)
+        cfg = house_scan.load_config(self.config)
+        hits = house_scan.scan_vocabulary(self.root, cfg)
+        self.assertIn(house_scan.Hit("src/ZebraFish.svg", 0, "vocab:vendor/zebra-fish"), hits)
+        self.assertIn(house_scan.Hit("src/ZebraFish.svg", 1, "vocab:vendor/zebra-fish"), hits)
+        self.assertIn(house_scan.Hit("src/ValetudoIcon.png", 0, "vocab:vendor/valetudo"), hits)
+        self.assertFalse(any(h.path == "src/a.md" for h in hits))
+        self.assertFalse(any(h.path == "src/ZebraFishGone.md" for h in hits))
+        self.assertFalse(any(h.path == "src/hidden.md" for h in hits))
+        self.assertTrue(any(h.path == "src/hidden.md" and h.rule == "entity" for h in house_scan.scan_repo(self.root, cfg, ())))
+
+    def test_writer_replaces_only_baseline_and_preserves_json_escapes(self):
+        self.write(self.vocabulary(baseline=self.baseline()))
+        text = self.config.read_text().replace('"allow": {}', '"allow": {}, "_note": "\\u0061"')
+        self.config.write_text(text)
+        before, after = text.split('"baseline": ', 1)
+        old, suffix = after.split('}', 2)[:2]
+        self.assertEqual(old.lstrip().startswith('{'), True)
+        house_scan.vocabulary_writer(self.config, self.baseline(2))
+        result = self.config.read_text()
+        self.assertTrue(result.startswith(before))
+        self.assertIn('"allow": {}, "_note": "\\u0061"', result)
+        self.assertEqual(json.loads(result)["vocabulary"]["baseline"], self.baseline(2))
+
+    def test_skip_prefixes_do_not_hide_vocabulary(self):
+        self.write(self.vocabulary(), allow={"skip_prefixes": ["src/"]})
+        hits = house_scan.scan_vocabulary(self.root, house_scan.load_config(self.config))
+        self.assertIn(house_scan.Hit("src/a.md", 1, "vocab:vendor/zebra-fish"), hits)
+
+    def test_strict_equality_command(self):
+        for count, code in ((1, 0), (2, 1), (0, 1)):
+            with self.subTest(count=count):
+                self.write(self.vocabulary(baseline=self.baseline(count)))
+                actual, out, _ = self.run_main("check")
+                self.assertEqual(actual, code, out)
+                if count == 2:
+                    self.assertIn("stale", out)
+                if count == 0:
+                    self.assertIn("new occurrence", out)
+                    self.assertIn("src/a.md:1 vocab:vendor/zebra-fish", out)
+
+    def test_report_unchanged_when_vocabulary_has_hits(self):
+        self.write(self.vocabulary())
+        cfg = house_scan.load_config(self.config)
+        expected = house_scan.render(house_scan.scan_repo(self.root, cfg, ()), cfg, False, True)[0]
+        code, out, _ = self.run_main("report")
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "\n".join(expected) + "\n")
+
+    def test_monotonic_base_policy(self):
+        base = self.vocabulary(paths=("src/",), baseline=self.baseline())
+        self.write(base)
+        self.git("add", "-A")
+        self.commit()
+        ref = self.git("rev-parse", "HEAD")
+        for mutation in ("term", "class", "paths", "exclude", "allowed", "buckets", "version", "raise"):
+            with self.subTest(mutation=mutation):
+                head = copy.deepcopy(base)
+                if mutation == "term": head["classes"]["vendor"]["terms"] = []; head["baseline"] = {}
+                if mutation == "class": head["classes"] = {}; head["baseline"] = {}
+                if mutation == "paths": head["classes"]["vendor"]["paths"] = ["src/sub/"]
+                if mutation == "exclude": head["exclude"] = ["src/a.md"]
+                if mutation == "allowed": head["allowedIdentifiers"] = ["Zebra"]
+                if mutation == "buckets": head["buckets"] = ["src/", "src/deep/", ""]
+                if mutation == "version": head["version"] = 2
+                if mutation == "raise": head["baseline"] = self.baseline(2)
+                self.write(head)
+                code, out, err = self.run_main("check", "--base", ref)
+                self.assertEqual(code, 1, out + err)
+        head = self.vocabulary(paths=("src/",), baseline=self.baseline())
+        self.write(head)
+        self.assertEqual(self.run_main("check", "--base", ref)[0], 0)
+        head["classes"]["vendor"]["paths"] = [""]
+        self.write(head)
+        self.assertEqual(self.run_main("check", "--base", ref)[0], 0)
+
+    def test_lowered_baseline_passes_and_writer_refuses_to_raise(self):
+        base = self.vocabulary(baseline=self.baseline(2))
+        self.write(base)
+        self.git("add", "-A")
+        self.commit()
+        ref = self.git("rev-parse", "HEAD")
+        self.write(self.vocabulary(baseline=self.baseline()))
+        self.assertEqual(self.run_main("check", "--base", ref)[0], 0)
+        self.source.write_text("Zebra Fish\nZebra Fish\nZebra Fish\n")
+        self.write(self.vocabulary(baseline=self.baseline()))
+        self.assertEqual(self.run_main("vocabulary-baseline", "--write", "--base", ref)[0], 1)
+        self.assertEqual(json.loads(self.config.read_text())["vocabulary"]["baseline"], self.baseline())
+        self.assertEqual(self.run_main("vocabulary-baseline", "--write")[0], 0)
+        self.assertEqual(json.loads(self.config.read_text())["vocabulary"]["baseline"], self.baseline(3))
+
+    def test_first_introduction_and_missing_vocabulary(self):
+        ref = self.git("rev-parse", "HEAD")
+        self.write(self.vocabulary(baseline=self.baseline()))
+        code, out, _ = self.run_main("check", "--base", ref)
+        self.assertEqual(code, 0, out)
+        self.assertIn("vocabulary introduced; equality only", out)
+        self.git("add", "-A")
+        self.commit()
+        ref = self.git("rev-parse", "HEAD")
+        self.write()
+        code, out, _ = self.run_main("check", "--base", ref)
+        self.assertEqual(code, 1)
+        self.assertIn("vocabulary removed", out)
+
+    def test_invalid_base_ref_json_and_head_fail_closed(self):
+        self.write(self.vocabulary(baseline=self.baseline()))
+        self.assertEqual(self.run_main("check", "--base", "not-a-ref")[0], 2)
+        bad = self.root / "bad.json"
+        bad.write_text("{")
+        self.assertEqual(self.run_main("check", "--base-config", str(bad))[0], 2)
+        bad.write_text(json.dumps({"vocabulary": {"version": 1}}))
+        self.assertEqual(self.run_main("check", "--base-config", str(bad))[0], 2)
+        self.config.write_text("{")
+        self.assertEqual(self.run_main("check")[0], 2)
+
+    def test_merge_base_ignores_a_later_base_branch_and_changed_files_sort_first(self):
+        base = self.vocabulary(baseline=self.baseline())
+        self.write(base)
+        self.git("add", "-A")
+        self.commit()
+        merge = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-qb", "side")
+        self.write(self.vocabulary(baseline=self.baseline(2)))
+        self.git("add", "-A")
+        self.commit()
+        side = self.git("rev-parse", "HEAD")
+        self.git("checkout", "-q", merge)
+        self.assertEqual(self.run_main("check", "--base", side)[0], 0)
+        self.source.write_text("Zebra Fish\nZebra Fish\n")
+        (self.root / "src" / "b.md").write_text("Zebra Fish\n")
+        self.git("add", "-A")
+        self.write(self.vocabulary(baseline=self.baseline()))
+        code, out, _ = self.run_main("check", "--base", side)
+        self.assertEqual(code, 1)
+        self.assertIn("src/a.md:1 vocab:", out)
+
+    def test_debt_and_skip_prefixes_ratchet_only_with_base(self):
+        debt = [{"path": "docs", "reason": "r", "check": "c", "baseline": {"entity": 1}}]
+        self.write(self.vocabulary(baseline=self.baseline()), debt)
+        self.git("add", "-A")
+        self.commit()
+        ref = self.git("rev-parse", "HEAD")
+        raised = copy.deepcopy(debt)
+        raised[0]["baseline"]["entity"] = 2
+        self.write(self.vocabulary(baseline=self.baseline()), raised)
+        self.assertEqual(self.run_main("check", "--base", ref)[0], 1)
+        self.write(self.vocabulary(baseline=self.baseline()), debt + [{"path": "other", "reason": "r", "check": "c", "baseline": {}}])
+        self.assertEqual(self.run_main("check", "--base", ref)[0], 1)
+        self.write(self.vocabulary(baseline=self.baseline()), debt, {"skip_prefixes": ["src/"]})
+        self.assertEqual(self.run_main("check", "--base", ref)[0], 1)
 
 
 if __name__ == "__main__":

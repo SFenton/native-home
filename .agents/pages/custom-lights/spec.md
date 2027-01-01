@@ -1,5 +1,7 @@
 # Custom Lights
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** platform-neutral spec for the Custom Lights page (web route `custom-lights`). **Read when:** changing Custom Lights on any platform.
 
 Source: `ha-sfenton-react-dash@9ac2a46:src/pages/CustomLightsPage.tsx`, `src/components/hass/LightBrightnessCard.tsx`, `LightMoreInfoSheet.tsx`; copy `src/i18n/locales/en/pages/customLights.json`. Entry: Home Quick Links "Custom Lights".

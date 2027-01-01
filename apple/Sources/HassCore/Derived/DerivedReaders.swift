@@ -21,8 +21,11 @@ public final class DerivedReaders {
     /// Creates an empty collector, one per observation.
     public init() {}
 
-    isolated deinit {
-        for action in endActions.values { action() }
+    deinit {
+        // Observations are main-actor owned; avoid an isolated-deinit hop during teardown.
+        MainActor.assumeIsolated {
+            for action in endActions.values { action() }
+        }
     }
 
     /// Runs `action` when this collector ends, which is when the observation it belongs to has gone (its page closed). A second call with

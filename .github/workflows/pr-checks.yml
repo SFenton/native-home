@@ -119,7 +119,14 @@ jobs:
           python3 tools/components_index.py --check
       - name: House-data lint
         if: ${{ !cancelled() }}
-        run: python3 tools/house_scan.py
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python3 tools/house_scan.py --base "origin/$BASE_REF"
+          else
+            python3 tools/house_scan.py
+          fi
       - name: No build/ paths added
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         # build/ is local and never committed (security.md#house-data); names the files the pull request adds under it.

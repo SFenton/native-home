@@ -1,5 +1,7 @@
 # Media (iPhone and iPad)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** how the renderer draws the Media page. **Read when:** changing the published Media page or `HassCore/Config/MediaPageConfig.swift`.
 
 Media is composed from the publication ([architecture](../../platforms/apple/architecture.md#server-driven-root)); remotes use the canonical remote sheet ([media-remote](../../patterns/media-remote.md)).

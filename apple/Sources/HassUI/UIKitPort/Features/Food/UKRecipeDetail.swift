@@ -19,13 +19,13 @@ enum UKRecipeTabs {
             views.append(UKModuleListView(.thin, hasGlyphs: true, surface: .sheet, rows: facts.map { UKRecipeFactRow(fact: $0) }))
         }
         if detail.capabilities.general == .none {
-            views.append(UKRecipeNotice("Servings, time, difficulty, and equipment are not available in the cached Cookidoo metadata."))
+            views.append(UKRecipeNotice("Servings, time, difficulty, and equipment are not available in the cached recipe metadata."))
         } else {
             views.append(contentsOf: [factList("Devices", detail.general.devices), factList("Optional Devices", detail.general.optionalDevices),
                                       factList("Additional Equipment", detail.general.equipment)].compactMap { $0 })
         }
         if let url = detail.source.canonicalURL {
-            let link = UKRecipeLinkRow(title: detail.source.isCookidoo ? "Open in Cookidoo" : "Open Source Recipe", url: url)
+            let link = UKRecipeLinkRow(title: detail.capabilities.instructions == .externalLink ? Self.openTitle(detail.source) : "Open Source Recipe", url: url)
             link.accessibilityIdentifier = "recipe.openSource"
             views.append(UKModuleListView(.thin, hasGlyphs: true, surface: .sheet, rows: [link]))
         }
@@ -77,11 +77,11 @@ enum UKRecipeTabs {
 
     // MARK: Instructions
 
-    /// Numbered steps in groups, each an inset list under its header, or the Cookidoo link (``RecipeInstructionsTab``).
+    /// Numbered steps in groups, each an inset list under its header, or the external link (``RecipeInstructionsTab``).
     static func instructions(_ detail: RecipeDetail) -> [UIView] {
         if detail.capabilities.instructions == .externalLink {
             if let url = detail.instructions.fallbackURL ?? detail.source.canonicalURL {
-                return [UKExternalLinkPanel(url: url)]
+                return [UKExternalLinkPanel(url: url, source: detail.source.displayName)]
             }
             return [UKStateMessageView(symbol: "link", title: "Instructions Link Unavailable", message: "The external instruction link is not available.",
                                        identifier: "recipe.instructions.linkUnavailable")]
@@ -101,6 +101,10 @@ enum UKRecipeTabs {
         }
         return [UKStateMessageView(symbol: "list.number", title: "No Instructions Available", message: "Instructions are not available for this recipe.",
                                    identifier: "recipe.instructions.empty")]
+    }
+
+    static func openTitle(_ source: RecipeDetail.Source) -> String {
+        source.displayName.map { "Open in \($0)" } ?? "Open Source Recipe"
     }
 }
 
@@ -215,7 +219,7 @@ final class UKRecipeTextRow: UKRowView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 }
 
-/// A list row that opens a web page ("Open in Cookidoo"), in the action tint (``RecipeLinkRow``).
+/// A list row that opens a web page, in the action tint (``RecipeLinkRow``).
 final class UKRecipeLinkRow: UKRowButton {
     init(title: String, url: URL) {
         var content = UKRowContent(title, symbol: "arrow.up.right.square", glyph: UKDesignInk.action)
@@ -391,19 +395,20 @@ final class UKChipLabel: UILabel {
     }
 }
 
-/// "Instructions are on Cookidoo" with its one primary action (``RecipeInstructionsTab``, ``ExternalLinkButton``).
+/// Instructions at the source, with one primary action (``RecipeInstructionsTab``, ``ExternalLinkButton``).
 final class UKExternalLinkPanel: UIView {
-    init(url: URL) {
+    init(url: URL, source: String?) {
         super.init(frame: .zero)
         let icon = UIImageView(image: UIImage(systemName: "arrow.up.right.square", withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.largeTitle))))
         icon.tintColor = UKDesignInk.secondary
         icon.isAccessibilityElement = false
         let title = UILabel.uk(.headline, ink: UKDesignInk.primary, alignment: .center)
-        title.text = "Instructions are on Cookidoo"
+        title.text = source.map { "Instructions are on \($0)" } ?? "Instructions are at the source"
         let detail = UILabel.uk(.subheadline, ink: UKDesignInk.secondary, alignment: .center)
-        detail.text = "Official Cookidoo step text stays on Cookidoo and is not stored or shown here."
-        let button = UKPrimaryButton("Open in Cookidoo", systemImage: "arrow.up.right.square") { UIApplication.shared.open(url) }
-        button.accessibilityIdentifier = "recipe.openCookidoo"
+        detail.text = source.map { "Official \($0) step text stays at the source and is not stored or shown here." }
+            ?? "Official step text stays at the source and is not stored or shown here."
+        let button = UKPrimaryButton(source.map { "Open in \($0)" } ?? "Open Source Recipe", systemImage: "arrow.up.right.square") { UIApplication.shared.open(url) }
+        button.accessibilityIdentifier = "recipe.openExternal"
         button.accessibilityTraits.insert(.link)
         let column = UIStackView(arrangedSubviews: [icon, title, detail, button])
         column.axis = .vertical

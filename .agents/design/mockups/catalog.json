@@ -2699,7 +2699,7 @@
       "title": "Bed alarm day page (pushed)",
       "path": "modals/bedroom/bed-alarm-day-page",
       "sources": [
-        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift"
+        "apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift"
       ],
       "docs": [],
       "patterns": [],
@@ -2732,7 +2732,6 @@
       "title": "Bed alarm editor (pushed)",
       "path": "modals/bedroom/bed-alarm-editor",
       "sources": [
-        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift",
         "apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift"
       ],
       "docs": [],
@@ -2804,8 +2803,7 @@
       "path": "modals/bedroom/bed-side-sheet",
       "sources": [
         "apple/Sources/HassUI/Features/Bedroom/BedSideSheet.swift",
-        "apple/Sources/HassUI/Features/Bedroom/BedDial.swift",
-        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift"
+        "apple/Sources/HassUI/Features/Bedroom/BedDial.swift"
       ],
       "docs": [
         ".agents/patterns/bedroom-devices.md"
@@ -2893,7 +2891,6 @@
       "title": "Delete alarm or activity? (confirmation dialogs)",
       "path": "modals/bedroom/schedule-delete-dialog",
       "sources": [
-        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift",
         "apple/Sources/HassUI/Features/RoomDevices/HumidifierSchedulesTab.swift"
       ],
       "docs": [],

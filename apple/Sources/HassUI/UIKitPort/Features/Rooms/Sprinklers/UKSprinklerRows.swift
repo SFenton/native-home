@@ -35,45 +35,6 @@ final class UKSprinklerRowContent: UKRowView {
     }
 }
 
-/// A control around a row's text that opens something (the `NavigationLink` beside a program's switch), pressed to 60%.
-
-
-// MARK: - Button rows
-
-/// A list button's icon and title (`WrappingRowLabel`): the title wraps and the row grows with it. One accessibility element, a
-/// button named for the title.
-@MainActor
-final class UKSprinklerButtonContent: UKRowView {
-    init() {
-        super.init(UKRowContent("", style: .form))
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    /// - Parameter ink: The icon and title colour; the action tint while enabled.
-    func show(title: String, symbol: String, ink: UIColor, isEnabled: Bool, identifier: String) {
-        var content = UKRowContent(title, symbol: symbol, glyph: ink, style: .form)
-        content.titleInk = ink
-        content.identifier = identifier
-        update(content)
-        textTraits = isEnabled ? .button : [.button, .notEnabled]
-    }
-}
-
-/// Plain text in a row (the "Days" label); hidden from VoiceOver, which reads the day buttons.
-@MainActor
-final class UKSprinklerPlainTextContent: UKRowView {
-    init(_ text: String) {
-        super.init(UKRowContent(text, style: .form))
-        isTextAccessible = false
-        accessibilityElementsHidden = true
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-}
-
 // MARK: - Toggle row
 
 /// A `Label` (tinted icon, primary title) and a switch that shows a controller's value (`ControllerToggle`). The switch is the row's
@@ -234,25 +195,6 @@ final class UKSprinklerPresetsContent: UIView {
     }
 }
 
-// MARK: - Alert
-
-/// The controller's last failure (`InlineAlert(error)`), full width above the list.
-@MainActor
-final class UKSprinklerAlertContent: UIView {
-    private var alert: UKInlineAlertView?
-
-    func show(message: String) {
-        guard accessibilityLabel != message else { return }
-        accessibilityLabel = message
-        alert?.removeFromSuperview()
-        let view = UKInlineAlertView(message)
-        view.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(view)
-        view.ukPin(to: self)
-        alert = view
-    }
-}
-
 // MARK: - Status pills
 
 /// The controller's four status pills in a responsive grid (`DynamicGridLayout` of `StatusPill`): Controller, Battery, Next Watering
@@ -346,33 +288,6 @@ final class UKSprinklerPillGrid: UIView, UKGridMeasuring {
         super.layoutSubviews()
         grid.frame = bounds
     }
-}
-
-/// The Status section's row: the pill grid, as tall as its width needs.
-@MainActor
-final class UKSprinklerPillsRow: UKSprinklerWidthDrivenView {
-    private let pills: UKSprinklerPillGrid
-
-    init(valuesPending: Bool) {
-        pills = UKSprinklerPillGrid(kind: .sheet, valuesPending: valuesPending)
-        super.init(frame: .zero)
-        addSubview(pills)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    func show(_ snapshot: SprinklerSnapshot) {
-        pills.show(snapshot)
-        invalidateHeight()
-    }
-
-    override func height(forWidth width: CGFloat) -> CGFloat {
-        pills.hinge = UKHinge.frame
-        return pills.gridHeight(forWidth: width)
-    }
-
-    override func layoutContent() { pills.frame = bounds }
 }
 
 // MARK: - Day picker

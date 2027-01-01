@@ -1,5 +1,7 @@
 # Vacation and Solo Trip (iPhone and iPad)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** Settings → Vacation: the chooser, Vacation Mode and Solo Trip. **Read when:** changing `HassUI/Features/Vacation` or `HassCore/HouseholdAway`.
 
 Spec: [spec.md](spec.md) (web source `ha-sfenton-react-dash@9ac2a46`).

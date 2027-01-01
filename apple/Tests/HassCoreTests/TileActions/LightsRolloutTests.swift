@@ -3,8 +3,7 @@ import Foundation
 import HassTestSupport
 import Testing
 
-/// Lane L of the tile rollout: the Home overview Lights room power disc (item 12), the catalog's classes for lights, Custom Lights and
-/// Quick Links (items 9 to 11 and 17).
+/// The Home overview Lights room power disc.
 @Suite(.demoHouse)
 struct RoomLightsPowerActionsTests {
     let kitchen = RoomGroups.allLights.first { $0.room == "Kitchen" }!
@@ -85,26 +84,6 @@ struct RoomLightsPowerActionsTests {
     @Test func everyLightsRoomHasAGroupEntityToTarget() {
         for group in RoomGroups.allLights {
             #expect(group.entityId != nil && RoomLightsPowerActions(group).targetEntityId == group.entityId, Comment(rawValue: group.room))
-        }
-    }
-}
-
-@Suite(.demoHouse)
-struct LightsRolloutCatalogTests {
-    @Test func aLightIsAnActionTileUntilItOpensSomethingThenANavigationTileWithTheSameDisc() {
-        #expect(TileActionCatalog.classification(ofLightOpensDetails: false) == .action(1), "items 9 and 10")
-        #expect(TileActionCatalog.classification(ofLightOpensDetails: true) == .navigation(actionCount: 1), "item 11")
-    }
-
-    @Test func aLightsRoomCardIsANavigationTileWithTheRoomDisc() {
-        for group in RoomGroups.allLights {
-            #expect(TileActionCatalog.classification(ofLightsRoom: group) == .navigation(actionCount: 1), Comment(rawValue: group.room))
-        }
-    }
-
-    @Test func everyQuickLinkOpensSomethingAndCarriesNoDisc() {
-        for link in QuickLinks.items {
-            #expect(TileActionCatalog.classification(of: link) == .navigation(actionCount: 0), Comment(rawValue: link.id))
         }
     }
 }

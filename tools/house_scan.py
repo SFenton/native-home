@@ -124,6 +124,26 @@ class Hit(NamedTuple):
     rule: str
 
 
+class VocabularyTerm(NamedTuple):
+    category: str
+    term: str
+    needle: str
+    pattern: "re.Pattern[str]"
+    words: Tuple[str, ...]
+
+
+class Vocabulary(NamedTuple):
+    version: int
+    exclude: Tuple[str, ...]
+    allowed_identifiers: Tuple[str, ...]
+    buckets: Tuple[str, ...]
+    classes: Dict[str, Tuple[Tuple[str, ...], Tuple[str, ...]]]
+    baseline: Dict[str, Dict[str, Dict[str, int]]]
+    terms: Tuple[VocabularyTerm, ...]
+    allowed_pattern: "re.Pattern[str] | None"
+    prefilter: "re.Pattern[str] | None"
+
+
 class Config(NamedTuple):
     """The parsed ``contracts/house_scan.json``."""
 
@@ -140,6 +160,257 @@ class Config(NamedTuple):
     services: Tuple[str, ...] = ()
     #: Exact addresses (``allow.addresses``) that are not house data, such as the generic ones a private-range test needs. Never a range.
     addresses: Tuple[str, ...] = ()
+    vocabulary: Optional[Vocabulary] = None
+
+
+VOCABULARY_CLASSES = frozenset({"vendor", "house", "domain"})
+ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+TERM_WORDS = re.compile(r"^[a-z0-9]+( [a-z0-9]+)*$")
+
+
+def vocabulary_keys(value: object, keys: Set[str], label: str) -> dict:
+    if not isinstance(value, dict) or set(value) != keys:
+        raise ValueError(f"{label}: invalid keys")
+    return value
+
+
+def vocabulary_strings(value: object, label: str, empty: bool = False) -> Tuple[str, ...]:
+    if not isinstance(value, list) or (not value and not empty) or any(not isinstance(x, str) for x in value):
+        raise ValueError(f"{label}: expected strings")
+    if len(value) != len(set(value)):
+        raise ValueError(f"{label}: duplicate entries")
+    return tuple(value)
+
+
+def parse_vocabulary(value: object) -> Vocabulary:
+    """Validate and compile the vocabulary; never print a matched value."""
+    data = vocabulary_keys(value, {"version", "exclude", "allowedIdentifiers", "buckets", "classes", "baseline"}, "vocabulary")
+    if type(data["version"]) is not int or data["version"] != 1:
+        raise ValueError("vocabulary.version: expected 1")
+    exclude = vocabulary_strings(data["exclude"], "vocabulary.exclude", empty=True)
+    allowed = vocabulary_strings(data["allowedIdentifiers"], "vocabulary.allowedIdentifiers", empty=True)
+    if any(not x for x in exclude + allowed):
+        raise ValueError("vocabulary: empty exclusion or allowed identifier")
+    buckets = vocabulary_strings(data["buckets"], "vocabulary.buckets")
+    if "" not in buckets or any(x and not x.endswith("/") for x in buckets):
+        raise ValueError("vocabulary.buckets: expected prefixes ending in / and a catch-all")
+    if not isinstance(data["classes"], dict) or set(data["classes"]) - VOCABULARY_CLASSES:
+        raise ValueError("vocabulary.classes: invalid classes")
+    classes = {}
+    terms = []
+    seen = set()
+    for category, item in data["classes"].items():
+        entry = vocabulary_keys(item, {"paths", "terms"}, "vocabulary.classes")
+        paths = vocabulary_strings(entry["paths"], "vocabulary.classes.paths")
+        names = vocabulary_strings(entry["terms"], "vocabulary.classes.terms", empty=True)
+        for term in names:
+            if not TERM_WORDS.fullmatch(term) or term in seen:
+                raise ValueError("vocabulary.classes.terms: invalid or duplicate term")
+            seen.add(term)
+            words = tuple(term.split(" "))
+            needle = max(words, key=len)
+            if needle == words[-1] and needle.endswith("y"):
+                needle = needle[:-1]
+            stem = "[ _-]?".join(re.escape(word) if index < len(words) - 1 or not word.endswith("y")
+                                 else re.escape(word[:-1]) + "(?:y|ies)" for index, word in enumerate(words))
+            terms.append(VocabularyTerm(category, term, needle, re.compile(stem), words))
+        classes[category] = (paths, names)
+    if not isinstance(data["baseline"], dict):
+        raise ValueError("vocabulary.baseline: expected an object")
+    baseline = {}
+    for category, entries in data["baseline"].items():
+        if category not in classes or not isinstance(entries, dict):
+            raise ValueError("vocabulary.baseline: unknown class or invalid terms")
+        baseline[category] = {}
+        for term, counts in entries.items():
+            if term not in classes[category][1] or not isinstance(counts, dict):
+                raise ValueError("vocabulary.baseline: unknown term or invalid buckets")
+            if any(bucket not in buckets or type(count) is not int or count < 1 for bucket, count in counts.items()):
+                raise ValueError("vocabulary.baseline: unknown bucket or invalid count")
+            baseline[category][term] = dict(counts)
+    allowed_pattern = (re.compile("|".join(re.escape(x) for x in sorted(allowed, key=len, reverse=True)), re.I | re.ASCII)
+                       if allowed else None)
+    needles = sorted({term.needle for term in terms}, key=len, reverse=True)
+    prefilter = re.compile("|".join(re.escape(x) for x in needles)) if needles else None
+    return Vocabulary(data["version"], exclude, allowed, buckets, classes, baseline, tuple(terms), allowed_pattern, prefilter)
+
+
+def ascii_alpha(char: str) -> bool:
+    return "A" <= char <= "Z" or "a" <= char <= "z"
+
+
+def ascii_upper(char: str) -> bool:
+    return "A" <= char <= "Z"
+
+
+def ascii_lower(char: str) -> bool:
+    return "a" <= char <= "z"
+
+
+def vocabulary_pass(text: str, term: VocabularyTerm, lowered: str) -> int:
+    """Count accepted base stems, applying the boundary to the pre-masked original."""
+    if term.needle not in lowered:
+        return 0
+
+    def char(index: int) -> str:
+        return text[index] if 0 <= index < len(text) else ""
+
+    def lower(index: int) -> str:
+        return lowered[index] if 0 <= index < len(lowered) else ""
+
+    def right(end: int) -> bool:
+        return (end == len(text) or not ascii_alpha(char(end)) or
+                (ascii_upper(char(end)) and (ascii_lower(char(end - 1)) or ascii_lower(char(end + 1)))))
+
+    count = 0
+    for match in term.pattern.finditer(lowered):
+        a, b = match.span()
+        left = (a == 0 or not ascii_alpha(char(a - 1)) or
+                (ascii_upper(char(a)) and (ascii_lower(char(a - 1)) or ascii_lower(char(a + 1)))) or
+                (len(term.words) >= 2 and len(term.words[0]) == 1 and ascii_upper(char(a)) and
+                 ascii_upper(char(a + 1)) and ascii_lower(char(a + 2))))
+        if not left:
+            continue
+        if right(b):
+            count += 1
+        elif not term.term.endswith(("y", "s")) and not (ascii_upper(char(b)) and ascii_lower(char(b - 1))):
+            if lower(b) + lower(b + 1) == "es" and right(b + 2):
+                count += 1
+            elif lower(b) == "s" and right(b + 1):
+                count += 1
+    return count
+
+
+def vocabulary_hits(path: str, line: int, text: str, vocabulary: Vocabulary,
+                    terms: Optional[Tuple[VocabularyTerm, ...]] = None) -> List[Hit]:
+    """Raw and independently prefiltered escape-decoded vocabulary hits; never retain matched text."""
+    if not text or vocabulary.prefilter is None:
+        return []
+    def masked(value: str) -> str:
+        return vocabulary.allowed_pattern.sub(lambda match: " " * len(match.group()), value) if vocabulary.allowed_pattern else value
+    decoded = decode_escapes(text) if "\\" in text or "&#" in text else text
+    raw_text = masked(text)
+    decoded = masked(decoded) if decoded != text else raw_text
+    raw_lower = raw_text.translate(ASCII_LOWER)
+    decoded_lower = decoded.translate(ASCII_LOWER) if decoded != raw_text else raw_lower
+    raw_possible = vocabulary.prefilter.search(raw_lower) is not None
+    decoded_possible = decoded != raw_text and vocabulary.prefilter.search(decoded_lower) is not None
+    if not raw_possible and not decoded_possible:
+        return []
+    hits = []
+    for term in vocabulary.terms if terms is None else terms:
+        if terms is None and not any(path.startswith(prefix) for prefix in vocabulary.classes[term.category][0]):
+            continue
+        raw = vocabulary_pass(raw_text, term, raw_lower) if raw_possible else 0
+        extra = vocabulary_pass(decoded, term, decoded_lower) if decoded_possible else 0
+        hits.extend(Hit(path, line, f"vocab:{term.category}/{term.term.replace(' ', '-')}") for _ in range(max(raw, extra)))
+    return hits
+
+
+def vocabulary_excluded(path: str, vocabulary: Vocabulary) -> bool:
+    return any(path == prefix if not prefix.endswith("/") else path.startswith(prefix) for prefix in vocabulary.exclude)
+
+
+def vocabulary_bucket(path: str, vocabulary: Vocabulary) -> str:
+    return max((prefix for prefix in vocabulary.buckets if path.startswith(prefix)), key=len)
+
+
+def vocabulary_counts(hits: Sequence[Hit], vocabulary: Vocabulary) -> Dict[str, Dict[str, Dict[str, int]]]:
+    """Return only positive, alphabetically sorted counts."""
+    counts: Dict[str, Dict[str, Dict[str, int]]] = {}
+    for hit in hits:
+        _, key = hit.rule.split(":", 1)
+        category, term = key.split("/", 1)
+        term = term.replace("-", " ")
+        buckets = counts.setdefault(category, {}).setdefault(term, {})
+        bucket = vocabulary_bucket(hit.path, vocabulary)
+        buckets[bucket] = buckets.get(bucket, 0) + 1
+    return {category: {term: dict(sorted(buckets.items())) for term, buckets in sorted(terms.items())}
+            for category, terms in sorted(counts.items())}
+
+
+def scan_vocabulary(root: Path, cfg: Config) -> List[Hit]:
+    """Scan tracked paths (including binary) and readable content independently of structural skips."""
+    vocabulary = cfg.vocabulary
+    if vocabulary is None:
+        return []
+    hits = []
+    content_cfg = cfg._replace(skip_prefixes=())
+    for path in tracked_files(root):
+        if vocabulary_excluded(path, vocabulary) or not (root / path).exists() and not (root / path).is_symlink():
+            continue
+        terms = tuple(term for term in vocabulary.terms if any(path.startswith(prefix) for prefix in vocabulary.classes[term.category][0]))
+        if not terms:
+            continue
+        hits.extend(vocabulary_hits(path, 0, path, vocabulary, terms))
+        text = readable(root, path, content_cfg, "denylist")
+        if text is not None:
+            for number, line in enumerate(text.splitlines(), 1):
+                hits.extend(vocabulary_hits(path, number, line, vocabulary, terms))
+    return hits
+
+
+def vocabulary_problems(actual: dict, baseline: dict) -> List[str]:
+    """Strict equality, including missing zeros."""
+    problems = []
+    keys = {(category, term, bucket) for data in (actual, baseline) for category, terms in data.items()
+            for term, buckets in terms.items() for bucket in buckets}
+    for category, term, bucket in sorted(keys):
+        have = actual.get(category, {}).get(term, {}).get(bucket, 0)
+        want = baseline.get(category, {}).get(term, {}).get(bucket, 0)
+        if have > want:
+            problems.append(f"vocab:{category}/{term.replace(' ', '-')}: {bucket or '(root)'} new occurrence: {have} hits, baseline {want}")
+        elif have < want:
+            problems.append(f"vocab:{category}/{term.replace(' ', '-')}: {bucket or '(root)'} baseline is stale; run "
+                            f"python3 tools/house_scan.py vocabulary-baseline --write ({have} hits, baseline {want})")
+    return problems
+
+
+def vocabulary_monotonic(head: Vocabulary, base: Vocabulary) -> List[str]:
+    """Compare policy and baseline, considering only buckets covered by base paths."""
+    problems = []
+    if head.version != base.version:
+        problems.append("vocabulary version changed")
+    if head.buckets != base.buckets:
+        problems.append("vocabulary buckets changed")
+    for category, (paths, terms) in base.classes.items():
+        if category not in head.classes:
+            problems.append(f"vocabulary class removed: {category}")
+            continue
+        head_paths, head_terms = head.classes[category]
+        if any(term not in head_terms for term in terms):
+            problems.append(f"vocabulary term removed: {category}")
+        if any(not any(bp.startswith(hp) for hp in head_paths) for bp in paths):
+            problems.append(f"vocabulary paths narrowed: {category}")
+        for term, buckets in base.baseline.get(category, {}).items():
+            for bucket, count in buckets.items():
+                if not any(bucket.startswith(prefix) for prefix in paths):
+                    continue
+                if head.baseline.get(category, {}).get(term, {}).get(bucket, 0) > count:
+                    problems.append(f"vocabulary baseline raised: {category}/{term.replace(' ', '-')} {bucket or '(root)'}")
+    for label, old, new in (("exclude", base.exclude, head.exclude), ("allowedIdentifiers", base.allowed_identifiers, head.allowed_identifiers)):
+        if set(new) - set(old):
+            problems.append(f"vocabulary {label} added")
+    return problems
+
+
+def debt_monotonic(head: Config, base: Config) -> List[str]:
+    problems = []
+    previous = {entry.get("path"): entry for entry in base.debt}
+    for entry in head.debt:
+        path = entry.get("path")
+        if path not in previous:
+            problems.append(f"debt entry added: {path}")
+            continue
+        old = previous[path].get("baseline", {})
+        new = entry.get("baseline", {})
+        if isinstance(old, dict) and isinstance(new, dict):
+            for rule, count in new.items():
+                if type(count) is int and type(old.get(rule, 0)) is int and count > old.get(rule, 0):
+                    problems.append(f"debt baseline raised: {path} {rule}")
+    if set(head.skip_prefixes) - set(base.skip_prefixes):
+        problems.append("allow.skip_prefixes added")
+    return problems
 
 
 def parse_addresses(entries: Sequence[object], denylist: Sequence[re.Pattern] = ()) -> Tuple[str, ...]:
@@ -168,13 +439,34 @@ def address_is_allowed(text: str, cfg: "Config") -> bool:
         return False
 
 
-def load_config(path: Path = CONFIG_PATH) -> Config:
-    """Read the allowlist and debt file; a missing file is an empty configuration."""
+def load_config(path: Path = CONFIG_PATH, allow_version_change: bool = False) -> Config:
+    """Read the allowlist and debt file; a missing file is an empty configuration; malformed data fails closed."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        data = {}
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        text = "{}"
+    except OSError as error:
+        raise ValueError("house configuration unreadable") from error
+    return config_from_json(text, allow_version_change)
+
+
+def config_from_json(text: str, allow_version_change: bool = False) -> Config:
+    try:
+        data = json.loads(text)
+    except (ValueError, UnicodeError) as error:
+        raise ValueError("house configuration is malformed JSON") from error
+    if not isinstance(data, dict):
+        raise ValueError("house configuration must be an object")
     allow = data.get("allow", {})
+    if not isinstance(allow, dict):
+        raise ValueError("house configuration allow must be an object")
+    vocabulary = data.get("vocabulary")
+    version = vocabulary.get("version") if isinstance(vocabulary, dict) else None
+    if allow_version_change and type(version) is int and version != 1:
+        vocabulary = dict(vocabulary, version=1)
+        vocabulary = parse_vocabulary(vocabulary)._replace(version=version)
+    elif "vocabulary" in data:
+        vocabulary = parse_vocabulary(vocabulary)
     return Config(
         tuple(allow.get("object_id_prefixes", ["demo_"])),
         tuple(allow.get("object_id_words", ["test", "example", "fixture", "sample", "placeholder"])),
@@ -187,6 +479,7 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
         tuple(allow.get("generic_members", GENERIC_MEMBERS)),
         tuple(allow.get("services", ["turn_on", "turn_off", "toggle", "add_item", "remove_item", "update_item", "install"])),
         parse_addresses(allow.get("addresses", []), load_denylist() if allow.get("addresses") else ()),
+        vocabulary,
     )
 
 
@@ -407,6 +700,41 @@ def scan_repo(root: Path = ROOT, cfg: Optional[Config] = None, denylist: Optiona
     return hits
 
 
+def git_base(root: Path, ref: str) -> Tuple[str, str]:
+    """Resolve merge-base, and read its committed config; errors are deliberately closed."""
+    def git(*args: str) -> str:
+        proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+        if proc.returncode:
+            raise ValueError("base ref or configuration unreadable")
+        return proc.stdout
+    merge = git("merge-base", ref, "HEAD").strip()
+    if not merge:
+        raise ValueError("base merge-base unreadable")
+    return merge, git("show", f"{merge}:{CONFIG_REL}")
+
+
+def changed_files(root: Path, merge: str) -> Set[str]:
+    proc = subprocess.run(["git", "-C", str(root), "diff", "--name-only", merge, "--"], capture_output=True, text=True)
+    if proc.returncode:
+        raise ValueError("base changed files unreadable")
+    return set(proc.stdout.splitlines())
+
+
+def vocabulary_writer(path: Path, baseline: dict) -> None:
+    """Replace only the baseline value so existing JSON escapes elsewhere stay byte-identical."""
+    text = path.read_text(encoding="utf-8")
+    section = re.search(r'^  "vocabulary"\s*:\s*\{', text, re.M)
+    if section is None:
+        raise ValueError("vocabulary section not found")
+    key = re.search(r'^    "baseline"\s*:\s*', text[section.end():], re.M)
+    if key is None:
+        raise ValueError("vocabulary baseline not found")
+    start = section.end() + key.end()
+    _, length = json.JSONDecoder().raw_decode(text[start:])
+    value = json.dumps(baseline, indent=2, ensure_ascii=False).replace("\n", "\n    ")
+    path.write_text(text[:start] + value + text[start + length:], encoding="utf-8")
+
+
 # MARK: - Debt
 
 def debt_entry(path: str, debt: Sequence[dict]) -> Optional[dict]:
@@ -591,7 +919,7 @@ def denylist_command(root: Path, required: bool, base_root: Optional[Path] = Non
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="house_scan.py", description=__doc__.split("\n\n")[0])
-    parser.add_argument("command", nargs="?", default="check", choices=("check", "report", "baseline", "denylist"))
+    parser.add_argument("command", nargs="?", default="check", choices=("check", "report", "baseline", "denylist", "vocabulary-baseline"))
     parser.add_argument("--root", default=str(ROOT))
     parser.add_argument("--required", choices=("true", "false"), help="denylist: refuse when the list is missing")
     parser.add_argument("--required-from", help="denylist: read the denylist_required key of this triage config")
@@ -601,6 +929,10 @@ def main(argv: Optional[List[str]] = None) -> int:
                                          "when --root is a change under review")
     parser.add_argument("--mode", choices=("text", "denylist", "all"), default="denylist", help="denylist: which files are read (all: every suffix)")
     parser.add_argument("--min-terms", type=int, default=0, help="denylist: refuse a term list shorter than this")
+    base = parser.add_mutually_exclusive_group()
+    base.add_argument("--base", help="compare vocabulary and structural debt against this ref's merge-base")
+    base.add_argument("--base-config", help="compare vocabulary and structural debt against this trusted configuration file")
+    parser.add_argument("--write", action="store_true", help="vocabulary-baseline: replace only vocabulary.baseline")
     args = parser.parse_args(argv)
     notice = repo_rule_notice(REPO_NAME)
     if notice:
@@ -611,16 +943,84 @@ def main(argv: Optional[List[str]] = None) -> int:
         required = args.required == "true" or (args.required is None and bool(args.required_from) and denylist_required(Path(args.required_from)))
         return denylist_command(root, required, Path(args.base_root) if args.base_root else None, args.base_ref, config, args.mode,
                                 args.min_terms)
-    cfg = load_config(config or root / "contracts" / "house_scan.json")
+    if args.write and args.command != "vocabulary-baseline":
+        print("house_scan: --write requires vocabulary-baseline", file=sys.stderr)
+        return 2
+    try:
+        config = config or root / CONFIG_REL
+        cfg = load_config(config, bool(args.base or args.base_config))
+        base_cfg = None
+        merge = None
+        if args.base:
+            merge, text = git_base(root, args.base)
+            base_cfg = config_from_json(text)
+        elif args.base_config:
+            path = Path(args.base_config)
+            if not path.is_file() and (root / path).is_file():
+                path = root / path
+            base_cfg = config_from_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"house_scan: {error}", file=sys.stderr)
+        return 2
+    if args.command == "vocabulary-baseline":
+        if cfg.vocabulary is None:
+            print("house_scan: vocabulary configuration missing", file=sys.stderr)
+            return 2
+        actual = vocabulary_counts(scan_vocabulary(root, cfg), cfg.vocabulary)
+        if base_cfg is not None and base_cfg.vocabulary is not None:
+            if vocabulary_monotonic(cfg._replace(vocabulary=cfg.vocabulary._replace(baseline=actual)).vocabulary, base_cfg.vocabulary):
+                print("house_scan: vocabulary baseline would raise or weaken the base", file=sys.stderr)
+                return 1
+        if args.write:
+            try:
+                vocabulary_writer(config, actual)
+            except (OSError, ValueError) as error:
+                print(f"house_scan: {error}", file=sys.stderr)
+                return 2
+        print(json.dumps(actual, indent=2, sort_keys=True))
+        return 0
     denylist = load_denylist()
     hits = scan_repo(root, cfg, denylist)
     if args.command == "baseline":
         for key, counter in sorted(baseline(hits).items()):
             print(f"{key}: {sum(counter.values())} (" + ", ".join(f"{r}={n}" for r, n in sorted(counter.items())) + ")")
         return 0
+    if args.command == "report":
+        lines, _ = render(hits, cfg, bool(denylist), True)
+        print("\n".join(lines))
+        return 0
+    problems = []
+    if base_cfg is not None:
+        problems.extend(debt_monotonic(cfg, base_cfg))
+        if base_cfg.vocabulary is not None:
+            if cfg.vocabulary is None:
+                problems.append("vocabulary removed")
+            else:
+                problems.extend(vocabulary_monotonic(cfg.vocabulary, base_cfg.vocabulary))
+        elif cfg.vocabulary is not None:
+            print("house_scan: vocabulary introduced; equality only")
+    vocab_hits = scan_vocabulary(root, cfg)
+    if cfg.vocabulary is not None:
+        actual = vocabulary_counts(vocab_hits, cfg.vocabulary)
+        problems.extend(vocabulary_problems(actual, cfg.vocabulary.baseline))
+    if merge is not None:
+        try:
+            changed = changed_files(root, merge)
+        except ValueError as error:
+            print(f"house_scan: {error}", file=sys.stderr)
+            return 2
+        hits.sort(key=lambda hit: (hit.path not in changed, hit.path, hit.line))
+        vocab_hits.sort(key=lambda hit: (hit.path not in changed, hit.path, hit.line))
     lines, code = render(hits, cfg, bool(denylist), args.command == "report")
     print("\n".join(lines))
-    return code if args.command == "check" else 0
+    if cfg.vocabulary is not None:
+        print(f"house_scan: vocabulary {len(vocab_hits)} hit(s)")
+    if problems:
+        for problem in problems:
+            print(f"  {problem}")
+        for hit in vocab_hits[:50]:
+            print(f"  {hit.path}:{hit.line} {hit.rule}")
+    return 1 if code or problems else 0
 
 
 if __name__ == "__main__":

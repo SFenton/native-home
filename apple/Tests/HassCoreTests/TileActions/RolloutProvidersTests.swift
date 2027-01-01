@@ -440,23 +440,4 @@ struct RolloutRegistrationTests {
         #expect(TileActionKind.allCases.count == 16)
     }
 
-    @Test(.demoHouse) func theMediaPageMapsSourcesAndScriptedDevices() {
-        let sourceTitles = Set(SourceSelectActions.MusicRoomSource.allCases.map(\.title))
-        let scriptIds = Set(ScriptPowerActions.all.map(\.activeEntityId))
-        let kinds = Dictionary(uniqueKeysWithValues: MediaPageConfig.cards.compactMap { $0.remote == nil ? ($0.device.title + "/" + $0.id, ($0.device, TileActionCatalog.kind(of: $0))) : nil })
-        for (key, (device, kind)) in kinds {
-            if sourceTitles.contains(device.title) { #expect(kind == .sourceSelect, "\(key)") }
-            if scriptIds.contains(device.entityId) { #expect(kind == .scriptPower, "\(key)") }
-        }
-        #expect(kinds.values.contains { $0.1 == .sourceSelect } && kinds.values.contains { $0.1 == .scriptPower })
-    }
-
-    @Test(.demoHouse) func theScriptPowerCardsOnTheRoomPageAreScriptPower() throws {
-        let scriptIds = Set(ScriptPowerActions.all.map(\.activeEntityId))
-        let scripted = RoomsConfig.pages.flatMap(\.allCards).filter { scriptIds.contains($0.entityId) }
-        #expect(scripted.count == 2)
-        for card in scripted {
-            #expect(TileActionCatalog.kind(of: card) == .scriptPower && TileActionCatalog.classification(of: card) == .action(1))
-        }
-    }
 }

@@ -1,5 +1,7 @@
 # Room overview sheet
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the room-by-room sheets behind Home's Lights chip, and the room detail they push. **Read when:** changing any of those sheets or a room page's lights sheet. Temperature, presence, air quality, doors and windows are not kinds the app knows: the maker builds those sheets in the Studio from `state-tile` nodes with a state style.
 
 Web source: `ha-sfenton-react-dash@f5a7bf9:src/pages/AtAGlancePage.tsx:247-1077` (`LightsSheet`), reused by `DashboardViewPage.tsx:830-847`.

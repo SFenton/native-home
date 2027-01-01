@@ -1,6 +1,6 @@
 /* Bedroom helpers for the bedroom-motion batch (not part of the kit; "promote to kit" candidates are marked).
  *
- * Draws what apple/Sources/HassUI/Features/Bedroom/{BedSideSheet,BedSideTile,BedScheduleTab,BedSpecialModesTab,BedAlarmsTab,BedStatusTab,WakeLightSheet,WakeLightDefaultsTab,WakeLightEditor,WakeLightTile,BedroomComponents}.swift draw today, from the gallery fixtures
+ * Draws what apple/Sources/HassUI/Features/Bedroom/{BedSideSheet,BedSideTile,BedScheduleTab,BedSpecialModesTab,BedStatusTab,WakeLightSheet,WakeLightDefaultsTab,WakeLightEditor,WakeLightTile,BedroomComponents}.swift draw today, from the gallery fixtures
  * (HassUI/Features/Gallery/BedroomGallery.swift BedroomFixtures): Alex's Bed (left), Sam's Bed (right), the Wake-Light Alarms profile.
  * Exposes Mock.bedroom (B). Loaded after kit.js with a relative <script src>. Everything here uses kit tokens (var(--...)) and Dynamic Type
  * variables (var(--fs-*), var(--sc)); there is no raster and no network.

@@ -6,31 +6,11 @@ import HassDesign
 import Observation
 import SwiftUI
 
-/// Gallery pages for the Media, Custom Lights and Sprinklers pages: each page on fixture state with a recording
-/// service caller, so journeys, audits and screenshots run signed out and never touch the house.
-///
-/// Launch options: `FENTON_GALLERY_REMOTE=<id>` opens a remote from Media (on the tab `FENTON_GALLERY_TAB=<tab>` names,
-/// Controls by default); `FENTON_GALLERY_LIGHT=<entity>` opens a
-/// custom light's sheet; `FENTON_GALLERY_SPRINKLER=<id>` opens a
-/// controller and `FENTON_GALLERY_DETAIL=water-<zone>|schedule-<zone>` a page in it. `FENTON_GALLERY_CLEAN=1` hides the
-/// last-call line for screenshots.
+/// Gallery pages for fixture state with a recording service caller, so journeys, audits and screenshots run signed out.
 struct HomePageGallery {
     enum Kind { case media, customLights, sprinklers }
 
     var kind: Kind
-
-
-
-    /// `water-1` or `schedule-0`.
-    static func detail(_ text: String) -> SprinklerDetail? {
-        let parts = text.split(separator: "-")
-        guard parts.count == 2, let zone = Int(parts[1]) else { return nil }
-        switch parts[0] {
-        case "water": return .water(zone: zone)
-        case "schedule": return .schedule(zone: zone)
-        default: return nil
-        }
-    }
 }
 
 // MARK: - Recorder

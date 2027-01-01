@@ -124,7 +124,7 @@
   /** Card i (0-based) as FoodFixtures.catalog builds it: required 4 + i%7, matched = max(0, required - i%5). */
   F.card = function (i) {
     var round = Math.floor(i / 20), req = 4 + i % 7, matched = Math.max(0, req - i % 5);
-    return { id: i + 1, title: F.titles[i % 20] + (round ? ' ' + (round + 1) : ''), req: req, matched: matched, text: matched + ' of ' + req + ' Ingredients', cookidoo: i % 4 === 0 };
+    return { id: i + 1, title: F.titles[i % 20] + (round ? ' ' + (round + 1) : ''), req: req, matched: matched, text: matched + ' of ' + req + ' Ingredients', external: i % 4 === 0 };
   };
 
   /** The card indices (0...119, FoodFixtures.catalog) in the order FixtureRecipeService answers: availability (coverage desc), expiring soon, alphabetical; ties by id. */
@@ -348,10 +348,10 @@
     if (!ctx.compact && !ctx.axSize && !badged) { Array.prototype.forEach.call(node.querySelectorAll('svg'), function (v) { v.remove(); }); node.classList.remove('titled'); }
     return node;
   };
-  F.D = { title: 'Lemon Garlic Chicken', coverage: '3 of 5 Ingredients', cookidoo: 'Cookidoo Chicken Bowl' };
+  F.D = { title: 'Lemon Garlic Chicken', coverage: '3 of 5 Ingredients', external: 'External Chicken Bowl' };
   var FACTS = [['Yield', 'Serves 4', 'person.2'], ['Prep Time', '15 min', 'timer'], ['Cook Time', '45 min', 'flame'], ['Total Time', '1 hr', 'clock'], ['Difficulty', 'Easy', 'gauge.with.dots.needle.50percent'],
     ['Category', 'Main course', 'fork.knife'], ['Source', 'Spoonacular', 'book'], ['Locale', 'en-US', 'mappin.and.ellipse'], ['Freshness', 'Current · Oct 1, 2026', 'arrow.clockwise']];
-  var COOK_FACTS = [['Source', 'Cookidoo', 'book'], ['Locale', 'en-US', 'mappin.and.ellipse'], ['Freshness', 'Current · Oct 1, 2026', 'arrow.clockwise']];
+  var EXTERNAL_FACTS = [['Source', 'External Recipe', 'book'], ['Locale', 'en-US', 'mappin.and.ellipse'], ['Freshness', 'Current · Oct 1, 2026', 'arrow.clockwise']];
   /** Ingredients as RecipeFormatting.title / chips / sourceDetail produce them for FoodFixtures.detail. mark: on (green check), off (empty circle), unsure (question mark). */
   F.ING = [
     { group: 'Chicken', title: 'Chicken thighs · 6 pieces', mark: 'on', chips: ['Exact Inventory Match', 'Product: Chicken Thighs'], state: 'have' },
@@ -400,7 +400,7 @@
     return box;
   };
   /**
-   * The detail's content for a tab. o: {phase:'loaded'|'loading'|'failed'|'unsupported', tab, cookidoo, noPhoto, grocery, groceryReason, noIngredients, noInstructions, grouped, truncated, longName}
+   * The detail's content for a tab. o: {phase:'loaded'|'loading'|'failed'|'unsupported', tab, external, noPhoto, grocery, groceryReason, noIngredients, noInstructions, grouped, truncated, longName}
    * Returns one node; Instructions and the messages centre vertically while they fit (owner 2026-10-16).
    */
   F.detailContent = function (ctx, o) {
@@ -410,11 +410,11 @@
     if (phase === 'unsupported') return h('div.fd-center', F.cuv('exclamationmark.triangle', 'Recipe Details Unsupported', 'The installed Pantryhub integration is too old to show recipe details.'));
     var out = h('div.fd-dc');
     if (tab === 'general') {
-      out.appendChild(h('div.fd-hero', { role: 'img', 'aria-label': 'Recipe photo' }, o.noPhoto ? null : h('div.ph', { style: { background: F.photo(o.cookidoo ? 4 : 1) } }), o.noPhoto ? h('span.gl', { html: I('fork.knife') }) : null));
-      out.appendChild(K2.ModuleList({ rows: (o.cookidoo ? COOK_FACTS : FACTS).map(F.factRow) }));
-      if (o.cookidoo) out.appendChild(F.notice('Servings, time, difficulty, and equipment are not available in the cached Cookidoo metadata.'));
+      out.appendChild(h('div.fd-hero', { role: 'img', 'aria-label': 'Recipe photo' }, o.noPhoto ? null : h('div.ph', { style: { background: F.photo(o.external ? 4 : 1) } }), o.noPhoto ? h('span.gl', { html: I('fork.knife') }) : null));
+      out.appendChild(K2.ModuleList({ rows: (o.external ? EXTERNAL_FACTS : FACTS).map(F.factRow) }));
+      if (o.external) out.appendChild(F.notice('Servings, time, difficulty, and equipment are not available in the cached recipe metadata.'));
       else { out.appendChild(F.factList('Devices', ['Oven'])); out.appendChild(F.factList('Additional Equipment', ['Baking dish', 'Zester'])); }
-      out.appendChild(K2.ModuleList({ hasGlyphs: true, rows: [F.linkRow(o.cookidoo ? 'Open in Cookidoo' : 'Open Source Recipe')] }));
+      out.appendChild(K2.ModuleList({ hasGlyphs: true, rows: [F.linkRow(o.external ? 'Open in External Recipe' : 'Open Source Recipe')] }));
     } else if (tab === 'ingredients') {
       if (o.truncated) out.appendChild(F.notice('This ingredient list is truncated.'));
       if (o.noIngredients) out.appendChild(F.cuv('list.bullet', 'No Ingredients Available', 'Ingredient details are not available for this recipe.'));
@@ -424,10 +424,10 @@
       out.appendChild(F.grocery(o.grocery || 'idle', o.groceryReason));
     } else {
       var inner;
-      if (o.cookidoo) {
+      if (o.external) {
         inner = h('div', { style: { display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '12px' } },
-          h('span', { style: { fontSize: 'var(--fs-lt)', color: 'var(--ink-sheet-2)' }, html: I('arrow.up.right.square') }), h('h3', { style: { margin: 0, font: '600 var(--fs-hd)/1.25 var(--font)' } }, 'Instructions are on Cookidoo'),
-          h('p', { style: { margin: 0, color: 'var(--ink-sheet-2)', fontSize: 'var(--fs-sub)' } }, 'Official Cookidoo step text stays on Cookidoo and is not stored or shown here.'), K2.PrimaryButton({ title: 'Open in Cookidoo', symbol: 'arrow.up.right.square' }));
+          h('span', { style: { fontSize: 'var(--fs-lt)', color: 'var(--ink-sheet-2)' }, html: I('arrow.up.right.square') }), h('h3', { style: { margin: 0, font: '600 var(--fs-hd)/1.25 var(--font)' } }, 'Instructions are on External Recipe'),
+          h('p', { style: { margin: 0, color: 'var(--ink-sheet-2)', fontSize: 'var(--fs-sub)' } }, 'Official External Recipe step text stays at the source and is not stored or shown here.'), K2.PrimaryButton({ title: 'Open in External Recipe', symbol: 'arrow.up.right.square' }));
       } else if (o.noInstructions) inner = F.cuv('list.number', 'No Instructions Available', 'Instructions are not available for this recipe.');
       else {
         var steps = ['Heat the oven to 425°F and zest the lemons.', 'Toss the chicken with garlic, olive oil, lemon juice and zest.', 'Roast for 40 minutes, basting halfway, then rest with butter and thyme.'];
@@ -446,7 +446,7 @@
   /** Mock.sheet options for the recipe detail sheet (a large page sheet with the bottom glass tab bar; recipe stays full screen). */
   F.detailOpts = function (ctx, o) {
     o = o || {}; var loaded = !o.phase || o.phase === 'loaded';
-    return { title: o.cookidoo ? F.D.cookidoo : (o.longName ? 'Slow-Cooked Pulled Pork Sandwiches With Pickled Onions' : F.D.title), subtitle: F.D.coverage, detent: 'large', size: 'page', trailing: 'close',
+    return { title: o.external ? F.D.external : (o.longName ? 'Slow-Cooked Pulled Pork Sandwiches With Pickled Onions' : F.D.title), subtitle: F.D.coverage, detent: 'large', size: 'page', trailing: 'close',
       content: F.detailContent(ctx, o), tabs: loaded ? F.tabBar(ctx, TABS, o.tab || 'general') : null };
   };
   /** The trailing pane of a split (RecipeDetailPane): its own header with the title and Close, the content and the glass tab bar; dark on black. */
@@ -454,7 +454,7 @@
     o = o || {};
     var loaded = !o.phase || o.phase === 'loaded';
     var pane = h('div.fd-pane.g-dark.in-sheet', { role: 'region', 'aria-label': 'Recipe detail', style: { left: o.left + 'px', right: ctx.rail + 'px', top: '0', bottom: '0', paddingTop: o.top + 'px' } },
-      h('div.hd', h('h2', { role: 'heading', 'aria-level': '2' }, o.cookidoo ? F.D.cookidoo : F.D.title), K().SheetCloseItem()), h('div.dv'),
+      h('div.hd', h('h2', { role: 'heading', 'aria-level': '2' }, o.external ? F.D.external : F.D.title), K().SheetCloseItem()), h('div.dv'),
       h('div.bd', F.detailContent(ctx, o)), loaded ? h('div.tb', F.tabBar(ctx, TABS, o.tab || 'general')) : null);
     return pane;
   };

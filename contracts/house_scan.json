@@ -1,5 +1,5 @@
 {
-  "_comment": "House-data lint allowlist and recorded debt (tools/house_scan.py). Debt is a ceiling: each path prefix lists its existing hits per rule as 'baseline'; a hit outside every prefix fails repo-checks, and so does any rule whose count rises above its baseline. Lower a baseline as the scrub lands (the check prints a note when a count drops). Never add a real value here. Baselines are taken with the local denylist off; denylist hits are counted apart.",
+  "_comment": "House-data lint allowlist, structural debt ceilings and shrinking vocabulary (tools/house_scan.py). Debt is a ceiling: each path prefix lists its existing hits per rule as 'baseline'; a hit outside every prefix fails repo-checks, and so does any rule whose count rises above its baseline. Lower a baseline as the scrub lands (the check prints a note when a count drops). Vocabulary separately pins exact vendor, house and product-domain occurrence counts; growth and unlowered slack both fail. Never add a real value here. Baselines are taken with the local denylist off; denylist hits are counted apart.",
   "allow": {
     "object_id_prefixes": [
       "demo_",
@@ -297,6 +297,259 @@
       "fd00\u003a\u003a1"
     ],
     "_addresses_note": "Exact single addresses only, never ranges or prefixes; a listed entry that matches the private local denylist is refused at load. Written with JSON escapes for the dot and the colon (as _product_defined is) so the scan, judging this file by the trusted base's allowlist, does not read them as addresses. These five are generic examples, one per private range, that the private-range tests (HassServerAddressTests, LocalServerRouteTests) need: only a private address is classified as private. Real addresses never go here."
+  },
+  "vocabulary": {
+    "version": 1,
+    "exclude": ["contracts/house_scan.json", "tools/house_scan.py", "tools/tests/test_house_scan.py", ".agents/archive/"],
+    "allowedIdentifiers": ["com.sfenton.home", "group.com.sfenton.home", "FentonHome", "fentonhome://", "fenton_home", "S+H"],
+    "buckets": ["apple/Sources/", "apple/Tests/", "apple/Apps/", ".agents/design/", ".agents/pages/", ".agents/patterns/", ".agents/", "contracts/", "tools/", ""],
+    "classes": {
+      "vendor": {"paths": [""], "terms": ["ever shelf", "done tick", "sleepy pod", "valetudo", "b hyve", "traeger", "bear grills", "eight sleep", "pantry hub", "levoit", "xbox", "fortnite", "nintendo", "hue sync", "sonos", "apple tv", "plex", "netflix", "nvidia", "cookidoo", "thermomix", "tesla"]},
+      "house": {"paths": [""], "terms": ["music room", "master bedroom", "guest room", "theater room", "bathroom fan", "front yard", "back yard", "office pc", "thermostat contact sensors"]},
+      "domain": {"paths": ["apple/Sources/"], "terms": ["sprinkler", "vacuum", "wake light", "hot flash", "bed side", "humidifier", "grill", "chore", "inventory", "recipe", "vacation", "solo trip", "pantry", "grocery", "garage door", "bedroom config", "bedroom provider", "bedroom control"]}
+    },
+    "baseline": {
+      "domain": {
+        "bed side": {
+          "apple/Sources/": 259
+        },
+        "bedroom config": {
+          "apple/Sources/": 9
+        },
+        "bedroom control": {
+          "apple/Sources/": 58
+        },
+        "bedroom provider": {
+          "apple/Sources/": 80
+        },
+        "chore": {
+          "apple/Sources/": 352
+        },
+        "garage door": {
+          "apple/Sources/": 24
+        },
+        "grill": {
+          "apple/Sources/": 113
+        },
+        "grocery": {
+          "apple/Sources/": 261
+        },
+        "hot flash": {
+          "apple/Sources/": 211
+        },
+        "humidifier": {
+          "apple/Sources/": 588
+        },
+        "inventory": {
+          "apple/Sources/": 746
+        },
+        "pantry": {
+          "apple/Sources/": 42
+        },
+        "recipe": {
+          "apple/Sources/": 789
+        },
+        "solo trip": {
+          "apple/Sources/": 332
+        },
+        "sprinkler": {
+          "apple/Sources/": 309
+        },
+        "vacation": {
+          "apple/Sources/": 578
+        },
+        "vacuum": {
+          "apple/Sources/": 1286
+        },
+        "wake light": {
+          "apple/Sources/": 306
+        }
+      },
+      "house": {
+        "back yard": {
+          ".agents/design/": 27,
+          ".agents/pages/": 1,
+          "apple/Apps/": 2,
+          "apple/Sources/": 19,
+          "apple/Tests/": 1,
+          "tools/": 2
+        },
+        "bathroom fan": {
+          ".agents/": 25,
+          ".agents/design/": 121,
+          ".agents/pages/": 1,
+          ".agents/patterns/": 13,
+          "apple/Apps/": 12,
+          "apple/Sources/": 89,
+          "apple/Tests/": 89,
+          "contracts/": 4,
+          "tools/": 16
+        },
+        "front yard": {
+          ".agents/design/": 68,
+          ".agents/pages/": 9,
+          ".agents/patterns/": 1,
+          "apple/Apps/": 13,
+          "apple/Sources/": 25,
+          "apple/Tests/": 15,
+          "contracts/": 1,
+          "tools/": 2
+        },
+        "guest room": {
+          ".agents/": 1,
+          ".agents/design/": 144,
+          ".agents/pages/": 4,
+          "apple/Apps/": 6,
+          "apple/Sources/": 45,
+          "apple/Tests/": 3
+        },
+        "master bedroom": {
+          ".agents/design/": 52,
+          "apple/Apps/": 30,
+          "apple/Sources/": 43,
+          "apple/Tests/": 109,
+          "contracts/": 1,
+          "tools/": 84
+        },
+        "music room": {
+          ".agents/": 1,
+          ".agents/design/": 31,
+          ".agents/pages/": 1,
+          ".agents/patterns/": 2,
+          "apple/Apps/": 4,
+          "apple/Sources/": 93,
+          "apple/Tests/": 65,
+          "contracts/": 1,
+          "tools/": 2
+        },
+        "office pc": {
+          ".agents/design/": 1,
+          "apple/Sources/": 1,
+          "apple/Tests/": 4
+        },
+        "theater room": {
+          ".agents/design/": 13,
+          ".agents/pages/": 1
+        },
+        "thermostat contact sensors": {
+          "apple/Sources/": 5,
+          "apple/Tests/": 37
+        }
+      },
+      "vendor": {
+        "apple tv": {
+          ".agents/design/": 11,
+          "apple/Sources/": 5,
+          "apple/Tests/": 2
+        },
+        "b hyve": {
+          ".agents/design/": 6,
+          ".agents/pages/": 4,
+          "apple/Sources/": 10,
+          "apple/Tests/": 4
+        },
+        "bear grills": {
+          "apple/Sources/": 3,
+          "apple/Tests/": 5,
+          "contracts/": 1,
+          "tools/": 1
+        },
+        "done tick": {
+          ".agents/": 2,
+          ".agents/design/": 62,
+          ".agents/pages/": 8,
+          ".agents/patterns/": 2,
+          "apple/Apps/": 7,
+          "apple/Sources/": 78,
+          "apple/Tests/": 39,
+          "contracts/": 4,
+          "tools/": 4
+        },
+        "eight sleep": {
+          ".agents/design/": 1,
+          ".agents/pages/": 1,
+          ".agents/patterns/": 1,
+          "apple/Sources/": 19
+        },
+        "ever shelf": {
+          ".agents/": 1,
+          ".agents/design/": 15,
+          ".agents/pages/": 29,
+          "apple/Apps/": 10,
+          "apple/Sources/": 146,
+          "apple/Tests/": 331,
+          "contracts/": 2,
+          "tools/": 13
+        },
+        "fortnite": {
+          ".agents/design/": 4,
+          "apple/Sources/": 18,
+          "apple/Tests/": 31,
+          "contracts/": 2
+        },
+        "hue sync": {
+          ".agents/": 1,
+          ".agents/design/": 33,
+          ".agents/patterns/": 6,
+          "apple/Apps/": 2,
+          "apple/Sources/": 82,
+          "apple/Tests/": 40,
+          "contracts/": 10,
+          "tools/": 3
+        },
+        "levoit": {
+          ".agents/design/": 2
+        },
+        "netflix": {
+          ".agents/design/": 1,
+          "apple/Apps/": 2,
+          "apple/Sources/": 2
+        },
+        "nintendo": {
+          ".agents/design/": 4,
+          "apple/Sources/": 3
+        },
+        "pantry hub": {
+          ".agents/design/": 20,
+          ".agents/pages/": 5
+        },
+        "plex": {
+          ".agents/design/": 6,
+          "apple/Sources/": 1
+        },
+        "sleepy pod": {
+          ".agents/design/": 4,
+          ".agents/patterns/": 4,
+          "apple/Apps/": 2,
+          "apple/Sources/": 58,
+          "apple/Tests/": 31,
+          "contracts/": 1
+        },
+        "traeger": {
+          ".agents/design/": 2,
+          "apple/Sources/": 1
+        },
+        "valetudo": {
+          ".agents/": 2,
+          ".agents/design/": 69,
+          ".agents/pages/": 19,
+          ".agents/patterns/": 23,
+          "apple/Apps/": 26,
+          "apple/Sources/": 159,
+          "apple/Tests/": 153,
+          "contracts/": 16,
+          "tools/": 4
+        },
+        "xbox": {
+          ".agents/design/": 8,
+          ".agents/patterns/": 1,
+          "apple/Sources/": 44,
+          "apple/Tests/": 84,
+          "contracts/": 8,
+          "tools/": 3
+        }
+      }
+    }
   },
   "debt": [
     {

@@ -1,5 +1,7 @@
 # Rooms: iPhone and iPad
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** how the renderer draws room pages and Quick Links. **Read when:** changing the published room pages or `HassCore/Rooms`.
 
 Rooms are composed from the publication ([architecture](../../platforms/apple/architecture.md#server-driven-root)): `ServerUIRooms` (Core) and `UKServerUIRooms` (renderer) draw each configured room with `UKRoomSectionContent`; cards keep `RoomCardDisplay.resolve`, `RoomTileFace`, `UKGlassTileView` and the canonical power provider.

@@ -32,7 +32,9 @@
           ],
           "run": [
             "python3",
-            "tools/house_scan.py"
+            "tools/house_scan.py",
+            "--base",
+            "origin/main"
           ]
         },
         {

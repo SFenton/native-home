@@ -1,5 +1,7 @@
 # Vacuums: iPhone and iPad
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** how the renderer draws the Vacuums page and sheet. **Read when:** changing the published Vacuums pages or `HassCore/Vacuums`.
 
 Vacuums are composed from the publication ([architecture](../../platforms/apple/architecture.md#server-driven-root)). `ServerUIVacuum*` (Core) describes the robots and `UKServerUIVacuumView` draws the page and sheet; the map is the canonical Valetudo map ([valetudo-map](../../patterns/valetudo-map.md)).

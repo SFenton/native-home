@@ -1,5 +1,7 @@
 # Settings: household pages (Admin, Special Device Modes, Guest Controls, car)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the household topics in Settings (its own tab) and the Admin sheets. **Read when:** changing `HassUI/Features/Settings/Household`, `HassCore/Settings` or `HouseholdSettingsConfig`.
 
 ## Web source
