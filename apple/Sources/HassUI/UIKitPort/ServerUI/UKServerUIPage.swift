@@ -1539,22 +1539,26 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         let collections = nodes.values.compactMap { $0.view as? UKServerUICollectionView }.filter(\.pullsToRefresh)
         let rowLists = nodes.values.compactMap { $0.view as? UKServerUIRowCollection }.filter(\.pullsToRefresh)
         let repeats = nodes.values.compactMap { ($0.view as? UKRepeatView)?.collection }.filter(\.pullsToRefresh)
-        if !collections.isEmpty || !rowLists.isEmpty || !repeats.isEmpty, let scroll = pageScroll {
+        let inline = repeats.filter { $0.controller.embedded }
+        if let scroll = pageScroll, !collections.isEmpty || !rowLists.isEmpty || !repeats.isEmpty {
             UKScrollFit.allowsPullToRefresh(scroll)
-            if !collections.isEmpty || !rowLists.isEmpty {
+            if !collections.isEmpty || !rowLists.isEmpty || !inline.isEmpty {
                 let refresh = scroll.refreshControl ?? UIRefreshControl()
                 let identifier = UIAction.Identifier("server-ui-refresh")
                 refresh.removeAction(identifiedBy: identifier, for: .valueChanged)
                 refresh.addAction(UIAction(identifier: identifier) { [weak refresh] _ in
                     Task {
-                        for collection in collections { await collection.refresh() }
-                        for list in rowLists { await list.refresh() }
+                        await withTaskGroup(of: Void.self) { group in
+                            for collection in collections { group.addTask { await collection.refresh() } }
+                            for list in rowLists { group.addTask { await list.refresh() } }
+                            for repeatView in inline { group.addTask { await repeatView.refresh() } }
+                        }
                         refresh?.endRefreshing()
                     }
                 }, for: .valueChanged)
                 scroll.refreshControl = refresh
             }
-        } else { pageScroll?.refreshControl = nil }
+        } else if let scroll = pageScroll, scroll === body { scroll.refreshControl = nil }
         layoutBindings.forEach { $0() }
         layoutBag.observe { [weak self, weak renderer] in
             guard let self, let renderer else { return }

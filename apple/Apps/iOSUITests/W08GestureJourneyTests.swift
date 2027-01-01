@@ -16,7 +16,7 @@ final class W08GestureJourneyTests: XCTestCase {
         var capabilities = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Apps/iOSTests/W08StoryCapabilities.json"))) as? [String])
-        capabilities.removeAll { ["sh.sheet@1", "sh.local-state-read@1", "sh.text-ops@1"].contains($0) }
+        capabilities.removeAll { $0 == "sh.sheet@1" }
         var pages = try XCTUnwrap(document["pages"] as? [Object])
         func patch(_ page: Int, _ props: Object) throws {
             var components = try XCTUnwrap(pages[page]["components"] as? [Object])
@@ -24,7 +24,6 @@ final class W08GestureJourneyTests: XCTestCase {
             current.merge(props) { _, new in new }; components[0]["props"] = current; pages[page]["components"] = components
         }
         if scenario == "search-filter-sort" {
-            capabilities += ["sh.local-state-read@1", "sh.text-ops@1"]
             let text: Object = ["type": "text", "op": "lower", "of": ["type": "item", "path": ["title"]]]
             let search: Object = ["type": "text", "op": "lower", "of": ["type": "read", "from": ["type": "local-state", "stateId": "w08-search"], "as": "string", "missing": "unavailable"]]
             let match: Object = ["type": "compare", "op": "eq", "left": ["type": "text", "op": "contains", "of": text, "search": search], "right": ["type": "literal", "value": true]]
@@ -32,15 +31,7 @@ final class W08GestureJourneyTests: XCTestCase {
                 ["type": "compare", "op": "eq", "left": ["type": "read", "from": ["type": "local-state", "stateId": "w08-filter"], "as": "boolean", "missing": "unavailable"], "right": ["type": "literal", "value": false]],
                 ["type": "compare", "op": "eq", "left": ["type": "item", "path": ["group"]], "right": ["type": "literal", "value": "Alpha"]]
             ]]
-            try patch(0, ["where": ["type": "all", "of": [match, filter]], "filters": [["stateId": "w08-filter", "label": "Filter"]],
-                          "sort": ["stateId": "w08-sort", "label": "Sort", "orders": [
-                            ["option": "title", "keys": [["value": ["type": "item", "path": ["title"]], "kind": "text", "direction": "ascending"]]],
-                            ["option": "group", "keys": [["value": ["type": "item", "path": ["group"]], "kind": "text", "direction": "ascending"]]]
-                          ]]])
-            var local = try XCTUnwrap(document["localState"] as? [Object])
-            local += [["id": "w08-filter", "type": "boolean", "initial": false],
-                      ["id": "w08-sort", "type": "choice", "initial": "title", "options": [["id": "title", "label": "Title"], ["id": "group", "label": "Group"]]]]
-            document["localState"] = local
+            try patch(0, ["where": ["type": "all", "of": [match, filter]]])
         }
         if scenario == "swipe-both" {
             capabilities.removeAll { $0 == "sh.actions.navigation@1" }
@@ -85,12 +76,20 @@ final class W08GestureJourneyTests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, name + ",")).firstMatch
     }
 
+    private func waitForValue(_ value: String, in element: XCUIElement) -> Bool {
+        let matches = NSPredicate { _, _ in (element.value as? String) == value }
+        return XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: matches, object: nil)], timeout: 5) == .completed
+    }
+
     func testW08GestureEvidence() throws {
         let directory = ProcessInfo.processInfo.environment["TANDEM_EVIDENCE_DIR"] ?? ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_EVIDENCE_DIR"]
         guard let directory else { throw XCTSkip("Set TANDEM_EVIDENCE_DIR to record W08 gestures") }
         let output = URL(fileURLWithPath: directory).appendingPathComponent("after/native/video-markers.json")
-        let start = Date(); var markers = ["video-start": start.timeIntervalSince1970]
         let selected = ProcessInfo.processInfo.environment["FENTON_W08_SCENARIO"] ?? ProcessInfo.processInfo.environment["TEST_RUNNER_FENTON_W08_SCENARIO"]
+        let start = Date()
+        var markers = selected != nil ? (try? JSONSerialization.jsonObject(with: Data(contentsOf: output)) as? [String: Double]) ?? [:] : [:]
+        if selected == nil { markers["video-start"] = start.timeIntervalSince1970 }
+        else { markers["\(selected!)-test-start"] = start.timeIntervalSince1970 }
         func mark(_ key: String) {
             markers[key] = Date().timeIntervalSince(start)
             try? JSONSerialization.data(withJSONObject: markers).write(to: output)
@@ -104,10 +103,10 @@ final class W08GestureJourneyTests: XCTestCase {
                 let field = app.textFields["w08-search"]; field.tap(); field.typeText("Item 1")
                 if app.buttons["Continue"].waitForExistence(timeout: 0.4) { app.buttons["Continue"].tap() }
                 XCTAssertTrue(app.staticTexts["Alpha (5)"].waitForExistence(timeout: 5)); mark("\(scenario)-1")
-                app.buttons["Filter"].tap(); mark("\(scenario)-2")
+                app.buttons["Alpha only"].tap(); mark("\(scenario)-2")
                 app.buttons["Sort"].tap()
-                let group = app.buttons["Group"].exists ? app.buttons["Group"] : app.menuItems["Group"]
-                XCTAssertTrue(group.waitForExistence(timeout: 3)); group.tap(); mark("\(scenario)-3")
+                let title = app.buttons["Title"].exists ? app.buttons["Title"] : app.menuItems["Title"]
+                XCTAssertTrue(title.waitForExistence(timeout: 3)); title.tap(); mark("\(scenario)-3")
                 app.buttons["Clear search"].tap(); mark("\(scenario)-4")
                 XCTAssertTrue(app.staticTexts["Alpha (10)"].waitForExistence(timeout: 5))
             } else if scenario == "check-undo" {
@@ -132,8 +131,12 @@ final class W08GestureJourneyTests: XCTestCase {
             } else if scenario == "refresh-load-more" {
                 let list = app.collectionViews.firstMatch
                 XCTAssertTrue(list.waitForExistence(timeout: 5))
+                let calls = app.staticTexts["w08.flow-calls"]
+                XCTAssertTrue(calls.waitForExistence(timeout: 5))
+                XCTAssertTrue(waitForValue("1", in: calls))
+                XCTAssertFalse(app.buttons["w08.refresh"].exists)
                 drag(list, from: .init(dx: 0.5, dy: 0.2), to: .init(dx: 0.5, dy: 0.65))
-                app.buttons["w08.refresh"].tap()
+                XCTAssertTrue(waitForValue("2", in: calls), "the pull must invoke the mock flow without a debug button")
                 mark("\(scenario)-1")
                 Thread.sleep(forTimeInterval: 0.8)
                 for _ in 0..<6 { list.swipeUp() }

@@ -104,9 +104,8 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         refresh.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             self.refreshTask?.cancel()
-            self.refreshIndicator.startAnimating()
             self.refreshTask = Task { @MainActor [weak self] in
-                guard let self else { return }; await self.refreshAction?(); self.refresh.endRefreshing(); self.refreshIndicator.stopAnimating()
+                guard let self else { return }; await self.refresh(); self.refresh.endRefreshing()
             }
         }, for: .valueChanged)
         addSubview(controller.collectionView); controller.collectionView.ukPin(to: self)
@@ -126,6 +125,11 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         controller.collectionView.refreshControl = props.pullToRefresh ? refresh : nil
     }
     func setTrigger(_ trigger: String) { self.trigger = trigger }
+    func refresh() async {
+        refreshIndicator.startAnimating()
+        defer { refreshIndicator.stopAnimating() }
+        await refreshAction?()
+    }
     func setRefreshing(_ value: Bool) {
         isRefreshing = value
         if value { refreshIndicator.startAnimating() } else { refreshIndicator.stopAnimating() }

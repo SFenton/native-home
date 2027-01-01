@@ -103,6 +103,52 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         XCTAssertNotNil(page.pageScroll?.refreshControl)
         XCTAssertTrue(page.pageScroll?.alwaysBounceVertical == true)
     }
+    func testRendererInlineRepeatsRefreshFromThePageScroll() throws {
+        var document = try storyDocument()
+        let components = try XCTUnwrap(document["pages"]?.array?[5]["components"]?.array)
+        let base = try XCTUnwrap(components[1])
+        let first = try ServerUIRendererFixture.changing(base, path: "/id", to: .string("w08-inline-first"))
+        let firstProps = try ServerUIRendererFixture.changing(first, path: "/props/pullToRefresh", to: .bool(true))
+        var second = try ServerUIRendererFixture.changing(base, path: "/id", to: .string("w08-inline-second"))
+        second = try ServerUIRendererFixture.changing(second, path: "/children/0/id", to: .string("w08-inline-second-cell"))
+        second = try ServerUIRendererFixture.changing(second, path: "/props/pullToRefresh", to: .bool(true))
+        second = try ServerUIRendererFixture.changing(second, path: "/props/providerId", to: .string("w08-other"))
+        document = try ServerUIRendererFixture.changing(document, path: "/pages/5/components", to: .array([components[0], firstProps, second, components[2]]))
+        let source = try XCTUnwrap(document["dataSources"]?.array?.first)
+        var other = try ServerUIRendererFixture.changing(source, path: "/id", to: .string("w08-other"))
+        other = try ServerUIRendererFixture.changing(other, path: "/inputs/request/service", to: .string("other"))
+        document = try ServerUIRendererFixture.changing(document, path: "/dataSources", to: .array([source, other]))
+        let secondCollection = ServerUIRowCollection()
+        let (renderer, firstCollection) = try story(page: "w08-mixed", document: document, caller: HostedCaller(), initial: nil, sources: ["w08-other": secondCollection])
+        let window = HostedPage.show(renderer, size: CGSize(width: 390, height: 844)); defer { window.isHidden = true }
+        let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        let firstView = try XCTUnwrap((page.nodes["w08-inline-first"]?.view as? UKRepeatView)?.collection)
+        let secondView = try XCTUnwrap((page.nodes["w08-inline-second"]?.view as? UKRepeatView)?.collection)
+        XCTAssertTrue(firstView.controller.embedded); XCTAssertTrue(secondView.controller.embedded)
+        XCTAssertFalse(firstView.controller.collectionView.isScrollEnabled); XCTAssertFalse(secondView.controller.collectionView.isScrollEnabled)
+        var calls: [String: Int] = [:]
+        func session(_ source: JSONValue, _ collection: ServerUIRowCollection) throws -> ServerUIFlowSession {
+            let flow = try XCTUnwrap(source["inputs"].flatMap { ServerUIFlowDecoder.decode($0, at: "").flow })
+            let host = ServerUIFlowHost(call: { _, service, _, _, _ in
+                calls[service, default: 0] += 1
+                try? await Task.sleep(for: .milliseconds(180))
+                return .object(["records": .array([])])
+            }, serviceResponse: { _, _ in "reads" })
+            return .init(flow: flow, collection: collection, host: host)
+        }
+        let firstFlow = try session(source, firstCollection), secondFlow = try session(other, secondCollection)
+        firstFlow.start(); secondFlow.start()
+        XCTAssertTrue(HostedPage.until { calls["records"] == 1 && calls["other"] == 1 && firstFlow.publications == 1 && secondFlow.publications == 1 })
+        let scroll = try XCTUnwrap(page.pageScroll)
+        XCTAssertTrue(scroll === page.body)
+        let refresh = try XCTUnwrap(scroll.refreshControl)
+        refresh.beginRefreshing(); refresh.sendActions(for: .valueChanged)
+        XCTAssertTrue(HostedPage.until { calls["records"] == 2 && calls["other"] == 2 })
+        XCTAssertTrue(refresh.isRefreshing)
+        XCTAssertTrue(HostedPage.until { !refresh.isRefreshing })
+        XCTAssertEqual(calls, ["records": 2, "other": 2])
+        firstFlow.stop(); secondFlow.stop()
+    }
     func testRendererLoadingPlaceholderWithoutWordSurvivesPaging() throws {
         var patch = try storyDocument()
         let text = try JSONDecoder().decode(JSONValue.self, from: Data("""
@@ -191,7 +237,7 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         var root = try ServerUIRendererFixture.json()
         root = try ServerUIRendererFixture.changing(root, path: "/document", to: story)
         root = try ServerUIRendererFixture.changing(root, path: "/assetManifestSha256", to: .string("4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"))
-        let caps = try JSONDecoder().decode([String].self, from: Data(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json"))).filter { !["sh.sheet@1","sh.local-state-read@1","sh.text-ops@1","sh.actions.navigation@1"].contains($0) }
+        let caps = try JSONDecoder().decode([String].self, from: Data(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json"))).filter { !["sh.sheet@1","sh.actions.navigation@1"].contains($0) }
         root = try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(caps.map(JSONValue.string)))
         root = try ServerUIRendererFixture.changing(root, path: "/document/navigation/initialPageId", to: .string("w08-actions"))
         let actions = try JSONDecoder().decode(JSONValue.self, from: Data("""
@@ -272,14 +318,13 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
     }
 
-    private func story(page: String, document: JSONValue? = nil, search: String? = nil, caller: HostedCaller, initial: [JSONValue]? = []) throws -> (UKServerUIRenderer, ServerUIRowCollection) {
+    private func story(page: String, document: JSONValue? = nil, search: String? = nil, caller: HostedCaller, initial: [JSONValue]? = [], sources: [String: ServerUIRowCollection] = [:]) throws -> (UKServerUIRenderer, ServerUIRowCollection) {
         var root = try ServerUIRendererFixture.json()
         root = try ServerUIRendererFixture.changing(root, path: "/document", to: document ?? storyDocument())
         root = try ServerUIRendererFixture.changing(root, path: "/assetManifestSha256", to: .string("4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"))
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json")
         var caps = try JSONDecoder().decode([String].self, from: Data(contentsOf: fixture))
-        caps.removeAll { ["sh.sheet@1", "sh.local-state-read@1", "sh.text-ops@1"].contains($0) }
-        if search != nil { caps += ["sh.local-state-read@1", "sh.text-ops@1"] }
+        caps.removeAll { $0 == "sh.sheet@1" }
         if document?["pages"]?.array?.last?["id"]?.string == "w08-mixed",
            document?["pages"]?.array?[4]["components"]?.array?.first?["props"]?["swipeActions"]?["leading"]?["actions"]?.array?.first?["id"]?.string == "yes" {
             caps.removeAll { $0 == "sh.actions.navigation@1" }
@@ -301,7 +346,7 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         root = try ServerUIRendererFixture.changing(root, path: "/document/navigation/initialPageId", to: .string(page))
         let collection = ServerUIRowCollection(); collection.maximumRecords = 500
         if let initial { try collection.apply(records: initial.isEmpty ? rows(0..<30) : initial, phase: .ready) }
-        let renderer = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(root), context: UKContext(store: EntityStore(), caller: caller), backdrop: ServerUIRendererFixture.backdrop(), collections: ["w08-flow": collection])
+        let renderer = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(root), context: UKContext(store: EntityStore(), caller: caller), backdrop: ServerUIRendererFixture.backdrop(), collections: sources.merging(["w08-flow": collection]) { current, _ in current })
         return (renderer, collection)
     }
 
@@ -326,24 +371,6 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
             let folder = out.appendingPathComponent(name); try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let caller = HostedCaller(); let pageID = name == "carousel" ? "w08-carousel" : name == "check-undo" || name == "swipe-both" ? "w08-actions" : "w08-home"
             var document = try storyDocument()
-            if name == "search-filter-sort" {
-                let filter = try JSONDecoder().decode(JSONValue.self, from: Data("""
-                {"stateId":"w08-filter","label":"Filter"}
-                """.utf8))
-                let sort = try JSONDecoder().decode(JSONValue.self, from: Data("""
-                {"stateId":"w08-sort","label":"Sort","orders":[{"option":"title","keys":[{"value":{"type":"item","path":["title"]},"kind":"text","direction":"ascending"}]},{"option":"group","keys":[{"value":{"type":"item","path":["group"]},"kind":"text","direction":"ascending"}]}]}
-                """.utf8))
-                document = try ServerUIRendererFixture.changing(document, path: "/pages/0/components/0/props/filters", to: .array([filter]))
-                document = try ServerUIRendererFixture.changing(document, path: "/pages/0/components/0/props/sort", to: sort)
-                let local = try XCTUnwrap(document["localState"]?.array)
-                let filterField = try JSONDecoder().decode(JSONValue.self, from: Data("""
-                {"id":"w08-filter","type":"boolean","initial":false}
-                """.utf8))
-                let sortField = try JSONDecoder().decode(JSONValue.self, from: Data("""
-                {"id":"w08-sort","type":"choice","initial":"title","options":[{"id":"title","label":"Title"},{"id":"group","label":"Group"}]}
-                """.utf8))
-                document = try ServerUIRendererFixture.changing(document, path: "/localState", to: .array(local + [filterField, sortField]))
-            }
             if name == "swipe-both" {
                 let actions = try JSONDecoder().decode(JSONValue.self, from: Data("""
                 {"leading":{"actions":[{"id":"yes","label":"Yes","symbol":{"type":"sf-symbol","name":"circle","rendering":"canonical","unavailable":"fallback"},"tone":"positive","action":{"type":"sequence","steps":[{"type":"call-service","domain":"demo","service":"run","data":{"type":"object","fields":{"id":{"type":"item","path":["id"]}}}}],"undo":{"message":{"type":"literal","value":"Leading action"},"durationMs":30000,"action":{"steps":[{"type":"call-service","domain":"demo","service":"restore"}]}}}}]},"trailing":{"actions":[{"id":"remove","label":"Remove","symbol":{"type":"sf-symbol","name":"trash","rendering":"canonical","unavailable":"fallback"},"tone":"destructive","action":{"type":"sequence","steps":[{"type":"call-service","domain":"demo","service":"remove","data":{"type":"object","fields":{"id":{"type":"item","path":["id"]}}}}],"undo":{"message":{"type":"literal","value":"Trailing action"},"durationMs":30000,"action":{"steps":[{"type":"call-service","domain":"demo","service":"restore"}]}}}}]}}
@@ -380,7 +407,7 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
                     if index == 0 { search.becomeFirstResponder() }
                     if index == 1 { search.text = "Item 1"; search.sendActions(for: .editingChanged) }
                     if index == 2 { list.controls.button("w08-filter")?.sendActions(for: .touchUpInside) }
-                    if index == 3 { let menu = list.controls.button("w08-sort")?.menu; let action = menu?.children.compactMap { $0 as? UIAction }.first { $0.title == "Group" }; XCTAssertNotNil(action); action?.performWithSender(nil, target: nil) }
+                    if index == 3 { let menu = list.controls.button("w08-sort")?.menu; let action = menu?.children.compactMap { $0 as? UIAction }.first { $0.title == "Title" }; XCTAssertNotNil(action); action?.performWithSender(nil, target: nil) }
                     if index == 4 { list.controls.clearSearch() }
                 } else if name == "check-undo", let list {
                     if index == 1 { list.toggle("s:row-0") }
@@ -420,7 +447,8 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         let out = URL(fileURLWithPath: directory).appendingPathComponent("after/native")
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryFixture.json")
         let story = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
-        let scenarios = [("list-inset-sections","w08-home"),("list-cards","w08-cards"),("grid","w08-grid"),("carousel-pages","w08-carousel"),("search-active","w08-home"),("no-match","w08-home"),("mixed-page","w08-mixed"),("list-light-sheet","w08-home")]
+        let selected = (ProcessInfo.processInfo.environment["TANDEM_STILLS"] ?? ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_STILLS"])?.split(separator: ",").map(String.init)
+        let scenarios = [("list-inset-sections","w08-home"),("list-cards","w08-cards"),("grid","w08-grid"),("carousel-pages","w08-carousel"),("search-active","w08-home"),("no-match","w08-home"),("mixed-page","w08-mixed"),("list-light-sheet","w08-home")].filter { selected?.contains($0.0) ?? true }
         for (name, page) in scenarios {
             for (suffix, size) in [("", CGSize(width: 390, height: 844)), ("-ipad", CGSize(width: 1024, height: 768))] {
                 if ProcessInfo.processInfo.environment["TANDEM_IPAD_ONLY"] == "1" || ProcessInfo.processInfo.environment["TEST_RUNNER_TANDEM_IPAD_ONLY"] == "1" {
@@ -434,8 +462,7 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
                 root = try ServerUIRendererFixture.changing(root, path: "/assetManifestSha256", to: .string("4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"))
                 let capabilityFile = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json")
                 var capabilities = try JSONDecoder().decode([String].self, from: Data(contentsOf: capabilityFile))
-                capabilities.removeAll { ["sh.sheet@1","sh.local-state-read@1","sh.text-ops@1"].contains($0) }
-                if name == "search-active" || name == "no-match" { capabilities += ["sh.local-state-read@1","sh.text-ops@1"] }
+                capabilities.removeAll { $0 == "sh.sheet@1" }
                 if name == "list-light-sheet" { capabilities.append("sh.sheet@1") }
                 root = try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
                 root = try ServerUIRendererFixture.changing(root, path: "/document/navigation/initialPageId", to: .string(page))

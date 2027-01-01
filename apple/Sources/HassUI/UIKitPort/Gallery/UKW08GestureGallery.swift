@@ -18,10 +18,20 @@ enum UKW08GestureGallery {
             let rows = (0..<30).map(Self.row)
             try collection.apply(records: rows, phase: .ready)
             var flow: ServerUIFlowSession?
+            let calls = UILabel()
+            calls.isAccessibilityElement = true
+            calls.accessibilityIdentifier = "w08.flow-calls"
+            calls.accessibilityLabel = "Mock flow calls"
+            calls.accessibilityValue = "0"
+            var count = 0
             if environment["FENTON_W08_PAGING"] == "1",
                let definition = publication.document.dataSources.first(where: { $0.id == "w08-flow" }),
                case .pipeline(_, let value) = definition {
                 let host = ServerUIFlowHost(call: { _, _, _, data, _ in
+                    if data["cursor"] == nil {
+                        count += 1
+                        calls.accessibilityValue = String(count)
+                    }
                     try? await Task.sleep(for: .milliseconds(900))
                     let next = data["cursor"]?.string == "next"
                     return .object(["records": .array((next ? 30..<60 : 0..<30).map(Self.row)), "next": next ? .null : .string("next")])
@@ -38,27 +48,8 @@ enum UKW08GestureGallery {
             let renderer = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
                                                    collections: ["w08-flow": collection])
             if let flow { renderer.w08GestureFlow = flow }
-            if let flow {
-                let button = UIButton(type: .system)
-                button.setTitle("Refresh", for: .normal); button.accessibilityIdentifier = "w08.refresh"
-                button.configuration = .plain()
-                button.configuration?.title = "Refresh"
-                button.addAction(UIAction { _ in
-                    button.configuration?.showsActivityIndicator = true
-                    button.configuration?.title = "Refreshing"
-                    button.accessibilityLabel = "Refreshing"
-                    Task { @MainActor in
-                        await flow.refresh()
-                        button.configuration?.showsActivityIndicator = false
-                        button.configuration?.title = "Refresh"
-                        button.accessibilityLabel = "Refresh"
-                    }
-                }, for: .touchUpInside)
-                renderer.view.addSubview(button)
-                button.translatesAutoresizingMaskIntoConstraints = false
-                NSLayoutConstraint.activate([button.trailingAnchor.constraint(equalTo: renderer.view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-                                             button.topAnchor.constraint(equalTo: renderer.view.safeAreaLayoutGuide.topAnchor, constant: 8)])
-            }
+            renderer.view.addSubview(calls)
+            calls.frame = .init(x: 0, y: 0, width: 1, height: 1)
             return renderer
         } catch {
             let failure = UKGalleryNoteViewController(title: "W08 gesture fixture unavailable")

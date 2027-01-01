@@ -38,7 +38,7 @@ final class UKHostedRepeatCollectionPerformanceTests: XCTestCase {
         var root = try! ServerUIRendererFixture.json()
         root = try! ServerUIRendererFixture.changing(root, path: "/document", to: story)
         root = try! ServerUIRendererFixture.changing(root, path: "/assetManifestSha256", to: .string("4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"))
-        let caps = try! JSONDecoder().decode([String].self, from: Data(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json"))).filter { !["sh.local-state-read@1","sh.text-ops@1","sh.sheet@1"].contains($0) }
+        let caps = try! JSONDecoder().decode([String].self, from: Data(contentsOf: fixture.deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json"))).filter { $0 != "sh.sheet@1" }
         root = try! ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(caps.map(JSONValue.string)))
         root = try! ServerUIRendererFixture.changing(root, path: "/document/navigation/initialPageId", to: .string("w08-mixed"))
         let collection = ServerUIRowCollection(); collection.maximumRecords = 500
