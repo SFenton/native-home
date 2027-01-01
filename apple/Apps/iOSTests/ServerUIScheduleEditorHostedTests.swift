@@ -107,6 +107,39 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         sheet.dismiss(animated: false)
     }
 
+    func testPointNoneAndRangeFormatRowTextAndAccessibilityLabel() async throws {
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIRendererFixture.corpus("accept/schedule-editor-basic.json")))
+        guard case .scheduleEditor(let base) = publication.document.pages[0].surface.components[0] else { return XCTFail("Missing schedule editor") }
+        for (mode, expected) in [("point", "7:00 AM"), ("none", ""), ("range", "7:00 AM–8:00 AM")] {
+            var definition = base; definition.timeMode = mode
+            let store = InMemoryHassScheduleStore(schedules: [.init(id: definition.scheduleId, days: [.monday: [
+                .init(from: "07:00", to: "08:00", data: ["rule_id": .string("existing"), "label": .string("Morning")])
+            ]])])
+            let editor = UKServerUIScheduleEditorView(), page = UIViewController()
+            page.view.addSubview(editor); editor.ukPin(to: page.view)
+            editor.bind(definition, store: store, context: UKContext(store: EntityStore()))
+            let window = HostedPage.show(page)
+            let appeared = await HostedPage.settle {
+                HostedPage.descendants(of: editor).contains { $0.accessibilityIdentifier == definition.node.id + ".existing" }
+            }
+            XCTAssertTrue(appeared)
+            let row = try XCTUnwrap(HostedPage.descendants(of: editor).compactMap { $0 as? UKRowView }.first { $0.rowContent.identifier == definition.node.id + ".existing" })
+            let button = try XCTUnwrap(HostedPage.descendants(of: editor).first { $0.accessibilityIdentifier == definition.node.id + ".existing" } as? UIControl)
+            if expected.isEmpty {
+                XCTAssertEqual(row.rowContent.subtitle, "Mon")
+                XCTAssertEqual(button.accessibilityLabel, "Morning, Mon")
+                XCTAssertFalse(row.rowContent.subtitle?.contains("–") == true)
+                XCTAssertFalse(button.accessibilityLabel?.contains("–") == true)
+            } else {
+                XCTAssertEqual(row.rowContent.subtitle, "Mon · " + expected)
+                XCTAssertEqual(button.accessibilityLabel, "Morning, Mon, " + expected)
+                XCTAssertEqual(row.rowContent.subtitle?.contains("–"), mode == "range")
+                XCTAssertEqual(button.accessibilityLabel?.contains("–"), mode == "range")
+            }
+            window.isHidden = true
+        }
+    }
+
     private func button(_ identifier: String, in root: UIView) async throws -> UKPrimaryButton {
         let found = await HostedPage.settle {
             HostedPage.descendants(of: root).contains { $0.accessibilityIdentifier == identifier }

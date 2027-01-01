@@ -115,7 +115,8 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
             for rule in rules {
                 let active = controller.isRunning(rule), summary = controller.summaryText(for: rule)
                 let detail = [summary, active ? definition.labels.activeSuffix : ""].filter { !$0.isEmpty }.joined(separator: " • ")
-                var content = UKRowContent(definition.entryNames ? rule.label : controller.daysSummary(for: rule.days), subtitle: [controller.daysSummary(for: rule.days), definition.timeMode == "none" ? "" : controller.timeRangeText(start: rule.start, end: rule.end)].filter { !$0.isEmpty }.joined(separator: " · "),
+                let time = controller.timeRangeText(start: rule.start, end: rule.end)
+                var content = UKRowContent(definition.entryNames ? rule.label : controller.daysSummary(for: rule.days), subtitle: [controller.daysSummary(for: rule.days), time].filter { !$0.isEmpty }.joined(separator: " · "),
                     symbol: definition.itemIcon?.drawn, showsChevron: controller.canEdit)
                 content.titleWeight = .bold; content.identifier = "\(definition.node.id).\(rule.id)"
                 let row = UKRowView(content, surface: .sheet)
@@ -132,7 +133,7 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
                     button.isAccessibilityElement = true
                     button.accessibilityTraits = .button
                     button.accessibilityIdentifier = "\(definition.node.id).\(rule.id)"
-                    button.accessibilityLabel = [rule.label, controller.daysSummary(for: rule.days), controller.timeRangeText(start: rule.start, end: rule.end), detail].filter { !$0.isEmpty }.joined(separator: ", ")
+                    button.accessibilityLabel = [rule.label, controller.daysSummary(for: rule.days), time, detail].filter { !$0.isEmpty }.joined(separator: ", ")
                     button.addAction(UIAction { [weak self] _ in self?.open(rule) }, for: .touchUpInside)
                 }
                 views.append(stack)

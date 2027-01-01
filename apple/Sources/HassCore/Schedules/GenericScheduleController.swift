@@ -287,7 +287,11 @@ public final class GenericScheduleController {
         return ordered.map(\.shortTitle).joined(separator: ", ")
     }
     public func timeRangeText(start: String, end: String) -> String {
-        "\(Self.displayTime(start))–\(Self.displayTime(end))"
+        switch definition.timeMode {
+        case "point": return Self.displayTime(start)
+        case "none": return ""
+        default: return "\(Self.displayTime(start))–\(Self.displayTime(end))"
+        }
     }
     public func isFieldVisible(_ field: ServerUIScheduleEditor.Field, in values: [String: JSONValue]) -> Bool {
         field.visibleWhen?.matches(values) ?? true
