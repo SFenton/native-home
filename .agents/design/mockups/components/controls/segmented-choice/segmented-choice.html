@@ -27,14 +27,11 @@
     devices: ['iphone', 'duo-folded', 'duo-unfolded-portrait', 'duo-unfolded-landscape', 'ipad-portrait', 'ipad-landscape'],
     states: Object.assign({}, base.states, {
       'real-usages': { title: 'Real usages (labels and options from the code)', render: function (ctx) { return HF.surfaces(ctx, [
-        { label: 'Humidifier · Mode (3)', node: function () { return seg(ctx, { options: ['Manual', 'Auto Humidity', 'Sleep'], selected: 'Auto Humidity', label: 'Mode' }); } },
-        { label: 'Humidifier · Mist output (4)', node: function () { return seg(ctx, { options: ['Low', 'Medium', 'High', 'Max'], selected: 'Medium', label: 'Mist output' }); } },
-        { label: 'Humidifier · Warm mist (4)', node: function () { return seg(ctx, { options: ['Off', 'Low', 'Medium', 'High'], selected: 'Off', label: 'Warm mist' }); } },
         { label: 'Wake light · Alarm Type (2)', node: function () { return seg(ctx, { options: ['Scheduled', 'One-Time'], selected: 'Scheduled', label: 'Alarm Type', large: true }); } },
         { label: 'Recipe filter · Expiring Within (3)', node: function () { return seg(ctx, { options: ['7 Days', '30 Days', '90 Days'], selected: '30 Days', label: 'Expiring Within' }); } },
       ], { surfaces: ['sheet'], basis: 320 }); } },
-      'no-selection': { title: 'No option selected', note: 'the device reports a value outside the options (a mist level between presets): the control shows nothing selected and choosing still works', render: sw([
-        { label: 'Mist output at level 4', node: function () { var n = K.SegmentedChoice({ options: ['Low', 'Medium', 'High', 'Max'], selected: null, label: 'Mist output' }); return n; } },
+      'no-selection': { title: 'No option selected', note: 'the device reports a value outside the options (a level between presets): the control shows nothing selected and choosing still works', render: sw([
+        { label: 'Output at level 4', node: function () { var n = K.SegmentedChoice({ options: ['Low', 'Medium', 'High', 'Max'], selected: null, label: 'Level' }); return n; } },
       ]) },
       'disabled': { title: 'Disabled', note: 'the system control dims itself (the device is unavailable, or Expiring Within while its toggle is off)', render: sw([
         { label: 'Expiring Within, toggle off', node: function () { var n = K.SegmentedChoice({ options: ['7 Days', '30 Days', '90 Days'], selected: '30 Days', label: 'Expiring Within' }); n.style.opacity = .4; n.style.pointerEvents = 'none'; n.setAttribute('aria-disabled', 'true'); return n; } },
@@ -51,8 +48,8 @@
           h('section', h('p.ui-formhead', { role: 'heading', 'aria-level': '2' }, 'Expiring Ingredients'), h('div.ui-form', h('div.ui-field', h('span.lb', 'Expiring Ingredients Only'), K.Toggle({ on: true, label: 'Expiring Ingredients Only' }))), h('div', { style: { padding: '10px 4px 0' } }, seg(ctx, { options: ['7 Days', '30 Days', '90 Days'], selected: '30 Days', label: 'Expiring Within' })), h('p.ui-formfoot', 'Show recipes that use ingredients expiring within 30 days.'))); } },
       ], { surfaces: ['sheet'] }); } },
       'ax5': { title: 'Accessibility 5: a menu names the choice', override: { ts: 'ax5' }, note: 'the pop-up shows the full selected option and grows if it wraps; the slider row stacks its label over the value', render: function (ctx) { return HF.surfaces(ctx, [
-        { label: 'Mode, narrow column', node: function () { return h('div', { style: { maxWidth: '240px' } }, seg(ctx, { options: ['Manual', 'Auto Humidity', 'Sleep'], selected: 'Auto Humidity', label: 'Mode' })); } },
-        { label: 'Mist output', node: function () { return seg(ctx, { options: ['Low', 'Medium', 'High', 'Max'], selected: 'Medium', label: 'Mist output' }); } },
+        { label: 'Mode, narrow column', node: function () { return h('div', { style: { maxWidth: '240px' } }, seg(ctx, { options: ['Manual', 'Auto', 'Sleep'], selected: 'Auto', label: 'Mode' })); } },
+        { label: 'Level', node: function () { return seg(ctx, { options: ['Low', 'Medium', 'High', 'Max'], selected: 'Medium', label: 'Level' }); } },
         { label: 'Availability Weight', node: function () { return HF.percentRow('Availability Weight', 60); } },
       ], { surfaces: ['sheet'] }); } },
     }),
@@ -60,7 +57,7 @@
     motion: [],
 
     a11y: [
-      { rule: 'Segmented control', note: 'One Picker with the segmented style, labelled by its title ("Mist output"); each segment is a button named by its option; the selected segment carries the selected trait. XCUITest finds it by identifier (e.g. purifier.speed) and each option by title.' },
+      { rule: 'Segmented control', note: 'One Picker with the segmented style, labelled by its title ("Level"); each segment is a button named by its option; the selected segment carries the selected trait. XCUITest finds it by identifier (e.g. purifier.speed) and each option by title.' },
       { rule: 'Menu form', note: 'At accessibility sizes it is a pop-up Picker naming the choice (label and current option) and at least 44 pt tall; a segmented control cannot hold accessibility text.' },
       { rule: 'Percent slider', note: 'The visible title and value belong to one adjustable element: label "Availability Weight", value "60 percent", increment and decrement move 5 (PercentSliderRow.adjusted). Hiding the visible text while only the slider spoke was flagged as inaccessible text on the folded Duo.' },
       { rule: 'Disabled', note: 'Dims to 50% (the row) or by the system (the picker) and is not actionable; a footer says why when it is not obvious ("Weights are unavailable while recipes are sorted alphabetically").' },
@@ -94,7 +91,7 @@
 
         { rule: "Views: one control for the segmented-or-menu switch", verdict: "pass", note: "RecipeHorizonPicker now wraps SegmentedChoice (RecipesScreen.swift); one implementation of the segmented-or-menu switch.", by: "swiftui-pro skill" },
 
-        { rule: "API: generic over Hashable options, identifiers for UI tests", verdict: "pass", note: "SegmentedChoice<Option: Hashable> uses ForEach(options, id: \\.self) with .tag(Optional(option)) so no selection is a valid state (a mist level between presets), and the identifier sits on the Picker.", by: "swiftui-pro skill" },
+        { rule: "API: generic over Hashable options, identifiers for UI tests", verdict: "pass", note: "SegmentedChoice<Option: Hashable> uses ForEach(options, id: \\.self) with .tag(Optional(option)) so no selection is a valid state (a level between presets), and the identifier sits on the Picker.", by: "swiftui-pro skill" },
 
         { rule: "Resizability: switch layout by Dynamic Type size, not by device", verdict: "pass", note: "typeSize.isAccessibilitySize chooses .menu or .segmented; nothing branches on a device or size class, so the folded Duo's narrow outer display and iPad sheets behave the same.", by: "swiftui-pro skill" },
 

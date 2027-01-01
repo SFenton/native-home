@@ -325,7 +325,7 @@ enum FentonHomeApp {
                 // beneath it (inventory All Food, 2026-10-11), so the text is hidden, not low contrast.
                 if ratio < 1.5, let floatingBarTop, facts.frame.maxY > floatingBarTop { continue }
                 // Text mostly inside the bar's strip is faded by the same edge, so it measures low but not nothing
-                // (Chores "Replace LV600S Water Filter Sponge" under Add Task, folded Duo, 2.7:1, 2026-10-16).
+                // (a long chore title under Add Task, folded Duo, 2.7:1, 2026-10-16).
                 if let floatingBarTop, facts.frame.midY > floatingBarTop { continue }
                 measured = String(format: " (rendered %.1f:1)", ratio)
             }

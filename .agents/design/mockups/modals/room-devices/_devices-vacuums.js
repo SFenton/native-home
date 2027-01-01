@@ -2,8 +2,7 @@
  * Vacuums mockups share (action sheet, swatches, extra glyphs). Loaded with <script src> after kit.js; defines Mock.dv.
  * Everything here is a STAND-IN for a SwiftUI view in apple/Sources/HassUI/Features/RoomDevices (named in each header).
  * Promote to kit: dv.section (DeviceSection), dv.lengthRow (FanTimerLengthRow), dv.timerRunning (FanTimerRunning), dv.tintedCapsule
- * (TintedCapsuleButtonStyle), dv.dial (single-value ThermostatDial with DialValueStyle trails), dv.statusPill (DeviceStatusPill), dv.stepper,
- * dv.actionSheet (confirmationDialog), dv.swatches (component mockups without a registered kit component).
+ * (TintedCapsuleButtonStyle), dv.actionSheet (confirmationDialog), dv.swatches (component mockups without a registered kit component).
  */
 (function () {
   var h = Mock.h, I = Mock.icon, K = function () { return Mock.components; };
@@ -71,16 +70,6 @@
     '  color: var(--ink-danger); background: color-mix(in srgb, var(--ink-danger) 16%, transparent); }',
     '.g-light .dv-tint { background: color-mix(in srgb, var(--ink-danger) 8%, transparent); }',
     '.dv-tint[disabled] { opacity: .4; cursor: default; }',
-    /* sheet cell pills */
-    '.dv-pill { display: flex; align-items: center; gap: 8px; padding: 12px; min-height: 44px; border-radius: var(--radius-tile); background: var(--sheet-cell); color: var(--ink); min-width: 0; }',
-    '.dv-pill .ico { width: 24px; flex: none; display: grid; place-items: center; color: var(--pt, var(--ink-sheet-2)); transition: color var(--t-state) var(--ease-state); }',
-    '.dv-pill .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; } .dv-pill .la { font-size: var(--fs-c1); color: var(--ink-sheet-2); } .dv-pill .va { font-size: var(--fs-sub); font-weight: 600; font-variant-numeric: tabular-nums; }',
-    '.ts-ax5 .dv-pill { flex-direction: column; align-items: flex-start; }',
-    '.dv-stepper { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); font-size: var(--fs-body); }',
-    '.dv-stepper .lb { flex: 1; min-width: 0; }',
-    '.dv-stepper .pm { display: flex; flex: none; gap: 4px; } .dv-stepper .pm button { width: 44px; height: 44px; border: 0; border-radius: 16px; background: var(--fill-tertiary); color: var(--ink); display: grid; place-items: center; cursor: pointer; }',
-    '.dv-stepper .pm button[disabled] { opacity: .35; }',
-    '.ts-ax5 .dv-stepper { flex-direction: column; align-items: flex-end; } .ts-ax5 .dv-stepper .lb { flex: none; width: 100%; }',
         /* the grill header */
     '.dv-grillhead { display: flex; align-items: center; gap: 12px; } .dv-grillhead .c { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 1.35em; background: var(--sheet-cell); color: var(--ink-sheet-2); transition: background-color var(--t-state) var(--ease-state), color var(--t-state) var(--ease-state); }',
     '.dv-grillhead .c.on { background: var(--fam-cooking-fill); color: #fff; } .dv-grillhead .ti { font: 600 var(--fs-hd)/1.2 var(--font); color: var(--ink); display: block; } .dv-grillhead .su { font-size: var(--fs-sub); color: var(--ink-sheet-2); display: block; }',
@@ -98,7 +87,7 @@
     '.g-light .dv-asheet button { color: #0066CC; } .dv-asheet button.destructive { color: #FF6961; } .g-light .dv-asheet button.destructive { color: #C21717; } .dv-asheet .cancel { font-weight: 600; border-radius: 26px; border: 0; background: rgba(44, 44, 46, .96); } .g-light .dv-asheet .cancel { background: rgba(250, 250, 252, .96); }',
     '.regular .dv-asheet { align-self: center; width: 270px; margin: 0; } ',
     /* trimmed presenter page tile groups */
-    '.dv-foot, .dv-sub, .dv-pill, .in-sheet .ui-inline-alert { overflow-wrap: anywhere; min-width: 0; }',
+    '.dv-foot, .dv-sub, .in-sheet .ui-inline-alert { overflow-wrap: anywhere; min-width: 0; }',
     '.ui-tile .ti, .ui-tile .st { overflow-wrap: anywhere; }',
     '.dv-note { font: 12px var(--font); opacity: .72; margin: 8px 0 0; }',
   ].join('\n');
@@ -125,18 +114,6 @@
   dv.fitGrid = function (g) { g.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, max(calc(var(--min, 150px) * var(--sc)), calc((100% - (var(--max, 6) - 1) * var(--gap, 12px)) / var(--max, 6)))), 1fr))'; return g; };
   dv.tileGrid = function (items, max) { return dv.fitGrid(K().TileGrid({ items: items, min: 132, max: max || 4, equal: true })); };
   dv.tintedCapsule = function (title, o) { o = o || {}; var b = h('button.dv-tint', { type: 'button' }, title); if (o.disabled) b.disabled = true; return b; };
-  dv.stepper = function (label, value, o) {
-    o = o || {};
-    return h('div.dv-stepper', h('div.lb', { 'aria-hidden': 'true' }, label + ', ' + value),
-      h('div.pm', h('button', { type: 'button', 'aria-label': label + ', Decrement, ' + value, html: I('minus', { weight: 2.2 }), disabled: !!o.minDisabled }),
-        h('button', { type: 'button', 'aria-label': label + ', Increment, ' + value, html: I('plus', { weight: 2.2 }), disabled: !!o.maxDisabled })));
-  };
-  /** DeviceStatusPill. tone: neutral|ok|active|warning|danger|unavailable. */
-  dv.statusPill = function (p) {
-    var tone = { ok: 'var(--fam-occupancy-glyph)', active: 'var(--fam-water-glyph)', warning: 'var(--ink-warning)', danger: 'var(--ink-danger)', neutral: 'var(--ink-sheet-2)', unavailable: 'var(--ink-sheet-2)' }[p.tone || 'neutral'];
-    return h('div.dv-pill', { role: 'group', 'aria-label': p.title + ': ' + p.value, style: { '--pt': tone } }, h('span.ico', { html: I(p.symbol) }), h('span.tx', h('span.la', p.title), h('span.va', p.value)));
-  };
-
   /** A confirmationDialog as the iPhone action sheet (a popover on iPad, drawn as a small card). */
   dv.actionSheet = function (o) {
     return h('div.dv-asheet', { role: 'alertdialog', 'aria-label': o.title },

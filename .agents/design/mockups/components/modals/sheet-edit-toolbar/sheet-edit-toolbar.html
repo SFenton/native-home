@@ -99,7 +99,7 @@
 
         { rule: "Color: contrast for the confirm control", verdict: "pass", note: "White on #0071E3 (Ink.actionFill) is 4.6:1; the tint is applied to the system confirm role so the glass stays prominent in light and dark.", by: "apple-hig skill" },
 
-        { rule: "Sheets: viewing versus editing sheets use different controls", verdict: "departure", note: "Edit sheets use Cancel plus a confirm check while viewing sheets use a trailing Close (SheetCloseItem); humidifier schedule, feedback and the bed and wake-light editors still use text buttons (README open note), so the pair is the target and not yet universal.", by: "apple-hig skill" },
+        { rule: "Sheets: viewing versus editing sheets use different controls", verdict: "departure", note: "Edit sheets use Cancel plus a confirm check while viewing sheets use a trailing Close (SheetCloseItem); feedback and the bed and wake-light editors still use text buttons (README open note), so the pair is the target and not yet universal.", by: "apple-hig skill" },
 
       ],
 
@@ -120,7 +120,7 @@
     },
 
     notes: [
-      'Docs vs code: direction-g.md and modal-sheet.md say Cancel and confirm exist on every create or edit sheet; the listed gaps (humidifier schedule, feedback, bed and wake-light editors) still use text buttons, so this pair is the target, not universal.',
+      'Docs vs code: direction-g.md and modal-sheet.md say Cancel and confirm exist on every create or edit sheet; the listed gaps (feedback, bed and wake-light editors) still use text buttons, so this pair is the target, not universal.',
       'Before iOS 26 the confirm is a borderedProminent circle (Label with checkmark, iconOnly) tinted #0071E3 and the cancel an icon-only xmark button; the kit draws the iOS 26 glass circle for both.',
       'The sheet is blocked from interactive dismissal while a save runs (the item editor hides its grabber); the kit sheet does not model that.',
       'The header here is built from kit parts (the kit\'s HassModal draws the same row inside a sheet); the saving and enable motions are staged by swapping nodes.',

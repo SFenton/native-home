@@ -18,7 +18,7 @@
 
   Mock.mount({
     kind: 'page', id: 'room-master-bedroom', title: 'Bedroom 1 room page (beds, wake light)', area: 'bedroom', status: 'shipped',
-    summary: 'The Bedroom 1 swaps the generic card for the bedroom lane\'s tiles: a Wake-Light Alarms card, one Bed tile per bed side (personalised "Your Side"), the Streamer, and a Climate section with the humidifier. Four sections, two columns on wide windows.',
+    summary: 'The Bedroom 1 swaps the generic card for the bedroom lane\'s tiles: a Wake-Light Alarms card, one Bed tile per bed side (personalised "Your Side"), the Streamer, and a Climate section. Four sections, two columns on wide windows.',
     source: ['apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift', 'apple/Sources/HassUI/Features/Bedroom/BedSideSheet.swift', 'apple/Sources/HassUI/Features/Bedroom/WakeLightSheet.swift', 'apple/Sources/HassCore/Rooms/RoomsConfig.swift', 'apple/Sources/HassCore/Bedroom/BedSideController.swift', 'apple/Sources/HassDesign/ThermostatTileFace.swift'],
     spec: ['.agents/patterns/bedroom-devices.md', '.agents/pages/rooms/ios.md', '.agents/pages/rooms/spec.md', '.agents/design/state-glyph-tint.md'],
     patterns: ['bedroom-devices', 'room-device-sheets', 'entity-tile', 'status-rail', 'optimistic-actions', 'modal-sheet'],
@@ -44,7 +44,7 @@
       'wake-ramping': { title: 'Wake light ramping', note: 'the card only prints the sensor\'s state word; it does not fill (the generic card fills only for on, open, playing, recording, home, heat, cool)', render: room({ wake: 'Ramping' }) },
       'wake-snoozed': { title: 'Wake light snoozed', render: room({ wake: 'Snoozed' }) },
       'wake-blocked': { title: 'Wake light blocked (vacation)', note: 'phase "blocked_vacation" prints as "Blocked Vacation" (titleCase of the state)', render: room({ wake: 'Blocked Vacation' }) },
-      'media-playing': { title: 'Streamer playing, humidifier on', note: 'Streamer fills media pink for idle, paused or playing; the humidifier fills water blue', render: room({ tv: 'Playing', humidifier: 'on' }) },
+      'media-playing': { title: 'Streamer playing', note: 'Streamer fills media pink for idle, paused or playing', render: room({ tv: 'Playing' }) },
       'window-open': { title: 'Side Windows open at home', note: 'Window chip amber; opens "Bedroom 1 Window" with a count of two', render: room({ window: 'home', lightsOn: true, occ: true }) },
       'long-text': { title: 'Hot Flash with a long state and a blocked wake light', note: 'a long state word wraps to two lines inside the card and every card in the row grows to match', render: room({ wake: 'Blocked Vacation', beds: { left: { action: 'heating', level: 3, whole: true }, right: { action: 'cooling', level: -10, hot: true, hold: '10:12' } } }) },
       'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, render: room() },
@@ -78,7 +78,7 @@
       { rule: 'Reading order', note: 'Back, Quick Links, Profile; "Bedroom 1" (heading); the status rail; then Sleep & Wake, Bed (Your Side, Sam\'s Side), Media, Climate, each a container with a heading. Two columns on wide windows read left column first.' },
       { rule: 'Bed sides', note: 'Each is a button named by its personalised title ("Your Side") with the value "Heating • +3"; the identifier stays room.card.Alex\'s Bed (not the personalised title). The state is the words plus the family colour and glyph; a read-only side says "Away · Read Only".' },
       { rule: 'Wake-Light Alarms', note: 'A button with a chevron: "Wake-Light Alarms, Scheduled". The card never fills, so the state is carried only by its words; Ramping and Snoozed read the same way.' },
-      { rule: 'Streamer and humidifier', note: 'Buttons with chevrons ("Streamer, Off"; "Humidifier, Off • 44%").' },
+      { rule: 'Streamer', note: 'A button with a chevron ("Streamer, Off").' },
       { rule: 'Targets and Dynamic Type', note: 'All cards 72 pt or taller; at AX5 each anchors its text bottom-leading and the section grid is one column. The two bed tiles share one height with the wake light\'s row; each is a full row on iPhone and the folded Duo (one column), and the two share a row from iPad portrait.' },
       { rule: 'Reduce Motion', note: 'Colour changes shorten to 0.2 s; the countdown is a text update.' },
     ],
@@ -111,7 +111,7 @@
       'Bed tile subtitles follow BedSideController.tileSubtitle: "Heating • +3", "Cooling • -3", "Idle • 0", "Off", "Hot Flash Mode • Cooling", "<m:ss> Remaining", "Whole Bed • ..." and "Away · Read Only". Without a service-response caller (the debug gallery recorder falls back) the beds draw as generic climate cards.',
       'Sheets are the Bedroom batch\'s (modals/bedroom); the stub sheets here only show the presentation.',
     ],
-    changelog: [{ date: '2026-11-20', note: 'Header: Back, Quick Links and Profile on every tab and in every window, as on every room page (page-base: a page carries the global chrome); the published page inherits the app toolbar.' }, { date: '2026-11-04', note: 'Wake-Light Alarms spans the Sleep & Wake section; the section grid gives one column on the unfolded Duo in portrait at every text size.' }, { date: '2026-11-03', note: 'partly folded Duo fold columns; state duo-part-fold.' }, { date: '2026-10-23', note: 'First pass: beds (heating, cooling, idle, off, hot flash, solo trip), wake light phases, Streamer, humidifier.' }],
+    changelog: [{ date: '2026-11-20', note: 'Header: Back, Quick Links and Profile on every tab and in every window, as on every room page (page-base: a page carries the global chrome); the published page inherits the app toolbar.' }, { date: '2026-11-04', note: 'Wake-Light Alarms spans the Sleep & Wake section; the section grid gives one column on the unfolded Duo in portrait at every text size.' }, { date: '2026-11-03', note: 'partly folded Duo fold columns; state duo-part-fold.' }, { date: '2026-10-23', note: 'First pass: beds (heating, cooling, idle, off, hot flash, solo trip), wake light phases, Streamer.' }],
   });
 })();
 </script></body></html>

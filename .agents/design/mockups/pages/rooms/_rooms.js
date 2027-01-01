@@ -141,14 +141,11 @@
   /* Card builders: one per RoomCard shape in RoomsConfig, with the face rules of RoomTileFace.resolve. `st.u` = every entity unavailable. */
   var C = R.card = {};
   C.vents = function (title, st) { st = st || {}; return { t: title, s: st.u ? 'Unavailable' : (st.closed ? 'Closed' : 'Open'), sym: 'aqi.medium', fam: 'vents', on: !st.u && !st.closed, u: !!st.u, k: 'modal', id: 'room.card.' + title }; };
-  /* Tile rollout R (claude/tile-rollout): the purifier and the humidifier are navigation tiles (glyph . text . chevron) with a toggle-styled Power disc left of the chevron; the disc runs
-     explicit turn_on / turn_off on fan.<room>_levoit_purifier or switch.demo_power_1 (optimistic). Vents stay a navigation tile with no disc. */
+  /* Tile rollout R (claude/tile-rollout): the purifier is a navigation tile (glyph . text . chevron) with a toggle-styled Power disc left of the chevron; the disc runs
+     explicit turn_on / turn_off on fan.demo_purifier (optimistic). Vents stay a navigation tile with no disc. */
   C.purifier = function (st) { st = st || {}; var on = !st.u && st.purifierOff !== true;
     return { t: 'Air Purifier', s: st.u ? 'Unavailable • Unavailable' : 'Auto • ' + (on ? 'On' : 'Off'), sym: 'fan', fam: 'air', on: on, u: !!st.u, k: 'modal', id: 'room.card.Air Purifier', beh: 'navigate',
       acts: [{ id: 'power', symbol: 'power', label: (on ? 'Turn Off ' : 'Turn On ') + 'Air Purifier', on: on, dim: !!st.u }] }; };
-  C.humidifier = function (st) { st = st || {}; var u = !!st.u, on = !u && st.humidifier === 'on';
-    return { t: 'Humidifier', s: u ? 'Unavailable • Unavailable' : (on ? 'On • 44%' : 'Off • 44%'), sym: 'humidifier', fam: 'water', on: on, u: u, k: 'modal', id: 'room.card.Humidifier', beh: 'navigate',
-      acts: [{ id: 'power', symbol: 'power', label: (on ? 'Turn Off ' : 'Turn On ') + 'Humidifier', on: on, dim: u }] }; };
   /* A Studio source chooses (selection-tiles option C): filled with a white check disc while chosen, dark with an empty ring otherwise; the state line is "On the TV" while chosen and
      nothing otherwise. The chosen disc's label is "Turn Off TV" (a tap turns the TV off; Game relaunches). With Game active, Game Console and Game both read chosen. */
   C.source = function (title, sym, chosen, st) { st = st || {}; var u = !!st.u, on = !u && !!chosen;
@@ -323,14 +320,13 @@
     var u = st.u, beds = st.beds || {};
     var wake = { t: 'Wake-Light Alarms', s: u ? 'Unavailable' : (st.wake || 'Scheduled'), sym: 'sunrise', fam: 'lights', on: false, u: !!u, k: 'modal', id: 'room.card.Wake-Light Alarms' };
     var tv = { t: 'Streamer', s: u ? 'Unavailable' : (st.tv || 'Off'), sym: 'apple.logo', fam: 'media', on: !u && /^(Idle|Paused|Playing)$/.test(st.tv || ''), u: !!u, k: 'modal', full: true, id: 'room.card.Apple TV' };
-    var hum = C.humidifier(st);
     return {
       chips: [Ch.lights('Lights', st.lightsOn === true, 'lightbulb.2', u), Ch.climate('68–72°F', 70, u), Ch.occupancy(st.occ === true, u), Ch.contact('Window', st.window || 'closed', u), Ch.air('38 • 6 µg/m³', u)],
       sections: [
         { title: 'Sleep & Wake', layout: 'twoColumnFill', cards: [wake] },
         { title: 'Bed', layout: 'twoColumnFill', min: 300, cards: [R.bedTile(st.viewer === 'sam' ? 'Alex\'s Side' : 'Your Side', beds.left || { action: 'heating', level: 3 }, st, 'Alex\'s Bed'), R.bedTile(st.viewer === 'sam' ? 'Your Side' : 'Sam\'s Side', beds.right || { action: 'cooling', level: -3 }, st, 'Sam\'s Bed')] },
         { title: 'Media', cards: [tv] },
-        { title: 'Climate', layout: 'twoColumnFill', cards: [C.vents('Vents', st), C.purifier(st), hum] },
+        { title: 'Climate', layout: 'twoColumnFill', cards: [C.vents('Vents', st), C.purifier(st)] },
       ],
     };
   };

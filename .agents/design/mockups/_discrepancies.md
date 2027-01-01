@@ -54,7 +54,6 @@
 - `entity-tile.md` contradicts itself on `.accessibilityElement(.ignore)`.
 - `floating-actions.md` mentions `FilterSheet(detents:)`; the code takes `height:`.
 - Only the App Icon picker uses `HassModal`.
-- Humidifier editor does not use `ScheduleDateFields`.
 - Live Activity per-job spec s8 (64 pt ring, 34 pt island ring, "Needs help", 28 pt value) is superseded by s8a; ring sizes are 32 and 24 pt, corner marks 24 pt (job card, island) and 40 pt (problem card).
 - `PlaceholderScreen` and `KitchenGroceriesSection` are in no doc. `SecurityConfig.Tone` colours are only read by tests.
 - `pages/README.md` marks Home "Scaffolded"; `direction-g.md` keeps a macOS bullet; `split-view.md` lists surfaces the code does not have.

@@ -116,7 +116,6 @@ public enum SymbolMap {
         "mdi:fire": "flame",
         "mdi:lock": "lock",
         "mdi:lock-open-variant": "lock.open",
-        "mdi:air-humidifier": "humidifier",
         "mdi:monitor": "display",
         "mdi:clock-outline": "clock",
         "mdi:calendar": "calendar",

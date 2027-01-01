@@ -353,7 +353,7 @@ enum UKMotionGallery {
     private static var extras: [UKMotionCase] {
         [
             UKMotionCase(id: "segmentedChoice", title: "SegmentedChoice", make: {
-                UKSegmentedChoice(label: "Mist level", options: ["Low", "Medium", "High"], title: { $0 }, selection: "Low", identifier: "motion.segmented") { _ in }
+                UKSegmentedChoice(label: "Level", options: ["Low", "Medium", "High"], title: { $0 }, selection: "Low", identifier: "motion.segmented") { _ in }
             }, apply: { view, on in (view as? UKSegmentedChoice<String>)?.selection = on ? "High" : "Low" }),
             UKMotionCase(id: "modalTabBar", title: "ModalTabBar (badged)", make: {
                 UKModalTabBar(tabs: tabs, label: "Sections", title: { $0.title }, symbol: { $0.symbol }, badge: { $0.id == "b" ? 3 : 0 }, selection: tabs[0], identifier: "motion.tabs") { _ in }

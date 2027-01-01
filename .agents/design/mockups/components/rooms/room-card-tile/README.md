@@ -12,4 +12,4 @@
   - Web state washes exist in RoomFormat but are not drawn.
 - Shared helper: `pages/rooms/_rooms.js` (rooms batch; list of kit promotions in its header).
 - Change log: 2026-10-27 action tiles (claude/action-nav-tiles). the card builders in pages/rooms/_rooms.js (pc, towel, garage, remote, vacuum, fan) now draw action tiles; the fan rail is two discs left of the chevron and read-only tiles are flat. The AX5 state drops discs under the text.
-- Change log: 2026-10-28 tile rollout R: purifier, humidifier, bed side, source and script cards (pages/rooms/_rooms.js C.purifier, C.humidifier, R.bedTile, C.source, C.scripted).
+- Change log: 2026-10-28 tile rollout R: purifier, bed side, source and script cards (pages/rooms/_rooms.js C.purifier, R.bedTile, C.source, C.scripted).

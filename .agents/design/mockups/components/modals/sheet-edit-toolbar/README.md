@@ -5,4 +5,4 @@
 - States covered: buttons (Cancel, Cancel dimmed, confirm enabled, disabled, busy, Close), headers (new, valid, saving, edit, filter), in context, ax5; dark and light
 - Motion: enable (system), saving arc (0.82 s a turn, half speed under Reduce Motion)
 - Devices: iPhone and iPad via the Device control
-- Open notes: humidifier schedule, feedback and the bed and wake-light editors still use text buttons (modal-sheet.md); pre-iOS 26 draws icon-only buttons, the kit draws the iOS 26 glass circles
+- Open notes: feedback and the bed and wake-light editors still use text buttons (modal-sheet.md); pre-iOS 26 draws icon-only buttons, the kit draws the iOS 26 glass circles
