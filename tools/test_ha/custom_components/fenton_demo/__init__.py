@@ -33,6 +33,8 @@ def load_data(path: Path) -> dict[str, list[dict[str, Any]]]:
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Load one platform per domain that has entries, and write the state-only domains (``sun``) directly."""
+    from .http_demo import register
+    register(hass)
     path = Path(__file__).parent / "demo_data.json"
     data = await hass.async_add_executor_job(load_data, path)
     for platform in PLATFORMS:

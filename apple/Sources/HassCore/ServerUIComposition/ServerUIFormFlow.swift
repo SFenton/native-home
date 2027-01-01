@@ -415,6 +415,15 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         public let kind: Kind
         /// The `domain.service` call name.
         public let service: String
+        public let http: HTTP?
+        public struct HTTP: Equatable, Sendable {
+            public let requestId: String
+            public let body: ServerUIOperand?
+            public let upload: Bool
+            public init(requestId: String, body: ServerUIOperand? = nil, upload: Bool = false) {
+                self.requestId = requestId; self.body = body; self.upload = upload
+            }
+        }
         /// The optional entity, device or area target.
         public let target: ServerUIOperand?
         /// The service data entries.
@@ -450,10 +459,11 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         public init(id: String, kind: Kind, service: String, target: ServerUIOperand?, data: [DataEntry],
                     timeoutSeconds: Int, mode: Mode, busyText: ServerUIOperand?, when: ServerUIPredicate?,
                     reuse: Bool, idempotencyKey: String?, failWhen: ServerUIPredicate?, failureText: ServerUIOperand,
-                    blocksSubmit: Bool, assign: [Assignment], then: [String], status: [Status], exitWhileBusy: BusyExit?) {
+                    blocksSubmit: Bool, assign: [Assignment], then: [String], status: [Status], exitWhileBusy: BusyExit?, http: HTTP? = nil) {
             self.id = id
             self.kind = kind
             self.service = service
+            self.http = http
             self.target = target
             self.data = data
             self.timeoutSeconds = timeoutSeconds

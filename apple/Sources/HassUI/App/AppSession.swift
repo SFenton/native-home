@@ -353,6 +353,9 @@ public final class AppSession {
     func setPublicationUser(_ userID: String, connection: HassConnection) {
         guard isCurrentConnection(connection) else { return }
         publicationUserID = userID
+        if let tokens, case .signedIn(let connection, _) = phase, isCurrentConnection(connection) {
+            ImagePipeline.shared.setAuthorizer(UKServerUIHttpAuthorizer(origin: connection.server.baseURL, user: userID, tokens: tokens))
+        }
     }
 
     /// The user the cached publication was delivered to, before the socket has said who is signed in.
@@ -384,6 +387,7 @@ public final class AppSession {
     /// Signs out: stops pushes to this phone, then revokes the refresh token; clears the Keychain, cache and
     /// store. Home Assistant gets the empty push registration before the token is revoked (contract v1, rule 2).
     public func signOut() {
+        ImagePipeline.shared.setAuthorizer(nil)
         systemStart?.cancel()
         systemStart = nil
         push.invalidateSession()
@@ -468,6 +472,7 @@ public final class AppSession {
         let route = LocalServerRoute.isEnabled() ? LocalServerRoute(server: server) : nil
         let connection = HassConnection(server: server, tokens: tokens, store: EntityStore(), snapshotCache: snapshotCache, route: route,
                                         reachability: SystemNetworkReachability())
+        ImagePipeline.shared.setAuthorizer(UKServerUIHttpAuthorizer(origin: server.baseURL, user: publicationUserID ?? server.baseURL.absoluteString, tokens: tokens))
         let lifecycle = ConnectionLifecycle(connection: connection)
         // The same websocket, after authentication. The store publishes into `HouseConfigSource.shared`, which the flipped
         // `*Config` facades read.

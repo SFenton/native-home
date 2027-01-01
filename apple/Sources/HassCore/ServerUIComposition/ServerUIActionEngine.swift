@@ -11,6 +11,8 @@ public struct ServerUINormalizedCall: Sendable {
     public let service: String
     public var target: JSONValue?
     public var data: JSONValue = .object([:])
+    public var http: ServerUIHttpRequest?
+    public var uploadData: Data?
     public var response = false
     public var timeoutMs: Int?
     public var retrySafe = false
@@ -41,6 +43,7 @@ public struct ServerUIActionOutcome: Equatable, Sendable {
 @MainActor
 public struct ServerUIActionHost {
     public var call: @MainActor (ServerUINormalizedCall) async throws -> JSONValue
+    public var http: @MainActor (ServerUINormalizedCall) async throws -> JSONValue = { _ in throw ServerUIActionFailure.transport }
     public var sleep: @MainActor (Int) async -> Void = { try? await Task.sleep(for: .milliseconds($0)) }
     public var later: @MainActor (Int, @escaping @MainActor () -> Void) -> any ScheduledWork = { ms, work in
         TaskRevertScheduler().schedule(after: .milliseconds(ms), work)
@@ -263,13 +266,14 @@ public final class ServerUIActionEngine {
         dispatchBusy = false; startDispatch()
     }
     private func send(_ call: ServerUINormalizedCall, dispatch ticket: Int? = nil) async throws -> JSONValue {
-        guard let ms = call.timeoutMs else { return try await host.call(call) }
+        let send: @MainActor () async throws -> JSONValue = { call.http == nil ? try await self.host.call(call) : try await self.host.http(call) }
+        guard let ms = call.timeoutMs else { return try await send() }
         return try await withCheckedThrowingContinuation { continuation in
             let race = ActionRace(continuation)
             race.work = Task { @MainActor in
                 await self.dispatch(ticket)
                 self.releaseDispatch(ticket)
-                do { race.finish(.success(try await self.host.call(call))) } catch { race.finish(.failure(error)) }
+                do { race.finish(.success(try await send())) } catch { race.finish(.failure(error)) }
             }
             let timer = Task { @MainActor in await self.host.sleep(ms); race.finish(.failure(ServerUIActionFailure.timeout)) }
             race.timer = { timer.cancel() }
@@ -347,6 +351,19 @@ public final class ServerUIActionEngine {
         let reader = environment ?? host.environment() ?? ActionReading(base: nil, results: { [:] }, states: { [:] })
         return predicate.evaluate(reader) == .yes
     }
+    public func http(_ action: ServerUIHttpAction, reader: some ServerUIReading, controlKey: String, visualSite: String? = nil) async -> ServerUIActionOutcome {
+        var call = ServerUINormalizedCall(id: controlKey, domain: "", service: "")
+        call.http = .init(requestId: action.reference.requestId, params: action.reference.params.compactMapValues { $0.evaluate(reader).json },
+                          body: action.body?.evaluate(reader).json)
+        call.data = .object(call.http?.params ?? [:])
+        call.fingerprint = Self.httpFingerprint(call.http!)
+        return await self.call(call, controlKey: controlKey, visualSite: visualSite, policy: .ignore)
+    }
+    private static func httpFingerprint(_ request: ServerUIHttpRequest) -> String {
+        var values: [String: JSONValue] = ["requestId": .string(request.requestId), "params": .object(request.params)]
+        if let body = request.body { values["body"] = body }
+        return ServerUICompositionJSON.canonical(.object(values))
+    }
     public func sequence(_ sequence: ServerUIActionSequence, controlKey: String, visualSite: String? = nil,
                          toast: (@MainActor (String, String, Int, @escaping @MainActor () async -> Void) -> Void)? = nil,
                          confirm: (@MainActor (JSONValue, String) async -> Bool)? = nil,
@@ -380,6 +397,50 @@ public final class ServerUIActionEngine {
                 let type = step["type"]?.string ?? "", id = step["id"]?.string ?? "\(depth):\(index)"
                 if !predicate(step["when"], environment: reading) { operationStates[id] = .skipped; continue }
                 switch type {
+                case "http-request":
+                    guard let requestId = step["requestId"]?.string, let rawParams = step["params"]?.object else { return failure(step) }
+                    if let confirmation = step["confirmation"] {
+                        var parser = ServerUIExpressionParser(formFlow: true, formFlowStructureOnly: true, evaluationOnly: true)
+                        let when = confirmation["when"].flatMap { parser.predicate($0, at: "") }
+                        if ServerUIControlRules.asksFirst(when, in: reading) {
+                            let message = confirmation["message"]?.string ?? ""
+                            var promptStep = confirmation.object ?? [:]
+                            promptStep["type"] = .string("confirm"); promptStep["id"] = .string(id)
+                            if let value = confirmation["message"] { promptStep["message"] = .object(["type": .string("literal"), "value": value]) }
+                            if let state = await prompt(.object(promptStep), message: message) {
+                                if state == .cancelled { operationStates[id] = .skipped }
+                                return .init(state)
+                            }
+                        }
+                    }
+                    var params: [String: JSONValue] = [:]
+                    for (key, raw) in rawParams {
+                        guard let value = evaluated(raw, environment: reading) else { return failure(step) }
+                        params[key] = value
+                    }
+                    let body = step["body"].flatMap { evaluated($0, environment: reading) }
+                    var call = ServerUINormalizedCall(id: id, domain: "", service: "")
+                    call.http = .init(requestId: requestId, params: params, body: body)
+                    call.data = .object(params)
+                    call.fingerprint = Self.httpFingerprint(call.http!)
+                    call.timeoutMs = Int(step["timeoutSeconds"]?.number ?? 10) * 1000
+                    call.failureText = step["failureText"].flatMap { evaluated($0, environment: reading)?.string }
+                    operationStates[id] = .running
+                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace)
+                    if let result = outcome.result { results[id] = result }
+                    if outcome.state == .failed, let branch = step["onError"]?["steps"]?.array {
+                        operationStates[id] = .failed
+                        let next = await run(branch, depth: depth + 1)
+                        if next.state != .succeeded { return next }
+                        if step["onError"]?["then"]?.string == "halt" { return failure(step) }
+                        continue
+                    }
+                    if outcome.state != .succeeded { return failure(step) }
+                    operationStates[id] = .succeeded
+                    for target in step["refresh"]?.array ?? [] where target.string != nil {
+                        try? await refresh(.object(["sourceId": target]), timeout: 10000)
+                    }
+                    if let branch = step["onSuccess"]?.array { let next = await run(branch, depth: depth + 1); if next.state != .succeeded { return next } }
                 case "call-service":
                     operationStates[id] = .running
                     guard let domain = step["domain"]?.string, let service = step["service"]?.string else { return failure(step) }

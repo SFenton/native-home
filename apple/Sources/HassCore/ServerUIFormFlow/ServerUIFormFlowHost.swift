@@ -4,6 +4,9 @@ import Foundation
 
 /// One operation request issued by a form-flow engine.
 public struct ServerUIFormFlowCallRequest: Equatable, Sendable {
+    public let http: ServerUIFormFlow.Operation.HTTP?
+    public let uploadData: Data?
+    public let body: JSONValue?
     /// The stable authored operation id.
     public let id: String
     /// The fully qualified Home Assistant service name.
@@ -18,13 +21,17 @@ public struct ServerUIFormFlowCallRequest: Equatable, Sendable {
     public let response: Bool
 
     /// Creates a request.
-    public init(id: String, service: String, target: JSONValue?, data: JSONValue, timeout: Duration, response: Bool) {
+    public init(id: String, service: String, target: JSONValue?, data: JSONValue, timeout: Duration, response: Bool,
+                http: ServerUIFormFlow.Operation.HTTP? = nil, uploadData: Data? = nil, body: JSONValue? = nil) {
         self.id = id
         self.service = service
         self.target = target
         self.data = data
         self.timeout = timeout
         self.response = response
+        self.http = http
+        self.uploadData = uploadData
+        self.body = body
     }
 }
 
@@ -71,21 +78,44 @@ public final class HassConnectionFormFlowHost: ServerUIFormFlowHost {
     private let makeUUID: @MainActor () -> String
     private let wallClockZone: TimeZone
     private let wallClock: @MainActor () -> Date
+    private let http: (any ServerUIHttpPerforming)?
 
     /// Creates a production host.
     public init(connection: HassConnection, catalog: (any HassServiceCatalog)? = nil,
                 timeZone: TimeZone = .current, now: @escaping @MainActor () -> Date = Date.init,
                 uuid: @escaping @MainActor () -> String = { UUID().uuidString.lowercased() },
-                refresh: @escaping @MainActor (ServerUIFormFlow.Refresh) async throws -> Void = { _ in }) {
+                refresh: @escaping @MainActor (ServerUIFormFlow.Refresh) async throws -> Void = { _ in },
+                http: (any ServerUIHttpPerforming)? = nil) {
         self.connection = connection
         self.catalog = catalog ?? connection
         self.refresher = refresh
         self.makeUUID = uuid
         self.wallClockZone = timeZone
         self.wallClock = now
+        self.http = http
     }
 
     public func call(_ request: ServerUIFormFlowCallRequest) async throws -> JSONValue {
+        if let operation = request.http {
+            guard let http else { throw ServerUIFormFlowHostError.transport("HTTP unavailable") }
+            guard case .object(let params) = request.data else { throw ServerUIFormFlowHostError.transport("Invalid parameters") }
+            if operation.upload {
+                let input = params["input"]?.string ?? params.values.compactMap(\.string).first(where: { $0.hasPrefix("data:") })
+                let data: Data
+                if let raw = request.uploadData { data = raw }
+                else if let input, let comma = input.firstIndex(of: ","),
+                        let decoded = Data(base64Encoded: String(input[input.index(after: comma)...])) { data = decoded }
+                else { throw ServerUIFormFlowHostError.transport("Invalid capture") }
+                let type = "image/jpeg"
+                let response = try await http.upload(.init(requestId: operation.requestId, params: params.filter { $0.value.string != input }), data: data,
+                                                     contentType: type, filename: "upload.jpg")
+                guard (200..<300).contains(response.status) else { throw ServerUIHttpError.broker("upstream_status") }
+                return response.body
+            }
+            let response = try await http.run(.init(requestId: operation.requestId, params: params, body: request.body))
+            guard (200..<300).contains(response.status) else { throw ServerUIHttpError.broker("upstream_status") }
+            return response.body
+        }
         let parts = request.service.split(separator: ".", maxSplits: 1).map(String.init)
         guard parts.count == 2 else { throw ServerUIFormFlowHostError.transport("Invalid service name: \(request.service)") }
         guard case let .object(data) = request.data else {

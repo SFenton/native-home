@@ -249,6 +249,7 @@ extension ServerUICompositionDocument.Component {
     private var declaredActions: [ServerUICompositionDocument.Action] {
         switch self {
         case .navigationTile(let value): return [value.action]
+        case .remoteImage(let value): return value.action.map { [$0] } ?? []
         case .actionTile(let value): return [.domain(value.action)]
         case .row(let value): return value.action.map { [$0] } ?? []
         case .stack(let value): return value.action.map { [$0] } ?? []

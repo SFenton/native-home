@@ -160,6 +160,7 @@ public final class ServerUIFormFlowSession {
 
     /// Dispatches a JPEG data URL to the active camera field.
     public func capture(_ dataURL: String) async { await engine.capture(dataURL) }
+    public func capture(_ data: Data) async { await engine.capture(data) }
 
     /// Returns the engine's exact exit decision.
     public func exit(confirmed: Bool = false) -> ServerUIFormFlowExitDecision { engine.exit(confirmed: confirmed) }

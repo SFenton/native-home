@@ -186,6 +186,7 @@ public final class ServerUIFormFlowEngine {
     @ObservationIgnored private let actionEngine: ServerUIActionEngine
     private var stepIndex = 0
     @ObservationIgnored private var lastDetectedAt = Date.distantPast
+    @ObservationIgnored private var captureBytes: Data?
 
     private static let logger = Logger(subsystem: "com.sfenton.home", category: "form-flow")
 
@@ -229,11 +230,13 @@ public final class ServerUIFormFlowEngine {
         self.fingerprintInput = fingerprintInput
         self.countBytes = countBytes
         var actionHost = ServerUIActionHost { call in
-            let request = ServerUIFormFlowCallRequest(id: call.id, service: "\(call.domain).\(call.service)",
-                target: call.target, data: call.data, timeout: .milliseconds(call.timeoutMs ?? 15000), response: call.response)
+            let request = ServerUIFormFlowCallRequest(id: call.id, service: call.http == nil ? "\(call.domain).\(call.service)" : "",
+                target: call.target, data: call.data, timeout: .milliseconds(call.timeoutMs ?? 15000), response: call.response,
+                http: flow.operations.first(where: { $0.id == call.id })?.http, uploadData: call.uploadData, body: call.http?.body)
             do { return try await host.call(request) }
             catch let error as ServerUIFormFlowHostError where error == .timeout { throw ServerUIActionFailure.timeout }
         }
+        actionHost.http = actionHost.call
         actionHost.uuid = { host.uuid() }
         actionHost.sleep = { try? await host.sleep(.milliseconds($0)) }
         actionEngine = ServerUIActionEngine(host: actionHost)
@@ -341,12 +344,26 @@ public final class ServerUIFormFlowEngine {
 
     /// Supplies a photo data URL to the active camera's actions.
     public func capture(_ dataURL: String) async {
+        captureBytes = nil
         await awaitOpen()
         let photo = flow.steps[stepIndex].groups.flatMap(\.fields).lazy.compactMap { field -> ServerUIFormFlow.Photo? in
             if case let .camera(.photo(photo)) = field.control { photo } else { nil }
         }.first
         guard !closed, let photo else { return }
         await runActions(photo.onCapture, byUser: true, input: .string(dataURL))
+    }
+
+    /// Supplies raw camera bytes; only legacy service operations encode them as a data URL.
+    public func capture(_ data: Data) async {
+        captureBytes = data
+        await awaitOpen()
+        let photo = flow.steps[stepIndex].groups.flatMap(\.fields).lazy.compactMap { field -> ServerUIFormFlow.Photo? in
+            if case let .camera(.photo(photo)) = field.control { photo } else { nil }
+        }.first
+        guard !closed, let photo else { return }
+        let legacy = photo.onCapture.contains { if case .run(let id) = $0 { operationDefinitions[id]?.http == nil } else { false } }
+        let input = legacy ? "data:image/jpeg;base64," + data.base64EncodedString() : ""
+        await runActions(photo.onCapture, byUser: true, input: .string(input))
     }
 
     /// Whether the active navigation has a previous visit.
@@ -368,6 +385,7 @@ public final class ServerUIFormFlowEngine {
     /// Returns the authored unavailable copy when the submit service is missing.
     public func checkAvailability() async throws -> String? {
         guard let operation = operationDefinitions[flow.submit.operation] else { return nil }
+        if operation.http != nil { return nil }
         let services = try await host.serviceNames()
         guard !services.contains(operation.service) else { return nil }
         return flow.unavailableText ?? "This form isn't available right now."
@@ -599,10 +617,15 @@ public final class ServerUIFormFlowEngine {
         }
 
         let parts = operation.service.split(separator: ".", maxSplits: 1).map(String.init)
-        guard parts.count == 2 else { actionEngine.rejectUnresolved(id, message: text(operation.failureText)); fail(operation); return }
-        var request = ServerUINormalizedCall(id: id, domain: parts[0], service: parts[1])
+        guard operation.http != nil || parts.count == 2 else { actionEngine.rejectUnresolved(id, message: text(operation.failureText)); fail(operation); return }
+        var request = ServerUINormalizedCall(id: id, domain: parts.first ?? "", service: parts.count == 2 ? parts[1] : "")
         request.target = evaluated.target
         request.data = evaluated.data
+        if let http = operation.http {
+            let params: [String: JSONValue] = if case .object(let value) = evaluated.data { value } else { [:] }
+            request.http = .init(requestId: http.requestId, params: params, body: http.body.flatMap { evaluate($0, input: input) })
+            request.uploadData = http.upload ? captureBytes : nil
+        }
         request.timeoutMs = Int(operation.timeoutSeconds) * 1000
         request.response = operation.kind == .response
         request.idempotencyKey = operation.idempotencyKey

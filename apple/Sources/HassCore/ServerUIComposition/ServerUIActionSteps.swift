@@ -49,7 +49,7 @@ public struct ServerUIActionSequence: Equatable, Sendable {
         raw["steps"] == nil ? .missingRequired : .limitExceeded
     }
     private struct Counts { var total = 0; var calls = 0; var prompts = 0 }
-    private static let stepFields = ["id", "when", "type", "domain", "service", "target", "data", "optimistic", "confirmation", "feedback", "returnResponse", "timeoutSeconds", "idempotencyKey", "retrySafe", "retry", "okWhen", "failWhen", "failureText", "assign", "onSuccess", "onError", "stateId", "value", "action", "required", "title", "message", "confirmLabel", "cancelLabel", "destructive", "exemptUserIds", "options", "style", "steps"]
+    private static let stepFields = ["id", "when", "type", "domain", "service", "requestId", "params", "body", "refresh", "target", "data", "optimistic", "confirmation", "feedback", "returnResponse", "timeoutSeconds", "idempotencyKey", "retrySafe", "retry", "okWhen", "failWhen", "failureText", "assign", "onSuccess", "onError", "stateId", "value", "action", "required", "title", "message", "confirmLabel", "cancelLabel", "destructive", "exemptUserIds", "options", "style", "steps"]
 
     private static func walk(_ steps: [JSONValue], _ pointer: String, depth: Int, undo: Bool, seen: inout Set<String>, producers: inout Set<String>, counts: inout Counts, compiler: inout ServerUICompositionCompiler) throws {
         if depth > (undo ? 2 : 3) { throw ServerUICompositionError(.limitExceeded, pointer) }
@@ -62,9 +62,46 @@ public struct ServerUIActionSequence: Equatable, Sendable {
             if let id = step["id"]?.string {
                 if !seen.insert(id).inserted { throw ServerUICompositionError(.duplicateID, at + "/id") }
             }
-            if let condition = step["when"] { _ = try compiler.actionPredicate(condition, at: at + "/when") }
-            if undo && !["call-service", "set-local", "refresh", "show", "confirm"].contains(type) { throw ServerUICompositionError(.invalidCombination, at + "/type") }
+            if let condition = step["when"] { _ = try compiler.actionPredicate(condition, at: at + "/when", capability: type == "http-request" ? "http-request" : "call-service") }
+            if undo && !["call-service", "http-request", "set-local", "refresh", "show", "confirm"].contains(type) { throw ServerUICompositionError(.invalidCombination, at + "/type") }
             switch type {
+            case "http-request":
+                compiler.require("http-request")
+                counts.calls += 1
+                if counts.calls > (undo ? 4 : 16) { throw ServerUICompositionError(.limitExceeded, at) }
+                guard let requestId = step["requestId"]?.string else { throw ServerUICompositionError(.missingRequired, at + "/requestId") }
+                if !ServerUIHttpReference.validID(requestId) { throw ServerUICompositionError(.invalidValue, at + "/requestId") }
+                guard let params = step["params"]?.object else { throw ServerUICompositionError(.missingRequired, at + "/params") }
+                if params.count > 16 { throw ServerUICompositionError(.limitExceeded, at + "/params") }
+                for (key, value) in params {
+                    guard key.range(of: "^[a-z][A-Za-z0-9_]{0,63}$", options: .regularExpression) != nil else { throw ServerUICompositionError(.invalidValue, at + "/params/" + key) }
+                    if ServerUIHttpComposition.containsURL(value) { throw ServerUICompositionError(.invalidValue, at + "/params/" + key) }
+                    _ = try compiler.actionOperand(value, at: at + "/params/" + key, capability: "http-request")
+                }
+                if let body = step["body"] {
+                    if ServerUIHttpComposition.containsURL(body) { throw ServerUICompositionError(.invalidValue, at + "/body") }
+                    _ = try compiler.actionOperand(body, at: at + "/body", capability: "http-request")
+                }
+                if let feedback = step["feedback"], feedback != .string("policy") { throw ServerUICompositionError(.invalidValue, at + "/feedback") }
+                if let refresh = step["refresh"]?.array {
+                    if refresh.count > 8 { throw ServerUICompositionError(.limitExceeded, at + "/refresh") }
+                    for (i, value) in refresh.enumerated() {
+                        guard let id = value.string else { throw ServerUICompositionError(.invalidValue, "\(at)/refresh/\(i)") }
+                        compiler.formFlowRefreshRefs.append((id, "\(at)/refresh/\(i)", true))
+                    }
+                }
+                if let confirmation = step["confirmation"] {
+                    if confirmation["type"] != .string("additional") { throw ServerUICompositionError(.invalidValue, at + "/confirmation/type") }
+                    if let when = confirmation["when"] { _ = try compiler.actionPredicate(when, at: at + "/confirmation/when", capability: "http-request") }
+                }
+                if let id = step["id"]?.string { producers.insert(id) }
+                for key in ["onSuccess", "onError"] {
+                    if let branch = (key == "onError" ? step[key]?["steps"] : step[key])?.array {
+                        if branch.isEmpty || branch.count > 16 { throw ServerUICompositionError(.limitExceeded, at + "/" + key) }
+                        var branchProducers = producers
+                        try walk(branch, at + "/" + key + (key == "onError" ? "/steps" : ""), depth: depth + 1, undo: undo, seen: &seen, producers: &branchProducers, counts: &counts, compiler: &compiler)
+                    }
+                }
             case "call-service":
                 counts.calls += 1
                 if counts.calls > (undo ? 4 : 16) { throw ServerUICompositionError(.limitExceeded, at) }
@@ -154,8 +191,12 @@ public struct ServerUIActionSequence: Equatable, Sendable {
             for (i, value) in values.enumerated() { try checkResults(value, at: "\(at)/\(i)", producers: producers) }
         case .object(let values):
             if values["type"] == .string("result"), let operation = values["operation"]?.string, !producers.contains(operation) {
-                let suffix = at.components(separatedBy: "/").firstIndex(of: "data")
-                let pointer = suffix.map { at.components(separatedBy: "/").prefix($0 + 1).joined(separator: "/") } ?? at
+                let parts = at.components(separatedBy: "/")
+                let suffix = parts.firstIndex(where: { ["data", "params", "body"].contains($0) })
+                let pointer = suffix.map { index in
+                    let end = parts[index] == "params" && index + 1 < parts.count ? index + 2 : index + 1
+                    return parts.prefix(end).joined(separator: "/")
+                } ?? at
                 throw ServerUICompositionError(.invalidReference, pointer)
             }
             for (key, value) in values where !["onSuccess", "onError", "options"].contains(key) { try checkResults(value, at: at + "/" + key, producers: producers) }
@@ -208,8 +249,12 @@ public struct ServerUIActionSequence: Equatable, Sendable {
         }
     }
     public var callsService: Bool { Self.calls(steps) }
+    public var callsHTTP: Bool { Self.calls(steps, type: "http-request") }
     public static func calls(_ steps: [JSONValue]) -> Bool {
-        steps.contains { step in step["type"]?.string == "call-service" || calls(step["onSuccess"]?.array ?? []) || calls(step["onError"]?["steps"]?.array ?? []) || step["options"]?.array?.contains { calls($0["steps"]?.array ?? []) } == true }
+        calls(steps, type: "call-service")
+    }
+    private static func calls(_ steps: [JSONValue], type: String) -> Bool {
+        steps.contains { step in step["type"]?.string == type || calls(step["onSuccess"]?.array ?? [], type: type) || calls(step["onError"]?["steps"]?.array ?? [], type: type) || step["options"]?.array?.contains { calls($0["steps"]?.array ?? [], type: type) } == true }
     }
 }
 

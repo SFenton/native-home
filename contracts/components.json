@@ -690,6 +690,19 @@
    }
   },
   {
+   "name": "ImageRequestAuthorizing",
+   "kind": "protocol",
+   "file": "apple/Sources/HassDesign/Images/ImagePipeline.swift",
+   "pattern": "image-cache",
+   "tests": {
+    "swift": [
+     "ImagePipeline",
+     "ImageCard"
+    ],
+    "journeys": []
+   }
+  },
+  {
    "name": "InfoBox",
    "kind": "enum",
    "file": "apple/Sources/HassDesign/InfoBox.swift",

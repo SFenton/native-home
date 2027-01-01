@@ -8,6 +8,7 @@ import Foundation
 /// must also leave `capabilities.pending.json`, move its `pending-*` corpus cases to `accept/`, and be regenerated
 /// into `capabilities.json` (`FENTON_REGEN_CAPABILITIES=1 swift test --filter ServerUIContractCorpusTests`).
 public enum ServerUIIngestedCapabilities {
+    public static let http: [String] = ["sh.http-request@1", "sh.remote-image@1"]
     public static let scheduleEditor = ["sh.schedule-editor@1"]
     public static let continuousCommit = ["sh.continuous-commit@1"]
     public static let continuousFollow = [ServerUICapability.continuousFollow]
@@ -147,5 +148,5 @@ public enum ServerUIIngestedCapabilities {
     public static let actionEngine: [String] = ["sh.action-sequence@1", "sh.optimistic-targets@1", "sh.action-undo@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine + http }
 }

@@ -44,6 +44,13 @@ final class UKServerUICallRunner {
             try await caller.callService(call.domain, call.service, data: data)
             return .null
         }
+        host.http = { call in
+            guard let request = call.http, let connection = context.connection, let tokens = context.session?.tokens else { throw ServerUIActionFailure.transport }
+            let transport = ServerUIHttpTransport(connection: connection, server: connection.server, tokenProvider: { try await tokens.validAccessToken() })
+            let response = try await transport.run(request)
+            guard (200..<300).contains(response.status) else { throw ServerUIActionFailure.rejected }
+            return response.body
+        }
         host.failure = { UKActionToastHost.shared.show($0, duration: UKActionToastHost.failureDuration, error: true) }
         let environment = self.environment
         host.target = { environment.target($0) }
@@ -60,6 +67,15 @@ final class UKServerUICallRunner {
             self?.revision += 1
             UKActionToastHost.shared.withdraw(site)
         }
+    }
+
+    func http(_ action: ServerUIHttpAction, reader: some ServerUIReading, site: String,
+              refresh: @escaping @MainActor ([String]) async -> Void) async -> Bool {
+        guard context.connection != nil, context.session?.tokens != nil else { return false }
+        let outcome = await engine.http(action, reader: reader, controlKey: site, visualSite: site)
+        guard outcome.state == .succeeded else { recordFailure(site); return false }
+        await refresh(action.refresh)
+        return true
     }
 
     func configure(reader: @escaping @MainActor () -> (any ServerUIReading)?,

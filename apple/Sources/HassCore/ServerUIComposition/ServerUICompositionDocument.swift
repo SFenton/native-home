@@ -527,6 +527,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         /// Calls any Home Assistant service on a user gesture (`sh.call-service@1`).
         case callService(ServerUICallService)
         case sequence(ServerUIActionSequence)
+        case httpRequest(ServerUIHttpAction)
         /// An action chosen by rule: the first case whose condition holds, else `otherwise` or nothing (`sh.action-rules@1`).
         /// ``ServerUIActionRule/resolve(_:)`` gives the plain action to run, at gesture time.
         indirect case conditional(ServerUIActionRule)
@@ -738,6 +739,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case dial(ServerUIDial), dialControl(ServerUIDialControl), dialBedSideTarget(ServerUIDialBedSideTarget)
         case arcTrack(ServerUIArcTrack)
         case scheduleEditor(ServerUIScheduleEditor)
+        case remoteImage(ServerUIRemoteImage)
         public var node: Node {
             switch self {
             case .text(let value): value.node
@@ -793,6 +795,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .dialBedSideTarget(let value): value.node
             case .arcTrack(let value): value.node
             case .scheduleEditor(let value): value.node
+            case .remoteImage(let value): value.node
             }
         }
     }

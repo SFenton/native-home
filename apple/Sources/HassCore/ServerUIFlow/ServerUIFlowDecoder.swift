@@ -69,6 +69,13 @@ struct ServerUIFlowDecoder {
     private mutating func request(_ json: JSONValue?, _ pointer: String) -> ServerUIFlow.Request? {
         guard let json, let type = json["type"]?.string else { return nil }
         switch type {
+        case "http-request":
+            guard let shape = json["responseShape"].flatMap(ServerUIFlowShape.init(json:)) else { return nil }
+            var parser = ServerUIExpressionParser(flow: true)
+            let reference = ServerUIHttpComposition.reference(json, at: pointer, parser: &parser)
+            issues += parser.issues; references += parser.references
+            guard let reference else { return nil }
+            return .httpRequest(reference, timeoutSeconds: json["timeoutSeconds"]?.number.map { Int($0) } ?? 0, responseShape: shape)
         case "service-response":
             guard let domain = json["domain"]?.string, let service = json["service"]?.string,
                   let shape = json["responseShape"].flatMap(ServerUIFlowShape.init(json:)) else { return nil }

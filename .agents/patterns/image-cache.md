@@ -41,3 +41,12 @@ Each file below still breaks its guard and is allowed until it is fixed; remove 
 | File | Guard | What to do |
 |---|---|---|
 | `apple/Sources/HassUI/Features/Camera/FormCamera.swift` | `image-cache/no-uiimage-data-in-features` | downsizes a captured frame with `UIImage(data:)` (a one-shot capture, not a scrolling cell); route through `ImagePipeline` or move into `HassCore` |
+# Server UI HTTP and broker-backed images
+
+The Home Assistant Connections & Secrets Broker owns origins, HTTP methods, paths, headers, templates, limits and secrets. Published documents hold only literal `requestId` references and typed operands. `sh.http-request@1` covers Data Flows (always `purpose: read`), tap actions, forms and uploads; `sh.remote-image@1` emits alongside it. No URL or credential belongs in a published document.
+
+Runtime calls send `fenton_home/request/run` once; writes never retry automatically on timeout. Uploads send multipart POST to `/api/fenton_home/http_proxy/{requestId}`; the broker independently selects its stored upstream POST or PUT. The `params` part is canonical JSON, followed by raw `file` bytes. Binary GET images use unpadded canonical base64url `?p=` parameters, never signed URLs.
+
+`ImagePipeline` scopes memory, disk and in-flight keys to a digest of origin and user. The authorizer matches the exact origin and decoded broker path, supplies Bearer tokens only for that scope, retries 401 once after invalidation, evicts 403/404 and revalidates 304 with ETag/Last-Modified. Its requests use an ephemeral no-redirect session and a 16 MiB cap. No token is written to disk; sign-out wipes the cache and guards late writes by generation. `HassOriginRequest` is shared by image/authenticated asset and broker HTTP transport.
+
+Threat model: an attacker who can edit a publication cannot choose an arbitrary origin or smuggle credentials; a missing request, a rejected origin or upstream credential never reveals a secret; upstream 401/403 are broker errors, not HA authentication failures. Image URLs are not signed and are not persisted with access tokens. Private network policy and upstream SSRF enforcement belong to the broker; clients never bypass it.

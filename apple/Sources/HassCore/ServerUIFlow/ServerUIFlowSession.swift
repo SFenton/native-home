@@ -6,6 +6,7 @@ import Observation
 /// What a ``ServerUIFlowSession`` reads and calls. The app builds one over its connection and entity store; a test builds one by hand.
 @MainActor
 public struct ServerUIFlowHost {
+    public var http: (any ServerUIHttpPerforming)?
     /// The live feed, for a `ha-subscription` request.
     public var feed: (any ServerUIFlowFeed)?
     /// Calls a service with `return_response` and gives its response. `timeout` is the flow's own `timeoutSeconds`; the session ends the wait
@@ -26,7 +27,7 @@ public struct ServerUIFlowHost {
     public var sleep: @MainActor (Duration) async throws -> Void
 
     /// Creates a host.
-    public init(feed: (any ServerUIFlowFeed)? = nil,
+    public init(feed: (any ServerUIFlowFeed)? = nil, http: (any ServerUIHttpPerforming)? = nil,
                 call: @escaping (String, String, [String: JSONValue], [String: JSONValue], Duration) async throws -> JSONValue = { _, _, _, _, _ in .null },
                 held: @escaping (String) -> ServerUIFlowSources.HeldEntity? = { _ in nil },
                 read: @escaping (String, [String]) -> JSONValue? = { _, _ in nil },
@@ -35,6 +36,7 @@ public struct ServerUIFlowHost {
                 clock: @escaping () -> ServerUIClock? = { nil },
                 sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.feed = feed
+        self.http = http
         self.call = call
         self.held = held
         self.read = read
@@ -193,7 +195,7 @@ public final class ServerUIFlowSession {
             return ServerUIOperand.value(at: path, in: .object(entity.attributes))
         case .none: return .null
         case .subscription: return lastPush
-        case .serviceResponse: return nil
+        case .serviceResponse, .httpRequest: return nil
         }
     }
 
@@ -212,6 +214,9 @@ public final class ServerUIFlowSession {
         let waiting = !ready && flow.readsHeldEntities
         let response = waiting ? nil : localResponse()
         if case .serviceResponse = flow.request, flow.refresh?.on.contains(.entityChange) == true {
+            for id in flow.watchedEntityIds { _ = host.held(id) }
+        }
+        if case .httpRequest = flow.request, flow.refresh?.on.contains(.entityChange) == true {
             for id in flow.watchedEntityIds { _ = host.held(id) }
         }
         return (context, response, waiting)
@@ -245,11 +250,17 @@ public final class ServerUIFlowSession {
             defer { if let self, self.generation == mine { self.inFlight = false } }
             var response = taken.response
             if response == nil {
-                guard let call = ServerUIFlowEvaluator.serviceCall(flow, context: taken.context), let timeout = flow.timeout else {
-                    self?.fail(mine); return
-                }
                 guard let self else { return }
-                do { response = try await self.callService(call, timeout: timeout) } catch { self.fail(mine); return }
+                if case .httpRequest(let reference, _, _) = flow.request {
+                    guard let http = host.http else { self.fail(mine); return }
+                    do {
+                        let params = ServerUIFlowEvaluator.httpParams(reference, flow: flow, context: taken.context)
+                        response = try await http.run(.init(requestId: reference.requestId, params: params, purpose: .read)).body
+                    } catch { self.fail(mine); return }
+                } else {
+                    guard let call = ServerUIFlowEvaluator.serviceCall(flow, context: taken.context), let timeout = flow.timeout else { self.fail(mine); return }
+                    do { response = try await self.callService(call, timeout: timeout) } catch { self.fail(mine); return }
+                }
                 guard self.generation == mine, !Task.isCancelled else { return }
                 self.lastServiceResponse = response
             }

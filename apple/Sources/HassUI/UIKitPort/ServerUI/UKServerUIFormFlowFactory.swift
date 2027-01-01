@@ -141,7 +141,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
                         case .photo: await self?.flow.capture(output)
                         }
                     }
-                })
+                }, onPhoto: { [weak self] data in Task { await self?.flow.capture(data) } })
             return UKServerUIFormControl(view: row, measuresInnerView: true,
                                          updatesOnEveryRender: armedWhen != nil) { _, enabled in row.update(enabled: enabled) }
         case let .datePresets(presets, _):

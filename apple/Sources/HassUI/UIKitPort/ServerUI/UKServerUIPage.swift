@@ -637,6 +637,15 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             }
             if !cellKey.isEmpty { entry.view.accessibilityIdentifier = component.node.id + "." + cellKey.replacingOccurrences(of: "#", with: ".") }
             switch component {
+            case .remoteImage(let remote):
+                if let view = entry.view as? UKServerUIRemoteImage {
+                    let reader = renderer.reader()
+                    view.configure(remote, server: renderer.pageContext.connection?.server, reader: reader,
+                        action: remote.action.map { action in { [weak renderer, weak self] in
+                            guard let renderer, let self else { return }
+                            try? renderer.activate(action, from: self, source: view)
+                        } })
+                }
             case .scheduleEditor(let definition):
                 if let view = entry.view as? UKServerUIScheduleEditorView {
                     view.bind(definition, store: renderer.scheduleStore, context: renderer.pageContext)
@@ -1642,6 +1651,7 @@ final class UKServerUINode {
         case section, row, localTabs, localControl, boundControl(ServerUICompositionDocument.BoundControl.Kind, ServerUICompositionDocument.BoundControl.Surface)
         case button, rowCollection
         case scheduleEditor
+        case remoteImage
         case infoBox, statusPill, pagedRow
         case collection, form, recipePart, pinnedActions
         case statusChip, statusRail, roomOverviewTile, weatherPanel
@@ -1698,6 +1708,7 @@ final class UKServerUINode {
         kind = Self.kind(component)
         if case .weatherPanel(let panel) = component { weatherKind = panel.panel } else { weatherKind = nil }
         switch component {
+        case .remoteImage: view = UKServerUIRemoteImage()
         case .scheduleEditor: view = UKServerUIScheduleEditorView()
         case .settingsControl: view = UKServerUISettingsAtom()
         case .statusChip: view = UKStatusChipView()
@@ -1786,6 +1797,7 @@ final class UKServerUINode {
 
     private static func kind(_ component: ServerUICompositionDocument.Component) -> Kind {
         switch component {
+        case .remoteImage: .remoteImage
         case .scheduleEditor: .scheduleEditor
         case .settingsControl(let control): .settingsControl(control.kind)
         case .climate: .climate

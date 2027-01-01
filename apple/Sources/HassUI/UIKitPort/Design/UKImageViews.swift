@@ -14,6 +14,7 @@ import UIKit
 @MainActor
 final class UKCachedImageView: UIView {
     var url: URL? { didSet { if url != oldValue { urlChanged() } } }
+    override var contentMode: UIView.ContentMode { didSet { imageView.contentMode = contentMode } }
     var pipeline: ImagePipeline = .shared
     /// Called once when nothing loads (callers switch to a fallback URL).
     var onFailure: (() -> Void)?
@@ -57,7 +58,7 @@ final class UKCachedImageView: UIView {
     private func showMemoryImage() {
         if let url, let cached = pipeline.memoryImage(for: url) {
             imageView.image = UIImage(cgImage: cached, scale: traitCollection.displayScale, orientation: .up)
-            shownKey = ImagePipeline.key(for: url)
+            shownKey = pipeline.cacheKey(for: url)
         }
     }
 
@@ -66,11 +67,11 @@ final class UKCachedImageView: UIView {
         if url == nil {
             imageView.image = nil
             shownKey = nil
-        } else if shownKey == nil || shownKey != url.map(ImagePipeline.key(for:)) {
+        } else if shownKey == nil || shownKey != url.map(pipeline.cacheKey(for:)) {
             // A different URL: the previous image stays until the next decodes.
             if let url, let cached = pipeline.memoryImage(for: url) {
                 imageView.image = UIImage(cgImage: cached, scale: traitCollection.displayScale, orientation: .up)
-                shownKey = ImagePipeline.key(for: url)
+                shownKey = pipeline.cacheKey(for: url)
             }
         }
         updatePlaceholder()
@@ -113,7 +114,7 @@ final class UKCachedImageView: UIView {
             for await next in pipeline.images(for: url, maxPixel: pixels) {
                 guard let self, !Task.isCancelled else { return }
                 yielded = true
-                show(UIImage(cgImage: next, scale: traitCollection.displayScale, orientation: .up), key: ImagePipeline.key(for: url))
+                show(UIImage(cgImage: next, scale: traitCollection.displayScale, orientation: .up), key: pipeline.cacheKey(for: url))
             }
             guard let self, !Task.isCancelled else { return }
             if !yielded {
@@ -153,6 +154,9 @@ final class UKRemoteImageView: UIView {
     private(set) var url: URL?
     private(set) var fallbackURL: URL?
     private(set) var placeholderSymbol: String
+    override var contentMode: UIView.ContentMode {
+        didSet { cached.contentMode = contentMode }
+    }
 
     /// Whether the picture has drawn or failed, for a content gate.
     var onReadyChange: ((Bool) -> Void)? {

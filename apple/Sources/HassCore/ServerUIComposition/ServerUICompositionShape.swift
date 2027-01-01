@@ -74,6 +74,9 @@ enum ServerUICompositionShape {
     static let operand = Shape.operand
     static let predicate = Shape.predicate
     static let callService = Shape.callService
+    static let httpID = Shape.pattern("^[a-z][a-z0-9_-]{0,63}$", 64)
+    static let httpParams = Shape.dictionary(.pattern("^[a-z][A-Za-z0-9_]{0,63}$", 64), .operand, 16)
+    static let httpRef = object(["type": fixed("http-request"), "requestId": httpID, "params": httpParams])
     static let whenUnknown = Shape.choice(ServerUIVisibility.WhenUnknown.allCases.map(\.rawValue))
 
     static let publication: Shape = {
@@ -627,7 +630,10 @@ enum ServerUICompositionShape {
             "domain": domainAction,
             "set-local": object(["type": fixed("set-local"), "stateId": id, "value": localValue]),
             "call-service": .callService,
-            "sequence": .json
+            "sequence": .json,
+            "http-request": object(["type": fixed("http-request"), "requestId": httpID, "params": httpParams,
+                "body": .optional(.operand), "confirmation": .optional(confirmation), "feedback": .optional(fixed("policy")),
+                "refresh": .optional(array(id, 8))])
         ]
         let plain = variants.filter { allowed?.contains($0.key) ?? true }
         guard ruled else { return .variant("type", plain) }
@@ -651,6 +657,12 @@ enum ServerUICompositionShape {
             object(base.merging(["type": fixed(type)]).merging(extra))
         }
         return .variant("type", shellNodes(base: base).merging([
+            "remote-image": node("remote-image", ["props": object([
+                "image": httpRef, "aspect": .choice(["1:1", "4:3", "3:2", "16:9", "card"]),
+                "fit": .choice(["cover", "contain"]), "corner": .choice(["none", "card"]), "placeholderSymbol": .text(80, blank: false)]),
+                "a11y": .variant("element", ["hidden": object(["element": fixed("hidden")]),
+                    "image": object(["element": fixed("image"), "label": textValue(.text(240, blank: false))])]),
+                "action": .optional(ruledAction)]),
             "component-ref": componentRef,
             "schedule-editor": node("schedule-editor", ["props": .scheduleEditor]),
             "status-chip": node("status-chip", ["props": object(statusProps), "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)]),

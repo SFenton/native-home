@@ -51,6 +51,8 @@ extension ServerUICompositionShape {
                                         "forecastType": .choice(ServerUIFlow.ForecastType.allCases.map(\.rawValue))])
         ])
         let request = Shape.variant("type", [
+            "http-request": object(["type": fixed("http-request"), "requestId": httpID, "params": httpParams,
+                "timeoutSeconds": .number(1, 30, integer: true), "responseShape": .flowShape]),
             "service-response": object([
                 "type": fixed("service-response"), "domain": service, "service": service,
                 "target": .optional(target),

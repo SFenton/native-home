@@ -1432,7 +1432,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if settingsExit(action), attachedSettingsProviders(from: page).contains(where: \.blocksExit) { throw blocked() }
         if action.leavesForm, nativeExitGate?.blocksExit(page) == true { throw blocked("/document/form") }
         switch action {
-        case .domain, .setLocal, .callService: break
+        case .domain, .setLocal, .callService, .httpRequest: break
         default:
             if page.blocksRecordExit || adaptive?.pages.contains(where: \.blocksRecordExit) == true {
                 throw blocked("/document/dataSources")
@@ -1444,6 +1444,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if isBusy {
             if case .domain = action { throw blocked() }
             if case .callService = action { throw blocked() }
+            if case .httpRequest = action { throw blocked() }
             if case .setLocal = action { throw blocked("/document/localState") }
             if let pending, pending.page !== page { throw blocked() }
             pending = Pending(page: page, source: source, action: action, symbol: symbol)
@@ -1521,6 +1522,30 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self)
                     })
                     if outcome.state == .failed { self.callRunner.recordFailure(visual) }
+                    completion?(outcome.state == .succeeded)
+                }
+            case .httpRequest(let http):
+                let reader = reader(control: control, controlValues: controlValues)
+                if let confirmation = http.confirmation, !confirmed {
+                    if case .additional(let style, let title, let message, let confirm, let cancel, let destructive) = confirmation {
+                        let alert = UIAlertController(title: title, message: message, preferredStyle: style == .dialog ? .actionSheet : .alert)
+                        alert.addAction(UIAlertAction(title: cancel, style: .cancel))
+                        alert.addAction(UIAlertAction(title: confirm, style: destructive ? .destructive : .default) { [weak self] _ in
+                            guard let self else { return }
+                            try? self.perform(action, from: page, source: source, confirmed: true, completion: completion)
+                        })
+                        if let popover = alert.popoverPresentationController { popover.sourceView = source ?? page.view; popover.sourceRect = source?.bounds ?? page.view.bounds }
+                        page.present(alert, animated: true); break
+                    }
+                }
+                Task { [weak self] in
+                    guard let self else { return }
+                    let key = site ?? source?.accessibilityIdentifier ?? page.surfaceID
+                    let success = await self.callRunner.http(http, reader: reader, site: key) { [weak self] ids in
+                        guard let self else { return }
+                        for id in ids { await self.collections[id]?.refresher?() }
+                    }
+                    completion?(success)
                 }
             case .conditional: break  // resolved to a plain action before this switch
             }
@@ -1580,7 +1605,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             var seen = Set<ObjectIdentifier>()
             return sequence.navigation.compactMap(UKServerUIActionHost.navigation).flatMap { exitForms($0, from: page) }
                 .filter { seen.insert(ObjectIdentifier($0)).inserted }
-        case .domain, .setLocal, .callService, .conditional: pages = []
+        case .domain, .setLocal, .callService, .httpRequest, .conditional: pages = []
         }
         var seen = Set<ObjectIdentifier>()
         return pages.compactMap(\.formView).filter { seen.insert(ObjectIdentifier($0)).inserted }
@@ -1623,7 +1648,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             return power.projection(entityID: id, symbol: "").spec.phase == .ready
         case .push: return true
         case .callService: return pageContext.caller != nil
-        case .sequence(let sequence): return (!sequence.callsService || pageContext.caller != nil) && !callRunner.isSending(node: site ?? page.surfaceID)
+        case .sequence(let sequence):
+            return (!sequence.callsService || pageContext.caller != nil)
+                && (!sequence.callsHTTP || (pageContext.connection != nil && pageContext.session?.tokens != nil))
+                && !callRunner.isSending(node: site ?? page.surfaceID)
+        case .httpRequest: return pageContext.connection != nil && pageContext.session?.tokens != nil
         case .setLocal(let id, let value):
             return publication.document.localState.first(where: { $0.id == id })?.accepts(value) == true
         case .conditional(let rule):

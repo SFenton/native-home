@@ -76,6 +76,7 @@ public struct ServerUIFlow: Equatable, Sendable {
 
     /// How a flow gets its data.
     public enum Request: Equatable, Sendable {
+        case httpRequest(ServerUIHttpReference, timeoutSeconds: Int, responseShape: ServerUIFlowShape)
         /// A Home Assistant service that answers with data; `responseShape` is the authored shape of the answer.
         case serviceResponse(domain: String, service: String, target: [String: ServerUIOperand]?, data: ServerUIOperand?,
                              timeoutSeconds: Int, responseShape: ServerUIFlowShape)
@@ -219,6 +220,7 @@ public struct ServerUIFlow: Equatable, Sendable {
     var operands: [ServerUIOperand] {
         var result = parameters.map(\.value)
         switch request {
+        case .httpRequest(let reference, _, _): result += reference.params.values
         case .serviceResponse(_, _, let target, let data, _, _): result += (target.map { Array($0.values) } ?? []) + (data.map { [$0] } ?? [])
         case .none(let value): result.append(value)
         default: break
@@ -250,8 +252,10 @@ public struct ServerUIFlow: Equatable, Sendable {
     /// How long a service call may take: the request's own `timeoutSeconds` (the schema holds it to 1 through 30; the Studio sets no other
     /// default). `nil` for a request that makes no call.
     public var timeout: Duration? {
-        guard case .serviceResponse(_, _, _, _, let seconds, _) = request else { return nil }
-        return .seconds(min(30, max(1, seconds)))
+        switch request {
+        case .serviceResponse(_, _, _, _, let seconds, _), .httpRequest(_, let seconds, _): return .seconds(min(30, max(1, seconds)))
+        default: return nil
+        }
     }
 
     /// Whether the flow's data is the entities the app holds (an `entities` or `entity-attribute` request), so it has none before the first states arrive.
@@ -267,7 +271,7 @@ public struct ServerUIFlow: Equatable, Sendable {
         switch request {
         case .entities(let ids, _): ids
         case .entityAttribute(let id, _, _): [id]
-        case .serviceResponse: refresh?.entityIds ?? []
+        case .serviceResponse, .httpRequest: refresh?.entityIds ?? []
         default: []
         }
     }

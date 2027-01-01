@@ -88,12 +88,12 @@ struct ServerUIFormFlowEngineTests {
                            reuse: Bool = false, idempotencyKey: String? = nil,
                            then: [String] = [], assign: [ServerUIFormFlow.Assignment] = [],
                            status: [ServerUIFormFlow.Status] = [], blocksSubmit: Bool = false,
-                           timeout: Int = 1) -> ServerUIFormFlow.Operation {
+                           timeout: Int = 1, http: ServerUIFormFlow.Operation.HTTP? = nil) -> ServerUIFormFlow.Operation {
         ServerUIFormFlow.Operation(id: id, kind: .response, service: service ?? "fixture.\(id)", target: nil,
                                    data: data, timeoutSeconds: timeout, mode: mode, busyText: .literal(.string("Busy")),
                                    when: nil, reuse: reuse, idempotencyKey: idempotencyKey, failWhen: nil,
                                    failureText: .literal(.string(failure)), blocksSubmit: blocksSubmit,
-                                   assign: assign, then: then, status: status, exitWhileBusy: nil)
+                                   assign: assign, then: then, status: status, exitWhileBusy: nil, http: http)
     }
 
     private func flow(operations: [ServerUIFormFlow.Operation],
@@ -122,6 +122,30 @@ struct ServerUIFormFlowEngineTests {
     }
 
     private func flush(_ count: Int = 100) async { for _ in 0..<count { await Task.yield() } }
+
+    @Test func httpOperationsUseTheActionEngineWithoutAServiceAndKeepRawCapture() async {
+        let host = ServerUIFormFlowManualHost()
+        let http = ServerUIFormFlow.Operation.HTTP(requestId: "demo-items", body: .literal(.string("body")))
+        let op = operation("op0", service: "", mode: .blocking, http: http)
+        let engine = ServerUIFormFlowEngine(flow: flow(operations: [op]), reader: ServerUIFormFlowEmptyReading(), host: host)
+        await engine.press("primary")
+        #expect(host.requests.first?.service == "")
+        #expect(host.requests.first?.http == http)
+        #expect(host.requests.first?.body == .string("body"))
+        #expect(engine.states["op0"] == .succeeded)
+        let upload = ServerUIFormFlow.Operation.HTTP(requestId: "demo-upload", upload: true)
+        let uploadOp = operation("upload", service: "", mode: .blocking, http: upload)
+        let field = ServerUIFormFlow.Field(id: "photo", key: nil, label: "Photo",
+            control: .camera(.photo(.init(maxSide: 640, quality: 0.8, shutterLabel: "Capture", onCapture: [.run(operation: "upload")]))),
+            placeholder: nil, required: false, visibleWhen: nil, enabledWhen: nil)
+        let camera = ServerUIFormFlowEngine(flow: flow(operations: [uploadOp], fields: [field], primaryActions: []),
+                                            reader: ServerUIFormFlowEmptyReading(), host: host)
+        let bytes = Data([1, 2, 3])
+        await camera.capture(bytes)
+        #expect(host.requests.last?.http == upload)
+        #expect(host.requests.last?.uploadData == bytes)
+        #expect(camera.states["upload"] == .succeeded)
+    }
 
     @Test func concurrencyIsCappedAtFourAndQueuedInFifoOrder() async throws {
         let operations = (0..<5).map { operation("op\($0)") }
