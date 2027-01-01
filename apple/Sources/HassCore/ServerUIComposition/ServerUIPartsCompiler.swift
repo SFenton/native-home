@@ -55,10 +55,15 @@ extension ServerUICompositionCompiler {
             if c.value["icon"] == nil { add(.invalidCombination, props.path("glyph")) }
         }
         if props.value["face"] != nil {
-            require("check-face")
-            parts.face = try props.e("face")
-            if !asRow { add(.invalidCombination, props.path("face")) }
-            if check, c.value["icon"] != nil { add(.invalidCombination, c.path("icon")) }
+            let face: ServerUIRowParts.Face = try props.e("face")
+            parts.face = face
+            if face == .dropdown || face == .segmented {
+                if kind != .choice { add(.invalidCombination, props.path("face")) }
+            } else {
+                require("check-face")
+                if !asRow { add(.invalidCombination, props.path("face")) }
+                if check, c.value["icon"] != nil { add(.invalidCombination, c.path("icon")) }
+            }
         }
         if props.value["checkTint"] != nil {
             require("check-face")

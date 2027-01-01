@@ -136,43 +136,15 @@ final class UKVacuumSettingRow: UIView {
     /// The canonical row with the menu as its accessory (under the text at accessibility sizes); the menu carries the title as its name.
     private func rebuild() {
         content?.removeFromSuperview()
-        let row = UKRowView(.init(setting.title, symbol: symbol), accessory: menu(), surface: .sheet)
+        let picker = UKDropdownButton(label: setting.title, identifier: "vacuum.setting.\(setting.title)")
+        picker.update(value: setting.valueLabel, actions: setting.options.map { option in
+            UIAction(title: setting.label(for: option), state: option == setting.value ? .on : .off) { [onSelect] _ in onSelect(option) }
+        }, enabled: !setting.isDisabled, hint: setting.detail ?? "")
+        let row = UKRowView(.init(setting.title, symbol: symbol), accessory: picker, surface: .sheet)
         row.isTextAccessible = false
         addSubview(row)
         row.ukPin(to: self)
         content = row
-    }
-
-    private func menu() -> UIView {
-        let button = UIButton(type: .system)
-        var configuration = UIButton.Configuration.plain()
-        configuration.title = setting.valueLabel
-        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-            var attributes = attributes
-            attributes.font = UIFont.ukFont(.body)
-            return attributes
-        }
-        configuration.image = UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(font: UIFont.ukFont(.footnote, weight: .semibold)))
-        configuration.imagePlacement = .trailing
-        configuration.imagePadding = HassTokens.Spacing.xs
-        configuration.contentInsets = .zero
-        configuration.titleLineBreakMode = .byWordWrapping
-        configuration.baseForegroundColor = setting.isDisabled ? UKDesignInk.secondary : UKDesignInk.action
-        button.configuration = configuration
-        button.contentHorizontalAlignment = .trailing
-        button.showsMenuAsPrimaryAction = true
-        button.menu = UIMenu(options: .displayInline, children: setting.options.map { option in
-            UIAction(title: setting.label(for: option), state: option == setting.value ? .on : .off) { [onSelect] _ in onSelect(option) }
-        })
-        button.isEnabled = !setting.isDisabled
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
-        // A short value ("1x" and a chevron) is under 44 pt wide: the menu is still a full target (HIG: 44 x 44 pt).
-        button.widthAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
-        button.accessibilityLabel = setting.title
-        button.accessibilityValue = setting.valueLabel
-        button.accessibilityHint = setting.detail ?? ""
-        button.accessibilityIdentifier = "vacuum.setting.\(setting.title)"
-        return button
     }
 }
 

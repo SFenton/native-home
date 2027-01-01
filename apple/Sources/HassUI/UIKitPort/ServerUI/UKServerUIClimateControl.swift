@@ -17,7 +17,7 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
     private var row: UKRowView?
     private var toggle: UKControllerToggle?
     private var check: UKCheckRow?
-    private var picker: UKHubPicker?
+    private var picker: UKDropdownButton?
     private var hub: UKThermostatHubPill?
     private var choices: [(ServerUIClimateControl.Choice, UKClimateOptionButton, UKClimateOptionRow)] = []
     private var pinnedTarget: String?
@@ -197,17 +197,7 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
                 row.setAccessory(toggle)
                 self.toggle = toggle
             case .mode, .fan, .preset:
-                let picker = UKHubPicker(label: control.node.title, identifier: control.node.id) { [weak self, weak adapter] option in
-                    guard let self, let adapter else { return }
-                    let target = self.pinnedTarget ?? adapter.target
-                    let intent: ClimateConfiguredIntent
-                    switch props.kind {
-                    case .mode: intent = .mode(target, option)
-                    case .fan: intent = .fan(target, option)
-                    default: intent = .preset(target, option)
-                    }
-                    self.send(intent, target: target, expected: control)
-                }
+                let picker = UKDropdownButton(label: control.node.title, identifier: control.node.id)
                 row.setAccessory(picker)
                 self.picker = picker
             default:
@@ -351,12 +341,8 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
         if let picker {
             let selected = adapter.selected(props.kind)
             let value = pending ? props.loadingText : props.choices?.first { $0.value == selected }?.label ?? props.unavailableText
-            picker.update(value: value, symbol: nil,
-                          options: supported.map { .init(value: $0.value, label: $0.label, icon: nil, description: $0.detail) },
-                          selected: selected)
-            // Use authored SF symbols rather than the legacy MDI option table.
-            picker.menu = UIMenu(children: supported.map { choice in
-                let target = adapter.target
+            picker.update(value: value, actions: supported.map { choice in
+                let target = self.pinnedTarget ?? adapter.target
                 return UIAction(title: choice.label, image: UIImage(systemName: ServerUISymbolFallback.resolve(choice.icon)),
                                 state: selected == choice.value ? .on : .off) { [weak self] _ in
                     let intent: ClimateConfiguredIntent
@@ -367,8 +353,7 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
                     }
                     self?.send(intent, target: target, expected: definition)
                 }
-            })
-            picker.isEnabled = enabled && !supported.isEmpty
+            }, enabled: enabled)
         }
         for (choice, button, option) in choices {
             button.isHidden = !supported.contains { $0.value == choice.value }

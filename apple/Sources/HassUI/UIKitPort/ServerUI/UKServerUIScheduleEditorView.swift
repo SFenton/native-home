@@ -209,7 +209,7 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         } else {
             for field in definition.fields where visible.contains(field.key) {
                 if let dial = fieldViews[field.key] as? UKDialControlView { apply(dial, field) }
-                if let picker = fieldViews[field.key] as? UKHubPicker { apply(picker, field) }
+                if let dropdown = fieldViews[field.key] as? UKDropdownRow { apply(dropdown, field) }
                 if case .choice(.grid, let options, _) = field.kind {
                     for (button, option) in zip(choiceButtons[field.key] ?? [], options) {
                         button.show(chosen: draft.values[field.key] == option.value.json)
@@ -237,11 +237,10 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         switch field.kind {
         case .choice(let style, let options, _):
             if style == .menu {
-                let picker = UKHubPicker(label: field.label, identifier: id) { _ in }
-                apply(picker, field)
-                fieldViews[field.key] = picker
-                let row = UKRowView(.init(field.label, style: .module), accessory: picker, surface: .sheet)
-                view = UKModuleListView(hasGlyphs: false, surface: .sheet, rows: [row])
+                let dropdown = UKDropdownRow(title: field.label, identifier: id, surface: .sheet)
+                apply(dropdown, field)
+                fieldViews[field.key] = dropdown
+                view = dropdown
             } else {
                 let stack = UIStackView(); stack.axis = .vertical; stack.spacing = 8
                 stack.addArrangedSubview(UKBedroomField.labeled(field.label, field: UIView()))
@@ -289,11 +288,11 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         }
         return view
     }
-    private func apply(_ picker: UKHubPicker, _ field: ServerUIScheduleEditor.Field) {
+    private func apply(_ dropdown: UKDropdownRow, _ field: ServerUIScheduleEditor.Field) {
         guard case .choice(_, let options, _) = field.kind else { return }
         let selected = draft.values[field.key]
         let current = options.first { $0.value.json == selected }
-        picker.update(value: current?.label ?? field.label, symbol: nil, actions: options.map { option in
+        dropdown.update(value: current?.label ?? field.label, actions: options.map { option in
             UIAction(title: option.label, image: option.icon.flatMap { UIImage(systemName: $0.drawn) },
                      state: selected == option.value.json ? .on : .off) { [weak self] _ in
                 self?.draft.values[field.key] = option.value.json

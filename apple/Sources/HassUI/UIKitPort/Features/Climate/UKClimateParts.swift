@@ -54,79 +54,6 @@ final class UKClimateNoticeView: UIView {
 
 // MARK: - Hub pill
 
-/// A pop-up menu of choices, the current one checked (`HubPicker`): the current value beside a glyph and an up-down chevron,
-/// at least 44 pt each way. HIG: Pop-up buttons.
-@MainActor
-final class UKHubPicker: UIButton {
-    private let label: String
-    private let onSelect: (String) -> Void
-    private let content = UIStackView()
-    private let symbolView = UIImageView()
-    private let valueLabel = UILabel.uk(.body, ink: UKInk.action, lines: 1)
-    private let chevron = UIImageView()
-
-    init(label: String, identifier: String, onSelect: @escaping (String) -> Void) {
-        self.label = label
-        self.onSelect = onSelect
-        super.init(frame: .zero)
-        showsMenuAsPrimaryAction = true
-        symbolView.tintColor = UKInk.action
-        symbolView.isAccessibilityElement = false
-        symbolView.setContentHuggingPriority(.required, for: .horizontal)
-        chevron.image = UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(font: UKFont.footnoteEmphasis()))
-        chevron.tintColor = UKInk.action
-        chevron.isAccessibilityElement = false
-        chevron.setContentHuggingPriority(.required, for: .horizontal)
-        valueLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-        setContentHuggingPriority(.required, for: .horizontal)
-        setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-        content.axis = .horizontal
-        content.alignment = .center
-        content.spacing = 4
-        content.isUserInteractionEnabled = false
-        content.addArrangedSubview(symbolView)
-        content.addArrangedSubview(valueLabel)
-        content.addArrangedSubview(chevron)
-        content.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(content)
-        NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: topAnchor),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor),
-            content.leadingAnchor.constraint(equalTo: leadingAnchor),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor),
-            widthAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget),
-            heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget),
-        ])
-        accessibilityIdentifier = identifier
-        accessibilityLabel = label
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override var intrinsicContentSize: CGSize {
-        CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
-    }
-
-    /// Shows the current value and the choices.
-    func update(value: String, symbol: String?, options: [ClimateLogic.Option], selected: String?, systemIcons: Bool = false) {
-        update(value: value, symbol: symbol, actions: options.map { option in
-            UIAction(title: option.label, image: UIImage(systemName: systemIcons ? option.icon ?? "thermometer" : ClimateStyle.symbol(option.icon ?? "mdi:thermometer-check")),
-                     state: option.value == selected ? .on : .off) { [weak self] _ in self?.onSelect(option.value) }
-        })
-    }
-
-    /// Shows the current value with caller-supplied menu actions (shared by Climate and generic ServerUI forms).
-    func update(value: String, symbol: String?, actions: [UIAction], enabled: Bool = true) {
-        valueLabel.text = value
-        symbolView.isHidden = symbol == nil
-        symbolView.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(font: UKFont.bodyEmphasis())) }
-        accessibilityValue = value
-        isEnabled = enabled && !actions.isEmpty
-        menu = UIMenu(children: actions)
-        invalidateIntrinsicContentSize()
-    }
-}
-
 /// The physical thermostat's pill (`ThermostatHubPill`): one thin module with the hub's glyph tinted by `hvac_action`, its name
 /// and state, and the mode and fan as two pop-up menus that each show their current value beside a glyph. At accessibility sizes
 /// the menus drop under the text and show the value alone.
@@ -140,8 +67,10 @@ final class UKThermostatHubPill: UIView {
     private let info = UIStackView()
     private let main = UIStackView()
     private let pickers = UIStackView()
-    private let modePicker: UKHubPicker
-    private let fanPicker: UKHubPicker
+    private let modePicker: UKDropdownButton
+    private let fanPicker: UKDropdownButton
+    private let onMode: (String) -> Void
+    private let onFan: (String) -> Void
     private var lastTint: UIColor?
     private var stacked: Bool { traitCollection.isAccessibilitySize }
 
@@ -161,8 +90,10 @@ final class UKThermostatHubPill: UIView {
     /// Value/closure entry point for composed controls; the legacy binding initializer is unchanged.
     init(title: String, symbol: String, identifier: String, modeLabel: String, fanLabel: String,
          onMode: @escaping (String) -> Void, onFan: @escaping (String) -> Void) {
-        modePicker = UKHubPicker(label: modeLabel, identifier: identifier + ".mode", onSelect: onMode)
-        fanPicker = UKHubPicker(label: fanLabel, identifier: identifier + ".fan", onSelect: onFan)
+        self.onMode = onMode
+        self.onFan = onFan
+        modePicker = UKDropdownButton(label: modeLabel, identifier: identifier + ".mode")
+        fanPicker = UKDropdownButton(label: fanLabel, identifier: identifier + ".fan")
         super.init(frame: .zero)
         icon.image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: UKFont.preferred(.title2)))
         icon.contentMode = .center
@@ -234,14 +165,19 @@ final class UKThermostatHubPill: UIView {
         }
         stateLabel.text = state
         info.accessibilityLabel = "\(nameLabel.text ?? ""), \(state)"
+        func actions(for options: [ClimateLogic.Option], selected: String?, send: @escaping (String) -> Void) -> [UIAction] {
+            options.map { option in
+                let symbol = systemIcons ? (option.icon ?? "thermometer") : ClimateStyle.symbol(option.icon ?? "mdi:thermometer-check")
+                return UIAction(title: option.label, image: UIImage(systemName: symbol),
+                                state: option.value == selected ? .on : .off) { _ in send(option.value) }
+            }
+        }
         modePicker.update(value: state, symbol: stacked ? nil : modeSymbol,
-                          options: modes, selected: mode, systemIcons: systemIcons)
-        modePicker.isEnabled = enabled && !modes.isEmpty
+                          actions: actions(for: modes, selected: mode, send: onMode), enabled: enabled)
         fanPicker.isHidden = fans.isEmpty
         if !fans.isEmpty {
             fanPicker.update(value: fanText, symbol: stacked ? nil : fanSymbol,
-                             options: fans, selected: fan, systemIcons: systemIcons)
-            fanPicker.isEnabled = enabled
+                             actions: actions(for: fans, selected: fan, send: onFan), enabled: enabled)
         }
     }
 }

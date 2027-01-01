@@ -35,7 +35,7 @@ extension ServerUIRowParts.Metrics {
 }
 
 extension ServerUIRowParts.Face {
-    static let allNames = ["switch", "check"]
+    static let allNames = ["switch", "check", "dropdown", "segmented"]
 }
 
 extension ServerUIRowParts.CheckTint {
