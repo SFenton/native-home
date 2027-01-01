@@ -138,8 +138,8 @@ struct ServerUIFormFlowEvaluationTests {
         }
     }()
 
-    @Test func theCorpusContainsAllFortyThreeNormativeCases() {
-        #expect(Self.cases.count == 43)
+    @Test func theCorpusContainsAllFortySixNormativeCases() {
+        #expect(Self.cases.count == 46)
         #expect(Self.cases.map { "\($0.file).json" } == ((try? FileManager.default.contentsOfDirectory(atPath: Self.directory.path)) ?? [])
             .filter { $0.hasPrefix("form-flow-") && $0.hasSuffix(".json") }.sorted())
     }

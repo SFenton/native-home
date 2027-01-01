@@ -136,6 +136,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "details"
         ],
@@ -156,6 +158,8 @@
         "error": "Zulu title is required.",
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "details"
         ],

@@ -301,8 +301,12 @@ struct EverShelfClientTests {
 
         // A non-object envelope is not unwrapped.
         let outer: JSONValue = .object(["service_response": .string("x"), "found": .bool(false)])
-        #expect(EverShelfClient.payload(outer) == outer)
+        let payload = EverShelfClient.payload
+        #expect(payload(outer) == outer)
         #expect(EverShelfClient.payload(.null) == .null)
+        let inner = JSONValue.object(["id": .number(42)])
+        #expect(payload(.object(["service_response": inner])) == inner)
+        #expect(payload(.object(["service_response": .string("invalid")])) == .object(["service_response": .string("invalid")]))
     }
 
     @Test func helpers() {

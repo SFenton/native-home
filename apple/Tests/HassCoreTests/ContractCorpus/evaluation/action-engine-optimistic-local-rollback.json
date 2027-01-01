@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-local-rollback",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "show",
+        "optimistic": [
+          {
+            "target": {
+              "type": "local-state",
+              "stateId": "demo"
+            },
+            "value": {
+              "type": "literal",
+              "value": true
+            }
+          }
+        ]
+      }
+    ],
+    "undo": {
+      "message": {
+        "type": "literal",
+        "value": "Changed."
+      },
+      "rollback": true
+    },
+    "observeLocal": true
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "undo": true
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "local": false,
+    "toast": true
+  }
+}

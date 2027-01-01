@@ -43,6 +43,14 @@ public struct ServerUICallService: Equatable, Sendable {
     public let target: [String: ServerUIOperand]
     public let data: [String: ServerUIOperand]
     public let optimistic: [Optimistic]
+    public let optimisticEntries: [JSONValue]
+    public let timeoutSeconds: Int?
+    public var revertMs: Int? {
+        let legacy = optimistic.map { Int($0.revertAfterSeconds * 1000) }
+        return (legacy + optimisticEntries.compactMap { entry in
+            entry["target"]?["type"]?.string == "local-state" ? nil : ServerUIActionEngine.revertMs(entry)
+        }).max()
+    }
     /// `policy` sends at once; `additional` asks first.
     public let confirmation: ServerUICompositionDocument.Confirmation
     /// Users who skip the confirmation (Home Assistant's `exemptions`).
@@ -53,7 +61,8 @@ public struct ServerUICallService: Equatable, Sendable {
     /// Creates a call.
     public init(domain: String, service: String, target: [String: ServerUIOperand] = [:], data: [String: ServerUIOperand] = [:],
                 optimistic: [Optimistic] = [], confirmation: ServerUICompositionDocument.Confirmation = .policy,
-                exemptUserIds: [String] = [], confirmWhen: ServerUIPredicate? = nil) {
+                exemptUserIds: [String] = [], confirmWhen: ServerUIPredicate? = nil,
+                optimisticEntries: [JSONValue] = [], timeoutSeconds: Int? = nil) {
         self.domain = domain
         self.service = service
         self.target = target
@@ -62,12 +71,15 @@ public struct ServerUICallService: Equatable, Sendable {
         self.confirmation = confirmation
         self.exemptUserIds = exemptUserIds
         self.confirmWhen = confirmWhen
+        self.optimisticEntries = optimisticEntries
+        self.timeoutSeconds = timeoutSeconds
     }
 
     /// Every source id the call reads or shows optimistically.
     public var sourceIds: Set<String> {
         let operands = Array(target.values) + Array(data.values)
-        return operands.reduce(into: Set(optimistic.map(\.sourceId)).union(confirmWhen?.sourceIds ?? [])) { $0.formUnion($1.sourceIds) }
+        let targets = optimisticEntries.compactMap { $0["target"]?["sourceId"]?.string }
+        return operands.reduce(into: Set(optimistic.map(\.sourceId)).union(targets).union(confirmWhen?.sourceIds ?? [])) { $0.formUnion($1.sourceIds) }
     }
 
     /// Whether the call reads the control value from at least one target or data operand.

@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "name": "action-engine-retry-safe-same-uuid",
+  "subject": {
+    "kind": "retry",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "retrySafe": true,
+        "idempotencyKey": "key",
+        "timeoutSeconds": 1
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "error": "transport"
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "first"
+    ]
+  }
+}

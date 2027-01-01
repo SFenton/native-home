@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-attribute-retained",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "optimistic": [
+          {
+            "target": {
+              "type": "ha-entity",
+              "sourceId": "light.demo_lamp",
+              "path": [
+                "attributes",
+                "brightness"
+              ]
+            },
+            "value": {
+              "type": "literal",
+              "value": 100
+            },
+            "revertMs": 1000,
+            "clearOn": "confirmation"
+          }
+        ]
+      }
+    ],
+    "initial": {
+      "live": [
+        {
+          "id": "light.demo_lamp",
+          "path": [
+            "attributes",
+            "brightness"
+          ],
+          "value": 10
+        }
+      ]
+    },
+    "read": {
+      "id": "light.demo_lamp",
+      "path": [
+        "attributes",
+        "brightness"
+      ]
+    },
+    "observePending": true
+  },
+  "events": [
+    {
+      "start": true,
+      "expect": {
+        "entity": 100,
+        "pending": true
+      }
+    },
+    {
+      "settle": "first",
+      "expect": {
+        "entity": 100,
+        "pending": true
+      }
+    },
+    {
+      "live": {
+        "id": "light.demo_lamp",
+        "path": [
+          "attributes",
+          "brightness"
+        ],
+        "value": 50
+      },
+      "expect": {
+        "entity": 100,
+        "pending": true
+      }
+    },
+    {
+      "live": {
+        "id": "light.demo_lamp",
+        "path": [
+          "attributes",
+          "brightness"
+        ],
+        "value": 100
+      },
+      "expect": {
+        "entity": null,
+        "pending": false
+      }
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first"
+    ],
+    "pending": false,
+    "entity": null
+  }
+}

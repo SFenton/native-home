@@ -626,7 +626,8 @@ enum ServerUICompositionShape {
             "dismiss-then-push": object(["type": fixed("dismiss-then-push"), "destination": push]),
             "domain": domainAction,
             "set-local": object(["type": fixed("set-local"), "stateId": id, "value": localValue]),
-            "call-service": .callService
+            "call-service": .callService,
+            "sequence": .json
         ]
         let plain = variants.filter { allowed?.contains($0.key) ?? true }
         guard ruled else { return .variant("type", plain) }

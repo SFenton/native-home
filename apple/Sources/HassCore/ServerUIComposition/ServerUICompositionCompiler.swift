@@ -75,11 +75,13 @@ struct ServerUICompositionCompiler {
     /// The document's decoded style library, which `state-tile` nodes check their bindings against.
     private var stateLibrary: ServerUIStateStyleLibrary?
     private var localActions: [(String, D.LocalValue, String)] = []
+    private var actionLocalRefs: [(id: String, raw: JSONValue, pointer: String)] = []
     var continuousLocalRefs: [(String, String, (Double, Double, Double)?)] = []
     var continuousLiterals: [(String, D.LocalValue, String)] = []
     /// Expressions' source references, checked once every source is known.
     var expressionRefs: [ServerUIExpressionParser.Reference] = []
     private var optimisticRefs: [(sourceId: String, pointer: String)] = []
+    private var actionOptimisticTargets: [(id: String, kind: String, key: String?, pointer: String)] = []
     /// Whether `control` operands are valid where the action being compiled sits (a bound control's own calls).
     var controlContext = false
     /// Stopper ids for the one call owned by a dial control; `nil` keeps the plain control dialect.
@@ -172,7 +174,9 @@ struct ServerUICompositionCompiler {
         // The vacuum kinds the generic parts can draw become those parts here, after the document was checked as written.
         document = ServerUIVacuumLowering.lower(document)
         try Self.checkKnownCapabilities(capabilities, accepting: known)
-        guard ServerUITileInkDefault.matches(capabilities, requirements: requirements) else { throw Issue(.capabilityManifestMismatch, "/capabilities") }
+        guard ServerUITileInkDefault.matches(capabilities, requirements: requirements) else {
+            throw Issue(.capabilityManifestMismatch, "/capabilities")
+        }
         let manifest = try root.field("document").field("assets")
         let digest = SHA256.hash(data: Data(ServerUICompositionJSON.canonical(manifest.value).utf8))
             .map { String(format: "%02x", $0) }.joined()
@@ -1191,6 +1195,10 @@ struct ServerUICompositionCompiler {
                                       confirmWhen: confirmWhen(c.field("confirmation"))))
         case "conditional": return try conditionalAction(c, bedSideDisc: bedSideDisc)
         case "call-service": return try .callService(callService(c))
+        case "sequence":
+            require("action-sequence")
+            let sequence = try ServerUIActionSequence(c.value, at: c.pointer, compiler: &self)
+            return .sequence(sequence)
         case "push": require("actions.navigation"); return try .push(push(c))
         case "select-tab":
             require("actions.navigation")
@@ -1242,12 +1250,43 @@ struct ServerUICompositionCompiler {
         return value
     }
 
+    mutating func actionOperand(_ json: JSONValue, at pointer: String) throws -> ServerUIOperand {
+        require("call-service")
+        var parser = ServerUIExpressionParser(allowControl: controlContext, formFlow: true, formFlowStructureOnly: true, scope: repeatScope, action: true)
+        let value = parser.operand(json, at: pointer)
+        try absorb(parser)
+        guard let value else { throw Issue(.invalidValue, pointer) }
+        return value
+    }
+
+    mutating func actionPredicate(_ json: JSONValue, at pointer: String) throws -> ServerUIPredicate {
+        require("call-service")
+        var parser = ServerUIExpressionParser(allowControl: controlContext, formFlow: true, formFlowStructureOnly: true, scope: repeatScope, action: true)
+        let value = parser.predicate(json, at: pointer)
+        try absorb(parser)
+        guard let value else { throw Issue(.invalidValue, pointer) }
+        return value
+    }
+
+    mutating func actionOptimisticTarget(_ id: String, kind: String, key: String?, at pointer: String) {
+        actionOptimisticTargets.append((id, kind, key, pointer))
+        if kind == "ha-entity" { optimisticRefs.append((id, pointer + "/sourceId")) }
+    }
+
+    mutating func actionLocal(_ id: String, _ raw: JSONValue, at pointer: String) {
+        actionLocalRefs.append((id, raw, pointer))
+    }
+
     mutating func callService(_ c: Cursor) throws -> ServerUICallService {
         require("call-service")
         var parser = ServerUIExpressionParser(allowControl: controlContext, controlStoppers: controlStoppers, scope: repeatScope)
         let value = parser.callService(c.value, at: c.pointer)
         try absorb(parser)
         guard let value else { throw Issue(.invalidValue, c.pointer) }
+        for (index, entry) in (c.value["optimistic"]?.array ?? []).enumerated() where entry["target"] != nil {
+            let at = c.pointer + "/optimistic/\(index)"
+            try ServerUIActionSequence.validateOptimistic(entry, at: at, compiler: &self)
+        }
         return value
     }
 
@@ -1796,7 +1835,11 @@ struct ServerUICompositionCompiler {
             let style = try props.value["style"] == nil ? D.PinnedActions.Style.floating : props.e("style")
             if style == .form { require("pinned-form-actions") }
             let items = try props.field("items").array().map {
-                try D.PinnedActions.Item(id: $0.s("id"), title: $0.s("title"), icon: symbol($0.field("icon")),
+                if style != .form, let type = $0.value["action"]?["type"]?.string,
+                   ["domain", "set-local", "call-service", "sequence"].contains(type) {
+                    add(.invalidCombination, $0.path("action") + "/type")
+                }
+                return try D.PinnedActions.Item(id: $0.s("id"), title: $0.s("title"), icon: symbol($0.field("icon")),
                     prominent: $0.b("prominent"), showsTitle: $0.b("showsTitle"),
                     action: style == .form ? action($0.field("action")) : navigationAction($0.field("action")),
                     role: $0.value["role"] == nil ? nil : $0.e("role"), stateProviderId: $0.optionalString("stateProviderId"))
@@ -2462,6 +2505,30 @@ struct ServerUICompositionCompiler {
                 if !field.accepts(value) { add(.bindingType, pointer + "/value") }
             } else { add(.invalidReference, pointer + "/stateId") }
         }
+        for ref in actionLocalRefs {
+            guard let field = localFields.first(where: { $0.id == ref.id }) else { add(.invalidReference, ref.pointer + "/stateId"); continue }
+            let raw = ref.raw
+            if let type = raw["type"]?.string, ["string", "number", "boolean"].contains(type), let value = raw["value"] {
+                let scalar: D.LocalValue? = switch type {
+                case "string": value.string.map(D.LocalValue.string)
+                case "number": value.number.map(D.LocalValue.number)
+                case "boolean": value.bool.map(D.LocalValue.boolean)
+                default: nil
+                }
+                if let scalar, !field.accepts(scalar) { add(.bindingType, ref.pointer + "/value") }
+            } else if let type = raw["type"]?.string {
+                let kind: String? = switch type {
+                case "literal": raw["value"].flatMap { switch $0 { case .string: "string"; case .number: "number"; case .bool: "boolean"; default: nil } }
+                case "read": raw["as"]?.string
+                case "format": "string"
+                case "math": "number"
+                case "condition", "choose": nil
+                default: nil
+                }
+                let fieldKind: String = switch field.rule { case .string, .choice: "string"; case .boolean: "boolean"; case .number: "number" }
+                if let kind, kind != fieldKind { add(.bindingType, ref.pointer + "/value") }
+            }
+        }
         for (id, pointer, range) in continuousLocalRefs {
             guard let field = localFields.first(where: { $0.id == id }) else { add(.invalidReference, pointer + "/stateId"); continue }
             guard case .number(let min, let max, let step) = field.rule else { add(.bindingType, pointer + "/value"); continue }
@@ -2757,6 +2824,16 @@ struct ServerUICompositionCompiler {
                 if !pipelineSourceIDs.contains(reference.id) { add(.invalidReference, reference.pointer) }
             } else if !collectionProviderIDs.contains(reference.id) {
                 add(.invalidReference, reference.pointer)
+            }
+        }
+        for target in actionOptimisticTargets where target.kind == "pipeline-item" {
+            guard case .pipeline(_, let flow)? = sources[target.id], flow.givesRows || flow.givesRecords else {
+                add(.invalidCombination, target.pointer + "/sourceId"); continue
+            }
+            if flow.givesRows && target.key != "id" { add(.invalidReference, target.pointer + "/sourceId") }
+            if flow.givesRecords, let key = target.key {
+                let field = flow.schema.element?.field(key)
+                if field == nil || (field?.kind != ServerUIFlowShape.Kind.string && field?.kind != ServerUIFlowShape.Kind.number) { add(.invalidReference, target.pointer + "/sourceId") }
             }
         }
         checkFlowProviders(sources)

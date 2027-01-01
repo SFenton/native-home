@@ -17040,6 +17040,283 @@
         "code": "invalid_value",
         "pointer": "/document/pages/0/components/0/props/fields/0/defaultValue"
       }
+    },
+    {
+      "file": "accept/action-sequence-basic.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-basic."
+    },
+    {
+      "file": "accept/action-sequence-all-steps.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-all-steps."
+    },
+    {
+      "file": "accept/action-sequence-branches.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-branches."
+    },
+    {
+      "file": "accept/action-sequence-choose.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-choose."
+    },
+    {
+      "file": "accept/action-sequence-repeat-cell.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-repeat-cell."
+    },
+    {
+      "file": "accept/action-sequence-in-conditional.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-in-conditional."
+    },
+    {
+      "file": "accept/optimistic-targets-state.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-state."
+    },
+    {
+      "file": "accept/optimistic-targets-attribute.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-attribute."
+    },
+    {
+      "file": "accept/optimistic-targets-pipeline-rows.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-pipeline-rows."
+    },
+    {
+      "file": "accept/optimistic-targets-pipeline-records.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-pipeline-records."
+    },
+    {
+      "file": "accept/optimistic-targets-local.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-local."
+    },
+    {
+      "file": "accept/action-undo-action.json",
+      "outcome": "accept",
+      "note": "Generic action-undo-action."
+    },
+    {
+      "file": "accept/action-undo-rollback.json",
+      "outcome": "accept",
+      "note": "Generic action-undo-rollback."
+    },
+    {
+      "file": "accept/action-undo-sensitive-confirmed.json",
+      "outcome": "accept",
+      "note": "Generic action-undo-sensitive-confirmed."
+    },
+    {
+      "file": "reject/action-sequence-empty.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-empty.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps"
+      }
+    },
+    {
+      "file": "reject/action-sequence-too-many.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-too-many.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps"
+      }
+    },
+    {
+      "file": "reject/action-sequence-too-deep.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-too-deep.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/onSuccess/0/onSuccess/0/onSuccess/0/onSuccess"
+      }
+    },
+    {
+      "file": "reject/action-sequence-duplicate-id.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-duplicate-id.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/id"
+      }
+    },
+    {
+      "file": "reject/action-sequence-sibling-result.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-sibling-result.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/data"
+      }
+    },
+    {
+      "file": "reject/action-sequence-draft-operand.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-draft-operand.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/data/fields/value/from"
+      }
+    },
+    {
+      "file": "reject/action-sequence-ok-and-fail.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-ok-and-fail.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/okWhen"
+      }
+    },
+    {
+      "file": "reject/action-sequence-result-without-response.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-result-without-response.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/failWhen"
+      }
+    },
+    {
+      "file": "reject/action-sequence-idempotency-collision.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-idempotency-collision.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/idempotencyKey"
+      }
+    },
+    {
+      "file": "reject/action-sequence-nested.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-nested.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/type"
+      }
+    },
+    {
+      "file": "reject/action-sequence-missing-capability.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-missing-capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-mixed-units.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-mixed-units.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/revertAfterSeconds"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-scalar-output.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-scalar-output.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/target/sourceId"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-wrong-key-field.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-wrong-key-field.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/target/sourceId"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-local-timer.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-local-timer.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-bad-path.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-bad-path.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/target/sourceId"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-missing-capability.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-missing-capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/action-undo-rollback-after-call.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-rollback-after-call.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/rollback"
+      }
+    },
+    {
+      "file": "reject/action-undo-sensitive-unconfirmed.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-sensitive-unconfirmed.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/confirmation"
+      }
+    },
+    {
+      "file": "reject/action-undo-sensitive-exempt.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-sensitive-exempt.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/confirmation"
+      }
+    },
+    {
+      "file": "reject/action-undo-nested.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-nested.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/type"
+      }
+    },
+    {
+      "file": "reject/action-undo-too-short.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-too-short.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps"
+      }
+    },
+    {
+      "file": "reject/action-undo-missing-capability.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-missing-capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
     }
   ]
 }

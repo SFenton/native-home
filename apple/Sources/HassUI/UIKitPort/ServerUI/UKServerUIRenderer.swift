@@ -214,7 +214,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             return (phase, values)
         case nil:
             let collection = collections[repeatNode.providerId]
-            return (collection?.phase, collection?.records ?? [])
+            guard let collection else { return (nil, []) }
+            let projected = callRunner.engine.store.project(repeatNode.providerId, collection.records)
+            return (collection.phase, projected)
         }
     }
 
@@ -369,6 +371,25 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         notificationSource = UKServerUINotificationSource(push: context.push)
         callRunner = UKServerUICallRunner(context: pageContext)
         super.init(nibName: nil, bundle: nil)
+        for (id, collection) in collections { collection.onPublished = { [weak self] in self?.callRunner.engine.store.sourcePublished(id, $0) } }
+        callRunner.configure(reader: { [weak self] in self?.reader() }, liveReader: { [weak self] in
+            guard let self else { return nil }; var reading = self.reader(); reading.live = true; return reading
+        }, local: { [weak self] id in self?.localState.values[id].map(Self.actionValue) }, setLocal: { [weak self] id, value in
+            guard let self, let value = Self.actionLocal(value) else { return false }
+            do { try self.localState.set(value, for: id); return true } catch { return false }
+        }, target: { [weak self] id in
+            guard let self else { return nil }
+            if case .ready(let entity) = self.bindings.entityID(for: id) { return entity }
+            return id.contains(".") ? id : nil
+        }, revision: { [weak self] in self?.publication.revision ?? 0 }, refresh: { [weak self] target in
+            guard let self else { return }
+            if let id = target["sourceId"]?.string { await self.collections[id]?.refresher?() }
+            else if let id = target["providerId"]?.string { try await self.records.collections[id]?.load() }
+        }, navigate: { [weak self] action in
+            guard let self, let page = self.allPages.first(where: { $0.view.window != nil }) as? UKServerUIPage,
+                  let navigation = UKServerUIActionHost.navigation(action) else { return }
+            try? self.perform(navigation, from: page)
+        })
         tabBag.logicTally = bindings.logicTally
         bindings.readerProvider = { [unowned self] in self.reader() }
         bindings.flowCollection = { [weak self] in self?.collections[$0] }
@@ -388,6 +409,13 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if let session = context.session, let connection = context.connection {
             viewerSource.seed(userID: session.cachedPublicationUserID(for: connection))
         }
+    }
+
+    private static func actionValue(_ value: ServerUICompositionDocument.LocalValue) -> JSONValue {
+        switch value { case .string(let value): .string(value); case .boolean(let value): .bool(value); case .number(let value): .number(value) }
+    }
+    private static func actionLocal(_ value: JSONValue) -> ServerUICompositionDocument.LocalValue? {
+        switch value { case .string(let value): .string(value); case .bool(let value): .boolean(value); case .number(let value): .number(value); default: nil }
     }
 
     @available(*, unavailable)
@@ -782,6 +810,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if let nextCanEditBedroom { canEditBedroom = nextCanEditBedroom }
         deviceProviders = prepared.domain
         collections = prepared.collections
+        for (id, collection) in collections { collection.onPublished = { [weak self] in self?.callRunner.engine.store.sourcePublished(id, $0) } }
         bindings.install(prepared)
         bindings.apply(candidate.document.dataSources)
         let backgroundChanged = publication.document.theme.background != candidate.document.theme.background
@@ -1213,7 +1242,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         UKServerUIRendererError(code: .interactionBlocked, pointer: pointer)
     }
 
-    private func senderStack(_ page: UKServerUIPage) -> UINavigationController? {
+    func senderStack(_ page: UKServerUIPage) -> UINavigationController? {
         let snapshot = navigation.snapshot
         let nav: UINavigationController?
         if let current = snapshot.presentations.last, modal != nil {
@@ -1479,6 +1508,20 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 try runCall(call, from: page, source: source, control: control, controlValues: controlValues,
                             site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
                             submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion)
+            case .sequence(let sequence):
+                let key = site ?? source?.accessibilityIdentifier ?? page.surfaceID
+                let visual = site?.split(separator: "#", maxSplits: 1).first.map(String.init) ?? key
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    let outcome = await self.callRunner.engine.sequence(sequence, controlKey: key, visualSite: visual, toast: { message, label, duration, undo in
+                        UKActionToastHost.shared.show(message, label: label, duration: duration, undo: undo, key: visual)
+                    }, confirm: { [weak self, weak page] step, message in
+                        await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self) != nil
+                    }, choose: { [weak self, weak page] step, message in
+                        await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self)
+                    })
+                    if outcome.state == .failed { self.callRunner.recordFailure(visual) }
+                }
             case .conditional: break  // resolved to a plain action before this switch
             }
             if settingsExit(action) { attachedSettingsProviders(from: page).forEach { $0.didExit() } }
@@ -1533,6 +1576,10 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         case .present(let id, _, let policy):
             pages = policy == .replace ? modal?.viewControllers.compactMap { $0 as? UKServerUIPage } ?? adaptive?.pages ?? []
                 : publication.document.modals.first(where: { $0.id == id })?.presentation.adaptive == true ? adaptive?.pages ?? [] : []
+        case .sequence(let sequence):
+            var seen = Set<ObjectIdentifier>()
+            return sequence.navigation.compactMap(UKServerUIActionHost.navigation).flatMap { exitForms($0, from: page) }
+                .filter { seen.insert(ObjectIdentifier($0)).inserted }
         case .domain, .setLocal, .callService, .conditional: pages = []
         }
         var seen = Set<ObjectIdentifier>()
@@ -1560,7 +1607,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     /// - Parameters:
     ///   - action: The action to test.
     ///   - page: The page asking.
-    func isEnabled(_ action: D.Action, from page: UKServerUIPage) -> Bool {
+    func isEnabled(_ action: D.Action, from page: UKServerUIPage, site: String? = nil) -> Bool {
         _ = busyState.revision
         let blockingAlert = activeAlert
         if isBusy || (blockingAlert != nil && blockingAlert !== answeredCallAlert)
@@ -1576,11 +1623,12 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             return power.projection(entityID: id, symbol: "").spec.phase == .ready
         case .push: return true
         case .callService: return pageContext.caller != nil
+        case .sequence(let sequence): return (!sequence.callsService || pageContext.caller != nil) && !callRunner.isSending(node: site ?? page.surfaceID)
         case .setLocal(let id, let value):
             return publication.document.localState.first(where: { $0.id == id })?.accepts(value) == true
         case .conditional(let rule):
             // Resolved at the tap; the control is enabled while any action it could run can run.
-            return rule.actions.contains { isEnabled($0, from: page) }
+            return rule.actions.contains { isEnabled($0, from: page, site: site) }
         }
     }
 
@@ -2542,7 +2590,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 (self.bindings.entityID(for: entry.sourceId).value ?? Self.entityId(entry.sourceId)).map { (entityID: $0, value: entry) }
             }
             if let attempt = self.callRunner.run(site: identifier, call: call, resolved: resolved, entities: entities,
-                                                 clearing: clearing, revertAfter: revertAfter, completion: completion) {
+                                                 clearing: clearing, revertAfter: revertAfter, completion: completion,
+                                                 policy: control == nil ? .ignore : .latest) {
                 submission?(.sent(attempt))
             } else {
                 submission?(.rejected)

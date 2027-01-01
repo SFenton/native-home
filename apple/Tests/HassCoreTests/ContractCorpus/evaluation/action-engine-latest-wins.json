@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "name": "action-engine-latest-wins",
+  "subject": {
+    "kind": "latest",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "calls": [
+      {
+        "id": "first",
+        "domain": "script",
+        "service": "demo_action",
+        "data": {},
+        "response": false
+      }
+    ]
+  },
+  "events": [
+    {
+      "call": {
+        "id": "first",
+        "policy": "latest"
+      }
+    },
+    {
+      "call": {
+        "id": "first",
+        "policy": "latest"
+      }
+    },
+    {
+      "settle": "first"
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "first"
+    ]
+  }
+}

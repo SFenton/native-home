@@ -44,6 +44,7 @@ struct ServerUIExpressionParser {
     private(set) var references: [Reference] = []
     /// Sources named by an optimistic value (pointer, source id).
     private(set) var optimisticReferences: [(sourceId: String, pointer: String)] = []
+    private(set) var optimisticEntries: [JSONValue] = []
     private(set) var usesControl = false
     /// Whether any operand (not only a predicate) was parsed, which needs `sh.operands@1`.
     private(set) var usedOperands = false
@@ -59,6 +60,7 @@ struct ServerUIExpressionParser {
     private let flow: Bool
     /// True inside a form flow, where draft, result, input and step forms may stand.
     private let formFlow: Bool
+    private let action: Bool
     /// A draft initial may read document values but never flow-local state.
     private let formFlowInitial: Bool
     /// An operation data entry run by photo capture may read the supplied input.
@@ -82,11 +84,12 @@ struct ServerUIExpressionParser {
 
     init(allowControl: Bool = false, controlStoppers: [String]? = nil, flow: Bool = false,
          formFlow: Bool = false, formFlowInitial: Bool = false, formFlowCapture: Bool = false,
-         formFlowStructureOnly: Bool = false, evaluationOnly: Bool = false, scope: Scope? = nil) {
+         formFlowStructureOnly: Bool = false, evaluationOnly: Bool = false, scope: Scope? = nil, action: Bool = false) {
         self.allowControl = allowControl
         self.controlStoppers = controlStoppers
         self.flow = flow
         self.formFlow = formFlow
+        self.action = action
         self.formFlowInitial = formFlowInitial
         self.formFlowCapture = formFlowCapture
         self.formFlowStructureOnly = formFlowStructureOnly
@@ -114,7 +117,7 @@ struct ServerUIExpressionParser {
     mutating func callService(_ json: JSONValue, at pointer: String) -> ServerUICallService? {
         budget = Self.maximumCallNodes
         guard let object = fields(json, pointer, ["type", "domain", "service"],
-                                  ["target", "data", "optimistic", "confirmation", "feedback"]) else { return nil }
+                                  ["target", "data", "optimistic", "confirmation", "feedback", "timeoutSeconds"]) else { return nil }
         if object["type"] != .string("call-service") { add(.unknownVariant, pointer + "/type") }
         if let feedback = object["feedback"], feedback != .string("policy") { add(.unknownVariant, pointer + "/feedback") }
         let domain = identifier(object["domain"], pointer + "/domain")
@@ -143,6 +146,11 @@ struct ServerUIExpressionParser {
             if case .array(let items) = raw {
                 if items.count > 16 { add(.limitExceeded, pointer + "/optimistic") }
                 for (index, item) in items.enumerated() {
+                    if item["target"] != nil {
+                        if item["revertMs"] != nil && item["revertAfterSeconds"] != nil { add(.invalidValue, pointer + "/optimistic/\(index)/revertAfterSeconds") }
+                        optimisticEntries.append(item)
+                        continue
+                    }
                     if let entry = optimisticEntry(item, pointer + "/optimistic/\(index)") { optimistic.append(entry) }
                 }
             } else { add(.invalidValue, pointer + "/optimistic") }
@@ -151,9 +159,15 @@ struct ServerUIExpressionParser {
         var exempt: [String] = []
         var confirmWhen: ServerUIPredicate?
         if let raw = object["confirmation"] { (confirmation, exempt, confirmWhen) = confirmationValue(raw, pointer + "/confirmation") }
+        var timeout: Int?
+        if let raw = object["timeoutSeconds"] {
+            if let value = raw.number, value.isFinite, value.rounded() == value, (1...60).contains(value) { timeout = Int(value) }
+            else { add(.limitExceeded, pointer + "/timeoutSeconds") }
+        }
         guard let domain, let service else { return nil }
         return ServerUICallService(domain: domain, service: service, target: target, data: data, optimistic: optimistic,
-                                   confirmation: confirmation, exemptUserIds: exempt, confirmWhen: confirmWhen)
+                                   confirmation: confirmation, exemptUserIds: exempt, confirmWhen: confirmWhen,
+                                   optimisticEntries: optimisticEntries, timeoutSeconds: timeout)
     }
 
     // MARK: Operands
@@ -200,8 +214,8 @@ struct ServerUIExpressionParser {
                 references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind))
                 return .read(sourceId: sourceId, path: path, as: kind)
             case "draft", "result", "input":
-                needs.insert("form-flow")
-                if !formFlow { add(.invalidCombination, pointer + "/from") }
+                needs.insert(action ? "action-sequence" : "form-flow")
+                if !formFlow || action && fromType != "result" { add(.invalidCombination, pointer + "/from") }
                 if fromType == "draft" {
                     guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "key"]),
                           let key = formFlowKey(from["key"], pointer + "/from/key") else { return nil }
@@ -943,7 +957,7 @@ struct ServerUIExpressionParser {
 
     private mutating func add(_ code: Issue.Code, _ pointer: String) {
         if evaluationOnly, code == .bindingType || code == .invalidCombination { return }
-        if formFlowStructureOnly, code == .bindingType || code == .invalidCombination || code == .invalidReference { return }
+        if formFlowStructureOnly && !action, code == .bindingType || code == .invalidCombination || code == .invalidReference { return }
         issues.append(Issue(code, pointer))
     }
 

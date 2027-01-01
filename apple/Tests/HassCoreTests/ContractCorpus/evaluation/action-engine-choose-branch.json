@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "name": "action-engine-choose-branch",
+  "subject": {
+    "kind": "choose",
+    "steps": [
+      {
+        "type": "choose-sheet",
+        "id": "choice",
+        "title": "Choose",
+        "cancelLabel": "Cancel",
+        "options": [
+          {
+            "id": "first",
+            "label": "First",
+            "steps": [
+              {
+                "type": "call-service",
+                "domain": "script",
+                "service": "demo_action",
+                "id": "selected"
+              }
+            ]
+          },
+          {
+            "id": "second",
+            "label": "Second"
+          }
+        ]
+      }
+    ]
+  },
+  "events": [
+    {
+      "choose": "first"
+    },
+    {
+      "start": true
+    },
+    {
+      "settle": "selected"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "selected"
+    ]
+  }
+}

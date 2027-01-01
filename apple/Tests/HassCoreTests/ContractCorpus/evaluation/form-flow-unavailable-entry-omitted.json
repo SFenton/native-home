@@ -141,6 +141,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "title",
           "run-omit"
@@ -159,6 +161,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "title",
           "run-omit"

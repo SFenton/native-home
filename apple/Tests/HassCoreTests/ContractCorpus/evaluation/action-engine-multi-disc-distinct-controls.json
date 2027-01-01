@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "name": "action-engine-multi-disc-distinct-controls",
+  "subject": {
+    "kind": "multi",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "calls": [
+      {
+        "id": "first",
+        "domain": "script",
+        "service": "demo_action",
+        "data": {},
+        "response": false
+      }
+    ]
+  },
+  "events": [
+    {
+      "call": {
+        "id": "first",
+        "controlKey": "tile/open",
+        "visualSite": "tile"
+      }
+    },
+    {
+      "call": {
+        "id": "first",
+        "controlKey": "tile/stop",
+        "visualSite": "tile"
+      }
+    },
+    {
+      "settle": "first"
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "first"
+    ]
+  }
+}

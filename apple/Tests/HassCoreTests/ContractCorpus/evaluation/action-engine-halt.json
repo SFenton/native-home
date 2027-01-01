@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "name": "action-engine-halt",
+  "subject": {
+    "kind": "halt",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      },
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "second"
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "error": "rejected"
+    }
+  ],
+  "expected": {
+    "state": "failed",
+    "sent": [
+      "first"
+    ],
+    "failure": "Couldn't complete the action."
+  }
+}

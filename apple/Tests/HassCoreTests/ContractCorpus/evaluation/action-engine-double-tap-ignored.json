@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "name": "action-engine-double-tap-ignored",
+  "subject": {
+    "kind": "double",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "calls": [
+      {
+        "id": "first",
+        "domain": "script",
+        "service": "demo_action",
+        "data": {},
+        "response": false
+      }
+    ]
+  },
+  "events": [
+    {
+      "call": "first"
+    },
+    {
+      "call": "first"
+    }
+  ],
+  "expected": {
+    "state": "ignored",
+    "sent": [
+      "first"
+    ]
+  }
+}

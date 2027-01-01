@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "name": "action-engine-undo-action",
+  "subject": {
+    "kind": "undo",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "undo": {
+      "message": {
+        "type": "literal",
+        "value": "Changed."
+      },
+      "action": {
+        "steps": [
+          {
+            "type": "call-service",
+            "domain": "script",
+            "service": "demo_action",
+            "id": "undo"
+          }
+        ]
+      }
+    }
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first"
+    },
+    {
+      "undo": true
+    },
+    {
+      "settle": "undo"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "undo"
+    ],
+    "toast": true
+  }
+}

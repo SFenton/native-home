@@ -189,7 +189,7 @@ public struct DonetickTask: Equatable, Sendable {
 
     /// Parses the service response (the task itself, or wrapped in `response` / `service_response`).
     public init(response: JSONValue) throws {
-        let task = response["response"] ?? response["service_response"] ?? response
+        let task = (response["response"] ?? response).peelingServiceResponse()
         func int(_ key: String) -> Int? {
             if let number = task[key]?.number { return Int(number) }
             return task[key]?.string.flatMap { Int($0) }

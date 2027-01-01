@@ -1863,7 +1863,7 @@ enum UKServerUIFormFlowFixtures {
                         "id"
                       ]
                     },
-                    "as": "string",
+                    "as": "number",
                     "missing": "unavailable"
                   }
                 }
@@ -3359,7 +3359,7 @@ enum UKServerUIFormFlowFixtures {
           "after": 0,
           "json": {
             "success": true,
-            "id": "42",
+            "id": 42,
             "product_fingerprint": "fp-42",
             "prepared_food": false
           }

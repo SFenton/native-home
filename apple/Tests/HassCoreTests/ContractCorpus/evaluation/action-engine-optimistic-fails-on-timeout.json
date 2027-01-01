@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-fails-on-timeout",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "optimistic": [
+          {
+            "target": {
+              "type": "ha-entity",
+              "sourceId": "source",
+              "path": [
+                "state"
+              ]
+            },
+            "value": {
+              "type": "literal",
+              "value": "on"
+            },
+            "revertMs": 1000,
+            "failsOnTimeout": true
+          }
+        ]
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "tick": 1000
+    }
+  ],
+  "expected": {
+    "state": "running",
+    "sent": [
+      "first"
+    ],
+    "failed": true
+  }
+}

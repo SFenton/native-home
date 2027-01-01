@@ -1110,7 +1110,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         }
                         entry.bag.observe { [weak self, weak view, weak renderer, weak entry] in
                             guard let self, let view, let renderer, let entry,
-                                  case .string(var selection)? = renderer.localState.values[tabs.stateId] else { return }
+                                  case .string(var selection)? = renderer.callRunner.local(tabs.stateId) else { return }
                             if !tabs.automatic.isEmpty {
                                 // A rule that newly becomes the first match selects its panel once; the person's own choice then stands
                                 // until the match changes again (it is not forced back while the rule keeps holding).
@@ -1147,11 +1147,11 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     entry.bag.observe { [weak self, weak view, weak renderer] in
                         guard let self, let view, let renderer,
                               let field = renderer.publication.document.localState.first(where: { $0.id == control.stateId }),
-                              let value = renderer.localState.values[control.stateId] else { return }
+                              let value = renderer.callRunner.local(control.stateId) else { return }
                         view.apply(control, field: field, value: value, surface: self.context.surface) { [weak self, weak view, weak renderer] value in
                             guard let self, let renderer else { return }
                             self.renderer?.activate(.setLocal(stateId: control.stateId, value: value), from: self)
-                            if let accepted = renderer.localState.values[control.stateId] { view?.showAccepted(accepted) }
+                            if let accepted = renderer.callRunner.local(control.stateId) { view?.showAccepted(accepted) }
                         }
                     }
                 }
@@ -1163,7 +1163,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         guard let self, let wrapper, let renderer else { return }
                         wrapper.show(title: button.node.title, symbol: button.icon?.drawn)
                         wrapper.button.accessibilityIdentifier = button.node.id
-                        wrapper.button.isEnabled = renderer.isEnabled(button.action, from: self) && renderer.isEnabled(node: button.node)
+                        wrapper.button.isEnabled = renderer.isEnabled(button.action, from: self, site: button.node.id) && renderer.isEnabled(node: button.node)
                         wrapper.button.action = { [weak self, weak wrapper] in
                             guard let self else { return }
                             self.renderer?.activate(button.action, from: self, source: wrapper?.button, symbol: button.icon?.drawn ?? "")

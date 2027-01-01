@@ -198,6 +198,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "title",
           "run-prepare",
@@ -220,7 +222,9 @@
         },
         "error": "Unable to prepare.",
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
+        "blockingFailureMessage": "Unable to prepare.",
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "title",
           "run-prepare",
@@ -247,6 +251,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "title",
           "run-prepare",
@@ -269,7 +275,9 @@
         },
         "error": "Unable to prepare.",
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
+        "blockingFailureMessage": "Unable to prepare.",
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "title",
           "run-prepare",

@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "name": "action-engine-on-error-halt",
+  "subject": {
+    "kind": "on",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "onError": {
+          "steps": [
+            {
+              "type": "call-service",
+              "domain": "script",
+              "service": "demo_action",
+              "id": "recover"
+            }
+          ],
+          "then": "halt"
+        }
+      },
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "second"
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "error": "rejected"
+    },
+    {
+      "settle": "recover"
+    }
+  ],
+  "expected": {
+    "state": "failed",
+    "sent": [
+      "first",
+      "recover"
+    ],
+    "failure": "Couldn't complete the action."
+  }
+}

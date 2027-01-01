@@ -1,0 +1,64 @@
+{
+  "format": 1,
+  "name": "action-engine-legacy-slow-reply",
+  "subject": {
+    "kind": "legacy",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "calls": [
+      {
+        "id": "first",
+        "domain": "script",
+        "service": "demo_action",
+        "data": {},
+        "response": false
+      }
+    ],
+    "observeSending": true
+  },
+  "events": [
+    {
+      "call": "first"
+    },
+    {
+      "tick": 10000,
+      "expect": {
+        "state": "running",
+        "sent": [
+          "first"
+        ],
+        "sending": true
+      }
+    },
+    {
+      "tick": 5001,
+      "expect": {
+        "state": "running",
+        "sent": [
+          "first"
+        ],
+        "sending": false
+      }
+    },
+    {
+      "settle": "first",
+      "expect": {
+        "state": "succeeded",
+        "sending": false
+      }
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first"
+    ],
+    "sending": false
+  }
+}

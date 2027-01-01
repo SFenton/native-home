@@ -116,6 +116,8 @@
         "error": "Title is required.",
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "title",
           "run-save"

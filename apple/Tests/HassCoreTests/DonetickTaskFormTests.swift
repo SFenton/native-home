@@ -142,7 +142,9 @@ struct DonetickTaskFormTests {
         #expect(form.recurrenceUnit == "days")
         #expect(form.priority == "none")
         #expect(form.dueDate.isEmpty)
-        let bare = try DonetickTask(response: .object(["id": .number(1), "name": .string("A"), "frequency_type": .string("hourly")]))
+        let bare = try type(of: minimal).init(response: .object(["id": .number(1), "name": .string("A"), "frequency_type": .string("hourly")]))
+        let nested = try DonetickTask(response: .object(["response": .object(["service_response": .object(["id": .number(42), "name": .string("Demo")])])]))
+        #expect(nested.id == 42)
         #expect(DonetickTaskForm(task: bare).recurrence == "no_repeat")
         #expect(DonetickTaskForm(task: bare).assignee == "")
         #expect(throws: DonetickTask.InvalidResponse.self) { _ = try DonetickTask(response: .object(["name": .string("No id")])) }

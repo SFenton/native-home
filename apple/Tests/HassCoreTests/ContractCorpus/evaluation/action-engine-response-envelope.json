@@ -1,0 +1,79 @@
+{
+  "format": 1,
+  "name": "action-engine-response-envelope",
+  "subject": {
+    "kind": "response",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "response",
+        "returnResponse": true
+      }
+    ],
+    "calls": [
+      {
+        "id": "response",
+        "domain": "script",
+        "service": "demo_action",
+        "data": {},
+        "response": true
+      }
+    ],
+    "observeResults": true
+  },
+  "events": [
+    {
+      "call": "response"
+    },
+    {
+      "settle": "response",
+      "unwrap": true,
+      "response": {
+        "context": {},
+        "response": {
+          "service_response": {
+            "id": 42
+          }
+        }
+      }
+    },
+    {
+      "call": "response"
+    },
+    {
+      "settle": "response",
+      "unwrap": true,
+      "response": {
+        "context": {}
+      }
+    },
+    {
+      "call": "response"
+    },
+    {
+      "settle": "response",
+      "unwrap": true,
+      "response": {
+        "context": {},
+        "response": null
+      }
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "response",
+      "response",
+      "response"
+    ],
+    "results": [
+      {
+        "id": 42
+      },
+      null,
+      null
+    ]
+  }
+}

@@ -177,6 +177,8 @@ public final class ServerUIRowCollection {
     /// How many records there are. It is written only when the count changes, so a view that watches it re-arranges its cells only then and a
     /// changed record does not.
     private(set) public var recordCount = 0
+    /// Publishes a fresh base to the scene's optimistic store, never a projected copy.
+    public var onPublished: (@MainActor ([JSONValue]) -> Void)?
 
     /// The field of the one record a flow gave (`{from: read}` of a record or single-value flow): loading until its first answer, and
     /// unavailable when it gave nothing there. A later failure keeps the last answer.
@@ -205,6 +207,12 @@ public final class ServerUIRowCollection {
                 throw Failure.invalidRows
             }
             if rows != items { rows = items }
+            onPublished?(items.map { row in
+                var fields: [String: JSONValue] = ["id": .string(row.id), "title": .string(row.title)]
+                if let subtitle = row.subtitle { fields["subtitle"] = .string(subtitle) }
+                if let value = row.value { fields["value"] = .string(value) }
+                return .object(fields)
+            })
         } else if phase == .ready {
             throw Failure.invalidRows
         }
@@ -219,6 +227,7 @@ public final class ServerUIRowCollection {
                   items.allSatisfy({ if case .object = $0 { true } else { false } }) else { throw Failure.invalidRows }
             if records != items { records = items }
             if recordCount != items.count { recordCount = items.count }
+            onPublished?(items)
         } else if phase == .ready {
             throw Failure.invalidRows
         }

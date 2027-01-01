@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-stale-failure",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "optimistic": [
+          {
+            "target": {
+              "type": "ha-entity",
+              "sourceId": "source",
+              "path": [
+                "state"
+              ]
+            },
+            "value": {
+              "type": "literal",
+              "value": "on"
+            },
+            "revertMs": 1000
+          }
+        ]
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first"
+    ],
+    "pending": true
+  }
+}

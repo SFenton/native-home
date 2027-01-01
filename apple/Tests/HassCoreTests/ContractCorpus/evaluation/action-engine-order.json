@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "name": "action-engine-order",
+  "subject": {
+    "kind": "order",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      },
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "second"
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first"
+    },
+    {
+      "settle": "second"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "second"
+    ]
+  }
+}

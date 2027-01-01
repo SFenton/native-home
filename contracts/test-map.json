@@ -2028,6 +2028,18 @@
    ]
   },
   {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast",
+   "hosted": ["UKActionToastHostedTests"]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard",
+   "hosted": ["UKActionToastHostedTests"]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKActionEngineGallery",
+   "journeys": ["ActionEngineJourneyTests"]
+  },
+  {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKTile",
    "hosted": [
     "UKHostedDesignBrightnessModalTests"
@@ -2715,6 +2727,21 @@
     "ServerUIFormFlowEvaluationTests",
     "ServerUIFormFlowCompilerTests"
    ],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIAction",
+   "swift": ["ServerUIActionEngineTests", "ServerUIActionEvaluationTests", "ServerUIContractCorpusTests"],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassCore/Optimism/GenericOptimisticStore",
+   "swift": ["GenericOptimisticStoreTests", "ServerUIActionEvaluationTests", "OptimisticActionsTests", "OptimisticFailureTests"],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Tests/HassCoreTests/ContractCorpus/evaluation/action-engine-",
+   "swift": ["ServerUIActionEvaluationTests"],
    "journeys": []
   },
   {

@@ -2177,6 +2177,42 @@
      "ThermostatDialJourneyTests"
     ]
    }
+  },
+  {
+   "name": "UKActionToastHost",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift",
+   "pattern": "action-toast",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKActionToastView",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift",
+   "pattern": "action-toast",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKNoticeCard",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift",
+   "pattern": "action-toast",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
   }
  ]
 }

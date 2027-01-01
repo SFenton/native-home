@@ -1,0 +1,62 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-pipeline-insert",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "show",
+        "optimistic": [
+          {
+            "target": {
+              "type": "pipeline-item",
+              "sourceId": "pipeline",
+              "key": {
+                "field": "id",
+                "value": {
+                  "type": "literal",
+                  "value": "two"
+                }
+              }
+            },
+            "revertMs": 1000,
+            "op": "insert",
+            "item": {
+              "type": "object",
+              "fields": {
+                "id": {
+                  "type": "literal",
+                  "value": "two"
+                },
+                "text": {
+                  "type": "literal",
+                  "value": "new"
+                }
+              }
+            },
+            "at": "end"
+          }
+        ]
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "pending": true,
+    "projected": [
+      {
+        "id": "one",
+        "text": "old"
+      },
+      {
+        "id": "two",
+        "text": "new"
+      }
+    ]
+  }
+}

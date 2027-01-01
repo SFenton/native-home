@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "name": "action-engine-undo-rollback-changed-since",
+  "subject": {
+    "kind": "undo",
+    "steps": [
+      {
+        "type": "set-local",
+        "stateId": "demo",
+        "value": {
+          "type": "boolean",
+          "value": true
+        }
+      }
+    ],
+    "undo": {
+      "message": {
+        "type": "literal",
+        "value": "Changed."
+      },
+      "rollback": true
+    },
+    "observeLocal": true
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "local": {
+        "id": "demo",
+        "value": "changed"
+      }
+    },
+    {
+      "undo": true
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "local": "changed",
+    "toast": true
+  }
+}

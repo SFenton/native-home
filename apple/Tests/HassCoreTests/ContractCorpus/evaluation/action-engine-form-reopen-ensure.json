@@ -1,0 +1,163 @@
+{
+  "format": 1,
+  "name": "action-engine-form-reopen-ensure",
+  "subject": {
+    "kind": "form",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "form": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        }
+      ],
+      "operations": [
+        {
+          "id": "ensure",
+          "kind": "response",
+          "service": "fixture.ensure",
+          "data": [],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Failed"
+          }
+        },
+        {
+          "id": "save",
+          "kind": "response",
+          "service": "fixture.save",
+          "data": [],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Failed"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "control": "text"
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Save"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "ensure": [
+          "ensure"
+        ],
+        "done": {
+          "mode": "confirm",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      }
+    }
+  },
+  "events": [
+    {
+      "openForm": true
+    },
+    {
+      "press": "primary",
+      "expect": {
+        "sent": [
+          "ensure"
+        ],
+        "state": "running"
+      }
+    },
+    {
+      "settle": "ensure",
+      "expect": {
+        "sent": [
+          "ensure",
+          "save"
+        ]
+      }
+    },
+    {
+      "settle": "save",
+      "expect": {
+        "state": "succeeded"
+      }
+    },
+    {
+      "closeForm": true
+    },
+    {
+      "openForm": true
+    },
+    {
+      "press": "primary",
+      "expect": {
+        "sent": [
+          "ensure",
+          "save",
+          "ensure"
+        ],
+        "state": "running"
+      }
+    },
+    {
+      "settle": "ensure",
+      "expect": {
+        "sent": [
+          "ensure",
+          "save",
+          "ensure",
+          "save"
+        ]
+      }
+    },
+    {
+      "settle": "save",
+      "expect": {
+        "state": "succeeded"
+      }
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "ensure",
+      "save",
+      "ensure",
+      "save"
+    ],
+    "form": "details"
+  }
+}

@@ -1,148 +1,147 @@
 #if os(iOS)
 import Foundation
 import HassCore
+import HassDesign
 import Observation
 
-// MARK: - Authored service calls
-
-/// Runs authored `call-service` actions through the one connection and the shared optimistic path.
-///
-/// A call site (a control, a button, a row) owns one ``OptimisticActions``: the declared optimistic values show at once, the call
-/// goes through `HassServiceCalling.callService`, and a rejected call rolls back exactly what it committed and shows the failed
-/// face for four seconds. Optimistic values are feedback only; Home Assistant's own state replaces them.
-///
-/// Reads are observable, so a predicate or control that reads an entity through ``pendingState(_:)`` follows the optimistic value
-/// and returns to the live one without a rebuild.
-@MainActor
-@Observable
+/// The UIKit facade of the scene-owned action engine and generic overlay.
+@MainActor @Observable
 final class UKServerUICallRunner {
-    private struct FailureSlot {
-        let id: Int
-        let site: String
-        let key: String
-        let optimisticKeys: Set<String>
+    private final class Environment {
+        var reader: @MainActor () -> (any ServerUIReading)? = { nil }
+        var liveReader: @MainActor () -> (any ServerUIReading)? = { nil }
+        var localValue: @MainActor (String) -> JSONValue? = { _ in nil }
+        var setLocal: @MainActor (String, JSONValue) -> Bool = { _, _ in false }
+        var target: @MainActor (String) -> String? = { $0 }
+        var revision: @MainActor () -> Int = { 0 }
+        var refresh: @MainActor (JSONValue) async throws -> Void = { _ in }
+        var navigate: @MainActor (JSONValue) -> Void = { _ in }
+        var changed: @MainActor () -> Void = {}
     }
-
     @ObservationIgnored private let context: UKContext
-    private var models: [String: OptimisticActions] = [:]
-    private var modelRules: [String: OptimisticOverlay.ClearRule] = [:]
-    private var calls: [String: Int] = [:]
-    private var failureSlots: [String: FailureSlot] = [:]
-    @ObservationIgnored private var nextFailureID = 0
-    /// Calls that were sent, by site, for tests and diagnostics.
-    @ObservationIgnored private(set) var sentCount = 0
+    @ObservationIgnored private let environment = Environment()
+    @ObservationIgnored let engine: ServerUIActionEngine
     @ObservationIgnored private var finishers: [Task<Void, Never>] = []
+    @ObservationIgnored private var failureIDsBySite: [String: [Int]] = [:]
+    @ObservationIgnored private var nextFailureID = 0
+    @ObservationIgnored private(set) var sentCount = 0
+    private var revision = 0
 
-    init(context: UKContext) { self.context = context }
-
-    /// The optimistic state a call has put on `entityID`, or `nil` while Home Assistant's own value shows.
-    func pendingState(_ entityID: String) -> String? {
-        for model in models.values where model.isPending(entityID) { return model.shown(entityID) }
-        return nil
-    }
-
-    /// Whether a call from `node` (a control's own id, or a slot of it) is on its way or still showing an optimistic value.
-    ///
-    /// A node is never hidden while this is true, so a tap in flight cannot disappear under the finger.
-    func isBusy(node: String) -> Bool {
-        for (site, model) in models where site == node || site.hasPrefix(node + "#") {
-            if (calls[site] ?? 0) > 0 || model.overlay.trackedKeys.contains(where: { model.isPending($0) }) { return true }
-        }
-        return calls.contains { ($0.key == node || $0.key.hasPrefix(node + "#")) && $0.value > 0 }
-    }
-
-    /// Whether a call from `node` is on the wire now, as opposed to showing an optimistic value after Home Assistant took it.
-    func isSending(node: String) -> Bool {
-        calls.contains { ($0.key == node || $0.key.hasPrefix(node + "#")) && $0.value > 0 }
-    }
-
-    /// Whether a power-state transition `node` declared on `entityID` is still pending — the optimistic value shows and the
-    /// house has not confirmed it yet.
-    ///
-    /// Unlike ``isBusy(node:)`` (any call or any optimistic value at the node), this is keyed on the one entity the tile's
-    /// power disc shows: a brightness commit whose declared value equals the live state keeps no pending value, so a
-    /// stay-on drag never spins the disc.
-    func isPending(entityID: String, node: String) -> Bool {
-        for (site, model) in models where site == node || site.hasPrefix(node + "#") {
-            if model.isPending(entityID) { return true }
-        }
-        return false
-    }
-
-    /// Identifies every failed attempt from `node` that is still reporting a failure, including timed-out optimistic intents.
-    ///
-    /// Older attempts keep their own failure slots, but can neither replace nor clear the current slot.
-    func failureIDs(node: String) -> [Int] {
-        failureSlots.values
-            .filter { $0.site == node || $0.site.hasPrefix(node + "#") }
-            .filter { slot in
-                guard let model = models[slot.site] else { return false }
-                return model.isFailed(slot.key)
-                    || slot.optimisticKeys.contains { model.isFailed($0) }
+    init(context: UKContext) {
+        self.context = context
+        var host = ServerUIActionHost { call in
+            guard let caller = context.caller else { throw ServerUIActionFailure.transport }
+            var data: [String: any Sendable] = [:]
+            if case .object(let values) = call.data { data = values.mapValues(\.foundationValue) }
+            if case .object(let target) = call.target { for (key, value) in target { data[key] = value.foundationValue } }
+            if call.response, let responder = caller as? HassServiceResponding {
+                let result = try await responder.callServiceWithResponse(call.domain, call.service, data: data)
+                return result.extractingServicePayload()
             }
-            .map(\.id)
-            .sorted()
+            if call.response, let responder = caller as? HassServicePayloadCalling {
+                return try await responder.callServiceForResponse(call.domain, call.service, data: data, timeout: call.timeoutMs.map { .milliseconds($0) })
+            }
+            try await caller.callService(call.domain, call.service, data: data)
+            return .null
+        }
+        host.failure = { UKActionToastHost.shared.show($0, duration: UKActionToastHost.failureDuration, error: true) }
+        let environment = self.environment
+        host.target = { environment.target($0) }
+        host.environment = { environment.reader() }
+        host.liveEnvironment = { environment.liveReader() }
+        host.localValue = { environment.localValue($0) }
+        host.setLocal = { environment.setLocal($0, $1) }
+        host.revision = { environment.revision() }
+        host.notify = { environment.changed() }
+        host.refresh = { try await environment.refresh($0) }
+        host.navigate = { environment.navigate($0) }
+        engine = ServerUIActionEngine(host: host)
+        engine.store.onTimeout = { [weak self] site in
+            self?.revision += 1
+            UKActionToastHost.shared.withdraw(site)
+        }
     }
 
-    /// The latest active failure id for generic failed-face consumers.
+    func configure(reader: @escaping @MainActor () -> (any ServerUIReading)?,
+                   liveReader: @escaping @MainActor () -> (any ServerUIReading)?,
+                   local: @escaping @MainActor (String) -> JSONValue?,
+                   setLocal: @escaping @MainActor (String, JSONValue) -> Bool,
+                   target: @escaping @MainActor (String) -> String?,
+                   revision: @escaping @MainActor () -> Int,
+                   refresh: @escaping @MainActor (JSONValue) async throws -> Void = { _ in },
+                   navigate: @escaping @MainActor (JSONValue) -> Void = { _ in }) {
+        environment.reader = reader; environment.liveReader = liveReader; environment.localValue = local
+        environment.setLocal = setLocal; environment.target = target; environment.revision = revision
+        environment.changed = { [weak self] in self?.revision += 1 }
+        environment.refresh = refresh; environment.navigate = navigate
+        engine.store.localValue = local
+        engine.store.setLocal = { if setLocal($0, $1) {} }
+    }
+
+    func pendingState(_ entityID: String) -> String? { _ = revision; return engine.store.entity(entityID)?.string }
+    func local(_ id: String) -> ServerUICompositionDocument.LocalValue? {
+        _ = revision
+        let value = engine.store.read(.local(id)) ?? environment.localValue(id)
+        switch value {
+        case .string(let value): return .string(value)
+        case .number(let value): return .number(value)
+        case .bool(let value): return .boolean(value)
+        default: return nil
+        }
+    }
+    func live(_ entityID: String, _ path: [String], _ value: JSONValue) { engine.store.live(.entity(entityID, path), value) }
+    func isBusy(node: String) -> Bool { _ = revision; return isSending(node: node) || engine.isPending(node) }
+    func isSending(node: String) -> Bool { _ = revision; return engine.isSending(node) || engine.isSending(node + "#") }
+    func isPending(entityID: String, node: String) -> Bool { _ = revision; return engine.store.entity(entityID) != nil && engine.isPending(node, stateOnly: true) }
+    func failureIDs(node: String) -> [Int] {
+        _ = revision
+        guard engine.isFailed(node) else { return [] }
+        if let ids = failureIDsBySite[node], !ids.isEmpty { return ids }
+        let id = nextFailureID + 1; nextFailureID = id; failureIDsBySite[node] = [id]; return [id]
+    }
     func failureID(node: String) -> Int? { failureIDs(node: node).last }
-
-    /// Whether the last call from `node` failed and the failed face is still showing.
     func isFailed(node: String) -> Bool { failureID(node: node) != nil }
+    func recordFailure(_ site: String, id: Int? = nil) {
+        engine.store.markFailed(site)
+        let failure = id ?? (nextFailureID + 1)
+        nextFailureID = max(nextFailureID, failure); failureIDsBySite[site, default: []].append(failure)
+        revision += 1
+    }
 
-    /// Sends one resolved call. Returns its exact attempt id, or `nil` when there is no connection to send it on.
-    /// - Parameters:
-    ///   - site: The call site (`"<node id>"` or `"<node id>#<slot>"`).
-    ///   - entities: The entity each declared optimistic value belongs to.
     @discardableResult
     func run(site: String, call: ServerUICallService, resolved: ServerUICallService.Resolved,
              entities: [(entityID: String, value: ServerUICallService.Optimistic)],
              clearing: OptimisticOverlay.ClearRule = .liveChange, revertAfter: TimeInterval? = nil,
-             completion: (@MainActor (Bool) -> Void)? = nil) -> Int? {
-        guard let caller = context.caller else { completion?(false); return nil }
-        var seen = Set<String>()
-        let unique = entities.filter { seen.insert($0.entityID).inserted }
-        let keys = Set(unique.map(\.entityID))
-        let model: OptimisticActions
-        if let existing = models[site], Set(existing.overlay.trackedKeys) == keys, modelRules[site] == clearing {
-            model = existing
-        } else {
-            model = OptimisticActions(store: context.store, rules: Dictionary(uniqueKeysWithValues: keys.map { ($0, clearing) }),
-                                      caller: caller)
-            models[site] = model
-            modelRules[site] = clearing
+             completion: (@MainActor (Bool) -> Void)? = nil,
+             policy: ServerUIActionEngine.DuplicatePolicy = .latest) -> Int? {
+        guard context.caller != nil else { completion?(false); return nil }
+        if policy == .ignore, engine.isSending(site) { return nil }
+        nextFailureID += 1; let id = nextFailureID
+        var normalized = ServerUINormalizedCall(id: site, domain: resolved.domain, service: resolved.service)
+        normalized.data = .object(resolved.data); normalized.policy = policy
+        normalized.timeoutMs = call.timeoutSeconds.map { $0 * 1000 }
+        normalized.optimistic = entities.map { entry in
+            .object(["target": .object(["type": .string("ha-entity"), "sourceId": .string(entry.entityID), "path": .array([.string("state")])]),
+                     "value": .object(["type": .string("literal"), "value": .string(entry.value.value)]),
+                     "revertMs": .number(revertAfter.map { $0 * 1000 } ?? entry.value.revertAfterSeconds * 1000),
+                     "holdMs": .number(1000),
+                     "clearOn": .string(clearing == .confirmation ? "confirmation" : "liveChange"),
+                     "failsOnTimeout": .bool(entry.value.failsOnTimeout)])
         }
-        if let previous = failureSlots[site] { model.overlay.clearFailure(previous.key) }
-        nextFailureID += 1
-        let slot = FailureSlot(
-            id: nextFailureID,
-            site: site,
-            key: site + "#attempt-\(nextFailureID)",
-            optimisticKeys: keys)
-        failureSlots[site] = slot
-        let intents = unique.map {
-            OptimisticIntent($0.entityID, $0.value.value, revertAfter: .seconds(revertAfter ?? $0.value.revertAfterSeconds),
-                             failsOnTimeout: $0.value.failsOnTimeout)
+        normalized.optimistic += call.optimisticEntries
+        let generation = engine.nextGeneration(site)
+        engine.prepare(normalized, controlKey: site, visualSite: site, generation: generation)
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let outcome = await self.engine.call(normalized, controlKey: site, visualSite: site, policy: policy, generation: generation)
+            if outcome.state == .failed { self.recordFailure(site, id: id) }
+            self.revision += 1; completion?(outcome.state == .succeeded)
         }
-        calls[site, default: 0] += 1
-        sentCount += 1
-        var didFail = false
-        let task = model.perform(resolved.domain, resolved.service, data: resolved.data.mapValues(\.foundationValue),
-                                 showing: intents, failing: slot.key, onFailure: { didFail = true })
-        finishers.append(Task { [weak self] in
-            await task.value
-            self?.calls[site, default: 1] -= 1
-            completion?(!didFail)
-        })
+        sentCount += 1; finishers.append(task)
         if finishers.count > 64 { finishers.removeFirst(finishers.count - 63) }
-        return slot.id
+        return id
     }
 
-    /// Waits for every call started so far (tests).
-    func waitForCalls() async {
-        let tasks = finishers
-        finishers.removeAll()
-        for task in tasks { await task.value }
-    }
+    func waitForCalls() async { let tasks = finishers; finishers.removeAll(); for task in tasks { await task.value } }
 }
 #endif

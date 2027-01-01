@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "name": "action-engine-skip",
+  "subject": {
+    "kind": "skip",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "when": {
+          "type": "compare",
+          "op": "eq",
+          "left": {
+            "type": "literal",
+            "value": 1
+          },
+          "right": {
+            "type": "literal",
+            "value": 2
+          }
+        }
+      },
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "second"
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "second"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "second"
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "name": "action-engine-undo-unresolvable-hidden",
+  "subject": {
+    "kind": "undo",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "undo": {
+      "message": {
+        "type": "read",
+        "from": {
+          "type": "source",
+          "sourceId": "missing",
+          "path": [
+            "state"
+          ]
+        },
+        "as": "string",
+        "missing": "unavailable"
+      },
+      "rollback": true
+    }
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first"
+    ]
+  }
+}

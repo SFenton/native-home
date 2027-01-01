@@ -3,6 +3,8 @@
 > **What:** how a control shows its new value at once and stays honest. **Read when:** a control calls a service and should not wait for Home Assistant before it looks changed.
 
 - **Component:** `OptimisticActions` (`HassCore/Optimism/OptimisticActions.swift`) over `OptimisticOverlay` (`HassCore/Entities/OptimisticOverlay.swift`). Web source: `useOptimisticState` and `runOptimisticServiceCommand` (`ha-sfenton-react-dash@f5a7bf9:src/hooks/useOptimisticState.ts`, `src/components/hass/optimisticActionState.ts`).
+- **Authored actions:** `ServerUIActionEngine` owns scene calls, sequence steps and form transport; `GenericOptimisticStore` owns ordered entity, local and pipeline layers. `OptimisticOverlay` is the String facade for existing controllers. A visual node and an interactive control have separate keys: distinct controls may send concurrently, while only the topmost layer at a target is displayed.
+- **Undo:** `UKActionToastView` and `UKActionToastHost` share `UKNoticeCard` with the layout notice. The toast is bottom-centered, does not steal focus, stacks at accessibility sizes, and offers a 44 pt Undo target. The gallery `FENTON_GALLERY=action-engine` uses isolated feedback; it never sends a service call.
 - **Behavior (web parity):**
   - `perform(call, showing: [OptimisticIntent], resetting: [OptimisticReset])` shows the intents immediately, then sends the call.
   - The pending value clears quietly when the live value matches it (`.confirmation`), or on any live change (`.liveChange`).

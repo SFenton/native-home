@@ -84,20 +84,16 @@ public final class OptimisticOverlay {
     public nonisolated static let failureDuration: Duration = .seconds(4)
 
     /// Pending values by key. Observed by views.
-    public private(set) var pending: [String: String] = [:]
+    public var pending: [String: String] { store.legacyPending(trackedKeys) }
 
     /// Keys whose last command failed and whose failed face is still showing. Observed by views.
-    public private(set) var failures: Set<String> = []
+    public var failures: Set<String> { store.legacyFailures() }
 
     @ObservationIgnored private let rules: [String: ClearRule]
-    @ObservationIgnored private let scheduler: any RevertScheduler
+    @ObservationIgnored private let store: GenericOptimisticStore
     @ObservationIgnored private var generations: [String: Int] = [:]
-    @ObservationIgnored private var timers: [String: any ScheduledWork] = [:]
     @ObservationIgnored private var lastLive: [String: String?] = [:]
     @ObservationIgnored private var ruleOverrides: [String: ClearRule] = [:]
-    @ObservationIgnored private var failureTimers: [String: any ScheduledWork] = [:]
-    @ObservationIgnored private var failureGenerations: [String: Int] = [:]
-    @ObservationIgnored private var failsOnTimeout: Set<String> = []
 
     /// Creates an overlay for the given keys.
     /// - Parameters:
@@ -105,7 +101,7 @@ public final class OptimisticOverlay {
     ///   - scheduler: Runs revert timers.
     public init(rules: [String: ClearRule], scheduler: any RevertScheduler) {
         self.rules = rules
-        self.scheduler = scheduler
+        store = GenericOptimisticStore(scheduler: scheduler)
     }
 
     /// Whether `key` takes optimistic values.
@@ -141,25 +137,16 @@ public final class OptimisticOverlay {
                        failsOnTimeout: Bool = false) -> Int? {
         guard isTracked(key) else { return nil }
         clearFailure(key)
-        if failsOnTimeout { self.failsOnTimeout.insert(key) } else { self.failsOnTimeout.remove(key) }
         ruleOverrides[key] = rule
         if lastLive[key] == nil { lastLive[key] = .some(live) }
         let generation = (generations[key] ?? 0) + 1
         generations[key] = generation
-        timers[key]?.cancel()
-        timers[key] = nil
-        if value == live {
-            clear(key)
-            return generation
-        }
-        pending[key] = value
-        timers[key] = scheduler.schedule(after: revertAfter) { [weak self] in
-            guard let self, self.generations[key] == generation else { return }
-            self.timers[key] = nil
-            let timedOut = self.pending[key] != nil
-            self.clear(key)
-            if timedOut, self.failsOnTimeout.contains(key) { self.markFailed(key) }
-        }
+        let owner = ServerUIOptimisticOwner(key, key, generation)
+        let components = revertAfter.components
+        let ms = Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000)
+        store.commit(.init(target: .entity(key, ["state"]), owner: owner, value: .string(value),
+                           clearOn: rule ?? rules[key] ?? .liveChange, failsOnTimeout: failsOnTimeout, revertMs: ms),
+                     live: live.map(JSONValue.string))
         return generation
     }
 
@@ -177,23 +164,12 @@ public final class OptimisticOverlay {
     /// Shows the failed face for `key` for ``failureDuration``, for a command that carried no optimistic value (a
     /// one-tap automation, a lock that stays put). Any key works, tracked or not. A new commit or failure restarts it.
     public func markFailed(_ key: String) {
-        failures.insert(key)
-        let generation = (failureGenerations[key] ?? 0) + 1
-        failureGenerations[key] = generation
-        failureTimers[key]?.cancel()
-        failureTimers[key] = scheduler.schedule(after: Self.failureDuration) { [weak self] in
-            guard let self, self.failureGenerations[key] == generation else { return }
-            self.failureTimers[key] = nil
-            self.failures.remove(key)
-        }
+        store.markFailed(key)
     }
 
     /// Hides the failed face now (the next tap, or the control closing).
     public func clearFailure(_ key: String) {
-        failureTimers[key]?.cancel()
-        failureTimers[key] = nil
-        failureGenerations[key] = (failureGenerations[key] ?? 0) + 1
-        if failures.contains(key) { failures.remove(key) }
+        store.clearFailure(key)
     }
 
     /// Drops the pending value; with a generation, only if no newer commit replaced it (a failed call).
@@ -201,9 +177,8 @@ public final class OptimisticOverlay {
         guard isTracked(key) else { return }
         if let generation, generation != generations[key] { return }
         generations[key] = (generations[key] ?? 0) + 1
-        timers[key]?.cancel()
-        timers[key] = nil
-        clear(key)
+        if let generation { store.removeLegacy(.init(key, key, generation)) }
+        else { store.removeLegacy(key) }
     }
 
     /// Reports the live value. A change confirms (or, for ``ClearRule/liveChange``, clears) the pending value.
@@ -215,16 +190,7 @@ public final class OptimisticOverlay {
         }
         guard previous != live else { return }
         lastLive[key] = .some(live)
-        guard let value = pending[key] else { return }
-        if rule == .liveChange || value == live {
-            timers[key]?.cancel()
-            timers[key] = nil
-            clear(key)
-        }
-    }
-
-    private func clear(_ key: String) {
-        if pending[key] != nil { pending[key] = nil }
+        store.live(.entity(key, ["state"]), live.map(JSONValue.string) ?? .null)
     }
 }
 

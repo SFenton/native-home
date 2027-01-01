@@ -35,7 +35,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public internal(set) var declaresSheetLevels = false
 
     /// An explicitly authored empty object; parameterized routes and legacy `variables` remain unsupported.
-    public struct EmptyObject: Equatable, Sendable {}
+    public struct EmptyObject: Equatable, Sendable { public init() {} }
 
     /// Closed named policies. Each receiving slot is independently checked by the compiler.
     public enum Policy: String, Sendable {
@@ -489,6 +489,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let arguments: EmptyObject
         public let origin: Policy
         public let duplicate: Policy
+        public init(pageId: String, arguments: EmptyObject, origin: Policy, duplicate: Policy) {
+            self.pageId = pageId; self.arguments = arguments; self.origin = origin; self.duplicate = duplicate
+        }
     }
     /// A power toggle on a data source, with its feedback and confirmation.
     public struct PowerAction: Equatable, Sendable {
@@ -523,6 +526,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case setLocal(stateId: String, value: LocalValue)
         /// Calls any Home Assistant service on a user gesture (`sh.call-service@1`).
         case callService(ServerUICallService)
+        case sequence(ServerUIActionSequence)
         /// An action chosen by rule: the first case whose condition holds, else `otherwise` or nothing (`sh.action-rules@1`).
         /// ``ServerUIActionRule/resolve(_:)`` gives the plain action to run, at gesture time.
         indirect case conditional(ServerUIActionRule)

@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "name": "action-engine-revision-superseded",
+  "subject": {
+    "kind": "revision",
+    "steps": [
+      {
+        "type": "confirm",
+        "style": "alert",
+        "title": "Continue?",
+        "confirmLabel": "Continue",
+        "cancelLabel": "Cancel",
+        "destructive": false
+      },
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "second"
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "revision": 1,
+      "confirm": true
+    }
+  ],
+  "expected": {
+    "state": "superseded"
+  }
+}

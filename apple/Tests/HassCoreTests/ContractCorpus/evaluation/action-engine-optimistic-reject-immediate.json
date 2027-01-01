@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-reject-immediate",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "optimistic": [
+          {
+            "target": {
+              "type": "ha-entity",
+              "sourceId": "source",
+              "path": [
+                "state"
+              ]
+            },
+            "value": {
+              "type": "literal",
+              "value": "on"
+            },
+            "revertMs": 1000
+          }
+        ]
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "error": "rejected"
+    }
+  ],
+  "expected": {
+    "state": "failed",
+    "sent": [
+      "first"
+    ],
+    "failed": true,
+    "failure": "Couldn't complete the action."
+  }
+}

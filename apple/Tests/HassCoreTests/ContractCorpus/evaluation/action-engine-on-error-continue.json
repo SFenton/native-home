@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "name": "action-engine-on-error-continue",
+  "subject": {
+    "kind": "on",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "onError": {
+          "steps": [
+            {
+              "type": "call-service",
+              "domain": "script",
+              "service": "demo_action",
+              "id": "recover"
+            }
+          ],
+          "then": "continue"
+        }
+      },
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "second"
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "error": "rejected"
+    },
+    {
+      "settle": "recover"
+    },
+    {
+      "settle": "second"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "recover",
+      "second"
+    ]
+  }
+}

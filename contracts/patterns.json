@@ -5,6 +5,8 @@
     "apple/Sources/HassDesign/**/*.swift",
     "apple/Sources/HassUI/Common/**/*.swift",
     "apple/Sources/HassUI/Controls/**/*.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift",
     "apple/Sources/HassUI/App/Shell/VerticalBarTitle.swift"
   ],
   "internal": [
@@ -75,6 +77,24 @@
           "dynamic-grid"
         ]
       },
+      "supersedes": [],
+      "supersededBy": null
+    },
+    {
+      "id": "action-toast",
+      "title": "Action toast",
+      "status": "current",
+      "doc": ".agents/patterns/action-toast.md",
+      "summary": "one scene-owned floating Undo and action-failure card; never steals focus.",
+      "keywords": ["undo", "toast", "action", "notice", "failure"],
+      "web": [],
+      "canonical": {"apple": [
+        {"path": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift", "symbol": "UKActionToastView"},
+        {"path": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift", "symbol": "UKNoticeCard"}
+      ]},
+      "owns": ["apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift", "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift"],
+      "guards": [],
+      "related": {"patterns": ["optimistic-actions", "alerts"]},
       "supersedes": [],
       "supersededBy": null
     },
@@ -996,6 +1016,10 @@
       "canonical": {
         "apple": [
           {
+            "path": "apple/Sources/HassCore/Optimism/GenericOptimisticStore.swift",
+            "symbol": "GenericOptimisticStore"
+          },
+          {
             "path": "apple/Sources/HassCore/Optimism/OptimisticActions.swift",
             "symbol": "OptimisticActions"
           }
@@ -1003,6 +1027,7 @@
       },
       "owns": [
         "apple/Sources/HassCore/Optimism/**",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIAction*.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKControllerControls.swift"
       ],
       "guards": [],
