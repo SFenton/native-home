@@ -3,6 +3,25 @@ import XCTest
 
 final class ServerUIActionEngineTests: XCTestCase {
     @MainActor
+    private final class Clock: RevertScheduler {
+        final class Work: ScheduledWork { var cancelled = false; func cancel() { cancelled = true } }
+        var now = 0
+        var tasks: [(Int, Work, @MainActor () -> Void)] = []
+        func schedule(after delay: Duration, _ work: @escaping @MainActor () -> Void) -> any ScheduledWork {
+            let parts = delay.components, item = Work()
+            tasks.append((now + Int(parts.seconds * 1000 + parts.attoseconds / 1_000_000_000_000_000), item, work))
+            return item
+        }
+        func advance(_ ms: Int) {
+            let end = now + ms
+            for (at, item, work) in tasks.sorted(by: { $0.0 < $1.0 }) where at <= end && !item.cancelled {
+                now = at; work(); item.cancelled = true
+            }
+            now = end
+        }
+    }
+
+    @MainActor
     func testDuplicateControlsAndSynchronousSettlement() async {
         let host = ServerUIActionHost { _ in .object(["id": .number(42)]) }
         let engine = ServerUIActionEngine(host: host)
@@ -106,5 +125,120 @@ final class ServerUIActionEngineTests: XCTestCase {
         await undo?()
         XCTAssertEqual(prompts, ["unlock"])
         XCTAssertEqual(sent, ["first"])
+    }
+
+    @MainActor
+    func testUndoRollbackIsolatesSequenceOwnersOnOneVisualSite() async {
+        var values: [String: JSONValue] = ["a": .bool(false), "b": .bool(false)]
+        var host = ServerUIActionHost { _ in .null }
+        host.localValue = { values[$0] }
+        host.setLocal = { values[$0] = $1; return true }
+        let store = GenericOptimisticStore()
+        let engine = ServerUIActionEngine(host: host, store: store)
+        let entity = "demo_entity"
+        let base: [JSONValue] = [.object(["id": .string("one"), "title": .string("base")])]
+        var offers: [String: @MainActor () async -> Void] = [:]
+        for id in ["a", "b"] {
+            let sequence = ServerUIActionSequence(evaluating: .object([
+                "steps": .array([
+                    .object(["type": .string("set-local"), "stateId": .string(id), "value": .object(["type": .string("boolean"), "value": .bool(true)])]),
+                    .object(["type": .string("show"), "optimistic": .array([.object([
+                        "target": .object(["type": .string("pipeline-item"), "sourceId": .string("rows"), "key": .object(["field": .string("id"), "value": .object(["type": .string("literal"), "value": .string("one")])])]),
+                        "op": .string("patch"), "fields": .object(["title": .object(["type": .string("literal"), "value": .string(id)])]), "revertMs": .number(1000)
+                    ])])])
+                ]),
+                "undo": .object(["message": .object(["type": .string("literal"), "value": .string("Changed.")]), "rollback": .bool(true)])
+            ]))
+            let outcome = await engine.sequence(sequence, controlKey: id, visualSite: "site") { _, _, _, action in offers[id] = action }
+            XCTAssertEqual(outcome.state, .succeeded)
+            store.commit(.init(target: .entity(entity, ["state"]), owner: .init("site", id, 1), value: .string(id == "a" ? "on" : "off"), clearOn: .confirmation), live: .string("unknown"))
+        }
+        XCTAssertEqual(values["a"], .bool(true))
+        XCTAssertEqual(values["b"], .bool(true))
+        XCTAssertEqual(store.project("rows", base)[0]["title"], .string("b"))
+        await offers["b"]?()
+        XCTAssertEqual(values["a"], .bool(true))
+        XCTAssertEqual(values["b"], .bool(false))
+        XCTAssertEqual(store.entity(entity), .string("on"))
+        XCTAssertEqual(store.project("rows", base)[0]["title"], .string("a"))
+        await offers["a"]?()
+        XCTAssertEqual(values["a"], .bool(false))
+        XCTAssertNil(store.entity(entity))
+        XCTAssertEqual(store.project("rows", base), base)
+    }
+
+    @MainActor
+    func testRefreshDeadlinesContinueBestEffortAndHaltRequired() async {
+        let clock = Clock()
+        var values: [String: JSONValue] = [:]
+        var host = ServerUIActionHost { _ in .null }
+        host.later = { ms, work in clock.schedule(after: .milliseconds(ms), work) }
+        host.refresh = { _ in try await Task.sleep(for: .seconds(3600)) }
+        host.setLocal = { values[$0] = $1; return true }
+        let engine = ServerUIActionEngine(host: host)
+        func sequence(_ key: String, timeout: Int? = nil, required: Bool = false) -> ServerUIActionSequence {
+            var refresh: [String: JSONValue] = ["type": .string("refresh"), "target": .object(["sourceId": .string("rows")])]
+            if let timeout { refresh["timeoutSeconds"] = .number(Double(timeout)) }
+            if required { refresh["required"] = .bool(true) }
+            return .init(evaluating: .object(["steps": .array([
+                .object(refresh),
+                .object(["type": .string("set-local"), "stateId": .string(key), "value": .object(["type": .string("boolean"), "value": .bool(true)])])
+            ])]))
+        }
+        func flush() async { for _ in 0..<20 { await Task.yield() } }
+        let bestEffort = Task { @MainActor in await engine.sequence(sequence("best", timeout: 1), controlKey: "best") }
+        await flush()
+        clock.advance(999); await flush()
+        XCTAssertNil(values["best"])
+        clock.advance(1); await flush()
+        let continued = await bestEffort.value
+        XCTAssertEqual(continued.state, .succeeded)
+        XCTAssertEqual(values["best"], .bool(true))
+
+        let required = Task { @MainActor in await engine.sequence(sequence("required", required: true), controlKey: "required") }
+        await flush()
+        clock.advance(9999); await flush()
+        XCTAssertNil(values["required"])
+        clock.advance(1); await flush()
+        let halted = await required.value
+        XCTAssertEqual(halted.state, .failed)
+        XCTAssertNil(values["required"])
+    }
+
+    @MainActor
+    func testRefreshDeadlineInsideCallErrorBranchHonorsContinueAndHalt() async {
+        let clock = Clock()
+        var values: [String: JSONValue] = [:]
+        var host = ServerUIActionHost { _ in throw ServerUIActionFailure.rejected }
+        host.later = { ms, work in clock.schedule(after: .milliseconds(ms), work) }
+        host.refresh = { _ in try await Task.sleep(for: .seconds(3600)) }
+        host.setLocal = { values[$0] = $1; return true }
+        let engine = ServerUIActionEngine(host: host)
+        func set(_ id: String) -> JSONValue {
+            .object(["type": .string("set-local"), "stateId": .string(id), "value": .object(["type": .string("boolean"), "value": .bool(true)])])
+        }
+        func sequence(_ key: String, required: Bool) -> ServerUIActionSequence {
+            var refresh: [String: JSONValue] = ["type": .string("refresh"), "target": .object(["sourceId": .string("rows")]), "timeoutSeconds": .number(1)]
+            if required { refresh["required"] = .bool(true) }
+            return .init(evaluating: .object(["steps": .array([
+                .object(["type": .string("call-service"), "id": .string("first"), "domain": .string("script"), "service": .string("demo"),
+                         "onError": .object(["steps": .array([.object(refresh), set("\(key)-branch")]), "then": .string("continue")])]),
+                set("\(key)-after")
+            ])]))
+        }
+        func flush() async { for _ in 0..<20 { await Task.yield() } }
+        let continued = Task { @MainActor in await engine.sequence(sequence("best", required: false), controlKey: "best") }
+        await flush(); clock.advance(1000); await flush()
+        let best = await continued.value
+        XCTAssertEqual(best.state, .succeeded)
+        XCTAssertEqual(values["best-branch"], .bool(true))
+        XCTAssertEqual(values["best-after"], .bool(true))
+
+        let halted = Task { @MainActor in await engine.sequence(sequence("required", required: true), controlKey: "required") }
+        await flush(); clock.advance(1000); await flush()
+        let failed = await halted.value
+        XCTAssertEqual(failed.state, .failed)
+        XCTAssertNil(values["required-branch"])
+        XCTAssertNil(values["required-after"])
     }
 }

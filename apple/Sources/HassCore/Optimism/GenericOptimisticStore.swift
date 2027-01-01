@@ -49,10 +49,11 @@ public final class GenericOptimisticStore {
         var timer: (any ScheduledWork)?
     }
     private struct Snapshot { let state: String; let before: JSONValue?; let after: JSONValue }
+    private struct Scope: Hashable { let site: String; let control: String }
     @ObservationIgnored private let scheduler: any RevertScheduler
     @ObservationIgnored private let now: @MainActor () -> Date
     @ObservationIgnored private var timers: [String: any ScheduledWork] = [:]
-    @ObservationIgnored private var generations: [String: Int] = [:]
+    @ObservationIgnored private var generations: [Scope: Int] = [:]
     @ObservationIgnored private var snapshots: [Owner: [Snapshot]] = [:]
     private var layers: [Target: [Entry]] = [:]
     private var failed: Set<String> = []
@@ -64,7 +65,8 @@ public final class GenericOptimisticStore {
         self.scheduler = scheduler; self.now = now
     }
 
-    public func supersede(_ owner: Owner) { generations[owner.controlKey] = owner.generation }
+    private func scope(_ owner: Owner) -> Scope { Scope(site: owner.visualSite, control: owner.controlKey) }
+    public func supersede(_ owner: Owner) { generations[scope(owner)] = owner.generation }
     public func read(_ target: Target) -> JSONValue? { layers[target]?.last?.layer.value }
     public func entity(_ id: String, _ path: [String] = ["state"]) -> JSONValue? { read(.entity(id, path)) }
     public func isFailed(_ site: String) -> Bool { failed.contains(site) }
@@ -85,8 +87,9 @@ public final class GenericOptimisticStore {
         } }
     }
     public func commit(_ layer: ServerUIOptimisticLayer, live: JSONValue?) {
-        generations[layer.owner.controlKey] = layer.owner.generation
-        for entry in layers[layer.target] ?? [] where entry.layer.owner.controlKey == layer.owner.controlKey {
+        let owner = layer.owner
+        generations[scope(owner)] = owner.generation
+        for entry in layers[layer.target] ?? [] where scope(entry.layer.owner) == scope(owner) {
             if entry.layer.owner == layer.owner, entry.layer.value == layer.value { return }
             remove(entry.layer.owner, only: layer.target)
         }
@@ -96,7 +99,7 @@ public final class GenericOptimisticStore {
         var entry = Entry(layer: layer, baseline: live, started: now())
         if let ms = layer.revertMs {
             entry.timer = scheduler.schedule(after: .milliseconds(ms)) { [weak self] in
-                guard let self, self.generations[layer.owner.controlKey] == layer.owner.generation else { return }
+                guard let self, self.generations[self.scope(owner)] == owner.generation else { return }
                 let present = self.layers[layer.target]?.contains { $0.layer.owner == layer.owner } == true
                 self.remove(layer.owner, only: layer.target)
                 if present, layer.failsOnTimeout { self.failure(layer.owner.visualSite); self.onTimeout?(layer.owner.visualSite) }
@@ -111,19 +114,17 @@ public final class GenericOptimisticStore {
                     let before = localValue?(id)
                     setLocal?(id, entry.layer.value)
                     snapshots[owner, default: []].append(Snapshot(state: id, before: before, after: entry.layer.value))
-                } else if case .entity = target {
-                    layers[target]?[index].accepted = true
-                    continue
+                    remove(owner, only: target)
+                } else if case .entity(_, let path) = target {
+                    if path == ["state"], entry.layer.holdMs != nil { layers[target]?[index].accepted = true }
                 } else if case .pipeline = target {
                     layers[target]?[index].accepted = true
-                    continue
                 }
             }
         }
-        remove(owner, held: true)
     }
     public func reject(_ owner: Owner) {
-        let stale = generations[owner.controlKey].map { $0 != owner.generation } ?? false
+        let stale = generations[scope(owner)].map { $0 != owner.generation } ?? false
         let had = layers.values.contains { $0.contains { $0.layer.owner == owner } }
         remove(owner, held: true)
         if had && !stale { failure(owner.visualSite) }
@@ -132,15 +133,10 @@ public final class GenericOptimisticStore {
         snapshots[owner, default: []].append(Snapshot(state: state, before: before, after: after))
     }
     public func rollback(_ owner: Owner) {
-        for (key, items) in snapshots where key.visualSite == owner.visualSite && key.generation == owner.generation {
-            for item in items where localValue?(item.state) == item.after {
-                if let before = item.before { setLocal?(item.state, before) }
-            }
-            snapshots[key] = nil
+        for item in (snapshots.removeValue(forKey: owner) ?? []).reversed() where localValue?(item.state) == item.after {
+            if let before = item.before { setLocal?(item.state, before) }
         }
-        for (target, entries) in layers {
-            for entry in entries where entry.layer.owner.visualSite == owner.visualSite && entry.layer.owner.generation == owner.generation { remove(entry.layer.owner, only: target) }
-        }
+        remove(owner)
     }
     public func live(_ target: Target, _ value: JSONValue) {
         guard let entries = layers[target] else { return }

@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "name": "action-engine-refresh-timeout",
+  "subject": {
+    "kind": "refresh",
+    "steps": [
+      {
+        "type": "refresh",
+        "id": "explicit",
+        "target": {
+          "sourceId": "rows"
+        },
+        "timeoutSeconds": 1
+      },
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "after-explicit"
+      },
+      {
+        "type": "refresh",
+        "id": "default",
+        "target": {
+          "sourceId": "rows"
+        }
+      },
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "after-default"
+      }
+    ],
+    "refresh": "hang"
+  },
+  "events": [
+    {
+      "start": true,
+      "expect": {
+        "state": "running",
+        "sent": []
+      }
+    },
+    {
+      "tick": 999,
+      "expect": {
+        "state": "running",
+        "sent": []
+      }
+    },
+    {
+      "tick": 1,
+      "expect": {
+        "state": "running",
+        "sent": [
+          "after-explicit"
+        ]
+      }
+    },
+    {
+      "settle": "after-explicit",
+      "expect": {
+        "state": "running",
+        "sent": [
+          "after-explicit"
+        ]
+      }
+    },
+    {
+      "tick": 9999,
+      "expect": {
+        "state": "running",
+        "sent": [
+          "after-explicit"
+        ]
+      }
+    },
+    {
+      "tick": 1,
+      "expect": {
+        "state": "running",
+        "sent": [
+          "after-explicit",
+          "after-default"
+        ]
+      }
+    },
+    {
+      "settle": "after-default",
+      "expect": {
+        "state": "succeeded",
+        "sent": [
+          "after-explicit",
+          "after-default"
+        ]
+      }
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "after-explicit",
+      "after-default"
+    ]
+  }
+}

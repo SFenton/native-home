@@ -12,12 +12,15 @@ final class ServerUIActionEvaluationTests: XCTestCase {
     private struct Subject: Decodable {
         let steps: [JSONValue]
         let undo: JSONValue?
+        let sequences: [String: Sequence]?
         let calls: [JSONValue]?
         let site: String?
         let form: JSONValue?
+        let refresh: String?
         let initial: Initial?
         let read: Read?
         let observeLocal: Bool?
+        let observeLocals: [String]?
         let observePrompts: Bool?
         let observePending: Bool?
         let observeFailed: Bool?
@@ -25,6 +28,12 @@ final class ServerUIActionEvaluationTests: XCTestCase {
         let observeProjected: Bool?
         let observeResults: Bool?
         let observeRequests: Bool?
+    }
+    private struct Sequence: Decodable {
+        let steps: [JSONValue]
+        let undo: JSONValue?
+        let controlKey: String?
+        let visualSite: String?
     }
     private struct Initial: Decodable {
         let initialValues: [String: JSONValue]?
@@ -57,6 +66,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
     }
     private struct Event: Decodable {
         let start: Bool?
+        let sequence: String?
         let call: Dispatch?
         let settle: String?
         let response: JSONValue?
@@ -77,11 +87,12 @@ final class ServerUIActionEvaluationTests: XCTestCase {
         let set: SetDraft?
         let expect: Observed?
         private enum CodingKeys: String, CodingKey {
-            case start, call, settle, response, unwrap, error, tick, live, publish, choose, confirm, undo, revision, localValue = "local", openForm, closeForm, press, set, expect
+            case start, sequence, call, settle, response, unwrap, error, tick, live, publish, choose, confirm, undo, revision, localValue = "local", openForm, closeForm, press, set, expect
         }
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
-            start = try values.decodeIfPresent(Bool.self, forKey: .start); call = try values.decodeIfPresent(Dispatch.self, forKey: .call)
+            start = try values.decodeIfPresent(Bool.self, forKey: .start); sequence = try values.decodeIfPresent(String.self, forKey: .sequence)
+            call = try values.decodeIfPresent(Dispatch.self, forKey: .call)
             settle = try values.decodeIfPresent(String.self, forKey: .settle); response = try values.decodeIfPresent(JSONValue.self, forKey: .response)
             hasResponse = values.contains(.response); unwrap = try values.decodeIfPresent(Bool.self, forKey: .unwrap)
             error = try values.decodeIfPresent(String.self, forKey: .error); tick = try values.decodeIfPresent(Int.self, forKey: .tick)
@@ -101,6 +112,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
         let failed: Bool?
         let sending: Bool?
         let localValue: JSONValue?
+        let locals: [String: JSONValue]?
         let projected: [JSONValue]?
         let toast: Bool?
         let failure: String?
@@ -110,12 +122,13 @@ final class ServerUIActionEvaluationTests: XCTestCase {
         let requests: [Request]?
         let form: String?
         let has: Set<String>
-        private enum CodingKeys: String, CodingKey { case state, sent, pending, failed, sending, localValue = "local", projected, toast, failure, prompts, entity, results, requests, form }
+        private enum CodingKeys: String, CodingKey { case state, sent, pending, failed, sending, localValue = "local", locals, projected, toast, failure, prompts, entity, results, requests, form }
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             state = try values.decodeIfPresent(String.self, forKey: .state); sent = try values.decodeIfPresent([String].self, forKey: .sent)
             pending = try values.decodeIfPresent(Bool.self, forKey: .pending); failed = try values.decodeIfPresent(Bool.self, forKey: .failed)
             sending = try values.decodeIfPresent(Bool.self, forKey: .sending); localValue = try values.decodeIfPresent(JSONValue.self, forKey: .localValue)
+            locals = try values.decodeIfPresent([String: JSONValue].self, forKey: .locals)
             projected = try values.decodeIfPresent([JSONValue].self, forKey: .projected); toast = try values.decodeIfPresent(Bool.self, forKey: .toast)
             failure = try values.decodeIfPresent(String.self, forKey: .failure); prompts = try values.decodeIfPresent([String].self, forKey: .prompts)
             entity = try values.decodeIfPresent(JSONValue.self, forKey: .entity); results = try values.decodeIfPresent([JSONValue].self, forKey: .results)
@@ -125,6 +138,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
         init(_ values: [String: Any] = [:]) {
             state = values["state"] as? String; sent = values["sent"] as? [String]; pending = values["pending"] as? Bool
             failed = values["failed"] as? Bool; sending = values["sending"] as? Bool; localValue = values["local"] as? JSONValue
+            locals = values["locals"] as? [String: JSONValue]
             projected = values["projected"] as? [JSONValue]; toast = values["toast"] as? Bool; failure = values["failure"] as? String
             prompts = values["prompts"] as? [String]; entity = values["entity"] as? JSONValue; results = values["results"] as? [JSONValue]
             requests = values["requests"] as? [Request]; form = values["form"] as? String; has = Set(values.keys)
@@ -138,6 +152,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
                 case "failed": XCTAssertEqual(failed ?? false, expected.failed ?? false, "\(name): \(key)")
                 case "sending": XCTAssertEqual(sending ?? false, expected.sending ?? false, "\(name): \(key)")
                 case "local": XCTAssertEqual(localValue ?? .null, expected.localValue ?? .null, "\(name): \(key)")
+                case "locals": XCTAssertEqual(locals, expected.locals, "\(name): \(key)")
                 case "projected": XCTAssertEqual(projected, expected.projected, "\(name): \(key)")
                 case "toast": XCTAssertEqual(toast, expected.toast, "\(name): \(key)")
                 case "failure": XCTAssertEqual(failure, expected.failure, "\(name): \(key)")
@@ -236,6 +251,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
                 if let value = self.choice { return value }
                 return await withCheckedContinuation { self.choices.append($0) }
             }
+            if subject.refresh == "hang" { host.refresh = { _ in try await Task.sleep(for: .seconds(3600)) } }
             host.failure = { [weak self] in self?.failure = $0 }
             engine.replaceHost(host)
             store.localValue = { [weak self] in self?.values[$0] }
@@ -262,7 +278,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ContractCorpus/evaluation")
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("action-engine-") }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        XCTAssertEqual(files.count, 49)
+        XCTAssertEqual(files.count, 51)
         for file in files {
             let fixture = try JSONDecoder().decode(Evaluation.self, from: Data(contentsOf: file))
             let harness = Harness(fixture.subject)
@@ -283,13 +299,18 @@ final class ServerUIActionEvaluationTests: XCTestCase {
                     if ticket == latest { outcome = result }
                 }
             }
-            func start() {
-                var raw: [String: JSONValue] = ["type": .string("sequence"), "steps": .array(fixture.subject.steps)]
-                if let undo = fixture.subject.undo { raw["undo"] = undo }
+            func start(_ name: String?) {
+                let subject = fixture.subject
+                let named = name.flatMap { subject.sequences?[$0] }
+                if let name, named == nil { XCTFail("\(fixture.name): no sequence \(name)"); return }
+                var raw: [String: JSONValue] = ["type": .string("sequence"), "steps": .array(named?.steps ?? subject.steps)]
+                let undo = named != nil ? named?.undo : subject.undo
+                if let undo { raw["undo"] = undo }
                 let sequence = ServerUIActionSequence(evaluating: .object(raw))
-                let site = fixture.subject.site ?? "tile"
+                let site = named?.visualSite ?? subject.site ?? "tile"
+                let key = named?.controlKey ?? subject.site ?? "tile"
                 track(Task { @MainActor in
-                    await harness.engine.sequence(sequence, controlKey: site, visualSite: site) { _, _, _, undo in harness.toast = undo }
+                    await harness.engine.sequence(sequence, controlKey: key, visualSite: site) { _, _, _, undo in harness.toast = undo }
                 })
             }
             func observed() -> Observed {
@@ -306,6 +327,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
                 if harness.store.isFailed(site) || fixture.subject.observeFailed == true { values["failed"] = harness.store.isFailed(site) }
                 if fixture.subject.observeSending == true { values["sending"] = harness.engine.isSending(site) }
                 if fixture.subject.observeLocal == true { values["local"] = harness.values["demo"] ?? .null }
+                if let ids = fixture.subject.observeLocals { values["locals"] = Dictionary(uniqueKeysWithValues: ids.map { ($0, harness.values[$0] ?? .null) }) }
                 if fixture.subject.observeProjected == true || projected != harness.rows { values["projected"] = projected }
                 if harness.toast != nil { values["toast"] = true }
                 if let failure = harness.failure { values["failure"] = failure }
@@ -316,7 +338,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
                 return Observed(values)
             }
             for event in fixture.events {
-                if event.start == true { start() }
+                if event.start == true { start(event.sequence) }
                 if let dispatch = event.call {
                     guard let raw = fixture.subject.calls?.first(where: { $0["id"]?.string == dispatch.id }) else {
                         XCTFail("\(fixture.name): no call \(dispatch.id)"); continue

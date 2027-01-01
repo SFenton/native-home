@@ -1,0 +1,123 @@
+{
+  "format": 1,
+  "name": "action-engine-undo-rollback-control-isolation",
+  "subject": {
+    "kind": "undo",
+    "steps": [
+      {
+        "type": "set-local",
+        "stateId": "a",
+        "value": {
+          "type": "boolean",
+          "value": true
+        }
+      }
+    ],
+    "undo": {
+      "message": {
+        "type": "literal",
+        "value": "Changed."
+      },
+      "rollback": true
+    },
+    "site": "site",
+    "initial": {
+      "local": {
+        "a": false,
+        "b": false
+      }
+    },
+    "observeLocals": [
+      "a",
+      "b"
+    ],
+    "sequences": {
+      "first": {
+        "controlKey": "first",
+        "visualSite": "site",
+        "steps": [
+          {
+            "type": "set-local",
+            "stateId": "a",
+            "value": {
+              "type": "boolean",
+              "value": true
+            }
+          }
+        ],
+        "undo": {
+          "message": {
+            "type": "literal",
+            "value": "Changed."
+          },
+          "rollback": true
+        }
+      },
+      "second": {
+        "controlKey": "second",
+        "visualSite": "site",
+        "steps": [
+          {
+            "type": "set-local",
+            "stateId": "b",
+            "value": {
+              "type": "boolean",
+              "value": true
+            }
+          }
+        ],
+        "undo": {
+          "message": {
+            "type": "literal",
+            "value": "Changed."
+          },
+          "rollback": true
+        }
+      }
+    }
+  },
+  "events": [
+    {
+      "start": true,
+      "sequence": "first",
+      "expect": {
+        "state": "succeeded",
+        "locals": {
+          "a": true,
+          "b": false
+        },
+        "toast": true
+      }
+    },
+    {
+      "start": true,
+      "sequence": "second",
+      "expect": {
+        "state": "succeeded",
+        "locals": {
+          "a": true,
+          "b": true
+        },
+        "toast": true
+      }
+    },
+    {
+      "undo": true,
+      "expect": {
+        "state": "succeeded",
+        "locals": {
+          "a": true,
+          "b": false
+        }
+      }
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "locals": {
+      "a": true,
+      "b": false
+    },
+    "toast": true
+  }
+}

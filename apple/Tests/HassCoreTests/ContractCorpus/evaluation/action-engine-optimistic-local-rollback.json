@@ -5,10 +5,7 @@
     "kind": "optimistic",
     "steps": [
       {
-        "type": "call-service",
-        "domain": "script",
-        "service": "demo_action",
-        "id": "first",
+        "type": "show",
         "optimistic": [
           {
             "target": {
@@ -37,17 +34,11 @@
       "start": true
     },
     {
-      "settle": "first"
-    },
-    {
       "undo": true
     }
   ],
   "expected": {
     "state": "succeeded",
-    "sent": [
-      "first"
-    ],
     "local": false,
     "toast": true
   }
