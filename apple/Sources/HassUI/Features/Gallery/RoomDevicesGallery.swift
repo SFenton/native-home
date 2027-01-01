@@ -118,10 +118,6 @@ enum RoomDeviceGalleryEcho {
         switch (domain, service) {
         case ("switch", "turn_on"), ("input_boolean", "turn_on"): if let target { set(target, "on") }
         case ("switch", "turn_off"), ("input_boolean", "turn_off"): if let target { set(target, "off") }
-        case ("select", "select_option"): if let target, let option = data["option"] as? String { set(target, option) }
-        case ("number", "set_value"): if let target, let value = number("value") { set(target, String(value)) }
-        case ("fan", "set_percentage"):
-            if let target, let value = number("percentage") { set(target, value > 0 ? "on" : "off", ["percentage": .number(value)]) }
         case ("script", let script):
             if let fan = BathroomFanConfig.all.first(where: { $0.scriptService == script }) {
                 echoFan(fan, data, set: set, number: number)

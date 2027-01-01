@@ -6,4 +6,4 @@
 - States covered: variants (six tones on page and sheet from the kit), surfaces (page, grouped list, module, detail line), in-context (Sprinklers page, low battery, controller sheet), ax5
 - Motion: tone cross-fade (0.6 s, 0.2 s reduced)
 - Devices: iPhone, iPad (size class), embedded devices
-- Open notes: tone icons use system .green and .orange, not the HassTokens inks (a fix finding); the module surface has no fill (the kit makes it transparent); sprinkler values are fixtures; humidifier and vacuum sheets use their own pill components.
+- Open notes: tone icons use system .green and .orange, not the HassTokens inks (a fix finding); the module surface has no fill (the kit makes it transparent); sprinkler values are fixtures; the vacuum map uses its own value-only capsule.

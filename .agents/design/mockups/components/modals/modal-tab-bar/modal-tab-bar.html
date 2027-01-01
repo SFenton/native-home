@@ -18,7 +18,6 @@
     ['Recipe detail', RECIPE, 'g'],
     ['Thermostat', [{ id: 'c', title: 'Control', symbol: 'thermometer.medium' }, { id: 's', title: 'Schedule', symbol: 'calendar' }, { id: 'x', title: 'Settings', symbol: 'gearshape' }], 'c'],
     ['Media remote', [{ id: 'c', title: 'Controls', symbol: 'slider.vertical.3' }, { id: 'a', title: 'Apps', symbol: 'square.grid.2x2' }, { id: 'd', title: 'Devices', symbol: 'display' }, { id: 'h', title: 'Hue Sync', symbol: 'lightbulb.2' }], 'c'],
-    ['Humidifier', [{ id: 'c', title: 'Controls', symbol: 'humidifier' }, { id: 's', title: 'Schedules', symbol: 'calendar' }, { id: 'i', title: 'Info', symbol: 'info.circle' }], 'c'],
     ['Bed side', [{ id: 't', title: 'Temperature', symbol: 'thermometer.medium' }, { id: 'm', title: 'Special Modes', symbol: 'snowflake' }, { id: 'a', title: 'Alarms', symbol: 'bell' }, { id: 's', title: 'Status', symbol: 'info.circle' }], 't'],
     ['Wake light', [{ id: 'a', title: 'Alarms', symbol: 'bell' }, { id: 'd', title: 'Defaults', symbol: 'slider.vertical.3' }], 'a'],
   ];
@@ -48,7 +47,7 @@
 
   Mock.mount(Object.assign(cfg, {
     id: 'modal-tab-bar', title: 'ModalTabBar (segmented control)', area: 'design', status: 'shipped',
-    summary: 'The one section switcher for a tabbed sheet: a segmented control on a Liquid Glass capsule pinned along the bottom (media remote, thermostat, humidifier, bed, wake light, vacuum, recipe detail, Your Summary). Icons on compact width, titles (or an icon over its title when it has badges) on regular width, a menu naming the section at accessibility sizes.',
+    summary: 'The one section switcher for a tabbed sheet: a segmented control on a Liquid Glass capsule pinned along the bottom (media remote, thermostat, bed, wake light, vacuum, recipe detail, Your Summary). Icons on compact width, titles (or an icon over its title when it has badges) on regular width, a menu naming the section at accessibility sizes.',
     source: ['apple/Sources/HassUI/Common/ModalTabBar.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKSegmentedControls.swift', 'apple/Sources/HassUI/Common/ModalTabSymbols.swift', 'apple/Sources/HassUI/Features/Food/RecipeDetailView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKGlass.swift'],
     spec: ['.agents/patterns/modal-sheet.md', '.agents/design/direction-g.md (Sheets)', '.agents/design/motion.md (4.4)'],
     patterns: ['modal-sheet', 'motion'],

@@ -80,7 +80,7 @@ public enum DemoHouse {
         "lock": ("locked", [:]), "cover": ("closed", [:]), "alarm_control_panel": ("disarmed", [:]),
         "climate": ("off", ["current_temperature": .number(21), "temperature": .number(21)]),
         "vacuum": ("docked", [:]), "media_player": ("off", [:]), "person": ("home", [:]), "weather": ("sunny", [:]),
-        "camera": ("idle", [:]), "script": ("off", [:]), "humidifier": ("off", [:]), "todo": ("0", [:]),
+        "camera": ("idle", [:]), "script": ("off", [:]), "todo": ("0", [:]),
         "schedule": ("off", [:]), "select": ("unknown", [:]), "input_select": ("unknown", [:]), "device_tracker": ("home", [:]),
     ]
 

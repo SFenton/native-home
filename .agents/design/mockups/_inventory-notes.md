@@ -15,7 +15,7 @@
 | security-climate (12, 19.5) | Security, alarm sheet, Climate, thermostat sheet and pushes, dial, hub pill | Features/Security, Features/Climate, HassDesign/ThermostatDial |
 | rooms (11, 21) | Room page (generic, Kitchen, Bedroom 1), room card sheet, Quick Links (3 modals) | Features/Rooms |
 | room-overview (8, 18) | Five chip overview sheets, group detail, overview and light tiles | Common/RoomOverview |
-| devices-vacuums (14, 23.5) | Fan, purifier, grill, humidifier sheets; Vacuums page, sheet, area editor, report, map | Features/RoomDevices, Features/Vacuums |
+| devices-vacuums (14, 23.5) | Fan, purifier, grill sheets; Vacuums page, sheet, area editor, report, map | Features/RoomDevices, Features/Vacuums |
 | bedroom-motion (18, 24) | Wake light, bed side sheets and pushes; spinner, gate, motion tokens, edge fade, icons, images | Features/Bedroom, HassDesign/{Loading,Motion,Images} |
 | media-lights-cameras (13, 23.5) | Media page and remotes, Custom Lights, brightness tile, camera tile, viewer, controls | Features/{Media,MediaRemote,CustomLights,Cameras} |
 | chores (14, 22) | Chores root plus five list pages, task, grocery, admin to-do sheets, row, badge | Features/Chores |

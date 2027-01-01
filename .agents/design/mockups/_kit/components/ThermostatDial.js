@@ -5,7 +5,7 @@
  * 18 pt dot in the thermal status's colour (idle: the secondary ink) with a 3 pt near-black rim, so it never reads as a handle. The middle reads the action (Heating, Idle, Off, Unavailable) in
  * bold, a Light numeral (the current temperature; "--" when unavailable) with a raised bold unit, and the setpoint caption with a thermometer: "72.0°F" for a target, "68.0 · 74.0" for a range.
  * Inactive (unavailable, or off with no range and nothing running) dims the ring to 45% and drops its colour; unavailable also removes the marker, trails, handles and caption.
- * The bed and humidifier dials reuse its geometry.
+ * The bed dial reuses its geometry.
  * props: {value:71 (current), target?:70 (single setpoint), heat?:68, cool?:74 (range; alone, a legacy arc to that one setpoint), min?:50, max?:90, mode?:'Heating'|'Cooling'|'Idle'|'Off', off?:boolean,
  *   unavailable?:boolean, dragging?:'target'|'low'|'high'|true (the handle being dragged), caption?:string|false (override or hide), range?:string (legacy caption line), unit?:'°F', size?:280}
  */

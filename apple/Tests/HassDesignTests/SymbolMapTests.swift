@@ -9,6 +9,7 @@ import AppKit
 struct SymbolMapTests {
     @Test func mapsKnownIconsAndFallsBackToACircle() {
         #expect(SymbolMap.symbol(for: "mdi:robot-vacuum") != "circle")
+        #expect(SymbolMap.symbol(for: "mdi:air-humidifier") == SymbolMap.fallback)
         #expect(SymbolMap.symbol(for: "mdi:not-a-real-icon") == SymbolMap.fallback)
         #expect(SymbolMap.fallback == "circle")
     }

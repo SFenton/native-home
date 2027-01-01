@@ -102,7 +102,6 @@ Owner, 2026-10-18: "make sure background color changes are animated, and that ev
 | **MediaRemote** `PowerButton` | power | Not animated | Fix | `state` | `MediaRemoteTests` |
 | **MediaRemote** `AppTile` | active | `GlassTile` | Inherits | `GlassTileFace` | — |
 | **RoomDevices** `GrillControls` flame badge | on/off | Fill jumps | Fix | `state` | `RoomDevicesTests` |
-| **RoomDevices** `DeviceStatusPill` | status | Not animated | Fix | `state` (or adopt `StatusPill`) | `RoomDevicesTests` |
 | **RoomDevices** `BathroomFanRoomTile` | power, lock | `GlassTile` | Inherits | `GlassTileFace` (fan lane owns the layout) | — |
 | **Rooms** cards, Quick Links | active, alarm fill | `GlassTile` | Inherits | `GlassTileFace` (fillRGB is part of the key) | — |
 | **Rooms** `RoomChip` | filled | `StatusChipButton` | OK | — | — |
@@ -165,7 +164,7 @@ Every row above is built except the ones marked **open**. The audit name is what
 | `WeatherBarChart`, `WeatherPagedCarousel` | Done | `WeatherBarChart`, `WeatherPagedCarousel` | `MotionComponentsTests` (`WeatherBarChart`) | open |
 | `InventoryRow` | Done: selected wash | `InventoryRow` | needs an `InventoryModels` | open |
 | `PowerButton` (`RemoteButtonIcon`) | Done | `RemoteButtonIcon` | needs a `MediaRemoteController` | open |
-| `GrillControls` flame badge, `DeviceStatusPill` | Done | `GrillControls`, `DeviceStatusPill` | `MotionComponentsTests` | `deviceStatusPill` |
+| `GrillControls` flame badge | Done | `GrillControls` | `MotionComponentsTests` | `open` |
 | `AppIconChoiceButton` | Done: ring | `AppIconChoiceButton` | `MotionComponentsTests` | open |
 | `DayPicker`, `SprinklerRow` | Done | `DayPicker`, `SprinklerRow` | `MotionComponentsTests` | `dayPicker`, `sprinklerRow` |
 | `VacationChecklistRow` | Done | `VacationChecklistRow` | `MotionComponentsTests` | `vacationChecklistRow` |

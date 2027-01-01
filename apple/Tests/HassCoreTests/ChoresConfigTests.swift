@@ -30,7 +30,7 @@ struct ChoresConfigTests {
         #expect(ChoresConfig.page("nope") == nil)
         #expect(ChoresConfig.page("chores")!.lists.count == 13)
         // A resident's page reads the views that include unassigned chores, like the Chores tab and the Profile summary
-        // (owner, 2026-10-16: the LV600S aroma pad chores have no assignee and must show for Alex).
+        // (owner, 2026-10-16: chores with no assignee must show for each resident).
         #expect(ChoresConfig.page("sams-chores")!.lists.map(\.entityId) == ["todo.demo_todo_18", "todo.demo_todo_19",
                                                                     "todo.demo_todo_20", "todo.demo_todo_13"])
         #expect(ChoresConfig.page("unassigned-chores")!.lists.map(\.entityId) == ["todo.demo_todo_21", "todo.demo_todo_22", "todo.demo_todo_23", "todo.demo_todo_24"])

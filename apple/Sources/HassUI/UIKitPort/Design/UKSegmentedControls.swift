@@ -8,10 +8,10 @@ import UIKit
 /// A short single choice, 2 to 4 options (`SegmentedChoice`; direction G, Controls): a segmented control, or a menu that names
 /// the choice at accessibility text sizes, where segments cannot grow (HIG: Segmented controls). Choosing sends at once, and
 /// the control holds no state: it shows ``selection``, so a rejected command leaves the old value on screen. Nothing is
-/// selected while the device reports a value outside the options (a mist level between presets).
+/// selected while the device reports a value outside the options (a level between presets).
 ///
 /// ```swift
-/// let mode = UKSegmentedChoice(label: "Mist Level", options: levels, title: \.name, selection: current, identifier: "mist") { send($0) }
+/// let mode = UKSegmentedChoice(label: "Level", options: levels, title: \.name, selection: current, identifier: "level") { send($0) }
 /// bag.observe { mode.selection = box.state.level }       // bind to the entity box
 /// ```
 /// XCUITest finds it by `identifier` and each option as a button named by its title.

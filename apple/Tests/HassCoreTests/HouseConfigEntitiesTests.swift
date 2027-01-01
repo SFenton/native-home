@@ -9,6 +9,7 @@ struct HouseConfigEntitiesTests {
     @Test func entityIdsAreDomainDotObjectForKnownDomains() {
         #expect(HouseConfig.isEntityId("light.demo_kitchen_main"))
         #expect(HouseConfig.isEntityId("binary_sensor.demo_door_2"))
+        #expect(HouseConfig.isEntityId("humidifier.demo_device"))
         #expect(!HouseConfig.isEntityId("house.fill"), "An SF Symbol is not an entity")
         #expect(!HouseConfig.isEntityId("photo.png"))
         #expect(!HouseConfig.isEntityId("light."))

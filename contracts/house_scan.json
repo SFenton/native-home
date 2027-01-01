@@ -104,7 +104,6 @@
       "fan.slash",
       "group.day",
       "group.room",
-      "humidifier.tabs",
       "image.changed",
       "image.failures",
       "image.fetches",
@@ -327,7 +326,7 @@
           "apple/Sources/": 211
         },
         "humidifier": {
-          "apple/Sources/": 4
+          "apple/Sources/": 1
         },
         "inventory": {
           "apple/Sources/": 746
@@ -493,7 +492,7 @@
           "tools/": 3
         },
         "levoit": {
-          ".agents/design/": 2
+          ".agents/design/": 1
         },
         "netflix": {
           ".agents/design/": 1,
