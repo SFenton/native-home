@@ -66,7 +66,7 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
         var views: [UIView] = []
         if let controller {
             if controller.loading && !controller.ready { views.append(label(definition.labels.loading)) }
-            if let message { views.append(UKInlineAlertView(message, severity: .error)); views.append(action("Retry", id: "\(definition.node.id).retry") { [weak controller] in Task { await controller?.reload() } }) }
+            if let message { views.append(UKInlineAlertView(message, severity: .error)); views.append(action("Retry", id: "\(definition.node.id).retry", systemImage: "arrow.clockwise", prominence: .plain) { [weak controller] in Task { await controller?.reload() } }) }
             if controller.ready && controller.rules.isEmpty && message == nil { views.append(label(definition.labels.empty)) }
             if controller.ready && !controller.isAdmin { views.append(label(definition.labels.readOnly)) }
             if controller.hasUnsupportedBlocks { views.append(label("This schedule contains unsupported blocks.")) }
@@ -95,7 +95,7 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
                 }
                 views.append(stack)
             }
-            if controller.canEdit { views.append(action(definition.labels.add, id: "\(definition.node.id).add") { [weak self] in self?.open(nil) }) }
+            if controller.canEdit { views.append(action(definition.labels.add, id: "\(definition.node.id).add", systemImage: "plus", prominence: .prominent) { [weak self] in self?.open(nil) }) }
         } else { views.append(label(definition.labels.readOnly)) }
         column.ukSetArranged(views)
         ukRemeasureContainers(includingSelf: true)
@@ -103,10 +103,12 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
     private func label(_ text: String) -> UILabel {
         let label = UILabel.uk(.body, ink: UKDesignInk.secondary); label.text = text; label.numberOfLines = 0; return label
     }
-    private func action(_ title: String, id: String, run: @escaping () -> Void) -> UIButton {
-        let button = UIButton(type: .system); button.setTitle(title, for: .normal); button.accessibilityIdentifier = id
-        button.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
-        button.addAction(UIAction { _ in run() }, for: .touchUpInside); return button
+    private func action(_ title: String, id: String, systemImage: String? = nil,
+                        prominence: UKPrimaryButton.Prominence = .prominent,
+                        run: @escaping () -> Void) -> UIView {
+        let button = UKPrimaryButton(title, systemImage: systemImage, prominence: prominence, action: run)
+        button.accessibilityIdentifier = id
+        return UKPillRow(button, side: HassTokens.Spacing.s)
     }
     private func open(_ rule: GenericScheduleRule?) {
         guard let controller, let definition, let page = ukOwningViewController else { return }
@@ -168,11 +170,14 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         column.addArrangedSubview(fields)
         alert.axis = .vertical; column.addArrangedSubview(alert)
         if isExisting {
-            let button = UIButton(type: .system); button.setTitle(definition.labels.deleteConfirm, for: .normal)
-            button.tintColor = .systemRed; button.accessibilityIdentifier = "\(definition.node.id).delete"
-            button.heightAnchor.constraint(greaterThanOrEqualToConstant: HassTokens.minTarget).isActive = true
-            button.addAction(UIAction { [weak self] _ in self?.delete(button) }, for: .touchUpInside)
-            column.addArrangedSubview(button)
+            weak var buttonRef: UKPrimaryButton?
+            let button = UKPrimaryButton(definition.labels.deleteConfirm, systemImage: "trash", prominence: .destructive) { [weak self] in
+                guard let button = buttonRef else { return }
+                self?.delete(button)
+            }
+            buttonRef = button
+            button.accessibilityIdentifier = "\(definition.node.id).delete"
+            column.addArrangedSubview(UKPillRow(button, side: HassTokens.Spacing.s, bottom: HassTokens.Spacing.s))
         }
         changed()
     }
