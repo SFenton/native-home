@@ -300,4 +300,19 @@ import Testing
         check(operand("format", nil, ["pattern": .string("{v}"), "args": .object(["v": literal]), "formats": .object(["v": .number(1)])]), .invalidValue, "/operand/formats/v", returns: true)
         check(operand("format", nil, ["pattern": .string("{v}"), "args": .object(["v": literal]), "formats": .object(["extra": .object(["text": .object(["case": .string("upper")])])])]), .invalidReference, "/operand/formats/extra", returns: true)
     }
+
+    @Test func computedOperandParserRefusesMalformedReadClockAndConfirmationFields() throws {
+        func check(_ raw: String, _ code: ServerUICompositionError.Code, _ pointer: String) throws {
+            let value = try JSONDecoder().decode(JSONValue.self, from: Data(raw.utf8))
+            var parser = ServerUIExpressionParser()
+            _ = parser.operand(value, at: "/operand")
+            #expect(parser.issues.contains { $0.code == code && $0.pointer == pointer }, "\(raw): \(parser.issues)")
+        }
+        try check(#"{"type":"read","from":{},"as":"string","missing":"unavailable"}"#, .missingRequired, "/operand/from/type")
+        try check(#"{"type":"read","from":{"type":"source","sourceId":"a","path":["x"]},"missing":"unavailable"}"#, .missingRequired, "/operand/as")
+        try check(#"{"type":"read","from":{"type":"invalid"},"as":"string","missing":"unavailable"}"#, .missingRequired, "/operand/from/sourceId")
+        try check(#"{"type":"clock"}"#, .missingRequired, "/operand/part")
+        try check(#"{"type":"clock","part":"invalid"}"#, .unknownVariant, "/operand/part")
+        try check(#"{"type":"count","of":[{"test":{"type":"exists","value":{"type":"literal","value":"a"}},"viewer":{}}]}"#, .missingRequired, "/operand/of/0/viewer/personEntityIds")
+    }
 }

@@ -936,6 +936,44 @@ import Testing
         #expect(throws: (any Error).self) { try decode(missing) }
     }
 
+    @Test func scopedRouteArgumentsValidateLiteralPushesAndHostShapes() throws {
+        let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/pipeline-w04-capabilities.json")
+        let root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let modal = "/document/modals/0"
+        let page = "/document/pages/1/components/1/action"
+        let action = try value(#"{"type":"present","modalId":"modal-swatch","ifPresented":"reject","arguments":{"title":{"type":"literal","value":3}}}"#)
+        try expect(changing(root, page, action), .bindingType, page + "/arguments/title")
+        let push = try value(#"{"type":"push","pageId":"modal-swatch","arguments":{},"origin":"sender","duplicate":"reuse-nearest"}"#)
+        var required = try changing(root, modal + "/parameters/title", value(#"{"type":"string"}"#))
+        required = try changing(required, "/document/navigation/chrome/groups/1/items/0/action/arguments/title", value(#"{"type":"literal","value":"ok"}"#))
+        required = try changing(required, page, push)
+        try expect(required, .missingRequired, page + "/arguments/title")
+        let argument = try value(#"{"type":"present-arg","name":"title","path":["bad"]}"#)
+        let badPath = try changing(root, modal + "/components/0/props/value", argument)
+        #expect(throws: (any Error).self) { try decode(badPath) }
+        let component = try #require(root["document"]?["modals"]?.array?[0]["components"]?.array?[0])
+        let outsideComponent = try changing(component, "/id", .string("w04-outside"))
+        let outside = try changing(root, "/document/pages/2/components", .array([try changing(outsideComponent, "/props/value", argument)]))
+        #expect(throws: (any Error).self) { try decode(outside) }
+        let dynamic = try changing(root, "/document/dataSources/4/inputs/parameters/0/value", value(#"{"type":"present-arg","name":"title"}"#))
+        let scoped = try changing(dynamic, modal + "/components/0/props/value", value(#"{"type":"read","from":{"type":"source","sourceId":"w04-dynamic","path":["value"]},"as":"string","missing":"unavailable"}"#))
+        let wrong = try changing(scoped, modal + "/parameters/title", value(#"{"type":"boolean","optional":true}"#))
+        #expect(throws: (any Error).self) { try decode(wrong) }
+    }
+
+    @Test func scopedEntityValuesFollowPresentationButPowerRefusesThem() throws {
+        let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/pipeline-w04-capabilities.json")
+        let root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
+        let entity = try value(#"{"type":"present-arg","name":"title","path":[]}"#)
+        let scoped = try changing(root, "/document/dataSources/0/entityId", entity)
+        let read = try value(#"{"type":"read","from":{"type":"source","sourceId":"source-entity","path":["state"]},"as":"string","missing":"unavailable"}"#)
+        var shown = try changing(scoped, "/document/modals/0/components/0/props/value", read)
+        shown = try changing(shown, "/capabilities", .array(try #require(shown["capabilities"]?.array).filter { $0 != .string("sh.text-ops@1") }))
+        #expect(try decode(shown).document.scopedSourceIds.contains("source-entity"))
+        let power = try changing(root, "/document/dataSources/1/inputs/entityId", entity)
+        try expect(power, .invalidCombination, "/document/dataSources/1/inputs/entityId/type")
+    }
+
     @Test func aModalCanForwardItsTypedArgumentToAnotherPresentation() throws {
         var root = try fixture()
         let capabilities = try #require(root["capabilities"]?.array)

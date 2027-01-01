@@ -433,6 +433,96 @@ struct ServerUIFlowSessionTests {
         session.stop()
     }
 
+    @Test func servicePagingRefusesBadRowsAndRecoversAfterPageFailure() async throws {
+        let flow = try Self.decode("""
+        {"title":"Paged","parameters":[],"request":{"type":"service-response","domain":"todo","service":"get_items","timeoutSeconds":10,"responseShape":{"kind":"object","fields":{}},"paging":{"cursorField":"cursor","nextCursor":["next"],"hasMore":["more"],"identity":["id"]}},
+        "steps":[{"id":"items","op":"get","path":["items"]}],"output":{"kind":"records","max":20},"schema":{"kind":"array","of":{"kind":"object","fields":{"id":{"shape":{"kind":"string"}},"title":{"shape":{"kind":"string"}}}}}}
+        """)
+        let calls = Locked<Int>(0)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(call: { _, _, _, _, _ in
+            let call = calls.withLock { $0 += 1; return $0 }
+            if call == 1 { return .object(["items": .array([.object(["id": .string("a"), "title": .string("A")])]), "next": .string("two"), "more": .bool(true)]) }
+            if call == 2 { return .object(["items": .array([.object(["title": .string("missing")])]), "next": .string("three"), "more": .bool(true)]) }
+            if call == 3 { throw Boom() }
+            return .object(["items": .array([.object(["id": .string("b"), "title": .string("B")])]), "next": .null, "more": .bool(false)])
+        }))
+        session.start()
+        #expect(await eventually { collection.records.first?["title"]?.string == "A" && collection.nextPage != nil })
+        session.loadMore()
+        #expect(await eventually { collection.nextPageFailed })
+        session.loadMore()
+        #expect(await eventually { calls.withLock { $0 } == 3 && collection.nextPageFailed })
+        session.loadMore()
+        #expect(await eventually { collection.records.compactMap { $0["title"]?.string } == ["A", "B"] && !collection.nextPageFailed })
+        session.stop()
+    }
+
+    @Test func pagingPublishesRawRecordsAndRefusesAChangesService() async throws {
+        let flow = try Self.decode("""
+        {"title":"Paged","parameters":[],"request":{"type":"service-response","domain":"todo","service":"get_items","timeoutSeconds":10,"responseShape":{"kind":"object","fields":{}},"paging":{"cursorField":"cursor","nextCursor":["next"],"hasMore":["more"],"identity":["id"]}},
+        "steps":[{"id":"items","op":"get","path":["items"]}],"output":{"kind":"records","max":20},"schema":{"kind":"array","of":{"kind":"object","fields":{"id":{"shape":{"kind":"string"}},"title":{"shape":{"kind":"string"}}}}}}
+        """)
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(call: { _, _, _, _, _ in
+            .object(["items": .array([.object(["id": .string("a"), "title": .string("A")])]), "next": .null, "more": .bool(false)])
+        }))
+        session.start()
+        #expect(await eventually { collection.records == [.object(["id": .string("a"), "title": .string("A")])] })
+        session.stop()
+        let refused = ServerUIRowCollection()
+        let denied = ServerUIFlowSession(flow: flow, collection: refused, host: .init(serviceResponse: { _, _ in "changes" }))
+        denied.start()
+        #expect(await eventually { refused.phase == .failed })
+        denied.stop()
+    }
+
+    @Test func dynamicEntityListsAndAttributesResolveOnlyValidScopedIDs() async throws {
+        let list = try Self.decode("""
+        {"title":"Dynamic","parameters":[{"name":"id","type":"entity-id","value":{"type":"present-arg","name":"id"}}],
+        "request":{"type":"entities","entityIds":[{"type":"param","name":"id"}],"attributes":[]},"steps":[],"output":{"kind":"records","max":20},
+        "schema":{"kind":"array","of":{"kind":"object","fields":{"entityId":{"shape":{"kind":"string"}}}}}}
+        """)
+        let value = Entity()
+        let collection = ServerUIRowCollection()
+        let session = ServerUIFlowSession(flow: list, collection: collection, host: .init(held: { _ in .init(state: "on") }, presentArg: { _ in .string(value.id) }))
+        session.start()
+        #expect(await eventually { collection.records.first?["entityId"]?.string == "todo.demo_a" })
+        value.id = "sensor.demo_b"
+        #expect(await eventually { collection.records.first?["entityId"]?.string == "sensor.demo_b" })
+        session.stop()
+        let attribute = try Self.decode("""
+        {"title":"Attribute","parameters":[{"name":"id","type":"entity-id","value":{"type":"present-arg","name":"id"}}],
+        "request":{"type":"entity-attribute","entityId":{"type":"param","name":"id"},"path":["value"],"responseShape":{"kind":"string"}},
+        "steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"}}
+        """)
+        let scalar = ServerUIRowCollection()
+        let attr = ServerUIFlowSession(flow: attribute, collection: scalar, host: .init(held: { _ in .init(state: "on", attributes: ["value": .string("held")]) }, presentArg: { _ in .string("sensor.demo_b") }))
+        attr.start()
+        #expect(await eventually { scalar.read(["value"]) == .value(.string("held")) })
+        attr.stop()
+    }
+
+    @Test func missingRegistryAndHeldEntitiesKeepFlowsWaitingOrUnavailable() async throws {
+        let selector = try Self.decode("""
+        {"title":"Registry","parameters":[],"request":{"type":"entities","selector":{"domain":{"type":"literal","value":"sensor"}},"attributes":[]},"steps":[],"output":{"kind":"records","max":20},"schema":{"kind":"array","of":{"kind":"object","fields":{}}}}
+        """)
+        let waiting = ServerUIRowCollection()
+        let registry = ServerUIFlowSession(flow: selector, collection: waiting, host: .init())
+        registry.start()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(waiting.phase == .loading)
+        registry.stop()
+        let entity = try Self.decode("""
+        {"title":"Entity","parameters":[],"request":{"type":"entity-attribute","entityId":{"type":"literal","value":"sensor.demo_b"},"path":["value"],"responseShape":{"kind":"string"}},"steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"}}
+        """)
+        let unavailable = ServerUIRowCollection()
+        let held = ServerUIFlowSession(flow: entity, collection: unavailable, host: .init())
+        held.start()
+        #expect(await eventually { unavailable.phase == .ready && unavailable.read(["value"]) == .unavailable })
+        held.stop()
+    }
+
     @Test func dynamicEntitiesAndSubscriptionsFollowTheirResolvedEntity() async throws {
         let entity = Entity()
         let feed = FakeFlowFeed()

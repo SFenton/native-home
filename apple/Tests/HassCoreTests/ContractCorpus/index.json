@@ -17459,6 +17459,20 @@
         "code": "invalid_combination",
         "pointer": "/document/dataSources/2/inputs/refresh/entityIds"
       }
+    },
+    {
+      "file": "accept/w04-present-shape-extra.json",
+      "outcome": "accept",
+      "note": "A computed object with extra fields can be passed to a record requiring id and label."
+    },
+    {
+      "file": "reject/w04-present-shape-directional.json",
+      "outcome": "reject",
+      "note": "A computed object with only id cannot be passed to a record requiring id and label; assignability is directional.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/action/arguments/record"
+      }
     }
   ]
 }
