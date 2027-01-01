@@ -16994,6 +16994,52 @@
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       }
+    },
+    {
+      "file": "accept/schedule-editor-basic.json",
+      "outcome": "accept",
+      "note": "A generic schedule editor with no custom fields."
+    },
+    {
+      "file": "accept/schedule-editor-fields.json",
+      "outcome": "accept",
+      "note": "Generic schedule choices, dials, a stepper, boolean and text with conditional summaries."
+    },
+    {
+      "file": "reject/schedule-editor-duplicate-key.json",
+      "outcome": "reject",
+      "note": "Duplicate schedule field keys are refused.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/pages/0/components/0/props/fields/1/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-reserved-key.json",
+      "outcome": "reject",
+      "note": "A reserved HA schedule data key is refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-unknown-when-field.json",
+      "outcome": "reject",
+      "note": "A condition must name a declared field.",
+      "issue": {
+        "code": "unknown_reference",
+        "pointer": "/document/pages/0/components/0/props/fields/0/visibleWhen/field"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-invalid-choice-default.json",
+      "outcome": "reject",
+      "note": "A choice default must name an option.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/defaultValue"
+      }
     }
   ]
 }

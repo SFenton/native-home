@@ -140,11 +140,13 @@ final class UKChipButton: UIControl, UKGridMeasuring {
     private let boldWhenSelected: Bool
     private let label = UILabel()
     private let check = UIImageView()
+    private let icon = UIImageView()
     private let content = UIStackView()
     private let title: String
     private(set) var isChosen = false
 
-    init(title: String, accessibilityTitle: String, shape: Shape, spacing: CGFloat, boldWhenSelected: Bool, identifier: String, onTap: @escaping () -> Void) {
+    init(title: String, accessibilityTitle: String, shape: Shape, spacing: CGFloat, boldWhenSelected: Bool, identifier: String,
+         symbol: String? = nil, onTap: @escaping () -> Void) {
         self.shape = shape
         self.spacing = spacing
         self.boldWhenSelected = boldWhenSelected
@@ -157,11 +159,16 @@ final class UKChipButton: UIControl, UKGridMeasuring {
         check.image = UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(font: UKFont.preferred(.caption2, weight: .bold)))
         check.setContentHuggingPriority(.required, for: .horizontal)
         check.isAccessibilityElement = false
+        icon.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(font: UKFont.preferred(.subheadline))) }
+        icon.isHidden = symbol == nil
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        icon.isAccessibilityElement = false
         content.axis = .horizontal
         content.alignment = .center
         content.spacing = spacing
         content.isUserInteractionEnabled = false
         content.addArrangedSubview(check)
+        content.addArrangedSubview(icon)
         content.addArrangedSubview(label)
         addSubview(content)
         content.translatesAutoresizingMaskIntoConstraints = false
@@ -194,6 +201,7 @@ final class UKChipButton: UIControl, UKGridMeasuring {
             self.backgroundColor = chosen ? UKDesignInk.actionFill : UKDesignSurface.sheetCell
             self.label.textColor = chosen ? .white : UKDesignInk.primary
             self.check.tintColor = chosen ? .white : UKDesignInk.primary
+            self.icon.tintColor = chosen ? .white : UKDesignInk.primary
         }
         label.font = UKFont.preferred(.subheadline, weight: chosen ? (boldWhenSelected ? .bold : .semibold) : .regular)
         check.isHidden = !chosen

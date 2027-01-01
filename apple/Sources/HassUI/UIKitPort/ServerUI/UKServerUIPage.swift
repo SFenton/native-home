@@ -637,6 +637,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             }
             if !cellKey.isEmpty { entry.view.accessibilityIdentifier = component.node.id + "." + cellKey.replacingOccurrences(of: "#", with: ".") }
             switch component {
+            case .scheduleEditor(let definition):
+                if let view = entry.view as? UKServerUIScheduleEditorView {
+                    view.bind(definition, store: renderer.scheduleStore, context: renderer.pageContext)
+                }
             case .settingsControl(let control):
                 if let view = entry.view as? UKServerUISettingsAtom, let provider = renderer.settingsProvider(for: control.sourceId) {
                     do { try view.bind(control, provider: provider, page: self) }
@@ -1637,6 +1641,7 @@ final class UKServerUINode {
         case text, grid, navigationTile, actionTile, settingsLink, remote, accountHeader
         case section, row, localTabs, localControl, boundControl(ServerUICompositionDocument.BoundControl.Kind, ServerUICompositionDocument.BoundControl.Surface)
         case button, rowCollection
+        case scheduleEditor
         case infoBox, statusPill, pagedRow
         case collection, form, recipePart, pinnedActions
         case statusChip, statusRail, roomOverviewTile, weatherPanel
@@ -1693,6 +1698,7 @@ final class UKServerUINode {
         kind = Self.kind(component)
         if case .weatherPanel(let panel) = component { weatherKind = panel.panel } else { weatherKind = nil }
         switch component {
+        case .scheduleEditor: view = UKServerUIScheduleEditorView()
         case .settingsControl: view = UKServerUISettingsAtom()
         case .statusChip: view = UKStatusChipView()
         case .statusRail: view = UKChipRailView()
@@ -1780,6 +1786,7 @@ final class UKServerUINode {
 
     private static func kind(_ component: ServerUICompositionDocument.Component) -> Kind {
         switch component {
+        case .scheduleEditor: .scheduleEditor
         case .settingsControl(let control): .settingsControl(control.kind)
         case .climate: .climate
         case .roomDeviceControl: .roomDeviceControl

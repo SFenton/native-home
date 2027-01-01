@@ -158,6 +158,33 @@ final class ServerUISheetOriginHostedTests: XCTestCase {
 
     // MARK: Depth 0
 
+    func testWrappedNativePageCancelPopsBackToTheAuthoredSheet() throws {
+        let (host, _) = try host()
+        let opener = try ServerUIRendererFixture.root(host)
+        let sheet = try openSheet(host, from: opener)
+        let modal = try XCTUnwrap(host.modal)
+        XCTAssertTrue(spin({ modal.transitionCoordinator == nil }))
+        let detail = WrappedNativePage()
+        modal.pushViewController(detail, animated: false)
+        let wrapper = try XCTUnwrap(modal.topViewController as? UKPageHost)
+        XCTAssertTrue(wrapper.child === detail)
+        wrapper.loadViewIfNeeded()
+        let cancel = try XCTUnwrap(wrapper.navigationItem.leftBarButtonItem)
+        XCTAssertNotNil(cancel.action)
+        XCTAssertTrue(cancel.target as? WrappedNativePage === detail)
+        detail.close()
+        XCTAssertTrue(spin({ modal.topViewController === sheet }))
+        XCTAssertTrue(reported.isEmpty)
+    }
+
+    private final class WrappedNativePage: UIViewController {
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(close))
+        }
+        @objc func close() { navigationController?.popViewController(animated: false) }
+    }
+
     func testRootAuthoredSubtitleReconcilesInPlaceAndNeverInheritsOnPush() throws {
         guard #available(iOS 26, *) else { throw XCTSkip("System navigation subtitles require iOS 26") }
         let read = try JSONDecoder().decode(JSONValue.self, from: Data("""

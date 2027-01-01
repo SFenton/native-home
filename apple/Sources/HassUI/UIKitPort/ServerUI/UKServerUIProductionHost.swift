@@ -241,7 +241,8 @@ final class UKServerUIProductionHost: UIViewController {
                 deviceResponder: runtime.providers.caller,
                 canEditBedroom: canEditBedroom,
                 roomResidentId: { [weak providers = runtime.providers] in providers?.roomResidentID },
-                accountProvider: runtime.providers, settingsProviders: settings, shellHeader: runtime.providers.shellHeader)
+                accountProvider: runtime.providers, settingsProviders: settings, shellHeader: runtime.providers.shellHeader,
+                scheduleStore: runtime.providers.caller)
             next.loadViewIfNeeded()
             next.view.frame = CGRect(origin: .zero, size: size)
             next.view.setNeedsLayout()

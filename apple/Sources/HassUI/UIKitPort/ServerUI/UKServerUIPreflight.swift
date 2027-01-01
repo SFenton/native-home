@@ -140,6 +140,19 @@ enum UKServerUIPreflight {
         for (index, component) in components.enumerated() {
             let path = pointer + "/\(index)"
             switch component {
+            case .scheduleEditor(let editor):
+                if let icon = editor.itemIcon { try symbol(icon, at: path + "/props/itemIcon") }
+                for (index, field) in editor.fields.enumerated() {
+                    switch field.kind {
+                    case .choice(_, let options, _):
+                        for (offset, option) in options.enumerated() where option.icon != nil {
+                            try symbol(option.icon!, at: path + "/props/fields/\(index)/options/\(offset)/icon")
+                        }
+                    case .boolean(let icon, _):
+                        if let icon { try symbol(icon, at: path + "/props/fields/\(index)/icon") }
+                    default: break
+                    }
+                }
             case .statusRail(let rail): try self.components(rail.children, at: path + "/children", collections: collections)
             case .statusChip(let chip): try status(chip, at: path + "/props")
             case .roomOverviewTile(let tile): try status(tile.chip, at: path + "/props")

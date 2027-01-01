@@ -15,6 +15,7 @@ enum ServerUICompositionShape {
         case identifier, hash, bool, trueOnly, nullableID
         case followTargets
         case json
+        case scheduleEditor, scheduleScalar
         /// A number between the bounds, or `null` (`sh.chart@1` literal points: a value not known).
         case nullableNumber(Double, Double)
         case number(Double, Double, integer: Bool)
@@ -154,6 +155,39 @@ enum ServerUICompositionShape {
             "type": fixed("sf-symbol"), "name": .text(80, blank: false),
             "rendering": fixed("canonical"), "unavailable": .choice(["fallback", "reject"])
         ])])
+    }()
+    static let scheduleEditorShape: Shape = {
+        let text = { (limit: Int) in Shape.text(limit, blank: false) }
+        let scalar = Shape.scheduleScalar
+        let choiceValue = Shape.either(text: text(1_000), object: .number(-Double.greatestFiniteMagnitude, .greatestFiniteMagnitude, integer: false))
+        let condition = object(["field": text(64), "equals": .optional(scalar), "notEquals": .optional(scalar)])
+        let option = object(["value": choiceValue, "label": text(80), "icon": .optional(symbol)])
+        let trail = object(["from": .number(-Double.greatestFiniteMagnitude, .greatestFiniteMagnitude, integer: false),
+                            "to": .number(-Double.greatestFiniteMagnitude, .greatestFiniteMagnitude, integer: false),
+                            "color": text(64)])
+        let common: [String: Shape] = ["key": .pattern(ServerUIScheduleEditor.fieldPattern, 64), "label": text(80),
+            "visibleWhen": .optional(condition), "valueWhenHidden": .optional(scalar)]
+        let number = Shape.number(-Double.greatestFiniteMagnitude, .greatestFiniteMagnitude, integer: false)
+        let field = Shape.variant("kind", [
+            "choice": object(common.merging(["kind": fixed("choice"), "style": .optional(.choice(["menu", "grid"])),
+                "options": array(option, 16, minimum: 1), "defaultValue": choiceValue])),
+            "number": object(common.merging(["kind": fixed("number"), "style": .optional(.choice(["dial", "stepper"])),
+                "min": number, "max": number, "step": number, "unit": .optional(.text(16, blank: true)),
+                "color": .optional(.text(64, blank: true)), "trails": .optional(array(trail, 6, minimum: 1)), "defaultValue": number])),
+            "boolean": object(common.merging(["kind": fixed("boolean"), "icon": .optional(symbol), "defaultValue": .bool])),
+            "text": object(common.merging(["kind": fixed("text"), "placeholder": .optional(.text(80, blank: true)),
+                "maxLength": .optional(.number(1, 200, integer: true)), "defaultValue": .text(200, blank: true)]))
+        ])
+        return object([
+            "scheduleId": text(120), "scheduleEntityId": .pattern(ServerUIScheduleEditor.schedulePattern, 1_000),
+            "enabledEntityId": .optional(.pattern(ServerUIScheduleEditor.entityPattern, 1_000)),
+            "vacationEntityId": .optional(.pattern(ServerUIScheduleEditor.entityPattern, 1_000)), "itemIcon": .optional(symbol),
+            "labels": object(["add": text(80), "empty": text(240), "loading": text(120), "readOnly": text(240),
+                "activeSuffix": text(60), "newTitle": text(80), "editTitle": text(80), "deleteConfirm": text(80), "nameLabel": text(60)]),
+            "defaults": object(["label": text(40), "days": array(.choice(ServerUIScheduleEditor.weekdays), 7, minimum: 1),
+                "start": .pattern(ServerUIScheduleEditor.timePattern, 5), "end": .pattern(ServerUIScheduleEditor.timePattern, 5)]),
+            "fields": array(field, 16), "summary": array(object(["when": .optional(condition), "template": text(160)]), 8)
+        ])
     }()
     static let space: Shape = {
         .variant("type", [
@@ -617,6 +651,7 @@ enum ServerUICompositionShape {
         }
         return .variant("type", shellNodes(base: base).merging([
             "component-ref": componentRef,
+            "schedule-editor": node("schedule-editor", ["props": .scheduleEditor]),
             "status-chip": node("status-chip", ["props": object(statusProps), "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)]),
             "status-rail": node("status-rail", ["props": object([:]), "children": array(.component, 20)]),
             "room-overview-tile": node("room-overview-tile", [
@@ -870,6 +905,11 @@ enum ServerUICompositionShape {
             visit(value, field)
         case .json:
             break
+        case .scheduleEditor:
+            visit(value, Self.scheduleEditorShape)
+            issues += ServerUIScheduleEditor.validate(Cursor(value, pointer))
+        case .scheduleScalar:
+            if ServerUIScheduleEditor.ScalarValue(value) == nil { issue(.invalidValue) }
         case .array(let item, let minimum, let maximum):
             guard case .array(let array) = value else { issue(.invalidValue); return }
             if array.count < minimum || array.count > maximum { issue(.limitExceeded) }

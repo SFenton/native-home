@@ -670,6 +670,7 @@ class UKRowButton: UIControl, UKSurfaceStyled {
     }
     var onTap: (() -> Void)?
     private let highlightView = UIView()
+    private var spokenLabelOverride: String?
 
     init(_ row: UKRowView, onTap: (() -> Void)? = nil) {
         self.row = row
@@ -695,6 +696,14 @@ class UKRowButton: UIControl, UKSurfaceStyled {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    override var intrinsicContentSize: CGSize {
+        let width = bounds.width > 0 ? bounds.width : UIView.layoutFittingCompressedSize.width
+        let height = row.systemLayoutSizeFitting(CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+                                                 withHorizontalFittingPriority: width > 0 ? .required : .fittingSizeLevel,
+                                                 verticalFittingPriority: .fittingSizeLevel).height
+        return CGSize(width: UIView.noIntrinsicMetric, height: max(HassTokens.minTarget, height))
+    }
+
     @objc private func tapped() { onTap?() }
 
     override var isHighlighted: Bool {
@@ -711,9 +720,10 @@ class UKRowButton: UIControl, UKSurfaceStyled {
     override var accessibilityLabel: String? {
         get {
             let content = row.rowContent
-            return UKRowView.accessibilityLabel(title: content.title, subtitle: row.valuesPending && content.subtitleIsValue ? nil : content.subtitle)
+            return spokenLabelOverride ?? content.spokenLabel
+                ?? UKRowView.accessibilityLabel(title: content.title, subtitle: row.valuesPending && content.subtitleIsValue ? nil : content.subtitle)
         }
-        set {}
+        set { spokenLabelOverride = newValue }
     }
 
     override var accessibilityValue: String? {

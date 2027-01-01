@@ -1551,7 +1551,7 @@ struct ServerUICompositionCompiler {
             if style == .moduleList {
                 for (index, child) in children.enumerated() {
                     switch child {
-                    case .row, .localControl: break
+                    case .row, .localControl, .scheduleEditor: break
                     case .boundControl(let control) where control.kind != .button && control.surface == .row: break
                     case .climate(let control) where [.toggle, .explicitSwitch, .status, .link].contains(control.props.kind): break
                     case .settingsLink: require("module-settings-rows")
@@ -1839,6 +1839,10 @@ struct ServerUICompositionCompiler {
     private mutating func leafComponent(_ c: Cursor, node: D.Node, props: Cursor, gridChild: Bool) throws -> D.Component {
         if let record = try recordComponent(c, node: node, props: props) { return record }
         switch try c.s("type") {
+        case "schedule-editor":
+            require("schedule-editor")
+            issues += ServerUIScheduleEditor.validate(props)
+            return try .scheduleEditor(ServerUIScheduleEditor.decode(props, node: node, symbol: { try symbol($0) }))
         case "info-box":
             require("info-box")
             return try .infoBox(.init(node: node, message: stringValue(props.field("message")), tone: props.e("tone"),

@@ -19,6 +19,7 @@ public struct ServerUICompositionError: Error, Equatable, Sendable, CustomString
         case limitExceeded = "limit_exceeded"
         case duplicateID = "duplicate_id"
         case invalidReference = "invalid_reference"
+        case unknownReference = "unknown_reference"
         case bindingType = "binding_type"
         case invalidCombination = "invalid_combination"
         case capabilityManifestMismatch = "capability_manifest_mismatch"
