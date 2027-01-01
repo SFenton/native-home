@@ -122,9 +122,9 @@
             "layout": {},
             "props": {
               "scheduleId": "thermostat",
-              "scheduleEntityId": "schedule.thermostat",
-              "enabledEntityId": "input_boolean.thermostat",
-              "vacationEntityId": "input_boolean.vacation",
+              "scheduleEntityId": "schedule.demo_thermostat",
+              "enabledEntityId": "input_boolean.demo_thermostat",
+              "vacationEntityId": "input_boolean.demo_vacation",
               "labels": {
                 "add": "Add Scheduled Activity",
                 "empty": "No scheduled activities",

@@ -32,7 +32,7 @@ struct ServerUIScheduleEditorTests {
             let publication = try ServerUICompositionPublication.decode(bytes(fixture(name)))
             guard case .scheduleEditor(let editor) = publication.document.pages[0].surface.components[0] else { Issue.record("missing editor"); return }
             #expect(editor.scheduleId == "thermostat")
-            #expect(editor.scheduleEntityId == "schedule.thermostat")
+            #expect(editor.scheduleEntityId == "schedule.demo_thermostat")
             #expect(editor.labels.add == "Add Scheduled Activity")
             #expect(editor.defaults.days == [.monday, .tuesday, .wednesday, .thursday, .friday])
             if name == "fields" {
@@ -51,7 +51,7 @@ struct ServerUIScheduleEditorTests {
         try expect(.unknownField, "/extra") { $0["extra"] = .bool(true) }
         try expect(.missingRequired, "/summary") { $0["summary"] = nil }
         try expect(.invalidValue, "/scheduleId") { $0["scheduleId"] = .string("") }
-        try expect(.invalidValue, "/scheduleEntityId") { $0["scheduleEntityId"] = .string("input_boolean.thermostat") }
+        try expect(.invalidValue, "/scheduleEntityId") { $0["scheduleEntityId"] = .string("input_boolean.demo_thermostat") }
         try expect(.invalidValue, "/enabledEntityId") { $0["enabledEntityId"] = .string("bad") }
         try expect(.invalidValue, "/fields/0/key") { field(&$0, 0) { $0["key"] = .string("rule_id") } }
         try expect(.duplicateID, "/fields/1/key") { field(&$0, 1) { $0["key"] = .string("mode") } }

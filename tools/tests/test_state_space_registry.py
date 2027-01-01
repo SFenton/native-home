@@ -4,7 +4,10 @@ import json
 import re
 import unittest
 
-from state_space_loader import ROOT
+if __package__:
+    from .state_space_loader import ROOT
+else:
+    from state_space_loader import ROOT
 
 KINDS = json.loads((ROOT / "tools/state_space/kinds.json").read_text(encoding="utf-8"))
 HA = json.loads((ROOT / "tools/state_space/ha-states-2026.11.0.json").read_text(encoding="utf-8"))
