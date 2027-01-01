@@ -79,6 +79,7 @@ struct ServerUIExpressionParser {
     enum Scope: Equatable {
         case lenient
         case cell(ServerUIFlowShape, placeholder: Bool)
+        case section
     }
     private let scope: Scope?
     private var inLambda = false
@@ -288,7 +289,7 @@ struct ServerUIExpressionParser {
                 needs.insert("repeat")
                 if case .cell(let shape, let placeholder) = scope {
                     if placeholder { add(.invalidCombination, pointer) } else { itemShape = shape }
-                }
+                } else if scope == .section { add(.invalidCombination, pointer) }
             } else { add(.invalidCombination, pointer) }
             guard case .array(let items)? = object["path"] else { add(.invalidValue, pointer + "/path"); return nil }
             if items.count > 8 { add(.limitExceeded, pointer + "/path") }
@@ -310,9 +311,17 @@ struct ServerUIExpressionParser {
         case "index":
             needs.insert("repeat")
             guard fields(json, pointer, ["type"]) != nil else { return nil }
-            if !flow, !formFlow, scope == nil, !inLambda { add(.invalidCombination, pointer) }
+            if !flow, !formFlow, scope == nil || scope == .section, !inLambda { add(.invalidCombination, pointer) }
             if formFlow, !formFlowStructureOnly { add(.invalidCombination, pointer) }
             return .index
+        case "section":
+            needs.insert("repeat-collection")
+            guard let object = fields(json, pointer, ["type", "field"]) else { return nil }
+            guard let field = object["field"]?.string.flatMap(ServerUIOperand.SectionField.init(rawValue:)) else {
+                add(object["field"] == nil ? .missingRequired : .unknownVariant, pointer + "/field"); return nil
+            }
+            if flow || formFlow || scope != .section && scope != .lenient && !evaluationOnly { add(.invalidCombination, pointer) }
+            return .section(field)
         case "param":
             needs.insert("pipeline-operands")
             guard let object = fields(json, pointer, ["type", "name"]) else { return nil }
@@ -713,6 +722,7 @@ struct ServerUIExpressionParser {
             case .list: .structure
             }
         case .step(let part): part == .number || part == .count ? .number : .string
+        case .section(let field): field == .key ? nil : .number
         case .format, .clock, .rawState, .lastChanged: .string
         case .math, .date, .progress, .secondsBetween, .index, .listCount, .count: .number
         case .listIncludes: .boolean

@@ -7,3 +7,5 @@
 - **Behavior:** only successful sequences offer Undo; a subsequent optimistic timeout withdraws it. One toast replaces another. A failed Undo replaces the button with a 4 s error card. The view does not steal focus; VoiceOver and Switch Control suppress auto-dismiss and provide Escape/Dismiss. Touch pauses the timer; a downward swipe dismisses it.
 - **Motion:** `UKMotion.animate(.standard, reduced: .reducedMoment)`; a 12 pt rise and fade, with fade only under Reduce Motion.
 - **Tests:** `UKActionToastHostedTests` checks geometry, Undo hit targets, Escape and the failure face. The `action-engine` gallery is isolated and never sends Home Assistant commands.
+
+See [repeat collection](repeat-collection.md) for keyed rows, section scope and retained actions.

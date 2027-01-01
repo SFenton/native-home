@@ -77,7 +77,7 @@ public enum ServerUIIngestedCapabilities {
 
     /// The repeat and the flow extras (lane `ni-wgflow`): a flow that gives records and the `repeat` node that draws one cell for each, with `item` and
     /// `index`; the steps `min`, `max`, `running-sum` and `annotate`, the date styles `hour` and `weekday`, and the `progress` operation of a `date` operand.
-    public static let flowRepeat: [String] = ["sh.repeat@1", "sh.flow-extras@1", "sh.repeat-paging-options@1", "sh.repeat-presentation@1"]
+    public static let flowRepeat: [String] = ["sh.repeat@1", "sh.flow-extras@1", "sh.repeat-paging-options@1", "sh.repeat-presentation@1", "sh.repeat-collection@1"]
 
     /// The `average` step of a Data Flow (lane `native-flow-average`): the mean of the finite numbers an operand gives over a list, `null` when there is none.
     public static let flowAverage: [String] = ["sh.flow-average@1"]

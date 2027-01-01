@@ -59,7 +59,7 @@ extension ServerUICompositionShape {
                 "data": .optional(object(["type": fixed("object"), "fields": .dictionary(.text(10_000, blank: true), flowOperand, 100_000)])),
                 "timeoutSeconds": .number(Double(limits.timeout.lowerBound), Double(limits.timeout.upperBound), integer: true),
                 "responseShape": .flowShape, "paging": .optional(object(["cursorField": id, "nextCursor": path(minimum: 1),
-                    "hasMore": .optional(path(minimum: 1)), "identity": .optional(path(minimum: 1)), "maximumItems": .optional(.number(1, 200, integer: true)), "maxPages": .optional(.number(1, 25, integer: true))]))
+                    "hasMore": .optional(path(minimum: 1)), "identity": .optional(path(minimum: 1)), "maximumItems": .optional(.number(1, 500, integer: true)), "maxPages": .optional(.number(1, 25, integer: true))]))
             ]),
             "entity-attribute": object(["type": fixed("entity-attribute"), "entityId": flowOperand, "path": path(minimum: 1),
                                         "responseShape": .flowShape]),
@@ -75,7 +75,7 @@ extension ServerUICompositionShape {
                             "row": object(["id": flowOperand, "title": flowOperand, "subtitle": .optional(flowOperand),
                                            "value": .optional(flowOperand)])]),
             // `sh.repeat@1`
-            "records": object(["kind": fixed("records"), "max": .number(1, 200, integer: true)]),
+            "records": object(["kind": fixed("records"), "max": .number(1, 500, integer: true)]),
             "record": object(["kind": fixed("record")]),
             "scalar": object(["kind": fixed("scalar")])
         ])

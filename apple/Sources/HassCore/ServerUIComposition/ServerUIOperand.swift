@@ -51,6 +51,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     case secondsBetween(from: ServerUIOperand, to: ServerUIOperand)
     /// The 0-based position of the item a flow step or a `repeat` cell is looking at (`sh.repeat@1`).
     case index
+    case section(SectionField)
     /// The first case whose condition holds gives the value, else `otherwise` (`sh.rules@1`). An undecided case stops the rule:
     /// the operand is `loading` and the slot keeps what it showed (``ServerUIRule``).
     case choose(cases: [ChooseCase], otherwise: ServerUIOperand)
@@ -86,6 +87,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
 
     /// A viewer fact.
     public enum ViewerField: String, Sendable, CaseIterable { case userId, isAdmin, personEntityId }
+    public enum SectionField: String, Sendable, CaseIterable { case key, count, index }
 
     /// The portion of a form-flow step exposed to expressions.
     public enum StepPart: String, Sendable, CaseIterable {
@@ -140,7 +142,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     /// The source ids this operand reads, computed from the tree (the compiler stores nothing per change).
     public var sourceIds: Set<String> {
         switch self {
-        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock, .presentArg, .localState,
+        case .literal, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock, .presentArg, .localState,
              .draft, .result, .input, .step: []
         case .text(_, let of, let args), .calendar(_, let of, let args, _): args.values.reduce(of.sourceIds) { $0.union($1.sourceIds) }
         case .collection(_, let args, let condition, _, let lists):
@@ -163,7 +165,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var readsViewer: Bool {
         switch self {
         case .viewer: true
-        case .literal, .read, .control, .controlStopper, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .presentArg, .localState,
+        case .literal, .read, .control, .controlStopper, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .presentArg, .localState,
              .draft, .result, .input, .step: false
         case .text(_, let of, let args), .calendar(_, let of, let args, _): of.readsViewer || args.values.contains { $0.readsViewer }
         case .collection(_, let args, let condition, _, let lists): args.values.contains { $0.readsViewer } || condition?.readsViewer == true || (lists ?? []).contains { $0.readsViewer }
@@ -183,7 +185,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var usesControl: Bool {
         switch self {
         case .control, .controlStopper: true
-        case .literal, .read, .viewer, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .count, .presentArg, .localState,
+        case .literal, .read, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .count, .presentArg, .localState,
              .draft, .result, .input, .step: false
         case .text(_, let of, let args), .calendar(_, let of, let args, _): of.usesControl || args.values.contains { $0.usesControl }
         case .collection(_, let args, _, _, let lists): args.values.contains { $0.usesControl } || (lists ?? []).contains { $0.usesControl }
@@ -201,7 +203,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var readsClock: Bool {
         switch self {
         case .clock, .calendar: true
-        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .param, .rawState, .lastChanged, .listCount, .presentArg, .localState,
+        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .section, .param, .rawState, .lastChanged, .listCount, .presentArg, .localState,
              .draft, .result, .input, .step: false
         case .text(_, let of, let args): of.readsClock || args.values.contains { $0.readsClock }
         case .collection(_, let args, let condition, _, let lists): args.values.contains { $0.readsClock } || condition?.readsClock == true || (lists ?? []).contains { $0.readsClock }
@@ -279,6 +281,9 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
         case .item(let path):
             guard let item = environment.item else { return .unavailable }
             return .value(Self.value(at: path, in: item))
+        case .section(let field):
+            guard let section = environment.section else { return .unavailable }
+            switch field { case .key: return .value(section.key); case .count: return .value(.number(Double(section.count))); case .index: return .value(.number(Double(section.index))) }
         case .index:
             return environment.index.map { .value(.number(Double($0))) } ?? .unavailable
         case .param(let name):

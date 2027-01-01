@@ -19,7 +19,7 @@ extension ServerUICompositionShape {
     private static let repeatProps: Shape = object([
         "providerId": id, "axis": .choice(ServerUIRepeat.Axis.allCases.map(\.rawValue)), "spacing": space,
         "recordSet": .optional(.choice(ServerUIRepeat.RecordSet.allCases.map(\.rawValue))),
-        "limit": .optional(.number(1, Double(ServerUIRepeat.maximumPagedCells), integer: true)),
+        "limit": .optional(.number(1, 500, integer: true)),
         "loadMore": .optional(object(["label": .optional(title), "loadingLabel": .optional(title), "retryLabel": .optional(title),
                                       "trigger": .choice(["button", "near-end"])])),
         "truncatedText": .optional(title),
@@ -32,12 +32,12 @@ extension ServerUICompositionShape {
         "messageStyle": .optional(.choice(ServerUIRepeat.Presentation.MessageStyle.allCases.map(\.rawValue))),
         "stalePresentation": .optional(.choice(ServerUIRepeat.Presentation.Stale.allCases.map(\.rawValue))),
         "loadingText": title, "emptyText": title, "unavailableText": title, "errorText": title, "staleText": title
-    ])
+    ].merging(repeatCollectionProps) { _, new in new })
 
     private static let repeatMinHeight: Shape = .optional(.number(1, Double(ServerUIRepeat.maximumMinimumHeight), integer: true))
 
     /// The `repeat` node over the fields every node has.
     static func repeatNodes(base: [String: Shape]) -> [String: Shape] {
-        ["repeat": object(base.merging(["type": fixed("repeat"), "props": repeatProps, "children": array(.component, 2, minimum: 1)]) { _, rhs in rhs })]
+        ["repeat": object(base.merging(["type": fixed("repeat"), "props": repeatProps, "children": array(.component, 3, minimum: 1)]) { _, rhs in rhs })]
     }
 }

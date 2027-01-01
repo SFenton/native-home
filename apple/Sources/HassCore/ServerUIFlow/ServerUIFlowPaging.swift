@@ -13,11 +13,12 @@ public struct ServerUIFlowPaging: Equatable, Sendable {
     public mutating func merge(_ incoming: [JSONValue], response: JSONValue, paging: ServerUIFlow.Paging) -> Bool {
         let identity = paging.identity ?? ["id"]
         var keys = records.compactMap { Self.key($0, identity) }
+        var positions = Dictionary(keys.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: { first, _ in first })
         var held = records
         for record in incoming {
             guard let key = Self.key(record, identity) else { return false }
-            if let index = keys.firstIndex(of: key) { held[index] = record }
-            else { keys.append(key); held.append(record) }
+            if let index = positions[key] { held[index] = record }
+            else { positions[key] = held.count; keys.append(key); held.append(record) }
         }
         records = Array(held.prefix(paging.maximumItems))
         pages += 1

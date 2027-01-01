@@ -24,6 +24,7 @@ extension ServerUIOperand {
         case .format, .rawState, .lastChanged: .string
         case .listCount, .count: .number
         case .listIncludes: .boolean
+        case .section(let field): field == .key ? nil : .number
         case .math: .number
         case .object, .list: .structure
         case .map(_, _, let otherwise): otherwise.staticKind

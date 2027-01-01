@@ -2,6 +2,45 @@ import XCTest
 @testable import HassCore
 
 final class ServerUIActionEngineTests: XCTestCase {
+    private struct RowReading: ServerUIReading {
+        let item: JSONValue?
+        var viewer: ServerUIViewer? { nil }
+        func viewerPersonState() -> ServerUIReadResult { .unavailable }
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult { .unavailable }
+    }
+
+    @MainActor
+    func testSequenceUsesCapturedRowReader() async {
+        var sent: [JSONValue] = []
+        let engine = ServerUIActionEngine(host: .init { call in sent.append(call.data); return .null })
+        let item = JSONValue.object(["type": .string("item"), "path": .array([.string("id")])])
+        let data = JSONValue.object(["type": .string("object"), "fields": .object(["id": item])])
+        let steps: [JSONValue] = [.object(["type": .string("call-service"), "domain": .string("demo"), "service": .string("run"), "data": data])]
+        let sequence = ServerUIActionSequence(evaluating: .object(["steps": .array(steps)]))
+        let reader = RowReading(item: .object(["id": .string("row-0")]))
+        let outcome = await engine.sequence(sequence, controlKey: "row", reader: reader)
+        XCTAssertEqual(outcome.state, .succeeded)
+        XCTAssertEqual(sent, [.object(["id": .string("row-0")])])
+    }
+
+    @MainActor
+    func testCapturedOriginSurvivesDismissalDuringAwait() async {
+        var current = "sheet-a:frame-0"
+        let captured = current
+        var refreshed = ""
+        let origin = ServerUIActionEngine.Origin(pipelineKey: { id in "\(id):\(captured)" }, refresh: { target in refreshed = target["sourceId"]?.string ?? "" })
+        let task = Task { @MainActor in
+            await ServerUIActionEngine.$origin.withValue(origin) {
+                try? await Task.sleep(for: .milliseconds(20))
+                return ServerUIActionEngine.origin?.pipelineKey("flow")
+            }
+        }
+        current = "sheet-b:frame-1"
+        let key = await task.value
+        XCTAssertEqual(key, "flow:sheet-a:frame-0")
+        try? await origin.refresh(.object(["sourceId": .string("flow")]))
+        XCTAssertEqual(refreshed, "flow")
+    }
     @MainActor
     private final class Clock: RevertScheduler {
         final class Work: ScheduledWork { var cancelled = false; func cancel() { cancelled = true } }

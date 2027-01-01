@@ -18,6 +18,7 @@ enum UKRecordCollectionItem: Hashable, Sendable {
     case record(String)
     /// The next-page spinner under a grid.
     case footer
+    case lead(String), controls, state, trail(String)
 }
 
 /// What a record collection shows once: the auxiliary cells above the records, the groups of record keys, and the footer.
@@ -35,6 +36,7 @@ struct UKRecordCollectionContent: Equatable {
     var leading: [UKRecordCollectionItem] = []
     var groups: [Group] = []
     var showsFooter = false
+    var trailing: [UKRecordCollectionItem] = []
 }
 
 // MARK: - Owner
@@ -78,9 +80,9 @@ protocol UKRecordCollectionOwner: AnyObject {
 final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UICollectionViewDataSourcePrefetching {
     /// How the records are laid out.
     enum Shape {
-        /// A module of rows (Todo, Inventory).
+        /// A module of rows.
         case list
-        /// Equal-width cards in as many columns as fit (Recipes).
+        /// Equal-width cards in as many columns as fit.
         case grid
     }
     /// The UIKit list treatment. Plain preserves existing authored pages; inset-grouped uses the system's environment margins.
@@ -97,6 +99,20 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
     }
 
     let shape: Shape
+    struct GridGeometry {
+        var minItemWidth: CGFloat = 160
+        var minColumns = 2
+        var maxColumns = 8
+        var spacing: CGFloat = 12
+        var aspect: CGFloat = 1
+        func columns(width: CGFloat, accessibility: Bool) -> Int {
+            let minimum = accessibility ? minItemWidth * 2 : minItemWidth
+            let count = Int(floor((width + spacing) / (minimum + spacing)))
+            return min(maxColumns, max(accessibility ? 1 : minColumns, count))
+        }
+    }
+    var gridGeometry = GridGeometry()
+    var embedded = false { didSet { collectionView.isScrollEnabled = !embedded; collectionView.bounces = !embedded } }
     var listAppearance = ListAppearance.plain {
         didSet { if listAppearance != oldValue { collectionView.collectionViewLayout.invalidateLayout() } }
     }
@@ -105,6 +121,11 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
     weak var scrollLifecycleDelegate: (any UIScrollViewDelegate)?
     /// Called with a record's key each time its cell is configured; tests use it to prove only changed rows reconfigure.
     var configured: ((String) -> Void)?
+    var didScroll: (() -> Void)?
+    var didApply: (() -> Void)?
+    var rowInset: CGFloat = 0
+    var cards = false
+    var separators = false
     /// The page body's padding. The content is inset by it and centred up to ``maxWidth``.
     var padding = UKPageMetrics.padding { didSet { if padding != oldValue { collectionView.collectionViewLayout.invalidateLayout() } } }
     /// The widest the content runs.
@@ -166,6 +187,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             blocks.append(.records)
         }
         if content.showsFooter { blocks.append(.auxiliary) }
+        if !content.trailing.isEmpty { blocks.append(.auxiliary) }
         self.blocks = blocks
 
         var snapshot = NSDiffableDataSourceSnapshot<Int, UKRecordCollectionItem>()
@@ -181,6 +203,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             append(group.keys.map { .record($0) })
         }
         if content.showsFooter { append([.footer]) }
+        if !content.trailing.isEmpty { append(content.trailing) }
 
         let existing = Set(dataSource.snapshot().itemIdentifiers)
         let previousCorners = Self.corners(before)
@@ -201,7 +224,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
                 }
             }
         }
-        var auxiliary = content.leading
+        var auxiliary = content.leading + content.trailing
         if content.showsFooter { auxiliary.append(.footer) }
         for group in content.groups where group.title != nil { auxiliary.append(.header(group.id)) }
         for item in auxiliary where existing.contains(item) && auxiliarySignatures[item] != signatures[item] {
@@ -209,7 +232,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
         }
         auxiliarySignatures = signatures
         snapshot.reconfigureItems(reconfigured)
-        updater.apply(snapshot, cause: cause, cornerNeighbours: cornerNeighbours)
+        updater.apply(snapshot, cause: cause, cornerNeighbours: cornerNeighbours, completion: { [weak self] in self?.didApply?() })
         collectionView.collectionViewLayout.invalidateLayout()
     }
 
@@ -224,6 +247,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
 
     /// The removal failed and the rows stay: no motion, no announcement.
     func cancelExpectation(of keys: [String]) { updater.cancelExpectation(of: keys.map { .record($0) }) }
+    func expectInsertion(of keys: [String]) { updater.expectInsertion(of: keys.map { .record($0) }) }
 
     /// Each key's place in its module (first and last), the corners a row's background rounds.
     private static func corners(_ content: UKRecordCollectionContent) -> [String: [Bool]] {
@@ -268,7 +292,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             cell.key = key
             let view = self.owner?.recordView(for: key, reusing: cell.hosted)
             cell.configure(view, first: path.item == 0, last: path.item == (group?.keys.count ?? 0) - 1, surface: self.surface,
-                           density: group?.dense == true ? .dense : .thin, animatedCorners: self.updater.isAnimating)
+                           density: group?.dense == true ? .dense : .thin, animatedCorners: self.updater.isAnimating, inset: self.rowInset, cards: self.cards, separators: self.separators)
             self.configured?(key)
         }
         let card = UICollectionView.CellRegistration<UKRecordCardCell, UKRecordCollectionItem> { [weak self] cell, _, item in
@@ -278,7 +302,9 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             self.configured?(key)
         }
         let auxiliary = UICollectionView.CellRegistration<UKRecordAuxiliaryCell, UKRecordCollectionItem> { [weak self] cell, _, item in
-            cell.configure(self?.owner?.auxiliaryView(for: item), footer: item == .footer)
+            let header = if case .header = item { true } else { false }
+            let state = item == .state
+            cell.configure(self?.owner?.auxiliaryView(for: item), footer: item == .footer, inset: header || state ? self?.rowInset ?? 0 : 0)
         }
         return UICollectionViewDiffableDataSource(collectionView: collectionView) { [weak self] collection, path, item in
             guard let self else { return nil }
@@ -358,16 +384,16 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
         return section
     }
 
-    /// One grid section: the page base's cards (`RecipeGrid.columnCount` columns, `HassTokens.Spacing.m` apart), or the hinge's tracks on an
+    /// One grid section: equal-width cards, or the hinge's tracks on an
     /// iPhone Duo (an even number of equal tracks lying flat; partly folded, as many on each side of the band as fit).
     private func gridSection(inner: CGFloat, leading: CGFloat, insets: NSDirectionalEdgeInsets,
                              environment: NSCollectionLayoutEnvironment) -> NSCollectionLayoutSection {
-        let spacing = HassTokens.Spacing.m
+        let spacing = gridGeometry.spacing
         let accessibility = environment.traitCollection.ukIsAccessibilitySize
         let section: NSCollectionLayoutSection
         if UKHinge.hasFold, let tracks = foldTracks(inner: inner, leading: leading, spacing: spacing, accessibility: accessibility) {
             cardWidth = tracks[0].width
-            let height = tracks[0].width / ImageCard.aspectRatio
+            let height = tracks[0].width / gridGeometry.aspect
             let items = tracks.indices.map { index -> NSCollectionLayoutItem in
                 let track = tracks[index]
                 let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(widthDimension: .absolute(track.width), heightDimension: .estimated(height)))
@@ -380,10 +406,10 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
             group.interItemSpacing = .fixed(0)
             section = NSCollectionLayoutSection(group: group)
         } else {
-            let columns = RecipeGrid.columnCount(width: inner, accessibilitySize: accessibility)
+            let columns = gridGeometry.columns(width: inner, accessibility: accessibility)
             let each = max(1, (inner - spacing * CGFloat(columns - 1)) / CGFloat(columns))
             cardWidth = each
-            let height = each / ImageCard.aspectRatio
+            let height = each / gridGeometry.aspect
             let item = NSCollectionLayoutItem(layoutSize: NSCollectionLayoutSize(widthDimension: .fractionalWidth(1.0 / CGFloat(columns)),
                                                                                   heightDimension: .estimated(height)))
             let group = NSCollectionLayoutGroup.horizontal(
@@ -404,7 +430,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
         let frame = collectionView.convert(collectionView.bounds, to: nil)
         let band = collectionView.window == nil ? nil : HingeAvoidance.band(
             in: CGRect(x: (frame.minX + leading).rounded(), y: 0, width: inner.rounded(), height: 0), hinge: UKHinge.frame)
-        let metrics = DynamicGridMetrics(width: inner, minCellWidth: accessibility ? 320 : 160, maxColumns: 8, spacing: spacing,
+        let metrics = DynamicGridMetrics(width: inner, minCellWidth: accessibility ? gridGeometry.minItemWidth * 2 : gridGeometry.minItemWidth, maxColumns: gridGeometry.maxColumns, spacing: spacing,
                                          evenColumns: true, band: band)
         return metrics.tracks.count >= 2 ? metrics.tracks : nil
     }
@@ -430,6 +456,10 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
         scrollLifecycleDelegate?.scrollViewDidEndScrollingAnimation?(scrollView)
+    }
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        scrollLifecycleDelegate?.scrollViewDidScroll?(scrollView)
+        didScroll?()
     }
 
     // MARK: Interaction
@@ -481,6 +511,8 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
 @MainActor
 final class UKRecordRowCell: UICollectionViewListCell {
     private let background = UKModuleRowBackgroundView()
+    private let separator = UIView()
+    private var separatorInset: CGFloat = 0
     /// The key of the record the cell shows.
     var key: String?
     /// The row view the cell holds; it survives reuse so a row of the same kind is reconfigured in place.
@@ -492,22 +524,40 @@ final class UKRecordRowCell: UICollectionViewListCell {
         automaticallyUpdatesContentConfiguration = false
         backgroundConfiguration = .clear()
         backgroundView = background
+        separator.backgroundColor = UKDesignSurface.separator
+        separator.isUserInteractionEnabled = false
+        contentView.addSubview(separator)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func configure(_ view: UIView?, first: Bool, last: Bool, surface: TileSurface, density: ModuleDensity, animatedCorners: Bool = false) {
+    func configure(_ view: UIView?, first: Bool, last: Bool, surface: TileSurface, density: ModuleDensity, animatedCorners: Bool = false, inset: CGFloat = 0, cards: Bool = false, separators: Bool = false) {
         background.configure(density: density, surface: surface, isFirst: first, isLast: last, selected: false, animated: animatedCorners)
+        separatorInset = inset
+        separator.isHidden = !separators || last || cards
+        separator.backgroundColor = UKDesignSurface.separator
+        if cards { background.isHidden = true; contentView.backgroundColor = .secondarySystemGroupedBackground; contentView.layer.cornerRadius = 12; contentView.layer.masksToBounds = true }
+        else { background.isHidden = false; contentView.backgroundColor = .clear; contentView.layer.cornerRadius = 0 }
         guard let view, hosted !== view else { return }
         hosted?.removeFromSuperview()
         hosted = view
         contentView.addSubview(view)
-        view.ukPin(to: contentView)
+        view.ukPin(to: contentView, insets: .init(top: 0, left: inset, bottom: 0, right: inset))
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let height = 1 / max(1, traitCollection.displayScale)
+        separator.frame = .init(x: separatorInset, y: bounds.height - height, width: max(0, bounds.width - separatorInset), height: height)
+        contentView.bringSubviewToFront(separator)
     }
 
     override func preferredLayoutAttributesFitting(_ attributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
-        ukFitted(attributes)
+        guard let measuring = hosted as? UKGridMeasuring else { return ukFitted(attributes) }
+        let sized = attributes.copy() as? UICollectionViewLayoutAttributes ?? attributes
+        sized.size.height = max(44, ceil(measuring.gridHeight(forWidth: attributes.size.width)))
+        return sized
     }
 }
 
@@ -525,6 +575,8 @@ final class UKRecordCardCell: UICollectionViewCell {
 
     func configure(_ view: UIView?) {
         guard let view, hosted !== view else { return }
+        contentView.backgroundColor = .secondarySystemGroupedBackground
+        contentView.layer.cornerRadius = 12; contentView.layer.masksToBounds = true
         hosted?.removeFromSuperview()
         hosted = view
         view.frame = contentView.bounds
@@ -549,14 +601,14 @@ final class UKRecordAuxiliaryCell: UICollectionViewCell {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     override init(frame: CGRect) { super.init(frame: frame) }
 
-    func configure(_ view: UIView?, footer: Bool) {
+    func configure(_ view: UIView?, footer: Bool, inset: CGFloat = 0) {
         bottomGap = footer ? HassTokens.Spacing.xl : 0
         guard let view else { hosted?.removeFromSuperview(); hosted = nil; return }
         if hosted !== view {
             hosted?.removeFromSuperview()
             hosted = view
             contentView.addSubview(view)
-            view.ukPin(to: contentView, insets: UIEdgeInsets(top: 0, left: 0, bottom: bottomGap, right: 0))
+            view.ukPin(to: contentView, insets: UIEdgeInsets(top: 0, left: inset, bottom: bottomGap, right: inset))
         }
     }
 

@@ -79,3 +79,5 @@ Related: [motion](motion.md) (tokens, Reduce Motion), [module-list](module-list.
 - `list-row-removal/direct-snapshot-apply`: no direct `apply(…animatingDifferences:)` under `UIKitPort` except `UKListUpdater`.
 
 Known limit: a module card that keeps some rounded corners and gains others (a first row that becomes the only row) cross-dissolves; one radius cannot interpolate both.
+
+See [repeat collection](repeat-collection.md) for keyed rows, section scope and retained actions.

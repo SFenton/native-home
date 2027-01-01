@@ -254,6 +254,7 @@ final class UKServerUIBindings {
 
     /// The collection a Data Flow fills in this window, which a read of the flow looks in. The renderer sets it once it exists.
     var flowCollection: ((String) -> ServerUIRowCollection?)?
+    var pipelineKey: ((String) -> String)?
 
     /// The repeat cell whose expressions are being run now, or `nil`. It is set around a cell's observations and around a tap in a cell
     /// (``UKServerUICellScope``), never held across a turn.

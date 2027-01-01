@@ -101,3 +101,5 @@ Standing rules from the duplication audit (evidence: [archive/audit](../archive/
 - Every file in `HassUI/Features/Gallery` is wrapped in `#if DEBUG`. Production code reaches the galleries only through `ComponentGallery.requested` and `galleryLastCallBanner()`, which is a no-op in Release.
 - Journeys subclass `JourneyTestCase` ([devices](../testing/apple/devices.md)).
 - Warnings and errors use `InlineAlert`; Form section headers and footers use `FormHeader`/`FormFooter` (the system secondary label is about 3.3:1 on the sheet background).
+
+See [repeat collection](repeat-collection.md) for keyed rows, section scope and retained actions.

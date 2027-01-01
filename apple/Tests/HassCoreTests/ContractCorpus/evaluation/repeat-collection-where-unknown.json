@@ -1,0 +1,121 @@
+{
+  "name": "where-unknown",
+  "props": {
+    "providerId": "w08-flow",
+    "axis": "vertical",
+    "spacing": {
+      "type": "token",
+      "name": "s"
+    },
+    "loadingText": "Loading",
+    "emptyText": "Nothing to show",
+    "unavailableText": "Unavailable",
+    "errorText": "Could not update",
+    "staleText": "Out of date",
+    "layout": "list",
+    "key": [
+      "id"
+    ],
+    "list": {
+      "style": "inset-grouped"
+    },
+    "sections": {
+      "by": {
+        "type": "item",
+        "path": [
+          "group"
+        ]
+      },
+      "order": {
+        "type": "first-seen"
+      },
+      "showCount": true
+    },
+    "search": {
+      "stateId": "w08-search",
+      "placeholder": "Search",
+      "clearLabel": "Clear search"
+    },
+    "filters": [
+      {
+        "stateId": "w08-filter",
+        "label": "Alpha only"
+      }
+    ],
+    "sort": {
+      "stateId": "w08-sort",
+      "label": "Sort",
+      "orders": [
+        {
+          "option": "first",
+          "keys": [
+            {
+              "value": {
+                "type": "item",
+                "path": [
+                  "id"
+                ]
+              },
+              "kind": "text",
+              "direction": "ascending"
+            }
+          ]
+        },
+        {
+          "option": "second",
+          "keys": [
+            {
+              "value": {
+                "type": "item",
+                "path": [
+                  "title"
+                ]
+              },
+              "kind": "text",
+              "direction": "descending"
+            }
+          ]
+        }
+      ]
+    },
+    "where": {
+      "type": "compare",
+      "op": "eq",
+      "left": {
+        "type": "item",
+        "path": [
+          "missing"
+        ]
+      },
+      "right": {
+        "type": "literal",
+        "value": "x"
+      }
+    },
+    "noMatchText": "No matches",
+    "pullToRefresh": true,
+    "loadMore": {
+      "trigger": "near-end",
+      "label": "Load More"
+    }
+  },
+  "rows": [
+    {
+      "id": "a",
+      "title": "old"
+    },
+    {
+      "id": "a",
+      "title": "new"
+    }
+  ],
+  "stateValues": {},
+  "expected": {
+    "rows": [],
+    "sections": [],
+    "matchedCount": 0,
+    "truncated": false,
+    "active": false,
+    "noMatch": false
+  }
+}

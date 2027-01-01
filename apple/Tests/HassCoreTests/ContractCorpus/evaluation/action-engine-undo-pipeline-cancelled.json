@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "name": "action-engine-undo-pipeline-cancelled",
+  "subject": {
+    "kind": "sequence",
+    "steps": [
+      {
+        "type": "call-service",
+        "id": "first",
+        "domain": "demo",
+        "service": "first",
+        "optimistic": [
+          {
+            "target": {
+              "type": "pipeline-item",
+              "sourceId": "pipeline",
+              "key": {
+                "field": "id",
+                "value": {
+                  "type": "literal",
+                  "value": "one"
+                }
+              }
+            },
+            "op": "remove",
+            "clearOn": "confirmation",
+            "revertMs": 1000
+          }
+        ]
+      },
+      {
+        "type": "confirm",
+        "id": "confirm",
+        "style": "alert",
+        "title": "Continue",
+        "confirmLabel": "Continue",
+        "cancelLabel": "Cancel",
+        "destructive": false
+      }
+    ],
+    "undo": {
+      "message": {
+        "type": "literal",
+        "value": "Changed"
+      },
+      "durationMs": 30000,
+      "action": {
+        "steps": [
+          {
+            "type": "call-service",
+            "id": "undo",
+            "domain": "demo",
+            "service": "undo"
+          }
+        ]
+      }
+    },
+    "site": "tile",
+    "observeProjected": true,
+    "initial": {
+      "rows": [
+        {
+          "id": "one",
+          "text": "one"
+        },
+        {
+          "id": "two",
+          "text": "two"
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first"
+    },
+    {
+      "confirm": false
+    }
+  ],
+  "expected": {
+    "state": "cancelled",
+    "sent": [
+      "first"
+    ],
+    "pending": true,
+    "projected": [
+      {
+        "id": "two",
+        "text": "two"
+      }
+    ]
+  }
+}

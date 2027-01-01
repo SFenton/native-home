@@ -246,11 +246,23 @@ public struct ServerUIRepeat: Equatable, Sendable {
     public var presentation: Presentation
     /// The template (the first child) and, when ``placeholderCount`` is set, the placeholder (the second).
     public var children: [ServerUICompositionDocument.Component]
+    public var collection: ServerUIRepeatCollection?
 
     /// The component drawn once for each record.
     public var template: ServerUICompositionDocument.Component? { children.first }
     /// The component drawn in place of a record while the flow has not answered.
-    public var placeholder: ServerUICompositionDocument.Component? { children.count > 1 ? children[1] : nil }
+    public var placeholder: ServerUICompositionDocument.Component? { placeholderCount != nil && children.count > 1 ? children[1] : nil }
+    public var sectionHeader: ServerUICompositionDocument.Component? {
+        guard collection?.sections?.header == true else { return nil }
+        let index = placeholderCount == nil ? 1 : 2
+        return children.indices.contains(index) ? children[index] : nil
+    }
+    public static func childRole(props: JSONValue, index: Int) -> String? {
+        if index == 0 { return "cell" }
+        if props["placeholder"] != nil, index == 1 { return "placeholder" }
+        if props["sections"]?["header"] == .bool(true), index == (props["placeholder"] == nil ? 1 : 2) { return "header" }
+        return nil
+    }
 
     /// Creates a repeat.
     public init(node: ServerUICompositionDocument.Node, providerId: String, axis: Axis, spacing: ServerUICompositionDocument.Space, limit: Int = maximumCells,

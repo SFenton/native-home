@@ -27,7 +27,7 @@ public extension ServerUIOperand {
             for value in args.values { add(value) }; if let condition { total += condition.readSites(upTo: cap - total) }; for value in lists ?? [] { add(value) }
         case .presentArg, .localState: return 0
         case .read, .rawState, .lastChanged, .listCount: return 1
-        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock,
+        case .literal, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock,
              .draft, .result, .input, .step: return 0
         case .listIncludes(_, _, let value): return 1 + value.readSites(upTo: cap)
         case .count(let entries): for entry in entries where total < cap { total += entry.test.readSites(upTo: cap - total) }
@@ -53,6 +53,7 @@ public extension ServerUIOperand {
     fileprivate func isScopeFree(boundItem: Bool = false) -> Bool {
         switch self {
         case .item, .index: return boundItem
+        case .section: return false
         case .presentArg, .localState, .param, .control, .controlStopper, .draft, .result, .input, .step: return false
         case .text(_, let of, let args), .calendar(_, let of, let args, _): return of.isScopeFree(boundItem: boundItem) && args.values.allSatisfy { $0.isScopeFree(boundItem: boundItem) }
         case .collection(let op, let args, let condition, _, let lists):

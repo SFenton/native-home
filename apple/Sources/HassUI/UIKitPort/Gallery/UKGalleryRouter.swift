@@ -9,6 +9,7 @@ import UIKit
 enum UKGalleryRouter {
     /// The root controller for the requested gallery page, or nil when no gallery was requested.
     static func requested() -> UIViewController? {
+        if ProcessInfo.processInfo.environment["FENTON_W08_GESTURE"] == "1" { return UKW08GestureGallery.make() }
         if !ServerUIPreviewLaunch.isEnabled() { UKServerUIPreview.discardEnvironmentCredential() }
         if GalleryFixtureLaunch.isEnabled() {
             do {

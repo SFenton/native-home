@@ -16934,14 +16934,14 @@
       }
     },
     {
-      "file": "accept/action-sequence-basic.json",
-      "outcome": "accept",
-      "note": "Generic action-sequence-basic."
-    },
-    {
       "file": "accept/action-sequence-all-steps.json",
       "outcome": "accept",
       "note": "Generic action-sequence-all-steps."
+    },
+    {
+      "file": "accept/action-sequence-basic.json",
+      "outcome": "accept",
+      "note": "Generic action-sequence-basic."
     },
     {
       "file": "accept/action-sequence-branches.json",
@@ -16954,39 +16954,14 @@
       "note": "Generic action-sequence-choose."
     },
     {
-      "file": "accept/action-sequence-repeat-cell.json",
-      "outcome": "accept",
-      "note": "Generic action-sequence-repeat-cell."
-    },
-    {
       "file": "accept/action-sequence-in-conditional.json",
       "outcome": "accept",
       "note": "Generic action-sequence-in-conditional."
     },
     {
-      "file": "accept/optimistic-targets-state.json",
+      "file": "accept/action-sequence-repeat-cell.json",
       "outcome": "accept",
-      "note": "Generic optimistic-targets-state."
-    },
-    {
-      "file": "accept/optimistic-targets-attribute.json",
-      "outcome": "accept",
-      "note": "Generic optimistic-targets-attribute."
-    },
-    {
-      "file": "accept/optimistic-targets-pipeline-rows.json",
-      "outcome": "accept",
-      "note": "Generic optimistic-targets-pipeline-rows."
-    },
-    {
-      "file": "accept/optimistic-targets-pipeline-records.json",
-      "outcome": "accept",
-      "note": "Generic optimistic-targets-pipeline-records."
-    },
-    {
-      "file": "accept/optimistic-targets-local.json",
-      "outcome": "accept",
-      "note": "Generic optimistic-targets-local."
+      "note": "Generic action-sequence-repeat-cell."
     },
     {
       "file": "accept/action-undo-action.json",
@@ -17004,30 +16979,67 @@
       "note": "Generic action-undo-sensitive-confirmed."
     },
     {
-      "file": "reject/action-sequence-empty.json",
-      "outcome": "reject",
-      "note": "Generic action-sequence-empty.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps"
-      }
+      "file": "accept/http-action-sequence-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: an HTTP step produces a result for the next action."
     },
     {
-      "file": "reject/action-sequence-too-many.json",
-      "outcome": "reject",
-      "note": "Generic action-sequence-too-many.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps"
-      }
+      "file": "accept/http-form-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-form-valid"
     },
     {
-      "file": "reject/action-sequence-too-deep.json",
+      "file": "accept/http-remote-image-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-remote-image-valid"
+    },
+    {
+      "file": "accept/http-request-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-request-valid"
+    },
+    {
+      "file": "accept/optimistic-targets-attribute.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-attribute."
+    },
+    {
+      "file": "accept/optimistic-targets-local.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-local."
+    },
+    {
+      "file": "accept/optimistic-targets-pipeline-records.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-pipeline-records."
+    },
+    {
+      "file": "accept/optimistic-targets-pipeline-rows.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-pipeline-rows."
+    },
+    {
+      "file": "accept/optimistic-targets-state.json",
+      "outcome": "accept",
+      "note": "Generic optimistic-targets-state."
+    },
+    {
+      "file": "accept/pipeline-w04-capabilities.json",
+      "outcome": "accept",
+      "note": "W04 text, collection, calendar, route arguments, scoped reads, registry, pagination and refresh share one accepted envelope."
+    },
+    {
+      "file": "accept/w04-present-shape-extra.json",
+      "outcome": "accept",
+      "note": "A computed object with extra fields can be passed to a record requiring id and label."
+    },
+    {
+      "file": "reject/action-sequence-draft-operand.json",
       "outcome": "reject",
-      "note": "Generic action-sequence-too-deep.",
+      "note": "Generic action-sequence-draft-operand.",
       "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/onSuccess/0/onSuccess/0/onSuccess/0/onSuccess"
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/data/fields/value/from"
       }
     },
     {
@@ -17040,21 +17052,39 @@
       }
     },
     {
-      "file": "reject/action-sequence-sibling-result.json",
+      "file": "reject/action-sequence-empty.json",
       "outcome": "reject",
-      "note": "Generic action-sequence-sibling-result.",
+      "note": "Generic action-sequence-empty.",
       "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/data"
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps"
       }
     },
     {
-      "file": "reject/action-sequence-draft-operand.json",
+      "file": "reject/action-sequence-idempotency-collision.json",
       "outcome": "reject",
-      "note": "Generic action-sequence-draft-operand.",
+      "note": "Generic action-sequence-idempotency-collision.",
       "issue": {
         "code": "invalid_combination",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/data/fields/value/from"
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/idempotencyKey"
+      }
+    },
+    {
+      "file": "reject/action-sequence-missing-capability.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-missing-capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/action-sequence-nested.json",
+      "outcome": "reject",
+      "note": "Generic action-sequence-nested.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/type"
       }
     },
     {
@@ -17076,27 +17106,180 @@
       }
     },
     {
-      "file": "reject/action-sequence-idempotency-collision.json",
+      "file": "reject/action-sequence-sibling-result.json",
       "outcome": "reject",
-      "note": "Generic action-sequence-idempotency-collision.",
+      "note": "Generic action-sequence-sibling-result.",
       "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/idempotencyKey"
+        "code": "invalid_reference",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/data"
       }
     },
     {
-      "file": "reject/action-sequence-nested.json",
+      "file": "reject/action-sequence-too-deep.json",
       "outcome": "reject",
-      "note": "Generic action-sequence-nested.",
+      "note": "Generic action-sequence-too-deep.",
       "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/type"
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/onSuccess/0/onSuccess/0/onSuccess/0/onSuccess"
       }
     },
     {
-      "file": "reject/action-sequence-missing-capability.json",
+      "file": "reject/action-sequence-too-many.json",
       "outcome": "reject",
-      "note": "Generic action-sequence-missing-capability.",
+      "note": "Generic action-sequence-too-many.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps"
+      }
+    },
+    {
+      "file": "reject/action-undo-missing-capability.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-missing-capability.",
+      "issue": {
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "reject/action-undo-nested.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-nested.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/type"
+      }
+    },
+    {
+      "file": "reject/action-undo-rollback-after-call.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-rollback-after-call.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/rollback"
+      }
+    },
+    {
+      "file": "reject/action-undo-sensitive-exempt.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-sensitive-exempt.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/confirmation"
+      }
+    },
+    {
+      "file": "reject/action-undo-sensitive-unconfirmed.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-sensitive-unconfirmed.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/confirmation"
+      }
+    },
+    {
+      "file": "reject/action-undo-too-short.json",
+      "outcome": "reject",
+      "note": "Generic action-undo-too-short.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps"
+      }
+    },
+    {
+      "file": "reject/http-action-sequence-result.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: a sibling branch cannot produce an HTTP step parameter.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/params/value"
+      }
+    },
+    {
+      "file": "reject/http-form-upload.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-form-upload",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http/upload"
+      }
+    },
+    {
+      "file": "reject/http-form-xor.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-form-xor",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http"
+      }
+    },
+    {
+      "file": "reject/http-request-hidden-action.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-hidden-action",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/1/a11y/element"
+      }
+    },
+    {
+      "file": "reject/http-request-invalid-id.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-invalid-id",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/1/props/image/requestId"
+      }
+    },
+    {
+      "file": "reject/http-request-missing-params.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-missing-params",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/1/props/image/params"
+      }
+    },
+    {
+      "file": "reject/http-request-refresh.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-refresh",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/2/action/refresh/0"
+      }
+    },
+    {
+      "file": "reject/http-request-url.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-url",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/1/props/image/params"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-bad-path.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-bad-path.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/target/sourceId"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-local-timer.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-local-timer.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0"
+      }
+    },
+    {
+      "file": "reject/optimistic-targets-missing-capability.json",
+      "outcome": "reject",
+      "note": "Generic optimistic-targets-missing-capability.",
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
@@ -17130,199 +17313,12 @@
       }
     },
     {
-      "file": "reject/optimistic-targets-local-timer.json",
+      "file": "reject/pipeline-w04-interval-missing.json",
       "outcome": "reject",
-      "note": "Generic optimistic-targets-local-timer.",
+      "note": "An interval requires its bounded seconds.",
       "issue": {
         "code": "invalid_combination",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0"
-      }
-    },
-    {
-      "file": "reject/optimistic-targets-bad-path.json",
-      "outcome": "reject",
-      "note": "Generic optimistic-targets-bad-path.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/0/optimistic/0/target/sourceId"
-      }
-    },
-    {
-      "file": "reject/optimistic-targets-missing-capability.json",
-      "outcome": "reject",
-      "note": "Generic optimistic-targets-missing-capability.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "reject/action-undo-rollback-after-call.json",
-      "outcome": "reject",
-      "note": "Generic action-undo-rollback-after-call.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/rollback"
-      }
-    },
-    {
-      "file": "reject/action-undo-sensitive-unconfirmed.json",
-      "outcome": "reject",
-      "note": "Generic action-undo-sensitive-unconfirmed.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/confirmation"
-      }
-    },
-    {
-      "file": "reject/action-undo-sensitive-exempt.json",
-      "outcome": "reject",
-      "note": "Generic action-undo-sensitive-exempt.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/confirmation"
-      }
-    },
-    {
-      "file": "reject/action-undo-nested.json",
-      "outcome": "reject",
-      "note": "Generic action-undo-nested.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps/0/type"
-      }
-    },
-    {
-      "file": "reject/action-undo-too-short.json",
-      "outcome": "reject",
-      "note": "Generic action-undo-too-short.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/undo/action/steps"
-      }
-    },
-    {
-      "file": "reject/action-undo-missing-capability.json",
-      "outcome": "reject",
-      "note": "Generic action-undo-missing-capability.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
-      "file": "accept/http-request-valid.json",
-      "outcome": "accept",
-      "note": "Generic HTTP contract: http-request-valid"
-    },
-    {
-      "file": "accept/http-remote-image-valid.json",
-      "outcome": "accept",
-      "note": "Generic HTTP contract: http-remote-image-valid"
-    },
-    {
-      "file": "accept/http-form-valid.json",
-      "outcome": "accept",
-      "note": "Generic HTTP contract: http-form-valid"
-    },
-    {
-      "file": "reject/http-request-missing-params.json",
-      "outcome": "reject",
-      "note": "Generic HTTP contract: http-request-missing-params",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/1/props/image/params"
-      }
-    },
-    {
-      "file": "reject/http-request-invalid-id.json",
-      "outcome": "reject",
-      "note": "Generic HTTP contract: http-request-invalid-id",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/1/props/image/requestId"
-      }
-    },
-    {
-      "file": "reject/http-request-url.json",
-      "outcome": "reject",
-      "note": "Generic HTTP contract: http-request-url",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/1/props/image/params"
-      }
-    },
-    {
-      "file": "reject/http-request-refresh.json",
-      "outcome": "reject",
-      "note": "Generic HTTP contract: http-request-refresh",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/2/action/refresh/0"
-      }
-    },
-    {
-      "file": "reject/http-request-hidden-action.json",
-      "outcome": "reject",
-      "note": "Generic HTTP contract: http-request-hidden-action",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/1/a11y/element"
-      }
-    },
-    {
-      "file": "reject/http-form-xor.json",
-      "outcome": "reject",
-      "note": "Generic HTTP contract: http-form-xor",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http"
-      }
-    },
-    {
-      "file": "reject/http-form-upload.json",
-      "outcome": "reject",
-      "note": "Generic HTTP contract: http-form-upload",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http/upload"
-      }
-    },
-    {
-      "file": "accept/http-action-sequence-valid.json",
-      "outcome": "accept",
-      "note": "Generic HTTP contract: an HTTP step produces a result for the next action."
-    },
-    {
-      "file": "reject/http-action-sequence-result.json",
-      "outcome": "reject",
-      "note": "Generic HTTP contract: a sibling branch cannot produce an HTTP step parameter.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/navigation/chrome/groups/0/items/1/action/steps/1/params/value"
-      }
-    },
-    {
-      "file": "accept/pipeline-w04-capabilities.json",
-      "outcome": "accept",
-      "note": "W04 text, collection, calendar, route arguments, scoped reads, registry, pagination and refresh share one accepted envelope."
-    },
-    {
-      "file": "reject/pipeline-w04-selector-empty.json",
-      "outcome": "reject",
-      "note": "A registry selector must name at least one facet.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/request/selector"
-      }
-    },
-    {
-      "file": "reject/pipeline-w04-selector-exclusive.json",
-      "outcome": "reject",
-      "note": "Explicit entities and a registry selector are mutually exclusive.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/request"
+        "pointer": "/document/dataSources/2/inputs/refresh/entityIds"
       }
     },
     {
@@ -17344,18 +17340,22 @@
       }
     },
     {
-      "file": "reject/pipeline-w04-interval-missing.json",
+      "file": "reject/pipeline-w04-selector-empty.json",
       "outcome": "reject",
-      "note": "An interval requires its bounded seconds.",
+      "note": "A registry selector must name at least one facet.",
       "issue": {
         "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/refresh/entityIds"
+        "pointer": "/document/dataSources/2/inputs/request/selector"
       }
     },
     {
-      "file": "accept/w04-present-shape-extra.json",
-      "outcome": "accept",
-      "note": "A computed object with extra fields can be passed to a record requiring id and label."
+      "file": "reject/pipeline-w04-selector-exclusive.json",
+      "outcome": "reject",
+      "note": "Explicit entities and a registry selector are mutually exclusive.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/2/inputs/request"
+      }
     },
     {
       "file": "reject/w04-present-shape-directional.json",
@@ -17618,6 +17618,479 @@
       "file": "accept/bound-v2-inputs.json",
       "outcome": "accept",
       "note": "Hold, text, time, date and decimal slider in one page."
+    },
+    {
+      "file": "accept/repeat-collection-list.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection list."
+    },
+    {
+      "file": "accept/repeat-collection-grid.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection grid."
+    },
+    {
+      "file": "accept/repeat-collection-carousel.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection carousel."
+    },
+    {
+      "file": "accept/repeat-collection-sections.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection sections."
+    },
+    {
+      "file": "accept/repeat-collection-search.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection search."
+    },
+    {
+      "file": "accept/repeat-collection-key.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection key."
+    },
+    {
+      "file": "accept/repeat-collection-inline-limit.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection inline-limit."
+    },
+    {
+      "file": "accept/repeat-collection-mixed-page.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection mixed-page."
+    },
+    {
+      "file": "accept/repeat-collection-no-match.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection no-match."
+    },
+    {
+      "file": "accept/repeat-collection-header.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection header."
+    },
+    {
+      "file": "accept/repeat-collection-header-placeholder.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection header-placeholder."
+    },
+    {
+      "file": "accept/repeat-collection-load-more.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection load-more."
+    },
+    {
+      "file": "accept/repeat-collection-limit-500.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection limit-500."
+    },
+    {
+      "file": "accept/repeat-collection-inline-load-more-default.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection inline-load-more-default."
+    },
+    {
+      "file": "accept/repeat-collection-list-plain.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection list-plain."
+    },
+    {
+      "file": "accept/repeat-collection-list-cards.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection list-cards."
+    },
+    {
+      "file": "accept/repeat-collection-grid-columns.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection grid-columns."
+    },
+    {
+      "file": "accept/repeat-collection-grid-aspect.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection grid-aspect."
+    },
+    {
+      "file": "accept/repeat-collection-carousel-item.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection carousel-item."
+    },
+    {
+      "file": "accept/repeat-collection-carousel-multi-row.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection carousel-multi-row."
+    },
+    {
+      "file": "accept/repeat-collection-carousel-dots.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection carousel-dots."
+    },
+    {
+      "file": "accept/repeat-collection-sections-declared.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection sections-declared."
+    },
+    {
+      "file": "accept/repeat-collection-sections-empty.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection sections-empty."
+    },
+    {
+      "file": "accept/repeat-collection-section-count.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection section-count."
+    },
+    {
+      "file": "accept/repeat-collection-filters.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection filters."
+    },
+    {
+      "file": "accept/repeat-collection-sort.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection sort."
+    },
+    {
+      "file": "accept/repeat-collection-saved-bound.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection saved-bound."
+    },
+    {
+      "file": "accept/repeat-collection-saved-unbound.json",
+      "outcome": "accept",
+      "note": "Generic repeat collection saved-unbound."
+    },
+    {
+      "file": "reject/repeat-collection-missing-key.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/key"
+      },
+      "note": "Generic repeat collection missing-key."
+    },
+    {
+      "file": "reject/repeat-collection-wrong-axis.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/axis"
+      },
+      "note": "Generic repeat collection wrong-axis."
+    },
+    {
+      "file": "reject/repeat-collection-grid-missing.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/grid"
+      },
+      "note": "Generic repeat collection grid-missing."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-missing.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/axis"
+      },
+      "note": "Generic repeat collection carousel-missing."
+    },
+    {
+      "file": "reject/repeat-collection-cards-separators.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list/separators"
+      },
+      "note": "Generic repeat collection cards-separators."
+    },
+    {
+      "file": "reject/repeat-collection-section-in-item.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/components/0/children/0/props/primary/value"
+      },
+      "note": "Generic repeat collection section-in-item."
+    },
+    {
+      "file": "reject/repeat-collection-control-missing.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/noMatchText"
+      },
+      "note": "Generic repeat collection control-missing."
+    },
+    {
+      "file": "reject/repeat-collection-inline-over-hundred.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/0/components/0/props/limit"
+      },
+      "note": "Generic repeat collection inline-over-hundred."
+    },
+    {
+      "file": "reject/repeat-collection-legacy-layout-prop.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/dataSources/0/inputs/output/max"
+      },
+      "note": "Generic repeat collection legacy-layout-prop."
+    },
+    {
+      "file": "reject/repeat-collection-record-set.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/0/components/0/props/providerId"
+      },
+      "note": "Generic repeat collection record-set."
+    },
+    {
+      "file": "reject/repeat-collection-paging.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/paging"
+      },
+      "note": "Generic repeat collection paging."
+    },
+    {
+      "file": "reject/repeat-collection-grid-axis.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/axis"
+      },
+      "note": "Generic repeat collection grid-axis."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-axis.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/axis"
+      },
+      "note": "Generic repeat collection carousel-axis."
+    },
+    {
+      "file": "reject/repeat-collection-grid-mismatch.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list"
+      },
+      "note": "Generic repeat collection grid-mismatch."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-mismatch.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list"
+      },
+      "note": "Generic repeat collection carousel-mismatch."
+    },
+    {
+      "file": "reject/repeat-collection-grid-columns.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/grid/minColumns"
+      },
+      "note": "Generic repeat collection grid-columns."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-widths.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/carousel/minItemWidth"
+      },
+      "note": "Generic repeat collection carousel-widths."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-item-rows.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/carousel/rows"
+      },
+      "note": "Generic repeat collection carousel-item-rows."
+    },
+    {
+      "file": "reject/repeat-collection-carousel-buttons.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/carousel/previousLabel"
+      },
+      "note": "Generic repeat collection carousel-buttons."
+    },
+    {
+      "file": "reject/repeat-collection-key-path.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/key"
+      },
+      "note": "Generic repeat collection key-path."
+    },
+    {
+      "file": "reject/repeat-collection-key-structure.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/0/components/0/props/key"
+      },
+      "note": "Generic repeat collection key-structure."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-grid.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list"
+      },
+      "note": "Generic repeat collection swipe-grid."
+    },
+    {
+      "file": "reject/repeat-collection-sections-carousel.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/list"
+      },
+      "note": "Generic repeat collection sections-carousel."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-empty.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/swipeActions"
+      },
+      "note": "Generic repeat collection swipe-empty."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-duplicate.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/pages/0/components/0/props/swipeActions/trailing/actions/0/id"
+      },
+      "note": "Generic repeat collection swipe-duplicate."
+    },
+    {
+      "file": "reject/repeat-collection-sections-values.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/props/sections/values"
+      },
+      "note": "Generic repeat collection sections-values."
+    },
+    {
+      "file": "reject/repeat-collection-sections-duplicate.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/sections/values/1/key"
+      },
+      "note": "Generic repeat collection sections-duplicate."
+    },
+    {
+      "file": "reject/repeat-collection-section-header-label.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/0/components/0/children"
+      },
+      "note": "Generic repeat collection section-header-label."
+    },
+    {
+      "file": "reject/repeat-collection-state-missing.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/search/stateId"
+      },
+      "note": "Generic repeat collection state-missing."
+    },
+    {
+      "file": "reject/repeat-collection-state-wrong.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/filters/0/stateId"
+      },
+      "note": "Generic repeat collection state-wrong."
+    },
+    {
+      "file": "reject/repeat-collection-sort-option.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/sort/orders/0/option"
+      },
+      "note": "Generic repeat collection sort-option."
+    },
+    {
+      "file": "reject/repeat-collection-sort-reverse.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/sort/reverse"
+      },
+      "note": "Generic repeat collection sort-reverse."
+    },
+    {
+      "file": "reject/repeat-collection-no-match-alone.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/0/components/0/props/noMatchText"
+      },
+      "note": "Generic repeat collection no-match-alone."
+    },
+    {
+      "file": "reject/repeat-collection-data-flow-section.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/0/inputs/parameters/0/value"
+      },
+      "note": "Generic repeat collection data-flow-section."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-modal.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/swipeActions/leading/actions/0/action/modalId"
+      },
+      "note": "Generic repeat collection swipe-modal."
+    },
+    {
+      "file": "reject/repeat-collection-swipe-item.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/swipeActions/leading/actions/0/action/data/fields/value/path"
+      },
+      "note": "Generic repeat collection swipe-item."
+    },
+    {
+      "file": "reject/repeat-collection-boolean-pipeline-key.json",
+      "outcome": "reject",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/components/0/props/swipeActions/leading/actions/0/action/optimistic/0"
+      },
+      "note": "Generic repeat collection boolean-pipeline-key."
     }
   ]
 }
