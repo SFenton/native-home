@@ -31,6 +31,7 @@ public struct ServerUIFlowHost {
     public var homeZone: () -> HassRegistryStore.HomeZone
     public var serviceResponse: (String, String) async throws -> String
     public var foreground: () -> Bool
+    public var debounceSleep: @MainActor (Duration) async throws -> Void
     /// Waits for `duration`; the session's timeout for a service call. A test passes one it finishes by hand.
     public var sleep: @MainActor (Duration) async throws -> Void
 
@@ -50,6 +51,7 @@ public struct ServerUIFlowHost {
                 homeZone: @escaping () -> HassRegistryStore.HomeZone = { .pending },
                 serviceResponse: @escaping (String, String) async throws -> String = { _, _ in "unknown" },
                 foreground: @escaping () -> Bool = { true },
+                debounceSleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
                 sleep: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.feed = feed
         self.http = http
@@ -67,6 +69,7 @@ public struct ServerUIFlowHost {
         self.homeZone = homeZone
         self.serviceResponse = serviceResponse
         self.foreground = foreground
+        self.debounceSleep = debounceSleep
         self.sleep = sleep
     }
 }
@@ -411,8 +414,9 @@ public final class ServerUIFlowSession {
                     let delay = local.filter { !$0.value.localStateReads.isDisjoint(with: changed) }.map { $0.debounceMs ?? 250 }.max() ?? 250
                     self.debounceTask?.cancel()
                     self.debounceTask = Task { @MainActor [weak self] in
-                        do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
-                        guard !Task.isCancelled, let self, self.started else { return }
+                        guard let self else { return }
+                        do { try await self.host.debounceSleep(.milliseconds(delay)) } catch { return }
+                        guard !Task.isCancelled, self.started else { return }
                         self.evaluate()
                     }
                     return

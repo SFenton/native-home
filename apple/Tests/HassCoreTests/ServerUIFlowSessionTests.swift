@@ -204,6 +204,21 @@ struct ServerUIFlowSessionTests {
     @Observable final class Values { var edited = "first"; var external = "first" }
     @Observable final class Entity { var id = "todo.demo_a" }
     @Observable final class Edits { var explicit = "a"; var changed = "a" }
+    @MainActor final class DebounceScheduler {
+        private(set) var requested: Duration?
+        private var elapsed = Duration.zero
+        private var pending: CheckedContinuation<Void, Error>?
+        func sleep(_ duration: Duration) async throws {
+            requested = duration
+            if duration <= elapsed { return }
+            try await withCheckedThrowingContinuation { pending = $0 }
+        }
+        func advance(to duration: Duration) {
+            elapsed = duration
+            if let requested, requested <= duration { pending?.resume(); pending = nil }
+        }
+        func cancel() { pending?.resume(throwing: CancellationError()); pending = nil }
+    }
 
     @Test func aChangeToAHeldEntityRunsTheFlowOnce() async throws {
         let light = Light()
@@ -331,16 +346,34 @@ struct ServerUIFlowSessionTests {
             let flow = try Self.decode("""
             {"title":"Debounce","parameters":[{"name":"explicit","type":"string","debounceMs":2000,"value":{"type":"read","from":{"type":"local-state","stateId":"explicit"},"as":"string","missing":"unavailable"}},
             {"name":"changed","type":"string"\(parameter),"value":{"type":"read","from":{"type":"local-state","stateId":"changed"},"as":"string","missing":"unavailable"}}],
-            "request":{"type":"none","value":{"type":"format","pattern":"{a}:{b}","args":{"a":{"type":"param","name":"explicit"},"b":{"type":"param","name":"changed"}}}},
+            "request":{"type":"service-response","domain":"todo","service":"get_items","timeoutSeconds":10,"responseShape":{"kind":"string"},
+            "data":{"type":"object","fields":{"a":{"type":"param","name":"explicit"},"b":{"type":"param","name":"changed"}}}},
             "steps":[],"output":{"kind":"scalar"},"schema":{"kind":"string"}}
             """)
             let collection = ServerUIRowCollection()
-            let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(localState: { $0 == "explicit" ? .string(edits.explicit) : .string(edits.changed) }))
+            let calls = Locked<Int>(0)
+            let scheduler = DebounceScheduler()
+            let session = ServerUIFlowSession(flow: flow, collection: collection, host: .init(call: { _, _, _, data, _ in
+                calls.withLock { $0 += 1 }
+                return .string("\(data["a"]?.string ?? ""):\(data["b"]?.string ?? "")")
+            }, localState: { $0 == "explicit" ? .string(edits.explicit) : .string(edits.changed) },
+                debounceSleep: { try await scheduler.sleep($0) }))
             session.start()
-            #expect(await eventually { collection.read(["value"]) == .value(.string("a:a")) })
+            #expect(await eventually { calls.withLock { $0 } == 1 && collection.read(["value"]) == .value(.string("a:a")) })
             edits.changed = "b"
-            if explicit == nil { #expect(collection.read(["value"]) == .value(.string("a:a"))) }
-            #expect(await eventually { collection.read(["value"]) == .value(.string("a:b")) })
+            #expect(await eventually(timeout: .seconds(2)) { scheduler.requested != nil }, "the edit must schedule a debounce")
+            if explicit == nil {
+                #expect(scheduler.requested == .milliseconds(250))
+                scheduler.advance(to: .milliseconds(100))
+                #expect(calls.withLock { $0 } == 1, "the omitted debounce must not send a request at 100ms")
+                #expect(collection.read(["value"]) == .value(.string("a:a")))
+            } else {
+                #expect(scheduler.requested == .zero)
+            }
+            scheduler.advance(to: explicit == 0 ? .milliseconds(350) : .milliseconds(800))
+            #expect(await eventually(timeout: .seconds(2)) { calls.withLock { $0 } == 2 && collection.read(["value"]) == .value(.string("a:b")) },
+                    "the request must execute at the edited parameter's deadline, not the unchanged 2,000ms delay")
+            scheduler.cancel()
             session.stop()
         }
     }
