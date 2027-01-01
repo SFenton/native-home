@@ -32,7 +32,7 @@ The Mac has two build slots, shared with other projects. A build can wait 20 to 
   - A journey that needs a live sign-in is out of scope; list it.
 
 ## Done and report
-- **Done means:** the feature is fully ported, the build is clean, the shots match on iPhone and iPad, your fixture journeys pass (or every failure is explained), and the work is committed on your branch. Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Done means:** the feature is fully ported, the build is clean, the shots match on iPhone and iPad, your fixture journeys pass (or every failure is explained), and the work is committed on your branch. Commit messages end with `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 - **Report** in under 40 lines:
   - the files you made;
   - each journey class with its pass and fail counts;
