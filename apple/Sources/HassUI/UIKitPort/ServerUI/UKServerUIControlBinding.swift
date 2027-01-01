@@ -25,6 +25,8 @@ struct UKServerUIControlSpec: Equatable {
     var title: String
     var identifier: String
     var face: Face
+    /// Leading SF Symbol drawn on the row (when authored for a dropdown choice).
+    var symbol: String?
     /// Said under the title while the value cannot be read (bound controls only).
     var unavailableText: String?
     /// A toggle row's own parts and face (`sh.bound-row-parts@1`, `sh.check-face@1`); `nil` is the plain switch row.
@@ -111,9 +113,14 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
             face = .slider(minimum: Double(range.minimum), maximum: Double(range.maximum), step: Double(range.step), format: control.valueFormat)
         case .choice:
             let options = shownOptions
-            face = options.count <= 4 ? .segmented(options) : .choice(options)
+            switch control.row.choiceFace {
+            case .dropdown: face = .choice(options)
+            case .segmented: face = .segmented(options)
+            default: face = options.count <= 4 ? .segmented(options) : .choice(options)
+            }
         }
         return UKServerUIControlSpec(title: control.node.title, identifier: control.node.id, face: face,
+                                     symbol: control.kind == .choice ? control.icon?.drawn : nil,
                                      unavailableText: control.unavailableText, row: row)
     }
 
