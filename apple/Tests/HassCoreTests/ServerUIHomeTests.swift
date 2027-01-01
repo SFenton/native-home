@@ -59,7 +59,7 @@ struct ServerUIHomeTests {
         for (path, replacement, code) in [
             ("/document/pages/0/components/1/props/sourceId", JSONValue.string("fixture-status"), E.Code.bindingType),
             ("/document/dataSources/1/inputs/weatherEntityId/value", .string("switch.demo_other"), .invalidCombination),
-            ("/document/dataSources/2/inputs/entityId/value", .string("script.demo_other"), .invalidCombination),
+            ("/document/dataSources/2/entityId/value", .string("switch.demo_bad/path"), .invalidValue),
             ("/document/pages/0/components/1/props/initialMode", .string("other"), .unknownVariant),
             ("/document/pages/0/components/1/props/modes", .array([.string("condition"), .string("condition")]), .invalidCombination),
             ("/document/modals/0/components/0/children/0/props/fallback/glyph", .object([
@@ -115,40 +115,10 @@ struct ServerUIHomeTests {
 
 @MainActor
 struct ServerUIHomeLightTests {
-    @Test func roomDiscSharesMemberOptimismAndKeepsItsRealLifetime() async throws {
-        let caller = HomeHeldCaller(), scheduler = ManualScheduler()
-        let live: [String: EntityState] = [
-            "light.demo_group": EntityState(entityId: "light.demo_group", state: "off"),
-            "light.demo_one": EntityState(entityId: "light.demo_one", state: "on"),
-            "light.demo_two": EntityState(entityId: "light.demo_two", state: "off")
-        ]
-        let actions = OptimisticActions(rules: Dictionary(uniqueKeysWithValues: live.keys.map { ($0, .liveChange) }),
-            caller: caller, scheduler: scheduler) { live[$0]?.state }
-        let group = ServerUIHomeLightSource(entityId: "light.demo_group", memberEntityIds: ["light.demo_one", "light.demo_two"],
-            caller: caller, actions: actions, readMember: { live[$0] }) { live["light.demo_group"] }
-        let member = ServerUIHomeLightSource(entityId: "light.demo_one", caller: caller, actions: actions) { live["light.demo_one"] }
-        let spec = group.roomPower(title: "Demo Room")
-        #expect(spec.isOn == true, "A member can be on before the aggregate catches up.")
-        let task = try group.performRoomPower(title: "Demo Room", expected: spec)
-        #expect(member.shown?.state == "off")
-        #expect(group.roomPower(title: "Demo Room").isOn == false)
-        #expect(throws: ServerUIHomeLightSource.Failure.unavailable) {
-            try group.performRoomPower(title: "Demo Room", expected: spec)
-        }
-        await caller.waitUntilStarted()
-        #expect(caller.service == "turn_off" && caller.target == "light.demo_group")
-        scheduler.fireAll()
-        #expect(group.hasPendingIntent && group.inFlight == 1)
-        caller.finish(failing: true)
-        await task.value
-        #expect(group.isFailed && member.shown?.state == "on")
-        #expect(!group.hasPendingIntent)
-    }
-
     @Test func actualServicePinsTheSourceAfterItsOptimismExpires() async throws {
         let caller = HomeHeldCaller()
         let scheduler = ManualScheduler()
-        let model = ServerUIHomeLightSource(entityId: "light.demo_a", caller: caller, scheduler: scheduler) {
+        let model = ConfiguredLightSource(entityId: "light.demo_a", caller: caller, scheduler: scheduler) {
             EntityState(entityId: "light.demo_a", state: "off")
         }
         let task = try model.perform(LightControl.power("light.demo_a", on: true))
@@ -167,11 +137,11 @@ struct ServerUIHomeLightTests {
 
     @Test func lightRevalidatesTargetsServicesAndDimmingAndShowsFailure() async throws {
         let caller = RecordingCaller()
-        let model = ServerUIHomeLightSource(entityId: "switch.demo_a", caller: caller) {
+        let model = ConfiguredLightSource(entityId: "switch.demo_a", caller: caller) {
             EntityState(entityId: "switch.demo_a", state: "off")
         }
-        #expect(throws: ServerUIHomeLightSource.Failure.invalidCommand) { try model.perform(LightControl.power("switch.demo_other", on: true)) }
-        #expect(throws: ServerUIHomeLightSource.Failure.invalidCommand) { try model.perform(LightControl.brightness("switch.demo_a", percent: 30)) }
+        #expect(throws: ConfiguredLightSource.Failure.invalidCommand) { try model.perform(LightControl.power("switch.demo_other", on: true)) }
+        #expect(throws: ConfiguredLightSource.Failure.invalidCommand) { try model.perform(LightControl.brightness("switch.demo_a", percent: 30)) }
         #expect(caller.calls.isEmpty)
         caller.failNext = true
         await (try model.perform(LightControl.power("switch.demo_a", on: true))).value
@@ -182,7 +152,7 @@ struct ServerUIHomeLightTests {
     @Test func aRejectionAfterOptimismExpiresStillShowsNativeFailure() async throws {
         let caller = HomeHeldCaller()
         let scheduler = ManualScheduler()
-        let model = ServerUIHomeLightSource(entityId: "light.demo_a", caller: caller, scheduler: scheduler) {
+        let model = ConfiguredLightSource(entityId: "light.demo_a", caller: caller, scheduler: scheduler) {
             EntityState(entityId: "light.demo_a", state: "off")
         }
         let task = try model.perform(LightControl.power("light.demo_a", on: true))

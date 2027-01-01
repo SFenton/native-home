@@ -27,6 +27,7 @@ extension UKServerUIPage {
                 shown = true
             }
             entry.shown = shown
+            if let alert = entry.view as? UKInlineAlertView, alert.messageHidden { shown = false }
             let wasHidden = entry.view.isHidden
             if let section = entry.view as? UKServerUISection { section.isShownByRule = shown } else { entry.view.isHidden = !shown }
             guard entry.view.isHidden != wasHidden else { return LogicCost.skippedEqual() }

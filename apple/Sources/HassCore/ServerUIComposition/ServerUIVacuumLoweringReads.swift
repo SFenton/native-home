@@ -73,8 +73,18 @@ extension ServerUIVacuumLowering {
         /// The robot style every lowered card names: the built-in `robot`, with the purple the cleaning family draws on the states that are
         /// lit (cleaning, returning and paused). An error and an idle robot keep the class face. A paused robot is a resting, lit face, as
         /// the old tile drew it (the built-in class is a warning, whose amber ground wins over a fill).
-        static var robotStyle: ServerUIStateStyleLibrary.Entry {
-            let rules = StateStyle.robot.rules.map { rule -> StateRule in
+        private static let robotGlyph = "robotic.vacuum"
+        private static let loweredRobotStyle = StateStyle(id: "robot", name: "Robot", domain: "vacuum", actionId: "robot", rules: [
+            StateRule(["docked"], .resting, glyph: "house"),
+            StateRule(["idle"], .resting, glyph: robotGlyph),
+            StateRule(["cleaning", "mowing"], .resting, active: true, glyph: robotGlyph, indicator: .breathe),
+            StateRule(["paused"], .warning, glyph: robotGlyph),
+            StateRule(["returning"], .inProgress, glyph: robotGlyph),
+            StateRule(["error"], .error, glyph: robotGlyph),
+            StateRule(["unavailable", "unknown"], .unknown, glyph: robotGlyph),
+        ])
+        static var robotStyle: StateStyle {
+            let rules = loweredRobotStyle.rules.map { rule -> StateRule in
                 var rule = rule
                 if rule.states.contains(where: { ["cleaning", "mowing", "paused", "returning"].contains($0) }) {
                     rule.fill = robotPurple
@@ -84,9 +94,9 @@ extension ServerUIVacuumLowering {
                 if rule.states == ["paused"] { rule.stateClass = .resting; rule.isActive = true }
                 return rule
             }
-            var style = StateStyle.robot.replacingRules(rules)
+            var style = loweredRobotStyle.replacingRules(rules)
             style.id = robotStyleId
-            return .init(style: style, base: StateStyle.robot.id)
+            return style
         }
 
         func card(node: D.Node, icon: D.Symbol, commands: [D.VacuumCardCommand], destination: D.Action) -> D.StateTile {
@@ -122,7 +132,7 @@ extension ServerUIVacuumLowering {
             ink.cellFit = .natural
             ink.isDeclared = true
             var tile = D.StateTile(node: node, icon: icon,
-                                   binding: .stateStyle(.init(entityId: vacuum, styleId: Self.robotStyleId, builtIn: "robot", overrides: [])),
+                                   binding: .stateStyle(.init(entityId: vacuum, styleId: Self.robotStyleId, overrides: [])),
                                    parts: parts, action: destination, look: look)
             tile.ink = ink
             return tile

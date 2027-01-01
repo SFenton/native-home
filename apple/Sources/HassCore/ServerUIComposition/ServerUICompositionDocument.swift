@@ -67,7 +67,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case navigationPath = "navigation-path"
         case none
         case provider, policy, power
-        case powerTile = "power-tile@1"
         case sender
         case reuseNearest = "reuse-nearest"
         case currentModal = "current-modal"
@@ -402,12 +401,10 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public enum Source: Equatable, Sendable {
         public static let powerEntityDomains = ["switch", "input_boolean"]
         case haEntity(id: String, entityId: EntityValue)
-        case powerToggle(id: String, entityId: EntityValue)
         case householdAwayStatus(id: String, entityId: String)
         case inventorySummary(id: String, configuration: InventorySummary)
         case homeStatus(id: String, configuration: HomeStatus)
         case homeWeather(id: String, configuration: HomeWeather)
-        case homeLight(id: String, entityId: String, memberEntityIds: [String] = [])
         case climate(id: String, configuration: ServerUIClimateSource)
         case todoCounts(id: String, configuration: TodoCounts)
         case roomNavigation(id: String, configuration: RoomNavigation)
@@ -428,9 +425,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case pipeline(id: String, flow: ServerUIFlow)
         public var id: String {
             switch self {
-            case .haEntity(let id, _), .powerToggle(let id, _),
+            case .haEntity(let id, _),
                  .inventorySummary(let id, _),
-                 .homeStatus(let id, _), .homeWeather(let id, _), .homeLight(let id, _, _),
+                 .homeStatus(let id, _), .homeWeather(let id, _),
                  .climate(let id, _), .todoCounts(let id, _),
                  .roomNavigation(let id, _), .roomDevice(let id, _), .deviceProvider(let id, _), .bedroom(let id, _, _),
                  .mediaRemote(let id, _), .sprinklerState(let id, _), .vacuum(let id, _),
@@ -440,12 +437,11 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         }
         public var entityId: EntityValue? {
             switch self {
-            case .haEntity(_, let value), .powerToggle(_, let value): value
+            case .haEntity(_, let value): value
             case .householdAwayStatus(_, let value): .literal(value)
             case .inventorySummary, .todoCounts, .roomNavigation, .roomDevice, .deviceProvider, .bedroom,
                  .mediaRemote, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .settingsProvider, .appState, .pipeline: nil
             case .homeStatus, .homeWeather: nil
-            case .homeLight(_, let value, _): .literal(value)
             case .climate(_, let configuration): .literal(configuration.entityId)
             case .camera(_, let configuration): .literal(configuration.entityId)
             }
@@ -616,12 +612,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public enum ShortRow: String, Sendable { case share, leading }
     /// Whether a grid folds columns by the page or by its own container.
     public enum Fold: String, Sendable { case page, container }
-    /// The colour family a tile draws in.
-    public enum Family: String, Sendable {
-        case neutral, lights, groceries
-        case choreResident1 = "chore-resident-1", choreResident2 = "chore-resident-2"
-        case choreUnassigned = "chore-unassigned", choreHome = "chore-home"
-    }
     /// Optional, explicitly negotiated presentation of a canonical navigation tile.
     public struct TilePresentation: Equatable, Sendable {
         public let layout: TileLayout
@@ -660,42 +650,12 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public struct NavigationTile: Equatable, Sendable {
         public let node: Node
         public let icon: Symbol
-        public let family: Family
         public let selected: Policy
         public let subtitle: StringValue
         public let presentation: TilePresentation?
         public let action: Action
         public var roomVisibility: RoomVisibility? = nil
         public var titleProviderId: String? = nil
-    }
-    /// A tile that toggles a data source: its symbol, binding, family and the power action.
-    public struct ActionTile: Equatable, Sendable {
-        public let node: Node
-        public let icon: Symbol
-        public let binding: PowerBinding
-        public let family: Family
-        public let bodyActionId: Policy
-        public let actionOrder: [Policy]
-        public let stateText: Policy
-        public let feedback: Policy
-        public let action: PowerAction
-        public var powerLabels: PowerLabels? = nil
-
-        /// Authored guest-state copy never replaces the canonical failure/unavailable face.
-        public func powerText(spec: TileActionSpec?, failed: Bool, fallback: String?) -> String? {
-            guard !failed, let spec, spec.phase != .unavailable, let on = spec.isOn, let powerLabels else { return fallback }
-            return on ? powerLabels.on : powerLabels.off
-        }
-    }
-    /// The words a power tile shows when on and when off.
-    public struct PowerLabels: Equatable, Sendable {
-        public let on: String
-        public let off: String
-    }
-    /// The data source and projection a power tile reads.
-    public struct PowerBinding: Equatable, Sendable {
-        public let sourceId: String
-        public let projection: Policy
     }
     /// Read-only native state copy; no auth, service, permission or feature-controller dispatch.
     public struct BootstrapMessage: Equatable, Sendable {
@@ -712,7 +672,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     }
     /// The authored component choices.
     public indirect enum Component: Equatable, Sendable {
-        case text(Text), grid(Grid), navigationTile(NavigationTile), actionTile(ActionTile), stateTile(StateTile)
+        case text(Text), grid(Grid), navigationTile(NavigationTile), stateTile(StateTile), inlineAlert(ServerUIInlineAlert)
         case settingsLink(SettingsLink), remote(Remote), accountHeader(AccountHeader)
         case settingsControl(ServerUISettingsControl)
         case section(Section), row(Row), localTabs(LocalTabs), localControl(LocalControl), boundControl(BoundControl)
@@ -746,7 +706,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .text(let value): value.node
             case .grid(let value): value.node
             case .navigationTile(let value): value.node
-            case .actionTile(let value): value.node
+            case .inlineAlert(let value): value.node
             case .stateTile(let value): value.node
             case .section(let value): value.node
             case .infoBox(let value): value.node

@@ -17,7 +17,7 @@ struct ServerUIStateGlyphTintTests {
     }
 
     private static func style(_ name: String) throws -> StateStyle {
-        try #require(publication(name).document.stateStyles?.entries.first?.style)
+        try #require(publication(name).document.stateStyles?.styles.first)
     }
 
     private static let warm: UInt32 = 0xF2A65A
@@ -122,7 +122,7 @@ struct ServerUIStateGlyphTintTests {
 
     @Test func aStaticTileTintBesideARuleTintBothDecode() throws {
         let publication = try Self.publication("with-static-tint")
-        let rules = try #require(publication.document.stateStyles?.entries.first?.style.rules)
+        let rules = try #require(publication.document.stateStyles?.styles.first?.rules)
         #expect(rules.first?.glyphTint == Self.warm)
         #expect(rules.first { $0.states == ["cleaning"] }?.glyphTint == nil, "the in-progress state falls to the tile's static tint")
     }

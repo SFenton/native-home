@@ -66,7 +66,7 @@ final class UKHostedGridGroupsTests: XCTestCase {
             UKGlassTileView(model: model("Tile \(index)", active: face.active, unavailable: face.unavailable), environment: UKTileEnvironment())
         }
         let grouping = UKServerUIGridGrouping(groups, gridID: "grid", grid: grid, surface: .page)
-        grid.regroupItems(grouping.items(tiles.map { ($0, 1) }))
+        grid.regroupItems(grouping.items(tiles.map { ($0, 1, true) }))
         grid.frame = CGRect(x: 0, y: 0, width: width, height: grid.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
         grid.layoutIfNeeded()
         scroll.contentSize = CGSize(width: width, height: 4000)

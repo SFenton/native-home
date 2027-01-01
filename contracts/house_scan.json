@@ -111,6 +111,7 @@
       "input_datetime.set_datetime",
       "input_number.set_value",
       "light.brightness",
+      "light.demo",
       "light.in",
       "light.k",
       "light.kitchen",
@@ -299,7 +300,7 @@
     "baseline": {
       "domain": {
         "bed side": {
-          "apple/Sources/": 258
+          "apple/Sources/": 250
         },
         "bedroom config": {
           "apple/Sources/": 9
@@ -311,16 +312,16 @@
           "apple/Sources/": 80
         },
         "chore": {
-          "apple/Sources/": 352
+          "apple/Sources/": 332
         },
         "garage door": {
-          "apple/Sources/": 24
+          "apple/Sources/": 18
         },
         "grill": {
           "apple/Sources/": 111
         },
         "grocery": {
-          "apple/Sources/": 261
+          "apple/Sources/": 257
         },
         "hot flash": {
           "apple/Sources/": 211
@@ -338,16 +339,16 @@
           "apple/Sources/": 786
         },
         "solo trip": {
-          "apple/Sources/": 332
+          "apple/Sources/": 329
         },
         "sprinkler": {
           "apple/Sources/": 309
         },
         "vacation": {
-          "apple/Sources/": 573
+          "apple/Sources/": 555
         },
         "vacuum": {
-          "apple/Sources/": 1286
+          "apple/Sources/": 1283
         },
         "wake light": {
           "apple/Sources/": 306
@@ -366,7 +367,7 @@
           ".agents/": 25,
           ".agents/design/": 121,
           ".agents/pages/": 1,
-          ".agents/patterns/": 13,
+          ".agents/patterns/": 11,
           "apple/Apps/": 12,
           "apple/Sources/": 89,
           "apple/Tests/": 96,
@@ -403,10 +404,9 @@
           ".agents/": 1,
           ".agents/design/": 31,
           ".agents/pages/": 1,
-          ".agents/patterns/": 2,
           "apple/Apps/": 4,
-          "apple/Sources/": 93,
-          "apple/Tests/": 65,
+          "apple/Sources/": 77,
+          "apple/Tests/": 46,
           "contracts/": 1,
           "tools/": 2
         },
@@ -477,8 +477,8 @@
         },
         "fortnite": {
           ".agents/design/": 4,
-          "apple/Sources/": 18,
-          "apple/Tests/": 31,
+          "apple/Sources/": 10,
+          "apple/Tests/": 13,
           "contracts/": 2
         },
         "hue sync": {
@@ -501,7 +501,7 @@
         },
         "nintendo": {
           ".agents/design/": 4,
-          "apple/Sources/": 3
+          "apple/Sources/": 1
         },
         "pantry hub": {
           ".agents/design/": 20,
@@ -536,9 +536,8 @@
         },
         "xbox": {
           ".agents/design/": 8,
-          ".agents/patterns/": 1,
-          "apple/Sources/": 44,
-          "apple/Tests/": 84,
+          "apple/Sources/": 41,
+          "apple/Tests/": 68,
           "contracts/": 8,
           "tools/": 3
         }

@@ -1,14 +1,15 @@
 import Foundation
+import HassCore
 
 // MARK: - Built-in styles
 
 extension StateStyle {
     /// The Stop feature bit of a cover (`CoverEntityFeature.STOP`).
-    public static let coverStopFeature = 8
+    static let coverStopFeature = 8
 
     /// A garage door: open and closed rest; opening and closing keep the disc as Stop, or Reverse where Stop is not supported.
     /// Timings and words are the web's (`constants/garageDoors.ts`).
-    public static let garageDoor = StateStyle(
+    static let garageDoor = StateStyle(
         id: "garage-door", name: "Garage door", domain: "cover", actionId: "door",
         rules: [
             StateRule(["closed"], .resting, action: StateAction(verb: "Open", symbol: "door.garage.closed", service: "open_cover")),
@@ -28,7 +29,7 @@ extension StateStyle {
         togglesDisc: true)
 
     /// A lock: locked and unlocked rest; moving states (locking, unlocking, opening) ignore taps; `open` warns; `jammed` is an error and a tap locks.
-    public static let lock = StateStyle(
+    static let lock = StateStyle(
         id: "lock", name: "Lock", domain: "lock", actionId: "lock",
         rules: [
             StateRule(["locked"], .resting, action: StateAction(verb: "Unlock", symbol: "lock.fill", service: "unlock")),
@@ -45,7 +46,7 @@ extension StateStyle {
         togglesDisc: true, drawsErrorDisc: true)
 
     /// A blind: open and closed rest; opening and closing keep the disc as Stop where the cover supports it, else the arc stands in.
-    public static let blind = StateStyle(
+    static let blind = StateStyle(
         id: "blind", name: "Blind", domain: "cover", actionId: "blind",
         rules: [
             StateRule(["closed"], .resting, glyph: "blinds.horizontal.closed",
@@ -61,14 +62,14 @@ extension StateStyle {
         togglesDisc: true)
 
     /// The glyph of a docked robot: the house, as the reference derives it.
-    public static let robotDockedGlyph = "house"
+    static let robotDockedGlyph = "house"
     /// The glyph of a robot in any other state, and of one that cannot be read.
-    public static let robotGlyph = "robotic.vacuum"
+    static let robotGlyph = "robotic.vacuum"
 
     /// A robot: docked and idle rest; cleaning and mowing rest lit and breathe; paused warns; returning is in progress; error fails.
     /// The glyph follows the state: the house while docked, the robot otherwise and when unavailable; a tile's authored symbol stays the
     /// fallback where this OS draws neither.
-    public static let robot = StateStyle(
+    static let robot = StateStyle(
         id: "robot", name: "Robot", domain: "vacuum", actionId: "robot",
         rules: [
             StateRule(["docked"], .resting, glyph: robotDockedGlyph),
@@ -81,23 +82,23 @@ extension StateStyle {
         ])
 
     /// A detector (smoke, gas, carbon monoxide, moisture, problem, tamper, safety): off rests, on is an error.
-    public static let detector = StateStyle(
+    static let detector = StateStyle(
         id: "detector", name: "Detector", domain: "binary_sensor", actionId: "detector",
         rules: [StateRule(["off"], .resting), StateRule(["on"], .error), StateRule(["unavailable", "unknown"], .unknown)])
 
     /// A notice (battery, heat, cold, update, connectivity): off rests, on warns.
-    public static let notice = StateStyle(
+    static let notice = StateStyle(
         id: "notice", name: "Notice", domain: "binary_sensor", actionId: "notice",
         rules: [StateRule(["off"], .resting), StateRule(["on"], .warning), StateRule(["unavailable", "unknown"], .unknown)])
 
     /// A switch: off rests unlit, on rests lit.
-    public static let `switch` = StateStyle(
+    static let `switch` = StateStyle(
         id: "switch", name: "Switch", domain: "switch", actionId: "switch",
         rules: [StateRule(["off"], .resting), StateRule(["on"], .resting, active: true), StateRule(["unavailable", "unknown"], .unknown)])
 
     /// Every built-in style, in the library's order.
-    public static let builtIn: [StateStyle] = [garageDoor, lock, blind, robot, detector, notice, `switch`]
+    static let builtIn: [StateStyle] = [garageDoor, lock, blind, robot, detector, notice, `switch`]
 
     /// The built-in style with `id`.
-    public static func builtIn(id: String) -> StateStyle? { builtIn.first { $0.id == id } }
+    static func builtIn(id: String) -> StateStyle? { builtIn.first { $0.id == id } }
 }

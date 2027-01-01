@@ -152,73 +152,6 @@ struct CoverActionsTests {
     }
 }
 
-// MARK: - Power
-
-@Suite(.demoHouse)
-struct PowerToggleActionsTests {
-    @Test func towelRackIsOptimisticAndExplicit() {
-        let provider = PowerToggleActions.entity("switch.demo_towel_rack", symbol: "heat.waves")
-        let off = provider.actions(for: entity("switch.demo_towel_rack", "off"))
-        assertContract(off)
-        #expect(off[0].verb == "Turn On" && off[0].isOn == false && off[0].symbol == "heat.waves" && off[0].feedback == .optimistic)
-        #expect(off[0].call == ServiceCall("switch", "turn_on", target: "switch.demo_towel_rack"))
-        #expect(off[0].optimistic == [OptimisticIntent("switch.demo_towel_rack", value: "on")])
-        let on = provider.actions(for: entity("switch.demo_towel_rack", "on"))
-        #expect(on[0].verb == "Turn Off" && on[0].isOn == true)
-        #expect(on[0].call?.service == "turn_off" && on[0].optimistic.first?.value == "off")
-    }
-
-    @Test func guestToggleUsesInputBoolean() {
-        let id = HomeConfig.guestToggles[0].entityId
-        let spec = PowerToggleActions.entity(id).actions(for: entity(id, "on"))[0]
-        #expect(spec.call == ServiceCall("input_boolean", "turn_off", target: id))
-    }
-
-    @Test func unknownDomainsGoThroughHomeAssistant() {
-        let spec = PowerToggleActions.entity("climate.demo_towel").actions(for: entity("climate.demo_towel", "off"))[0]
-        #expect(spec.call?.domain == "homeassistant" && spec.call?.service == "turn_on")
-    }
-
-    @Test func pcPressesItsButtonsAndIsTracked() {
-        let provider = PowerToggleActions.pc(prefix: "demo_pc")
-        let off = provider.actions(for: entity("input_boolean.demo_pc_power", "off"))
-        assertContract(off)
-        #expect(off[0].feedback == .tracked && off[0].call == ServiceCall("input_button", "press", target: "input_button.demo_pc_on"))
-        let on = provider.actions(for: entity("input_boolean.demo_pc_power", "on"))
-        #expect(on[0].call?.target == "input_button.demo_pc_off" && on[0].isOn == true)
-    }
-
-    @Test func pcTurningStatusIsInFlight() {
-        let provider = PowerToggleActions.pc(prefix: "x", statusText: "Turning On…")
-        let spec = provider.actions(for: entity("input_boolean.demo_x_power", "off"))[0]
-        #expect(spec.phase == .inFlight)
-        #expect(PowerToggleActions.pc(prefix: "x", statusText: "Off").actions(for: entity("input_boolean.demo_x_power", "off"))[0].phase == .ready)
-        // An optimistic toggle never goes in flight from a status string.
-        var optimistic = PowerToggleActions.entity("switch.demo_a")
-        optimistic.statusText = "Turning On…"
-        #expect(optimistic.actions(for: entity("switch.demo_a", "off"))[0].phase == .ready)
-    }
-
-    @Test func remotePowerFollowsTheRemotesOwnCommandAndOffStates() {
-        let shield = MediaRemotes.config(id: "living-room-streamer")!
-        let provider = PowerToggleActions.remote(shield)
-        let off = provider.actions(for: entity(shield.controlEntityId, "off"))[0]
-        #expect(off.verb == "Turn On" && off.isOn == false && off.call == ServiceCall("remote", "demo_send_command", target: "remote.demo_living_room_1", data: ["command": "POWER"]))
-        #expect(provider.actions(for: entity(shield.controlEntityId, "playing"))[0].verb == "Turn Off")
-        let tv = MediaRemotes.config(id: "bedroom-1-streamer-tv")!
-        #expect(PowerToggleActions.remote(tv).isOn("standby") == false)
-    }
-
-    @Test func unavailableDims() {
-        for provider in [PowerToggleActions.entity("switch.demo_a"), .pc(prefix: "p"), .remote(MediaRemotes.config(id: "living-room-streamer")!)] {
-            for state in [nil, entity(provider.entityId, "unavailable"), entity(provider.entityId, "unknown")] {
-                let specs = provider.actions(for: state)
-                #expect(specs.count == 1 && specs[0].phase == .unavailable && specs[0].id == "power")
-            }
-        }
-    }
-}
-
 // MARK: - Media
 
 @Suite(.demoHouse)
@@ -404,7 +337,6 @@ struct TileActionContractTests {
     @Test func nobodyEverToggles() {
         let providers: [(any TileActionProviding, String)] = [
             (StateStyleActions(.lock, entityId: "lock.demo_a"), "lock.demo_a"), (StateStyleActions(.garageDoor, entityId: "cover.demo_a"), "cover.demo_a"),
-            (PowerToggleActions.entity("switch.demo_a"), "switch.demo_a"), (PowerToggleActions.pc(prefix: "p"), "input_boolean.demo_p_power"),
             (VacuumActions(entityId: "vacuum.demo_a"), "vacuum.demo_a"),
             (FanRailActions(config: BathroomFanConfig.all[1], lockState: nil), BathroomFanConfig.all[1].powerEntityId),
         ]

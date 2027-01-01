@@ -122,8 +122,7 @@ import Testing
                    extra: c, .invalidCombination, base + "/target/entity_id")
         try reject("[\(call { $0.replacingOccurrences(of: "}}}", with: "}},\"optimistic\":[{\"sourceId\":\"nope\",\"value\":\"on\",\"revertAfterSeconds\":2,\"failsOnTimeout\":false}]}") })]",
                    extra: c, .invalidReference, base + "/optimistic/0/sourceId")
-        try reject("[\(call { $0.replacingOccurrences(of: "}}}", with: "}},\"optimistic\":[{\"sourceId\":\"source-power\",\"value\":\"on\",\"revertAfterSeconds\":2,\"failsOnTimeout\":false}]}") })]",
-                   extra: c, .bindingType, base + "/optimistic/0/sourceId")
+        _ = try accept("[\(call { $0.replacingOccurrences(of: "}}}", with: "}},\"optimistic\":[{\"sourceId\":\"source-power\",\"value\":\"on\",\"revertAfterSeconds\":2,\"failsOnTimeout\":false}]}") })]", extra: c)
         try reject("[\(call { $0.replacingOccurrences(of: "}}}", with: "}},\"data\":{\"type\":\"literal\",\"value\":{}}}") })]",
                    extra: c, .invalidValue, base + "/data")
         // A control value exists only on a control's own call.
@@ -143,7 +142,8 @@ import Testing
         let c = Self.callCapabilities
         let at = "/document/pages/2/components/0/action/data/fields/x"
         try reject("[\(data(read("ghost", "[\"state\"]")))]", extra: c, .invalidReference, at + "/from/sourceId")
-        _ = try accept("[\(data(read("source-power", "[\"isOn\"]", as: "boolean")))]", extra: c)
+        _ = try accept("[\(data(read("source-power", "[\"state\"]", as: "string")))]", extra: c)
+        try reject("[\(data(read("source-power", "[\"isOn\"]", as: "boolean")))]", extra: c, .invalidReference, at + "/from/path")
         try reject("[\(data(read("guest-fan", "[\"brightness\"]")))]", extra: c, .invalidReference, at + "/from/path")
         try reject("[\(data(read("guest-fan", "[\"__proto__\"]")))]", extra: c, .invalidReference, at + "/from/path/0")
         try reject("[\(data(read("guest-fan", "[\"state\"]", as: "boolean")))]", extra: c, .bindingType, at + "/as")
@@ -225,7 +225,8 @@ import Testing
         let c = ["sh.visible-when@1", "sh.operands@1"]
         let at = "/document/pages/2/components/0/visibleWhen"
         try reject(node("{\"type\":\"state\",\"sourceId\":\"nope\",\"path\":[\"state\"],\"in\":[\"on\"]}"), extra: c, .invalidReference, at + "/sourceId")
-        try reject(node("{\"type\":\"state\",\"sourceId\":\"source-power\",\"path\":[\"state\"],\"in\":[\"on\"]}"), extra: c, .invalidReference, at + "/path")
+        _ = try accept(node("{\"type\":\"state\",\"sourceId\":\"source-power\",\"path\":[\"state\"],\"in\":[\"on\"]}"), extra: ["sh.visible-when@1"])
+        try reject(node("{\"type\":\"state\",\"sourceId\":\"source-power\",\"path\":[\"isOn\"],\"in\":[\"on\"]}"), extra: c, .invalidReference, at + "/path")
         try reject(node("{\"type\":\"state\",\"sourceId\":\"guest-fan\",\"path\":[\"state\"],\"in\":[]}"), extra: c, .limitExceeded, at + "/in")
         try reject(node("{\"type\":\"numeric\",\"sourceId\":\"temp\",\"path\":[\"state\"]}"), extra: c, .invalidCombination, at)
         try reject(node("{\"type\":\"viewer\"}"), extra: c, .invalidCombination, at)

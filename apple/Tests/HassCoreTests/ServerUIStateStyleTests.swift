@@ -31,32 +31,27 @@ struct ServerUIStateStyleTests {
 
     // MARK: Fixture parity
 
-    @Test func theBuiltInFixtureDecodesToTheAppsBuiltInStyles() throws {
-        let fixture = try Self.json("state-styles/built-in.json")
-        #expect(fixture["format"]?.number == 1)
-        let decoded = ServerUIStateStyles.decodeLibrary(fixture, at: "")
-        #expect(decoded.issues.isEmpty, "the built-in data raises no issue")
-        #expect(decoded.library.entries.map(\.style.id) == StateStyle.builtIn.map(\.id))
-        for (entry, builtIn) in zip(decoded.library.entries, StateStyle.builtIn) {
-            // `pendingStates` is the app's own optimistic feedback; the shared fixture and the library shape carry none.
-            var withoutFeedback = builtIn
-            withoutFeedback.request?.pendingStates = [:]
-            #expect(entry.style == withoutFeedback, "\(builtIn.id) differs from the fixture")
-        }
+    @Test func presetsDecodeAsAuthoredStyles() throws {
+        let library = try #require(Self.publication("presets").document.stateStyles)
+        #expect(!library.styles.isEmpty)
+        #expect(library.style(id: "robot-vacuum")?.domain == "vacuum")
+        #expect(library.style(id: "robot-mower")?.domain == "lawn_mower")
+        #expect(library.style(id: "boolean-plain")?.domain == "input_boolean")
     }
 
     /// The Robot glyph follows the state, as the reference derives it: the house while docked, the robot otherwise and when unavailable.
     /// The fixture and the app's style are compared glyph for glyph, so neither can drift from the other.
     @Test func theRobotGlyphFollowsTheStateInTheStyleAndTheFixtureAlike() throws {
-        let fixture = try Self.json("state-styles/built-in.json")
-        let robot = try #require(fixture["styles"]?.array?.first { $0["id"]?.string == "robot" })
+        let envelope = try Self.json("accept/state-style-presets.json")
+        let fixture = try #require(envelope["document"]?["stateStyles"])
+        let robot = try #require(fixture["styles"]?.array?.first { $0["id"]?.string == "robot-vacuum" })
         var fixtureGlyphs: [String: String] = [:]
         for rule in robot["rules"]?.array ?? [] {
             for state in rule["states"]?.array?.compactMap(\.string) ?? [] { fixtureGlyphs[state] = rule["icon"]?.string }
         }
         fixtureGlyphs["(fallback)"] = robot["fallback"]?["icon"]?.string
         let expected: [String: String] = [
-            "docked": "house", "idle": "robotic.vacuum", "cleaning": "robotic.vacuum", "mowing": "robotic.vacuum",
+            "docked": "house", "idle": "robotic.vacuum", "cleaning": "robotic.vacuum",
             "paused": "robotic.vacuum", "returning": "robotic.vacuum", "error": "robotic.vacuum",
             "unavailable": "robotic.vacuum", "unknown": "robotic.vacuum", "(fallback)": "robotic.vacuum",
         ]
@@ -90,8 +85,7 @@ struct ServerUIStateStyleTests {
     @Test func anAuthoredLibraryDecodesIntoStateStyles() throws {
         let publication = try Self.publication("authored-vacuum")
         let library = try #require(publication.document.stateStyles)
-        let entry = try #require(library.entries.first)
-        #expect(entry.base == "robot")
+        #expect(library.styles.first?.id == "tidy-vacuum")
         let style = try #require(library.style(id: "tidy-vacuum"))
         #expect(style.domain == "vacuum" && style.actionId == "tidy-vacuum")
         #expect(style.rules.last?.states.isEmpty == true, "the authored fallback ends the map")
@@ -150,40 +144,34 @@ struct ServerUIStateStyleTests {
         #expect(returning.indicator == .arcSpinner, "a layer an override leaves alone stays the rule's")
     }
 
-    @Test func anUnknownStyleIdFallsBackToTheTilesBuiltInStyle() throws {
-        let publication = try Self.publication("unknown-style-id-falls-back")
-        let tile = try Self.tile(publication)
-        let binding = try #require(tile.binding.stateStyle)
-        #expect(binding.styleId == "removed-style")
-        let style = try #require(binding.resolve(in: publication.document.stateStyles))
-        #expect(style == StateStyle.robot.applying(binding.overrides))
-        #expect(style.id == "robot")
+    @Test func anUnknownStyleIdIsRejected() throws {
+        let path = Self.corpus.appendingPathComponent("reject/state-style-unknown-style-id.json")
+        #expect(throws: ServerUICompositionError(.invalidReference, "/document/pages/2/components/0/binding/styleId")) {
+            try ServerUICompositionPublication.decode(Data(contentsOf: path))
+        }
     }
 
-    @Test func aDeviceWithoutTheCapabilityKeepsTheBuiltInStyleAlone() throws {
+    @Test func aDeviceWithoutTheCapabilityShowsNoAuthoredStyle() throws {
         let publication = try Self.publication("authored-vacuum")
         let tile = try Self.tile(publication)
-        let style = try #require(tile.binding.stateStyle?.resolve(in: publication.document.stateStyles, capability: false))
-        #expect(style == StateStyle.robot, "no authored style and no override reaches a device that lacks the capability")
-        let cleaning = style.resolve(Self.entity("vacuum.demo_robot", "cleaning"), entityId: "vacuum.demo_robot")
-        #expect(cleaning.words == "Cleaning" && cleaning.indicator == .breathe)
+        #expect(tile.binding.stateStyle?.resolve(in: publication.document.stateStyles, capability: false) == nil)
     }
 
     @Test func aTileWithNoStyleAtAllResolvesToNothingAndNeverRejects() throws {
         let publication = try Self.publication("style-without-base-or-built-in")
         let tile = try Self.tile(publication)
         let binding = try #require(tile.binding.stateStyle)
-        #expect(binding.builtIn == nil)
         #expect(binding.resolve(in: publication.document.stateStyles) != nil)
         #expect(binding.resolve(in: nil) == nil, "a style id with no library and no built-in style: the tile draws the unknown look")
         #expect(binding.resolve(in: publication.document.stateStyles, capability: false) == nil)
     }
 
-    @Test func aBuiltInOnlyTileNeedsNoLibrary() throws {
-        let publication = try Self.publication("built-in-only-tile")
-        #expect(publication.document.stateStyles == nil)
+    @Test func aPresetTileUsesItsDocumentLibrary() throws {
+        let publication = try Self.publication("preset-tile")
+        #expect(publication.document.stateStyles != nil)
         let tile = try Self.tile(publication)
-        #expect(tile.binding.stateStyle?.resolve(in: nil) == StateStyle.robot)
+        #expect(tile.binding.stateStyle?.resolve(in: publication.document.stateStyles) != nil)
+        #expect(tile.binding.stateStyle?.resolve(in: nil) == nil)
         #expect(publication.capabilities.contains(serverUIStateStyleCapability))
     }
 
@@ -263,10 +251,11 @@ struct ServerUIStateStyleTests {
         #expect(decoded.issues == (rejected ? [ServerUICompositionError(.invalidCombination, "/b/overrides/0/colour")] : []))
     }
 
-    @Test func anOverrideColourOnABuiltInErrorStateIsAnIssueAtColour() {
-        let binding: JSONValue = .object(["entityId": .string("lock.demo_door"), "builtIn": .string("lock"),
+    @Test func anOverrideColourOnAnAuthoredErrorStateIsAnIssueAtColour() {
+        let library = ServerUIStateStyleLibrary(styles: [StateStyle.lock])
+        let binding: JSONValue = .object(["entityId": .string("lock.demo_door"), "styleId": .string("lock"),
                                           "overrides": .array([.object(["state": .string("jammed"), "colour": .string("unlit")])])])
-        #expect(ServerUIStateStyles.decodeBinding(binding, at: "/b", library: nil).issues
+        #expect(ServerUIStateStyles.decodeBinding(binding, at: "/b", library: library).issues
             == [ServerUICompositionError(.invalidCombination, "/b/overrides/0/colour")])
     }
 

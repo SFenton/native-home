@@ -117,7 +117,6 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
     func advance() throws { Task { await flow.press("primary") } }
     func retreat() throws { Task { await flow.press("__flow-back__") } }
 
-    var hostsCameraViewfinder: Bool { currentFields.contains(where: \.control.isCamera) }
     var backIdentifier: String { "formflow.back" }
     var backWhileBusyExits: Bool { true }
     var confirmationIdentifier: String? { "formflow.primary" }

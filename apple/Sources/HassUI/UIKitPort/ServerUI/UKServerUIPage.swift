@@ -39,6 +39,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     var frameWasModal = false
     var frameArguments: [String: JSONValue]?
     weak var renderer: UKServerUIRenderer?
+    var stagedAssetURL: (String) -> URL? { renderer?.stagedAssetURL ?? { _ in nil } }
     let continuousLinks = UKServerUIContinuousLinks()
     /// Whether this page is on screen, read by the nodes that tick every second (``UKServerUIScreenPresence``).
     let presence = UKServerUIScreenPresence()
@@ -653,6 +654,29 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             try? renderer.activate(action, from: self, source: view)
                         } })
                 }
+            case .inlineAlert(let alert):
+                if let view = entry.view as? UKInlineAlertView {
+                    entry.bag.observe { [weak self, weak view, weak renderer, weak entry] in
+                        guard let self, let view, let renderer else { return }
+                        let message: String?
+                        switch renderer.bindings.string(alert.message) {
+                        case .ready(let value): message = value.isEmpty ? nil : value
+                        case .loading, .unavailable: message = nil
+                        }
+                        let title = alert.title.flatMap { renderer.bindings.string($0).value }
+                        let severity = alert.severity.resolve(renderer.reader())
+                        let mapped: UKInlineAlertView.Severity = severity == .error ? .error : severity == .warning ? .warning : .info
+                        let action: (() -> Void)? = alert.action.map { action in { [weak self, weak view] in
+                            guard let self, let view else { return }
+                            self.renderer?.activate(action, from: self, source: view)
+                        } }
+                        view.update(message ?? "", title: title, symbolName: alert.icon?.drawn, severity: mapped,
+                                    surface: self.context.surface == .sheet ? .sheet : .wallpaper, actionLabel: alert.actionLabel, action: action)
+                        view.messageHidden = message == nil
+                        let hidden = view.messageHidden || alert.node.visibleWhen?.isShown(renderer.reader(), previous: entry?.shown) == false
+                        if view.isHidden != hidden { view.isHidden = hidden; view.ukRemeasureContainers() }
+                    }
+                }
             case .scheduleEditor(let definition):
                 if let view = entry.view as? UKServerUIScheduleEditorView {
                     view.configure(reader: renderer.reader(), runner: renderer.callRunner)
@@ -711,24 +735,11 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         if case .push? = tile.chip.action { model.navigationEnabled = true }
                         if case .present? = tile.chip.action { model.navigationEnabled = true }
                         model.fillDarkRGB = fillPair.flatMap { $0.isFixed ? nil : $0.dark }
-                        let power = tile.powerSourceId.flatMap { renderer.bindings.lights[$0] }
-                        let powerSpec = power?.roomPower(title: tile.chip.node.title)
                         // An Automatic width follows the words: the grid gives the tile the tracks they need and they stay on one line.
-                        if powerSpec != nil || tile.chip.node.hasAutomaticWidth { model.stateCandidates = [text] }
-                        if var powerSpec {
-                            powerSpec.isError = power?.isFailed == true
-                            model.actions = [powerSpec].items
-                            model.isError = powerSpec.isError
-                        }
+                        if tile.chip.node.hasAutomaticWidth { model.stateCandidates = [text] }
                         view.configure(model, environment: UKTileEnvironment(context: self.context), action: { [weak self, weak view] in
                             guard let self, let action = tile.chip.action else { return }
                             self.renderer?.activate(action, from: self, source: view)
-                        }, perform: { [weak renderer] _ in
-                            guard let renderer, let power, let powerSpec, let sourceID = tile.powerSourceId else { return }
-                            do {
-                                guard renderer.bindings.lights[sourceID] === power else { throw ServerUIHomeLightSource.Failure.invalidCommand }
-                                try power.performRoomPower(title: tile.chip.node.title, expected: powerSpec)
-                            } catch { renderer.onError(.init(code: .unavailableSource, pointer: "/document/dataSources")) }
                         })
                         UKServerUIHomeViews.announce(view, policy: tile.chip.announcement, previousLabel: previousLabel, previousValue: previousValue)
                         view.ukRemeasureContainers()
@@ -763,14 +774,14 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             case .roomSection(let section):
                 if let view = entry.view as? UKRoomSectionContent {
                     let children = section.children.map { ($0, node($0)) }
-                    let items = children.filter { renderer.componentVisible($0.0) }.map { UKGridItem($0.1, span: $0.0.node.span) }
+                    let items = children.filter { renderer.componentVisible($0.0) }.map { UKGridItem($0.1, span: $0.0.node.span, automaticWidth: $0.0.node.hasAutomaticWidth) }
                     if view.itemViews != items.map(\.view) || view.itemSpans != items.map(\.span) { sectionChanges.append(view) }
                     var last: [UIView]?
                     layoutBindings.append { [weak view, weak renderer, weak self] in
                         entry.bag.observe { [weak view, weak renderer, weak self] in
                             guard let view, let renderer else { return }
                             let items = children.filter { renderer.componentVisible($0.0) }
-                                .map { UKGridItem($0.1, span: $0.0.node.span) }
+                                .map { UKGridItem($0.1, span: $0.0.node.span, automaticWidth: $0.0.node.hasAutomaticWidth) }
                             if last != items.map(\.view) {
                                 view.configure(title: section.node.title, arrangement: section.layout,
                                                leadJoinsAtRegularWidth: section.leadJoinsAtRegularWidth, items: items)
@@ -922,18 +933,18 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     entry.grouping?.relayout = { [weak self] animated in self?.body?.contentChanged(animated: animated) }
                     let grouping = entry.grouping
                     func arranged() -> [UKGridItem] {
-                        let shown = children.filter { renderer.componentVisible($0.0) }.map { (view: $0.1, span: $0.0.node.span) }
-                        return grouping?.items(shown) ?? shown.map { UKGridItem($0.view, span: $0.span) }
+                        let shown = children.filter { renderer.componentVisible($0.0) }.map { (view: $0.1, span: $0.0.node.span, automaticWidth: $0.0.node.hasAutomaticWidth) }
+                        return grouping?.items(shown) ?? shown.map { UKGridItem($0.view, span: $0.span, automaticWidth: $0.automaticWidth) }
                     }
                     let items = arranged()
-                    if view.items.map(\.view) != items.map(\.view) || view.items.map(\.span) != items.map(\.span) {
+                    if view.items.map(\.view) != items.map(\.view) || view.items.map(\.span) != items.map(\.span) || view.items.map(\.automaticWidth) != items.map(\.automaticWidth) {
                         containerChanges.append(({ view.setItems([]) }, { view.setItems(items) }))
                     }
                     layoutBindings.append { [weak view, weak renderer, weak self] in
                         entry.bag.observe { [weak view, weak renderer, weak self] in
                             guard let view, let renderer else { return }
                             let items = arranged()
-                            if view.items.map(\.view) != items.map(\.view) || view.items.map(\.span) != items.map(\.span) {
+                            if view.items.map(\.view) != items.map(\.view) || view.items.map(\.span) != items.map(\.span) || view.items.map(\.automaticWidth) != items.map(\.automaticWidth) {
                                 view.setItems(items)
                                 self?.body?.contentChanged(animated: false)
                             }
@@ -1292,7 +1303,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         }
                         let title = tile.titleProviderId.flatMap { renderer.recordCollection($0)?.navigationTitle }.flatMap { $0.isEmpty ? nil : $0 } ?? tile.node.title
                         var model = UKGlassTileModel(title: title, subtitle: subtitle, symbol: tile.icon.drawn,
-                                                     family: UKServerUIPreflight.family(tile.family), fillRGB: fillRGB,
+                                                     family: .neutral, fillRGB: fillRGB,
                                                      isActive: tile.selected == .navigationPath && renderer.isSelected(tile.action, from: self),
                                                      kind: .navigate, identifier: tile.node.id)
                         model.fillDarkRGB = fillDarkRGB
@@ -1302,33 +1313,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             guard let self else { return }
                             self.renderer?.activate(tile.action, from: self, source: view)
                         })
-                        view.ukRemeasureContainers()
-                    }
-                }
-            case .actionTile(let tile):
-                if let view = entry.view as? UKGlassTileView {
-                    var first = true
-                    entry.bag.observe { [weak self, weak view, weak renderer] in
-                        guard let self, let view, let renderer else { return }
-                        let id = renderer.bindings.entityID(for: tile.binding.sourceId).value
-                        let power = renderer.bindings.powers[tile.binding.sourceId]
-                        let projection = power?.projection(entityID: id, symbol: tile.icon.drawn)
-                        let specs = projection.map { [$0.spec] } ?? []
-                        var model = UKGlassTileModel(title: tile.node.title,
-                                                     subtitle: tile.powerText(spec: projection?.spec, failed: projection?.failed == true, fallback: projection?.text),
-                                                    symbol: tile.icon.drawn, family: UKServerUIPreflight.family(tile.family),
-                                                    isActive: specs.first?.isOn == true, isUnavailable: id == nil || specs.first?.phase == .unavailable,
-                                                    isError: projection?.failed == true,
-                                                    behavior: .perform(PowerToggleActions.actionId), actions: specs.items,
-                                                    identifier: tile.node.id)
-                        model.stateCandidates = (projection?.candidates ?? []) + (tile.powerLabels.map { [$0.on, $0.off] } ?? [])
-                        model.reapplyGeneration = self.context.store.reapplyGeneration
-                        view.configure(model, environment: UKTileEnvironment(context: self.context), animated: !first,
-                                       perform: { [weak self, weak view] _ in
-                            guard let self else { return }
-                            self.renderer?.activate(.domain(tile.action), from: self, source: view, symbol: tile.icon.drawn)
-                        })
-                        first = false
                         view.ukRemeasureContainers()
                     }
                 }
@@ -1685,7 +1669,7 @@ final class UKServerUIBoundCallbackInstallation {
 final class UKServerUINode {
     private enum Kind: Equatable {
         case settingsControl(ServerUISettingsControl.Kind)
-        case text, grid, navigationTile, actionTile, settingsLink, remote, accountHeader
+        case text, grid, navigationTile, inlineAlert, settingsLink, remote, accountHeader
         case section, row, localTabs, localControl, boundControl(ServerUICompositionDocument.BoundControl.Kind, ServerUICompositionDocument.BoundControl.Surface)
         case button, rowCollection
         case scheduleEditor
@@ -1816,9 +1800,8 @@ final class UKServerUINode {
         case .navigationTile(let tile):
             view = UKGlassTileView(model: UKGlassTileModel(title: tile.node.title, symbol: tile.icon.drawn,
                                                           isActive: false, kind: .navigate, identifier: tile.node.id))
-        case .actionTile(let tile):
-            view = UKGlassTileView(model: UKGlassTileModel(title: tile.node.title, symbol: tile.icon.drawn,
-                                                          isActive: false, isUnavailable: true, identifier: tile.node.id))
+        case .inlineAlert:
+            view = UKInlineAlertView("", severity: .info, stacksAtAccessibilitySizes: true)
         case .settingsLink: view = UKServerUISettingsLink()
         case .remote: view = UKServerUIRemoteAtom()
         }
@@ -1859,7 +1842,7 @@ final class UKServerUINode {
         case .text: .text
         case .grid: .grid
         case .navigationTile: .navigationTile
-        case .actionTile: .actionTile
+        case .inlineAlert: .inlineAlert
         case .section: .section
         case .infoBox: .infoBox
         case .statusPill: .statusPill

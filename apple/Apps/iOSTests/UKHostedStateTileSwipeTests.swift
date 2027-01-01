@@ -35,7 +35,7 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         return """
         {"id":"blinds-tile","title":"Blinds","type":"state-tile","layout":{"span":1}\(rule),
          "icon":{"type":"sf-symbol","name":"blinds.horizontal.open","rendering":"canonical","unavailable":"fallback"},
-         "binding":{"entityId":"\(blinds)","builtIn":"blind"},
+         "binding":{"entityId":"\(blinds)","styleId":"blind"},
          "props":{"swipe":{"axis":"horizontal","range":{"min":0,"max":100,"step":1},"commit":"release",
           "value":{"type":"read","from":{"type":"source","sourceId":"blinds","path":["attributes","current_position"]},"as":"number","missing":"unavailable"},
           "action":{"type":"call-service","domain":"cover","service":"set_cover_position",
@@ -53,7 +53,7 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         """
         {"id":"blinds-tile","title":"Blinds","type":"state-tile","layout":{"span":1},
          "icon":{"type":"sf-symbol","name":"blinds.horizontal.open","rendering":"canonical","unavailable":"fallback"},
-         "binding":{"entityId":"\(blinds)","builtIn":"blind"},
+         "binding":{"entityId":"\(blinds)","styleId":"blind"},
          "action":{"type":"present","modalId":"modal-swatch","arguments":{},"ifPresented":"reject"},
          "props":{
           "discs":[{"id":"stop","icon":{"type":"sf-symbol","name":"stop.fill","rendering":"canonical","unavailable":"fallback"},
@@ -107,6 +107,17 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         """
     }
 
+    private static func blindStyle() -> String {
+        """
+        {"id":"blind","name":"Blind","domain":"cover","actionId":"power",
+         "rules":[{"states":["open"],"class":"resting","active":true,"text":"Open",
+                   "action":{"verb":"Close","icon":"arrow.down","service":"close_cover"}},
+                  {"states":["closed"],"class":"resting","active":false,"text":"Closed",
+                   "action":{"verb":"Open","icon":"arrow.up","service":"open_cover"}}],
+         "fallback":{"class":"unknown","active":false,"text":"Unavailable"}}
+        """
+    }
+
     private struct Rig {
         let host: UKServerUIRenderer
         let store: EntityStore
@@ -123,6 +134,11 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         let components = try XCTUnwrap(root["document"]?["pages"]?.array?.first?["components"]?.array)
         let authored = reserved ? Self.reservedTile() : Self.tile(band: band, enabledWhen: enabledWhen, revert: revert)
         root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components", to: .array(components + [json(authored)]))
+        if reserved {
+            let styles = root["document"]?["stateStyles"]?["styles"]?.array ?? []
+            root = try ServerUIRendererFixture.changing(root, path: "/document/stateStyles",
+                to: .object(["type": .string("state-styles@1"), "styles": .array(styles + [json(Self.blindStyle())])]))
+        }
         let sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
         let added = [
             "{\"id\":\"blinds\",\"kind\":\"ha-entity\",\"entityId\":{\"type\":\"literal\",\"value\":\"\(Self.blinds)\"}}",
@@ -483,6 +499,13 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         XCTAssertNil(view.onAdjust)
         let disc = try XCTUnwrap(view.model.actions.first)
         XCTAssertEqual(disc.phase, .unavailable)
+    }
+
+    func testAuthoredDiscsKeepTheLeadingGlyphWithoutAddingAStyleDisc() async throws {
+        let rig = try await rig(width: 393, reserved: true)
+        defer { rig.window.isHidden = true }
+        XCTAssertEqual(rig.tile.model.actions.map(\.id), ["disc:stop"])
+        XCTAssertTrue(rig.tile.model.keepsLeadingGlyph)
     }
 
     /// A real change of the host's width during a drag (a fold, a split) cancels it, and releasing then sends nothing.

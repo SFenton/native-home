@@ -171,51 +171,7 @@ final class ServerUIRendererBindingsTests: XCTestCase {
         XCTAssertEqual(header.accessibilityLabel, "Account unavailable")
     }
 
-    func testPowerUsesExplicitOnOffAndRetainsItsActionModelForRepeatedOptimisticTaps() async throws {
-        let publication = try ServerUIRendererFixture.publication()
-        let caller = HostedCaller()
-        let store = EntityStore()
-        store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "off")])
-        let bindings = UKServerUIBindings(sources: publication.document.dataSources, context: UKContext(store: store, caller: caller))
-        let power = try XCTUnwrap(bindings.powers["source-power"])
-        let first = power.projection(entityID: "switch.demo_lamp", symbol: "power")
-        try power.perform(entityID: "switch.demo_lamp", spec: first.spec)
-        let actions = try XCTUnwrap(power.actions["switch.demo_lamp"])
-        XCTAssertEqual(power.projection(entityID: "switch.demo_lamp", symbol: "power").spec.phase, .inFlight)
-        await actions.waitForCalls()
-        let completed = await FeatureHost.settleAsync(until: {
-            power.projection(entityID: "switch.demo_lamp", symbol: "power").spec.phase == .ready
-        })
-        XCTAssertTrue(completed)
-        let optimistic = power.projection(entityID: "switch.demo_lamp", symbol: "power")
-        XCTAssertEqual(optimistic.text, "On")
-        XCTAssertEqual(optimistic.spec.phase, .ready, "Optimistic feedback does not invent an in-flight lockout.")
-        try power.perform(entityID: "switch.demo_lamp", spec: optimistic.spec)
-        await actions.waitForCalls()
-        XCTAssertEqual(caller.calls, ["switch.turn_on", "switch.turn_off"])
-        XCTAssertEqual(caller.data.count, 2)
-        XCTAssertTrue(caller.data.allSatisfy { Set($0.keys) == ["entity_id"] && $0["entity_id"] as? String == "switch.demo_lamp" })
-        XCTAssertTrue(power.actions["switch.demo_lamp"] === actions)
-    }
-
-    func testRejectedPowerRollsBackUsingCanonicalFailureFeedback() async throws {
-        let caller = HostedCaller()
-        caller.fails = true
-        let store = EntityStore()
-        store.replaceAll([EntityState(entityId: "input_boolean.demo_flag", state: "off")])
-        let power = UKServerUIPowerSource(context: UKContext(store: store, caller: caller))
-        let projection = power.projection(entityID: "input_boolean.demo_flag", symbol: "power")
-        try power.perform(entityID: "input_boolean.demo_flag", spec: projection.spec)
-        let actions = try XCTUnwrap(power.actions["input_boolean.demo_flag"])
-        await actions.waitForCalls()
-        let failed = power.projection(entityID: "input_boolean.demo_flag", symbol: "power")
-        XCTAssertEqual(caller.calls, ["input_boolean.turn_on"])
-        XCTAssertEqual(failed.text, "Didn't Respond")
-        XCTAssertTrue(failed.failed)
-        XCTAssertFalse(failed.spec.isOn == true)
-    }
-
-    func testRuntimeEntityDomainAssertionBlocksReadDerivedTargetsOutsidePowerProfile() throws {
+    func testRuntimeEntityIDReadsAcceptAnyExplicitDomainAndRejectMalformedValues() throws {
         var fixture = try ServerUIRendererFixture.json()
         let read: JSONValue = .object([
             "type": .string("read"),
@@ -223,17 +179,13 @@ final class ServerUIRendererBindingsTests: XCTestCase {
                               "path": .array([.string("attributes"), .string("target")])]),
             "as": .string("entity-id"), "missing": .string("unavailable"),
         ])
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/dataSources/1/inputs/entityId", to: read)
+        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/dataSources/1/entityId", to: read)
         let publication = try ServerUIRendererFixture.publication(fixture)
         let store = EntityStore()
         store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "on", attributes: ["target": .string("light.demo_other")])])
         let caller = HostedCaller()
         let bindings = UKServerUIBindings(sources: publication.document.dataSources, context: UKContext(store: store, caller: caller))
-        guard case .unavailable = bindings.entityID(for: "source-power") else { return XCTFail("Power domain assertion must reject light") }
-        let power = try XCTUnwrap(bindings.powers["source-power"])
-        let invalid = power.projection(entityID: "light.demo_other", symbol: "power")
-        XCTAssertThrowsError(try power.perform(entityID: "light.demo_other", spec: invalid.spec))
-        XCTAssertTrue(power.actions.isEmpty)
+        XCTAssertEqual(bindings.entityID(for: "source-power").value, "light.demo_other")
         XCTAssertTrue(caller.calls.isEmpty)
 
         store.apply([EntityState(entityId: "switch.demo_lamp", state: "on", attributes: ["target": .string("input_boolean.demo_flag")])])
@@ -243,7 +195,7 @@ final class ServerUIRendererBindingsTests: XCTestCase {
         XCTAssertTrue(caller.calls.isEmpty)
     }
 
-    func testUnavailableReadsDoNotBecomeSuccessfulStateTextAndPendingSourcesCannotRebind() throws {
+    func testUnavailableReadsDoNotBecomeSuccessfulStateText() throws {
         let publication = try ServerUIRendererFixture.publication()
         let store = EntityStore()
         let caller = HostedCaller()
@@ -253,14 +205,6 @@ final class ServerUIRendererBindingsTests: XCTestCase {
         guard case .unavailable = bindings.string(text.value) else { return XCTFail("Unknown is unavailable runtime data") }
         store.apply([EntityState(entityId: "switch.demo_lamp", state: "off")])
         XCTAssertEqual(bindings.string(text.value).value, "off")
-        let power = try XCTUnwrap(bindings.powers["source-power"])
-        try power.perform(entityID: "switch.demo_lamp", spec: power.projection(entityID: "switch.demo_lamp", symbol: "power").spec)
-        let next = try ServerUIRendererFixture.changing(ServerUIRendererFixture.json(),
-                                                       path: "/document/dataSources/1/inputs/entityId/value", to: .string("switch.demo_other"))
-        let replacement = try ServerUIRendererFixture.publication(next)
-        XCTAssertThrowsError(try bindings.validateReplacement(replacement.document.dataSources)) {
-            XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .interactionBlocked)
-        }
         XCTAssertEqual(bindings.entityID(for: "source-power").value, "switch.demo_lamp")
     }
 }

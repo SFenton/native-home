@@ -68,7 +68,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
     public static let firstSliceCapabilities = [
         "sh.actions.navigation@1", "sh.assets.publisher@1", "sh.backdrop@1",
         "sh.bindings@1", "sh.chrome@1", "sh.composition@1", "sh.grid@1",
-        "sh.page@1", "sh.power-toggle@1", "sh.sheet@1", "sh.shell@1",
+        "sh.page@1", "sh.sheet@1", "sh.shell@1", serverUIStateStyleCapability,
         "sh.symbols@1", "sh.text@1", "sh.tiles@1"
     ]
 
@@ -92,12 +92,12 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.schedule-date-fields@1",
         "sh.presentation-providers@1", "sh.pinned-form-actions@1", "sh.section-grid@1", "sh.full-screen-modal@1", "sh.module-settings-rows@1",
         "sh.home-status@1", "sh.status-chip@1", "sh.status-rail@1",
-        "sh.room-overview-tile@1", "sh.home-light@1", "sh.room-light-power@1", "sh.power-labels@1",
+        "sh.room-overview-tile@1",
         "sh.home-weather@1", "sh.weather-panel@1",
         "sh.climate-source@1", "sh.climate-dial@1",
         "sh.climate-toggle@1", "sh.climate-check@1", "sh.climate-mode@1", "sh.climate-link@1", "sh.climate-room-tile@1",
         "sh.climate-fan@1", "sh.climate-preset@1", "sh.climate-options@1",
-        "sh.climate-status@1", "sh.climate-hub@1", "sh.climate-notice@1",
+        "sh.climate-status@1", "sh.climate-hub@1",
         "sh.todo-counts@1", "sh.settings-link@1", "sh.room-navigation@1",
         "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1", "sh.room-power-icon@1",
         "sh.room-visibility@1", "sh.bathroom-fan@1",
@@ -119,7 +119,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         // The record pages house configuration used to define; a document requires it only when it declares one.
         "sh.todo-collection@1",
         // Authored state styles: a document-level library and the `state-tile` node; required only when a document uses them.
-        serverUIStateStyleCapability, serverUIBedSidePowerDiscCapability, serverUIBedSideTileFaceCapability, serverUIWakeTileFaceCapability,
+        serverUIBedSidePowerDiscCapability, serverUIBedSideTileFaceCapability, serverUIWakeTileFaceCapability,
     ] + ServerUIBedroomControl.capabilities + ServerUIIngestedCapabilities.all
 
     /// Every capability the compiler accepts in a manifest: the published ``supportedCapabilities``, plus the unpublished global-chrome ids while

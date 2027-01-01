@@ -326,22 +326,6 @@ public final class ServerUIClimateAdapter {
         return status.states.first { $0.state == value }?.text ?? (status.projection == .reason || status.projection == .weather ? value : status.fallbackText)
     }
 
-    /// The notice text for the climate state, or nil when none applies.
-    public func notice(_ copy: ServerUIClimateControl.Notice) -> String? {
-        guard let inputs = configuration.homeAway else { return nil }
-        let mode = lookup(inputs.modeEntityId)
-        let state = mode?.state == "unknown" ? "Unknown" : mode?.isUnavailable == false ? mode?.state ?? "Unavailable" : "Unavailable"
-        let reason = lookup(inputs.reasonEntityId)
-        let reasonText = reason?.isUnavailable == false && reason?.state.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-            ? reason?.state ?? copy.reasonFallback : copy.reasonFallback
-        let away = entity?.attributes["away_mode_active"]?.bool ?? (lookup(inputs.fallbackEntityId)?.state == "on")
-        return ClimateLogic.awayNotice(
-            status: .init(state: state, reason: reasonText), entityAway: away, useEffectiveMode: copy.useEffectiveMode,
-            vacation: lookup(inputs.vacationEntityId)?.state == "on", awayText: copy.awayText, vacationText: copy.vacationText,
-            unknownText: copy.unknownText, unavailableText: copy.unavailableModeText, separator: copy.separator
-        )
-    }
-
     /// Typed counts for shell-owned value/row composition. Missing state is not a successful zero.
     public var trackingSummary: ClimateLogic.TrackingSummary? {
         guard let tracking = configuration.tracking, entity?.isUnavailable == false,

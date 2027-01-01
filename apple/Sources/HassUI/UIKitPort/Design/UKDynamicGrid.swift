@@ -63,7 +63,7 @@ enum UKGridSolver {
     ///     and a short row stays leading-aligned (the 2026-10-30 rule); only the tile that cannot fit widens.
     ///   - height: The height an item wants at the width its tracks give it.
     static func solve(width: CGFloat, configuration: UKGridConfiguration, spans: [Int], headers: [Bool], minimums: [CGFloat] = [],
-                      height: (Int, CGFloat) -> CGFloat) -> UKGridSolution {
+                      automatic: [Bool]? = nil, height: (Int, CGFloat) -> CGFloat) -> UKGridSolution {
         // Unbounded: the ideal width, as `sizeThatFits` does for an unspecified proposal.
         let width = width.isFinite ? width
             : configuration.minCellWidth * CGFloat(DynamicGridMetrics.effectiveMaxColumns(configuration.maxColumns, minCellWidth: configuration.minCellWidth))
@@ -77,7 +77,7 @@ enum UKGridSolver {
         // squeezed to keep a column count"), so a tile wider than a track takes `ceil(minimum / track)` tracks up to the row.
         let wanted = spans.indices.map { index -> Int in
             let minimum = index < minimums.count ? minimums[index] : 0
-            return minimum > 0 && !headers[index] ? max(spans[index], content[index].span) : spans[index]
+            return minimum > 0 && !headers[index] && (automatic?[index] ?? true) ? max(spans[index], content[index].span) : spans[index]
         }
         // Grids of small controls never fill (duo-widths rule 4).
         let fill = configuration.minCellWidth < DynamicGridMetrics.controlMaxWidth ? UKGridFill.none : configuration.fill
@@ -194,13 +194,16 @@ struct UKGridItem {
     var view: UIView
     /// How many tracks it claims (`gridSpan(_:)`).
     var span = 1
+    /// Whether content may widen the span; authored ServerUI spans stay as given.
+    var automaticWidth = true
     /// A heading that takes a whole row (`gridHeader()`).
     var isHeader = false
 
-    init(_ view: UIView, span: Int = 1, isHeader: Bool = false) {
+    init(_ view: UIView, span: Int = 1, isHeader: Bool = false, automaticWidth: Bool = true) {
         self.view = view
         self.span = isHeader ? Int.max : span
         self.isHeader = isHeader
+        self.automaticWidth = automaticWidth
     }
 }
 
@@ -325,7 +328,8 @@ class UKDynamicGridView: UIView, UKGridMeasuring {
                    configuration.fill == .share ? 0 : 1] + visible.map { CGFloat($0) }
         if let cache, cache.key == key { return (cache.visible, cache.solution) }
         let solution = UKGridSolver.solve(width: width, configuration: configuration, spans: visible.map { items[$0].span },
-                                          headers: visible.map { items[$0].isHeader }, minimums: minimums) {
+                                          headers: visible.map { items[$0].isHeader }, minimums: minimums,
+                                          automatic: visible.map { items[$0].automaticWidth }) {
             ukMeasure(items[visible[$0]].view, width: $1)
         }
         cache = (key, visible, solution)

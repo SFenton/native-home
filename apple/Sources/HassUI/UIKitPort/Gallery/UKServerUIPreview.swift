@@ -59,6 +59,7 @@ final class UKServerUIPreview: UIViewController {
                 bedroomProviders: live?.bedrooms ?? [:], remoteProviders: live?.remotes ?? [:],
                 deviceResponder: live?.responder ?? fixtures?.caller,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),
+                stagedAssetURL: { [assets] id in assets.assets.first { $0.id == id }?.fileURL },
                 roomResidentId: { live?.roomResidentId() ?? fixtures?.viewerKey },
                 cameraPool: cameraPool, weatherReader: weatherReader, cameraReader: cameraReader,
                 accountProvider: live?.account ?? fixtures,

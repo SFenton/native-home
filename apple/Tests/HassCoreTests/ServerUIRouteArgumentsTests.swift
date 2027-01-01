@@ -230,7 +230,7 @@ import Testing
         typealias D = ServerUICompositionDocument
         #expect(D.Source.haEntity(id: "a", entityId: .literal("light.demo_sample")).entityId == .literal("light.demo_sample"))
         #expect(D.Source.householdAwayStatus(id: "a", entityId: "sensor.demo_away").entityId == .literal("sensor.demo_away"))
-        #expect(D.Source.homeLight(id: "a", entityId: "light.demo_sample").entityId == .literal("light.demo_sample"))
+        #expect(D.Source.haEntity(id: "b", entityId: .presentArg("entity", [])).entityId == .presentArg("entity", []))
         #expect(D.Source.profileAccount(id: "a").entityId == nil)
         #expect(D.Source.appState(id: "a", topic: .clock).entityId == nil)
         #expect(D.Source.mediaRemote(id: "a", providerId: "b").entityId == nil)

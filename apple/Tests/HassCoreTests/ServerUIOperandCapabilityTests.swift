@@ -23,6 +23,23 @@ struct ServerUIOperandCapabilityTests {
         return .object(object)
     }
 
+    private func repeatFixture(_ file: String, capability: String, fields: [String: JSONValue]) throws -> JSONValue {
+        guard case .object(var envelope) = try corpus(file), case .object(var document) = envelope["document"],
+              var pages = document["pages"]?.array, case .object(var page) = pages[2],
+              var components = page["components"]?.array, case .object(var component) = components[0],
+              case .object(var props) = component["props"] else { throw CocoaError(.fileReadCorruptFile) }
+        for (key, value) in fields { props[key] = value }
+        component["props"] = .object(props)
+        components[0] = .object(component)
+        page["components"] = .array(components)
+        pages[2] = .object(page)
+        document["pages"] = .array(pages)
+        envelope["document"] = .object(document)
+        let capabilities = try #require(envelope["capabilities"]?.array).compactMap(\.string) + [capability]
+        envelope["capabilities"] = .array(capabilities.sorted().map(JSONValue.string))
+        return .object(envelope)
+    }
+
     @Test func theGrammarCapabilitiesAreShipped() {
         for id in ["sh.conditions@1", "sh.app-state@1", "sh.home-status-counts@1"] {
             #expect(ServerUIIngestedCapabilities.grammar.contains(id))
@@ -158,20 +175,33 @@ struct ServerUIOperandCapabilityTests {
     }
 
     @Test func repeatPagingOptionsRequireTheDeclaredCapabilityAndEnabledButtons() throws {
-        let publication = try decode(corpus("reject/pending-repeat-paging-options-window-edges.json"))
+        let capability = "sh.repeat-paging-options@1"
+        let fixture = try repeatFixture("accept/repeat-paging-full.json", capability: capability, fields: [
+            "paging": .object(["compact": .number(6), "regular": .number(9), "buttons": "regular-width", "sizing": "window-class",
+                               "buttonPlacement": "edges", "previousLabel": "Previous", "nextLabel": "Next"])
+        ])
+        let publication = try decode(fixture)
         #expect(publication.capabilities.contains("sh.repeat-paging-options@1"))
         let ordinary = try decode(corpus("accept/repeat-paging-full.json"))
         #expect(!ordinary.capabilities.contains("sh.repeat-paging-options@1"))
-        let undeclared = try corpus("reject/repeat-paging-options-undeclared.json")
-        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) { try decode(undeclared) }
-        let disabled = try corpus("reject/repeat-paging-options-buttons-off.json")
+        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) {
+            try decode(replacing(fixture, capabilities: ordinary.capabilities))
+        }
+        let disabled = try repeatFixture("accept/repeat-paging-full.json", capability: capability, fields: [
+            "paging": .object(["compact": .number(6), "regular": .number(9), "buttons": "never", "buttonPlacement": "edges"])
+        ])
         #expect(throws: ServerUICompositionError(.invalidCombination, "/document/pages/2/components/0/props/paging/buttonPlacement")) {
             try decode(disabled)
         }
     }
 
     @Test func repeatPresentationDecodesOnlyWhenDeclaredAndWithinBounds() throws {
-        let publication = try decode(corpus("reject/pending-repeat-presentation-states.json"))
+        let capability = "sh.repeat-presentation@1"
+        let fixture = try repeatFixture("accept/repeat-placeholder.json", capability: capability, fields: [
+            "placeholder": .object(["count": .number(6), "presentation": "decorative"]), "cellMinHeight": .number(80), "messageMinHeight": .number(72),
+            "messageStyle": "leading-footnote", "stalePresentation": "hidden"
+        ])
+        let publication = try decode(fixture)
         guard case .repeatNode(let configured)? = publication.document.pages[2].surface.components.first else {
             Issue.record("expected a Repeat"); return
         }
@@ -179,9 +209,10 @@ struct ServerUIOperandCapabilityTests {
                                                                       messageStyle: .leadingFootnote, stale: .hidden))
         let ordinary = try decode(corpus("accept/repeat-placeholder.json"))
         #expect(!ordinary.capabilities.contains("sh.repeat-presentation@1"))
-        let undeclared = try corpus("reject/repeat-presentation-undeclared.json")
-        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) { try decode(undeclared) }
-        let tall = try corpus("reject/repeat-presentation-cell-height-over-limit.json")
+        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) {
+            try decode(replacing(fixture, capabilities: ordinary.capabilities))
+        }
+        let tall = try repeatFixture("accept/repeat-placeholder.json", capability: capability, fields: ["cellMinHeight": .number(601)])
         #expect(throws: ServerUICompositionError(.limitExceeded, "/document/pages/2/components/0/props/cellMinHeight")) { try decode(tall) }
     }
 }

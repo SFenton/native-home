@@ -158,7 +158,7 @@ extension ServerUICompositionCompiler {
                 let id = try disc.s("id")
                 if !ids.insert(id).inserted { add(.duplicateID, disc.path("id")) }
                 let action = try disc.field("action")
-                let compiled = try self.action(action, bedSideDisc: true)
+                let compiled = try self.action(action, scopedDisc: true)
                 let direct = try action.s("type") != "conditional"
                 if !direct { check(compiled, at: action.pointer, allowed: { if case .domain = $0 { false } else { true } }) }
                 if compiled.plainActions.contains(where: { if case .domain = $0 { true } else { false } }) {

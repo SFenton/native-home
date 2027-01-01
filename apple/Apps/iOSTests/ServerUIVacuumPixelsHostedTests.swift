@@ -283,7 +283,7 @@ final class ServerUIVacuumPixelsHostedTests: XCTestCase {
         guard fixtures.count == 1 else { throw CaptureFailure.vacuumCardFixtureAmbiguous }
         let fixture = fixtures[0]
         guard case .stateStyle(let binding) = fixture.binding,
-              binding.builtIn == "robot",
+              binding.styleId != nil,
               case .present(let destinationID, _, _)? = fixture.action else {
             throw CaptureFailure.vacuumCardFixtureNotOwned
         }

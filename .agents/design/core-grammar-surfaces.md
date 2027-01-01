@@ -1,5 +1,7 @@
 # Core grammar surfaces
 
+W06: `inline-alert` is generic (`info`, `warning`, `error`). Its optional title, message and action are authored; an action needs a label and cannot be a domain action.
+
 > **What:** how the generic authored controls look and behave: choice surfaces, the toggle line, the status line for unavailable and disabled, `ask`, the slider's range, format and commit, and what a control shows while Home Assistant answers. **Read when:** you build, author or review a `bound-control`, `enabledWhen` or `ask`.
 
 Mockup: [core-grammar-surfaces](mockups/proposals/core-grammar-surfaces/core-grammar-surfaces.html). Every surface draws a control that ships; none knows a device.

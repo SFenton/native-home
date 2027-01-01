@@ -166,7 +166,16 @@ public final class ServerUIActionEngine {
         let task = Task { @MainActor in await self.perform(call, key: key, owner: owner, fingerprint: fingerprint, queued: queue, ticket: ticket) }
         inFlight[key] = Attempt(generation: generation, fingerprint: fingerprint, ticket: ticket, task: task)
         host.notify()
-        return await task.value
+        // The attempt is unstructured so callers can share it; cancelling its initiating caller must still release it.
+        return await withTaskCancellationHandler {
+            if Task.isCancelled, inFlight[key]?.generation == generation { cancel(key) }
+            return await task.value
+        } onCancel: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.inFlight[key]?.generation == generation else { return }
+                self.cancel(key)
+            }
+        }
     }
 
     private func perform(_ call: ServerUINormalizedCall, key: String, owner: ServerUIOptimisticOwner, fingerprint: String, queued: Bool, ticket: Int?) async -> ServerUIActionOutcome {
@@ -272,17 +281,45 @@ public final class ServerUIActionEngine {
     private func send(_ call: ServerUINormalizedCall, dispatch ticket: Int? = nil) async throws -> JSONValue {
         let send: @MainActor () async throws -> JSONValue = { call.http == nil ? try await self.host.call(call) : try await self.host.http(call) }
         guard let ms = call.timeoutMs else { return try await send() }
-        return try await withCheckedThrowingContinuation { continuation in
-            let race = ActionRace(continuation)
-            race.work = Task { @MainActor in
-                await self.dispatch(ticket)
-                self.releaseDispatch(ticket)
-                do { race.finish(.success(try await send())) } catch { race.finish(.failure(error)) }
+        let cancellation = ActionCancellation<JSONValue>()
+        // A checked continuation does not observe cancellation itself; release both the transport and timeout when the attempt ends.
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                let race = ActionRace(continuation)
+                race.work = Task { @MainActor in
+                    await self.dispatch(ticket)
+                    self.releaseDispatch(ticket)
+                    do { race.finish(.success(try await send())) } catch { race.finish(.failure(error)) }
+                }
+                let timer = Task { @MainActor in await self.host.sleep(ms); race.finish(.failure(ServerUIActionFailure.timeout)) }
+                race.timer = { timer.cancel() }
+                cancellation.install(race)
             }
-            let timer = Task { @MainActor in await self.host.sleep(ms); race.finish(.failure(ServerUIActionFailure.timeout)) }
-            race.timer = { timer.cancel() }
+        } onCancel: { Task { @MainActor in cancellation.cancel() } }
+    }
+
+    @MainActor private final class ActionCancellation<Value: Sendable> {
+        private var race: ActionRace<Value>?
+        private var cancelled = false
+        func install(_ race: ActionRace<Value>) {
+            self.race = race
+            if cancelled || Task.isCancelled { cancel() }
+        }
+        func cancel() {
+            cancelled = true
+            race?.finish(.failure(CancellationError()))
         }
     }
+
+    @MainActor private final class ActionRace<Value: Sendable> {
+        let continuation: CheckedContinuation<Value, any Error>
+        var work: Task<Void, Never>?
+        var timer: (() -> Void)?
+        var done = false
+        init(_ continuation: CheckedContinuation<Value, any Error>) { self.continuation = continuation }
+        func finish(_ result: Result<Value, any Error>) { guard !done else { return }; done = true; work?.cancel(); timer?(); continuation.resume(with: result) }
+    }
+
     private func refresh(_ target: JSONValue, timeout: Int) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             let race = ActionRace<Void>(continuation)
@@ -292,14 +329,6 @@ public final class ServerUIActionEngine {
             let timer = host.later(timeout) { race.finish(.failure(ServerUIActionFailure.timeout)) }
             race.timer = { timer.cancel() }
         }
-    }
-    private final class ActionRace<Value: Sendable> {
-        let continuation: CheckedContinuation<Value, any Error>
-        var work: Task<Void, Never>?
-        var timer: (() -> Void)?
-        var done = false
-        init(_ continuation: CheckedContinuation<Value, any Error>) { self.continuation = continuation }
-        func finish(_ result: Result<Value, any Error>) { guard !done else { return }; done = true; work?.cancel(); timer?(); continuation.resume(with: result) }
     }
     private func prepared(_ call: ServerUINormalizedCall, key: String, fingerprint: String) -> JSONValue? {
         guard ServerUICompositionJSON.canonical(call.data).utf8.count <= 2097152 else { return nil }

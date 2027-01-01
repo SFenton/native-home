@@ -1,5 +1,7 @@
 # Room overview sheet
 
+W06: standalone room overview tiles remain; `powerSourceId` and room-card `props.power` are retired. Compose an explicit state tile and service instead.
+
 > **Superseded — do not extend; delete when domain migrates to Studio.**
 
 > **What:** the room-by-room sheets behind Home's Lights chip, and the room detail they push. **Read when:** changing any of those sheets or a room page's lights sheet. Temperature, presence, air quality, doors and windows are not kinds the app knows: the maker builds those sheets in the Studio from `state-tile` nodes with a state style.
@@ -54,7 +56,7 @@ lifetime, active feedback/drag and focused controls block incompatible
 publication replacement or reparenting.
 An overview's optional `powerSourceId` negotiates `sh.room-light-power@1` and
 must match the room status source's target and exact membership. It uses
-`RoomLightsPowerActions`, never a widened switch-only power model. One shared
+authored state-tile controls, never a widened switch-only power model. One shared
 optimistic path updates the overview, group slider and member lights together;
 real call lifetime still pins the source after the overlay expires.
 

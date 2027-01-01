@@ -63,6 +63,61 @@ final class ServerUIPreviewTests: XCTestCase {
         XCTAssertEqual(WeatherFixtures.daily(), WeatherFixtures.daily(now: date))
     }
 
+    func testPreparedPreviewResolvesStagedArtworkForTheTile() async throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8), format: format).image { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }.pngData())
+        let digest = SHA256.hash(data: image).map { String(format: "%02x", $0) }.joined()
+        let assetDirectory = directory.appendingPathComponent("assets", isDirectory: true)
+        try FileManager.default.createDirectory(at: assetDirectory, withIntermediateDirectories: true)
+        try image.write(to: assetDirectory.appendingPathComponent(digest))
+        var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: ServerUIRendererFixture.corpus("accept/tile-artwork-asset.json")))
+        let asset = try XCTUnwrap(json["document"]?["assets"]?.array?.first)
+        guard case .object(var descriptor) = asset else { return XCTFail("Expected an asset descriptor") }
+        descriptor["sha256"] = .string(digest)
+        descriptor["source"] = .object(["type": .string("publisher"), "path": .string("/api/assets/\(digest).png")])
+        descriptor["byteLength"] = .number(Double(image.count))
+        descriptor["pixelWidth"] = .number(8)
+        descriptor["pixelHeight"] = .number(8)
+        let manifest = JSONValue.array([.object(descriptor)])
+        json = try ServerUIRendererFixture.changing(json, path: "/document/assets", to: manifest)
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/0/props/artwork/placement", to: .string("fill"))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let manifestDigest = SHA256.hash(data: try encoder.encode(manifest)).map { String(format: "%02x", $0) }.joined()
+        json = try ServerUIRendererFixture.changing(json, path: "/assetManifestSha256", to: .string(manifestDigest))
+        let publication = try ServerUIRendererFixture.publication(json)
+        let partition = try ServerUIPublicationPartition(server: HassServer(baseURL: URL(string: "https://preview.invalid")!))
+        let root = partition.storageDirectory(in: directory)
+        let stager = try ServerUIAssetStager(partition: partition, partitionDirectory: root,
+                                             transport: UKServerUIPreviewAssetFiles(directory: assetDirectory))
+        let assets = try await stager.stage(publication, documentDigest: publication.documentSha256)
+        let stagedURL = try XCTUnwrap(assets.assets.first { $0.id == "picture" }?.fileURL)
+        let store = EntityStore()
+        store.replaceAll([EntityState(entityId: "switch.example", state: "on")])
+        let prepared = try UKServerUIPreview.Prepared(publication: publication, context: UKContext(store: store),
+            assets: assets, backdrop: ServerUIRendererFixture.backdrop(), renderDirectory: root)
+        let renderer = prepared.renderer
+        XCTAssertEqual(renderer.stagedAssetURL("picture"), stagedURL)
+        XCTAssertNil(renderer.stagedAssetURL("unknown"))
+        let window = HostedPage.show(renderer)
+        defer { window.isHidden = true }
+        let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        await HostedPage.settle { page.nodes["tile"]?.view is UKGlassTileView }
+        let tile = try XCTUnwrap(page.nodes["tile"]?.view as? UKGlassTileView)
+        XCTAssertEqual(page.stagedAssetURL("picture"), stagedURL)
+        XCTAssertNil(page.stagedAssetURL("unknown"))
+        XCTAssertEqual(tile.model.artwork?.url, stagedURL)
+        XCTAssertEqual(tile.model.artwork?.isLocal, true)
+        XCTAssertEqual(tile.model.artwork?.placement, .fill)
+        XCTAssertEqual(try Data(contentsOf: stagedURL), image)
+        await HostedPage.settle { tile.subviews.compactMap { $0 as? UIImageView }.contains { !$0.isHidden && $0.image != nil } }
+        XCTAssertTrue(tile.subviews.compactMap { $0 as? UIImageView }.contains { !$0.isHidden && $0.image != nil })
+    }
+
     func testBootstrapRejectsMixedStateAndUntrustedLiveOrigins() throws {
         let base: [String: Any] = [:]
         func decode(_ additions: [String: Any]) throws -> UKServerUIPreview.Configuration {
@@ -380,15 +435,15 @@ final class ServerUIPreviewTests: XCTestCase {
         let sources = try ServerUIRendererFixture.publication().document.dataSources
         let bindings = UKServerUIBindings(sources: sources, context: context)
         let box = store.entity("switch.demo_lamp")
-        func shown() -> String? { bindings.powers["source-power"]?.projection(entityID: box.id, symbol: "power").text }
+        func shown() -> String? { bindings.read(.init(sourceId: "source-power", path: ["state"], kind: .string)).value?.string }
         store.replaceAll([EntityState(entityId: box.id, state: "on")])
         XCTAssertFalse(context.valuesPending)
-        XCTAssertEqual(shown(), "On")
+        XCTAssertEqual(shown(), "on")
         live.lifecycle.stop()
         XCTAssertTrue(store.entity(box.id) === box)
-        XCTAssertEqual(shown(), "On")
+        XCTAssertEqual(shown(), "on")
         store.apply([EntityState(entityId: box.id, state: "off")])
-        XCTAssertEqual(shown(), "Off")
+        XCTAssertEqual(shown(), "off")
     }
 
     func testReadOnlyCallerFailsWithoutChangingLiveStateOrReportingSuccess() async throws {
@@ -396,16 +451,11 @@ final class ServerUIPreviewTests: XCTestCase {
         store.replaceAll([EntityState(entityId: "switch.demo_lamp", state: "off")])
         let live = try UKServerUIPreviewLiveData(configuration: .init(server: "https://home.example.com", accountID: "demo"),
                                                credential: "test-only-token", directory: directory, store: store)
-        let publication = try ServerUIRendererFixture.publication()
-        let bindings = UKServerUIBindings(sources: publication.document.dataSources, context: live.context)
-        let power = try XCTUnwrap(bindings.powers["source-power"])
-        func projection() -> UKServerUIPowerSource.Projection { power.projection(entityID: "switch.demo_lamp", symbol: "power") }
-        XCTAssertEqual(projection().spec.phase, .ready, "Read-only design keeps production control geometry")
-        try power.perform(entityID: "switch.demo_lamp", spec: projection().spec)
-        let settled = await HostedPage.settle { !power.hasPendingIntent }
-        XCTAssertTrue(settled)
+        do {
+            try await live.caller.callService("switch", "turn_on", data: ["entity_id": "switch.demo_lamp"])
+            XCTFail("A live service call was accepted")
+        } catch { XCTAssertEqual(error as? UKServerUIPreviewLiveData.Failure, .commandsDisabled) }
         XCTAssertEqual(live.caller.blockedCommands, 1)
-        XCTAssertTrue(projection().failed)
         XCTAssertEqual(store.value("switch.demo_lamp")?.state, "off")
         do {
             _ = try await live.caller.callServiceWithResponse("script", "demo_run", data: [:])

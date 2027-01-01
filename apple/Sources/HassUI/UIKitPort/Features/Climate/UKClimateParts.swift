@@ -21,37 +21,6 @@ enum UKClimateStyle {
     static func symbol(_ mdi: String) -> String { ClimateStyle.symbol(mdi) }
 }
 
-// MARK: - Page notice
-
-/// A notice on the wallpaper (`ClimateNotice`): a glyph and the text on a module, read as one element. A warning sits on the
-/// dense module with an orange glyph.
-@MainActor
-final class UKClimateNoticeView: UIView {
-    init(text: String, symbol: String = "info.circle", isWarning: Bool = false, identifier: String) {
-        super.init(frame: .zero)
-        let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: UKFont.bodyEmphasis())))
-        icon.tintColor = isWarning ? UKInk.warning : UKInk.action
-        icon.setContentHuggingPriority(.required, for: .horizontal)
-        icon.isAccessibilityElement = false
-        let label = UILabel.uk(.subheadline, ink: .white)
-        label.text = text
-        let row = UIStackView(arrangedSubviews: [icon, label])
-        row.axis = .horizontal
-        row.alignment = .firstBaseline
-        row.spacing = HassTokens.Spacing.m
-        let module = UKModuleView.wrapping(row, density: isWarning ? .dense : .thin,
-                                           insets: UIEdgeInsets(top: HassTokens.Spacing.m + 2, left: HassTokens.Spacing.l,
-                                                                bottom: HassTokens.Spacing.m + 2, right: HassTokens.Spacing.l))
-        addSubview(module)
-        module.ukPin(to: self)
-        isAccessibilityElement = true
-        accessibilityLabel = text
-        accessibilityIdentifier = identifier
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-}
-
 // MARK: - Hub pill
 
 /// The physical thermostat's pill (`ThermostatHubPill`): one thin module with the hub's glyph tinted by `hvac_action`, its name

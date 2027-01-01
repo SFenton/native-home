@@ -27,7 +27,7 @@ import Testing
         root["document"] = .object(document)
         root["capabilities"] = .array((P.firstSliceCapabilities + [
             "sh.room-navigation@1", "sh.room-card@1", "sh.room-chip@1", "sh.room-section@1",
-            "sh.room-visibility@1", "sh.room-power-icon@1"
+            "sh.room-visibility@1"
         ]).sorted().map(JSONValue.string))
         return .object(root)
     }
@@ -94,28 +94,14 @@ import Testing
         }
     }
 
-    @Test func genericRoomTileCompilesToTheSameBodyAndIndependentPowerAction() throws {
-        let legacy = try fixture()
-        let path = "/document/pages/0/components/1/children/0"
-        let children = try #require(legacy["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array)
-        guard case .object(var card) = children[0] else { throw FixtureError() }
-        card["type"] = "state-tile"
-        card["props"] = .object(["roomFace": try #require(card["props"])])
-        var projected = try changing(legacy, path: path, to: .object(card))
-        let capabilities = try #require(legacy["capabilities"]?.array).compactMap(\.string)
-        projected = try changing(projected, path: "/capabilities", to: .array(
-            (capabilities.filter { $0 != "sh.room-card@1" } + ["sh.room-tile-face@1"]).sorted().map(JSONValue.string)
-        ))
-        let compiled = try decode(projected)
-        #expect(compiled.document == (try decode(legacy)).document)
-        #expect(!compiled.capabilities.contains("sh.room-card@1"))
-        let invalid = try changing(projected, path: path + "/binding/sourceId", to: "source-room-power")
-        do {
-            _ = try decode(invalid)
-            Issue.record("The Power source must not supply the room face.")
-        } catch let error as ServerUICompositionError {
-            #expect(error.code == .bindingType)
-            #expect(error.pointer == path + "/binding/sourceId")
+    @Test func standaloneRoomTileKeepsItsBodyAndRejectsTheDeletedPowerField() throws {
+        let root = try fixture()
+        let path = "/document/pages/0/components/1/children/0/props/power"
+        guard case .roomSection(let section) = try decode(root).document.pages[0].surface.components[1],
+              case .roomCard(let card) = section.children[0] else { throw FixtureError() }
+        #expect(card.sourceId == "source-room-state")
+        #expect(throws: ServerUICompositionError(.unknownField, path)) {
+            try decode(changing(root, path: path, to: .object([:])))
         }
     }
 
@@ -125,9 +111,8 @@ import Testing
         let publication = try decode(payload)
         guard case .roomCard(let tile) = publication.document.pages[0].surface.components[0] else { throw FixtureError() }
         #expect(tile.sourceId == "state")
-        #expect(tile.power?.sourceId == "power")
         for (field, value) in [("/props/discs", JSONValue.array([])), ("/binding/styleId", "other-style"),
-                               ("/props/roomFace/power/type", "call-service")] {
+                               ("/props/power", .object([:]))] {
             let invalid = try changing(payload, path: path + field, to: value)
             #expect(throws: ServerUICompositionError.self) { try decode(invalid) }
         }
@@ -140,29 +125,21 @@ import Testing
               case .roomCard(let card) = section.children[0],
               case .roomChip(let chip) = section.children[1] else { throw FixtureError() }
         #expect(section.layout == .leadRow)
-        #expect(card.power?.sourceId == "source-room-power")
-        #expect(card.power?.icon?.name == "bolt.fill")
         #expect(card.action == .push(.init(pageId: "page-echo", arguments: .init(), origin: .sender, duplicate: .reuseNearest)))
         #expect(card.stateLabels.map(\.label) == ["Running", "Stopped"])
-        #expect(chip.power == nil)
         let rooms = try navigation()
         #expect(rooms.items.map(\.visitKey) == ["demo-a", "demo-b"])
         #expect(rooms.items[0].action == .dismissThenPush(.init(pageId: "page-echo", arguments: .init(), origin: .sender, duplicate: .reuseNearest)))
     }
 
     @Test func roomPowerIconRequiresItsOwnCapability() throws {
-        var missing = try fixture()
-        let capabilities = try #require(missing["capabilities"]?.array).compactMap(\.string)
-        missing = try changing(missing, path: "/capabilities", to: .array(
+        let payload = try json("ContractCorpus/accept/family-room-power-icon.json")
+        _ = try decode(payload)
+        let capabilities = try #require(payload["capabilities"]?.array).compactMap(\.string)
+        let missing = try changing(payload, path: "/capabilities", to: .array(
             capabilities.filter { $0 != "sh.room-power-icon@1" }.map(JSONValue.string)
         ))
-        do {
-            _ = try decode(missing)
-            Issue.record("An authored room Power icon needs sh.room-power-icon@1")
-        } catch let error as ServerUICompositionError {
-            #expect(error.code == .capabilityManifestMismatch)
-            #expect(error.pointer == "/capabilities")
-        }
+        #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) { try decode(missing) }
     }
 
     @Test func stableRankingUsesCanonicalCounterParsingAndFreezesWhileVisible() throws {
@@ -196,11 +173,9 @@ import Testing
         let value = try decode(fixture())
         guard case .roomSection(let section) = value.document.pages[0].surface.components[1],
               case .roomCard(var card) = section.children[0] else { throw FixtureError() }
-        let command = card.power
         card.alternate = .init(when: .init(sourceId: "gate", states: ["running"]), sourceId: "alternate", showState: true, subtitleSourceIds: [])
         #expect(ServerUIRooms.display(card) { .init(entityId: $0, state: "running") }.sourceId == "alternate")
         #expect(ServerUIRooms.display(card) { .init(entityId: $0, state: "unavailable") }.sourceId == card.sourceId)
-        #expect(card.power == command)
     }
 
     @Test func visitIntentPinsConfiguredTargetAndKeyWithoutHouseLookup() throws {
@@ -233,7 +208,7 @@ import Testing
             ("/document/dataSources/4/items/0/counterEntityId", nil, .invalidCombination),
             ("/document/dataSources/4/items/0/visitKey", nil, .invalidCombination),
             (card + "/binding/sourceId", .string("source-room-navigation"), .bindingType),
-            (card + "/props/visibility/sourceId", .string("source-power"), .bindingType),
+            (card + "/props/visibility/sourceId", .string("source-room-navigation"), .bindingType),
             (card + "/props/stateLabels/1/state", .string("on"), .invalidCombination),
             (card + "/props/expression", .string("return true"), .unknownField),
             ("/capabilities", .array(P.firstSliceCapabilities.map(JSONValue.string)), .capabilityManifestMismatch),

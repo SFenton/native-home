@@ -46,55 +46,6 @@ struct TileRolloutMappingTests {
         #expect(TileActionSpec.Confirmation(AlertCopy.highAqiMode(turningOn: true), style: .dialog).style == .dialog)
     }
 
-    // MARK: Tracked power
-
-    @Test func aTappedSwitchHoldsInFlightUntilTheBooleanReportsThenSettles() async {
-        let provider = ScriptPowerActions.all[0]
-        let active = provider.activeEntityId
-        let store = EntityStore()
-        store.apply([EntityState(entityId: active, state: "off"), EntityState(entityId: provider.onScriptEntityId, state: "off"),
-                     EntityState(entityId: provider.offScriptEntityId, state: "off")])
-        let caller = Caller()
-        let actions = OptimisticActions(store: store, rules: [active: .confirmation], caller: caller)
-
-        func spec() -> TileActionSpec {
-            provider.actions(live: store.entity(active).state, pending: actions.overlay.pending[active],
-                             onScript: store.entity(provider.onScriptEntityId).state, offScript: store.entity(provider.offScriptEntityId).state)[0]
-        }
-        #expect(spec().phase == .ready && spec().verb == "Turn On")
-
-        let task = actions.perform(spec())
-        #expect(spec().phase == .inFlight && spec().isOn == false, "the arc spins; the glyph has not moved")
-        await task?.value
-        #expect(caller.calls == ["script.demo_room_console_2"])
-        #expect(spec().phase == .inFlight, "the call returned, the house has not")
-
-        store.apply([EntityState(entityId: provider.onScriptEntityId, state: "on")])
-        #expect(spec().phase == .inFlight)
-        store.apply([EntityState(entityId: active, state: "on")])
-        try? await Task.sleep(for: .milliseconds(50))
-        #expect(spec().phase == .inFlight, "the boolean reported but the script is still running")
-        store.apply([EntityState(entityId: provider.onScriptEntityId, state: "off")])
-        #expect(spec().phase == .ready && spec().isOn == true && spec().verb == "Turn Off", "settled: the final glyph and fill")
-        #expect(!actions.isFailed(active))
-    }
-
-    @Test func aRejectedCallShowsDidntRespondAndReturnsTheDisc() async {
-        let provider = ScriptPowerActions.all[1]
-        let active = provider.activeEntityId
-        let store = EntityStore()
-        store.apply([EntityState(entityId: active, state: "on")])
-        let caller = Caller()
-        caller.fails = true
-        let actions = OptimisticActions(store: store, rules: [active: .confirmation], caller: caller)
-        let spec = provider.actions(for: store.entity(active).state)[0]
-        await actions.perform(spec)?.value
-        #expect(caller.calls == ["script.demo_room_power_toggle"], "On: the disc runs the room's Power key")
-        #expect(actions.isFailed(active), "the tile reads Didn't Respond")
-        let after = provider.actions(live: store.entity(active).state, pending: actions.overlay.pending[active], onScript: nil, offScript: nil)[0]
-        #expect(after.phase == .ready && after.isOn == true, "animates back to where it was")
-    }
-
     @Test func aMomentarySpecShowsNothingWhileItRuns() async {
         let store = EntityStore()
         let caller = Caller()

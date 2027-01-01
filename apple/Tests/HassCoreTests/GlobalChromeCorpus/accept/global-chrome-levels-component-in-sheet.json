@@ -14,10 +14,10 @@
     "sh.composition@1",
     "sh.grid@1",
     "sh.page@1",
-    "sh.power-toggle@1",
     "sh.sheet-levels@1",
     "sh.sheet@1",
     "sh.shell@1",
+    "sh.state-style@1",
     "sh.symbols@1",
     "sh.text@1",
     "sh.tiles@1"
@@ -236,7 +236,7 @@
             "children": [
               {
                 "id": "node-output",
-                "type": "action-tile",
+                "type": "state-tile",
                 "title": "Sample Output",
                 "icon": {
                   "type": "sf-symbol",
@@ -248,27 +248,10 @@
                   "span": 1
                 },
                 "binding": {
-                  "sourceId": "source-power",
-                  "projection": "power-tile@1"
+                  "entityId": "switch.demo_lamp",
+                  "styleId": "switch-plain"
                 },
-                "props": {
-                  "family": "lights",
-                  "bodyActionId": "power",
-                  "actionOrder": [
-                    "power"
-                  ],
-                  "stateText": "provider",
-                  "feedback": "policy"
-                },
-                "action": {
-                  "type": "domain",
-                  "sourceId": "source-power",
-                  "intent": "power.toggle",
-                  "feedback": "policy",
-                  "confirmation": {
-                    "type": "policy"
-                  }
-                }
+                "props": {}
               },
               {
                 "id": "node-open-echo",
@@ -284,7 +267,6 @@
                   "span": 1
                 },
                 "props": {
-                  "family": "neutral",
                   "selected": "navigation-path",
                   "subtitle": {
                     "type": "literal",
@@ -381,7 +363,6 @@
               "span": 1
             },
             "props": {
-              "family": "neutral",
               "selected": "navigation-path",
               "subtitle": {
                 "type": "literal",
@@ -568,7 +549,6 @@
               "span": 1
             },
             "props": {
-              "family": "neutral",
               "selected": "navigation-path",
               "subtitle": {
                 "type": "literal",
@@ -597,7 +577,6 @@
               "span": 1
             },
             "props": {
-              "family": "neutral",
               "selected": "navigation-path",
               "subtitle": {
                 "type": "literal",
@@ -640,13 +619,10 @@
       },
       {
         "id": "source-power",
-        "kind": "model",
-        "model": "power-toggle@1",
-        "inputs": {
-          "entityId": {
-            "type": "literal",
-            "value": "switch.demo_lamp"
-          }
+        "kind": "ha-entity",
+        "entityId": {
+          "type": "literal",
+          "value": "switch.demo_lamp"
         }
       }
     ],
@@ -685,7 +661,6 @@
             "unavailable": "fallback"
           },
           "props": {
-            "family": "neutral",
             "selected": "navigation-path",
             "subtitle": {
               "type": "literal",
@@ -763,6 +738,44 @@
         },
         "components": []
       }
-    ]
+    ],
+    "stateStyles": {
+      "type": "state-styles@1",
+      "styles": [
+        {
+          "id": "switch-plain",
+          "name": "Switch",
+          "domain": "switch",
+          "rules": [
+            {
+              "states": [
+                "off"
+              ],
+              "class": "resting",
+              "active": false
+            },
+            {
+              "states": [
+                "on"
+              ],
+              "class": "resting",
+              "active": true
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false
+          }
+        }
+      ]
+    }
   }
 }

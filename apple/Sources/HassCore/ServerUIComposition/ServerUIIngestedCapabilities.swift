@@ -106,13 +106,8 @@ public enum ServerUIIngestedCapabilities {
     ]
 
     /// The canonical Climate faces carried by generic, model-bound nodes.
-    public static let climatePresentation = ["sh.bound-climate-toggle@1", "sh.bound-climate-menus@1", "sh.inline-alert-climate-away@1"]
-    /// The canonical room face carried by an authored State Tile.
-    public static let roomTileFace = ["sh.room-tile-face@1"]
-    /// The canonical status overview face carried by an authored State Tile.
-    public static let overviewTileFace = ["sh.overview-tile-face@1"]
-    /// The existing camera preview face carried by an authored State Tile.
-    public static let cameraTileFace = ["sh.camera-tile-face@1"]
+    public static let climatePresentation = ["sh.bound-climate-toggle@1", "sh.bound-climate-menus@1"]
+    public static let genericTiles = ["sh.inline-alert@1", "sh.tile-artwork@1"]
     /// A Tile Grid populated by a typed navigation collection.
     public static let navigationItemsGrid = ["sh.grid-navigation-items@1"]
     /// A Video with an optional provider-owned control strip.
@@ -123,8 +118,6 @@ public enum ServerUIIngestedCapabilities {
     public static let weatherBriefingReads = ["sh.weather-briefing-reads@1"]
     /// Generic repeats over the existing hourly forecast (`home-weather@1`).
     public static let weatherProjections = ["sh.weather-hourly-records@1", "sh.weather-summary-reads@1"]
-    /// The existing remote app face carried by a typed Action Tile projection.
-    public static let appLaunchTile = ["sh.app-launch-tile@1"]
     /// The edge-logic operands (lane `ne-operands`): when an entity's state last changed (`last-changed`), the seconds between two moments and the clock to the
     /// second (`seconds-between`, `now-second`), a duration drawn as `30m`, `05:00`, `4:30` or `3 days`, and a number truncated toward zero.
     public static let edgeOperands: [String] = ["sh.entity-time@1", "sh.countdown@1", "sh.duration-format@1", "sh.math-truncate@1"]
@@ -152,5 +145,5 @@ public enum ServerUIIngestedCapabilities {
     public static let formInputs = ["sh.form-flow-fields@1", "sh.form-attachments@1", "sh.schedule-editor-modes@1", "sh.bound-input@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine + http + w04 + formInputs }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + genericTiles + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine + http + w04 + formInputs }
 }

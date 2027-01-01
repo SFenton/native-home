@@ -48,6 +48,8 @@ enum TravelerTileView {
 
     /// The tile's selection disc: chosen unless muted (a vacation owns the plan), dimmed in place while locked.
     static func spec(for tile: SoloTripController.TravelerTile) -> TileActionSpec {
-        SelectionActions.single(isSelected: tile.isSelected && !tile.isMuted, isEnabled: !tile.isDisabled)
+        let selected = tile.isSelected && !tile.isMuted
+        return TileActionSpec(id: "select", verb: selected ? "Deselect" : "Select", symbol: selected ? "checkmark" : "circle",
+            phase: tile.isDisabled ? .unavailable : .ready, feedback: .optimistic, selection: .single(isSelected: selected))
     }
 }

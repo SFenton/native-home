@@ -5,6 +5,16 @@ import UIKit
 
 /// The inputs of `GlassTile`.
 struct UKGlassTileModel {
+    struct Artwork {
+        enum Placement { case icon, fill }
+        enum Fit { case contain, cover }
+        let placement: Placement
+        let fit: Fit
+        let url: URL?
+        let isLocal: Bool
+        let background: UIColor?
+    }
+    var artwork: Artwork?
     var title: String
     var subtitle: String?
     var symbol: String
@@ -236,6 +246,11 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     /// Moves the tile from one state look to the next; made on the first state-styled configure.
     private var transition: UKStateTileTransition?
     private var pendingConfigure: (model: UKGlassTileModel, environment: UKTileEnvironment?, animated: Bool)?
+    private let artworkImage = UIImageView()
+    private let artworkRemote = UKCachedImageView()
+    private let artworkScrim = CAGradientLayer()
+    private var artworkKey: String?
+    private var artworkFill: Bool { model.artwork?.placement == .fill && (artworkImage.image != nil || !artworkRemote.isHidden) }
 
     /// The tile's state while its action set changes shape. Local to the tile and written only by a change of shape.
     private struct ActionSetMotion {
@@ -260,7 +275,23 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         super.init(frame: .zero)
         face.isUserInteractionEnabled = false
         addSubview(face)
+        for image in [artworkImage, artworkRemote] {
+            image.isHidden = true
+            image.isAccessibilityElement = false
+            image.clipsToBounds = true
+            insertSubview(image, belowSubview: face)
+        }
+        artworkScrim.colors = [UIColor.black.withAlphaComponent(0.12).cgColor, UIColor.black.withAlphaComponent(0.68).cgColor]
+        artworkScrim.locations = [0, 1]
+        artworkScrim.isHidden = true
+        layer.insertSublayer(artworkScrim, above: artworkImage.layer)
+        artworkScrim.zPosition = 1
+        face.layer.zPosition = 2
+        artworkImage.layer.zPosition = 3
+        artworkRemote.layer.zPosition = 3
         addSubview(strip)
+        // The face is elevated for artwork layering; controls must stay above it, including the disc's opening arc.
+        strip.layer.zPosition = 4
         strip.isHidden = true
         strip.onPerform = { [weak self] id in self?.request(id) }
         addTarget(self, action: #selector(tapped), for: .touchUpInside)
@@ -347,6 +378,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         let old = self.model
         let oldShape = TileActionShape(motion.held?.actions ?? old.actions, hasAccessory: motion.held?.hasAccessory ?? hasAccessory(for: old))
         self.model = model
+        configureArtwork(model.artwork)
         if let environment { self.environment = environment }
         if let action { self.action = action }
         if let perform { self.onPerform = perform }
@@ -355,6 +387,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
             if motion.seenGeneration != nil { motion.reappliedAt = .now }
             motion.seenGeneration = generation
         }
+
         let newShape = TileActionShape(model.actions, hasAccessory: hasAccessory(for: model))
         if oldShape != newShape {
             if hasConfigured, animated {
@@ -372,12 +405,54 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         }
     }
 
+    private func configureArtwork(_ artwork: UKGlassTileModel.Artwork?) {
+        let value = artwork.flatMap { model.isUnavailable || model.isError || model.look?.stateClass == .unknown ? nil : $0 }
+        let key = value?.url?.absoluteString
+        if artworkKey != key {
+            artworkKey = key
+            artworkImage.image = nil
+            artworkRemote.url = nil
+            if let value, let url = value.url {
+                if value.isLocal { artworkImage.image = UIImage(contentsOfFile: url.path) }
+                else { artworkRemote.url = url }
+            }
+        }
+        let placement = value?.placement
+        artworkImage.isHidden = placement == nil || artworkImage.image == nil
+        artworkRemote.isHidden = placement == nil || value?.isLocal != false || value?.url == nil || !artworkRemote.hasImage
+        artworkScrim.isHidden = placement != .fill || (artworkImage.isHidden && artworkRemote.isHidden)
+        artworkImage.contentMode = value?.fit == .contain ? .scaleAspectFit : .scaleAspectFill
+        artworkRemote.contentMode = value?.fit == .contain ? .scaleAspectFit : .scaleAspectFill
+        artworkImage.backgroundColor = value?.background
+        artworkRemote.backgroundColor = value?.background
+        artworkImage.layer.zPosition = value?.placement == .fill ? 0 : 3
+        artworkRemote.layer.zPosition = artworkImage.layer.zPosition
+        artworkRemote.onFailure = { [weak self] in
+            guard let self else { return }
+            self.artworkRemote.isHidden = true
+            self.artworkScrim.isHidden = true
+            self.apply(animated: false)
+        }
+        artworkRemote.onReadyChange = { [weak self] ready in
+            guard let self else { return }
+            self.artworkRemote.isHidden = !ready || !self.artworkRemote.hasImage || value?.placement == nil || value?.isLocal != false
+            self.artworkScrim.isHidden = value?.placement != .fill || self.artworkRemote.isHidden
+            self.apply(animated: false)
+        }
+        if value?.isLocal == true { artworkRemote.isHidden = true }
+        artworkScrim.isHidden = placement != .fill || (artworkImage.isHidden && artworkRemote.isHidden)
+        setNeedsLayout()
+    }
+
     /// Sets the custom accessory (nil removes it): the legacy rail, or the volume slider under the discs. Its controls are their own
     /// accessibility elements beside the tile.
     func setAccessory(_ view: UIView?) {
         accessory?.removeFromSuperview()
         accessory = view
-        if let view { addSubview(view) }
+        if let view {
+            view.layer.zPosition = 4
+            addSubview(view)
+        }
         setNeedsLayout()
         invalidateIntrinsicContentSize()
         apply(animated: false)
@@ -460,7 +535,8 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         let fit = fit(forWidth: width)
         var placement = Placement(fit: fit, slot: slot(fit: fit))
         placement.textFit = !isContentAware ? .natural : (fit == .natural ? .oneLine : .ticker)
-        placement.hidesGlyph = !model.keepsLeadingGlyph && TileActionPlacement.carriesGlyph(behavior: model.behavior, slot: placement.slot)
+        placement.hidesGlyph = (!model.keepsLeadingGlyph && TileActionPlacement.carriesGlyph(behavior: model.behavior, slot: placement.slot))
+            || (model.artwork?.placement == .icon && (artworkImage.image != nil || !artworkRemote.isHidden))
         placement.accessorySize = accessorySize(width: width)
         let s = HassTokens.Spacing.s
         if usesItems {
@@ -484,8 +560,10 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
     private var layoutWidth: CGFloat { bounds.width > 0 ? bounds.width : 170 }
 
     private func faceContent(_ placement: Placement) -> UKTileFaceContent {
-        model.faceContent(trailingInset: placement.trailingInset, bottomInset: placement.bottomInset, hidesGlyph: placement.hidesGlyph,
-                          textFit: placement.textFit)
+        var content = model.faceContent(trailingInset: placement.trailingInset, bottomInset: placement.bottomInset, hidesGlyph: placement.hidesGlyph,
+                                        textFit: placement.textFit)
+        content.hasArtworkFill = artworkFill
+        return content
     }
 
     /// The ground the discs sit on, from the same face the tile draws.
@@ -718,6 +796,21 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         let content = swipedContent(placement)
         if face.content != content { face.apply(content, environment: environment, animated: false) }
         face.frame = bounds
+        let artwork = model.artwork
+        let artworkFrame: CGRect
+        if artwork?.placement == .fill {
+            artworkFrame = bounds
+        } else {
+            let inset: CGFloat = artwork?.fit == .contain && artwork?.background != nil ? 4 : 0
+            artworkFrame = CGRect(x: HassTokens.Spacing.m + inset, y: (bounds.height - 40) / 2 + inset, width: 40 - 2 * inset, height: 40 - 2 * inset)
+        }
+        artworkImage.frame = artworkFrame
+        artworkRemote.frame = artworkFrame
+        artworkImage.layer.cornerRadius = artwork?.placement == .fill ? HassTokens.Radius.tile : 10
+        artworkRemote.layer.cornerRadius = artworkImage.layer.cornerRadius
+        artworkImage.layer.cornerCurve = .continuous
+        artworkRemote.layer.cornerCurve = .continuous
+        artworkScrim.frame = bounds
         let pad = HassTokens.Spacing.m
         let s = HassTokens.Spacing.s
         let mirror = effectiveUserInterfaceLayoutDirection == .rightToLeft

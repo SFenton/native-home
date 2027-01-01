@@ -62,7 +62,7 @@ private func table(_ vacuum: String?, battery: String? = "87", error: String? = 
         let tile = try tile()
         #expect(tile.node.id == "robot-control" && tile.node.title == "Configured Robot")
         let binding = try #require(tile.binding.stateStyle)
-        #expect(binding.entityId == F.vacuum && binding.builtIn == "robot" && binding.styleId == "lowered.robot")
+        #expect(binding.entityId == F.vacuum && binding.styleId == "lowered.robot")
         #expect(tile.parts.discs.map(\.id) == ["start_pause", "dock"])
         #expect(tile.parts.subtitle != nil && tile.parts.progress != nil)
         #expect(tile.look.activeWhen != nil && tile.look.errorWhen != nil && tile.look.filledWhen == nil)
@@ -275,7 +275,7 @@ private func table(_ vacuum: String?, battery: String? = "87", error: String? = 
     @Test func theDocumentKeepsItsCapabilitiesAndGainsOneSourcePerEntity() throws {
         let result = try F.publication(primitive: ["kind": "card", "icon": F.icon, "commands": ["start_pause", "dock"], "destination": F.destination])
         #expect(result.capabilities.contains("sh.vacuum@1") && result.capabilities.contains("sh.vacuum-controls@1"))
-        #expect(!result.capabilities.contains("sh.tile-parts@1") && !result.capabilities.contains("sh.state-style@1"))
+        #expect(!result.capabilities.contains("sh.tile-parts@1") && result.capabilities.contains("sh.state-style@1"))
         let lowered = result.document.dataSources.map(\.id).filter { $0.hasPrefix("lowered.") }
         #expect(Set(lowered).count == lowered.count)
         #expect(Set(lowered) == ["lowered." + F.vacuum, "lowered." + F.battery, "lowered." + F.error])

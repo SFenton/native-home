@@ -16,6 +16,22 @@ import Foundation
 /// *action*: pause while playing, play while paused. `supported_features` gates each button: previous (16),
 /// next (32), pause (1) and play (16384); an absent attribute offers everything.
 public struct MediaTransportActions: TileActionProviding {
+    public static let powerActionId = "power"
+    public static func remotePower(_ config: MediaRemoteConfig, state: EntityState?) -> TileActionSpec {
+        let off = Set(config.power.iconColorRule?.inactiveStates ?? MediaRemotes.deviceOffStates)
+        let value = state?.state
+        let unavailable = EntityState.isUnavailable(value)
+        let on = value.map { !off.contains($0) } ?? false
+        func command(_ state: String) -> (ServiceCall?, [OptimisticIntent]) {
+            guard case let .service(call, intents) = config.power.action.resolve(entityId: config.controlEntityId, stateOverride: state, displayedState: { _ in state }) else { return (nil, []) }
+            return (call, intents)
+        }
+        let turnOn = command("off"), turnOff = command("on")
+        let optimistic = !turnOn.1.isEmpty || !turnOff.1.isEmpty
+        return TileActionSpec(id: powerActionId, verb: on ? "Turn Off" : "Turn On", symbol: "power", isOn: on,
+            phase: unavailable ? .unavailable : .ready, feedback: optimistic ? .optimistic : .tracked,
+            call: on ? turnOff.0 : turnOn.0, optimistic: optimistic ? (on ? turnOff.1 : turnOn.1) : [])
+    }
     /// The remote.
     public var config: MediaRemoteConfig
 
@@ -38,7 +54,7 @@ public struct MediaTransportActions: TileActionProviding {
     public func actions(for state: EntityState?) -> [TileActionSpec] {
         let value = state?.state
         guard let value, Self.transportStates.contains(value) else {
-            return PowerToggleActions.remote(config).actions(for: state)
+            return [Self.remotePower(config, state: state)]
         }
         let features = state?.attributes["supported_features"]?.number.map { Int($0) }
         func supports(_ bit: Int) -> Bool { features.map { $0 & bit != 0 } ?? true }

@@ -88,37 +88,6 @@ public enum ClimateLogic {
         entity?.attributes["hvac_action"]?.string ?? entity?.state ?? "idle"
     }
 
-    /// A room's away flag: its climate entity's `away_mode_active`, else the global away sensor (web `useThermostatRoomAwayMode`).
-    public static func roomAwayMode(climateEntityId: String, _ lookup: EntityLookup) -> Bool {
-        if case let .bool(value)? = lookup(climateEntityId)?.attributes["away_mode_active"] { return value }
-        return lookup(ClimateConfig.awayModeEntityId)?.state == "on"
-    }
-
-    /// The away notice for the Whole Home section or a room, or `nil` when none shows (web `ThermostatAwayModeDetails`).
-    /// - Parameter useEffectiveMode: The Whole Home section uses the effective mode; rooms use their own flag.
-    public static func awayNotice(climateEntityId: String, useEffectiveMode: Bool, _ lookup: EntityLookup) -> String? {
-        let status = homeAwayStatus(lookup)
-        let entityAway = roomAwayMode(climateEntityId: climateEntityId, lookup)
-        return awayNotice(status: status, entityAway: entityAway, useEffectiveMode: useEffectiveMode,
-                          vacation: lookup(ClimateConfig.vacationModeEntityId)?.state == "on",
-                          awayText: "Away Mode Active. The room may be cooler or warmer than your heat/cool targets to save energy while away.",
-                          vacationText: "Vacation Mode Active. The room may be cooler or warmer than your heat/cool targets to save energy while away.",
-                          unknownText: "Unknown Mode.", unavailableText: "Unavailable Mode.", separator: " ")
-    }
-
-    /// The canonical visibility/selection rule with caller-owned copy and injected status.
-    public static func awayNotice(status: HomeAwayStatus, entityAway: Bool, useEffectiveMode: Bool, vacation: Bool,
-                                  awayText: String, vacationText: String, unknownText: String,
-                                  unavailableText: String, separator: String) -> String? {
-        let away = useEffectiveMode ? isEffectivelyAway(state: status.state, fallbackAway: entityAway) : entityAway
-        let showsStatus = ["Away", "Unknown", "Unavailable"].contains(status.state)
-        guard away || showsStatus else { return nil }
-        if status.state == "Away" || away {
-            return vacation ? vacationText : awayText
-        }
-        return (status.state == "Unknown" ? unknownText : unavailableText) + separator + status.reason
-    }
-
     /// Automatic Thermostat is explicitly off (the page shows a warning).
     public static func showsIntegrationWarning(_ lookup: EntityLookup) -> Bool {
         lookup(ClimateConfig.integrationEntityId)?.state == "off"

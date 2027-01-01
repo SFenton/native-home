@@ -8,7 +8,7 @@ import os
 /// detector, notice and switch tiles (`.agents/design/state-styles.md`). Values only, so the Studio can author one; tiles apply it by id.
 ///
 /// ``resolve(_:entityId:)`` turns an entity state into the four layers of the look and the disc's action; ``spec(for:entityId:requestInFlight:)``
-/// gives the action as the ``TileActionSpec`` the disc runs. The built-in styles are in `StateStyle+BuiltIn`.
+/// gives the action as the ``TileActionSpec`` the disc runs.
 public struct StateStyle: Equatable, Sendable, Identifiable {
     /// The id tiles apply it by: `garage-door`, `lock`, `robot`.
     public var id: String
@@ -74,12 +74,11 @@ public struct StateStyle: Equatable, Sendable, Identifiable {
     }
 
     /// The four layers and the action for `state`. A missing or unavailable entity is the unknown class whatever the map says, and
-    /// every map has an unknown rule (see ``init(id:name:domain:actionId:rules:request:togglesDisc:drawsErrorDisc:)``). A state a
-    /// built-in style does not list falls to its fallback and is reported once, so a state Home Assistant adds is noticed.
+    /// every map has an unknown rule. A state an authored style does not list falls to its fallback and is reported once.
     public func resolve(_ state: EntityState?, entityId: String) -> StateResolution {
         let value = state?.state
         let rule = EntityState.isUnavailable(value) ? unknownRule(for: value) : self.rule(for: value)
-        if let value, !EntityState.isUnavailable(value), rule.states.isEmpty, Self.builtIn(id: id) == self {
+        if let value, !EntityState.isUnavailable(value), rule.states.isEmpty {
             Self.reportUnlisted(value, style: id)
         }
         let supported = Self.features(state)

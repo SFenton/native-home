@@ -47,7 +47,6 @@ enum ServerUIModelReads {
     /// The read fields of a model source and what each reads as; `nil` when the model is not read by name.
     static func fields(_ source: D.Source) -> [String: D.ScalarKind]? {
         switch source {
-        case .powerToggle: ["stateText": .string, "isOn": .boolean, "phase": .string, "isError": .boolean]
         case .inventorySummary, .todoCounts, .roomDevice: ["stateText": .string, "phase": .string]
         case .homeStatus:
             ["stateText": .string, "phase": .string, "state": .string, "isActive": .boolean,

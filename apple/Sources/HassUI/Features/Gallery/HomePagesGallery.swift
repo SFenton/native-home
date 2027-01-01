@@ -51,7 +51,7 @@ final class PageGalleryRecorder: HassServiceCalling {
         switch (domain, service) {
         // Gallery-only, so a journey and the motion perf test can flip a remote's action set from the page: Cinema Streamer's Power
         // turns it on as playing (transport and volume), and Next on it stops it (Power again).
-        case ("script", _) where !ScriptPowerActions.toggleScript.isEmpty && service == ScriptPowerActions.toggleScript:
+        case ("script", "demo_room_power_toggle"):
             if shieldWasOn { update(Self.mediaStreamer) { $0.state = "playing" } }
         case ("media_player", "media_next_track") where target == Self.mediaStreamer:
             update(Self.mediaStreamer) { $0.state = "off" }
@@ -117,15 +117,10 @@ enum HomePageFixtures {
 
     static var states: [EntityState] { MediaRemoteFixtures.states + media + customLights + sprinklers }
 
-    /// The scripted devices' booleans come from ``ScriptPowerActions/all`` (the document); the demo
-    /// document's own tiles for them are seeded too. The last device reads on.
     static var media: [EntityState] {
         [entity("media_player.demo_living_room_1", "playing"),
          entity("input_boolean.demo_switch_1", "off"),
          entity("input_boolean.demo_input_boolean_5", "on")]
-            + ScriptPowerActions.all.enumerated().map { index, device in
-                entity(device.activeEntityId, index == ScriptPowerActions.all.count - 1 ? "on" : "off")
-            }
     }
 
     static var customLights: [EntityState] {

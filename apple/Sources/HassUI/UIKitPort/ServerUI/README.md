@@ -1,5 +1,7 @@
 # Composition collections, forms and shell
 
+W06: `UKServerUIPage` binds generic inline alerts and staged tile artwork. Remote entity pictures are same-origin HA paths only; unavailable, redacted and failed images retain the authored SF Symbol.
+
 This is the shared UIKit composition path, not a page-ID-to-controller router. It is the app's only root: the layout
 comes from the publication Home Assistant stores (`fenton_home/ui_publication`), followed over the app's one websocket
 and cached as the last good one per server ([architecture](../../../../../.agents/platforms/apple/architecture.md#server-driven-root)).

@@ -20,7 +20,7 @@ enum UKFormAnnouncements {
 /// A canonical inset-grouped form, embedded without a second vertical scroll owner.
 @MainActor
 final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
-    private(set) var session: (any ServerUIFormSession)?
+    nonisolated(unsafe) private(set) var session: (any ServerUIFormSession)?
     private(set) var opening = false
     private(set) var definition: ServerUICompositionDocument.Form?
     private weak var page: UKServerUIPage?
@@ -199,10 +199,8 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     func control(_ identifier: String) -> UKServerUIFormControl? { controls[identifier] }
 
     var hostsCamera: Bool {
-        if let session = session as? any UKServerUIFormSessionViews { return session.hostsCameraViewfinder }
-        return controls.values.contains {
-            $0.view is any UKFormCameraGeometryHost && $0.view.window != nil && !$0.view.isHidden && $0.view.alpha > 0
-        }
+        // The session is authoritative even before the queued observation removes a retained row from the collection.
+        session?.groups.contains { $0.fields.contains { $0.visible && $0.control == .camera } } == true
     }
 
     /// Applies camera geometry synchronously from the page's layout pass.
@@ -698,6 +696,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
 
     func detach() {
         openTask?.cancel()
+        stopCameras()
         bag.removeAll()
         page?.removeNavigationSubtitleOverride(for: .form)
         do { try session?.discard() }
@@ -710,10 +709,17 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     }
 
     deinit {
-        MainActor.assumeIsolated {
-            do { try session?.discard() }
-            catch { NSLog("ServerUI form release failed: %@", String(describing: type(of: error))) }
+        guard let session else { return }
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { Self.discardReleased(session) }
+        } else {
+            Task { @MainActor in Self.discardReleased(session) }
         }
+    }
+
+    private static func discardReleased(_ session: any ServerUIFormSession) {
+        do { try session.discard() }
+        catch { NSLog("ServerUI form release failed: %@", String(describing: type(of: error))) }
     }
 }
 

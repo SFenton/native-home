@@ -22,8 +22,6 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
     private var choices: [(ServerUIClimateControl.Choice, UKClimateOptionButton, UKClimateOptionRow)] = []
     private var pinnedTarget: String?
     private var rejections = 0
-    private var noticeView: UIView?
-    private var noticeText: String?
     private var link: UKRowButton?
     private var roomTile: UKGlassTileView?
     private var navigate: (ServerUICompositionDocument.Action) -> Void = { _ in }
@@ -66,15 +64,8 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
             failure.clear()
             column.arrangedSubviews.forEach { column.removeArrangedSubview($0); $0.removeFromSuperview() }
             dial = nil; row = nil; toggle = nil; check = nil; picker = nil; hub = nil; choices = []
-            noticeView = nil; noticeText = nil
             link = nil; roomTile?.removeFromSuperview(); roomTile = nil
             statusText = nil; statusHolder = nil; paragraphs = nil; paragraphText = nil
-            if control.props.kind == .notice {
-                isAccessibilityElement = false
-                accessibilityLabel = nil
-                accessibilityValue = nil
-                accessibilityTraits = []
-            }
             column.isHidden = control.props.kind == .roomTile
             build(control, adapter: adapter, context: context)
             if ![.roomTile, .link, .status].contains(control.props.kind) { column.addArrangedSubview(UKFailureCaption(failure)) }
@@ -85,7 +76,6 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
     private func build(_ control: ServerUIClimateControl, adapter: ServerUIClimateAdapter, context: UKContext) {
         let props = control.props
         switch props.kind {
-        case .notice: break
         case .status where props.presentation == .headline || props.presentation == .metric || props.presentation == .paragraphs:
             let content: UIView
             if props.presentation == .paragraphs {
@@ -222,32 +212,7 @@ final class UKServerUIClimateControl: UIView, UKGridWrapping {
         let props = definition.props
         let pending = context.valuesPending
         let enabled = !pending && adapter.isEnabled
-        if let notice = props.notice {
-            let text = pending ? props.loadingText : adapter.notice(notice)
-            isHidden = text == nil
-            if text != noticeText {
-                if let noticeView { column.removeArrangedSubview(noticeView); noticeView.removeFromSuperview() }
-                noticeText = text
-                if let text {
-                    let identifier = accessibilityIdentifier ?? definition.node.id
-                    let view: UIView
-                    if context.surface == .sheet {
-                        let row = UKRowView(.init(text, symbol: ServerUISymbolFallback.resolve(props.icon), style: .form), surface: .sheet)
-                        row.isAccessibilityElement = true
-                        row.accessibilityLabel = text
-                        row.accessibilityIdentifier = identifier
-                        view = row
-                    } else {
-                        view = UKClimateNoticeView(text: text, symbol: ServerUISymbolFallback.resolve(props.icon),
-                                                   isWarning: notice.isWarning, identifier: identifier)
-                    }
-                    noticeView = view
-                    column.insertArrangedSubview(view, at: 0)
-                }
-            }
-        } else {
-            isHidden = props.kind == .check && (adapter.configuration.trackingGate?.trackedEntityId).flatMap(adapter.shown) == "on"
-        }
+        isHidden = props.kind == .check && (adapter.configuration.trackingGate?.trackedEntityId).flatMap(adapter.shown) == "on"
         if dial?.isEditing != true {
             let changedTarget = pinnedTarget != nil && pinnedTarget != adapter.target
             pinnedTarget = adapter.target

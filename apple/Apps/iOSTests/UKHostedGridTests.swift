@@ -39,6 +39,15 @@ final class UKHostedGridTests: XCTestCase {
         XCTAssertGreaterThan(wide.frames[1].width, plain.frames[1].width)
     }
 
+    func testAnAuthoredSpanKeepsItsTrackWhenItsTileDeclaresAWiderMinimum() {
+        let solution = UKGridSolver.solve(width: 350, configuration: .init(), spans: [1, 1, 1],
+                                           headers: [false, false, false], minimums: [272, 0, 0],
+                                           automatic: [false, true, true]) { _, _ in 60 }
+        XCTAssertEqual(solution.frames[0].minY, solution.frames[1].minY, accuracy: 1)
+        XCTAssertLessThan(solution.frames[0].width, 350)
+        XCTAssertEqual(solution.frames[2].width, 350, accuracy: 1)
+    }
+
     func testAColumnFloorNeverCapsATilesSpan() {
         var config = UKGridConfiguration()
         config.minimumColumns = 2

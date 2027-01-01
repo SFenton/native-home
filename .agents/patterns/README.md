@@ -1,5 +1,7 @@
 # Patterns
 
+W06: state tiles use document-authored styles; artwork is a staged asset or a same-origin HA entity picture. Inline alerts are condition-driven generic surfaces, not climate-specific nodes.
+
 > **What:** cross-screen behaviors with one canonical component each. **Read when:** touching any shared behavior.
 
 **The registry is the index.** [`contracts/patterns.json`](../../contracts/patterns.json) holds one record per pattern (canonical components, owned files, keywords, related patterns, status, regex guards) and [`contracts/components.json`](../../contracts/components.json) maps every shared view and modifier to its pattern, tests and system-API note. Ask it, do not scan this table: `python3 tools/pattern_guard.py which <path>…` (who owns a file), `index` (the compact index), `changed --base origin/main` (patterns your diff touches, and whether their docs moved) and no argument (validate the registry and run the guards, which `pr-checks` runs, with `components_index.py --check` and `jev_ask.py sync --check`). A new pattern needs its doc here, a record in the registry and a row below.

@@ -12,7 +12,7 @@ else:
 KINDS = json.loads((ROOT / "tools/state_space/kinds.json").read_text(encoding="utf-8"))
 HA = json.loads((ROOT / "tools/state_space/ha-states-2026.11.0.json").read_text(encoding="utf-8"))
 SHAPE = ROOT / "apple/Sources/HassCore/ServerUIComposition/ServerUICompositionShape.swift"
-STYLES = ROOT / "apple/Sources/HassCore/TileActions/StateStyle+BuiltIn.swift"
+STYLES = ROOT / "apple/Tests/HassCoreTests/TileActions/StateStyleFixtures.swift"
 ROOM = ROOT / "apple/Sources/HassCore/Rooms/RoomModel.swift"
 GOLDEN = ROOT / "apple/Tests/HassCoreTests/StateGolden/state-golden.json"
 SPACE = ROOT / "apple/Tests/HassCoreTests/StateGolden/state-space.json"
@@ -48,10 +48,10 @@ class RegistryAgainstSchemaTests(unittest.TestCase):
         registry = {k["room_kind"] for k in KINDS["kinds"] if k["family"] == "room-card"}
         self.assertEqual(registry, native)
 
-    def test_state_style_kinds_match_the_built_in_styles(self):
-        built_in = set(re.findall(r'StateStyle\(\s*id: "([a-z-]+)"', STYLES.read_text(encoding="utf-8")))
+    def test_state_style_kinds_match_the_generic_style_fixtures(self):
+        fixtures = set(re.findall(r'StateStyle\(\s*id: "([a-z-]+)"', STYLES.read_text(encoding="utf-8")))
         registry = {k["style"] for k in KINDS["kinds"] if k["family"] == "state-style"}
-        self.assertEqual(registry, built_in)
+        self.assertEqual(registry, fixtures)
 
 
 class RegistryAgainstStatesTests(unittest.TestCase):

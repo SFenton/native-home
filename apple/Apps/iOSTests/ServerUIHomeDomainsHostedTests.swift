@@ -28,7 +28,7 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         }
         let ids = publication.document.dataSources.flatMap { source -> [String] in
             if case .homeStatus(_, let config) = source { return config.entityIds }
-            if case .homeLight(_, let entity, let members) = source { return [entity] + members }
+            if case .haEntity(_, .literal(let entity)) = source { return [entity] }
             if case .climate(_, let config) = source {
                 return config.commandEntityIds + [config.sensorEntityId, config.occupancyEntityId].compactMap { $0 }
                     + (config.tracking.map { [$0.policyEntityId] + $0.rooms.flatMap { [$0.selectedEntityId, $0.criticalEntityId, $0.occupiedOnlyEntityId] } } ?? [])
@@ -81,42 +81,16 @@ final class ServerUIHomeDomainsHostedTests: XCTestCase {
         let home = try XCTUnwrap(host.publication.document.pages.first { $0.id == "page-home" })
         let section = home.surface.components[2]
         XCTAssertTrue(host.bindings.roomVisible(section))
-        let power = try XCTUnwrap(host.bindings.powers["hc-guest-0"])
         let id = try XCTUnwrap(host.bindings.entityID(for: "hc-guest-0").value)
-        try power.perform(entityID: id, spec: power.projection(entityID: id, symbol: "person").spec)
+        let task = Task { try await caller.callService("input_boolean", "turn_on", data: ["entity_id": id]) }
         for _ in 0..<30 where caller.continuation == nil { await Task.yield() }
         XCTAssertNotNil(caller.continuation)
         guard case .homeStatus(_, let guests) = host.bindings.definitions["hc-guests-status"] else { return XCTFail("Guest aggregate") }
         host.pageContext.store.apply(guests.entityIds.map { EntityState(entityId: $0, state: "off") })
-        power.actions[id]?.overlay.reset(id)
         XCTAssertTrue(host.bindings.roomVisible(section), "A hidden aggregate must not remove an in-flight child.")
         caller.finish()
-        await power.actions[id]?.waitForCalls()
-        for _ in 0..<30 where power.hasPendingIntent { await Task.yield() }
+        try await task.value
         XCTAssertFalse(host.bindings.roomVisible(section))
-    }
-
-    func testRoomPowerUpdatesDetailAndPinsSourceUntilTheHeldCallCompletes() async throws {
-        let caller = GuestHeldCaller()
-        defer { caller.finish() }
-        let host = try host(caller: caller)
-        let source = try XCTUnwrap(host.bindings.lights.values.first { !$0.memberEntityIds.isEmpty })
-        let memberID = try XCTUnwrap(source.memberEntityIds.first)
-        let member = try XCTUnwrap(host.bindings.lights.values.first { $0.entityId == memberID })
-        let task = try source.performRoomPower(title: "Demo Room", expected: source.roomPower(title: "Demo Room"))
-        XCTAssertEqual(member.shown?.state, "off")
-        for _ in 0..<30 where caller.continuation == nil { await Task.yield() }
-        source.actions.overlay.reset(source.entityId)
-        source.memberEntityIds.forEach { source.actions.overlay.reset($0) }
-        XCTAssertTrue(source.hasPendingIntent)
-        let old = try XCTUnwrap(host.publication.document.dataSources.first { host.bindings.lights[$0.id] === source })
-        let changed = host.publication.document.dataSources.map {
-            $0.id == old.id ? ServerUICompositionDocument.Source.homeLight(id: old.id, entityId: "light.demo_other") : $0
-        }
-        XCTAssertThrowsError(try host.bindings.validateReplacement(changed))
-        caller.finish()
-        await task.value
-        XCTAssertFalse(source.hasPendingIntent)
     }
 
     func testAnEntityRoomTileFollowsItsLiveReadingWithoutFillingOrNavigating() throws {

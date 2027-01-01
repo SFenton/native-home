@@ -440,12 +440,11 @@ final class ServerUIRendererNavigationTests: XCTestCase {
         XCTAssertTrue(nav.topViewController === root)
     }
 
-    func testPublicationAndEntityUpdatesRetainUnaffectedControllersTilesAndPowerModel() throws {
+    func testPublicationAndEntityUpdatesRetainUnaffectedTilesAndEntityBoxes() throws {
         let (host, window, _) = try ServerUIRendererFixture.host()
         defer { window.isHidden = true }
         let root = try ServerUIRendererFixture.root(host)
         let tile = try XCTUnwrap(root.nodes["node-output"]?.view as? UKGlassTileView)
-        let power = try XCTUnwrap(host.bindings.powers["source-power"])
         let box = host.pageContext.store.entity("switch.demo_lamp")
         var next = try ServerUIRendererFixture.json()
         next = try ServerUIRendererFixture.changing(next, path: "/revision", to: .number(2))
@@ -456,13 +455,12 @@ final class ServerUIRendererNavigationTests: XCTestCase {
         HostedPage.until { tile.model.subtitle == "On" }
         XCTAssertTrue(try ServerUIRendererFixture.root(host) === root)
         XCTAssertTrue(root.nodes["node-output"]?.view === tile)
-        XCTAssertTrue(host.bindings.powers["source-power"] === power)
         XCTAssertTrue(host.pageContext.store.entity("switch.demo_lamp") === box)
         XCTAssertEqual(tile.model.subtitle, "On")
     }
 
     /// The same hosted accessibility journey runs unchanged on iPhone, Duo and iPad.
-    func testVoiceOverPowerActivationUsesCanonicalSemanticsAndSendsOneExplicitCall() async throws {
+    func testVoiceOverReadOnlyStateTileKeepsCanonicalSemanticsWithoutACommand() async throws {
         let (host, window, caller) = try ServerUIRendererFixture.host()
         defer { window.isHidden = true }
         let root = try ServerUIRendererFixture.root(host)
@@ -470,13 +468,9 @@ final class ServerUIRendererNavigationTests: XCTestCase {
         let body = try XCTUnwrap(tile.accessibilityElements?.first as? UKTileAccessibilityElement)
         XCTAssertEqual(body.accessibilityLabel, "Sample Output")
         XCTAssertEqual(body.accessibilityValue, "Off")
-        XCTAssertTrue(body.accessibilityTraits.contains(.button))
-        XCTAssertTrue(body.accessibilityActivate())
-        let power = try XCTUnwrap(host.bindings.powers["source-power"])
-        let actions = try XCTUnwrap(power.actions["switch.demo_lamp"])
-        await actions.waitForCalls()
-        XCTAssertEqual(caller.calls, ["switch.turn_on"])
-        XCTAssertEqual(caller.data.first?["entity_id"] as? String, "switch.demo_lamp")
+        XCTAssertFalse(body.accessibilityTraits.contains(.button))
+        XCTAssertFalse(body.accessibilityActivate())
+        XCTAssertTrue(caller.calls.isEmpty)
     }
 
     func testFullHeightModalHasLocalPathAndBlocksTabSwitchThenDismissesBeforePush() throws {
@@ -611,43 +605,6 @@ final class ServerUIRendererNavigationTests: XCTestCase {
             XCTAssertTrue(root.nodes["node-orbit-grid"]?.view === identity)
             XCTAssertEqual(grid.configuration.minCellWidth, UKFont.scaled(150, relativeTo: .subheadline, traits: root.traitCollection), accuracy: 0.01)
         }
-    }
-
-    func testPendingNodeTargetReplacementRejectsWithoutBlockingUnrelatedCopy() async throws {
-        var fixture = try ServerUIRendererFixture.json()
-        guard case .array(let sources) = fixture["document"]?["dataSources"] else { return XCTFail("Fixture sources") }
-        let other: JSONValue = .object([
-            "id": .string("source-other"), "kind": .string("model"), "model": .string("power-toggle@1"),
-            "inputs": .object(["entityId": .object(["type": .string("literal"), "value": .string("switch.demo_other")])]),
-        ])
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/dataSources", to: .array(sources + [other]))
-        let (host, window, caller) = try ServerUIRendererFixture.host(publication: ServerUIRendererFixture.publication(fixture))
-        defer { window.isHidden = true }
-        let root = try ServerUIRendererFixture.root(host)
-        guard case .grid(let grid) = root.definition.components[0], case .actionTile(let tile) = grid.children[0] else {
-            return XCTFail("Fixture power tile")
-        }
-        XCTAssertNoThrow(try host.perform(.domain(tile.action), from: root, symbol: tile.icon.name))
-        XCTAssertTrue(host.bindings.powers["source-power"]?.hasPendingIntent == true)
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/revision", to: .number(2))
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/0/title", to: .string("Revised Canvas"))
-        XCTAssertNoThrow(try host.validateUpdate(ServerUIRendererFixture.publication(fixture)))
-        fixture = try ServerUIRendererFixture.changing(fixture,
-            path: "/document/pages/0/components/0/children/0/binding/sourceId", to: .string("source-other"))
-        fixture = try ServerUIRendererFixture.changing(fixture,
-            path: "/document/pages/0/components/0/children/0/action/sourceId", to: .string("source-other"))
-        XCTAssertThrowsError(try host.validateUpdate(ServerUIRendererFixture.publication(fixture))) {
-            XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .interactionBlocked)
-        }
-        XCTAssertEqual(host.bindings.entityID(for: "source-power").value, "switch.demo_lamp")
-        XCTAssertEqual(host.publication.revision, 1)
-        let power = try XCTUnwrap(host.bindings.powers["source-power"])
-        await power.actions["switch.demo_lamp"]?.waitForCalls()
-        XCTAssertEqual(caller.calls, ["switch.turn_on"])
-        host.pageContext.store.apply([EntityState(entityId: "switch.demo_lamp", state: "on")])
-        let completed = await FeatureHost.settleAsync(until: { !power.hasPendingIntent })
-        XCTAssertTrue(completed)
-        XCTAssertNoThrow(try host.validateUpdate(ServerUIRendererFixture.publication(fixture)))
     }
 
     func testMovingAKeyedNodeBetweenColumnAndGridKeepsItAttachedAndRetainsIdentity() throws {

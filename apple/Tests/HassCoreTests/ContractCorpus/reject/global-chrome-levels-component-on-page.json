@@ -14,7 +14,6 @@
     "sh.composition@1",
     "sh.grid@1",
     "sh.page@1",
-    "sh.power-toggle@1",
     "sh.sheet-levels@1",
     "sh.sheet@1",
     "sh.shell@1",
@@ -236,7 +235,7 @@
             "children": [
               {
                 "id": "node-output",
-                "type": "action-tile",
+                "type": "navigation-tile",
                 "title": "Sample Output",
                 "icon": {
                   "type": "sf-symbol",
@@ -247,27 +246,19 @@
                 "layout": {
                   "span": 1
                 },
-                "binding": {
-                  "sourceId": "source-power",
-                  "projection": "power-tile@1"
-                },
                 "props": {
-                  "family": "lights",
-                  "bodyActionId": "power",
-                  "actionOrder": [
-                    "power"
-                  ],
-                  "stateText": "provider",
-                  "feedback": "policy"
+                  "selected": "navigation-path",
+                  "subtitle": {
+                    "type": "literal",
+                    "value": "Sample output"
+                  }
                 },
                 "action": {
-                  "type": "domain",
-                  "sourceId": "source-power",
-                  "intent": "power.toggle",
-                  "feedback": "policy",
-                  "confirmation": {
-                    "type": "policy"
-                  }
+                  "type": "push",
+                  "pageId": "page-orbit",
+                  "arguments": {},
+                  "origin": "sender",
+                  "duplicate": "reuse-nearest"
                 }
               },
               {
@@ -284,7 +275,6 @@
                   "span": 1
                 },
                 "props": {
-                  "family": "neutral",
                   "selected": "navigation-path",
                   "subtitle": {
                     "type": "literal",
@@ -381,7 +371,6 @@
               "span": 1
             },
             "props": {
-              "family": "neutral",
               "selected": "navigation-path",
               "subtitle": {
                 "type": "literal",
@@ -568,7 +557,6 @@
               "span": 1
             },
             "props": {
-              "family": "neutral",
               "selected": "navigation-path",
               "subtitle": {
                 "type": "literal",
@@ -597,7 +585,6 @@
               "span": 1
             },
             "props": {
-              "family": "neutral",
               "selected": "navigation-path",
               "subtitle": {
                 "type": "literal",
@@ -629,13 +616,10 @@
       },
       {
         "id": "source-power",
-        "kind": "model",
-        "model": "power-toggle@1",
-        "inputs": {
-          "entityId": {
-            "type": "literal",
-            "value": "switch.demo_lamp"
-          }
+        "kind": "ha-entity",
+        "entityId": {
+          "type": "literal",
+          "value": "switch.demo_lamp"
         }
       }
     ],
@@ -674,7 +658,6 @@
             "unavailable": "fallback"
           },
           "props": {
-            "family": "neutral",
             "selected": "navigation-path",
             "subtitle": {
               "type": "literal",

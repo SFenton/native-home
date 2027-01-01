@@ -20,7 +20,8 @@ final class OnScreenMonitor {
     private weak var view: UIView?
     private let onChange: @MainActor (Bool) -> Void
     private(set) var isOnScreen = false
-    nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+    // Foundation tokens are removed in deinit; registration only happens while the main-actor owner is alive.
+    private nonisolated(unsafe) var observers: [NSObjectProtocol] = []
     private var offsetObservations: [NSKeyValueObservation] = []
     private var lastWindowSize: CGSize?
     private var inTransition = false
@@ -31,7 +32,7 @@ final class OnScreenMonitor {
         self.onChange = onChange
     }
 
-    nonisolated deinit {
+    deinit {
         settleTask?.cancel()
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
     }

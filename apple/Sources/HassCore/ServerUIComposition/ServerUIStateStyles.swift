@@ -13,43 +13,34 @@ public let serverUIWakeTileFaceCapability = "sh.wake-tile-face@1"
 
 /// A document's style library: the saved styles a `state-tile` applies by id, decoded into the L7a ``StateStyle`` values.
 ///
-/// The wire shape is `{ "type": "state-styles@1", "styles": [{ id, name, base?, domain, actionId?, togglesDisc?, drawsErrorDisc?,
+/// The wire shape is `{ "type": "state-styles@1", "styles": [{ id, name, domain, actionId?, togglesDisc?, drawsErrorDisc?,
 /// rules, fallback, request? }] }`; a rule is `{ states, class, active, icon?, text?, indicator?, colour?, action? }` and the
 /// fallback is a rule that names no state (`docs/native-composition.md`, State styles in the Studio repository). The decoder only
 /// reads what the shape check has already approved; a gap at run time degrades the tile and never rejects the layout.
 public struct ServerUIStateStyleLibrary: Equatable, Sendable {
-    /// A saved style and the built-in style it was made from.
-    public struct Entry: Equatable, Sendable {
-        /// The style the tile resolves through.
-        public let style: StateStyle
-        /// The built-in style id it duplicates, or nil for a style made from nothing.
-        public let base: String?
-    }
-
     /// The saved styles, in document order.
-    public let entries: [Entry]
+    public let styles: [StateStyle]
 
-    /// An empty library: built-in styles only.
-    public static let empty = ServerUIStateStyleLibrary(entries: [])
+    public static let empty = ServerUIStateStyleLibrary(styles: [])
 
-    init(entries: [Entry]) { self.entries = entries }
+    init(styles: [StateStyle]) { self.styles = styles }
 
     /// Whether any style carries a per-state fill or hidden words, which need `sh.state-style-fills@1`.
     public var usesFills: Bool {
-        entries.contains { $0.style.hiddenWords != nil || $0.style.rules.contains { $0.fill != nil } }
+        styles.contains { $0.hiddenWords != nil || $0.rules.contains { $0.fill != nil } }
     }
 
     /// Whether any rule names the ink of its state line on a fill, which needs `sh.tile-ink@1`.
-    public var usesFillInk: Bool { entries.contains { $0.style.rules.contains { $0.fillInk != nil } } }
+    public var usesFillInk: Bool { styles.contains { $0.rules.contains { $0.fillInk != nil } } }
 
     /// Whether any rule or fallback names an icon colour, which needs `sh.state-style-glyph-tint@1`.
-    public var usesGlyphTint: Bool { entries.contains { $0.style.rules.contains { $0.glyphTint != nil } } }
+    public var usesGlyphTint: Bool { styles.contains { $0.rules.contains { $0.glyphTint != nil } } }
 
     /// The saved style with `id`.
-    public func style(id: String) -> StateStyle? { entries.first { $0.style.id == id }?.style }
+    public func style(id: String) -> StateStyle? { styles.first { $0.id == id } }
 }
 
-/// What a `state-tile` binds: the entity, a library style by id, the tile's own built-in style, and per-state overrides.
+/// What a `state-tile` binds: the entity, a library style by id, and per-state overrides.
 public struct ServerUIStateTileBinding: Equatable, Sendable {
     /// One state's override of single layers; a nil layer is untouched.
     public struct Override: Equatable, Sendable {
@@ -69,21 +60,15 @@ public struct ServerUIStateTileBinding: Equatable, Sendable {
     public let entityId: String
     /// The library style to apply.
     public let styleId: String?
-    /// The tile's own built-in style: used when ``styleId`` is unknown or the device lacks the capability.
-    public let builtIn: String?
     /// The per-state overrides.
     public let overrides: [Override]
 
-    /// The style the tile shows, or nil when none resolves (no authored style, no built-in): the tile then draws the unknown look.
-    ///
-    /// An unknown style id falls back to the tile's built-in style, and a device without the capability (`capability` false) uses
-    /// the built-in style alone: neither rejects the layout. Overrides apply to whichever style resolved.
+    /// The style the tile shows, or nil when none resolves: the tile then draws the unknown look.
     /// - Parameters:
     ///   - library: The document's library, if it carries one.
     ///   - capability: Whether this device negotiated ``serverUIStateStyleCapability``.
     public func resolve(in library: ServerUIStateStyleLibrary?, capability: Bool = true) -> StateStyle? {
-        let authored = capability ? styleId.flatMap { library?.style(id: $0) } : nil
-        guard let style = authored ?? builtIn.flatMap({ StateStyle.builtIn(id: $0) }) else { return nil }
+        guard capability, let style = styleId.flatMap({ library?.style(id: $0) }) else { return nil }
         return capability ? style.applying(overrides) : style
     }
 }
@@ -129,7 +114,18 @@ extension ServerUICompositionDocument {
         public var ground = ServerUITileGround()
         /// Swipe to adjust (`sh.tile-swipe@1`); `nil` is off.
         public var swipe: ServerUITileSwipe? = nil
+        public var artwork: ServerUITileArtwork? = nil
     }
+}
+
+public struct ServerUITileArtwork: Equatable, Sendable {
+    public enum Source: Equatable, Sendable { case asset(String), entityPicture(String) }
+    public enum Placement: String, Sendable { case icon, fill }
+    public enum Fit: String, Sendable { case contain, cover }
+    public let source: Source
+    public let placement: Placement
+    public let fit: Fit
+    public let background: ServerUICompositionDocument.TileFill?
 }
 
 // MARK: - Overrides
@@ -185,7 +181,7 @@ enum ServerUIStateStyles {
 
     static func decodeLibrary(_ json: JSONValue, at pointer: String) -> (library: ServerUIStateStyleLibrary, issues: [Issue]) {
         var issues: [Issue] = []
-        var entries: [ServerUIStateStyleLibrary.Entry] = []
+        var styles: [StateStyle] = []
         for (index, item) in (json["styles"]?.array ?? []).enumerated() {
             let path = "\(pointer)/styles/\(index)"
             let rules = (item["rules"]?.array ?? []).enumerated().map { offset, rule in
@@ -203,9 +199,9 @@ enum ServerUIStateStyles {
                 rules: rules + [fallbackRule], request: item["request"].map(decodeRequest),
                 togglesDisc: item["togglesDisc"]?.bool ?? false, drawsErrorDisc: item["drawsErrorDisc"]?.bool ?? false,
                 hiddenWords: item["hiddenWords"]?.string)
-            entries.append(.init(style: style, base: item["base"]?.string))
+            styles.append(style)
         }
-        return (ServerUIStateStyleLibrary(entries: entries), issues)
+        return (ServerUIStateStyleLibrary(styles: styles), issues)
     }
 
     /// The rule's class, indicator, colour and action agree: the unknown states are the unknown class, the arc never meets an action, and
@@ -318,14 +314,12 @@ enum ServerUIStateStyles {
                 colour: item["colour"]?.string.flatMap(StateColour.init(rawValue:)))
         }
         let binding = ServerUIStateTileBinding(
-            entityId: json["entityId"]?.string ?? "", styleId: json["styleId"]?.string, builtIn: json["builtIn"]?.string, overrides: overrides)
-        if binding.styleId == nil, binding.builtIn == nil { issues.append(Issue(.invalidCombination, pointer)) }
+            entityId: json["entityId"]?.string ?? "", styleId: json["styleId"]?.string, overrides: overrides)
         let authored = binding.styleId.flatMap { library?.style(id: $0) }
         let domain = String(binding.entityId.prefix { $0 != "." })
         if let authored, authored.domain != domain { issues.append(Issue(.invalidCombination, pointer + "/entityId")) }
-        let builtIn = binding.builtIn.flatMap { StateStyle.builtIn(id: $0) }
-        if let builtIn, builtIn.domain != domain { issues.append(Issue(.invalidCombination, pointer + "/builtIn")) }
-        let effective = authored ?? builtIn
+        if let styleId = binding.styleId, authored == nil { issues.append(Issue(.invalidReference, pointer + "/styleId")) }
+        let effective = authored
         var seen = Set<String>()
         for (index, item) in overrides.enumerated() {
             let path = "\(pointer)/overrides/\(index)"
