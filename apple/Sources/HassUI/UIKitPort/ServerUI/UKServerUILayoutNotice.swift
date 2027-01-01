@@ -95,9 +95,9 @@ final class UKServerUILayoutNoticeView: UIView {
         accessibilityIdentifier = "server-ui.production.status"
         accessibilityContainerType = .semanticGroup
 
-        let glass = UKGlassView(shape: .rounded(HassTokens.Radius.module), material: .systemThickMaterial)
-        addSubview(glass)
-        glass.ukPin(to: self)
+        let card = UKNoticeCard()
+        addSubview(card)
+        card.ukPin(to: self)
 
         glyph.preferredSymbolConfiguration = .init(textStyle: .title3)
         glyph.tintColor = .systemOrange
@@ -146,8 +146,8 @@ final class UKServerUILayoutNoticeView: UIView {
         [top, retry].forEach(column.addArrangedSubview)
         column.axis = .vertical
         column.spacing = HassTokens.Spacing.m
-        glass.contentView.addSubview(column)
-        column.ukPin(to: glass.contentView, insets: UIEdgeInsets(top: HassTokens.Spacing.l, left: HassTokens.Spacing.l,
+        card.contentView.addSubview(column)
+        column.ukPin(to: card.contentView, insets: UIEdgeInsets(top: HassTokens.Spacing.l, left: HassTokens.Spacing.l,
                                                                  bottom: HassTokens.Spacing.l, right: HassTokens.Spacing.l))
         arrange()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: Self, _) in view.arrange() }

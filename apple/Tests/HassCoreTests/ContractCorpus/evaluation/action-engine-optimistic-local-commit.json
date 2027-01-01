@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-local-commit",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "optimistic": [
+          {
+            "target": {
+              "type": "local-state",
+              "stateId": "demo"
+            },
+            "value": {
+              "type": "literal",
+              "value": true
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first"
+    ],
+    "local": true
+  }
+}

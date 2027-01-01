@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "name": "action-engine-latest-wins",
+  "subject": {
+    "kind": "latest",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "calls": [
+      {
+        "id": "first",
+        "domain": "script",
+        "service": "demo_action",
+        "data": {},
+        "response": false
+      }
+    ]
+  },
+  "events": [],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "first"
+    ]
+  }
+}

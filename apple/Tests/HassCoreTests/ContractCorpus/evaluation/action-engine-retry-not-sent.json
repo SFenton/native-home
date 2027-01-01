@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "name": "action-engine-retry-not-sent",
+  "subject": {
+    "kind": "retry",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "retry": {
+          "attempts": 1,
+          "delayMs": 0
+        }
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "error": "not-sent"
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "first"
+    ]
+  }
+}

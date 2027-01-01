@@ -188,6 +188,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"
@@ -210,6 +212,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"
@@ -228,6 +232,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"
@@ -256,6 +262,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"
@@ -278,6 +286,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"
@@ -296,6 +306,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"
@@ -314,6 +326,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"
@@ -332,6 +346,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"
@@ -360,6 +376,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"
@@ -382,6 +400,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "code",
           "clear"

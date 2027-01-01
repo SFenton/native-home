@@ -1852,7 +1852,7 @@
                         "id"
                       ]
                     },
-                    "as": "string",
+                    "as": "number",
                     "missing": "unavailable"
                   }
                 }
@@ -3420,6 +3420,8 @@
         "error": null,
         "busy": true,
         "canSubmit": false,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "scanAgain"
@@ -3470,6 +3472,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "scanAgain"
@@ -3507,7 +3511,9 @@
         },
         "error": "Barcode is already used.",
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
+        "blockingFailureMessage": "Barcode is already used.",
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "scanAgain"
@@ -3555,6 +3561,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "photo",
           "manualDate"
@@ -3590,6 +3598,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "quantity",
@@ -3628,6 +3638,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "quantity",
@@ -3668,7 +3680,9 @@
         },
         "error": "Barcode is already used.",
         "busy": false,
-        "canSubmit": false,
+        "canSubmit": true,
+        "blockingFailureMessage": "Barcode is already used.",
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "quantity",

@@ -1,6 +1,20 @@
 import Foundation
 @preconcurrency import HAKit
 
+public extension JSONValue {
+    /// Home Assistant's outer response field; a missing field never falls back to the command context.
+    func extractingHAResponse() -> JSONValue { self["response"] ?? .null }
+
+    /// Peels one nested service response, only when it is an object.
+    func peelingServiceResponse() -> JSONValue {
+        if case .object? = self["service_response"] { return self["service_response"]! }
+        return self
+    }
+
+    /// Extracts and peels the payload at a transport boundary.
+    func extractingServicePayload() -> JSONValue { extractingHAResponse().peelingServiceResponse() }
+}
+
 /// Something that can call a Home Assistant service and read the `response` member it returns (`return_response`).
 ///
 /// EverShelf's inventory services, form flows and the todo pages read this. ``HassServiceResponding`` is the
@@ -32,7 +46,7 @@ extension HassConnection: EverShelfCalling {
     /// Sends `call_service` with `return_response: true` over the app's websocket, once (no retry across
     /// reconnects, so a mutation is never applied twice).
     public func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable], timeout: Duration?) async throws -> JSONValue {
-        try await callServiceReturningResult(domain, service, data: data, timeout: timeout)["response"] ?? .null
+        try await callServiceReturningResult(domain, service, data: data, timeout: timeout).extractingServicePayload()
     }
 }
 

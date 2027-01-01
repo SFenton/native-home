@@ -109,10 +109,8 @@ public extension WeatherForecast {
     ///   published as an empty success.
     static func extract(from response: JSONValue, entityId: String, kind: WeatherForecastKind) throws -> [WeatherForecast] {
         guard case let .object(root) = response else { throw WeatherForecastError.malformed(kind) }
-        let payload: JSONValue = {
-            if let wrapped = root["service_response"], wrapped != .null { return wrapped }
-            return response
-        }()
+        let payload = response.peelingServiceResponse()
+        _ = root
         guard case let .object(entities) = payload,
               case let .object(entity)? = entities[entityId],
               case let .array(entries)? = entity["forecast"] else { throw WeatherForecastError.malformed(kind) }

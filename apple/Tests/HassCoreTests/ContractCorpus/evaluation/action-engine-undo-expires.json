@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "name": "action-engine-undo-expires",
+  "subject": {
+    "kind": "undo",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "undo": {
+      "message": {
+        "type": "literal",
+        "value": "Changed."
+      },
+      "rollback": true
+    }
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first"
+    ],
+    "toast": true
+  }
+}

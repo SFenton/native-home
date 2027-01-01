@@ -184,6 +184,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "showRequired"
         ],
@@ -211,6 +213,8 @@
         "error": null,
         "busy": true,
         "canSubmit": false,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "showRequired"
         ],
@@ -232,6 +236,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "showRequired"
         ],

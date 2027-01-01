@@ -100,7 +100,7 @@ public final class HassConnectionFormFlowHost: ServerUIFormFlowHost {
                 let result = try await connection.callServiceReturningResult(
                     parts[0], parts[1], target: targetObject ?? [:], data: data.mapValues(\.foundationValue), timeout: request.timeout
                 )
-                return result["response"] ?? .null
+                return result.extractingServicePayload()
             }
 
             var fields: [String: any Sendable] = [
@@ -109,7 +109,7 @@ public final class HassConnectionFormFlowHost: ServerUIFormFlowHost {
             if let target = request.target { fields["target"] = target.foundationValue }
             if request.response { fields["return_response"] = true }
             let result = JSONValue(haData: try await connection.sendCommand("call_service", data: fields, timeout: request.timeout))
-            return request.response ? result["response"] ?? .null : .null
+            return request.response ? result.extractingServicePayload() : .null
         } catch is CommandTimeout {
             throw ServerUIFormFlowHostError.timeout
         } catch {

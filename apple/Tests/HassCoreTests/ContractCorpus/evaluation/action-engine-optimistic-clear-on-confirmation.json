@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-clear-on-confirmation",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "optimistic": [
+          {
+            "target": {
+              "type": "ha-entity",
+              "sourceId": "source",
+              "path": [
+                "state"
+              ]
+            },
+            "value": {
+              "type": "literal",
+              "value": "on"
+            },
+            "revertMs": 1000,
+            "clearOn": "confirmation"
+          }
+        ]
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "live": {
+        "id": "light.demo",
+        "path": [
+          "state"
+        ],
+        "value": "on"
+      }
+    }
+  ],
+  "expected": {
+    "state": "running",
+    "sent": [
+      "first"
+    ]
+  }
+}

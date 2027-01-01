@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-pipeline-patch",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "show",
+        "optimistic": [
+          {
+            "target": {
+              "type": "pipeline-item",
+              "sourceId": "pipeline",
+              "key": {
+                "field": "id",
+                "value": {
+                  "type": "literal",
+                  "value": "one"
+                }
+              }
+            },
+            "revertMs": 1000,
+            "op": "patch",
+            "fields": {
+              "text": {
+                "type": "literal",
+                "value": "new"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "pending": true,
+    "projected": [
+      {
+        "id": "one",
+        "text": "new"
+      }
+    ]
+  }
+}

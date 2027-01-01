@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "name": "action-engine-response-envelope",
+  "subject": {
+    "kind": "response",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "response",
+        "returnResponse": true
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "response"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "response"
+    ]
+  }
+}

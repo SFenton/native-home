@@ -56,6 +56,8 @@ struct UKServerUIReader: ServerUIReading {
     let bindings: UKServerUIBindings
     let viewerSource: UKServerUIViewerSource
     let runner: UKServerUICallRunner?
+    var live = false
+    var local: (@MainActor (String) -> JSONValue?)?
     var controlValue: JSONValue?
     var controlValues: [String: JSONValue] = [:]
 
@@ -134,11 +136,29 @@ struct UKServerUIReader: ServerUIReading {
 
     private func read(sourceId: String, path: [String], unavailableIsText: Bool) -> ServerUIReadResult {
         MainActor.assumeIsolated {
-            guard let source = bindings.definitions[sourceId] else { return .unavailable }
+            guard let source = bindings.definitions[sourceId] else {
+                let value = local?(sourceId) ?? runner?.local(sourceId).flatMap { value in
+                    switch value {
+                    case .string(let value): JSONValue.string(value)
+                    case .boolean(let value): .bool(value)
+                    case .number(let value): .number(value)
+                    }
+                }
+                return value.map { .value($0) } ?? .unavailable
+            }
             guard case .haEntity = source else {
                 // Any model that has read fields reads through the one vocabulary a slot read uses (`ServerUIModelReads`).
                 switch bindings.read(.init(sourceId: sourceId, path: path, kind: .string)) {
-                case .ready(let value): return .value(value)
+                case .ready(let value):
+                    if !live, case .pipeline = source, let collection = bindings.flowCollection?(sourceId) {
+                        let records = runner?.engine.store.project(sourceId, collection.records) ?? collection.records
+                        if let first = records.first {
+                            var value: JSONValue? = first
+                            for segment in path { value = value?[segment] }
+                            return value.map { .value($0) } ?? .unavailable
+                        }
+                    }
+                    return .value(value)
                 case .loading: return .loading
                 case .unavailable: return .unavailable
                 }
@@ -150,8 +170,13 @@ struct UKServerUIReader: ServerUIReading {
             }
             if bindings.context.valuesPending { return .loading }
             guard let state = bindings.context.store.entity(id).state, unavailableIsText || !state.isUnavailable else { return .unavailable }
-            if path == ["state"] { return .value(.string(runner?.pendingState(id) ?? state.state)) }
+            if path == ["state"] {
+                if !live { runner?.live(id, path, .string(state.state)) }
+                return .value(.string(live ? state.state : runner?.pendingState(id) ?? state.state))
+            }
             guard path.first == "attributes" else { return .unavailable }
+            if !live, let value = path.dropFirst().reduce(JSONValue.object(state.attributes) as JSONValue?, { $0?[$1] }) { runner?.live(id, path, value) }
+            if !live, let overlay = runner?.engine.store.entity(id, path) { return .value(overlay) }
             var value: JSONValue? = .object(state.attributes)
             for segment in path.dropFirst() { value = value?[segment] }
             return value.map { .value($0) } ?? .unavailable

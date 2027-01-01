@@ -65,6 +65,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
     var status: ServerUIFormStatus? {
         if flow.engine.done { return nil }
         if let status = flow.status { return status }
+        if currentPrimaryIsSubmit, let message = flow.engine.blockingFailureMessage { return ServerUIFormStatus(message: message, severity: .error, identifier: "formflow.status") }
         guard let error = flow.engine.error else { return nil }
         return ServerUIFormStatus(message: error, severity: .error, identifier: "formflow.status")
     }
@@ -72,7 +73,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
         guard currentPrimaryIsSubmit else { return nil }
         return actionTitle(currentStep.primary)
     }
-    var canSave: Bool { currentPrimaryIsSubmit && !isBusy && primaryEnabled && flow.canSubmit }
+    var canSave: Bool { currentPrimaryIsSubmit && !isBusy && primaryEnabled && flow.canSubmit && !flow.engine.hasUnrecoverableSubmitBlock }
     var error: String? { nil }
     var canReset: Bool { false }
     var resetLabel: String { "Reset Changes" }

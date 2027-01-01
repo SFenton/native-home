@@ -158,6 +158,7 @@ enum UKServerUIStateTileViews {
                 isProjected = false
                 let state = page.context.store.entity(style.entityId).state
                 let entityUnavailable = state?.isUnavailable != false
+                if let state { renderer.callRunner.live(style.entityId, ["state"], .string(state.state)) }
                 inFlightNow = busy && renderer.callRunner.isPending(entityID: style.entityId, node: tile.node.id)
                 face = Self.face(for: tile, binding: style, library: renderer.publication.document.stateStyles,
                                  capability: renderer.stateStylesEnabled, state: state,

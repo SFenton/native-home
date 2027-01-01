@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "name": "action-engine-no-retry-after-timeout",
+  "subject": {
+    "kind": "no",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "retry": {
+          "attempts": 1,
+          "delayMs": 0
+        },
+        "timeoutSeconds": 1
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "tick": 1000
+    }
+  ],
+  "expected": {
+    "state": "failed",
+    "sent": [
+      "first"
+    ],
+    "failure": "Couldn't complete the action."
+  }
+}

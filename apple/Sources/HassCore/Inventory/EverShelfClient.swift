@@ -151,8 +151,7 @@ public final class EverShelfClient {
 
     /// Unwraps EverShelf's optional `service_response` envelope (`serviceResponsePayload`).
     static func payload(_ response: JSONValue) -> JSONValue {
-        if let inner = response["service_response"], case .object = inner { return inner }
-        return response
+        response.peelingServiceResponse()
     }
 
     /// Whole numbers go as `Int` so the service schema's integer fields accept them.

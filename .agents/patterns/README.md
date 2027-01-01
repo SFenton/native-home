@@ -12,6 +12,7 @@
 | [dynamic-grid.md](dynamic-grid.md) | `HassDesign/DynamicGridLayout.swift` | `src/components/core/DynamicGrid.tsx` |
 | [hinge-avoidance.md](hinge-avoidance.md) | `HassDesign/HingeAvoidance.swift`, `HassUI/UIKitPort/Design/UKFoldColumns.swift`, `HassUI/App/Layout/FoldColumns.swift` | none (iPhone Duo and iPad) |
 | [action-tiles.md](action-tiles.md) | `HassDesign/TileActions/TileActionStrip.swift`, `HassDesign/TileActions/TileActionButtonStyle.swift`, `HassCore/TileActions/TileActionSpec.swift` | none (native convention) |
+| [action-toast.md](action-toast.md) | `HassUI/UIKitPort/Design/UKActionToast.swift`, `UKNoticeCard.swift` | Studio Preview2 action toast |
 | [entity-tile.md](entity-tile.md) | `HassUI/UIKitPort/Design/UKGlassTileView.swift` | `src/components/core/GlassTile.tsx` |
 | [list-row-removal.md](list-row-removal.md) | `UIKitPort/Design/UKListUpdater.swift`; rules in `HassDesign/Motion/ListUpdateTransition.swift` | none (native) |
 | [module-list.md](module-list.md) | `HassUI/UIKitPort/Design/UKModule.swift` | none (direction G inset list) |

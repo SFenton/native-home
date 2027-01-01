@@ -1,5 +1,7 @@
 [
   "sh.action-rules@1",
+  "sh.action-sequence@1",
+  "sh.action-undo@1",
   "sh.actions.navigation@1",
   "sh.activity-presentation@1",
   "sh.adaptive-presentation@1",
@@ -139,6 +141,7 @@
   "sh.native-extensions@1",
   "sh.navigation-columns@1",
   "sh.operands@1",
+  "sh.optimistic-targets@1",
   "sh.overlay@1",
   "sh.overview-glyph-tint@1",
   "sh.overview-tile-face@1",

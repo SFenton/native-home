@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "name": "action-engine-form-reopen-ensure",
+  "subject": {
+    "kind": "form",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first"
+    ]
+  }
+}

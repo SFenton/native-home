@@ -1852,7 +1852,7 @@
                         "id"
                       ]
                     },
-                    "as": "string",
+                    "as": "number",
                     "missing": "unavailable"
                   }
                 }
@@ -3332,7 +3332,7 @@
           "after": 0,
           "json": {
             "success": true,
-            "id": "42",
+            "id": 42,
             "product_fingerprint": "fp-42",
             "prepared_food": false
           }
@@ -3409,6 +3409,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "scanAgain"
@@ -3442,6 +3444,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "scanAgain"
@@ -3483,6 +3487,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "photo",
           "manualDate"
@@ -3528,6 +3534,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "photo",
           "manualDate"
@@ -3562,6 +3570,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "photo",
           "manualDate"
@@ -3596,6 +3606,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "quantity",
@@ -3633,6 +3645,8 @@
         "error": null,
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "quantity",
@@ -3673,6 +3687,8 @@
         "error": "Product name is required before adding to Pantry.",
         "busy": false,
         "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
         "visibleFields": [
           "name",
           "quantity",

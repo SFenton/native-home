@@ -62,7 +62,7 @@ final class UKServerUITileSwipeBinding {
         // a tile that draws no inset track gets its full bounds, where the two coincide.
         controller.trackRect = { [weak view] in view?.face.drawnSwipeTrackRect }
         let following = swipe.follow?.mode != nil && swipe.follow?.mode != .none
-        let holdMs = (swipe.action?.optimistic.first?.revertAfterSeconds ?? 4) * 1_000
+        let holdMs = Double(swipe.action?.revertMs ?? 4_000)
         commitEngine = UKServerUIContinuousCommit(policy: swipe.commit, min: swipe.range.min, max: swipe.range.max, step: swipe.range.step,
                                                    detent: swipe.detent, hasZero: !following && swipe.zeroAction != nil,
                                                    hasAction: !following && swipe.action != nil,
@@ -255,7 +255,7 @@ final class UKServerUITileSwipeBinding {
 
     private func commit(_ value: Double, use: ContinuousCommit.Effect.Use, completion: @escaping @MainActor (Bool) -> Void) {
         guard let action = use == .zero ? swipe.zeroAction : swipe.action, let page, let renderer, let view else { completion(true); return }
-        let seconds = action.optimistic.first?.revertAfterSeconds ?? 4
+        let seconds = Double(action.revertMs ?? 4_000) / 1_000
         renderer.activate(.callService(action), from: page, source: view, control: .number(value), site: tile.node.id,
                           confirmed: false, clearing: .confirmation, revertAfter: seconds, completion: completion)
     }

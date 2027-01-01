@@ -16,7 +16,7 @@ public enum RecipeParsing {
     /// The service result's payload: Home Assistant wraps it in `response` (web `recipeServiceResponse`).
     public static func payload(_ result: JSONValue) -> JSONValue {
         guard case .object = result else { return result }
-        return result.first("response", "service_response") ?? result
+        return (result["response"] ?? result).peelingServiceResponse()
     }
 
     /// A card, or nil when it lacks a positive id or a title (web `normalizeRecipeCard`).

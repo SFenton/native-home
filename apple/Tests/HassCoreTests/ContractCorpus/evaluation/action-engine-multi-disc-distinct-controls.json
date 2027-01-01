@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "name": "action-engine-multi-disc-distinct-controls",
+  "subject": {
+    "kind": "multi",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "calls": [
+      {
+        "id": "first",
+        "domain": "script",
+        "service": "demo_action",
+        "data": {},
+        "response": false
+      }
+    ]
+  },
+  "events": [],
+  "expected": {
+    "state": "running",
+    "sent": [
+      "first",
+      "first"
+    ]
+  }
+}

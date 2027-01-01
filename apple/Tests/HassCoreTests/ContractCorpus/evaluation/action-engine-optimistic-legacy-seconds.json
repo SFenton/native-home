@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-legacy-seconds",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "optimistic": [
+          {
+            "sourceId": "source",
+            "value": "on",
+            "revertAfterSeconds": 1,
+            "failsOnTimeout": false
+          }
+        ]
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "tick": 1000
+    }
+  ],
+  "expected": {
+    "state": "running",
+    "sent": [
+      "first"
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "name": "action-engine-ok-when",
+  "subject": {
+    "kind": "ok",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "returnResponse": true,
+        "okWhen": {
+          "type": "compare",
+          "op": "eq",
+          "left": {
+            "type": "literal",
+            "value": 1
+          },
+          "right": {
+            "type": "literal",
+            "value": 2
+          }
+        }
+      }
+    ]
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first"
+    }
+  ],
+  "expected": {
+    "state": "failed",
+    "sent": [
+      "first"
+    ],
+    "failure": "Couldn't complete the action."
+  }
+}
