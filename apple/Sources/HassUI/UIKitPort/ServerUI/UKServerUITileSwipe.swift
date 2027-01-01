@@ -18,13 +18,6 @@ extension UKTileSwipeConfig {
     }
 }
 
-extension UKLightWords {
-    /// The words a document authored, production's for the rest.
-    init(_ words: ServerUIStateWords?) {
-        self.init(on: words?.on, off: words?.off, unavailable: words?.unavailable, level: words?.level)
-    }
-}
-
 /// A swiped `state-tile`: reads the swipe's value, draws it as the band, speaks it, and sends the one call on release through the renderer's one
 /// call path (`HassConnection.callService` behind it). The band stays at the committed value, optimistic, until live state replaces it, the
 /// action's `revertAfterSeconds` pass or the call fails.

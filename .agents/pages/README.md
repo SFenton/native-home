@@ -13,7 +13,6 @@ Full screen map: the coordinator's private dashboard inventory (link kept outsid
 | Climate | `/at-a-glance/thermostat` | [climate/spec.md](climate/spec.md) | Ported ([ios.md](climate/ios.md)) |
 | Chores (+ Groceries, residents' chores, To-Do) | `/at-a-glance/chores` | [chores/spec.md](chores/spec.md) | Ported ([ios.md](chores/ios.md)) |
 | Media | `/at-a-glance/media` | [media/spec.md](media/spec.md) | Ported ([ios.md](media/ios.md)) |
-| Custom Lights | `/at-a-glance/custom-lights` | [custom-lights/spec.md](custom-lights/spec.md) | Ported ([ios.md](custom-lights/ios.md)) |
 | Sprinklers | `/at-a-glance/sprinklers` | [sprinklers/spec.md](sprinklers/spec.md) | Ported ([ios.md](sprinklers/ios.md)) |
 | Settings | `/at-a-glance/settings` | `plans/settings-household-spec.md` | Home Assistant settings modal ([ios.md](settings/ios.md)); Vacation; Admin, Special Device Modes, Guest Controls, car ([household.md](settings/household.md)) |
 | Inventory (All Food, Pantry, Fridge, Freezer, Spice Rack, Cabinet) | `/food-and-recipes/<space>` | [inventory/spec.md](inventory/spec.md) | Pages, item editor and Add Item ([ios.md](inventory/ios.md)); reached from the Food & Recipes hub once it lands |

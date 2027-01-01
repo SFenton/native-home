@@ -104,7 +104,6 @@
       { title: 'Food & Recipes', subtitle: '42 Items • 3 Expiring Soon', symbol: 'fork.knife', fill: 'var(--fam-food-fill)', id: 'food' },
       { title: 'Vacuums', symbol: 'robotic.vacuum', fill: 'var(--fam-cleaning-fill)', id: 'vacuums' },
       { title: 'Media', symbol: 'tv', fill: 'var(--fam-media-fill)', id: 'media' },
-      { title: 'Custom Lights', symbol: 'lightbulb.2', fill: 'var(--ql-custom-lights)', id: 'custom-lights' },
     ];
     if (o.sprinklers !== false) tiles.push({ title: 'Sprinklers', symbol: 'sprinkler.and.droplets', fill: 'var(--fam-water-fill)', id: 'sprinklers' });
     return K.TileGrid({ min: 140, max: 2, items: tiles.map(function (t) {

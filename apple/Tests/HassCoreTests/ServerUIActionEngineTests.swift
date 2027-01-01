@@ -148,6 +148,54 @@ final class ServerUIActionEngineTests: XCTestCase {
     }
 
     @MainActor
+    func testSequencePromptIsReentrantButNotSendingAndInnerWireIsSending() async {
+        var prompt: CheckedContinuation<Bool, Never>?
+        var wire: CheckedContinuation<JSONValue, Never>?
+        var host = ServerUIActionHost { _ in await withCheckedContinuation { wire = $0 } }
+        host.confirm = { _, _ in await withCheckedContinuation { prompt = $0 } }
+        let engine = ServerUIActionEngine(host: host)
+        let sequence = ServerUIActionSequence(evaluating: .object(["steps": .array([
+            .object(["type": .string("confirm"), "title": .string("Open?"), "confirmLabel": .string("Open")]),
+            .object(["type": .string("call-service"), "id": .string("open"), "domain": .string("cover"), "service": .string("open_cover")])
+        ])]))
+        let first = Task { await engine.sequence(sequence, controlKey: "door") }
+        for _ in 0..<100 where prompt == nil { await Task.yield() }
+        XCTAssertNotNil(prompt); XCTAssertFalse(engine.isSending("door")); XCTAssertFalse(engine.isSending(node: "door"))
+        let duplicate = await engine.sequence(sequence, controlKey: "door")
+        XCTAssertEqual(duplicate.state, .ignored)
+        prompt?.resume(returning: true)
+        for _ in 0..<100 where wire == nil { await Task.yield() }
+        XCTAssertNotNil(wire); XCTAssertTrue(engine.isSending("door/open")); XCTAssertTrue(engine.isSending(node: "door"))
+        wire?.resume(returning: .null)
+        let outcome = await first.value
+        XCTAssertEqual(outcome.state, .succeeded); XCTAssertFalse(engine.isSending(node: "door"))
+    }
+
+    @MainActor
+    func testClearingAnAwaitingSequenceDoesNotReleaseANewerPrompt() async {
+        var prompts: [CheckedContinuation<Bool, Never>] = []
+        var host = ServerUIActionHost { _ in .null }
+        host.confirm = { _, _ in await withCheckedContinuation { prompts.append($0) } }
+        let engine = ServerUIActionEngine(host: host)
+        let sequence = ServerUIActionSequence(evaluating: .object(["steps": .array([
+            .object(["type": .string("confirm"), "title": .string("Open?"), "confirmLabel": .string("Open")])
+        ])]))
+        let first = Task { await engine.sequence(sequence, controlKey: "door") }
+        for _ in 0..<100 where prompts.count < 1 { await Task.yield() }
+        engine.clear()
+        let second = Task { await engine.sequence(sequence, controlKey: "door") }
+        for _ in 0..<100 where prompts.count < 2 { await Task.yield() }
+        prompts[0].resume(returning: true)
+        let old = await first.value
+        XCTAssertEqual(old.state, .cancelled)
+        let duplicate = await engine.sequence(sequence, controlKey: "door")
+        XCTAssertEqual(duplicate.state, .ignored)
+        prompts[1].resume(returning: true)
+        let current = await second.value
+        XCTAssertEqual(current.state, .succeeded)
+    }
+
+    @MainActor
     func testUndoRollbackIsolatesSequenceOwnersOnOneVisualSite() async {
         var values: [String: JSONValue] = ["a": .bool(false), "b": .bool(false)]
         var host = ServerUIActionHost { _ in .null }

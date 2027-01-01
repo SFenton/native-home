@@ -36,7 +36,7 @@ Owner request, 2026-11-01: "Rows should inherit from a common component if they 
 | `UKFormLinkRow`, `UKRowLabelView`, `UKClimateToggleRowView`, `UKPredictiveToggleRow` (climate) | glyph, title, subtitle, value, check, switch | form | migrated |
 | `UKGroupedRowButton`, `UKPersonRow` (Your Summary profile) | glyph + title + value + chevron; avatar + name + Home / Away | module, 44 pt | migrated |
 | `UKSetupStatusRow`, `UKLocationStatusRow` | title, value in an ink | module card | migrated |
-| `UKRoomsActionRow` (Custom Lights) | action glyph + title | module, `UKRowButton` | migrated |
+| `UKRoomsActionRow` (sprinkler actions) | action glyph + title | module, `UKRowButton` | migrated |
 | `UKRecipeFactRow`, `UKRecipeTextRow`, `UKRecipeLinkRow`, `UKIngredientRow` | glyph, label, value; text; link; mark + title + chips | module, sheet | migrated |
 | `UKTodoPickerRow`, `UKTodoLabeledRow`, `UKTodoButtonRow` (todo forms) | title + chosen option + chevrons (menu tap target); title + control; ink title + glyph | grouped | migrated |
 | `UKVacuumSettingRow` (vacuum sheet) | glyph, title, switch / menu | form / module | migrated |

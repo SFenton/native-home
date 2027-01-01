@@ -1,0 +1,65 @@
+{
+  "format": 1,
+  "name": "bound-v2-rgb-fill",
+  "note": "A joined RGB list is a bound color.",
+  "subject": {
+    "fill": {
+      "type": "bound-color",
+      "value": {
+        "type": "format",
+        "pattern": "rgb({rgb})",
+        "args": {
+          "rgb": {
+            "type": "collection",
+            "op": "join",
+            "of": {
+              "type": "read",
+              "from": {
+                "type": "source",
+                "sourceId": "source-entity",
+                "path": [
+                  "attributes",
+                  "rgb_color"
+                ]
+              },
+              "as": "list",
+              "missing": "unavailable"
+            },
+            "separator": {
+              "type": "literal",
+              "value": ","
+            }
+          }
+        }
+      },
+      "fallback": {
+        "type": "solid-rgb",
+        "red": 44,
+        "green": 44,
+        "blue": 46
+      }
+    },
+    "role": "fill"
+  },
+  "env": {
+    "reads": {
+      "source-entity/attributes/rgb_color": {
+        "status": "value",
+        "value": [
+          255,
+          170,
+          60
+        ]
+      }
+    }
+  },
+  "expected": {
+    "look": {
+      "type": "solid-rgb",
+      "red": 137,
+      "green": 91,
+      "blue": 32
+    },
+    "status": "value"
+  }
+}

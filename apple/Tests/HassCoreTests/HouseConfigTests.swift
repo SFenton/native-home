@@ -28,7 +28,6 @@ struct HouseConfigTests {
         try roundTrips(demo.home)
         try roundTrips(demo.security)
         try roundTrips(demo.climate)
-        try roundTrips(demo.customLights)
         try roundTrips(demo.food)
         try roundTrips(demo.chores)
         try roundTrips(demo.household)
@@ -47,7 +46,6 @@ struct HouseConfigTests {
         let demo = DemoHouse.config
         #expect(demo.home.cameras == HomeConfig.cameras)
         #expect(demo.climate.rooms == ClimateConfig.rooms)
-        #expect(demo.customLights.lights == CustomLightsConfig.lights)
         #expect(demo.food.spaces == FoodConfig.spaces)
         #expect(demo.food.allFoodTint.green == FoodConfig.allFoodTint.green)
         #expect(demo.chores.pages == ChoresConfig.pages)
@@ -67,7 +65,7 @@ struct HouseConfigTests {
     @Test func demoSectionsAreNotEmpty() {
         let demo = DemoHouse.config
         #expect(!demo.home.cameras.isEmpty)
-        #expect(!demo.climate.rooms.isEmpty && !demo.customLights.lights.isEmpty)
+        #expect(!demo.climate.rooms.isEmpty)
         #expect(!demo.chores.people.isEmpty && !demo.chores.quickLinks.isEmpty)
         #expect(!demo.media.remotes.isEmpty && !demo.media.remoteIdByMediaPlayer.isEmpty)
         #expect(!demo.vacuums.vacuums.isEmpty && !demo.vacuums.outcomeReconciliations.isEmpty)
@@ -104,6 +102,13 @@ struct HouseConfigTests {
         var home = try #require(object["home"] as? [String: Any])
         home["futureField"] = "ignored"
         object["home"] = home
+        let data = try JSONSerialization.data(withJSONObject: object)
+        #expect(try Config.decode(data) == DemoHouse.config)
+    }
+
+    @Test func extraCustomLightsKeyStillDecodes() throws {
+        var object = try demoObject()
+        object["customLights"] = ["legacy": true]
         let data = try JSONSerialization.data(withJSONObject: object)
         #expect(try Config.decode(data) == DemoHouse.config)
     }

@@ -71,7 +71,10 @@ enum UKServerUIStyleParts {
 /// A button, a row or a section inside a stack: its natural width is the width it takes compressed, not the unbounded width `sizeThatFits` gives.
 extension UKServerUIFittingView: UKStackMeasuring {
     var stackNaturalWidth: CGFloat {
-        ceil(systemLayoutSizeFitting(CGSize(width: UIView.layoutFittingCompressedSize.width, height: UIView.layoutFittingCompressedSize.height),
+        if let control = (self as? UKServerUILocalControl)?.drawnControl as? UKColorPickerControl {
+            return max(320, control.intrinsicContentSize.width)
+        }
+        return ceil(systemLayoutSizeFitting(CGSize(width: UIView.layoutFittingCompressedSize.width, height: UIView.layoutFittingCompressedSize.height),
                                      withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .fittingSizeLevel).width)
     }
     var stackFillsWidth: Bool { true }

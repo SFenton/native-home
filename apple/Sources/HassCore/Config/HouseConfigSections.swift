@@ -143,29 +143,9 @@ public extension HouseConfig {
     }
 }
 
-// MARK: - Lights, Food, Chores
+// MARK: - Food, Chores
 
 public extension HouseConfig {
-    /// The Custom Lights page (`CustomLightsConfig`).
-    struct CustomLightsSection: Codable, Hashable, Sendable {
-        /// The helper that turns manual control on or off.
-        public var manualControlEntityId: String
-        /// The lighting-mode select.
-        public var modeEntityId: String
-        /// The group of every light on the page.
-        public var groupEntityId: String
-        /// The section title above the lights.
-        public var sectionTitle: String
-        /// The lighting-mode picker's title.
-        public var lightingModeTitle: String
-        /// The mode that shows each light.
-        public var customMode: String
-        /// Modes used when the select reports no options.
-        public var fallbackModes: [String]
-        /// The lights, in order.
-        public var lights: [CustomLightsConfig.Light]
-    }
-
     /// The Food and Recipes hub (`FoodConfig`).
     struct FoodSection: Codable, Hashable, Sendable {
         /// The expiring-soon sensor.

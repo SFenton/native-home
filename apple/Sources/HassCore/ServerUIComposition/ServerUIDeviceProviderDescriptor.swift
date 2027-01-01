@@ -6,7 +6,6 @@ import Foundation
 public enum ServerUIDeviceProviderDescriptor: Equatable, Sendable {
     case remote(ServerUIRemoteDescriptor)
     case bedroom(ServerUIBedroomDescriptor)
-    case lights(ServerUICustomLightsDescriptor)
     case sprinkler(ServerUISprinklerDescriptor)
 
     /// The document's model id for this provider, such as `media-remote-config@1`.
@@ -14,7 +13,6 @@ public enum ServerUIDeviceProviderDescriptor: Equatable, Sendable {
         switch self {
         case .remote: "media-remote-config@1"
         case .bedroom: "bedroom-config@1"
-        case .lights: "custom-lights@1"
         case .sprinkler: "sprinkler-controller@1"
         }
     }
@@ -24,7 +22,6 @@ public enum ServerUIDeviceProviderDescriptor: Equatable, Sendable {
         switch model {
         case "media-remote-config@1": return try .remote(decoder.decode(ServerUIRemoteDescriptor.self, from: data))
         case "bedroom-config@1": return try .bedroom(decoder.decode(ServerUIBedroomDescriptor.self, from: ServerUIBedroomDescriptor.withoutRoleTargets(data)))
-        case "custom-lights@1": return try .lights(decoder.decode(ServerUICustomLightsDescriptor.self, from: data))
         case "sprinkler-controller@1": return try .sprinkler(decoder.decode(ServerUISprinklerDescriptor.self, from: data))
         default: throw ServerUICompositionError(.unknownVariant, "/model")
         }
@@ -133,55 +130,6 @@ public struct ServerUIBedroomDescriptor: Codable, Equatable, Sendable {
             }
         }
         return try JSONSerialization.data(withJSONObject: root)
-    }
-}
-
-/// A custom-light group, its mode palette and reset policy; no house-global lookup.
-public struct ServerUICustomLightsDescriptor: Codable, Equatable, Sendable {
-    /// The colors a lighting mode shows in its swatch.
-    public struct Palette: Codable, Equatable, Sendable {
-        /// The mode the palette belongs to.
-        public let mode: String
-        /// The mode's swatch colors.
-        public let colors: [CustomLightsConfig.RGB]
-    }
-    /// The control section's title.
-    public let sectionTitle: String
-    /// The manual-control switch's title.
-    public let manualTitle: String
-    /// The mode selector's title.
-    public let modeTitle: String
-    /// The switch that turns manual control on.
-    public let manualEntityId: String
-    /// The selector that chooses the lighting mode.
-    public let modeEntityId: String
-    /// The light group that group-wide changes address.
-    public let groupEntityId: String
-    /// The mode in which individual lights may be edited.
-    public let customMode: String
-    /// The modes offered when the selector reports no options.
-    public let fallbackModes: [String]
-    /// The swatch colors of each mode.
-    public let palettes: [Palette]
-    /// The group's lights.
-    public let lights: [CustomLightsConfig.Light]
-    /// The color temperature a reset applies.
-    public let resetKelvin: Int
-    /// The brightness a reset applies.
-    public let resetBrightness: Int
-    /// The transition, in seconds, a reset applies.
-    public let resetTransition: Int
-
-    /// The validated settings, or an error when modes repeat or an entity is malformed.
-    public func settings() throws -> CustomLightsSettings {
-        guard Set(palettes.map(\.mode)).count == palettes.count else {
-            throw CustomLightsSettings.ValidationError.invalidModes
-        }
-        return try CustomLightsSettings(sectionTitle: sectionTitle, manualTitle: manualTitle, modeTitle: modeTitle,
-            manualEntityId: manualEntityId, modeEntityId: modeEntityId, groupEntityId: groupEntityId,
-            customMode: customMode, fallbackModes: fallbackModes,
-            modeSwatches: Dictionary(palettes.map { ($0.mode, $0.colors) }, uniquingKeysWith: { first, _ in first }),
-            lights: lights, resetKelvin: resetKelvin, resetBrightness: resetBrightness, resetTransition: resetTransition)
     }
 }
 

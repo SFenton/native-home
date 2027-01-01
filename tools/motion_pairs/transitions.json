@@ -6,20 +6,20 @@
   "tools/parity_loop/surfaces.json",
   ".agents/patterns/*.md"
  ],
- "count": 219,
+ "count": 225,
  "byKind": {
   "alert": 7,
-  "control": 88,
+  "control": 94,
   "dialog": 7,
-  "flow": 20,
+  "flow": 23,
   "full-screen-cover": 1,
   "policy": 13,
-  "push": 23,
+  "push": 22,
   "push-in-sheet": 13,
-  "sheet": 37,
+  "sheet": 35,
   "tab-switch": 10
  },
- "proposalsSkipped": 54,
+ "proposalsSkipped": 56,
  "transitions": [
   {
    "item": "home",
@@ -1184,20 +1184,20 @@
     "from": [],
     "reference": {
      "launch": "--gallery-fixture",
-     "route": "Quick Links > Rooms > a room (or deep link path=<room>)",
+     "route": "Rooms gallery > Living Room (FENTON_GALLERY_ROOM=living-room)",
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Rooms",
-      "a room tile"
+      "Living Room"
      ]
     },
     "native": {
      "launch": "--server-ui-preview",
-     "route": "page-room-* (16 pages, routes with the room slug)",
+     "route": "Rooms > Living Room",
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Rooms",
-      "a room tile"
+      "Living Room"
      ]
     },
     "status": "mapped"
@@ -1239,20 +1239,20 @@
     "from": [],
     "reference": {
      "launch": "--gallery-fixture",
-     "route": "Quick Links > Rooms > a room (or deep link path=<room>)",
+     "route": "Rooms gallery > Living Room (FENTON_GALLERY_ROOM=living-room)",
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Rooms",
-      "a room tile"
+      "Living Room"
      ]
     },
     "native": {
      "launch": "--server-ui-preview",
-     "route": "page-room-* (16 pages, routes with the room slug)",
+     "route": "Rooms > Living Room",
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Rooms",
-      "a room tile"
+      "Living Room"
      ]
     },
     "status": "mapped"
@@ -1287,7 +1287,7 @@
     "from": [],
     "reference": {
      "launch": "--gallery-fixture",
-     "route": "Master bedroom page (beds, wake light)",
+     "route": "Rooms gallery > Bedroom 1 room page (FENTON_GALLERY_ROOM=bedroom-1)",
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Rooms",
@@ -1409,102 +1409,6 @@
    },
    "expect": {
     "text": "source tiles run commands in place with optimistic selection",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "custom-lights",
-   "itemKind": "page",
-   "area": "custom-lights",
-   "title": "Custom Lights",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "module-list",
-    "dynamic-grid"
-   ],
-   "status": "shipped",
-   "id": "custom-lights:push",
-   "kind": "push",
-   "trigger": {
-    "from": [],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Quick Links > Custom Lights",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Custom Lights"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "page-custom-lights (route custom-lights)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Custom Lights"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system push, `standard` 0.3 s",
-    "tokens": [
-     "standard"
-    ],
-    "seconds": [
-     0.3
-    ],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "custom-lights",
-   "itemKind": "page",
-   "area": "custom-lights",
-   "title": "Custom Lights",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "module-list",
-    "dynamic-grid"
-   ],
-   "status": "shipped",
-   "id": "custom-lights:control-1",
-   "kind": "control",
-   "trigger": {
-    "from": [],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Quick Links > Custom Lights",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Custom Lights"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "page-custom-lights (route custom-lights)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Custom Lights"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "light tiles drag for brightness; mode swatch cross-fades",
     "tokens": [],
     "seconds": [],
     "cut": false
@@ -1841,7 +1745,7 @@
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Food & Recipes",
-      "a space"
+      "Pantry"
      ]
     },
     "native": {
@@ -1850,7 +1754,7 @@
      "steps": [
       "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
       "Food & Recipes",
-      "a space"
+      "Pantry"
      ]
     },
     "status": "mapped"
@@ -3321,7 +3225,7 @@
    "status": "shipped",
    "id": "donetick-task-sheet:sheet",
    "kind": "sheet",
-   "presentation": "sheet (form, fitted)",
+   "presentation": "adaptive (trailing column or full form sheet)",
    "trigger": {
     "from": [
      "chores",
@@ -4538,7 +4442,7 @@
    "item": "bed-temperature-scope-sheet",
    "itemKind": "modal",
    "area": "bedroom",
-   "title": "Tonight or All Nights? (scope sheet)",
+   "title": "Tonight or All Nights?",
    "devices": [
     "iphone",
     "duo",
@@ -4548,7 +4452,7 @@
    "status": "shipped",
    "id": "bed-temperature-scope-sheet:sheet",
    "kind": "sheet",
-   "presentation": "sheet (form, fitted)",
+   "presentation": "native confirmation popover",
    "trigger": {
     "from": [
      "bed-side-sheet"
@@ -4877,107 +4781,6 @@
     "tokens": [],
     "seconds": [],
     "cut": true
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "custom-light-sheet",
-   "itemKind": "modal",
-   "area": "custom-lights",
-   "title": "Custom light sheet (brightness, colour)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "modal-sheet",
-    "entity-tile"
-   ],
-   "status": "shipped",
-   "id": "custom-light-sheet:sheet",
-   "kind": "sheet",
-   "presentation": "sheet (page, fitted)",
-   "trigger": {
-    "from": [
-     "custom-lights"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Custom Lights > a light (sheet)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Custom Lights",
-      "a light row"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-modal-light-N (8)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Custom Lights",
-      "a light row"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "lighting-mode-picker",
-   "itemKind": "modal",
-   "area": "custom-lights",
-   "title": "Lighting Mode picker (option sheet)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "option-picker"
-   ],
-   "status": "shipped",
-   "id": "lighting-mode-picker:sheet",
-   "kind": "sheet",
-   "presentation": "sheet (form, fitted)",
-   "trigger": {
-    "from": [
-     "custom-lights"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Custom Lights > Lighting Mode (option sheet)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Custom Lights",
-      "Lighting Mode"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "inline option sheet",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Custom Lights",
-      "Lighting Mode"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
    },
    "scenario": null,
    "reduceMotion": "motion.md section 8"
@@ -5709,6 +5512,55 @@
    "reduceMotion": "motion.md section 8"
   },
   {
+   "item": "inventory-delete-dialog",
+   "itemKind": "modal",
+   "area": "inventory",
+   "title": "Delete item from the space? (confirmation dialog)",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [],
+   "status": "shipped",
+   "id": "inventory-delete-dialog:control-1",
+   "kind": "control",
+   "trigger": {
+    "from": [
+     "inventory-space"
+    ],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": "Inventory space > item swipe > Delete",
+     "steps": [
+      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
+      "Food & Recipes",
+      "a space",
+      "item swipe"
+     ]
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": "confirm action (inline)",
+     "steps": [
+      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
+      "Food & Recipes",
+      "a space",
+      "item swipe"
+     ]
+    },
+    "status": "mapped"
+   },
+   "expect": {
+    "text": "the held row leaves with the system list animation; neighbours' card corners redraw in the same update",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
    "item": "inventory-filter-sheet",
    "itemKind": "modal",
    "area": "inventory",
@@ -5926,7 +5778,8 @@
     "ipad"
    ],
    "patterns": [
-    "modal-sheet"
+    "modal-sheet",
+    "server-ui-form-flow"
    ],
    "status": "shipped",
    "id": "scan-item-sheet:sheet",
@@ -5978,7 +5831,8 @@
     "ipad"
    ],
    "patterns": [
-    "modal-sheet"
+    "modal-sheet",
+    "server-ui-form-flow"
    ],
    "status": "shipped",
    "id": "scan-item-sheet:control-1",
@@ -6010,7 +5864,7 @@
     "status": "mapped"
    },
    "expect": {
-    "text": "step pages cross-fade; camera status pill",
+    "text": "step cuts; camera status arc; no cross-fade",
     "tokens": [],
     "seconds": [],
     "cut": false
@@ -6839,6 +6693,45 @@
    "reduceMotion": "motion.md section 8"
   },
   {
+   "item": "light-group-tile",
+   "itemKind": "component",
+   "area": "home",
+   "title": "Light and light-group tile (brightness slab)",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [
+    "entity-tile"
+   ],
+   "status": "shipped",
+   "id": "light-group-tile:control-1",
+   "kind": "control",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": null,
+     "steps": []
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": null,
+     "steps": []
+    },
+    "status": "unmapped"
+   },
+   "expect": {
+    "text": "tap toggles; drag sets brightness; tile lifts; haptic every 10%",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
    "item": "status-chip",
    "itemKind": "component",
    "area": "home",
@@ -6920,6 +6813,51 @@
     ],
     "seconds": [
      0.6
+    ],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "item": "dial-arc-track",
+   "itemKind": "component",
+   "area": "design",
+   "title": "Dial and arc track",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [
+    "dial",
+    "weather",
+    "motion"
+   ],
+   "status": "shipped",
+   "id": "dial-arc-track:control-1",
+   "kind": "control",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": null,
+     "steps": []
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": null,
+     "steps": []
+    },
+    "status": "unmapped"
+   },
+   "expect": {
+    "text": "needle turn (standard 0.3 s)",
+    "tokens": [
+     "standard"
+    ],
+    "seconds": [
+     0.3
     ],
     "cut": false
    },
@@ -7117,10 +7055,8 @@
     "status": "unmapped"
    },
    "expect": {
-    "text": "rows insert and remove with `standard`",
-    "tokens": [
-     "standard"
-    ],
+    "text": "rows leave with the system list animation; card corners re-round in the same update",
+    "tokens": [],
     "seconds": [],
     "cut": false
    },
@@ -7167,7 +7103,7 @@
   {
    "item": "brightness-tile",
    "itemKind": "component",
-   "area": "custom-lights",
+   "area": "tiles",
    "title": "Brightness tile (drag dragger)",
    "devices": [
     "iphone",
@@ -7207,7 +7143,7 @@
   {
    "item": "brightness-tile",
    "itemKind": "component",
-   "area": "custom-lights",
+   "area": "tiles",
    "title": "Brightness tile (drag dragger)",
    "devices": [
     "iphone",
@@ -7365,6 +7301,45 @@
    "reduceMotion": "motion.md section 8"
   },
   {
+   "item": "inventory-row",
+   "itemKind": "component",
+   "area": "inventory",
+   "title": "Inventory row (item card, tones, actions)",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [
+    "module-list"
+   ],
+   "status": "shipped",
+   "id": "inventory-row:control-1",
+   "kind": "control",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": null,
+     "steps": []
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": null,
+     "steps": []
+    },
+    "status": "unmapped"
+   },
+   "expect": {
+    "text": "row leaves with the system list animation; card corners re-round in the same update",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
    "item": "camera-controls",
    "itemKind": "component",
    "area": "cameras",
@@ -7487,7 +7462,7 @@
    "item": "login-form-parts",
    "itemKind": "component",
    "area": "login",
-   "title": "Sign-in form parts (fields module, failure card, inline error)",
+   "title": "Sign-in form parts",
    "devices": [
     "iphone",
     "duo",
@@ -7526,7 +7501,7 @@
    "item": "login-form-parts",
    "itemKind": "component",
    "area": "login",
-   "title": "Sign-in form parts (fields module, failure card, inline error)",
+   "title": "Sign-in form parts",
    "devices": [
     "iphone",
     "duo",
@@ -7868,10 +7843,49 @@
    "reduceMotion": "motion.md section 8"
   },
   {
+   "item": "content-gate",
+   "itemKind": "component",
+   "area": "design",
+   "title": "ContentGate (loading gate)",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [
+    "content-gate"
+   ],
+   "status": "shipped",
+   "id": "content-gate:control-2",
+   "kind": "control",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": null,
+     "steps": []
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": null,
+     "steps": []
+    },
+    "status": "unmapped"
+   },
+   "expect": {
+    "text": "`.sheet` profile: one 200 ms group fade, no rise",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
    "item": "dynamic-grid-layout",
    "itemKind": "component",
    "area": "design",
-   "title": "DynamicGridLayout (equal heights, spans, grid headers)",
+   "title": "DynamicGridLayout (spans, headers)",
    "devices": [
     "iphone",
     "duo",
@@ -7951,7 +7965,7 @@
    "item": "glass-tile",
    "itemKind": "component",
    "area": "design",
-   "title": "GlassTile (kinds: toggle, command, navigate, state)",
+   "title": "GlassTile (five kinds)",
    "devices": [
     "iphone",
     "duo",
@@ -7996,7 +8010,7 @@
    "item": "glass-tile",
    "itemKind": "component",
    "area": "design",
-   "title": "GlassTile (kinds: toggle, command, navigate, state)",
+   "title": "GlassTile (five kinds)",
    "devices": [
     "iphone",
     "duo",
@@ -8114,7 +8128,7 @@
    "item": "modal-tab-bar",
    "itemKind": "component",
    "area": "design",
-   "title": "ModalTabBar (glass segmented control, badges, menu)",
+   "title": "ModalTabBar (segmented control)",
    "devices": [
     "iphone",
     "duo",
@@ -8189,10 +8203,49 @@
    "reduceMotion": "motion.md section 8"
   },
   {
+   "item": "module-list",
+   "itemKind": "component",
+   "area": "design",
+   "title": "ModuleList and ModuleRow (inset list)",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [
+    "module-list"
+   ],
+   "status": "shipped",
+   "id": "module-list:control-2",
+   "kind": "control",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": null,
+     "steps": []
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": null,
+     "steps": []
+    },
+    "status": "unmapped"
+   },
+   "expect": {
+    "text": "card corners re-round when a first or last row leaves",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
    "item": "motion-tokens",
    "itemKind": "component",
    "area": "design",
-   "title": "Motion tokens (quick, state, standard, emphasized)",
+   "title": "Motion tokens",
    "devices": [
     "iphone",
     "duo",
@@ -8306,6 +8359,45 @@
    },
    "expect": {
     "text": "image fades in; disk cache first",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "item": "form-flow-controls",
+   "itemKind": "component",
+   "area": "design",
+   "title": "Form-flow controls",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [
+    "server-ui-form-flow"
+   ],
+   "status": "shipped",
+   "id": "form-flow-controls:control-1",
+   "kind": "control",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": null,
+     "steps": []
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": null,
+     "steps": []
+    },
+    "status": "unmapped"
+   },
+   "expect": {
+    "text": "step cuts; native activity indicators",
     "tokens": [],
     "seconds": [],
     "cut": false
@@ -8857,6 +8949,90 @@
    "reduceMotion": "motion.md section 8"
   },
   {
+   "item": "layout-update-retry",
+   "itemKind": "flow",
+   "area": "shell",
+   "title": "Layout update failed, and Try Again",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [
+    "state-message",
+    "copy",
+    "motion",
+    "hinge-avoidance"
+   ],
+   "status": "shipped",
+   "id": "layout-update-retry:flow-1",
+   "kind": "flow",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": null,
+     "steps": []
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": null,
+     "steps": []
+    },
+    "status": "unmapped"
+   },
+   "expect": {
+    "text": "card in and out",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "item": "layout-update-retry",
+   "itemKind": "flow",
+   "area": "shell",
+   "title": "Layout update failed, and Try Again",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [
+    "state-message",
+    "copy",
+    "motion",
+    "hinge-avoidance"
+   ],
+   "status": "shipped",
+   "id": "layout-update-retry:flow-2",
+   "kind": "flow",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": null,
+     "steps": []
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": null,
+     "steps": []
+    },
+    "status": "unmapped"
+   },
+   "expect": {
+    "text": "busy button",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
    "item": "offline-reconnect",
    "itemKind": "flow",
    "area": "shell",
@@ -8981,6 +9157,47 @@
     "tokens": [],
     "seconds": [],
     "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "item": "quick-links-to-page",
+   "itemKind": "flow",
+   "area": "shell",
+   "title": "Quick Links to a page (sheet closes, then push)",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [],
+   "status": "shipped",
+   "id": "quick-links-to-page:flow-2",
+   "kind": "flow",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": "flow: Quick Links to a page (sheet closes, then push)",
+     "steps": [
+      "navigation"
+     ]
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": "same flow in the published shell (canonical-shell@1 policy)",
+     "steps": [
+      "navigation"
+     ]
+    },
+    "status": "mapped"
+   },
+   "expect": {
+    "text": "a homed page chosen on another tab: the sheet dismisses, then the tab changes as a cut with the page on top of its home tab's stack",
+    "tokens": [],
+    "seconds": [],
+    "cut": true
    },
    "scenario": null,
    "reduceMotion": "motion.md section 8"
@@ -9423,7 +9640,7 @@
    "item": "scroll-fit",
    "itemKind": "component",
    "area": "shell",
-   "title": "Scroll fit (scroll only when there is something to scroll)",
+   "title": "Scroll fit (only when needed)",
    "devices": [
     "iphone",
     "duo",
@@ -9462,7 +9679,7 @@
    "item": "scroll-fit",
    "itemKind": "component",
    "area": "shell",
-   "title": "Scroll fit (scroll only when there is something to scroll)",
+   "title": "Scroll fit (only when needed)",
    "devices": [
     "iphone",
     "duo",
@@ -9501,7 +9718,7 @@
    "item": "scroll-fit",
    "itemKind": "component",
    "area": "shell",
-   "title": "Scroll fit (scroll only when there is something to scroll)",
+   "title": "Scroll fit (only when needed)",
    "devices": [
     "iphone",
     "duo",
@@ -9694,12 +9911,12 @@
    "title": "Modal sheet",
    "kind": "policy",
    "expect": {
-    "text": "System sheet; the content is there on arrival / Same",
+    "text": "System sheet; see [Modals](#44-modals) for content / Same",
     "tokens": [],
     "seconds": [],
     "cut": false
    },
-   "firstTime": "System sheet; the content is there on arrival",
+   "firstTime": "System sheet; see [Modals](#44-modals) for content",
    "again": "Same",
    "scenario": null,
    "reduceMotion": "motion.md section 8"

@@ -700,54 +700,6 @@ extension DemoHouse {
   "trackSelectCriticalOption": "Track Select Critical",
   "trackSelectedEntityId": "switch.demo_contact_6"
  },
- "customLights": {
-  "customMode": "Custom",
-  "fallbackModes": [
-   "Default",
-   "Custom",
-   "Team Colors",
-   "Holiday Mode"
-  ],
-  "groupEntityId": "light.demo_front_yard_1",
-  "lightingModeTitle": "Lighting Mode",
-  "lights": [
-   {
-    "entityId": "light.demo_front_door_door_1",
-    "title": "Left Door Light"
-   },
-   {
-    "entityId": "light.demo_front_door_door_2",
-    "title": "Right Door Light"
-   },
-   {
-    "entityId": "light.demo_front_door_door_3",
-    "title": "Path Light 1"
-   },
-   {
-    "entityId": "light.demo_front_door_door_4",
-    "title": "Path Light 2"
-   },
-   {
-    "entityId": "light.demo_front_door_door_5",
-    "title": "Path Light 3"
-   },
-   {
-    "entityId": "light.demo_front_door_door_6",
-    "title": "Path Light 4"
-   },
-   {
-    "entityId": "light.demo_front_door_door_7",
-    "title": "Path Light 5"
-   },
-   {
-    "entityId": "light.demo_front_door_door_8",
-    "title": "Path Light 6"
-   }
-  ],
-  "manualControlEntityId": "input_boolean.demo_front_yard_1",
-  "modeEntityId": "input_select.demo_front_yard_1",
-  "sectionTitle": "Front Yard"
- },
  "food": {
   "allFoodTint": {
    "blue": 94,
@@ -7169,16 +7121,6 @@ extension DemoHouse {
     "id": "media",
     "title": "Media",
     "tone": "media"
-   },
-   {
-    "action": {
-     "path": "custom-lights",
-     "type": "navigate"
-    },
-    "icon": "mdi:lightbulb-group",
-    "id": "custom-lights",
-    "title": "Custom Lights",
-    "tone": "light"
    },
    {
     "action": {

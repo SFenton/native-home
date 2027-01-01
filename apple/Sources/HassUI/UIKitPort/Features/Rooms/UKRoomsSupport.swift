@@ -253,52 +253,6 @@ final class UKRoomsActionRow: UKRowButton {
     }
 }
 
-// MARK: - Alerts
-
-/// ``UKAlerts/alert(_:from:onConfirm:)`` with the SwiftUI buttons' accessibility identifiers (`alert(_:isPresented:confirmID:)`):
-/// UIKit has no identifier on an alert action, so after it is up the action's view is found by its title and named, which is what the
-/// journeys (`customLights.resetAll.confirm`, `customLight.applyAll.confirm`) tap.
-@MainActor
-enum UKRoomsAlert {
-    static func present(_ spec: AlertCopy.Spec, from controller: UIViewController, confirmID: String, cancelID: String = "alert.cancel",
-                        onConfirm: @escaping () -> Void) {
-        let alert = UIAlertController(title: spec.title, message: spec.message, preferredStyle: .alert)
-        let confirm = UIAlertAction(title: spec.confirm.title, style: spec.confirm.role == .destructive ? .destructive : .default) { _ in onConfirm() }
-        let cancel = UIAlertAction(title: spec.cancel.title, style: .cancel)
-        // Cancel first, as the system orders a two-button alert; the confirming button is the bold default unless it is destructive.
-        alert.addAction(cancel)
-        alert.addAction(confirm)
-        if spec.confirm.role != .destructive { alert.preferredAction = confirm }
-        (controller.presentedViewController ?? controller).present(alert, animated: true) { [weak alert] in
-            MainActor.assumeIsolated {
-                guard let alert else { return }
-                UKRoomsAlert.name(spec.confirm.title, as: confirmID, in: alert.view)
-                UKRoomsAlert.name(spec.cancel.title, as: cancelID, in: alert.view)
-            }
-        }
-    }
-
-    /// Gives the action view that shows `title` the identifier (its label if no action view is found around it).
-    private static func name(_ title: String, as identifier: String, in root: UIView) {
-        func visit(_ view: UIView) -> Bool {
-            if let label = view as? UILabel, label.text == title {
-                var ancestor: UIView? = label
-                while let current = ancestor, current !== root {
-                    if String(describing: type(of: current)).contains("ActionView") {
-                        current.accessibilityIdentifier = identifier
-                        return true
-                    }
-                    ancestor = current.superview
-                }
-                label.accessibilityIdentifier = identifier
-                return true
-            }
-            return view.subviews.contains(where: visit)
-        }
-        _ = visit(root)
-    }
-}
-
 /// Where service calls go when a screen is created without a caller (never in the app: the shell and the galleries always give one).
 @MainActor
 final class UKRoomsNullCaller: HassServiceCalling {

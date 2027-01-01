@@ -440,7 +440,6 @@
     { id: 'food', title: 'Food & Recipes', sym: 'fork.knife', fill: 'var(--fam-food-fill)', status: 'allFood' },
     { id: 'vacuums', title: 'Vacuums', sym: 'robotic.vacuum', fill: 'var(--fam-cleaning-fill)' },
     { id: 'media', title: 'Media', sym: 'appletvremote.gen4', fill: 'var(--fam-media-fill)' },
-    { id: 'custom-lights', title: 'Custom Lights', sym: 'lightbulb.2', fill: 'var(--ql-custom-lights)' },
     { id: 'sprinklers', title: 'Sprinklers', sym: 'sprinkler.and.droplets', fill: 'var(--fam-water-fill)', vis: true },
   ];
   /** One Quick Links tile as a spec. o: {alarm:'armed_home'|..., redacted, food:[42,3], u (store empty)} */

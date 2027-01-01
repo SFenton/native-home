@@ -73,7 +73,7 @@ final class UKHostedBackButtonTests: DemoHouseTestCase {
             "UKHouseholdSheetContentController", "HostedScrollPage", "UKServerUIPage",
             // Built with services this test does not own; they inherit `viewDidLoad` and set no display mode of their own.
             "UKHomeAssistantWebPageViewController", "UKCameraViewerViewController", "UKSetupStepPageViewController",
-            "UKCustomLightSheetViewController", "UKLocationPermissionViewController", "UKDeviceSheetPage", "UKGrillPage",
+            "UKLocationPermissionViewController", "UKDeviceSheetPage", "UKGrillPage",
             "UKNotificationSetupStepViewController", "UKTimeSensitiveSetupStepViewController",
             "UKVacationSubpageViewController",
         ]

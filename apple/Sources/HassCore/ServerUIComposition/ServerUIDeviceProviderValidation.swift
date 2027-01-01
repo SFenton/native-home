@@ -63,8 +63,6 @@ enum ServerUIDeviceProviderValidation {
             }
             domain(room.environment.scheduleEntityId, ["sensor"], "environment/scheduleEntityId")
             domain(room.environment.wakeLight.statusEntityId, ["sensor"], "environment/wakeLight/statusEntityId")
-        case .lights(let group):
-            do { _ = try group.settings() } catch { invalid("lights") }
         case .sprinkler(let value):
             let c = value.controller
             unique(c.zones.map(\.valveEntityId), "controller/zones")

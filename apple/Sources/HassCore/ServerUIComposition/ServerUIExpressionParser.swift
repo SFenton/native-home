@@ -213,6 +213,7 @@ struct ServerUIExpressionParser {
                 }
                 guard let (sourceId, path) = source(from, pointer + "/from") else { return nil }
                 references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind))
+                if kind == .list { needs.insert("collection-ops") }
                 return .read(sourceId: sourceId, path: path, as: kind)
             }
             guard case .string(let fromType)? = object["from"]?["type"] else {
@@ -228,6 +229,7 @@ struct ServerUIExpressionParser {
                 guard let from = fields(object["from"] ?? .null, pointer + "/from", ["type", "sourceId", "path"]),
                       let (sourceId, path) = source(from, pointer + "/from") else { return nil }
                 references.append(.init(sourceId: sourceId, path: path, pointer: pointer, kind: kind))
+                if kind == .list { needs.insert("collection-ops") }
                 return .read(sourceId: sourceId, path: path, as: kind)
             case "draft", "result", "input":
                 needs.insert(action ? "action-sequence" : "form-flow")

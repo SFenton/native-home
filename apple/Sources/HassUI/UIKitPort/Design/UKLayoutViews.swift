@@ -55,6 +55,7 @@ enum UKFlowSolver {
 final class UKFlowView: UIView, UKGridMeasuring {
     var spacing: CGFloat { didSet { setNeedsLayout() } }
     private(set) var children: [UIView] = []
+    private var lastWidth: CGFloat?
 
     init(spacing: CGFloat) {
         self.spacing = spacing
@@ -86,6 +87,7 @@ final class UKFlowView: UIView, UKGridMeasuring {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if lastWidth != bounds.width { lastWidth = bounds.width; invalidateIntrinsicContentSize() }
         for (view, frame) in zip(children, solve(width: bounds.width).frames) { view.frame = frame }
     }
 }

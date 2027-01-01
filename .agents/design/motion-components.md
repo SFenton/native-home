@@ -81,8 +81,6 @@ Owner, 2026-10-18: "make sure background color changes are animated, and that ev
 | **Chores** `TodoPageView` | layout key | `.default` | OK, move to token | `standard` | existing |
 | **Climate** `ClimateNotice`, `ThermostatHubPill` | warning, heat/cool | Ink jumps | Fix | Ink on `state` | `ClimateComponentsTests` |
 | **Climate** `ClimateToggleRow`, `EcoOptionDetail`, `HubPicker` | isOn, selected | System toggle; check jumps | Fix (check) | Check opacity `quick` | `ClimateSheetTests` |
-| **CustomLights** `CustomLightTile` | on, rgb | Through `BrightnessTile` or `GlassTile` | Inherits | `GlassTileFace` | — |
-| **CustomLights** `LightingModeButton`, `OtherLightSwatch` | selected, rgb | Jumps | Fix | `state` | `CustomLightsTests` |
 | **Food** `SuggestedRecipesCarousel` dots | page | `.default` | OK, move to token | `quick` | existing |
 | **Food** `GroceryAction` | added | Check jumps | Fix | `.symbolEffect(.replace)` and `state` | `RecipeDetailTests` |
 | **Food** `UKValueSliderRow`, `RecipeGrid`, `RecipeSectionHeader` | none | — | Static | — | — |

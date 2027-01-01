@@ -113,7 +113,7 @@ final class UKServerUICallRunner {
     }
     func live(_ entityID: String, _ path: [String], _ value: JSONValue) { engine.store.live(.entity(entityID, path), value) }
     func isBusy(node: String) -> Bool { _ = revision; return isSending(node: node) || engine.isPending(node) }
-    func isSending(node: String) -> Bool { _ = revision; return engine.isSending(node) || engine.isSending(node + "#") }
+    func isSending(node: String) -> Bool { _ = revision; return engine.isSending(node: node) }
     func isPending(entityID: String, node: String) -> Bool { _ = revision; return engine.store.entity(entityID) != nil && engine.isPending(node, stateOnly: true) }
     func failureIDs(node: String) -> [Int] {
         _ = revision

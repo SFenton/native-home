@@ -41,9 +41,9 @@ extension ServerUIComponentExpansion {
 // MARK: - Naming and rewriting
 
 extension ServerUIComponentExpansion.Builder {
-    /// Whether `key` names a data source or provider by id. A `copySourceId` names an entity, so it is not one.
+    /// Whether `key` names a data source or provider by id.
     static func isSourceKey(_ key: String) -> Bool {
-        key != "copySourceId" && key.range(of: "(source|provider)Id$", options: [.regularExpression, .caseInsensitive]) != nil
+        key.range(of: "(source|provider)Id$", options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// Whether `key` lists data source or provider ids.
@@ -73,8 +73,8 @@ extension ServerUIComponentExpansion.Builder {
         return map
     }
 
-    /// `value` with every source key that names an id in `names` rewritten to the mapped name. Only those keys change: text, ids of
-    /// nodes and a `copySourceId` are left as written.
+    /// `value` with every source key that names an id in `names` rewritten to the mapped name. Only those keys change: text and ids of
+    /// nodes are left as written.
     static func renamingSources(_ value: JSONValue, _ names: [String: String]) -> JSONValue {
         guard !names.isEmpty else { return value }
         switch value {

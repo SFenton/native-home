@@ -18,11 +18,6 @@ final class UKServerUIDeviceAtom: UIView, UKGridWrapping {
     private var localError: String?
     private var timeRows: [String: UKSprinklerTimeContent] = [:]
 
-    /// The glyph of the custom-light manual toggle: the light pair.
-    static let manualGlyph = "lightbulb.2"
-    /// The ink of ``manualGlyph``: the lights family's.
-    static var manualInk: UIColor { UIColor(ColorFamily.lights.glyphToken) }
-
     var hasActiveInteraction: Bool {
         func active(_ view: UIView) -> Bool {
             view.isFirstResponder || (view as? UIControl)?.isTracking == true
@@ -42,8 +37,8 @@ final class UKServerUIDeviceAtom: UIView, UKGridWrapping {
     func bind(_ value: ServerUIDeviceControl, providers: ServerUIDeviceProviders, context: UKContext,
               presenter: @escaping () -> UIViewController?, navigate: @escaping (ServerUICompositionDocument.Action, UIView) -> Void,
               onError: @escaping (UKServerUIRendererError) -> Void) {
-        let lights = providers.lights[value.sourceId], sprinkler = providers.sprinklers[value.sourceId]
-        let identity = lights.map(ObjectIdentifier.init) ?? sprinkler.map(ObjectIdentifier.init)
+        let sprinkler = providers.sprinklers[value.sourceId]
+        let identity = sprinkler.map(ObjectIdentifier.init)
         guard let identity else { onError(.init(code: .unavailableSource, pointer: "/document/dataSources")); return }
         if definition != value || providerIdentity != identity {
             definition = value
@@ -54,8 +49,7 @@ final class UKServerUIDeviceAtom: UIView, UKGridWrapping {
                 guard let self, let action = value.action else { return }
                 navigate(action, self)
             }
-            if let lights { content = makeLight(value, source: lights, context: context, presenter: presenter, open: open) }
-            else if let sprinkler { content = makeSprinkler(value, source: sprinkler, context: context, open: open) }
+            if let sprinkler { content = makeSprinkler(value, source: sprinkler, context: context, open: open) }
             if let content {
                 let measured: UIView & UKGridMeasuring = (content as? (UIView & UKGridMeasuring)) ?? UKFittingBox(content)
                 column.setViews([measured, UKLabelBox(notice)])
@@ -67,7 +61,7 @@ final class UKServerUIDeviceAtom: UIView, UKGridWrapping {
             guard let self else { return }
             refresh()
             column.views.first?.isHidden = content?.isHidden == true
-            notice.text = localError ?? lights?.error ?? sprinkler?.error ?? sprinkler?.controller.errorMessage
+            notice.text = localError ?? sprinkler?.error ?? sprinkler?.controller.errorMessage
                 ?? value.zone.flatMap { sprinkler?.drafts[$0]?.error }
             notice.isHidden = notice.text == nil
             column.views.last?.isHidden = notice.isHidden
@@ -83,118 +77,6 @@ final class UKServerUIDeviceAtom: UIView, UKGridWrapping {
         UIAccessibility.post(notification: .announcement, argument: localError)
         ukRemeasureContainers(includingSelf: true)
     }
-    private func lightCall(_ source: ServerUICustomLightsSource, _ operation: @escaping @MainActor () async -> Bool) {
-        let id = UUID().uuidString
-        source.setEditing(id, true)
-        Task { @MainActor [weak self] in
-            defer { source.setEditing(id, false) }
-            if !(await operation()) { self?.refuse() }
-        }
-    }
-
-    // MARK: - Custom lights
-
-    private func makeLight(_ value: ServerUIDeviceControl, source: ServerUICustomLightsSource, context: UKContext,
-                           presenter: @escaping () -> UIViewController?, open: @escaping () -> Void) -> UIView {
-        let id = value.entityId ?? ""
-        switch value.kind {
-        case .manual:
-            // The light pair in the lights family's ink (the reference's `lightbulb.2`), not the hand.
-            let row = UKSprinklerToggleContent(symbol: Self.manualGlyph, glyph: Self.manualInk)
-            refresh = { [weak row, weak self] in
-                row?.show(title: value.node.title, isOn: source.manual?.state == "on",
-                          isEnabled: source.manual?.isUnavailable == false, identifier: value.node.id) { enabled in
-                    self?.lightCall(source) { await source.setManual(enabled) }
-                }
-            }
-            return row
-        case .mode:
-            let row = UKLightingModeButton(title: value.node.title) { [weak self] option in
-                self?.lightCall(source) { await source.selectMode(option) }
-            }
-            refresh = { [weak row] in
-                row?.configure(mode: source.mode?.state ?? "Unavailable", swatch: source.swatch, modes: source.modes)
-                row?.isEnabled = source.manual?.state == "on" && source.mode?.isUnavailable == false
-                row?.isHidden = source.manual?.state != "on"
-            }
-            return row
-        case .brightness:
-            let tile = UKBrightnessTileView(title: value.node.title, tint: UIColor(HassTokens.RGB.Tint.light), percent: 0)
-            tile.environment = UKTileEnvironment(context: context)
-            tile.identifier = value.node.id
-            tile.words = UKLightWords(value.words)
-            if value.action != nil { tile.onOpen = open }
-            let send: (LightControl.Command) -> Void = { [weak self] command in
-                do {
-                    guard source.canEdit(id), let light = source.light(id) else { self?.refuse(); return }
-                    try light.perform(command)
-                } catch { self?.refuse() }
-            }
-            tile.onPower = { send(LightControl.power(id, on: $0)) }
-            tile.onBrightness = { send(LightControl.brightness(id, percent: Double($0))) }
-            refresh = { [weak tile] in
-                let light = source.light(id), state = light?.shown
-                tile?.update(fillTint: CustomLightsConfig.RGB(entity: state).map(UIColor.init(lightRGB:)),
-                             percent: LightControl.percent(of: state), isUnavailable: !source.canEdit(id),
-                             isFailed: light?.isFailed == true)
-                tile?.isHidden = !source.isCustom
-            }
-            return tile
-        case .color:
-            let row = UKCustomLightColorRow { [weak self] color in
-                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, alpha: CGFloat = 0
-                guard color.getRed(&r, green: &g, blue: &b, alpha: &alpha) else { self?.refuse(); return }
-                source.setColor(.init(Int((r * 255).rounded()), Int((g * 255).rounded()), Int((b * 255).rounded())), on: id)
-            }
-            refresh = { [weak row] in
-                let state = source.store.entity(id).state
-                row?.show(rgb: CustomLightsConfig.RGB(entity: state),
-                          isEnabled: source.canEdit(id) && CustomLightsConfig.supportsColor(state),
-                          holdsSelection: source.protectsPublication)
-                row?.isHidden = !CustomLightsConfig.supportsColor(state)
-            }
-            return row
-        case .copyColor:
-            guard let from = value.copySourceId, let light = source.settings.lights.first(where: { $0.entityId == from }) else {
-                return UKServerUIRejected.view("light member")
-            }
-            let view = UKOtherLightSwatchView(light: light) { [weak self] _ in
-                self?.lightCall(source) { await source.copyColor(from: from, to: id) }
-            }
-            refresh = { [weak view] in
-                let state = source.store.entity(from).state
-                view?.show(rgb: source.canEdit(id) ? CustomLightsConfig.RGB(entity: state) : nil,
-                           isUnavailable: state?.isUnavailable != false)
-            }
-            return view
-        case .reset, .resetAll, .applyAll:
-            let row = UKRoomsActionRow(title: value.node.title,
-                symbol: value.kind == .applyAll ? "lightbulb.2" : "arrow.counterclockwise", identifier: value.node.id) { [weak self] in
-                guard let self else { return }
-                if value.kind == .reset { lightCall(source) { await source.resetLight(id) }; return }
-                let action: ServerUICustomLightsSource.Confirmation.Action
-                if value.kind == .applyAll {
-                    guard let rgb = CustomLightsConfig.RGB(entity: source.store.entity(id).state) else { refuse(); return }
-                    action = .applyColor(id, rgb)
-                } else { action = .reset }
-                guard let ticket = source.confirmation(action), let question = value.confirmation,
-                      let presenter = presenter(), presenter.presentedViewController == nil else { refuse(); return }
-                let alert = UIAlertController(title: question.title, message: question.message, preferredStyle: .alert)
-                alert.addAction(UIAlertAction(title: question.cancelLabel, style: .cancel))
-                alert.addAction(UIAlertAction(title: question.confirmLabel, style: .default) { [weak self] _ in
-                    self?.lightCall(source) { await source.confirm(ticket) }
-                })
-                presenter.present(alert, animated: true)
-            }
-            refresh = { [weak row] in
-                row?.isEnabled = value.kind == .resetAll ? source.isCustom : source.canEdit(id)
-                row?.isHidden = !source.isCustom
-            }
-            return row
-        default: return UKServerUIRejected.view("custom-light control")
-        }
-    }
-
     // MARK: - Sprinklers
 
     private func makeSprinkler(_ value: ServerUIDeviceControl, source: ServerUISprinklerSource, context: UKContext,

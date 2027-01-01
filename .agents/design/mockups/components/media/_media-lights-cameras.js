@@ -1,4 +1,4 @@
-/* Shared helpers for the media-lights-cameras batch (Media, Custom Lights, Cameras): `window.MLC`.
+/* Shared helpers for the media-lights-cameras batch (Media, Lighting, Cameras): `window.MLC`.
  *
  * Loaded by every mockup in the batch with a relative <script src> (after kit.js). Nothing here edits _kit/: the extra symbols are added to
  * Mock.symbols at run time, the extra CSS is one injected <style id="mlc-style">, and the builders return plain DOM nodes.
@@ -6,8 +6,8 @@
  * PROMOTE TO KIT (see each README "Open notes"): the remote pad / volume card / transport keys / app tile (MediaRemote), the camera viewer controls,
  * BrightnessTile's real copy ("70%", not "On at 70%") and chevron, the symbols below, a CameraTile without the "Last live" pill (the app's tile never draws it).
  *
- * Sources it mirrors (apple/Sources): HassUI/Features/{Media,MediaRemote,CustomLights,Cameras}, HassDesign/{BrightnessTile,OptionPickerSheet}.swift,
- * HassCore/Config/{MediaPageConfig,MediaRemotes,CustomLightsConfig}.swift. Entity states are the gallery fixtures (MediaRemoteFixtures, HomePagesFixtures).
+ * Sources it mirrors (apple/Sources): HassUI/Features/{Media,MediaRemote,Cameras}, HassDesign/{BrightnessTile,OptionPickerSheet}.swift,
+ * HassCore/Config/{MediaPageConfig,MediaRemotes}.swift. Entity states are the gallery fixtures (MediaRemoteFixtures, HomePagesFixtures).
  */
 (function () {
   'use strict';
@@ -82,7 +82,7 @@
     '.mlc-brow .ui-slider .fi{background:var(--lg)}',
     '.mlc-dis .acc,.mlc-dis .rg{opacity:.4}.mlc-dis .acc{pointer-events:none}',
     '.mlc-un{font-size:var(--fs-body);color:var(--ink-2)}',
-    /* custom lights */
+    /* lights */
     '.mlc-cl{display:flex;flex-direction:column;gap:12px;width:min(960px,calc(100% - 32px));margin-left:auto!important;margin-right:auto!important}',
     '.mlc-modeacc{display:inline-flex;align-items:center;gap:8px;color:var(--ink-action);font-size:var(--fs-body);min-width:0}.mlc-modeacc .ui-sym{font-size:var(--fs-foot)}',
     '.mlc-modeacc .ui-swatch{transition:opacity var(--t-state) var(--ease-state)}',
@@ -385,7 +385,7 @@
   };
   MLC.press = function (btn) { btn.classList.add('pressed'); return Mock.sleep(Mock.anim.ms.quick() + 120).then(function () { btn.classList.remove('pressed'); return Mock.sleep(Mock.anim.ms.quick()); }); };
 
-  /* ------------------------------------------------------------------ 6. Custom Lights */
+  /* ------------------------------------------------------------------ 6. Lighting tiles */
   /**
    * A light tile (CustomLightTile -> BrightnessTile): the lit tile whose bright band is the brightness, status "71%" / "Off" / "Unavailable".
    * open: tap opens the sheet (chevron). dragging: lifted, "30%" bubble.
@@ -418,6 +418,7 @@
     steps.forEach(function (v) { chain = chain.then(function () { band.style.width = v + '%'; bubble.style.left = 'calc(' + v + '% - 30px)'; bubble.textContent = v + '%'; if (st) st.textContent = v > 0 ? v + '%' : 'Off'; return Mock.sleep(Mock.anim.ms.quick() + 140); }); });
     return chain.then(function () { bubble.remove(); tile.style.transform = ''; tile.style.boxShadow = ''; return Mock.sleep(Mock.anim.ms.quick()); });
   };
+  /* Historical section-sides proposal; not a shipped surface. */
   /**
    * The Custom Lights body. o.manual 'on'|'off'|'unavailable', o.mode, o.lights 'ok'|'unavailable'. Lights and Reset show only while manual control is on and the mode is Custom.
    */
@@ -448,34 +449,6 @@
     }
     return [h('div.mlc-cl', controls.concat(lights))];
   };
-  MLC.customLightsPage = function (ctx, o) {
-    o = o || {};
-    return Mock.page(ctx, Object.assign({ title: 'Custom Lights', section: 'home', back: 'Home', badge: 3, choresBadge: 2, connection: o.connection, body: MLC.customLightsBody(ctx, o) }, o.page));
-  };
-  /**
-   * The custom light sheet body. o.light index, o.kind 'color'|'white'|'off'|'unavailable'. Subtitle: "On · 71%", "Off" or "Unavailable".
-   */
-  MLC.lightSubtitle = function (kind, pct) { return kind === 'unavailable' ? 'Unavailable' : (kind === 'off' || !pct ? 'Off' : 'On · ' + pct + '%'); };
-  MLC.lightSheetBody = function (ctx, o) {
-    o = o || {}; var idx = o.light == null ? 3 : o.light, kind = o.kind || 'color', L = LIGHTS[idx];
-    var un = kind === 'unavailable', off = kind === 'off', pct = off || un ? 0 : L[1];
-    var rgb = off ? null : L[2];
-    var tile = MLC.lightTile({ title: L[0], percent: pct, rgb: off || kind === 'white' ? null : L[2], unavailable: un });
-    var kids = [tile];
-    if (kind === 'color' || kind === 'off') {
-      var well = h('span.mlc-well', { style: { '--wc': rgb ? rgbCss(rgb) : '#fff' }, 'aria-hidden': 'true' });
-      var colorRow = h('div.mlc-row', { role: 'group', 'aria-label': 'Color' }, h('span.i', { style: { color: 'var(--ink-sheet-2)', width: 'calc(28px*var(--sc))' }, html: I('paintpalette') }), h('span.t', 'Color'), well);
-      function act(t, sym, dis) { return h('button.mlc-row.act', { type: 'button', 'aria-label': t, disabled: dis ? true : null }, h('span.i', { style: { width: 'calc(28px*var(--sc))' }, html: I(sym) }), h('span.t', t)); }
-      kids.push(h('div.ui-mlist', colorRow, act('Reset to Warm White', 'arrow.counterclockwise'), act('Apply to All Lights', 'lightbulb.2', !rgb)));
-      var others = LIGHTS.filter(function (_, i) { return i !== idx; }).map(function (l) {
-        return h('button.mlc-sw', { type: 'button', 'aria-label': 'Apply ' + l[0] + ' Color', 'aria-description': l[2] ? null : 'Off', style: l[2] ? null : { pointerEvents: 'none' } },
-          h('span.d' + (l[2] ? '' : '.empty'), { style: l[2] ? { '--dc': rgbCss(l[2]) } : null }), h('span.n', l[0]), l[2] ? null : h('span.n', 'Off'));
-      });
-      kids.push(h('div', { style: { display: 'flex', flexDirection: 'column', gap: '12px' } }, K.PageSectionHeader({ title: 'Copy Color From' }), h('div.mlc-others', h('div.g', others))));
-    }
-    return h('div.mlc-ls', kids);
-  };
-
   /* ------------------------------------------------------------------ 7. Cameras */
   /** A camera tile as the app draws it: name capsule (red dot only while live) over the picture, no pill (kit CameraTile adds one the app does not). */
   MLC.cameraTile = function (p) {

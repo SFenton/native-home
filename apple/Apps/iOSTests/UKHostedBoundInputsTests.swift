@@ -108,6 +108,143 @@ import XCTest
         view.apply(binding(), surface: .page)
         XCTAssertNil(binding().value()); XCTAssertFalse(picker.isUserInteractionEnabled)
     }
+    private func colorControl(_ channels: [ServerUICompositionDocument.BoundControl.Color.Channel],
+                              presets: [ServerUICompositionDocument.BoundControl.Color.Preset] = []) -> ServerUICompositionDocument.BoundControl {
+        typealias D = ServerUICompositionDocument
+        var control = D.BoundControl(node: .init(id: "color", title: "Color", span: 1), icon: nil, kind: .colorPicker, surface: .row,
+            isOn: nil, value: nil, range: nil, valueFormat: nil, options: [], onAction: nil, offAction: nil, action: nil, unavailableText: "Unavailable")
+        control.color = .init(channels: channels, activeMode: nil, presets: presets)
+        control.commit = .settle(quietMs: 10)
+        return control
+    }
+    private func colorBinding(_ control: ServerUICompositionDocument.BoundControl, store: EntityStore) -> UKServerUIBoundBinding {
+        let sources: [ServerUICompositionDocument.Source] = [.haEntity(id: "lamp", entityId: .literal("light.demo_lamp"))]
+        let bindings = UKServerUIBindings(sources: sources, context: .init(store: store))
+        return UKServerUIBoundBinding(control: control, reader: UKServerUIReader(bindings: bindings, viewerSource: UKServerUIViewerSource(), runner: nil)) { _, _, _ in }
+    }
+    private func rgbChannel() -> ServerUICompositionDocument.BoundControl.Color.Channel {
+        .init(mode: "rgb", value: .structured(.init(sourceId: "lamp", path: ["attributes", "rgb_color"])), action: .init(domain: "light", service: "turn_on"))
+    }
+    private func kelvinChannel() -> ServerUICompositionDocument.BoundControl.Color.Channel {
+        .init(mode: "kelvin", value: .operand(.read(sourceId: "lamp", path: ["attributes", "color_temp_kelvin"], as: .number)),
+              action: .init(domain: "light", service: "turn_on"), range: .init(minimum: 2000, maximum: 6500, step: 100))
+    }
+    private func light(_ store: EntityStore, _ state: String, _ attributes: [String: JSONValue] = [:]) {
+        store.replaceAll([EntityState(entityId: "light.demo_lamp", state: state, attributes: attributes)])
+    }
+    func testOffLightColorPickerIsEnabledWithWhiteWellAndEmitsThreeBytes() async {
+        let store = EntityStore(); light(store, "off")
+        let control = colorControl([rgbChannel()])
+        var binding = colorBinding(control, store: store)
+        var sent: JSONValue?
+        binding.sendResult = { _, value, _, done in sent = value; done(true) }
+        let view = UKServerUILocalControl(); view.apply(binding, surface: .page)
+        let picker = view.drawnControl as! UKColorPickerControl
+        let well = HostedPage.descendants(of: picker).compactMap { $0 as? UIColorWell }.first!
+        XCTAssertTrue(picker.isUserInteractionEnabled); XCTAssertNil(binding.value()); XCTAssertTrue(binding.isColorAvailable)
+        XCTAssertEqual(UKColorPickerControl.sRGBChannels(well.selectedColor!), [255, 255, 255])
+        well.selectedColor = UIColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 1); well.sendActions(for: .valueChanged)
+        let done = await FeatureHost.settleAsync(until: { sent != nil })
+        XCTAssertTrue(done)
+        XCTAssertEqual(sent?.array?.count, 3)
+    }
+    func testUnavailableOrMissingColorSourceDisablesPicker() {
+        let store = EntityStore(), control = colorControl([rgbChannel(), kelvinChannel()])
+        XCTAssertTrue(control.sourceIds.contains("lamp"))
+        for state in ["unavailable", "unknown"] {
+            light(store, state)
+            let binding = colorBinding(control, store: store), view = UKServerUILocalControl()
+            view.apply(binding, surface: .page)
+            XCTAssertFalse(binding.isColorAvailable)
+            XCTAssertFalse(view.drawnControl!.isUserInteractionEnabled)
+        }
+        store.replaceAll([])
+        let missing = colorBinding(control, store: store), view = UKServerUILocalControl()
+        view.apply(missing, surface: .page)
+        XCTAssertFalse(missing.isColorAvailable); XCTAssertFalse(view.drawnControl!.isUserInteractionEnabled)
+    }
+    func testOffLightKelvinShowsClampedSnappedNeutralWithoutAWell() {
+        let store = EntityStore(); light(store, "off")
+        let control = colorControl([kelvinChannel()]), binding = colorBinding(control, store: store)
+        let view = UKServerUILocalControl(); view.apply(binding, surface: .page)
+        let picker = view.drawnControl as! UKColorPickerControl
+        XCTAssertTrue(picker.isUserInteractionEnabled)
+        XCTAssertTrue(HostedPage.descendants(of: picker).compactMap { $0 as? UIColorWell }.isEmpty)
+        let slider = HostedPage.descendants(of: picker).compactMap { $0 as? UISlider }.first!
+        XCTAssertEqual(slider.value, 20)
+    }
+    func testColorPickerHoldsSettleAndRedrawsStoredSourceAfterFailedSend() async {
+        let control = colorControl([rgbChannel()])
+        let store = EntityStore(); light(store, "on", ["rgb_color": .array([.number(10), .number(20), .number(30)])])
+        var binding = colorBinding(control, store: store)
+        var finish: (@MainActor @Sendable (Bool) -> Void)?
+        binding.sendResult = { _, _, _, done in finish = done }
+        let view = UKServerUILocalControl(); view.apply(binding, surface: .page)
+        let picker = view.drawnControl as! UKColorPickerControl
+        let well = HostedPage.descendants(of: picker).compactMap { $0 as? UIColorWell }.first!
+        well.selectedColor = .red; well.sendActions(for: .valueChanged)
+        light(store, "on", ["rgb_color": .array([.number(40), .number(50), .number(60)])])
+        view.apply(colorBinding(control, store: store), surface: .page)
+        XCTAssertEqual(UKColorPickerControl.sRGBChannels(well.selectedColor!), [255, 0, 0])
+        let done = await FeatureHost.settleAsync(until: { finish != nil })
+        XCTAssertTrue(done)
+        light(store, "on", ["rgb_color": .array([.number(70), .number(80), .number(90)])])
+        view.apply(colorBinding(control, store: store), surface: .page)
+        XCTAssertEqual(UKColorPickerControl.sRGBChannels(well.selectedColor!), [255, 0, 0])
+        finish?(false)
+        XCTAssertEqual(UKColorPickerControl.sRGBChannels(well.selectedColor!), [70, 80, 90])
+    }
+    func testColorPickerConvertsGrayscaleAndDisplayP3ToClampedSRGB() async {
+        let gray = UIColor(white: 0.5, alpha: 1)
+        let p3 = UIColor(displayP3Red: 1.2, green: -0.2, blue: 0.5, alpha: 1)
+        XCTAssertEqual(UKColorPickerControl.sRGBChannels(gray), [128, 128, 128])
+        let converted = UKColorPickerControl.sRGBChannels(p3)!
+        XCTAssertEqual(converted[0], 255); XCTAssertEqual(converted[1], 0); XCTAssertTrue(converted[2] >= 0 && converted[2] <= 255)
+        var sent: [JSONValue] = []
+        let picker = UKColorPickerControl(title: "Color", presets: [], identifier: "color") { _, value in sent.append(value) }
+        picker.quiet(1)
+        let well = HostedPage.descendants(of: picker).compactMap { $0 as? UIColorWell }.first!
+        for color in [gray, p3] {
+            well.selectedColor = color; well.sendActions(for: .valueChanged)
+            let count = sent.count
+            let done = await FeatureHost.settleAsync(until: { sent.count > count })
+            XCTAssertTrue(done)
+        }
+        XCTAssertEqual(sent[0].array?.count, 3); XCTAssertEqual(sent[1].array?.count, 3)
+        XCTAssertTrue(sent[1].array!.allSatisfy { (0...255).contains($0.finiteNumber!) })
+    }
+    func testTwelveColorPresetsWrapInto44PointPillsAt320() {
+        let presets = (0..<12).map { ServerUICompositionDocument.BoundControl.Color.Preset(id: "p\($0)", label: "Preset \($0)", mode: "rgb", value: .array([.number(1), .number(2), .number(3)])) }
+        let picker = UKColorPickerControl(title: "Color", presets: presets, identifier: "color") { _, _ in }
+        picker.frame = CGRect(x: 0, y: 0, width: 320, height: 500); picker.layoutIfNeeded()
+        let flow = picker.arrangedSubviews.compactMap { $0 as? UKFlowView }.first!
+        XCTAssertGreaterThan(flow.gridHeight(forWidth: 320), 44)
+        XCTAssertTrue(flow.children.allSatisfy { $0.bounds.width >= 44 && $0.bounds.height >= 44 && $0.frame.maxX <= 320 })
+        XCTAssertGreaterThan(Set(flow.children.map { $0.frame.minY }).count, 1)
+    }
+    func testColorPickerFillsANestedStackWithoutCollapsingToItsPresetIntrinsicWidth() {
+        let presets = (0..<6).map { ServerUICompositionDocument.BoundControl.Color.Preset(id: "p\($0)", label: "Preset \($0)", mode: "rgb", value: .array([.number(1), .number(2), .number(3)])) }
+        let picker = UKColorPickerControl(title: "Color", presets: presets, identifier: "color") { _, _ in }
+        let host = UKServerUIFittingView.wrapping(picker)
+        host.frame = CGRect(x: 0, y: 0, width: 320, height: 300)
+        host.layoutIfNeeded()
+        XCTAssertGreaterThanOrEqual(host.stackNaturalWidth, 320)
+        let flow = picker.arrangedSubviews.compactMap { $0 as? UKFlowView }.first!
+        XCTAssertEqual(flow.bounds.width, 320, accuracy: 1)
+        XCTAssertGreaterThan(Set(flow.children.map { $0.frame.minY }).count, 1)
+    }
+    func testColorPresetCancelsPendingDragSettleAndWins() async {
+        let preset = ServerUICompositionDocument.BoundControl.Color.Preset(id: "blue", label: "Blue", mode: "rgb", value: .array([.number(0), .number(0), .number(255)]))
+        var sent: [JSONValue] = []
+        let picker = UKColorPickerControl(title: "Color", presets: [preset], identifier: "color") { _, value in sent.append(value) }
+        picker.quiet(100)
+        let well = HostedPage.descendants(of: picker).compactMap { $0 as? UIColorWell }.first!
+        well.selectedColor = .red; well.sendActions(for: .valueChanged)
+        let button = HostedPage.descendants(of: picker).compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "color.blue" }!
+        button.sendActions(for: .touchUpInside)
+        await FeatureHost.settleAsync(0.2)
+        XCTAssertEqual(sent, [preset.value])
+    }
     func testHoldFirstSynchronousFailureDoesNotScheduleRepeats() async {
         var calls = 0
         let hold = UKHoldRepeat(initial: 0.01, interval: 0.01) { done in calls += 1; done(false) }

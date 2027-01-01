@@ -29,7 +29,7 @@ struct DemoHouseTests {
     @Test func populatesEverySection() throws {
         let data = try DemoHouse.config.encoded()
         let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        let sections = ["home", "security", "climate", "customLights", "food", "chores", "household", "media",
+        let sections = ["home", "security", "climate", "food", "chores", "household", "media",
                         "roomDevices", "sprinklers", "vacation", "vacuums", "bedroom", "rooms"]
         for name in sections {
             let section = try #require(root[name] as? [String: Any], "missing section \(name)")

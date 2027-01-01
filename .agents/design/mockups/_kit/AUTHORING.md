@@ -19,7 +19,7 @@ mockups/
   _reference/        raster screens imported from the owner's 2026-10-14 gallery (see its README)
 ```
 
-- `<area>` is the product area: `home`, `security`, `climate`, `chores`, `settings`, `rooms`, `room-devices`, `bedroom`, `media`, `custom-lights`, `sprinklers`, `vacuums`, `food`, `inventory`, `vacation`, `cameras`, `location`, `login`, `shell`.
+- `<area>` is the product area: `home`, `security`, `climate`, `chores`, `settings`, `rooms`, `room-devices`, `bedroom`, `media`, `sprinklers`, `vacuums`, `food`, `inventory`, `vacation`, `cameras`, `location`, `login`, `shell`.
 - A folder name is a kebab-case id and equals the file stem. The id is stable: other docs link to it.
 - Every mockup folder has a `README.md` of at most 40 lines (template below). When the mockup file exists, set `mockup` in its `catalog.json` entry.
 

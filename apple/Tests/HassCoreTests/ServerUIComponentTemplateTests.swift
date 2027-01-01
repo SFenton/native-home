@@ -40,13 +40,12 @@ struct ServerUIComponentTemplateTests {
 
     @Test func entityFieldsHaveTheEntityKind() throws {
         let node = try Self.json("""
-        {"id":"n","title":"t","binding":{"entityId":"light.demo_a","roomEntityId":"cover.demo_b","copySourceId":"light.demo_c"},
+        {"id":"n","title":"t","binding":{"entityId":"light.demo_a","roomEntityId":"cover.demo_b"},
          "action":{"target":{"entity_id":{"type":"literal","value":"light.demo_d"}},"sourceId":"state"},
          "props":{"stateId":"tabs"},"source":{"entityId":{"type":"literal","value":"light.demo_e"}}}
         """)
         #expect(Fields.kind(of: "binding/entityId", in: node) == "entity-id")
         #expect(Fields.kind(of: "binding/roomEntityId", in: node) == "entity-id")
-        #expect(Fields.kind(of: "binding/copySourceId", in: node) == "entity-id")
         #expect(Fields.kind(of: "action/target/entity_id/value", in: node) == "entity-id")
         #expect(Fields.kind(of: "source/entityId/value", in: node) == "entity-id")
     }
@@ -57,12 +56,11 @@ struct ServerUIComponentTemplateTests {
         #expect(Fields.kind(of: "props/subtitle/value", in: node) == "text")
     }
 
-    @Test func aSourceIdStaysASourceIdAndACopySourceIdIsNot() throws {
-        let node = try Self.json(#"{"id":"n","action":{"sourceId":"s","providerId":"p","copySourceId":"light.demo_a"},"titleSourceId":"t"}"#)
+    @Test func aSourceIdStaysASourceId() throws {
+        let node = try Self.json(#"{"id":"n","action":{"sourceId":"s","providerId":"p"},"titleSourceId":"t"}"#)
         #expect(Fields.kind(of: "action/sourceId", in: node) == "source-id")
         #expect(Fields.kind(of: "action/providerId", in: node) == "source-id")
         #expect(Fields.kind(of: "titleSourceId", in: node) == "source-id")
-        #expect(Fields.kind(of: "action/copySourceId", in: node) == "entity-id")
     }
 
     @Test func aStateIdHasTheStateKind() throws {

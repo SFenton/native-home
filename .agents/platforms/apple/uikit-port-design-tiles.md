@@ -86,7 +86,7 @@ The UIKit app replaces the SwiftUI app, so every tile class and behaviour of the
 | source select, script power (Switch, Streamer), bed side power | `UKServerUIRooms` room cards and the Media page's cards |
 | room lights power | `UKRoomOverview` (Home overview Lights cards) |
 | alarm mode | the Security System navigation tile |
-| lights and switches | `UKRoomsBind.lightTile`, `UKLightGroupTileView`, `UKBrightnessTileView`, Custom Lights |
+| lights and switches | `UKRoomsBind.lightTile`, `UKLightGroupTileView`, `UKBrightnessTileView` |
 | sprinkler | `UKSprinklerControllerCard` (tile + Stop Watering disc, then the module of pills) |
 | vacuum robots | `UKServerUIVacuumView` (start/pause and dock discs, optimistic) |
 | Chores links | the Chores navigation tile (state line "3 open · 2 overdue") |

@@ -91,6 +91,11 @@ class SelectTests(unittest.TestCase):
                     stale.append((rule["prefix"], name))
         self.assertEqual(stale, [])
 
+    def test_removed_custom_lights_prefixes_are_not_rules(self):
+        prefixes = {rule["prefix"] for rule in MAP["rules"]}
+        self.assertNotIn("apple/Sources/HassUI/Features/CustomLights", prefixes)
+        self.assertNotIn("apple/Sources/HassUI/UIKitPort/Features/Rooms/CustomLights/", prefixes)
+
     def test_filters_are_type_names_not_file_stems(self):
         self.assertIn("SplitPolicyTests", pick("apple/Sources/HassUI/App/Layout/SplitPolicy.swift")["swift"])
         self.assertIn("PushConfigTests", pick("apple/Sources/HassCore/Push/PushConfig.swift")["swift"])
@@ -585,11 +590,10 @@ class HostedSelectionTests(unittest.TestCase):
         self.assertEqual(self.hosted(self.UK + "Features/Climate/UKClimateSheet.swift"), ["UKHostedServerUIClimateTests"])  # the convention finds none
 
     def test_the_longest_hosted_prefix_narrows_a_file(self):
-        self.assertEqual(self.hosted(self.UK + "Features/Rooms/CustomLights/UKCustomLightRow.swift"),
-                         ["UKHostedCustomLightSheetTests", "UKHostedCustomRowTests"])
+        self.assertEqual(self.hosted(self.UK + "Features/Rooms/Sprinklers/UKSprinklerRow.swift"),
+                         ["UKHostedSprinklerErrorTests"])
         wide = self.hosted(self.UK + "Features/Rooms/UKRoomsParts.swift")
-        self.assertIn("UKHostedCustomLightSheetTests", wide)
-        self.assertGreaterEqual(len(wide), 2)
+        self.assertEqual(wide, ["UKHostedCustomRowTests"])
 
     def test_a_hosted_only_rule_does_not_shadow_the_journey_rules(self):
         result = pick(self.UK + "Features/Household/UKVacation.swift")

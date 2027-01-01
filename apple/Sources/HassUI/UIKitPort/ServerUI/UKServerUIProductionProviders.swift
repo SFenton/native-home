@@ -611,7 +611,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
                 authoredBedrooms.formUnion(room.beds.map(\.providerId))
                 authoredBedrooms.insert(room.wakeProviderId)
             case .remote: authoredRemotes.insert(id)
-            case .lights, .sprinkler: break
+            case .sprinkler: break
             }
         }
         return (bedrooms.filter { !authoredBedrooms.contains($0.key) },

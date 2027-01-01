@@ -845,15 +845,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/CustomLights",
-   "swift": [
-    "LightSheet"
-   ],
-   "journeys": [
-    "LightAppearanceLightsJourneyTests"
-   ]
-  },
-  {
    "prefix": "apple/Sources/HassUI/Features/Food",
    "swift": [
     "Food"
@@ -1248,7 +1239,6 @@
     "ClimateLogic",
     "ClimateController",
     "MediaPageConfig",
-    "CustomLightsConfig",
     "Sprinkler",
     "HouseholdSettings",
     "MediaRemote",
@@ -1936,14 +1926,6 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
    "hosted": [
-    "UKHostedCustomLightSheetTests",
-    "UKHostedCustomRowTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/CustomLights/",
-   "hosted": [
-    "UKHostedCustomLightSheetTests",
     "UKHostedCustomRowTests"
    ]
   },

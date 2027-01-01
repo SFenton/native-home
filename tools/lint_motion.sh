@@ -46,7 +46,6 @@ COMPONENT_FILES = [
     "HassUI/Features/Home/StatusRail.swift", "HassUI/Features/Bedroom/BedroomComponents.swift", "HassUI/Features/Cameras/CameraViewer.swift",
     "HassUI/Features/Chores/TodoItemRow.swift", "HassUI/Features/Climate/ClimateNotice.swift", "HassUI/Features/Climate/ClimateHubPill.swift",
     "HassUI/Features/Climate/ClimateAutomationTab.swift", "HassUI/Features/Climate/ClimateRoomsTab.swift",
-    "HassUI/Features/CustomLights/CustomLightsScreen.swift", "HassUI/Features/CustomLights/CustomLightSheet.swift",
     "HassUI/Features/Home/Weather/WeatherBarChart.swift", "HassUI/Features/Inventory/InventoryRow.swift",
     "HassUI/Features/Settings/AppIcon/AppIconChoiceButton.swift",
     "HassUI/Features/Sprinklers/SprinklerControllerSheet.swift", "HassUI/Features/Vacation/VacationModeScreen.swift",

@@ -152,20 +152,6 @@ struct JourneyExpectations {
         /// The whole-home hub thermostat the Climate page's mode and fan menus control.
         case climateHub
 
-        // Custom lights
-        /// Lighting-mode select of the Custom Lights page.
-        case customLightsModeEntity
-        /// A non-default lighting mode the journeys pick from the mode menu.
-        case customLightsModeChoice
-        /// Manual-control switch of the Custom Lights page.
-        case customLightsManualControl
-        /// The first custom light (its tile, sheet and 'other light' list).
-        case customLightsFirstLight
-        /// A second custom light listed as 'other' in the first light's sheet.
-        case customLightsSecondLight
-        /// The group light Reset All targets.
-        case customLightsGroup
-
         // Household settings
         /// Front-door auto-lock toggle on the Admin page.
         case householdAutoLock
@@ -370,12 +356,6 @@ struct JourneyExpectations {
         // Climate
         .climateHub: "climate.demo_climate_3",
         // Custom lights
-        .customLightsModeEntity: "input_select.demo_front_yard_1",
-        .customLightsModeChoice: "Team Colors",
-        .customLightsManualControl: "input_boolean.demo_front_yard_1",
-        .customLightsFirstLight: "light.demo_front_door_door_1",
-        .customLightsSecondLight: "light.demo_front_door_door_2",
-        .customLightsGroup: "light.demo_front_yard_1",
         // Household settings
         .householdAutoLock: "input_boolean.demo_front_door_lock_1",
         .householdOutdoorFaucets: "input_boolean.demo_input_boolean_3",

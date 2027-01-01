@@ -83,69 +83,6 @@ struct MediaPageConfigTests {
     }
 }
 
-// MARK: - Custom lights
-
-@Suite(.demoHouse)
-struct CustomLightsConfigTests {
-    typealias RGB = CustomLightsConfig.RGB
-
-    @Test func lightsAndEntitiesMatchTheWeb() {
-        #expect(CustomLightsConfig.lights.count == 8)
-        #expect(CustomLightsConfig.lights.first?.entityId == "light.demo_front_door_door_1")
-        #expect(CustomLightsConfig.lights.last?.title == "Path Light 6")
-        #expect(Set(CustomLightsConfig.lights.map(\.entityId)).count == 8)
-    }
-
-    @Test func modesFallBackWhenTheSelectHasNoOptions() {
-        #expect(CustomLightsConfig.modes(nil) == ["Default", "Custom", "Team Colors", "Holiday Mode"])
-        let select = EntityState(entityId: CustomLightsConfig.modeEntityId, state: "Demo Mode",
-                                 attributes: ["options": .array([.string("Default"), .string("Demo Mode")])])
-        #expect(CustomLightsConfig.modes(select) == ["Default", "Demo Mode"])
-        #expect(CustomLightsConfig.mode(select) == "Demo Mode")
-        #expect(CustomLightsConfig.mode(nil) == "Default")
-    }
-
-    @Test func swatchesComeFromTheAutomations() {
-        #expect(CustomLightsConfig.swatch(for: "Seahawks", custom: []) == [RGB(0, 255, 0), RGB(0, 0, 255)])
-        #expect(CustomLightsConfig.swatch(for: "Valentine's Day", custom: []) == [RGB(255, 0, 0), RGB(255, 0, 234)])
-        #expect(CustomLightsConfig.swatch(for: "Default", custom: [RGB(1, 2, 3)]).isEmpty)
-        #expect(CustomLightsConfig.swatch(for: "Custom", custom: [RGB(1, 2, 3)]) == [RGB(1, 2, 3)])
-    }
-
-    @Test func customGradientDropsDuplicatesAndSortsDarkToBright() {
-        let colors = [RGB(255, 255, 255), RGB(0, 0, 255), RGB(0, 255, 0), RGB(0, 0, 255), RGB(255, 0, 0)]
-        #expect(CustomLightsConfig.customGradient(colors) == [RGB(0, 0, 255), RGB(255, 0, 0), RGB(0, 255, 0), RGB(255, 255, 255)])
-        #expect(CustomLightsConfig.customGradient([]).isEmpty)
-    }
-
-    @Test func readsRGBAndColorSupport() {
-        let light = EntityState(entityId: "light.demo_a", state: "on", attributes: [
-            "rgb_color": .array([.number(10), .number(20), .number(30)]),
-            "supported_color_modes": .array([.string("color_temp"), .string("xy")]),
-        ])
-        #expect(RGB(entity: light) == RGB(10, 20, 30))
-        #expect(RGB(entity: nil) == nil)
-        #expect(RGB(entity: EntityState(entityId: "light.demo_b", state: "on", attributes: ["rgb_color": .array([.number(1)])])) == nil)
-        #expect(CustomLightsConfig.supportsColor(light))
-        #expect(!CustomLightsConfig.supportsColor(EntityState(entityId: "light.demo_c", state: "on",
-                                                              attributes: ["supported_color_modes": .array([.string("brightness")])])))
-        #expect(RGB(0, 255, 0).luminance > RGB(255, 0, 0).luminance)
-    }
-
-    @Test func serviceCalls() {
-        #expect(CustomLightsConfig.setManualControl(on: true).serviceData == ["entity_id": .string(CustomLightsConfig.manualControlEntityId)])
-        #expect(CustomLightsConfig.setManualControl(on: false).service == "turn_off")
-        let select = CustomLightsConfig.selectMode("Demo Mode")
-        #expect(select.domain == "input_select" && select.service == "select_option")
-        #expect(select.serviceData["option"] == .string("Demo Mode"))
-        let reset = CustomLightsConfig.reset()
-        #expect(reset.serviceData == ["entity_id": .string("light.demo_front_yard_1"), "color_temp_kelvin": .number(2000),
-                                      "brightness": .number(255), "transition": .number(1)])
-        let color = CustomLightsConfig.setColor(RGB(1, 2, 3), on: "light.demo_a")
-        #expect(color.serviceData == ["entity_id": .string("light.demo_a"), "rgb_color": .array([.number(1), .number(2), .number(3)])])
-    }
-}
-
 // MARK: - Sprinklers
 
 /// Builds B-hyve fixture states.

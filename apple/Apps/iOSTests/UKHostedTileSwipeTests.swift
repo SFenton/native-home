@@ -575,6 +575,16 @@ final class UKHostedTileSwipeTests: XCTestCase {
         drag(controller, tile: tile, [0.5, 0.8])
         XCTAssertEqual(committed, [40])
     }
+    func testPositionSwipeWithoutFilledWhenKeepsNonLightsFamily() async throws {
+        let rig = try await UKHostedStateTileSwipeTests.positionRigForFamily()
+        defer { rig.window.isHidden = true }
+        XCTAssertNotEqual(rig.tile.face.content.family, .lights)
+        rig.controller.shownValue = { 40 }
+        drag(rig.controller, tile: rig.tile, [0.3, 0.7], end: .possible)
+        XCTAssertNotEqual(rig.tile.face.content.family, .lights)
+        rig.controller.cancel()
+        XCTAssertNotEqual(rig.tile.face.content.family, .lights)
+    }
 
     func testGrabberDragRestoresSizeImmediatelyOnHoldWithoutConfiguring() throws {
         var model = UKGlassTileModel(title: "Generic", symbol: "circle", isActive: false, kind: .state)

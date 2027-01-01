@@ -25,12 +25,6 @@
 |---|---|---|---|---|
 | [Climate](climate/climate/climate.html) | `climate` | shipped | iphone, duo, ipad | opens `climate-sheet` |
 
-## custom-lights (1)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Custom Lights](custom-lights/custom-lights/custom-lights.html) | `custom-lights` | shipped | iphone, duo, ipad | opens `custom-light-sheet`, `lighting-mode-picker` |
-
 ## food (2)
 
 | Mockup | Id | Status | Surfaces | Relations |

@@ -9,7 +9,6 @@
     "sh.bindings@1",
     "sh.chrome@1",
     "sh.composition@1",
-    "sh.custom-lights@1",
     "sh.page@1",
     "sh.shell@1",
     "sh.sprinkler-controller@1",
@@ -117,101 +116,6 @@
           "ground": "host"
         },
         "components": [
-          {
-            "id": "manual",
-            "title": "Manual",
-            "type": "custom-light-control",
-            "layout": {
-              "span": 1
-            },
-            "props": {
-              "sourceId": "lights",
-              "kind": "manual"
-            }
-          },
-          {
-            "id": "mode",
-            "title": "Mode",
-            "type": "custom-light-control",
-            "layout": {
-              "span": 1
-            },
-            "props": {
-              "sourceId": "lights",
-              "kind": "mode"
-            }
-          },
-          {
-            "id": "brightness",
-            "title": "Demo light",
-            "type": "custom-light-control",
-            "layout": {
-              "span": 1
-            },
-            "props": {
-              "sourceId": "lights",
-              "kind": "brightness",
-              "entityId": "light.demo_a"
-            }
-          },
-          {
-            "id": "color",
-            "title": "Color",
-            "type": "custom-light-control",
-            "layout": {
-              "span": 1
-            },
-            "props": {
-              "sourceId": "lights",
-              "kind": "color",
-              "entityId": "light.demo_a"
-            }
-          },
-          {
-            "id": "reset",
-            "title": "Reset",
-            "type": "custom-light-control",
-            "layout": {
-              "span": 1
-            },
-            "props": {
-              "sourceId": "lights",
-              "kind": "reset",
-              "entityId": "light.demo_a"
-            }
-          },
-          {
-            "id": "reset-all",
-            "title": "Reset all",
-            "type": "custom-light-control",
-            "layout": {
-              "span": 1
-            },
-            "props": {
-              "sourceId": "lights",
-              "kind": "reset-all",
-              "confirmation": {
-                "title": "Reset?",
-                "message": "Reset the demo lights.",
-                "confirmLabel": "Reset",
-                "cancelLabel": "Cancel"
-              }
-            }
-          },
-          {
-            "id": "copy",
-            "title": "Copy",
-            "type": "custom-light-control",
-            "layout": {
-              "span": 1
-            },
-            "props": {
-              "sourceId": "lights",
-              "kind": "copy-color",
-              "entityId": "light.demo_a",
-              "copySourceId": "light.demo_b"
-            }
-          },
           {
             "id": "status",
             "title": "Status",
@@ -344,38 +248,6 @@
     ],
     "modals": [],
     "dataSources": [
-      {
-        "id": "lights",
-        "kind": "model",
-        "model": "custom-lights@1",
-        "inputs": {
-          "sectionTitle": "Demo lights",
-          "manualTitle": "Manual",
-          "modeTitle": "Mode",
-          "manualEntityId": "input_boolean.demo_manual",
-          "modeEntityId": "input_select.demo_mode",
-          "groupEntityId": "light.demo_group",
-          "customMode": "Custom",
-          "fallbackModes": [
-            "Default",
-            "Custom"
-          ],
-          "palettes": [],
-          "lights": [
-            {
-              "title": "A",
-              "entityId": "light.demo_a"
-            },
-            {
-              "title": "B",
-              "entityId": "light.demo_b"
-            }
-          ],
-          "resetKelvin": 2000,
-          "resetBrightness": 255,
-          "resetTransition": 1
-        }
-      },
       {
         "id": "sprinkler",
         "kind": "model",

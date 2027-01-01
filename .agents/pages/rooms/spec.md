@@ -28,7 +28,7 @@ Resolution order follows `RoomSourceModal`: beds, media remotes, bathroom fan, v
 
 ## Quick Links
 
-Rooms (room grid inside the sheet), Security System (alarm state, tinted by state), Food & Recipes ("12 Items • 2 Expiring Soon"), Vacuums, Media, Custom Lights, Sprinklers (only while `input_boolean.demo_input_boolean_3` is on). Page links close the sheet and push their page. Security System carries the Arm Home / Disarm disc and, where two tracks cannot hold its text, disc and chevron, takes a full row: the folded Duo's sheet is then five rows and scrolls (owner, 2026-11-01; [action-tiles](../../patterns/action-tiles.md)).
+Rooms (room grid inside the sheet), Security System (alarm state, tinted by state), Food & Recipes ("12 Items • 2 Expiring Soon"), Vacuums, Media, Sprinklers (only while `input_boolean.demo_input_boolean_3` is on). Page links close the sheet and push their page. Security System carries the Arm Home / Disarm disc and, where two tracks cannot hold its text, disc and chevron, takes a full row: the folded Duo's sheet is then four rows and scrolls (owner, 2026-11-01; [action-tiles](../../patterns/action-tiles.md)).
 
 ## Room grid
 

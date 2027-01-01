@@ -2,7 +2,7 @@
 
 > **What:** while the iPhone Duo is partly folded (book pose), each top-level section of a Studio page sits wholly on one side of the hinge, as the page's Partly Folded setting in the Studio says; the rules the app draws by. **Read when:** you touch `UKFoldColumns`, `FoldColumns`, `ServerUIFoldSides`, a page's body hosting, or author a page's Two Sides setting.
 
-Mockups: the `duo-part-fold` states of the atlas pages Home, Security, Climate, Custom Lights, Sprinklers, Room page, Kitchen, Bedroom 1 and Media. Hub: the owner's private mockup gallery (link kept outside the repo).
+Mockups: the `duo-part-fold` states of the atlas pages Home, Security, Climate, Sprinklers, Room page, Kitchen, Bedroom 1 and Media. Hub: the owner's private mockup gallery (link kept outside the repo).
 
 ## Source
 

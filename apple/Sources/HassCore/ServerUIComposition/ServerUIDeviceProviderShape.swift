@@ -3,14 +3,13 @@ import Foundation
 // MARK: - Closed authored controller inputs
 
 extension ServerUICompositionShape {
-    static let providerModels = ["media-remote-config@1", "bedroom-config@1", "custom-lights@1", "sprinkler-controller@1"]
+    static let providerModels = ["media-remote-config@1", "bedroom-config@1", "sprinkler-controller@1"]
 
     static func deviceProviderSource(_ model: String) -> Shape {
         let inputs: Shape
         switch model {
         case "media-remote-config@1": inputs = remoteConfiguration
         case "bedroom-config@1": inputs = bedroomConfiguration
-        case "custom-lights@1": inputs = customLightsConfiguration
         default: inputs = sprinklerConfiguration
         }
         return object(["id": id, "kind": fixed("model"), "model": fixed(model), "inputs": inputs])
@@ -116,7 +115,7 @@ extension ServerUICompositionShape {
         fields["keyboard"] = .optional(remoteButton)
         return object(fields)
     }()
-    // MARK: - Bedroom, lights and sprinklers
+    // MARK: - Bedroom and sprinklers
 
     static let bedroomConfiguration: Shape = {
         var bed: [String: Shape] = ["id": id, "title": title, "side": .choice(["left", "right"]), "owner": id,
@@ -133,17 +132,6 @@ extension ServerUICompositionShape {
             "wakeProviderId": id, "beds": array(object(["providerId": id, "configuration": object(bed)]), 2, minimum: 1),
             "environment": object(["scheduleEntityId": providerEntity, "householdAwayEntityId": providerEntity, "wakeLight": wake])
         ])
-    }()
-    static let customLightsConfiguration: Shape = {
-        object(["sectionTitle": title, "manualTitle": title, "modeTitle": title,
-                "manualEntityId": providerEntity, "modeEntityId": providerEntity, "groupEntityId": providerEntity,
-                "customMode": title, "fallbackModes": array(title, 64, minimum: 1),
-                "palettes": array(object(["mode": title, "colors": array(object([
-                    "red": .number(0, 255, integer: true), "green": .number(0, 255, integer: true),
-                    "blue": .number(0, 255, integer: true)]), 64)]), 64),
-                "lights": array(object(["title": title, "entityId": providerEntity]), 100, minimum: 1),
-                "resetKelvin": .number(1000, 10000, integer: true), "resetBrightness": .number(1, 255, integer: true),
-                "resetTransition": .number(0, 3600, integer: true)])
     }()
     static let sprinklerConfiguration: Shape = {
         var controller: [String: Shape] = ["id": id, "title": title,

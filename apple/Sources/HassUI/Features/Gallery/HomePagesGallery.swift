@@ -8,7 +8,7 @@ import SwiftUI
 
 /// Gallery pages for fixture state with a recording service caller, so journeys, audits and screenshots run signed out.
 struct HomePageGallery {
-    enum Kind { case media, customLights, sprinklers }
+    enum Kind { case media, sprinklers }
 
     var kind: Kind
 }
@@ -63,15 +63,12 @@ final class PageGalleryRecorder: HassServiceCalling {
             if let target { update(target) { $0.state = "off"; $0.attributes["brightness"] = nil } }
         case ("light", "turn_on"):
             guard let target else { return }
-            let ids = target == CustomLightsConfig.groupEntityId ? CustomLightsConfig.lights.map(\.entityId) + [target] : [target]
-            for id in ids {
-                update(id) { entity in
-                    entity.state = "on"
-                    if let percent = data["brightness_pct"] as? Int { entity.attributes["brightness"] = .number(Double(percent) * 2.55) }
-                    if let brightness = data["brightness"] as? Int { entity.attributes["brightness"] = .number(Double(brightness)) }
-                    if let rgb = data["rgb_color"] as? [any Sendable] { entity.attributes["rgb_color"] = .array(rgb.compactMap { ($0 as? Int).map { .number(Double($0)) } }) }
-                    if data["color_temp_kelvin"] != nil { entity.attributes["rgb_color"] = .array([.number(255), .number(137), .number(14)]) }
-                }
+            update(target) { entity in
+                entity.state = "on"
+                if let percent = data["brightness_pct"] as? Int { entity.attributes["brightness"] = .number(Double(percent) * 2.55) }
+                if let brightness = data["brightness"] as? Int { entity.attributes["brightness"] = .number(Double(brightness)) }
+                if let rgb = data["rgb_color"] as? [any Sendable] { entity.attributes["rgb_color"] = .array(rgb.compactMap { ($0 as? Int).map { .number(Double($0)) } }) }
+                if data["color_temp_kelvin"] != nil { entity.attributes["rgb_color"] = .array([.number(255), .number(137), .number(14)]) }
             }
         case ("bhyve", "start_watering"), ("bhyve", "stop_watering"):
             if let valve = data["entity_id"] as? String { update(valve) { $0.state = service == "start_watering" ? "open" : "closed" } }
@@ -115,30 +112,12 @@ enum HomePageFixtures {
         return store
     }
 
-    static var states: [EntityState] { MediaRemoteFixtures.states + media + customLights + sprinklers }
+    static var states: [EntityState] { MediaRemoteFixtures.states + media + sprinklers }
 
     static var media: [EntityState] {
         [entity("media_player.demo_living_room_1", "playing"),
          entity("input_boolean.demo_switch_1", "off"),
          entity("input_boolean.demo_input_boolean_5", "on")]
-    }
-
-    static var customLights: [EntityState] {
-        let color: [String: JSONValue] = ["supported_color_modes": .array([.string("color_temp"), .string("xy")])]
-        let colors = [rgb(0, 255, 0), rgb(0, 0, 255), rgb(255, 0, 234), rgb(255, 0, 0), rgb(0, 255, 0), rgb(255, 137, 14), rgb(0, 0, 255)]
-        var states = [
-            entity(CustomLightsConfig.manualControlEntityId, "on"),
-            entity(CustomLightsConfig.modeEntityId, "Custom", ["options": .array(CustomLightsConfig.fallbackModes.map(JSONValue.string))]),
-            entity(CustomLightsConfig.groupEntityId, "on", color),
-        ]
-        for (index, light) in CustomLightsConfig.lights.enumerated() {
-            if index < colors.count {
-                states.append(entity(light.entityId, "on", color.merging(["brightness": .number(Double(255 - index * 25)), "rgb_color": colors[index]]) { $1 }))
-            } else {
-                states.append(entity(light.entityId, "off", color))
-            }
-        }
-        return states
     }
 
     static var sprinklers: [EntityState] {

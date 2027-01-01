@@ -9,7 +9,6 @@ public final class ServerUIDeviceProviders {
     public enum Failure: Error, Equatable { case missingTransport(String), busy(String), duplicateProvider(String), storeMismatch, transportMismatch }
     public private(set) var remotes: [String: ServerUIRemoteSession] = [:]
     public private(set) var bedrooms: [String: ServerUIBedroomSession] = [:]
-    public private(set) var lights: [String: ServerUICustomLightsSource] = [:]
     public private(set) var sprinklers: [String: ServerUISprinklerSource] = [:]
     private var descriptors: [String: ServerUIDeviceProviderDescriptor] = [:]
     private let store: EntityStore
@@ -58,12 +57,6 @@ public final class ServerUIDeviceProviders {
                     guard let responder = responder ?? (caller as? any HassServiceResponding) else { throw Failure.missingTransport(id) }
                     bedrooms[id] = ServerUIBedroomSession(descriptor: room, store: store, caller: responder, canEdit: canEditBedroom)
                 }
-            case .lights(let group):
-                if unchanged, let existing = old?.lights[id] { lights[id] = existing }
-                else {
-                    guard let caller else { throw Failure.missingTransport(id) }
-                    lights[id] = ServerUICustomLightsSource(settings: try group.settings(), store: store, caller: caller)
-                }
             case .sprinkler(let config):
                 if unchanged, let existing = old?.sprinklers[id] { sprinklers[id] = existing }
                 else {
@@ -77,6 +70,6 @@ public final class ServerUIDeviceProviders {
     public var protectsPublication: Bool { descriptors.keys.contains(where: protects) }
     private func protects(_ id: String) -> Bool {
         remotes[id]?.hasInteraction == true || bedrooms[id]?.protectsPublication == true
-            || lights[id]?.protectsPublication == true || sprinklers[id]?.protectsPublication == true
+            || sprinklers[id]?.protectsPublication == true
     }
 }

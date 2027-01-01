@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Measures what the animated layout changes cost on the simulators: a row or section a person (or a live update) inserts or removes
-# with the `standard` or `quick` token (custom lights' manual control, the vacation dates, the bedside alarm, the remote keyboard,
+# with the `standard` or `quick` token (the vacation dates, the bedside alarm, the remote keyboard,
 # the profile badge). `.agents/design/motion.md` §10, `.agents/testing/apple/performance.md`, "Layout changes".
 #
 # Runs LayoutChangePerformanceTests on the iPhone, iPhone Duo and iPad simulators, one at a time, each inside devcap holds
-# (tools/devcap.py): five iterations of five switch flips on Custom Lights, with XCTCPUMetric, the app's own `LayoutChange` signpost
+# (tools/devcap.py): five iterations of five switch flips, with XCTCPUMetric, the app's own `LayoutChange` signpost
 # and, on iOS 26+, XCTHitchMetric (simulator hitch ratios are false; the budgets that matter are CPU), with Reduce Motion off and on.
 #
 # Usage: tools/ios_motionperf.sh [--only iphone|duo|ipad] [--label NAME] [extra xcodebuild args]

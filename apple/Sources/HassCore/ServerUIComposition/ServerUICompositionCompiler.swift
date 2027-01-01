@@ -2132,14 +2132,8 @@ struct ServerUICompositionCompiler {
         case "room-device-control": return try .roomDeviceControl(deviceControl(c, node: node))
         case "bedroom-control":
             return try .bedroom(bedroom(node: node, props: props))
-        case "custom-light-control", "sprinkler-control":
-            let domain: ServerUIDeviceControl.Domain = try c.s("type") == "custom-light-control" ? .lights : .sprinkler
-            require(domain == .lights ? "custom-lights" : "sprinkler-controller"); require("bindings")
-            let question = try props.value["confirmation"].map { _ in
-                let q = try props.field("confirmation")
-                return try ServerUIBedroomControl.Question(title: q.s("title"), message: q.s("message"),
-                                                           confirmLabel: q.s("confirmLabel"), cancelLabel: q.s("cancelLabel"))
-            }
+        case "sprinkler-control":
+            require("sprinkler-controller"); require("bindings")
             let intent = try props.value["action"].map { _ in try action(props.field("action")) }
             if let intent {
                 switch intent {
@@ -2147,11 +2141,8 @@ struct ServerUICompositionCompiler {
                 default: add(.invalidCombination, props.path("action"))
                 }
             }
-            let lightWords = try props.value["words"] == nil ? nil : stateWords(props, allowed: ServerUIStateWords.brightnessKeys)
-            var control = try ServerUIDeviceControl(node: node, domain: domain, sourceId: props.s("sourceId"),
-                kind: props.e("kind"), entityId: props.optionalString("entityId"), copySourceId: props.optionalString("copySourceId"),
-                zone: props.value["zone"].map { _ in try props.i("zone") }, action: intent, confirmation: question)
-            control.words = lightWords
+            let control = try ServerUIDeviceControl(node: node, domain: .sprinkler, sourceId: props.s("sourceId"),
+                kind: props.e("kind"), zone: props.value["zone"].map { _ in try props.i("zone") }, action: intent)
             providerControlRefs.append((control, props.pointer))
             return .deviceControl(control)
         case "remote-control":
@@ -3007,20 +2998,11 @@ struct ServerUICompositionCompiler {
             if case .bedroom(_, _, let providerKind) = source, providers.contains(providerKind) {} else {
                 add(.bindingType, pointer)
             }
-            for (control, path) in providerControlRefs {
-                guard let source = sources[control.sourceId] else { add(.invalidReference, path + "/sourceId"); continue }
-                guard case .deviceProvider(_, let descriptor) = source else { add(.bindingType, path + "/sourceId"); continue }
-                switch (control.domain, descriptor) {
-                case (.lights, .lights(let group)):
-                    for (field, id) in [("entityId", control.entityId), ("copySourceId", control.copySourceId)] {
-                        if let id, !group.lights.contains(where: { $0.entityId == id }) { add(.invalidReference, path + "/" + field) }
-                    }
-                    if control.kind == .copyColor, control.entityId == control.copySourceId { add(.invalidCombination, path + "/copySourceId") }
-                case (.sprinkler, .sprinkler(let configuration)):
-                    if let zone = control.zone, !configuration.controller.zones.indices.contains(zone) { add(.invalidReference, path + "/zone") }
-                default: add(.bindingType, path + "/sourceId")
-                }
-            }
+        }
+        for (control, path) in providerControlRefs {
+            guard let source = sources[control.sourceId] else { add(.invalidReference, path + "/sourceId"); continue }
+            guard case .deviceProvider(_, .sprinkler(let configuration)) = source else { add(.bindingType, path + "/sourceId"); continue }
+            if let zone = control.zone, !configuration.controller.zones.indices.contains(zone) { add(.invalidReference, path + "/zone") }
         }
         for (id, pointer) in remoteRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
