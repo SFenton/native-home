@@ -161,14 +161,10 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
     }
     private func copy(_ rules: [GenericScheduleRule]) {
         guard let controller, let definition, let page = ukOwningViewController else { return }
-        let picker = UKWeekdayPicker(title: definition.labels.copyToDays ?? definition.copyToDays?.label ?? "Copy to Days", days: [], identifier: "\(definition.node.id).copy") { _ in }
-        let alert = UIAlertController(title: definition.labels.copyToDays ?? "Copy to Days", message: nil, preferredStyle: .actionSheet)
-        let host = UIViewController(); host.view.addSubview(picker); picker.ukPin(to: host.view); host.preferredContentSize = CGSize(width: 320, height: 180); alert.setValue(host, forKey: "contentViewController")
-        alert.addAction(UIAlertAction(title: definition.labels.copyConfirm ?? "Copy", style: .default) { [weak self] _ in
-            let days = picker.selectedDays
+        UKScheduleCopySheet.present(from: page, source: self, title: definition.labels.copyToDays ?? "Copy to Days",
+            confirm: definition.labels.copyConfirm ?? "Copy", identifier: "\(definition.node.id).copy") { [weak self] days in
             Task { do { try await controller.copy(rules, to: days) } catch { self?.showCopyError(error) } }
-        })
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel)); alert.popoverPresentationController?.sourceView = self; alert.popoverPresentationController?.sourceRect = bounds; page.present(alert, animated: true)
+        }
     }
     private func showCopyError(_ error: any Error) { let alert = UIAlertController(title: "Unable to copy", message: String(describing: error), preferredStyle: .alert); alert.addAction(UIAlertAction(title: "OK", style: .cancel)); ukOwningViewController?.present(alert, animated: true) }
 }
@@ -379,14 +375,10 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
     }
         private func copy() {
             guard let policy = definition.copyToDays else { return }
-            let picker = UKWeekdayPicker(title: policy.label, days: [], identifier: "\(definition.node.id).copy") { _ in }
-            let alert = UIAlertController(title: definition.labels.copyToDays ?? policy.label, message: nil, preferredStyle: .actionSheet)
-            let host = UIViewController(); host.view.addSubview(picker); picker.ukPin(to: host.view); host.preferredContentSize = CGSize(width: 320, height: 180); alert.setValue(host, forKey: "contentViewController")
-            alert.addAction(UIAlertAction(title: definition.labels.copyConfirm ?? "Copy", style: .default) { [weak self] _ in
-                guard let self else { return }; let days = picker.selectedDays
+            UKScheduleCopySheet.present(from: self, source: view, title: definition.labels.copyToDays ?? policy.label,
+                confirm: definition.labels.copyConfirm ?? "Copy", identifier: "\(definition.node.id).copy") { [weak self] days in
                 Task { [weak self] in do { try await self?.controller.copy([self!.draft], to: days); self?.close() } catch { self?.alert.ukSetArranged([UKInlineAlertView(String(describing: error), severity: .error)]) } }
-            })
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel)); alert.popoverPresentationController?.sourceView = view; alert.popoverPresentationController?.sourceRect = view.bounds; present(alert, animated: true)
+            }
         }
     private func delete(_ source: UIView) {
         let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
@@ -397,6 +389,7 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
                 do { try await controller.delete(draft.id); close() }
                 catch { self.alert.ukSetArranged([UKInlineAlertView(String(describing: error), severity: .error)]) }
             }
+
         })
         alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         alert.popoverPresentationController?.sourceView = source
@@ -407,5 +400,36 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         if let nav = navigationController, nav.viewControllers.count > 1 { nav.popViewController(animated: true) }
         else { dismiss(animated: true) }
     }
+}
+
+@MainActor
+private final class UKScheduleCopySheet: UIViewController {
+    private let picker: UKWeekdayPicker
+    private let run: ([Weekday]) -> Void
+    init(title: String, confirm: String, identifier: String, run: @escaping ([Weekday]) -> Void) {
+        picker = UKWeekdayPicker(title: nil, days: [], identifier: identifier) { _ in }
+        self.run = run
+        super.init(nibName: nil, bundle: nil); self.title = title
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Cancel", style: .plain, target: self, action: #selector(cancel))
+        let item = UIBarButtonItem(title: confirm, style: .done, target: self, action: #selector(confirmCopy))
+        item.accessibilityIdentifier = identifier + ".confirm"; navigationItem.rightBarButtonItem = item
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    override func viewDidLoad() {
+        super.viewDidLoad(); view.backgroundColor = .systemBackground
+        view.addSubview(picker); picker.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([picker.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            picker.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16)])
+    }
+    static func present(from page: UIViewController, source: UIView, title: String, confirm: String, identifier: String, run: @escaping ([Weekday]) -> Void) {
+        let sheet = UKScheduleCopySheet(title: title, confirm: confirm, identifier: identifier, run: run)
+        let navigation = UINavigationController(rootViewController: sheet)
+        if page.traitCollection.userInterfaceIdiom == .pad { navigation.modalPresentationStyle = .popover; navigation.popoverPresentationController?.sourceView = source; navigation.popoverPresentationController?.sourceRect = source.bounds }
+        else { navigation.modalPresentationStyle = .pageSheet; navigation.sheetPresentationController?.detents = [.medium()]; navigation.sheetPresentationController?.prefersGrabberVisible = true }
+        page.present(navigation, animated: true)
+    }
+    @objc private func cancel() { dismiss(animated: true) }
+    @objc private func confirmCopy() { let days = picker.selectedDays; dismiss(animated: true); run(days) }
 }
 #endif

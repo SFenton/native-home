@@ -96,6 +96,15 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         XCTAssertEqual(add.title, "Add")
         let copy = await HostedPage.settle { HostedPage.descendants(of: editor).contains { $0.accessibilityIdentifier == definition.node.id + ".monday.copy" } }
         XCTAssertTrue(copy)
+        let copyButton = try XCTUnwrap(HostedPage.descendants(of: editor).first { $0.accessibilityIdentifier == definition.node.id + ".monday.copy" } as? UIButton)
+        copyButton.sendActions(for: .touchUpInside)
+        let opened = await HostedPage.settle { page.presentedViewController is UINavigationController }
+        XCTAssertTrue(opened)
+        let sheet = try XCTUnwrap(page.presentedViewController as? UINavigationController)
+        XCTAssertEqual(sheet.topViewController?.title, definition.labels.copyToDays ?? "Copy to Days")
+        let weekday = await HostedPage.settle { HostedPage.descendants(of: sheet.view).contains { $0.accessibilityIdentifier == definition.node.id + ".copy.tuesday" } }
+        XCTAssertTrue(weekday)
+        sheet.dismiss(animated: false)
     }
 
     private func button(_ identifier: String, in root: UIView) async throws -> UKPrimaryButton {

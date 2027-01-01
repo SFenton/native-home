@@ -7,14 +7,15 @@ import UniformTypeIdentifiers
 @MainActor
 final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDocumentPickerDelegate {
     private let config: ServerUIFormFlow.Attachments
-    private let add: (ServerUIUploadPayload) -> Void
+    private var add: (ServerUIUploadPayload) -> Void
     private let identifier: String
     private var rows: [String: UIView] = [:]
     private var retry: ((String) -> Void)?
     private var remove: ((String) -> Void)?
     private var pickStart: (() throws -> Void)?
-    private var pickEnd: (([ServerUIUploadPayload], (any Error)?) -> Void)?
-    private var pending: [ServerUIUploadPayload] = []
+    private var pickEnd: (((any Error)?) -> Void)?
+    private var pickError: (any Error)?
+    private(set) var remaining = 0
     private weak var button: UIButton?
     private var rowRenderer: ((ServerUIUploadPayload, @escaping () -> Void) -> UIView)?
     private(set) var rowFiles: [String: ServerUIUploadPayload] = [:]
@@ -27,7 +28,8 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
     required init(coder: NSCoder) { fatalError() }
     func actions(retry: @escaping (String) -> Void, remove: @escaping (String) -> Void) { self.retry = retry; self.remove = remove }
     func rows(_ renderer: @escaping (ServerUIUploadPayload, @escaping () -> Void) -> UIView) { rowRenderer = renderer }
-    func batch(start: @escaping () throws -> Void, end: @escaping ([ServerUIUploadPayload], (any Error)?) -> Void) { pickStart = start; pickEnd = end }
+    func batch(start: @escaping () throws -> Void, end: @escaping ((any Error)?) -> Void) { pickStart = start; pickEnd = end }
+    func onPick(_ action: @escaping (ServerUIUploadPayload) -> Void) { add = action }
     func picked(_ upload: ServerUIUploadPayload) { add(upload) }
     func show(_ files: [ServerUIUploadPayload], failed: String?) {
         let keep = Set(files.map(\.id))
@@ -58,7 +60,7 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
         }
     }
     private func pick() {
-        guard let controller = presenter() else { return }
+        guard remaining == 0, let controller = presenter() else { return }
         do { try pickStart?() } catch { finish(error); return }
         if config.sources.contains("photos") && config.sources.contains("files") {
             let alert = UIAlertController(title: config.addLabel, message: nil, preferredStyle: .actionSheet)
@@ -68,8 +70,18 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
         } else if config.sources.contains("photos") { photos(from: controller) } else { files(from: controller) }
     }
     private func finish(_ error: (any Error)? = nil) {
-        let files = pending; pending.removeAll()
-        pickEnd?(error == nil ? files : [], error)
+        remaining = 0; pickError = nil
+        pickEnd?(error)
+    }
+    private func begin(_ count: Int) {
+        remaining = count; pickError = nil
+        if remaining == 0 { finish() }
+    }
+    private func complete(_ error: (any Error)? = nil) {
+        if let error, pickError == nil { pickError = error }
+        guard remaining > 0 else { return }
+        remaining -= 1
+        if remaining == 0 { finish(pickError) }
     }
     private func photos(from controller: UIViewController) {
             var settings = PHPickerConfiguration(photoLibrary: .shared()); settings.filter = .images; settings.selectionLimit = config.maxFiles
@@ -86,36 +98,35 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
     private func anchor(_ controller: UIViewController) { controller.popoverPresentationController?.sourceView = button ?? self; controller.popoverPresentationController?.sourceRect = (button ?? self).bounds }
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
-        pending = []
-        Task { [weak self] in
-            do {
-            for result in results {
+        begin(results.count)
+        for result in results {
+            Task { [weak self] in
+                do {
                 let provider = result.itemProvider
                 guard let type = provider.registeredTypeIdentifiers.compactMap(UTType.init).first(where: { type in
                     guard let mime = type.preferredMIMEType else { return false }
                     return self?.config.accept.contains(where: { $0 == mime || $0.hasSuffix("/*") && mime.hasPrefix(String($0.dropLast())) }) == true
-                }) ?? provider.registeredTypeIdentifiers.compactMap(UTType.init).first(where: { $0.conforms(to: .heic) }) else { continue }
+                }) ?? provider.registeredTypeIdentifiers.compactMap(UTType.init).first(where: { $0.conforms(to: .heic) }) else { self?.complete(); return }
                 let data = try await withCheckedThrowingContinuation { continuation in provider.loadDataRepresentation(forTypeIdentifier: type.identifier) { data, error in if let data { continuation.resume(returning: data) } else { continuation.resume(throwing: error ?? CocoaError(.fileReadUnknown)) } } } as Data
                 var mime = type.preferredMIMEType ?? "application/octet-stream"; var bytes = data
                 if type.conforms(to: .heic), self?.config.accept.contains("image/jpeg") == true, let image = UIImage(data: data), let jpeg = image.jpegData(compressionQuality: 0.9) { bytes = jpeg; mime = "image/jpeg" }
                 let upload = await ServerUIUploadPayload.make(id: UUID().uuidString, data: bytes, contentType: mime, filename: mime == "image/jpeg" ? "image.jpg" : "image.\(type.preferredFilenameExtension ?? "dat")")
-                if let self { self.pending.append(upload); self.picked(upload) }
+                self?.picked(upload); self?.complete()
+                } catch { self?.complete(error) }
             }
-            self?.finish()
-            } catch { self?.finish(error) }
         }
     }
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        Task { [weak self] in
-            for url in urls {
-                guard url.startAccessingSecurityScopedResource() else { continue }; defer { url.stopAccessingSecurityScopedResource() }
-                guard let data = try? Data(contentsOf: url) else { continue }
+        begin(urls.count)
+        for url in urls {
+            Task { [weak self] in
+                guard url.startAccessingSecurityScopedResource() else { self?.complete(); return }; defer { url.stopAccessingSecurityScopedResource() }
+                guard let data = try? Data(contentsOf: url) else { self?.complete(); return }
                 let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-                guard self?.config.accept.contains(where: { $0 == mime || $0.hasSuffix("/*") && mime.hasPrefix(String($0.dropLast())) }) == true else { continue }
+                guard self?.config.accept.contains(where: { $0 == mime || $0.hasSuffix("/*") && mime.hasPrefix(String($0.dropLast())) }) == true else { self?.complete(); return }
                 let upload = await ServerUIUploadPayload.make(id: UUID().uuidString, data: data, contentType: mime, filename: url.lastPathComponent)
-                if let self { self.pending.append(upload); self.picked(upload) }
+                self?.picked(upload); self?.complete()
             }
-            self?.finish()
         }
     }
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish() }

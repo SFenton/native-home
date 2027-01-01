@@ -25,7 +25,12 @@ final class UKColorPickerControl: UIStackView, UIColorPickerViewControllerDelega
         let swatches = UIStackView(); swatches.spacing = HassTokens.Spacing.s
         for preset in presets {
             let button = UIButton(type: .system); button.setTitle(preset.label, for: .normal); button.accessibilityIdentifier = identifier + "." + preset.id
-            button.addAction(UIAction { _ in send(preset.mode, preset.value) }, for: .touchUpInside); swatches.addArrangedSubview(button)
+            button.addAction(UIAction { _ in send(preset.mode, preset.value) }, for: .touchUpInside)
+            let swatch = UIView(); swatch.backgroundColor = Self.presetColor(preset); swatch.layer.cornerRadius = 9
+            swatch.widthAnchor.constraint(equalToConstant: 18).isActive = true; swatch.heightAnchor.constraint(equalToConstant: 18).isActive = true
+            swatch.isUserInteractionEnabled = false
+            let row = UIStackView(arrangedSubviews: [swatch, button]); row.axis = .horizontal; row.spacing = 4
+            swatches.addArrangedSubview(row)
         }
         addArrangedSubview(swatches)
         if channels.contains(where: { $0.mode == "rgb" || $0.mode == "hs" }) || channels.isEmpty { addArrangedSubview(well) }
@@ -67,6 +72,16 @@ final class UKColorPickerControl: UIStackView, UIColorPickerViewControllerDelega
         guard !inFlight, let latest else { return }; self.latest = nil; inFlight = true
         if let completion { completion(latest.0, latest.1) { [weak self] _ in self?.inFlight = false; self?.flush() } }
         else { send(latest.0, latest.1); inFlight = false; flush() }
+    }
+    private static func presetColor(_ preset: ServerUICompositionDocument.BoundControl.Color.Preset) -> UIColor {
+        if preset.mode == "kelvin", let kelvin = preset.value.finiteNumber { return kelvin < 4000 ? .systemOrange : .systemBlue }
+        if let values = preset.value.array, values.count == 3, let r = values[0].finiteNumber, let g = values[1].finiteNumber, let b = values[2].finiteNumber {
+            return UIColor(red: r / 255, green: g / 255, blue: b / 255, alpha: 1)
+        }
+        if let values = preset.value.array, values.count == 2, let h = values[0].finiteNumber, let s = values[1].finiteNumber {
+            return UIColor(hue: h / 360, saturation: s / 100, brightness: 1, alpha: 1)
+        }
+        return .systemGray
     }
     func colorPickerViewControllerDidSelectColor(_ viewController: UIColorPickerViewController) { well.selectedColor = viewController.selectedColor; emitWell() }
     func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {}

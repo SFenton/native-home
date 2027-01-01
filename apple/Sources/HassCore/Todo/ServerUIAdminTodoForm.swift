@@ -8,12 +8,14 @@ import Observation
 public protocol ServerUIAttachmentFormSession: ServerUIFormSession {
     var images: [AdminTodoUpload.Image] { get }
     func beginReadingImages() throws
+    func appendReadingImage(_ image: AdminTodoUpload.Image) throws
     func finishReadingImages(_ images: [AdminTodoUpload.Image]?, failure: String?) throws
 }
 
 @MainActor @Observable
 private final class ServerUIAttachmentDraft {
     var images: [AdminTodoUpload.Image] = []
+    var selection: [AdminTodoUpload.Image] = []
     var reading = false
     var error: String?
 }
@@ -58,13 +60,20 @@ public final class ServerUIAdminTodoForm: ServerUIAttachmentFormSession {
     /// Marks that image attachments are being read.
     public func beginReadingImages() throws {
         guard !isBusy else { throw ServerUIRecordFailure.busy }
+        media.selection = []
         media.reading = true
+    }
+    /// Accepts each selected image into the domain draft without retaining it in the picker.
+    public func appendReadingImage(_ image: AdminTodoUpload.Image) throws {
+        guard media.reading else { throw ServerUIRecordFailure.staleSelection }
+        media.selection.append(image)
     }
     /// Records the images read, or the failure that stopped it.
     public func finishReadingImages(_ images: [AdminTodoUpload.Image]?, failure: String?) throws {
         guard media.reading else { throw ServerUIRecordFailure.staleSelection }
-        defer { media.reading = false }
+        defer { media.reading = false; media.selection = [] }
         if let failure { media.error = failure; return }
+        let images = images ?? (media.selection.isEmpty ? nil : media.selection)
         guard let images else { return }
         if let problem = AdminTodoUpload.validationError(count: images.count, sizes: images.map(\.data.count), mimeTypes: images.map(\.mimeType)) {
             media.error = problem

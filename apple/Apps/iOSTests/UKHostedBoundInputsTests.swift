@@ -137,6 +137,20 @@ import XCTest
         XCTAssertTrue(view.rowFiles.isEmpty)
         XCTAssertEqual(view.arrangedSubviews.count, 1)
     }
+    func testPickerDeliversWithoutCachingOutsideActiveRows() {
+        let file = ServerUIUploadPayload(id: "file", identity: "", data: Data([1, 2, 3]), contentType: "image/png", filename: "file.png")
+        var delivered: [String] = []
+        let view = UKAttachmentsView(config: .init(sources: ["photos"], accept: ["image/png"], maxFiles: 2, maxFileBytes: 100, addLabel: "Add", operation: "upload"), identifier: "attachments") { delivered.append($0.id) }
+        view.picked(file)
+        XCTAssertEqual(delivered, ["file"])
+        XCTAssertEqual(view.remaining, 0)
+        XCTAssertTrue(view.rowFiles.isEmpty)
+        view.show([file], failed: nil)
+        XCTAssertEqual(view.rowFiles["file"]?.data, file.data)
+        view.show([], failed: nil)
+        XCTAssertTrue(view.rowFiles.isEmpty)
+        XCTAssertEqual(view.remaining, 0)
+    }
     func testDateLimitsReverseAndRecover() {
         let picker = UKDatePickerLine(title: "Date", mode: .date, date: Date(), identifier: "date") { _ in }
         picker.applyLimits(min: "2027-01-02", max: "2027-01-01"); XCTAssertFalse(picker.picker.isEnabled)
