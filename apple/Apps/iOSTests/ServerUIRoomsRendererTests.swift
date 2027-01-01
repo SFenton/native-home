@@ -543,11 +543,11 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         XCTAssertTrue(HostedPage.descendants(of: section).contains { $0 === chip })
     }
 
-    func testHumidifierSheetCardKeepsItsBodyIconAndUsesItsAuthoredPowerIcon() throws {
+    func testAPowerCardThatOpensASheetKeepsItsBodyIconAndUsesItsAuthoredPowerIcon() throws {
         var fixture = try ServerUIRendererFixture.roomsJSON()
         let card = "/document/pages/0/components/1/children/0"
         let modalID = try XCTUnwrap(fixture["document"]?["modals"]?.array?.first?["id"])
-        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/kind", to: "humidifier")
+        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/kind", to: "power")
         fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/binding/sourceId", to: "source-room-visible")
         fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/icon/name", to: "drop.fill")
         fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/power/icon/name", to: "power")

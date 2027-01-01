@@ -253,4 +253,16 @@ struct ThermostatDialSizeTests {
         #expect(ThermostatDial.Size.compact.maxSide == 250)
         #expect(ThermostatDial.gutter == 20)
     }
+
+    @Test func theSignedLevelScaleShowsTheSetpointAndThermostatsKeepTheReading() {
+        let thermostat = ThermostatDialConfiguration(title: "Office", current: 71.5, targets: .single(72), action: "heating")
+        #expect(thermostat.primaryText(for: .single(75)) == "71.5" && thermostat.spokenValue(72) == "72 degrees")
+        #expect(thermostat.readoutAccessibilityValue(for: .single(72)) == "set to 72.0°F")
+        var level = thermostat
+        level.scale = .signedLevel
+        #expect(level.primaryText(for: .single(3)) == "+3" && level.primaryText(for: nil) == "--" && level.spokenValue(3) == "+3")
+        #expect(level.accessibilityLabel(for: .target) == "Office target level")
+        level.targetCaption = .hidden
+        #expect(level.readoutAccessibilityValue(for: .single(3)) == "")
+    }
 }

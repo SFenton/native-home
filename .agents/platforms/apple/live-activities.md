@@ -282,7 +282,6 @@ Entities read on 2026-10-17 (GET `/api/states`):
 Not candidates:
 
 - Garage door travel lasts seconds.
-- Humidifier schedules are schedules, not tasks.
 - Landscaper timers are internal.
 
 ## 9. App changes

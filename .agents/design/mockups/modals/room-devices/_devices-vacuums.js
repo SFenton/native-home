@@ -1,4 +1,4 @@
-/* Local helper for the devices-vacuums batch: the room-device sheets (bathroom fan, air quality, grill, humidifier) and the pieces the
+/* Local helper for the devices-vacuums batch: the room-device sheets (bathroom fan, air quality, grill) and the pieces the
  * Vacuums mockups share (action sheet, swatches, extra glyphs). Loaded with <script src> after kit.js; defines Mock.dv.
  * Everything here is a STAND-IN for a SwiftUI view in apple/Sources/HassUI/Features/RoomDevices (named in each header).
  * Promote to kit: dv.section (DeviceSection), dv.lengthRow (FanTimerLengthRow), dv.timerRunning (FanTimerRunning), dv.tintedCapsule
@@ -43,10 +43,14 @@
     '.in-sheet.g-dark { --dv-sel: #fff; --dv-sel-ink: #000; --ink-timer: #FF9F0A; --dv-blue: #0071E3; }',
     '.in-sheet.g-light { --dv-sel: #1C1C1E; --dv-sel-ink: #fff; --ink-timer: #B35C00; --dv-blue: #0071E3; }',
     '.dv-stack { display: flex; flex-direction: column; gap: 24px; min-width: 0; }',
-    '.dv-col { width: 100%; margin: 0 auto; min-width: 0; }',
     '.dv-sec { display: flex; flex-direction: column; gap: 12px; min-width: 0; }',
     '.dv-foot { margin: 0; font-size: var(--fs-foot); color: var(--ink-sheet-2); }',
-    '.dv-sub { font-size: var(--fs-sub); color: var(--ink-sheet-2); margin: 0; }',
+    '.dv-col { width: 100%; margin: 0 auto; min-width: 0; }',
+    '.dv-act { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 12px; border: 0; border-radius: var(--radius-tile); background: var(--sheet-cell); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }',
+    '.dv-act.run { box-shadow: inset 0 0 0 1px var(--fam-water-glyph); }',
+    '.dv-act .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .dv-act .a { font-size: var(--fs-body); font-weight: 600; } .dv-act .b { font-size: var(--fs-sub); color: var(--ink-sheet-2); } .dv-act .c { font-size: var(--fs-foot); color: var(--ink-sheet-2); } .dv-act.run .c { color: var(--fam-water-glyph); } .g-light .dv-act.run .c { color: var(--fam-water-glyph-light); }',
+    '.dv-act .chev { color: var(--ink-sheet-2); opacity: .7; font-size: var(--fs-foot); } .dv-act[disabled] { cursor: default; }',
+    '.dv-two { display: flex; align-items: flex-start; } .dv-two > div { flex: 1 1 0; min-width: 0; padding: 0 16px; }',
     /* FanTimerLengthRow */
     '.dv-lenrow { display: flex; gap: 2px; padding: 2px; border-radius: 12px; background: var(--sheet-cell); }',
     '.dv-lenrow button { flex: 1; min-width: 0; min-height: 44px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 400 var(--fs-sub)/1.2 var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }',
@@ -67,57 +71,17 @@
     '  color: var(--ink-danger); background: color-mix(in srgb, var(--ink-danger) 16%, transparent); }',
     '.g-light .dv-tint { background: color-mix(in srgb, var(--ink-danger) 8%, transparent); }',
     '.dv-tint[disabled] { opacity: .4; cursor: default; }',
-    /* grey bordered capsule (humidifier power) and bordered destructive button */
-    '.dv-bordered { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 140px; min-height: 44px; padding: 8px 24px; border: 0; border-radius: 999px; background: var(--fill-tertiary); color: var(--ink); font: 600 var(--fs-body)/1.25 var(--font); cursor: pointer; }',
-    '.dv-bordered[disabled] { opacity: .4; cursor: default; }',
-    '.dv-bordered.block { display: flex; width: 100%; border-radius: 12px; }',
-    '.dv-bordered.danger { color: var(--ink-danger); }',
-    /* sheet cell cards, rows, pills */
-    '.dv-card { background: var(--sheet-cell); border-radius: var(--radius-tile); padding: 12px; min-width: 0; }',
-    '.dv-switchrow { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); font-size: var(--fs-body); }',
-    '.dv-switchrow .lb { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; } .dv-switchrow .lb svg { color: var(--ink-sheet-2); width: 1.1em; height: 1.1em; flex: none; }',
-    '.dv-switchrow .tt { font-weight: 600; } .dv-switchrow .sb { display: block; font-size: var(--fs-foot); color: var(--ink-sheet-2); font-weight: 400; }',
-    '.dv-switchrow .ui-toggle[disabled] { opacity: .4; }',
-    '.dv-act { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 12px; border: 0; border-radius: var(--radius-tile); background: var(--sheet-cell); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }',
-    '.dv-act.run { box-shadow: inset 0 0 0 1px var(--fam-water-glyph); }',
-    '.dv-act .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .dv-act .a { font-size: var(--fs-body); font-weight: 600; } .dv-act .b { font-size: var(--fs-sub); color: var(--ink-sheet-2); } .dv-act .c { font-size: var(--fs-foot); color: var(--ink-sheet-2); } .dv-act.run .c { color: var(--fam-water-glyph); } .g-light .dv-act.run .c { color: var(--fam-water-glyph-light); }',
-    '.dv-act .chev { color: var(--ink-sheet-2); opacity: .7; font-size: var(--fs-foot); } .dv-act[disabled] { cursor: default; }',
+    /* sheet cell pills */
     '.dv-pill { display: flex; align-items: center; gap: 8px; padding: 12px; min-height: 44px; border-radius: var(--radius-tile); background: var(--sheet-cell); color: var(--ink); min-width: 0; }',
     '.dv-pill .ico { width: 24px; flex: none; display: grid; place-items: center; color: var(--pt, var(--ink-sheet-2)); transition: color var(--t-state) var(--ease-state); }',
     '.dv-pill .tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; } .dv-pill .la { font-size: var(--fs-c1); color: var(--ink-sheet-2); } .dv-pill .va { font-size: var(--fs-sub); font-weight: 600; font-variant-numeric: tabular-nums; }',
     '.ts-ax5 .dv-pill { flex-direction: column; align-items: flex-start; }',
-    '.dv-pills { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(calc(150px * var(--sc)), 1fr)); }',
-    '.dv-pills.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ts-ax5 .dv-pills.two { grid-template-columns: 1fr; }',
-    '.dv-days { display: grid; gap: 8px; grid-template-columns: repeat(7, minmax(0, 1fr)); } .ts-ax5 .dv-days, .ts-xxxl .dv-days { grid-template-columns: repeat(2, minmax(0, 1fr)); }',
-    '.dv-days button { min-height: 44px; border: 0; border-radius: 10px; background: var(--fill-tertiary); color: var(--ink); font: 500 var(--fs-sub)/1.2 var(--font); cursor: pointer; }',
-    '.dv-days button.sel { background: var(--dv-blue); color: #fff; font-weight: 600; }',
-    '.dv-field { min-height: 44px; display: flex; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--sheet-cell); color: var(--ink); font-size: var(--fs-body); box-shadow: inset 0 0 0 .5px var(--sep); }',
-    '.dv-pickrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; color: var(--ink); font-size: var(--fs-body); flex-wrap: wrap; }',
-    '.dv-pickrow .v { background: var(--fill-tertiary); border-radius: 8px; padding: 6px 12px; font-variant-numeric: tabular-nums; }',
-    '.dv-menu { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-action); }',
     '.dv-stepper { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink); font-size: var(--fs-body); }',
     '.dv-stepper .lb { flex: 1; min-width: 0; }',
     '.dv-stepper .pm { display: flex; flex: none; gap: 4px; } .dv-stepper .pm button { width: 44px; height: 44px; border: 0; border-radius: 16px; background: var(--fill-tertiary); color: var(--ink); display: grid; place-items: center; cursor: pointer; }',
     '.dv-stepper .pm button[disabled] { opacity: .35; }',
     '.ts-ax5 .dv-stepper { flex-direction: column; align-items: flex-end; } .ts-ax5 .dv-stepper .lb { flex: none; width: 100%; }',
-    /* the dial */
-    '.dv-dialwrap { display: flex; justify-content: center; }',
-    '.dv-dial { position: relative; display: block; flex: none; } .dv-dial svg { display: block; width: 100%; height: 100%; overflow: visible; }',
-    '.dv-dial .mid { position: absolute; left: 19%; right: 19%; top: 19%; bottom: 19%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; pointer-events: none; }',
-    '.dv-dial .act { font-size: var(--fs-sub); font-weight: 700; color: var(--ink-sheet-2); line-height: 1.15; }',
-    '.dv-dial .big { font: 300 calc(var(--d, 300px) * .22)/1.05 var(--font-d); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; } .dv-dial .big sup { font-size: .32em; font-weight: 700; vertical-align: top; position: relative; top: .35em; margin-left: 2px; }',
-    '.dv-dial .cap { font-size: var(--fs-foot); font-weight: 700; color: var(--ink-sheet-2); font-variant-numeric: tabular-nums; line-height: 1.2; }',
-    '.dv-dial.inactive svg { opacity: .45; filter: saturate(0); }',
-    '.ts-ax5 .dv-dial .act, .ts-ax5 .dv-dial .cap { font-size: calc(var(--d, 300px) * .075); } .ts-ax5 .dv-dial .big { font-size: calc(var(--d, 300px) * .2); }',
-    '.dv-prominent-readout { display: grid; justify-items: center; min-width: 0; text-align: center; } .dv-dial.prominent { container-type: inline-size; }',
-    '.dv-dial.prominent .big { font-size: min(calc(76px * var(--sc)), 54cqi); }',
-    '.dv-dial-ax-lines { display: none; } .ts-ax5 .dv-dial-ax-lines { display: grid; gap: 4px; margin-top: 12px; color: var(--ink-sheet-2); }',
-    '.ts-ax5 .dv-dial.prominent .act, .ts-ax5 .dv-dial.prominent .cap { display: none; }',
-    '.dv-dial-ax-lines .act { font-size: var(--fs-sub); font-weight: 700; } .dv-dial-ax-lines .cap { font-size: var(--fs-foot); }',
-    /* hero and two columns */
-    '.dv-hero { display: flex; flex-direction: column; align-items: center; gap: 16px; min-width: 0; } .dv-hero .hint { margin: 0; text-align: center; font-size: var(--fs-foot); color: var(--ink-sheet-2); }',
-    '.dv-two { display: flex; align-items: flex-start; } .dv-two > div { flex: 1 1 0; min-width: 0; padding: 0 16px; }',
-    /* the grill header */
+        /* the grill header */
     '.dv-grillhead { display: flex; align-items: center; gap: 12px; } .dv-grillhead .c { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 1.35em; background: var(--sheet-cell); color: var(--ink-sheet-2); transition: background-color var(--t-state) var(--ease-state), color var(--t-state) var(--ease-state); }',
     '.dv-grillhead .c.on { background: var(--fam-cooking-fill); color: #fff; } .dv-grillhead .ti { font: 600 var(--fs-hd)/1.2 var(--font); color: var(--ink); display: block; } .dv-grillhead .su { font-size: var(--fs-sub); color: var(--ink-sheet-2); display: block; }',
     /* FanRailButton */
@@ -134,8 +98,7 @@
     '.g-light .dv-asheet button { color: #0066CC; } .dv-asheet button.destructive { color: #FF6961; } .g-light .dv-asheet button.destructive { color: #C21717; } .dv-asheet .cancel { font-weight: 600; border-radius: 26px; border: 0; background: rgba(44, 44, 46, .96); } .g-light .dv-asheet .cancel { background: rgba(250, 250, 252, .96); }',
     '.regular .dv-asheet { align-self: center; width: 270px; margin: 0; } ',
     /* trimmed presenter page tile groups */
-    '.dv-foot, .dv-sub, .dv-switchrow, .dv-act, .dv-pill, .dv-hero .hint, .in-sheet .ui-inline-alert { overflow-wrap: anywhere; min-width: 0; }',
-    '.dv-switchrow { min-width: 0; } .dv-switchrow .lb > span:last-child { min-width: 0; }',
+    '.dv-foot, .dv-sub, .dv-pill, .in-sheet .ui-inline-alert { overflow-wrap: anywhere; min-width: 0; }',
     '.ui-tile .ti, .ui-tile .st { overflow-wrap: anywhere; }',
     '.dv-note { font: 12px var(--font); opacity: .72; margin: 8px 0 0; }',
   ].join('\n');
@@ -162,15 +125,6 @@
   dv.fitGrid = function (g) { g.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, max(calc(var(--min, 150px) * var(--sc)), calc((100% - (var(--max, 6) - 1) * var(--gap, 12px)) / var(--max, 6)))), 1fr))'; return g; };
   dv.tileGrid = function (items, max) { return dv.fitGrid(K().TileGrid({ items: items, min: 132, max: max || 4, equal: true })); };
   dv.tintedCapsule = function (title, o) { o = o || {}; var b = h('button.dv-tint', { type: 'button' }, title); if (o.disabled) b.disabled = true; return b; };
-  dv.bordered = function (title, o) {
-    o = o || {}; var b = h('button.dv-bordered' + (o.block ? '.block' : '') + (o.danger ? '.danger' : ''), { type: 'button' }, o.symbol ? h('span', { html: I(o.symbol), style: { display: 'inline-flex' } }) : null, title);
-    if (o.disabled) b.disabled = true; return b;
-  };
-  dv.switchRow = function (label, o) {
-    o = o || {};
-    var tg = K().Toggle({ on: !!o.on, label: label }); if (o.disabled) tg.disabled = true;
-    return h('div.dv-switchrow', { role: 'group', 'aria-label': label }, h('span.lb', o.symbol ? h('span', { html: I(o.symbol), style: { display: 'inline-flex' } }) : null, o.sub ? h('span', h('span.tt', label), h('span.sb', o.sub)) : h('span', label)), tg);
-  };
   dv.stepper = function (label, value, o) {
     o = o || {};
     return h('div.dv-stepper', h('div.lb', { 'aria-hidden': 'true' }, label + ', ' + value),
@@ -182,7 +136,6 @@
     var tone = { ok: 'var(--fam-occupancy-glyph)', active: 'var(--fam-water-glyph)', warning: 'var(--ink-warning)', danger: 'var(--ink-danger)', neutral: 'var(--ink-sheet-2)', unavailable: 'var(--ink-sheet-2)' }[p.tone || 'neutral'];
     return h('div.dv-pill', { role: 'group', 'aria-label': p.title + ': ' + p.value, style: { '--pt': tone } }, h('span.ico', { html: I(p.symbol) }), h('span.tx', h('span.la', p.title), h('span.va', p.value)));
   };
-  dv.pills = function (items, cls) { return h('div.dv-pills' + (cls ? '.' + cls : ''), items.map(dv.statusPill)); };
 
   /** A confirmationDialog as the iPhone action sheet (a popover on iPad, drawn as a small card). */
   dv.actionSheet = function (o) {
@@ -207,56 +160,6 @@
       if (wrap.childNodes.length) out.appendChild(wrap);
     });
     return out;
-  };
-
-  /* ---------------------------------------------------------------- dial (ThermostatDial with DialValueStyle: one handle, optional trails) */
-  function pt(cx, cy, r, deg) { var a = deg * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
-  function arc(cx, cy, r, d0, d1) { var a = pt(cx, cy, r, d0), b = pt(cx, cy, r, d1); return 'M' + a[0].toFixed(2) + ' ' + a[1].toFixed(2) + ' A' + r + ' ' + r + ' 0 ' + (d1 - d0 > 180 ? 1 : 0) + ' 1 ' + b[0].toFixed(2) + ' ' + b[1].toFixed(2); }
-  /** o: {min,max,value,current?,tint,trails?:[{from,to,tint}],action,big,unit?,caption?,inactive?,size?,label,prominent?,readOnly?,pending?}  tint is a css colour. */
-  dv.dial = function (o) {
-    var size = o.size || 300, min = o.min, max = o.max;
-    function deg(v) { return 135 + Math.min(Math.max((v - min) / (max - min), 0), 1) * 270; }
-    var cx = 160, cy = 160, r = 145, lw = 24, svg = '<svg viewBox="0 0 320 320" aria-hidden="true">';
-    svg += '<path d="' + arc(cx, cy, r, 135, 405) + '" fill="none" stroke-width="' + lw + '" stroke-linecap="round" style="stroke:color-mix(in srgb, var(--ink) 16%, transparent)"/>';
-    (o.trails || []).forEach(function (t) { svg += '<path d="' + arc(cx, cy, r, deg(t.from), deg(t.to)) + '" fill="none" stroke="' + t.tint + '" stroke-width="' + lw + '" stroke-linecap="round"/>'; });
-    if (o.current != null) { var d = pt(cx, cy, r, deg(o.current)); svg += '<circle cx="' + d[0] + '" cy="' + d[1] + '" r="9" fill="' + o.tint + '" stroke="#141414" stroke-width="3"/>'; }
-    var k = pt(cx, cy, r, deg(o.value));
-    if (o.pending) svg += '<circle cx="' + k[0] + '" cy="' + k[1] + '" r="' + (3200 / size) + '" fill="#fff" stroke="' + o.tint + '" stroke-width="4" vector-effect="non-scaling-stroke"/>';
-    else if (!o.readOnly) svg += '<circle class="hd" cx="' + k[0] + '" cy="' + k[1] + '" r="14" fill="#fff" stroke="' + o.tint + '" stroke-width="4" style="filter:drop-shadow(0 3px 5px rgba(0,0,0,.3))"/>';
-    svg += '</svg>';
-    var label = o.label || (o.action + ' ' + o.big + (o.unit || ''));
-    var spoken = label + (o.caption ? ', ' + o.caption : '');
-    var ax = o.readOnly ? { role: 'img', 'aria-label': spoken } : { role: 'slider', 'aria-label': o.action, 'aria-valuetext': spoken };
-    var face = h('div.dv-dial' + (o.inactive ? '.inactive' : '') + (o.prominent ? '.prominent' : ''), Object.assign(ax, { style: { width: size + 'px', height: size + 'px', '--d': size + 'px', maxWidth: '100%' } }),
-      h('div', { html: svg, style: { position: 'absolute', inset: 0 } }),
-      h('div.mid', h('span.act', o.action), h('span.big', o.big, o.unit ? h('sup', o.unit) : null), o.caption ? h('span.cap', o.caption) : null));
-    return o.prominent ? h('div.dv-prominent-readout', face, h('div.dv-dial-ax-lines', { 'aria-hidden': 'true' },
-      h('span.act', o.action), o.caption ? h('span.cap', o.caption) : null)) : face;
-  };
-  /** Move a dial's handle and current dot to a new value along the arc: `quick` 0.2 s easeOut, none under Reduce Motion (ThermostatDial .animation(quick, value: displayed)). */
-  dv.moveHandle = function (dialEl, min, max, from, to) {
-    var hd = dialEl.querySelector('.hd'); if (!hd) return Promise.resolve();
-    var d = (to - from) / (max - min) * 270;
-    hd.style.transformBox = 'view-box'; hd.style.transformOrigin = '160px 160px';
-    if (Mock.settings.reduceMotion) { hd.style.transform = 'rotate(' + d + 'deg)'; return Promise.resolve(); }
-    return hd.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(' + d + 'deg)' }], { duration: 200, easing: 'cubic-bezier(0,0,.2,1)', fill: 'forwards' }).finished.catch(function () {});
-  };
-  var WATER = '#30B4DC', COMFORT = 'rgba(67,160,71,.92)', HIGH = 'rgba(251,140,0,.9)';
-  dv.dials = {
-    mist: function (H, size) {
-      var off = !H.power, sleep = H.mode === 'Sleep', current = !off && !H.blocked ? H.currentMist : null;
-      return dv.dial({ min: 0, max: 9, value: off ? 0 : H.mist, current: current, tint: WATER, action: 'Mist Level', size: size || 300, inactive: off || sleep || H.unavailable,
-        readOnly: !!H.pendingDial, pending: H.pendingDial === 'mist',
-        big: H.unavailable ? 'Off' : sleep ? 'Sleep' : off ? 'Off' : String(H.mist), caption: off ? null : (current != null ? 'Level ' + current + ' • ' : '') + H.humidity + '% current',
-        label: 'Humidifier mist level ' + (sleep ? 'Sleep' : off ? 'Off' : H.mist) });
-    },
-    target: function (v, o) {
-      o = o || {};
-      return dv.dial({ min: 40, max: 80, value: v, current: o.current == null ? null : o.current, tint: WATER, action: o.action || 'Target Humidity', size: o.size || 250, big: String(v), unit: '%',
-        trails: [{ from: 40, to: 50, tint: COMFORT }, { from: 60, to: 80, tint: HIGH }], caption: o.caption, prominent: o.prominent,
-        readOnly: o.readOnly, pending: o.pending, label: (o.action || 'Target humidity') + ' ' + v + ' percent' });
-    },
-    scheduledMist: function (v) { return dv.dial({ min: 1, max: 9, value: v, tint: WATER, action: 'Mist Level', size: 250, big: String(v), label: 'Scheduled mist level ' + v }); },
   };
 
   /* ---------------------------------------------------------------- fan ---------------------------------------------------------------- */
@@ -353,115 +256,6 @@
     return h('div.dv-stack', head, dv.tileGrid([sensor('Probe 1', o.probe || '165 °F', 'thermometer.medium', un), sensor('Pellet Level', o.pellet || '72%', 'percent', un), sw('Keep Warm', o.warm, 'flame', un), sw('Super Smoke', o.smoke == null ? true : o.smoke, 'smoke', un)], 2));
   };
 
-  /* ---------------------------------------------------------------- humidifier ---------------------------------------------------------------- */
-  dv.H = function (o) {
-    return Object.assign({ power: true, mode: 'Target Humidity', mist: 5, currentMist: 5, target: 50, warm: 1, timer: 60, remaining: 3000, display: true, humidity: 41, temp: '70°F', humidifying: true, fault: null, unavailable: false, vacation: false }, o || {});
-  };
-  dv.Hsub = function (H) { return H.unavailable ? 'Unavailable' : !H.power ? 'Off' : H.fault === 'tank' ? 'Tank Removed' : H.fault === 'water' ? 'Water Low' : (H.humidifying ? 'Humidifying' : 'On') + ' • ' + H.humidity + '%'; };
-  function Hhint(H) {
-    if (H.unavailable) return 'Humidifier controls are unavailable.';
-    if (H.fault === 'tank') return 'Reinsert the water tank to restore controls.';
-    if (H.fault === 'water') return 'Refill the tank to restore output controls.';
-    if (H.mode === 'Sleep') return 'Sleep mode controls output automatically.';
-    return H.power ? 'Drag the dial to adjust mist output.' : null;
-  }
-  function minutes(m) { if (m <= 0) return 'Off'; if (m < 60) return m + 'm'; var hr = Math.floor(m / 60), r = m % 60; return r === 0 ? hr + 'h' : hr + 'h ' + r + 'm'; }
-  dv.minutes = minutes;
-  dv.humHero = function (H) {
-    var blocked = H.unavailable || !!H.fault;
-    var fault = H.fault === 'tank' ? 'Tank removed. Reinsert it before turning the humidifier on.' : H.fault === 'water' ? 'Water is low. Refill the tank before turning the humidifier on.' : null;
-    var canToggle = !H.unavailable && (H.power || !H.fault);
-    return h('div.dv-hero', h('div.dv-dialwrap', dv.dials.mist(Object.assign({}, H, { blocked: blocked }))), dv.bordered(H.power ? 'Turn Off' : 'Turn On', { symbol: 'power', disabled: !canToggle }),
-      Hhint(H) ? h('p.hint', Hhint(H)) : null, fault ? K().InlineAlert({ message: fault }) : null,
-      dv.pills([{ title: 'Current Humidity', symbol: 'humidity', value: H.humidity + '%' }, { title: 'Temperature', symbol: 'thermometer.medium', value: H.temp }], 'two'));
-  };
-  dv.humControls = function (H, o) {
-    o = o || {};
-    var blocked = H.unavailable || !!H.fault, sleep = H.mode === 'Sleep', ctx = o.ctx, Sc = K().SegmentedChoice;
-    function seg(label, options, sel, off) { var n = Sc({ options: options, selected: sel, label: label, ctx: ctx }); if (off) { n.style.opacity = .4; n.querySelectorAll('button').forEach(function (b) { b.disabled = true; }); } return n; }
-    var modeLbl = { 'Manual': 'Manual', 'Target Humidity': 'Auto Humidity', 'Sleep': 'Sleep' }[H.mode];
-    var presets = ['Low', 'Medium', 'High', 'Max'], pv = { 2: 'Low', 5: 'Medium', 8: 'High', 9: 'Max' }[H.mist];
-    var kids = [dv.section('Mode', seg('Mode', ['Manual', 'Auto Humidity', 'Sleep'], modeLbl, blocked)),
-      dv.section('Mist Output', { footnote: 'Use the dial for exact levels, or choose a quick preset.' }, seg('Mist output', presets, H.power ? pv : null, blocked || sleep))];
-    if (H.mode === 'Target Humidity') {
-      kids.push(dv.section('Target Humidity', [H.targetInvalid ? K().InlineAlert({ message: 'Choose a target before relying on Auto Humidity.' }) : null,
-        h('div.dv-dialwrap', dv.dials.target(H.target, { current: blocked ? null : H.humidity, caption: H.humidity + '% current', prominent: true,
-          readOnly: !!H.pendingDial, pending: H.pendingDial === 'target' })),
-        H.target > 60 ? K().InlineAlert({ message: 'Targets above 60% can encourage condensation and mold.' }) : h('p.dv-foot', '40–50% is the recommended comfort range for most homes.')]));
-    }
-    kids.push(dv.section('Warm Mist', seg('Warm mist', ['Off', 'Low', 'Medium', 'High'], ['Off', 'Low', 'Medium', 'High'][H.warm], blocked || sleep)));
-    if (H.power) {
-      kids.push(dv.section('Device Timer', { footnote: 'This one-shot timer turns the humidifier off. Recurring activities live in Schedules.' }, [dv.stepper('Turn Off In', minutes(H.timer), { minDisabled: H.timer <= 0, maxDisabled: H.timer >= 720 }),
-        H.remaining > 0 ? dv.bordered('Cancel Timer · ' + minutes(Math.max(1, Math.ceil(H.remaining / 60))) + ' Remaining', { block: true, danger: true, symbol: 'xmark' }) : null]));
-      kids.push(dv.section('Display', dv.switchRow('Display', { symbol: 'display', on: H.display, disabled: blocked || sleep })));
-    }
-    return h('div.dv-stack', kids);
-  };
-  dv.RULES = [
-    { id: 'night', label: 'Night', days: 'Sun, Mon, Tue, Wed, Thu', time: '10:00 PM–7:00 AM', summary: 'Sleep', running: false },
-    { id: 'evening', label: 'Evening', days: 'Every day', time: '6:00 PM–9:30 PM', summary: 'Auto 45% • Mist 6', running: false },
-  ];
-  /** Schedules tab. o: {rules, enabled, title, sub, loading, error, canEdit, toggleDisabled} */
-  dv.humSchedules = function (o) {
-    o = o || {}; var rules = o.rules || dv.RULES, canEdit = o.canEdit !== false;
-    var tg = K().Toggle({ on: o.enabled !== false, label: o.title || 'Scheduling On' }); if (o.toggleDisabled) tg.disabled = true;
-    var head = h('div.dv-sec', { style: { gap: '8px' } }, h('div.dv-card', { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
-      h('div.dv-switchrow', { style: { flex: 1 } }, h('span.lb', h('span', { html: I('calendar') }), h('span', h('span.tt', o.title || 'Scheduling On'), h('span.sb', o.sub || (rules.length + ' activities configured')))), tg)),
-      h('p.dv-foot', 'Schedules run on Home Assistant. Manual changes last until the next activity or restart/reconnect recovery.'));
-    var list;
-    if (o.loading) list = h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--ink-sheet-2)', fontSize: 'var(--fs-body)' } }, K().ArcSpinner({ size: 'compact' }), 'Loading scheduled activities…');
-    else if (!rules.length) list = h('p.dv-sub', 'No activities yet. Add morning, evening, or overnight profiles.');
-    else list = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px' } }, rules.map(function (r) {
-      var b = h('button.dv-act' + (r.running ? '.run' : ''), { type: 'button', 'aria-label': r.label + ', ' + r.days + ', ' + r.time + ', ' + r.summary + (r.running ? ', Active now' : '') }, h('span.tx', h('span.a', r.label), h('span.b', r.days + ' · ' + r.time), h('span.c', r.summary + (r.running ? ' • Active now' : ''))), h('span.chev', { html: I('chevron.right', { weight: 2.4 }) }));
-      if (!canEdit) b.disabled = true; return b;
-    }));
-    return h('div.dv-stack', head, o.error ? K().InlineAlert({ message: o.error }) : null, dv.section('Activities', list),
-      canEdit ? K().PrimaryButton({ title: 'Add Scheduled Activity', symbol: 'plus', disabled: !!o.loading }) : h('p.dv-foot', 'Only Home Assistant administrators can edit scheduled activities.'));
-  };
-  /** Info tab. */
-  dv.humInfo = function (H) {
-    var blocked = H.unavailable || !!H.fault;
-    var outTone = H.unavailable ? 'unavailable' : H.fault === 'tank' ? 'danger' : H.fault === 'water' ? 'warning' : H.humidifying ? 'active' : H.power ? 'ok' : 'neutral';
-    var out = H.fault === 'tank' ? 'Tank Removed' : H.fault === 'water' ? 'Water Low' : H.humidifying ? 'Humidifying' : H.power ? 'Idle' : 'Off';
-    var warm = ['Off', 'Low', 'Medium', 'High'][H.warm];
-    var mist = H.power ? (H.currentMist == null ? 'Unavailable' : 'Level ' + H.currentMist) : 'Saved ' + H.mist;
-    return h('div.dv-stack',
-      dv.section('Device State', dv.pills([{ title: 'Output', symbol: 'humidifier', value: out, tone: outTone }, { title: 'Water', symbol: 'drop', value: H.fault ? 'Low' : 'OK', tone: H.fault ? 'warning' : 'ok' },
-        { title: 'Tank', symbol: 'drop', value: H.fault === 'tank' ? 'Removed' : 'Installed', tone: H.fault === 'tank' ? 'danger' : 'ok' }, { title: 'Mode', symbol: 'a.circle', value: { 'Manual': 'Manual', 'Target Humidity': 'Auto Humidity', 'Sleep': 'Sleep' }[H.mode] },
-        { title: 'Display', symbol: 'display', value: H.display ? 'On' : 'Off' }, { title: 'Warm Mist', symbol: 'flame', value: warm }])),
-      dv.section('Environment', dv.pills([{ title: 'Humidity', symbol: 'humidity', value: H.humidity + '%' }, { title: 'Temperature', symbol: 'thermometer.medium', value: H.temp },
-        { title: 'Mist Level', symbol: 'humidifier', value: mist }, { title: 'Timer', symbol: 'clock', value: H.remaining > 0 && H.power ? minutes(Math.max(1, Math.ceil(H.remaining / 60))) : 'Off' }])));
-  };
-  /** The pushed activity editor. o: {isNew, rule:{label,days:[0..6 selected],start,end,mode,mist,target,warm,display}, error, saving, ctx} */
-  dv.activityEditor = function (o) {
-    o = o || {};
-    var R = Object.assign({ label: 'Night', days: [0, 1, 1, 1, 1, 1, 0], start: '10:00 PM', end: '7:00 AM', mode: 'Sleep', mist: 4, target: 50, warm: 0, display: false }, o.rule || {});
-    var names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], full = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    var Sc = K().SegmentedChoice, kids = [];
-    kids.push(dv.section('Name', h('div.dv-field', { role: 'textbox', 'aria-label': 'Name' }, R.label)));
-    kids.push(dv.section('Days', h('div.dv-days', { role: 'group', 'aria-label': 'Days' }, names.map(function (n, i) { return h('button' + (R.days[i] ? '.sel' : ''), { type: 'button', 'aria-label': full[i], 'aria-pressed': R.days[i] ? 'true' : 'false' }, n); }))));
-    kids.push(dv.section('Time', [h('div.dv-pickrow', h('span', 'Start'), h('span.v', R.start)), h('div.dv-pickrow', h('span', 'End'), h('span.v', R.end))]));
-    kids.push(dv.section('Mode', h('div.dv-pickrow', { role: 'button', 'aria-haspopup': 'menu', 'aria-label': 'Mode, ' + R.mode }, h('span', 'Mode'), h('span.dv-menu', R.mode, h('span', { html: I('chevron.down', { size: '.8em' }) })))));
-    if (R.mode !== 'Sleep') {
-      var cols = [dv.section('Mist Level', h('div.dv-dialwrap', dv.dials.scheduledMist(R.mist)))];
-      if (R.mode === 'Auto Humidity') cols.push(dv.section('Target Humidity', h('div.dv-dialwrap', dv.dials.target(R.target, { action: 'Target Humidity' }))));
-      kids.push(h('div', { style: { display: 'grid', gridTemplateColumns: o.ctx && o.ctx.regular ? 'repeat(2, minmax(0, 1fr))' : '1fr', gap: '24px' } }, cols));
-      kids.push(dv.section('Warm Mist', Sc({ options: ['Off', 'Low', 'Medium', 'High'], selected: ['Off', 'Low', 'Medium', 'High'][R.warm], label: 'Warm mist', ctx: o.ctx })));
-      kids.push(dv.section('Display', dv.switchRow('Display', { symbol: 'display', on: R.display })));
-    }
-    if (!R.days.some(Boolean)) kids.push(K().InlineAlert({ message: 'Select at least one day.' }));
-    if (o.error) kids.push(K().InlineAlert({ message: o.error }));
-    if (!o.isNew) kids.push(dv.bordered('Delete Activity', { block: true, danger: true, symbol: 'trash' }));
-    return h('div.dv-col.dv-stack', { style: { maxWidth: '640px' } }, kids);
-  };
-  /** The Save button of the pushed editor: a confirmationAction text button. */
-  dv.saveButton = function (o) {
-    o = o || {};
-    var b = h('button.ui-glass', { type: 'button', style: { minHeight: '44px', padding: '0 18px', borderRadius: '999px', font: '600 var(--fs-body)/1 var(--font)', color: 'var(--ink-action)', cursor: 'pointer' } }, o.saving ? 'Saving…' : 'Save');
-    if (o.disabled) b.disabled = true; if (o.disabled) b.style.opacity = '.4';
-    return b;
-  };
-
   /* ---------------------------------------------------------------- presenters and the sheet wrapper ---------------------------------------------------------------- */
   /** A trimmed room page (the sheets open from a room card). o: {room, tiles:[Node], connection} */
   dv.roomPage = function (ctx, o) {
@@ -473,17 +267,12 @@
   var PRES = {
     fan: function (ctx, c, st) { return dv.roomPage(ctx, { room: 'Bathroom 1', section: 'Fan', connection: c, lead: dv.fanTile({ title: 'Bathroom Fan', on: st && st.on, locked: st && st.locked, status: st && st.status, unavailable: st && st.status === 'Unavailable' }), tiles: [{ title: 'Vanity Light', subtitle: 'Off', symbol: 'lightbulb', family: 'lights' }] }); },
     purifier: function (ctx, c) { return dv.roomPage(ctx, { room: 'Office', section: 'Air', connection: c, tiles: [{ title: 'Air Quality', subtitle: '12 AQI • 3 µg/m³', symbol: 'aqi.medium', family: 'air', isActive: true, kind: 'navigate' }, { title: 'Office Light', subtitle: 'On at 70%', symbol: 'lightbulb', family: 'lights', isActive: true, progress: .7 }] }); },
-    humidifier: function (ctx, c) { return dv.roomPage(ctx, { room: 'Bedroom 1', section: 'Climate', connection: c, tiles: [{ title: 'Humidifier', subtitle: 'Humidifying • 41%', symbol: 'humidifier', family: 'water', isActive: true, kind: 'navigate' }, { title: 'Bedside Lamp', subtitle: 'Off', symbol: 'lightbulb', family: 'lights' }] }); },
     grill: function (ctx, c) { return dv.roomPage(ctx, { room: 'Back Deck', section: 'Cooking', connection: c, tiles: [{ title: 'Grill Probe', subtitle: 'Cooking', symbol: 'flame', family: 'cooking', isActive: true, kind: 'navigate' }, { title: 'Deck Light', subtitle: 'On at 40%', symbol: 'lightbulb', family: 'lights', isActive: true, progress: .4 }] }); },
   };
   dv.presenter = function (kind, ctx, connection, st) { return PRES[kind](ctx, connection, st); };
-  /** A device sheet over its room page. o: {kind:'fan'|'purifier'|'humidifier'|'grill', title, subtitle, content, size, detent, connection, tabs, leading, trailing, alert, noPresenter, tileState} */
+  /** A device sheet over its room page. o: {kind:'fan'|'purifier'|'grill', title, subtitle, content, size, detent, connection, tabs, leading, trailing, alert, noPresenter, tileState} */
   dv.sheet = function (ctx, o) {
     return Mock.sheet(ctx, { title: o.title, subtitle: o.subtitle, detent: o.detent || 'fitted', size: o.size || 'form', leading: o.leading, trailing: o.trailing === undefined ? 'close' : o.trailing, content: o.content,
       tabs: o.tabs, alert: o.alert, presenter: o.noPresenter ? null : dv.presenter(o.kind, ctx, o.connection, o.tileState) });
-  };
-  /** Humidifier tabs (Controls, Schedules, Info). */
-  dv.humTabs = function (sel, ctx) {
-    return K().ModalTabBar({ ctx: ctx, selected: sel, tabs: [{ id: 'controls', title: 'Controls', symbol: 'humidifier' }, { id: 'schedules', title: 'Schedules', symbol: 'calendar' }, { id: 'info', title: 'Info', symbol: 'info.circle' }] });
   };
 })();

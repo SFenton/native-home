@@ -167,18 +167,57 @@ import Testing
 
     @Test(arguments: ["purifier-mode", "purifier-auto", "purifier-speed"])
     func thePurifierControlsAreRefused(_ control: String) throws {
-        let bytes = try Self.corpus("family-bathroom-fan") { root in
+        let bytes = try Self.fanControl { $0["control"] = control }
+        #expect(throws: E(.unknownVariant, "/document/pages/0/components/0/props/control")) { try P.decode(bytes) }
+    }
+
+    // MARK: The humidifier kinds
+
+    @Test func theHumidifierModelItsCardAndItsCapabilitiesAreRefused() throws {
+        let source: [String: Any] = ["id": "old", "kind": "model", "model": "humidifier@1", "inputs": ["powerEntityId": "switch.demo_old"]]
+        let (bytes, pointer) = try Self.adding(source)
+        #expect(throws: E(.unknownVariant, pointer + "/model")) { try P.decode(bytes) }
+        #expect(!P.supportedCapabilities.contains { $0.contains("humidifier") })
+        let declared = try Self.adding(source, capabilities: ["sh.humidifier@1"]).bytes
+        let error = try #require(throws: E.self) { try P.decode(declared) }
+        #expect(error.code == .unsupportedCapability && error.capability == "sh.humidifier@1")
+        #expect(throws: E(.unknownVariant, Self.chipProps + "/kind")) { try P.decode(Self.roomChip { $0["kind"] = "humidifier" }) }
+        let (card, at) = try Self.withRoomCard(kind: "humidifier", entityId: "switch.demo_old")
+        #expect(throws: E(.unknownVariant, at + "/props/kind")) { try P.decode(card) }
+    }
+
+    /// The first fan control of `family-bathroom-fan`, its props changed.
+    private static func fanControl(_ change: (inout [String: Any]) -> Void) throws -> Data {
+        try corpus("family-bathroom-fan") { root in
             var document = try #require(root["document"] as? [String: Any])
             var pages = try #require(document["pages"] as? [[String: Any]])
             var nodes = try #require(pages[0]["components"] as? [[String: Any]])
             var props = try #require(nodes[0]["props"] as? [String: Any])
-            props["control"] = control
+            change(&props)
             nodes[0]["props"] = props
             pages[0]["components"] = nodes
             document["pages"] = pages
             root["document"] = document
         }
-        #expect(throws: E(.unknownVariant, "/document/pages/0/components/0/props/control")) { try P.decode(bytes) }
+    }
+
+    @Test(arguments: ["humidifier-power", "humidifier-mist", "humidifier-mode", "humidifier-target", "humidifier-warm", "humidifier-timer",
+                      "humidifier-info", "humidifier-scheduling", "humidifier-fault-notice"])
+    func theHumidifierControlsAreRefused(_ control: String) throws {
+        #expect(throws: E(.unknownVariant, "/document/pages/0/components/0/props/control")) { try P.decode(Self.fanControl { $0["control"] = control }) }
+    }
+
+    /// The words and options only a humidifier read are no longer part of a room device control.
+    @Test func theHumidifierFieldsOfARoomDeviceControlAreRefused() throws {
+        let props = "/document/pages/0/components/0/props"
+        for key in ["presentation", "faultFeedback", "info"] {
+            #expect(throws: E(.unknownField, "\(props)/\(key)")) { try P.decode(Self.fanControl { $0[key] = "shared" }) }
+        }
+        for key in ["sleep", "tankFault", "waterFault", "invalidTarget", "highTarget"] {
+            #expect(throws: E(.unknownField, "\(props)/labels/\(key)")) {
+                try P.decode(Self.fanControl { $0["labels"] = (($0["labels"] as? [String: Any]) ?? [:]).merging([key: "Old"]) { $1 } })
+            }
+        }
     }
 
     // MARK: The security system kinds

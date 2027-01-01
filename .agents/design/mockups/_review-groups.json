@@ -149,8 +149,6 @@
   "modals/rooms/room-card-sheet/room-card-sheet.html",
   "modals/room-devices/bathroom-fan-sheet/bathroom-fan-sheet.html",
   "modals/room-devices/grill-sheet/grill-sheet.html",
-  "modals/room-devices/humidifier-activity-editor/humidifier-activity-editor.html",
-  "modals/room-devices/humidifier-sheet/humidifier-sheet.html",
   "modals/bedroom/bed-alarm-day-page/bed-alarm-day-page.html",
   "modals/bedroom/bed-alarm-editor/bed-alarm-editor.html",
   "modals/bedroom/bed-power-off-dialog/bed-power-off-dialog.html",

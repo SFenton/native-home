@@ -20,7 +20,7 @@ struct RoomsTests {
         #expect(tones[.air] == .air)
         #expect(tones[.vacuum] == .vacuum && tones[.media] == .media && tones[.power] == .power)
         #expect(tones[.grill] == .warning && tones[.appliance] == .neutral && tones[.laundry] == .neutral)
-        #expect(tones[.vent] == .climate && tones[.fan] == .climate && tones[.humidifier] == .climate)
+        #expect(tones[.vent] == .climate && tones[.fan] == .climate)
     }
 
     @Test func residentsAreFoundByTheirHomeAssistantUserId() {

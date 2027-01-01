@@ -5,11 +5,6 @@ import UIKit
 // MARK: - Colours
 
 extension UIColor {
-    /// A dial tint (`Color(DialTint)`).
-    convenience init(dial tint: DialTint) {
-        self.init(red: tint.red / 255, green: tint.green / 255, blue: tint.blue / 255, alpha: tint.opacity)
-    }
-
     /// The same colour with its saturation removed (`.saturation(0)` on an inactive dial).
     func ukDesaturated(in traits: UITraitCollection) -> UIColor {
         var white: CGFloat = 0, alpha: CGFloat = 0
@@ -185,9 +180,7 @@ final class UKDialCaptionView: UIStackView {
     @available(*, unavailable) required init(coder: NSCoder) { fatalError() }
 
     func update(_ configuration: ThermostatDialConfiguration, displayed: ThermostatTargets?, surface: TileSurface) {
-        let isValueStyle = configuration.valueStyle != nil
-        update(configuration.caption(for: displayed), symbol: isValueStyle ? nil : "thermometer.medium",
-               ink: UKDialActionLabel.ink(surface), numberOfLines: isValueStyle ? 2 : 1)
+        update(configuration.caption(for: displayed), symbol: "thermometer.medium", ink: UKDialActionLabel.ink(surface), numberOfLines: 1)
     }
 
     func update(_ caption: String?, symbol: String?, ink: UIColor, numberOfLines: Int) {
@@ -232,7 +225,6 @@ final class UKDialFace: UIView {
     private let ring = UKDialRingView()
     private let ringLayers = CALayer()
     private let track = CAShapeLayer()
-    private var trailLayers: [String: CAShapeLayer] = [:]
     private let lowArc = CAShapeLayer()
     private let highArc = CAShapeLayer()
     private let marker = CALayer()
@@ -241,7 +233,7 @@ final class UKDialFace: UIView {
     private var laidOutSide: CGFloat = -1
     private var lastDisplayed: ThermostatTargets?
     private let feedback = UISelectionFeedbackGenerator()
-    private var lastColorKey: [AnyHashable] = []
+    private var lastColorKey: ThermostatThermalStatus?
 
     init(configuration: ThermostatDialConfiguration, surface: TileSurface) {
         self.configuration = configuration
@@ -332,11 +324,11 @@ final class UKDialFace: UIView {
     }
 
     private func tint(for handle: ThermostatTargets.Handle) -> UIColor {
-        configuration.valueStyle.map { UIColor(dial: $0.tint) } ?? UIColor(ThermostatDialPalette.colorToken(for: handle, status: configuration.thermalStatus))
+        UIColor(ThermostatDialPalette.colorToken(for: handle, status: configuration.thermalStatus))
     }
 
     private var statusTint: UIColor {
-        configuration.valueStyle.map { UIColor(dial: $0.tint) } ?? UIColor(ThermostatDialPalette.colorToken(for: configuration.thermalStatus))
+        UIColor(ThermostatDialPalette.colorToken(for: configuration.thermalStatus))
     }
 
     func refresh(animated requested: Bool) {
@@ -346,7 +338,7 @@ final class UKDialFace: UIView {
         let dragging = editor.activeHandle != nil
         let animated = requested && !dragging && !UKMotion.reduceMotion && window != nil
         let inactive = configuration.isInactive
-        let colorKey = configuration.colorKey
+        let colorKey = configuration.thermalStatus
         let colorChanged = colorKey != lastColorKey
         lastColorKey = colorKey
         func tone(_ color: UIColor) -> UIColor { inactive ? color.ukDesaturated(in: traitCollection) : color }
@@ -362,24 +354,6 @@ final class UKDialFace: UIView {
         let lineWidth = side * 24 / 320
         let trackColor = UIColor(HassTokens.RGB.Ink.track(increasedContrast: traitCollection.accessibilityContrast == .high))
         apply(track, from: geometry.min, to: geometry.max, color: tone(trackColor), lineWidth: lineWidth, path: path, hidden: false, animateColor: false)
-        // Trails of a value dial.
-        let trails = configuration.valueStyle?.trails ?? []
-        let showTrails = !configuration.isUnavailable
-        for trail in trails where trailLayers[trail.id] == nil {
-            let layer = CAShapeLayer()
-            layer.fillColor = nil
-            layer.lineCap = .round
-            ringLayers.insertSublayer(layer, above: track)
-            trailLayers[trail.id] = layer
-        }
-        for (id, layer) in trailLayers where !trails.contains(where: { $0.id == id }) {
-            layer.removeFromSuperlayer()
-            trailLayers[id] = nil
-        }
-        for trail in trails {
-            guard let layer = trailLayers[trail.id] else { continue }
-            apply(layer, from: trail.from, to: trail.to, color: tone(UIColor(dial: trail.tint)), lineWidth: lineWidth, path: path, hidden: !showTrails, animateColor: animated)
-        }
         // Heat and cool arcs of a range.
         if case let .range(low, high)? = displayed, !configuration.isUnavailable {
             apply(lowArc, from: geometry.min, to: low, color: tone(UIColor(ThermostatDialPalette.heatToken)), lineWidth: lineWidth, path: path, hidden: false, animateColor: false)

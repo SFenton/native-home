@@ -50,7 +50,7 @@ public struct HouseConfig: Codable, Equatable, Sendable {
     public var household: HouseholdSection
     /// The Media page and every media remote.
     public var media: MediaSection
-    /// Bathroom fans, humidifiers and grills.
+    /// Bathroom fans and grills.
     public var roomDevices: RoomDevicesSection
     /// The Sprinklers page.
     public var sprinklers: SprinklersSection

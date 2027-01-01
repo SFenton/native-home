@@ -4,7 +4,7 @@ import Testing
 import HassTestSupport
 
 /// Lane R of the tile rollout: which room and Media page cards the catalog now classifies as navigation tiles with a power disc
-/// (humidifier, beds), selection tiles (Music Room sources) and tracked power tiles (Switch, SHIELD), and the pure state
+/// (beds), selection tiles (Music Room sources) and tracked power tiles (Switch, SHIELD), and the pure state
 /// lines those tiles read.
 @Suite(.demoHouse)
 struct RoomRolloutCatalogTests {
@@ -17,13 +17,7 @@ struct RoomRolloutCatalogTests {
     @Test func cardsOfKindAirOpenTheirSheetWithNoPowerDisc() {
         let air = cards { $0.kind == .air }
         #expect(air.count >= 5)
-        for (page, card) in air { #expect(TileActionCatalog.powerEntityId(of: card) == nil, "\(page)") }
-    }
-
-    @Test func theHumidifierIsANavigationTileWithAPowerDiscOnItsSwitch() throws {
-        let humidifier = try #require(cards { $0.kind == .humidifier }.first?.card)
-        #expect(TileActionCatalog.powerEntityId(of: humidifier) == HumidifierConfig.all[0].powerEntityId)
-        #expect(TileActionCatalog.classification(of: humidifier) == .navigation(actionCount: 1))
+        for (page, card) in air { #expect(TileActionCatalog.classification(of: card) == .navigation(actionCount: 0), "\(page)") }
     }
 
     @Test func bothBedSidesAreNavigationTilesWithAPowerDisc() {
@@ -42,7 +36,6 @@ struct RoomRolloutCatalogTests {
         #expect(vents.count > 5)
         for (page, card) in vents {
             #expect(TileActionCatalog.classification(of: card) == .navigation(actionCount: 0), "\(page)")
-            #expect(TileActionCatalog.powerEntityId(of: card) == nil)
         }
     }
 

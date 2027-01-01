@@ -560,7 +560,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
 
 /// A delayed command from an ended account cannot use a later session's authority.
 @MainActor
-final class UKServerUISessionCaller: HassServiceResponding, HassScheduleStoring, TodoServicing {
+final class UKServerUISessionCaller: HassServiceResponding, TodoServicing, HassScheduleStoring {
     private weak var session: AppSession?
     private let connection: HassConnection
     private let configuration: HouseConfig?
@@ -583,6 +583,24 @@ final class UKServerUISessionCaller: HassServiceResponding, HassScheduleStoring,
         let response = try await connection.callServiceWithResponse(domain, service, data: data)
         try validate()
         return response
+    }
+
+    func listSchedules() async throws -> [HassSchedule] {
+        try validate()
+        let schedules = try await connection.listSchedules()
+        try validate()
+        return schedules
+    }
+    func updateSchedule(_ schedule: HassSchedule) async throws {
+        try validate()
+        try await connection.updateSchedule(schedule)
+        try validate()
+    }
+    func userIsAdmin() async throws -> Bool {
+        try validate()
+        let admin = try await connection.userIsAdmin()
+        try validate()
+        return admin
     }
 
     // MARK: - Scoped record services
@@ -617,29 +635,6 @@ final class UKServerUISessionCaller: HassServiceResponding, HassScheduleStoring,
         try validate()
         try await connection.uploadAdminTodo(upload, accessToken: accessToken)
         try validate()
-    }
-
-    // MARK: - Scoped schedules
-
-    func listSchedules() async throws -> [HassSchedule] {
-        try validate()
-        let schedules = try await connection.listSchedules()
-        try validate()
-        return schedules
-    }
-
-    func updateSchedule(_ message: [String: JSONValue]) async throws -> HassSchedule {
-        try validate()
-        let schedule = try await connection.updateSchedule(message)
-        try validate()
-        return schedule
-    }
-
-    func userIsAdmin() async throws -> Bool {
-        try validate()
-        let isAdmin = try await connection.userIsAdmin()
-        try validate()
-        return isAdmin
     }
 }
 #endif

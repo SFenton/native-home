@@ -538,17 +538,6 @@ scope action sheet ([HIG — Action sheets](https://developer.apple.com/design/h
 The bed controller rechecks phase, range, availability and Solo Trip routing
 before accepting an edit. The initiating dial or running stage stepper owns
 its own question; a phase or routing change invalidates that question.
-Configured humidifier dials close `dial-control` to binding
-`{ projection: "humidifier-number@1", sourceId, command }`, with `mist` or
-`target-humidity`, and require `sh.dial-humidifier-number@1` alongside dial,
-bindings and humidifier capabilities. Native mounts the existing
-`UKServerUIRoomDeviceAtom`; it does not admit a service, entity address, icon,
-family, a11y override, range, stopper, reading, ink, size or gate. Mist owns
-`off` and `sleep`; target humidity owns `invalidTarget` and `highTarget`.
-Common copy is `action`, `loading`, `unavailable`, `failed`, optional nonempty
-`footnote`, and `tankFault`/`waterFault` unless `faultFeedback: "shared"`.
-Only target humidity accepts `section-heading`; existing fault, command,
-optimism, expiry, retry and unavailable-readout behavior stays in the atom.
 `alarm-add` reuses `UKPrimaryButton` with the configured label and authored
 navigation action, enabled only by the canonical alarm-editing permission.
 HIG [Buttons — Content](https://developer.apple.com/design/human-interface-guidelines/buttons):

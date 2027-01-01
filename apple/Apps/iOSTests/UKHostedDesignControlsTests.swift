@@ -50,13 +50,13 @@ final class UKHostedDesignControlsTests: DemoHouseTestCase {
         let buttons = HostedPage.descendants(of: stepper).compactMap { $0 as? UIButton }
         let decrement = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "Decrement" })
         let increment = try XCTUnwrap(buttons.first { $0.accessibilityIdentifier == "Increment" })
-        XCTAssertTrue(HostedPage.labels(in: stepper).contains("Target, 70°"))
+        XCTAssertTrue(HostedPage.labels(in: stepper).contains("70°"))
         increment.sendActions(for: .primaryActionTriggered)
         decrement.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(sent, [72, 68])
         XCTAssertEqual(buttons.map(\.accessibilityValue), ["70°", "70°"])
         stepper.show(74)
-        XCTAssertTrue(HostedPage.labels(in: stepper).contains("Target, 74°"))
+        XCTAssertTrue(HostedPage.labels(in: stepper).contains("74°"))
         XCTAssertEqual(buttons.map(\.accessibilityValue), ["74°", "74°"])
         stepper.show(89)
         increment.sendActions(for: .primaryActionTriggered)
@@ -83,7 +83,7 @@ final class UKHostedDesignControlsTests: DemoHouseTestCase {
     func testStepperKeepsTwoSeparateTargetsDuringMountedTextSizeChanges() async throws {
         for width: CGFloat in [140, 370] {
             let row = UKControllerStepper(value: 30, in: 0...720, step: 30, title: "Turn Off In",
-                                          format: HumidifierController.formatMinutes) { _ in }
+                                          format: { "\(Int($0)) min" }) { _ in }
             let window = host(row, size: CGSize(width: width, height: 600))
             defer { window.isHidden = true }
             let controller = try XCTUnwrap(window.rootViewController)

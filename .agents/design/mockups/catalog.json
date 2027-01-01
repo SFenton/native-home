@@ -777,7 +777,6 @@
         "quick-links",
         "bathroom-fan-sheet",
         "grill-sheet",
-        "humidifier-sheet",
         "vacuum-sheet",
         "wake-light-sheet",
         "bed-side-sheet"
@@ -814,7 +813,7 @@
       "id": "room-master-bedroom",
       "kind": "page",
       "area": "bedroom",
-      "title": "Bedroom 1 room page (beds, wake light, humidifier)",
+      "title": "Bedroom 1 room page (beds, wake light)",
       "path": "pages/bedroom/room-master-bedroom",
       "sources": [
         "apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift",
@@ -833,7 +832,6 @@
       "presents": [
         "wake-light-sheet",
         "bed-side-sheet",
-        "humidifier-sheet",
         "media-remote-sheet"
       ],
       "devices": [
@@ -2521,7 +2519,7 @@
       "sources": [
         "apple/Sources/HassUI/Features/RoomDevices/BathroomFanSheet.swift",
         "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/UKRoomDeviceSheets.swift",
-        "apple/Sources/HassUI/Features/RoomDevices/RoomDeviceSheetChrome.swift"
+        "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/UKRoomDeviceSheets.swift"
       ],
       "docs": [
         ".agents/patterns/room-device-sheets.md"
@@ -2596,101 +2594,6 @@
       "presentation": "sheet (form, fitted)",
       "deviceNote": "GrillSheet lives in AirPurifierSheet.swift.",
       "weight": 2
-    },
-    {
-      "id": "humidifier-activity-editor",
-      "kind": "modal",
-      "area": "room-devices",
-      "title": "Humidifier activity editor (pushed)",
-      "path": "modals/room-devices/humidifier-activity-editor",
-      "sources": [
-        "apple/Sources/HassUI/Features/RoomDevices/HumidifierSchedulesTab.swift"
-      ],
-      "docs": [
-        ".agents/patterns/schedule-date-fields.md"
-      ],
-      "patterns": [],
-      "presentedFrom": [
-        "humidifier-sheet"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "new activity",
-        "edit",
-        "invalid range",
-        "delete"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "modals/room-devices/humidifier-activity-editor/humidifier-activity-editor.html",
-      "status": "shipped",
-      "presentation": "push inside sheet",
-      "weight": 1
-    },
-    {
-      "id": "humidifier-sheet",
-      "kind": "modal",
-      "area": "room-devices",
-      "title": "Humidifier sheet (Controls, Schedules, Info)",
-      "path": "modals/room-devices/humidifier-sheet",
-      "sources": [
-        "apple/Sources/HassUI/Features/RoomDevices/HumidifierSheet.swift",
-        "apple/Sources/HassUI/Features/RoomDevices/HumidifierDials.swift",
-        "apple/Sources/HassUI/Features/RoomDevices/HumidifierSchedulesTab.swift",
-        "apple/Sources/HassCore/RoomDevices/ServerUIRoomDeviceSource.swift",
-        "apple/Sources/HassCore/ServerUIComposition/ServerUICompositionCompiler.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift"
-      ],
-      "docs": [
-        ".agents/patterns/room-device-sheets.md"
-      ],
-      "patterns": [
-        "room-device-sheets",
-        "thermostat-dial",
-        "modal-sheet"
-      ],
-      "presentedFrom": [
-        "room-page",
-        "room-master-bedroom"
-      ],
-      "presents": [
-        "humidifier-activity-editor",
-        "schedule-delete-dialog"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "controls (hero dial)",
-        "schedules list",
-        "info",
-        "off",
-        "unavailable",
-        "live root navigation subtitle; no subtitle on pushed levels",
-        "one shared Hero fault warning on each root tab; local Target guidance and refusal",
-        "two-column on landscape iPad/Duo",
-        "hero dial and status pills (DeviceStatusPill: ok|warning|unavailable)"
-      ],
-      "motionHint": [
-        "tab switch is a cut; dial follows target"
-      ],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "modals/room-devices/humidifier-sheet/humidifier-sheet.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large, tabs)",
-      "deviceNote": "Page sheet on iPad; hero left, tab right when split.",
-      "weight": 3
     },
     {
       "id": "bed-alarm-day-page",
@@ -2890,18 +2793,16 @@
       "id": "schedule-delete-dialog",
       "kind": "modal",
       "area": "bedroom",
-      "title": "Delete alarm or activity? (confirmation dialogs)",
+      "title": "Delete alarm? (confirmation dialogs)",
       "path": "modals/bedroom/schedule-delete-dialog",
       "sources": [
-        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift",
-        "apple/Sources/HassUI/Features/RoomDevices/HumidifierSchedulesTab.swift"
+        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift"
       ],
       "docs": [],
       "patterns": [],
       "presentedFrom": [
         "wake-light-editor",
-        "bed-alarm-editor",
-        "humidifier-activity-editor"
+        "bed-alarm-editor"
       ],
       "presents": [],
       "devices": [
@@ -2912,8 +2813,7 @@
       "appearance": "system-sheet",
       "statesHint": [
         "wake alarm",
-        "bed alarm",
-        "humidifier activity"
+        "bed alarm"
       ],
       "motionHint": [],
       "inFlight": null,

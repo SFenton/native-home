@@ -7,7 +7,7 @@ public enum BedSide: String, CaseIterable, Codable, Hashable, Sendable {
     case left, right
 }
 
-/// Week order and the bedroom editors' day groups for ``Weekday`` (declared in `HumidifierSchedule.swift`;
+/// Week order and the bedroom editors' day groups for ``Weekday``;
 /// web `SCHEDULE_WEEKDAYS`, Sunday first).
 extension Weekday: Comparable {
     /// Position in the week, Sunday = 0.

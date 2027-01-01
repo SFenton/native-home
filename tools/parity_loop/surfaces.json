@@ -839,8 +839,7 @@
         "reference": "Rooms gallery > Bedroom 1 room page (FENTON_GALLERY_ROOM=bedroom-1)"
       },
       "state_tags": [
-        "bed:alarm",
-        "humidifier:any"
+        "bed:alarm"
       ],
       "title": "Master Bedroom room page (summary chips, Sleep & Wake, Bed, Media, Climate)",
       "writes_on_reach": true
@@ -892,8 +891,7 @@
         "reference": "Bedroom component gallery (FENTON_GALLERY=bedroom)"
       },
       "state_tags": [
-        "bed:alarm",
-        "humidifier:any"
+        "bed:alarm"
       ],
       "title": "Bedroom tiles component gallery (wake-light tile and the two bed tiles, Sleep & Wake)",
       "writes_on_reach": true
@@ -2729,102 +2727,6 @@
       "writes_on_reach": false
     },
     {
-      "area": "room-devices",
-      "capture_class": "static",
-      "deep_link": {
-        "candidate": null,
-        "reference": null
-      },
-      "gallery_page": null,
-      "id": "humidifier-activity-editor",
-      "in_scope": true,
-      "kind": "modal",
-      "masks": [],
-      "native_reachable": false,
-      "presence": "expo-only",
-      "reach": {
-        "candidate": [
-          {
-            "press": "Master Bedroom"
-          },
-          {
-            "press": "Humidifier tile"
-          },
-          {
-            "press": "Schedules tab"
-          },
-          {
-            "press": "an activity"
-          }
-        ],
-        "reference": [
-          {
-            "press": "Master Bedroom"
-          },
-          {
-            "press": "Humidifier tile"
-          },
-          {
-            "press": "Schedules tab"
-          },
-          {
-            "press": "an activity"
-          }
-        ]
-      },
-      "routes": {
-        "candidate": null,
-        "reference": "Humidifier sheet > Schedules > an activity (push)"
-      },
-      "state_tags": [
-        "humidifier:schedule"
-      ],
-      "title": "Humidifier activity editor (pushed)",
-      "writes_on_reach": false
-    },
-    {
-      "area": "room-devices",
-      "capture_class": "static",
-      "deep_link": {
-        "candidate": null,
-        "reference": null
-      },
-      "gallery_page": null,
-      "id": "humidifier-sheet",
-      "in_scope": true,
-      "kind": "modal",
-      "masks": [],
-      "native_reachable": true,
-      "presence": "both",
-      "reach": {
-        "candidate": [
-          {
-            "press": "Master Bedroom"
-          },
-          {
-            "press": "Humidifier tile"
-          }
-        ],
-        "reference": [
-          {
-            "press": "Master Bedroom"
-          },
-          {
-            "press": "Humidifier tile"
-          }
-        ]
-      },
-      "routes": {
-        "candidate": "device-modal-humidifier-N",
-        "reference": "Room page > humidifier tile (tabs Controls, Schedules, Info)"
-      },
-      "state_tags": [
-        "humidifier:any"
-      ],
-      "title": "Humidifier sheet (Controls, Schedules, Info)",
-      "writes_on_reach": false
-    },
-    {
       "area": "bedroom",
       "capture_class": "static",
       "deep_link": {
@@ -3104,10 +3006,10 @@
       },
       "routes": {
         "candidate": "confirm action (inline)",
-        "reference": "Alarm or activity editor > Delete (confirmation)"
+        "reference": "Alarm editor > Delete (confirmation)"
       },
       "state_tags": [],
-      "title": "Delete alarm or activity? (confirmation dialogs)",
+      "title": "Delete alarm? (confirmation dialogs)",
       "writes_on_reach": false
     },
     {

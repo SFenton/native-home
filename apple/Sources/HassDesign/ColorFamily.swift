@@ -16,7 +16,7 @@ public enum ColorFamily: String, CaseIterable, Sendable {
     case vents
     /// Fans, purifiers and bath fans (web air teal).
     case air
-    /// Humidifiers and sprinklers.
+    /// Water: sprinklers and anything that pours or mists.
     case water
     /// Done, on or in good order: a completed chore, a healthy reading, a guest staying (green).
     case success

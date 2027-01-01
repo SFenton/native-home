@@ -121,7 +121,7 @@ struct DemoHouseTests {
         "door", "doors", "down", "downstairs", "drain", "driver", "driveway", "dryer", "due", "dustbag", "e", "entry",
         "entryway", "evening", "f", "fan", "faucet", "faucets", "filter", "fireplace", "floodlight", "floor", "flush", "food",
         "freezer", "fresh", "fridge", "front", "fuel", "game", "garage", "garden", "grill", "groceries", "grocery", "guest", "gym",
-        "hallway", "handheld", "high", "holiday", "home", "humidifier", "improvement", "keep", "keyboard", "kitchen",
+        "hallway", "handheld", "high", "holiday", "home", "improvement", "keep", "keyboard", "kitchen",
         "kitchenette", "launch", "left", "level", "light", "lighting", "lights", "list", "listed", "living", "lock", "lower",
         "machine", "main", "make", "media", "menu", "mode", "morning", "mute", "nightstand", "no", "north", "occupancy",
         "off", "office", "out", "outdoor", "pantry", "passenger", "past", "patio", "path", "pause", "pc", "play", "power", "presence",
@@ -144,7 +144,6 @@ struct DemoHouseTests {
         #expect(store.hasReceivedFirstState)
         for id in expected { #expect(store.value(id) != nil, "no state for \(id)") }
         #expect(Set(store.allValues.keys) == expected)
-        #expect(expected.contains { $0.hasPrefix("schedule.") })
         #expect(store.value(DemoHouse.config.security.vehicleLockEntityId)?.state == "locked")
     }
 

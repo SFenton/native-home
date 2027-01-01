@@ -68,35 +68,4 @@ final class UKHostedDeviceKitGapTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(text.delegate?.textView?(text, shouldChangeTextIn: NSRange(location: 0, length: 0), replacementText: "\n")),
                        "Return ends editing instead of adding a line")
     }
-
-    func testHeroTabsSheetSwitchesBetweenOneAndTwoColumns() throws {
-        var wide = false
-        let hero = UIView()
-        let tabs = UIView()
-        let sheet = UKHeroTabsViewController(hero: hero, tabs: tabs, identifierBase: "kit") { _, _, _ in wide }
-        var reported: [Int] = []
-        sheet.onScrollViewsChanged = { reported.append($0.count) }
-        let window = HostedPage.show(sheet, size: CGSize(width: 900, height: 600))
-        defer { window.isHidden = true }
-        XCTAssertEqual(sheet.view.accessibilityIdentifier, "kit.singleColumn")
-        XCTAssertEqual(reported.last, 1)
-
-        wide = true
-        sheet.view.setNeedsLayout()
-        sheet.view.layoutIfNeeded()
-        XCTAssertEqual(sheet.view.accessibilityIdentifier, "kit.twoColumn")
-        XCTAssertEqual(reported.last, 2)
-        let scrolls = sheet.view.subviews.compactMap { $0 as? UIScrollView }
-        XCTAssertEqual(scrolls.count, 2)
-        XCTAssertEqual(scrolls[0].frame.width, 450, accuracy: 1, "each column takes half the width")
-        XCTAssertEqual(scrolls[1].frame.minX, 450, accuracy: 1)
-        XCTAssertTrue(hero.isDescendant(of: scrolls[0]), "the hero sits in the first column")
-        XCTAssertTrue(tabs.isDescendant(of: scrolls[1]), "the tabs sit in the second column")
-
-        wide = false
-        sheet.view.setNeedsLayout()
-        sheet.view.layoutIfNeeded()
-        XCTAssertEqual(sheet.view.accessibilityIdentifier, "kit.singleColumn")
-        XCTAssertEqual(sheet.view.subviews.compactMap { $0 as? UIScrollView }.count, 1, "one scroll again")
-    }
 }

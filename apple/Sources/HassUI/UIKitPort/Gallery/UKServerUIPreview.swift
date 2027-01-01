@@ -57,7 +57,7 @@ final class UKServerUIPreview: UIViewController {
                 collections: live?.collections ?? fixtures?.collections(for: publication.document) ?? [:],
                 records: live?.records ?? fixtures?.records ?? .init(),
                 bedroomProviders: live?.bedrooms ?? [:], remoteProviders: live?.remotes ?? [:],
-                deviceResponder: live?.responder ?? fixtures?.caller, scheduleStorage: live?.schedules,
+                deviceResponder: live?.responder ?? fixtures?.caller,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),
                 roomResidentId: { live?.roomResidentId() ?? fixtures?.viewerKey },
                 cameraPool: cameraPool, weatherReader: weatherReader, cameraReader: cameraReader,

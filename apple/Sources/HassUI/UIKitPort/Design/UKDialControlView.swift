@@ -35,7 +35,6 @@ struct UKDialControlContent {
 
     struct Center {
         enum NumberStyle: Equatable { case decimal, signedLevel }
-        enum NumeralEmphasis: Equatable { case standard, prominent }
 
         var top: String?
         var shows: String
@@ -44,7 +43,6 @@ struct UKDialControlContent {
         var caption: Caption
         var primaryText: String? = nil
         var numberStyle = NumberStyle.decimal
-        var numeralEmphasis = NumeralEmphasis.standard
     }
 
     var nodeID: String
@@ -64,8 +62,6 @@ struct UKDialControlContent {
     var accessibilityLabel: String
     var accessibilityValue: String?
     var canShowReadout: Bool? = nil
-    /// Stopper positions to paint as feedback while disabled, without handles or accessibility actions.
-    var pendingStopperIDs: Set<String> = []
 
     func readoutAvailable(in state: DialControlMath.State) -> Bool {
         canShowReadout ?? (state != .unavailable)
@@ -625,18 +621,6 @@ private final class UKDialControlFace: UIView {
         }
         context?.restoreGState()
 
-        if state == .editable, !content.enabled, content.readoutAvailable(in: state), side > 0 {
-            for stopper in content.stoppers where content.pendingStopperIDs.contains(stopper.id) {
-                guard let value = shownByID[stopper.id] ?? nil else { continue }
-                let location = point(for: value, range: input.range)
-                let marker = UIBezierPath(ovalIn: CGRect(x: location.x - 10, y: location.y - 10, width: 20, height: 20))
-                UIColor.white.setFill()
-                stopper.ink.resolvedColor(with: colors).setStroke()
-                marker.lineWidth = 4
-                marker.fill()
-                marker.stroke()
-            }
-        }
     }
 
     private func syncHandles() {
@@ -745,11 +729,9 @@ final class UKDialControlReadout: UIView {
         let value = unavailable ? nil : content.centerValue(in: input, reading: content.reading)
         let digits = content.center.primaryText ?? value.map(content.centerNumeral)
             ?? (unavailable ? content.unavailableText : "–")
-        let size: Double
-        switch (content.center.numeralEmphasis, content.size) {
-        case (.prominent, _): size = 76
-        case (.standard, .compact): size = 48
-        case (.standard, .page), (.standard, .modal): size = content.center.numberStyle == .signedLevel ? 76 : 72
+        let size: Double = switch content.size {
+        case .compact: 48
+        case .page, .modal: content.center.numberStyle == .signedLevel ? 76 : 72
         }
         let fontSize = UIFontMetrics(forTextStyle: .largeTitle).scaledValue(for: size, compatibleWith: traits)
         let boldText = traits.legibilityWeight == .unspecified
@@ -762,9 +744,6 @@ final class UKDialControlReadout: UIView {
                 .foregroundColor: UIColor(HassTokens.RGB.Ink.primary)
             ])
         if !unavailable, content.center.primaryText == nil, value != nil, !content.center.unit.isEmpty {
-            if content.center.numeralEmphasis == .prominent, primary.length > 0 {
-                primary.addAttribute(.kern, value: 2, range: NSRange(location: primary.length - 1, length: 1))
-            }
             primary.append(NSAttributedString(string: content.center.unit, attributes: [
                 .font: UIFont.systemFont(ofSize: fontSize * 0.32, weight: .bold),
                 .foregroundColor: UIColor(HassTokens.RGB.Ink.primary),

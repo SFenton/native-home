@@ -33,6 +33,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     private(set) var formFlowHost: (any ServerUIFormFlowHost)?
     /// The signed-in account the profile nodes read, or `nil` when the host supplies none.
     let accountProvider: (any UKServerUIAccountProvider)?
+    let scheduleStore: (any HassScheduleStoring)?
     private(set) var settingsProviders: [String: any UKServerUISettingsProvider]
     /// What the native shell header (quick links, profile, reconnecting arc) shows, or `nil` when the host supplies none.
     let shellHeader: UKServerUIShellHeaderSource?
@@ -276,7 +277,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          bedroomProviders: [String: UKServerUIBedroomProvider] = [:],
          remoteProviders: [String: ServerUIRemoteSession] = [:],
          deviceResponder: (any HassServiceResponding)? = nil,
-         scheduleStorage: (any HassScheduleStoring)? = nil,
          canEditBedroom: Bool = false,
          remoteArtwork: @escaping (String, String) -> URL? = { _, _ in nil },
          roomResidentId: @escaping () -> String? = { nil },
@@ -286,7 +286,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          cameraReader: UKCameraReadProvider? = nil,
          accountProvider: (any UKServerUIAccountProvider)? = nil,
          settingsProviders: [String: any UKServerUISettingsProvider] = [:],
-         shellHeader: UKServerUIShellHeaderSource? = nil) throws {
+         shellHeader: UKServerUIShellHeaderSource? = nil,
+         scheduleStore: (any HassScheduleStoring)? = nil) throws {
         let prepared = try UKServerUIDeviceProviders(sources: publication.document.dataSources, context: context,
             responder: deviceResponder, canEditBedroom: canEditBedroom, bedrooms: bedroomProviders,
             remotes: remoteProviders, collections: collections, retaining: nil)
@@ -296,6 +297,35 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                            accountProvider: accountProvider, settingsProviders: settingsProviders,
                            shellHeader: shellHeader)
         self.settingsProviders = settingsProviders
+        if let scheduleStore { self.scheduleStore = scheduleStore }
+        else if let store = context.caller as? any HassScheduleStoring { self.scheduleStore = store }
+        else {
+            var schedules: [HassSchedule] = []
+            func visit(_ component: D.Component) {
+                if case .scheduleEditor(let editor) = component {
+                    let entity = context.store.value(editor.scheduleEntityId)
+                    var schedule: HassSchedule?
+                    if case .object(var object) = entity?.attributes["schedule"] {
+                        if object["id"] == nil && object["schedule_id"] == nil { object["id"] = .string(editor.scheduleId) }
+                        schedule = HassSchedule(json: .object(object))
+                    }
+                    if schedule == nil, case .object(let days) = entity?.attributes["days"] {
+                        var object = days.filter { Weekday(rawValue: $0.key) != nil }
+                        object["id"] = .string(editor.scheduleId)
+                        schedule = HassSchedule(json: .object(object))
+                    }
+                    if schedule == nil, let blocks = entity?.attributes["blocks"] {
+                        schedule = HassSchedule(json: .object(["id": .string(editor.scheduleId), "monday": blocks]))
+                    }
+                    schedules.append(schedule ?? .init(id: editor.scheduleId))
+                }
+                component.childComponents.forEach(visit)
+            }
+            for surface in publication.document.pages.map(\.surface.components) + publication.document.modals.map(\.surface.components) + publication.document.levels.map(\.surface.components) {
+                surface.forEach(visit)
+            }
+            self.scheduleStore = InMemoryHassScheduleStore(schedules: schedules)
+        }
         self.formFlowHost = formFlowHost
         self.deviceProviders = prepared.domain
         self.deviceResponder = deviceResponder
@@ -331,7 +361,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             $0.shell = environment
         }
         bindings = UKServerUIBindings(sources: publication.document.dataSources, context: pageContext,
-                                      scheduleStorage: scheduleStorage,
                                       bedroomProviders: prepared.bedrooms, bedroomRegistry: prepared.bedroomRegistry,
                                       remoteProviders: prepared.remotes,
                                       deviceProviders: prepared.domain,
@@ -623,21 +652,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return result
     }
 
-    private enum DeviceDefinition: Equatable {
-        case roomDevice(ServerUIRoomDeviceControl)
-        case humidifierNumber(ServerUIDialHumidifierNumber)
-
-        var sourceId: String {
-            switch self {
-            case .roomDevice(let control): control.sourceId
-            case .humidifierNumber(let control): control.sourceId
-            }
-        }
-    }
-
     private struct DeviceAttachment: Equatable {
         let surfaceID: String
-        let control: DeviceDefinition
+        let control: ServerUIRoomDeviceControl
     }
 
     private func deviceControls(_ document: D) -> [String: DeviceAttachment] {
@@ -646,9 +663,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             for component in components {
                 switch component {
                 case .roomDeviceControl(let control):
-                    result[control.node.id] = DeviceAttachment(surfaceID: surfaceID, control: .roomDevice(control))
-                case .dialHumidifierNumber(let control):
-                    result[control.node.id] = DeviceAttachment(surfaceID: surfaceID, control: .humidifierNumber(control))
+                    result[control.node.id] = DeviceAttachment(surfaceID: surfaceID, control: control)
                 default: break
                 }
                 visit(component.childComponents, surfaceID: surfaceID)
@@ -2023,7 +2038,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             let authored = leaving.compactMap { $0 as? UKServerUIPage }
             if let page = authored.last {
                 self.requestNativeExit(from: page, leaving: authored, completion: completion)
-            } else if modal.topViewController is UKHomeAssistantWebPageViewController {
+            } else if modal.topViewController is UKHomeAssistantWebPageViewController || leaving.last is UKPageHost {
                 guard !self.isBusy, self.activeAlert == nil else { self.onError(self.blocked()); return }
                 completion()
             }
@@ -2131,7 +2146,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         navigationMeasurement?.settled()
         navigationMeasurement = nil
         if nav === modal {
-            if nav.topViewController is UKHomeAssistantWebPageViewController {
+            if nav.topViewController is UKHomeAssistantWebPageViewController || nav.topViewController is UKPageHost {
                 settleStack()
                 return
             }

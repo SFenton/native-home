@@ -89,27 +89,6 @@
    "old": "RoomFormat"
   },
   {
-   "id": "room-humidifier",
-   "family": "room-card",
-   "room_kind": "humidifier",
-   "node_types": [
-    "room-card"
-   ],
-   "domain": "humidifier",
-   "state_sets": [
-    "binary"
-   ],
-   "variants": [
-    {
-     "selector": "default",
-     "attributes": {}
-    }
-   ],
-   "free_text": null,
-   "evaluator": "room-text",
-   "old": "RoomFormat"
-  },
-  {
    "id": "room-laundry",
    "family": "room-card",
    "room_kind": "laundry",
@@ -506,6 +485,7 @@
   "room-navigation-grid",
   "room-overview-tile",
   "room-section",
+  "schedule-editor",
   "settings-control",
   "settings-link",
   "status-chip",

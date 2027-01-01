@@ -37,7 +37,7 @@ Each class's launch helper goes through `startApp` . Tests that pass launch argu
 | Class | Reuses | Still relaunches, and why |
 |---|---|---|
 | Bedroom (pilot; `BedroomJourneyTestCase`, so the Tiles, Bed, Special Modes, Alarms, Wake Light, Wide Layout and Capture classes inherit the opt-in, one resident app per class) | every gallery launch | AX5 and appearance tests (signature) |
-| RoomDevices (`RoomDevicesJourneyTestCase`; Fan, Humidifier, Humidifier pose, Purifier, Grill and Capture classes inherit the opt-in, one resident app per class) | every gallery launch | AX5 and the appearance tests (signature); no `fresh: true` exceptions |
+| RoomDevices (`RoomDevicesJourneyTestCase`; Grill and Capture classes inherit the opt-in, one resident app per class) | every gallery launch | AX5 and the appearance tests (signature); no `fresh: true` exceptions |
 | Light-appearance sheets (RoomDevice, Bed, Account, Lights, System) | every `gallery(...)` launch of `LightAppearanceJourneyTestCase`; the pinned light appearance is part of the launch signature, so the class keeps one light process and an AX5 process | `LightAppearanceSystemJourneyTests` (`fresh: true`: it sets the simulator's appearance and terminates); the Account and Lights-overview tests (live, `launchSignedIn`); AX5 (signature) |
 | ModalSizing | every gallery launch (the sheet kind is `FENTON_GALLERY_MODAL_OPEN`) | AX5 (signature); the light and dark appearance tests (each pinned appearance is its own resident app) |
 | FloatingActions | every gallery launch | AX5 (signature) |

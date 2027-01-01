@@ -4,7 +4,7 @@ import Foundation
 
 /// What a room card represents (web `RoomSourceKind`, `ha-sfenton-react-dash@9ac2a46:src/constants/roomPages.ts:22`).
 public enum RoomCardKind: String, Hashable, Sendable, CaseIterable, Codable {
-    case air, appliance, fan, grill, humidifier, laundry, light, media, power, vacuum, vent
+    case air, appliance, fan, grill, laundry, light, media, power, vacuum, vent
     case wakeLight = "wake-light"
 
     /// The tile tone (web `toneForSourceKind`, `DashboardViewPage.tsx:500`).
@@ -12,7 +12,7 @@ public enum RoomCardKind: String, Hashable, Sendable, CaseIterable, Codable {
         switch self {
         case .light, .wakeLight: .light
         case .air: .air
-        case .vent, .fan, .humidifier: .climate
+        case .vent, .fan: .climate
         case .vacuum: .vacuum
         case .media: .media
         case .power: .power

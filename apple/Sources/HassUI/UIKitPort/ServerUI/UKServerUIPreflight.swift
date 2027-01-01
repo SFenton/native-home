@@ -140,6 +140,19 @@ enum UKServerUIPreflight {
         for (index, component) in components.enumerated() {
             let path = pointer + "/\(index)"
             switch component {
+            case .scheduleEditor(let editor):
+                if let icon = editor.itemIcon { try symbol(icon, at: path + "/props/itemIcon") }
+                for (index, field) in editor.fields.enumerated() {
+                    switch field.kind {
+                    case .choice(_, let options, _):
+                        for (offset, option) in options.enumerated() where option.icon != nil {
+                            try symbol(option.icon!, at: path + "/props/fields/\(index)/options/\(offset)/icon")
+                        }
+                    case .boolean(let icon, _):
+                        if let icon { try symbol(icon, at: path + "/props/fields/\(index)/icon") }
+                    default: break
+                    }
+                }
             case .statusRail(let rail): try self.components(rail.children, at: path + "/children", collections: collections)
             case .statusChip(let chip): try status(chip, at: path + "/props")
             case .roomOverviewTile(let tile): try status(tile.chip, at: path + "/props")
@@ -159,7 +172,6 @@ enum UKServerUIPreflight {
                     try symbol(rail.lockedIcon, at: path + "/props/fanRail/lockedIcon")
                     try symbol(rail.unlockedIcon, at: path + "/props/fanRail/unlockedIcon")
                 }
-            case .dialHumidifierNumber: break
             case .vacuum(let control):
                 switch control.primitive {
                 case .command(_, let icon), .card(let icon, _, _), .target(_, let icon, _), .clearArea(let icon):
@@ -217,7 +229,7 @@ enum UKServerUIPreflight {
             case .boundControl(let control):
                 if let icon = control.icon { try symbol(icon, at: path + "/icon") }
             case .rowCollection(let collection):
-                if collection.projection == nil, collections[collection.providerId] == nil {
+                if collections[collection.providerId] == nil {
                     throw UKServerUIRendererError(code: .unavailableSource, pointer: path + "/props/providerId")
                 }
             case .roomSection(let section): try self.components(section.children, at: path + "/children", collections: collections)

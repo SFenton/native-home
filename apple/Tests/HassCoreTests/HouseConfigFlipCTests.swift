@@ -40,7 +40,6 @@ struct HouseConfigFlipCTests {
             #expect(CustomLightsConfig.frontYardTitle.isEmpty)
             #expect(CustomLightsConfig.lights.isEmpty)
             #expect(BathroomFanConfig.all.isEmpty)
-            #expect(HumidifierConfig.all.isEmpty)
             #expect(GrillConfig.bearGrills.title.isEmpty && GrillConfig.bearGrills.details.isEmpty)
             #expect(MasterBedroom.scheduleEntityId.isEmpty)
             #expect(MasterBedroom.wakeLight == .unconfigured)

@@ -244,13 +244,57 @@ final class UKHostedDesignRowTests: XCTestCase {
         button.isHighlighted = false
         hostedSettle(0.4)
         XCTAssertEqual(highlight?.alpha, 0)
-        button.accessibilityLabel = "ignored"
+        button.accessibilityLabel = "Front Door, Locked, Active now"
         button.accessibilityValue = "ignored"
         button.accessibilityTraits = []
-        XCTAssertEqual(button.accessibilityLabel, "Front Door, Locked", "the label always follows the row")
+        XCTAssertEqual(button.accessibilityLabel, "Front Door, Locked, Active now")
+        button.accessibilityLabel = nil
+        row.update(.init("Side Door", subtitle: "Open"))
+        XCTAssertEqual(button.accessibilityLabel, "Side Door, Open", "clearing an override follows the row again")
         let pending = UKRowView(.init("Temp", subtitle: "21", subtitleIsValue: true))
         pending.valuesPending = true
         XCTAssertEqual(UKRowButton(pending).accessibilityLabel, "Temp")
+    }
+
+    func testRowButtonsKeepTheirHeightInANestedStack() {
+        let stack = UIStackView(); stack.axis = .vertical; stack.spacing = 8
+        let buttons = ["First", "Second"].map { title in
+            let row = UKRowView(.init(title, subtitle: "Every day · 9:30 PM–8:00 AM", symbol: "moon", showsChevron: true))
+            let button = UKRowButton(row)
+            let group = UIStackView(arrangedSubviews: [button])
+            group.axis = .vertical; group.alignment = .fill
+            let detail = UILabel(); detail.text = "Active now"
+            group.addArrangedSubview(detail)
+            stack.addArrangedSubview(group)
+            return button
+        }
+        let window = show(stack, size: CGSize(width: 370, height: 250))
+        defer { window.isHidden = true }
+        for button in buttons {
+            XCTAssertGreaterThanOrEqual(button.intrinsicContentSize.height, 60)
+            XCTAssertGreaterThanOrEqual(button.bounds.height, 60)
+            XCTAssertTrue(button.hitTest(CGPoint(x: 100, y: 25), with: nil) === button)
+        }
+        XCTAssertGreaterThan(buttons[1].convert(.zero, to: stack).y, buttons[0].convert(.zero, to: stack).y)
+    }
+
+    func testDirectRowsKeepTheirTextVisibleWithAFullTapTarget() throws {
+        let row = UKRowView(.init("Evening", subtitle: "Every day · 9:30 PM–8:00 AM", symbol: "moon", showsChevron: true), surface: .sheet)
+        let button = UIControl()
+        row.installTapTarget(button)
+        button.isAccessibilityElement = true; button.accessibilityTraits = .button
+        button.accessibilityIdentifier = "row.evening"; button.accessibilityLabel = "Evening, Active now"
+        let stack = UIStackView(arrangedSubviews: [row]); stack.axis = .vertical; stack.alignment = .fill
+        let window = show(stack, size: CGSize(width: 370, height: 120))
+        defer { window.isHidden = true }
+        XCTAssertGreaterThanOrEqual(row.bounds.height, 60)
+        XCTAssertGreaterThanOrEqual(button.bounds.height, 60)
+        let title = HostedPage.descendants(of: row).compactMap { $0 as? UILabel }.first { $0.text == "Evening" }
+        let subtitle = HostedPage.descendants(of: row).compactMap { $0 as? UILabel }.first { $0.text?.hasPrefix("Every day") == true }
+        XCTAssertGreaterThan(try XCTUnwrap(title).bounds.height, 0)
+        XCTAssertGreaterThan(try XCTUnwrap(subtitle).bounds.height, 0)
+        XCTAssertTrue((row.accessibilityElements?.first as? UIControl) === button)
+        XCTAssertEqual(button.accessibilityLabel, "Evening, Active now")
     }
 
     // MARK: Modal tab bar and pinned bar

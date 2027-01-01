@@ -49,7 +49,6 @@ Decision: 2026-11-04, the final unpaired section (Media's Media Room, a room wit
    - Small controls: any grid whose minimum is under `DynamicGridMetrics.controlMaxWidth` (100 pt): colour swatches, weekday chips, alarm mode buttons, the vacuum status tile grid. Automatic in the solver.
    - Aspect-ratio media, whose height follows width so a filled tile would grow tall: Cameras (`UKCameraTileView` grid), Quick App Launch, remote app tiles (`UKMediaRemoteTabs`), Recipes (not a solver consumer; untouched). HIG Collections: "Prefer the familiar standard horizontal row or grid".
    - Choice chips (`UKChoiceGrid`: Wake Light ramp and hold, Presence option rows `UKFlexGridView(300, 2)`): they are one choice among equal options, so they keep one size (HIG Segmented controls, "In general, keep segment size consistent"); a full-width lone "30 Minutes" would read as a primary action (HIG Buttons, "Prefer full-width buttons for primary actions").
-   - Dials (Humidifier schedule, 260 / 2): a pair that never makes a short row; marked `.none` for intent.
    - The performance gallery's `UKDynamicGridLayout` workload (scroll-cost baseline).
 5. **Section columns (rule 1).** A section grid (the room grid, Media, Sprinklers' controllers, the Vacation two-up grids: every 340 pt section minimum) scales its minimum with `.body` up only: `max(340, scaled 340)`. Two section columns therefore need 704 pt of content (two 340 pt columns and the 24 pt gap) at every text size. Unfolded portrait Duo (637 pt): one column always. Unfolded landscape lying flat (836 pt): two. Folded (383 and 563 pt): one. iPhone: one. iPad portrait (802 pt): two at default as today, one at accessibility sizes as today. Section grids never exceed two columns on the Duo by width alone (three need 1068 pt); iPad landscape Media keeps its three.
 6. **Final unpaired section (rule 2).** By rule 1 applied to the section grid: flat, a lone last section spans both section columns and its tiles take up to four tracks; partly folded it keeps its side (section-sides rule 2), never spanning the band.
@@ -78,7 +77,7 @@ Decision: 2026-11-04, the final unpaired section (Media's Media Room, a room wit
 | Security Doors (3), Guests Staying Over (3) | 3 of 4 tracks | Built: one row of three equal thirds in landscape; Doors in unfolded portrait 2 + Right Door full width; partly folded, per side |
 | Chores Quick Links | Groceries (span 2) alone on row 2 | Groceries fills row 2 |
 | Weather Highlights | Odd count leaves a short row | Fills |
-| Grill, Fan, Humidifier sheets (2 tiles) | 2 of 4 tracks | Two halves |
+| Grill, Fan sheets (2 tiles) | 2 of 4 tracks | Two halves |
 | Food hub All Food | Lone tile one track | Full width |
 | Cameras, Quick App Launch, remote apps, Recipes | Short rows leading | Unchanged (rule 4) |
 | Wake Light defaults (ramp 4 + 1, hold 4), Presence options | Lone chip leading | Unchanged (rule 4) |

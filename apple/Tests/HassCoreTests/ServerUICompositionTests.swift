@@ -169,32 +169,17 @@ import Testing
     @Test func sheetSubtitleIsAnOptionalTypedRootSlotWithExactCapabilities() throws {
         var root = try fixture()
         var sources = try #require(root["document"]?["dataSources"]?.array)
-        let inputs: [String: JSONValue] = [
-            "id": "bedroom-1-unit1", "title": "Bedroom 1 Humidifier",
-            "powerEntityId": "switch.demo_power_1", "modeEntityId": "select.demo_mode_1",
-            "mistLevelEntityId": "number.demo_level_1", "targetHumidityEntityId": "number.demo_humidity_1",
-            "currentHumidityEntityId": "sensor.demo_humidity_1", "currentTemperatureEntityId": "sensor.demo_temperature_1",
-            "tankRemovedEntityId": "binary_sensor.demo_binary_sensor_7", "waterLowEntityId": "binary_sensor.demo_binary_sensor_8",
-            "humidifyingEntityId": "binary_sensor.demo_binary_sensor_6", "warmLevelEntityId": "number.demo_level_2",
-            "timerMinutesEntityId": "number.demo_timer_1", "timerRemainingEntityId": "sensor.demo_timer_1",
-            "displayEntityId": "switch.demo_switch_1", "scheduleEnabledEntityId": "input_boolean.demo_bedroom_1_schedule_1",
-            "scheduleEntityId": "schedule.demo_bedroom_1_1", "scheduleId": "demo_bedroom_1_humidifier",
-            "vacationModeEntityId": "input_boolean.demo_mode_3",
-            "setLevelScriptService": "demo_bedroom_1_humidifier_set_level",
-            "applyProfileScriptService": "demo_bedroom_1_humidifier_apply_profile",
-        ].mapValues(JSONValue.string)
         sources.append(.object([
-            "id": "room-bedroom-1-humidifier-unit1-source", "kind": "model", "model": "humidifier@1",
-            "inputs": .object(inputs),
+            "id": "demo-fan-source", "kind": "model", "model": "bathroom-fan@1", "inputs": try DeviceLaneFixture.inputs("bathroom-fan@1"),
         ]))
         root = try changing(root, "/document/dataSources", .array(sources))
         let field = presentation + "/subtitle"
         let read = try value("""
-            {"type":"read","from":{"type":"source","sourceId":"room-bedroom-1-humidifier-unit1-source","path":["stateText"]},
+            {"type":"read","from":{"type":"source","sourceId":"demo-fan-source","path":["stateText"]},
              "as":"string","missing":"unavailable","fallback":"Unavailable"}
             """)
         root = try changing(root, field, read)
-        let required = (P.firstSliceCapabilities + ["sh.humidifier@1", "sh.rules@1", "sh.sheet-subtitle@1"]).sorted()
+        let required = (P.firstSliceCapabilities + ["sh.bathroom-fan@1", "sh.rules@1", "sh.sheet-subtitle@1"]).sorted()
         root = try changing(root, "/capabilities", .array(required.map(JSONValue.string)))
 
         let publication = try decode(root)
@@ -202,7 +187,7 @@ import Testing
         guard case .read(let status, let fallback, _) = try #require(publication.document.modals.first?.presentation.subtitle) else {
             Issue.record("Expected the room-device status read"); return
         }
-        #expect(status.sourceId == "room-bedroom-1-humidifier-unit1-source" && status.path == ["stateText"])
+        #expect(status.sourceId == "demo-fan-source" && status.path == ["stateText"])
         #expect(fallback == "Unavailable")
 
         let missing = required.filter { $0 != "sh.sheet-subtitle@1" }
@@ -214,7 +199,7 @@ import Testing
         try expect(wrongType, .bindingType, field + "/as")
 
         var removed = try changing(root, field, nil)
-        removed = try changing(removed, "/capabilities", .array((P.firstSliceCapabilities + ["sh.humidifier@1"])
+        removed = try changing(removed, "/capabilities", .array((P.firstSliceCapabilities + ["sh.bathroom-fan@1"])
             .sorted().map(JSONValue.string)))
         let old = try decode(removed)
         #expect(old.document.modals.first?.presentation.subtitle == nil)
@@ -225,7 +210,7 @@ import Testing
             try value(#"{"type":"expr","value":{"type":"literal","value":"Ready"},"fallback":"Unavailable"}"#),
         ] {
             var candidate = try changing(root, field, accepted)
-            let capabilities = P.firstSliceCapabilities + ["sh.humidifier@1", "sh.sheet-subtitle@1"]
+            let capabilities = P.firstSliceCapabilities + ["sh.bathroom-fan@1", "sh.sheet-subtitle@1"]
                 + (accepted["fallback"] == nil ? [] : ["sh.rules@1"])
                 + (accepted["type"] == .string("expr") ? ["sh.operands@1"] : [])
             candidate = try changing(candidate, "/capabilities", .array(capabilities.sorted().map(JSONValue.string)))

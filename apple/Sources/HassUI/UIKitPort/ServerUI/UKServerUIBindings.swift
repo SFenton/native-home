@@ -32,7 +32,6 @@ final class UKServerUIBindings {
     private var climateController: ClimateController?
     let roomVisits: ServerUIRoomVisits?
     private(set) var devices: [String: ServerUIRoomDeviceSource]
-    private let scheduleStorage: (any HassScheduleStoring)?
     private(set) var bedroomProviders: [String: UKServerUIBedroomProvider]
     private(set) var bedroomRegistry: UKServerUIBedroomRegistry?
     private(set) var deviceProviders: ServerUIDeviceProviders?
@@ -48,7 +47,6 @@ final class UKServerUIBindings {
     let appState: UKServerUIAppStateSource
 
     init(sources: [D.Source], context: UKContext,
-         scheduleStorage: (any HassScheduleStoring)? = nil,
          bedroomProviders: [String: UKServerUIBedroomProvider] = [:],
          bedroomRegistry: UKServerUIBedroomRegistry? = nil,
          remoteProviders: [String: ServerUIRemoteSession] = [:],
@@ -66,10 +64,6 @@ final class UKServerUIBindings {
         self.weatherReader = weatherReader
         self.cameraReader = cameraReader
         roomVisits = context.caller.map { ServerUIRoomVisits(caller: $0) }
-        let storage: (any HassScheduleStoring)? = scheduleStorage
-            ?? (context.caller as? any HassScheduleStoring)
-            ?? (context.caller == nil ? context.connection : nil)
-        self.scheduleStorage = storage
         self.bedroomProviders = bedroomProviders
         self.bedroomRegistry = bedroomRegistry
         self.remoteProviders = remoteProviders
@@ -96,7 +90,7 @@ final class UKServerUIBindings {
         })
         devices = Dictionary(uniqueKeysWithValues: sources.compactMap {
             guard case .roomDevice(_, let descriptor) = $0, let caller = context.caller ?? context.connection else { return nil }
-            return ($0.id, ServerUIRoomDeviceSource(descriptor: descriptor, store: context.store, caller: caller, storage: storage))
+            return ($0.id, ServerUIRoomDeviceSource(descriptor: descriptor, store: context.store, caller: caller))
         })
         self.vacuums = Dictionary(uniqueKeysWithValues: sources.compactMap {
             if case .vacuum(_, let descriptor) = $0 {
@@ -155,7 +149,7 @@ final class UKServerUIBindings {
         devices = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
             guard case .roomDevice(_, let descriptor) = source, let caller = context.caller ?? context.connection else { return nil }
             let retained = definitions[source.id] == source ? devices[source.id] : nil
-            return (source.id, retained ?? ServerUIRoomDeviceSource(descriptor: descriptor, store: context.store, caller: caller, storage: scheduleStorage))
+            return (source.id, retained ?? ServerUIRoomDeviceSource(descriptor: descriptor, store: context.store, caller: caller))
         })
         remotes = Dictionary(uniqueKeysWithValues: sources.compactMap {
             guard case .mediaRemote(let id, let providerID) = $0, let session = remoteProviders[providerID] else { return nil }

@@ -109,11 +109,6 @@
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
     {
-      "file": "accept/family-humidifier-scheduling.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
       "file": "accept/family-room-chip.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
@@ -2241,11 +2236,6 @@
       }
     },
     {
-      "file": "accept/component-example-humidifier-sheet.json",
-      "outcome": "accept",
-      "note": "Humidifier sheet (research 5.1): a tab body of room-device controls, one source parameter and one tab-state parameter; two sheets keep two tab selections."
-    },
-    {
       "file": "accept/component-example-light-button.json",
       "outcome": "accept",
       "note": "Light button (research 5.1): one entity argument fills the private state source and both service targets; a use is one reference with three arguments."
@@ -2259,6 +2249,11 @@
       "file": "accept/component-example-bed-sheet.json",
       "outcome": "accept",
       "note": "Bed sheet (research 5.1): three tabs of bedroom controls over a bed source and a wake-light source, seven alarm-day pages and a tab state; 11 parameters and 22 bindings."
+    },
+    {
+      "file": "accept/component-example-fan-sheet.json",
+      "outcome": "accept",
+      "note": "Fan sheet: a tab body of room-device controls, one source parameter and one tab-state parameter; two sheets keep two tab selections."
     },
     {
       "file": "accept/component-bed-scope-context.json",
@@ -3963,57 +3958,6 @@
       "issue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/binding/projection"
-      }
-    },
-    {
-      "file": "accept/humidifier-shared-notice.json",
-      "outcome": "accept",
-      "note": "A passive Humidifier fault notice binds to the existing humidifier source and needs the pending shared-fault capability."
-    },
-    {
-      "file": "accept/humidifier-shared-suppressor.json",
-      "outcome": "accept",
-      "note": "An existing Humidifier atom explicitly gives its shared fault feedback to one authored notice and may omit the two unused fault labels."
-    },
-    {
-      "file": "accept/dialctl-humidifier-number.json",
-      "outcome": "accept",
-      "note": "Both typed Humidifier dials need the pending projected number capability."
-    },
-    {
-      "file": "reject/humidifier-shared-notice-options.json",
-      "outcome": "reject",
-      "note": "The passive notice has no options; choices belong to interactive legacy atoms.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/0/components/0/props/options"
-      }
-    },
-    {
-      "file": "reject/humidifier-shared-notice-missing-tank-copy.json",
-      "outcome": "reject",
-      "note": "A notice still requires the authored tank-fault copy.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/0/components/0/props/labels/tankFault"
-      }
-    },
-    {
-      "file": "reject/humidifier-shared-legacy-missing-water-copy.json",
-      "outcome": "reject",
-      "note": "Legacy Humidifier atoms still require both fault labels unless they explicitly opt into shared feedback.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/0/components/0/props/labels/waterFault"
-      }
-    },
-    {
-      "file": "reject/humidifier-shared-suppression-wrong-kind.json",
-      "outcome": "reject",
-      "note": "Shared fault suppression is never accepted on another device kind.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/0/components/0/props/faultFeedback"
       }
     },
     {
@@ -10776,7 +10720,7 @@
     {
       "file": "accept/duration-format-off-fallback.json",
       "outcome": "accept",
-      "note": "The humidifier's timer: 30m, 1h 30m, and \"Off\" when there is none (a compact duration of 0 has no text, so the fallback draws)."
+      "note": "A timer: 30m, 1h 30m, and \"Off\" when there is none (a compact duration of 0 has no text, so the fallback draws)."
     },
     {
       "file": "reject/duration-format-text-argument.json",
@@ -14343,747 +14287,6 @@
       "note": "Removing the optional root subtitle restores an envelope that needs no sheet-subtitle capability."
     },
     {
-      "file": "accept/room-device-presentation.json",
-      "outcome": "accept",
-      "note": "A Power capsule and a target section heading use one typed humidifier source and declare the shared presentation capability."
-    },
-    {
-      "file": "accept/humidifier-boolean-power-switch.json",
-      "outcome": "accept",
-      "note": "A Humidifier Power switch takes state, gates and commands from its typed model."
-    },
-    {
-      "file": "accept/humidifier-boolean-power-capsule.json",
-      "outcome": "accept",
-      "note": "A Humidifier Power capsule uses next-action copy and the canonical Power glyph."
-    },
-    {
-      "file": "accept/humidifier-boolean-display.json",
-      "outcome": "accept",
-      "note": "A Humidifier Display switch takes state and visibility gates from its typed model."
-    },
-    {
-      "file": "accept/humidifier-boolean-scheduling.json",
-      "outcome": "accept",
-      "note": "A Humidifier Scheduling switch keeps the provider-owned master and activity readiness, and requires a newer reader."
-    },
-    {
-      "file": "accept/humidifier-boolean-shared-feedback.json",
-      "outcome": "accept",
-      "note": "A Humidifier boolean atom may delegate both fault copies to a same-source shared notice."
-    },
-    {
-      "file": "reject/humidifier-boolean-missing-projection.json",
-      "outcome": "reject",
-      "note": "A projected tag never falls back to generic Toggle validation.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding/projection"
-      }
-    },
-    {
-      "file": "reject/humidifier-boolean-display-capsule.json",
-      "outcome": "reject",
-      "note": "Capsule presentation belongs only to Power.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/presentation/type"
-      }
-    },
-    {
-      "file": "reject/humidifier-boolean-raw-action.json",
-      "outcome": "reject",
-      "note": "A typed toggle rejects raw service actions.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/onAction"
-      }
-    },
-    {
-      "file": "reject/humidifier-boolean-switch-missing-icon.json",
-      "outcome": "reject",
-      "note": "A switch row requires its authored symbol.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/icon"
-      }
-    },
-    {
-      "file": "reject/humidifier-boolean-switch-on-copy.json",
-      "outcome": "reject",
-      "note": "Next-action copy is consumed only by the Power capsule.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/labels/on"
-      }
-    },
-    {
-      "file": "reject/humidifier-boolean-wrong-source.json",
-      "outcome": "reject",
-      "note": "The source is exactly a Humidifier model, not another model kind.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "accept/humidifier-activities.json",
-      "outcome": "accept",
-      "note": "A generic List reads provider-owned activities from one exact Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-activities-empty-message.json",
-      "outcome": "accept",
-      "note": "The projected List keeps the authored empty detail and its existing list-parts demand."
-    },
-    {
-      "file": "reject/humidifier-activities-row-action.json",
-      "outcome": "reject",
-      "note": "A provider-owned activities projection rejects an authored row action.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/rowAction"
-      }
-    },
-    {
-      "file": "reject/humidifier-activities-refreshable-false.json",
-      "outcome": "reject",
-      "note": "A projected activities List rejects the authored refreshable field even when false.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/refreshable"
-      }
-    },
-    {
-      "file": "reject/humidifier-activities-refreshable-true.json",
-      "outcome": "reject",
-      "note": "A projected activities List rejects the authored refreshable field even when true.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/refreshable"
-      }
-    },
-    {
-      "file": "reject/humidifier-activities-missing-source.json",
-      "outcome": "reject",
-      "note": "A projected activities List must name a declared provider.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/providerId"
-      }
-    },
-    {
-      "file": "reject/humidifier-activities-wrong-source.json",
-      "outcome": "reject",
-      "note": "The activities projection accepts only the exact Humidifier model source.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/providerId"
-      }
-    },
-    {
-      "file": "reject/humidifier-activities-unknown-projection.json",
-      "outcome": "reject",
-      "note": "The activities projection is a closed wire literal.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/projection"
-      }
-    },
-    {
-      "file": "accept/humidifier-info-output.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact output field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-water.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact water field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-tank.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact tank field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-mode.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact mode field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-display.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact display field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-warm.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact warm field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-humidity.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact humidity field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-temperature.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact temperature field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-mist.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact mist field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-timer.json",
-      "outcome": "accept",
-      "note": "A generic Status Pill reads the exact timer field from one retained Humidifier model."
-    },
-    {
-      "file": "accept/humidifier-info-r14.json",
-      "outcome": "accept",
-      "note": "The r14-shaped twelve-row Humidifier Info set preserves both duplicate hero readouts, order, identity and shared-fault mode."
-    },
-    {
-      "file": "reject/humidifier-info-missing-source-id.json",
-      "outcome": "reject",
-      "note": "A projected Status Pill requires its typed source id.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-missing-projection.json",
-      "outcome": "reject",
-      "note": "A projected Status Pill requires the closed projection tag.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding/projection"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-missing-info.json",
-      "outcome": "reject",
-      "note": "A projected Status Pill requires one exact Info field.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding/info"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-missing-binding.json",
-      "outcome": "reject",
-      "note": "Projected labels never resume the unbound generic Status Pill grammar.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-missing-icon.json",
-      "outcome": "reject",
-      "note": "The device-cell projection keeps a required authored icon.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/icon"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-missing-source.json",
-      "outcome": "reject",
-      "note": "A projected Status Pill requires the named source to exist.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-wrong-source-kind.json",
-      "outcome": "reject",
-      "note": "A projected Status Pill accepts a model source, never a direct entity binding.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-wrong-source-model.json",
-      "outcome": "reject",
-      "note": "A projected Status Pill accepts only model humidifier@1, not another room-device model.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-unknown-projection.json",
-      "outcome": "reject",
-      "note": "The projection literal is closed at humidifier-info@1.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/binding/projection"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-unknown-info.json",
-      "outcome": "reject",
-      "note": "The projected Info field is one of the ten Humidifier Info fields.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/binding/info"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-wrong-info.json",
-      "outcome": "reject",
-      "note": "The projected Info field must be a closed string literal.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/binding/info"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-missing-loading.json",
-      "outcome": "reject",
-      "note": "The projected Status Pill requires authored loading copy.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/labels/loading"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-missing-unavailable.json",
-      "outcome": "reject",
-      "note": "The projected Status Pill requires authored unavailable copy.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/labels/unavailable"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-missing-tank-fault.json",
-      "outcome": "reject",
-      "note": "Inline fault feedback requires the tankFault label.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-missing-water-fault.json",
-      "outcome": "reject",
-      "note": "Inline fault feedback requires the waterFault label.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/labels/waterFault"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-wrong-fault-label.json",
-      "outcome": "reject",
-      "note": "Humidifier fault labels are nonblank authored strings.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-generic-value.json",
-      "outcome": "reject",
-      "note": "A projected Status Pill refuses the generic value field.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/value"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-generic-detail.json",
-      "outcome": "reject",
-      "note": "A projected Status Pill refuses the generic detail field.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/detail"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-generic-tone.json",
-      "outcome": "reject",
-      "note": "A projected Status Pill refuses the generic tone field.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/tone"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-projected-binding-generic-props.json",
-      "outcome": "reject",
-      "note": "A projection tag never resumes the ordinary Status Pill props grammar.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/detail"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-legacy-action.json",
-      "outcome": "reject",
-      "note": "The projected wire keeps no legacy action.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/action"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-legacy-family.json",
-      "outcome": "reject",
-      "note": "The projected wire keeps no legacy family.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/family"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-legacy-options.json",
-      "outcome": "reject",
-      "note": "The projected wire keeps no legacy options.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/options"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-legacy-failed-copy.json",
-      "outcome": "reject",
-      "note": "The projected wire keeps no legacy failed-copy.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/labels/failed"
-      }
-    },
-    {
-      "file": "reject/humidifier-info-legacy-footnote-copy.json",
-      "outcome": "reject",
-      "note": "The projected wire keeps no legacy footnote-copy.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/labels/footnote"
-      }
-    },
-    {
-      "file": "accept/humidifier-choice-mode.json",
-      "outcome": "accept",
-      "note": "A generic Choice presents the retained Humidifier mode command without a raw action."
-    },
-    {
-      "file": "accept/humidifier-choice-presets.json",
-      "outcome": "accept",
-      "note": "A generic Choice presents the retained Humidifier presets command without a raw action."
-    },
-    {
-      "file": "accept/humidifier-choice-warm.json",
-      "outcome": "accept",
-      "note": "A generic Choice presents the retained Humidifier warm command without a raw action."
-    },
-    {
-      "file": "reject/humidifier-choice-missing-binding.json",
-      "outcome": "reject",
-      "note": "Projected Choice copy requires a typed binding.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-non-object-binding.json",
-      "outcome": "reject",
-      "note": "A Choice binding must be an object.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/binding"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-missing-projection.json",
-      "outcome": "reject",
-      "note": "The typed binding requires its versioned discriminator.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding/projection"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-unknown-projection.json",
-      "outcome": "reject",
-      "note": "An unknown projection never falls back to generic Choice.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/binding/projection"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-missing-command.json",
-      "outcome": "reject",
-      "note": "The binding requires one exact provider command.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding/command"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-non-string-command.json",
-      "outcome": "reject",
-      "note": "A provider command must be a string.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/binding/command"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-unknown-command.json",
-      "outcome": "reject",
-      "note": "A projected Choice cannot dispatch other commands.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/binding/command"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-missing-source.json",
-      "outcome": "reject",
-      "note": "A Choice source must refer to a declared model.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-wrong-source.json",
-      "outcome": "reject",
-      "note": "An entity cannot stand in for the retained model.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-empty-options.json",
-      "outcome": "reject",
-      "note": "At least one provider value must be available to choose.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/options"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-duplicate-option.json",
-      "outcome": "reject",
-      "note": "A provider value cannot mount twice in the same control.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/options/1/value"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-noncanonical-level.json",
-      "outcome": "reject",
-      "note": "A Mist Preset must use its canonical level string.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/options/0/value"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-warm-level.json",
-      "outcome": "reject",
-      "note": "Warm Mist accepts only the four levels from Off through High.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/options/0/value"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-missing-failed-copy.json",
-      "outcome": "reject",
-      "note": "A Choice must supply the provider refusal message.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/labels/failed"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-missing-inline-fault-copy.json",
-      "outcome": "reject",
-      "note": "Without shared feedback the Choice must supply both inline fault labels.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
-      }
-    },
-    {
-      "file": "reject/humidifier-choice-raw-action.json",
-      "outcome": "reject",
-      "note": "The provider owns dispatch; an option cannot author a raw action.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/options/0/action"
-      }
-    },
-    {
-      "file": "accept/humidifier-timer-stepper.json",
-      "outcome": "accept",
-      "note": "A generic Stepper uses the typed Timer with provider-owned range and shared fault feedback."
-    },
-    {
-      "file": "reject/humidifier-timer-missing-binding.json",
-      "outcome": "reject",
-      "note": "Projected Timer copy requires a binding.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding"
-      }
-    },
-    {
-      "file": "reject/humidifier-timer-wrong-source.json",
-      "outcome": "reject",
-      "note": "An entity cannot replace the typed Humidifier source.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-timer-unknown-command.json",
-      "outcome": "reject",
-      "note": "The Timer accepts one exact provider command.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/binding/command"
-      }
-    },
-    {
-      "file": "reject/humidifier-timer-raw-action.json",
-      "outcome": "reject",
-      "note": "A bound Timer cannot bypass its provider with a raw action.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/action"
-      }
-    },
-    {
-      "file": "reject/humidifier-timer-range.json",
-      "outcome": "reject",
-      "note": "A bound Timer cannot override the controller range.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/range"
-      }
-    },
-    {
-      "file": "reject/humidifier-timer-missing-inline-fault-copy.json",
-      "outcome": "reject",
-      "note": "Inline feedback requires the tank and water messages.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
-      }
-    },
-    {
-      "file": "accept/humidifier-fault-inline-alert.json",
-      "outcome": "accept",
-      "note": "An Inline Alert draws the typed Humidifier fault without a control or service."
-    },
-    {
-      "file": "reject/humidifier-fault-inline-missing-binding.json",
-      "outcome": "reject",
-      "note": "The closed alert must bind to its provider.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding"
-      }
-    },
-    {
-      "file": "reject/humidifier-fault-inline-missing-source-id.json",
-      "outcome": "reject",
-      "note": "The binding requires an explicit source ID.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-fault-inline-wrong-source.json",
-      "outcome": "reject",
-      "note": "A raw entity cannot supply Humidifier faults.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-fault-inline-missing-source.json",
-      "outcome": "reject",
-      "note": "The bound Humidifier model must exist.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/binding/sourceId"
-      }
-    },
-    {
-      "file": "reject/humidifier-fault-inline-unknown-projection.json",
-      "outcome": "reject",
-      "note": "The alert accepts one exact fault projection.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/binding/projection"
-      }
-    },
-    {
-      "file": "reject/humidifier-fault-inline-raw-action.json",
-      "outcome": "reject",
-      "note": "The alert cannot dispatch a service or navigate.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/action"
-      }
-    },
-    {
-      "file": "reject/humidifier-fault-inline-visibility.json",
-      "outcome": "reject",
-      "note": "The provider owns whether the warning appears.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/humidifier-fault-inline-generic-props.json",
-      "outcome": "reject",
-      "note": "The projection does not accept generic tone overrides.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/tone"
-      }
-    },
-    {
-      "file": "reject/humidifier-fault-inline-missing-fault-copy.json",
-      "outcome": "reject",
-      "note": "The author must supply both fault messages.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/labels/tankFault"
-      }
-    },
-    {
-      "file": "reject/humidifier-fault-inline-blank-fault-copy.json",
-      "outcome": "reject",
-      "note": "A known fault cannot be replaced by an empty warning.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/labels/waterFault"
-      }
-    },
-    {
       "file": "accept/climate-toggle-switch.json",
       "outcome": "accept",
       "note": "A generic Toggle binds a Climate source targeting a switch."
@@ -15252,7 +14455,7 @@
     {
       "file": "reject/climate-presentation-away-mixed-copy.json",
       "outcome": "reject",
-      "note": "Humidifier fault labels do not belong on an Away Notice.",
+      "note": "Labels do not belong on an Away Notice.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/1/props/labels"
@@ -17790,6 +16993,52 @@
       "issue": {
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
+      }
+    },
+    {
+      "file": "accept/schedule-editor-basic.json",
+      "outcome": "accept",
+      "note": "A generic schedule editor with no custom fields."
+    },
+    {
+      "file": "accept/schedule-editor-fields.json",
+      "outcome": "accept",
+      "note": "Generic schedule choices, dials, a stepper, boolean and text with conditional summaries."
+    },
+    {
+      "file": "reject/schedule-editor-duplicate-key.json",
+      "outcome": "reject",
+      "note": "Duplicate schedule field keys are refused.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/pages/0/components/0/props/fields/1/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-reserved-key.json",
+      "outcome": "reject",
+      "note": "A reserved HA schedule data key is refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-unknown-when-field.json",
+      "outcome": "reject",
+      "note": "A condition must name a declared field.",
+      "issue": {
+        "code": "unknown_reference",
+        "pointer": "/document/pages/0/components/0/props/fields/0/visibleWhen/field"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-invalid-choice-default.json",
+      "outcome": "reject",
+      "note": "A choice default must name an option.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/defaultValue"
       }
     }
   ]

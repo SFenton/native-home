@@ -9,7 +9,7 @@ import os
 /// Views never touch HAKit. They read the store and act through ``callService(_:_:data:)``.
 @MainActor
 @Observable
-public final class HassConnection {
+public final class HassConnection: Sendable {
     // MARK: - Types
 
     /// Connection status for the UI.
