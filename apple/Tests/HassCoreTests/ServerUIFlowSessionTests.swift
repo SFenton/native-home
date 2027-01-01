@@ -364,13 +364,13 @@ struct ServerUIFlowSessionTests {
             #expect(await eventually(timeout: .seconds(2)) { scheduler.requested != nil }, "the edit must schedule a debounce")
             if explicit == nil {
                 #expect(scheduler.requested == .milliseconds(250))
-                scheduler.advance(to: .milliseconds(100))
-                #expect(calls.withLock { $0 } == 1, "the omitted debounce must not send a request at 100ms")
+                scheduler.advance(to: .milliseconds(249))
+                #expect(calls.withLock { $0 } == 1, "the omitted debounce must not send a request at 249ms")
                 #expect(collection.read(["value"]) == .value(.string("a:a")))
             } else {
                 #expect(scheduler.requested == .zero)
             }
-            scheduler.advance(to: explicit == 0 ? .milliseconds(350) : .milliseconds(800))
+            scheduler.advance(to: explicit == 0 ? .zero : .milliseconds(250))
             #expect(await eventually(timeout: .seconds(2)) { calls.withLock { $0 } == 2 && collection.read(["value"]) == .value(.string("a:b")) },
                     "the request must execute at the edited parameter's deadline, not the unchanged 2,000ms delay")
             scheduler.cancel()
