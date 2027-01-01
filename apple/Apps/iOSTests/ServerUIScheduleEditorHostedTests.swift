@@ -95,7 +95,7 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         let opened = await HostedPage.settle { navigation.viewControllers.count == 2 }
         XCTAssertTrue(opened)
         let form = try XCTUnwrap(navigation.topViewController)
-        let picker = try XCTUnwrap(HostedPage.descendants(of: form.view).first { $0.accessibilityIdentifier == "schedule-editor.mode" } as? UKHubPicker)
+        let picker = try XCTUnwrap(HostedPage.descendants(of: form.view).first { $0.accessibilityIdentifier == "schedule-editor.mode" } as? UKDropdownButton)
         form.view.layoutIfNeeded()
         XCTAssertTrue(picker.showsMenuAsPrimaryAction)
         XCTAssertGreaterThanOrEqual(picker.bounds.height, HassTokens.minTarget)
@@ -105,14 +105,11 @@ final class ServerUIScheduleEditorHostedTests: XCTestCase {
         let titles = picker.menu?.children.compactMap { ($0 as? UIAction)?.title }
         XCTAssertEqual(titles, ["Automatic", "Manual"])
         var ancestor = picker.superview
-        while ancestor != nil && !(ancestor is UKRowView) { ancestor = ancestor?.superview }
-        let row = try XCTUnwrap(ancestor as? UKRowView)
-        var card = row.superview
-        while card != nil && !(card is UKModuleView) { card = card?.superview }
-        let module = try XCTUnwrap(card as? UKModuleView)
-        XCTAssertEqual(module.surface, .sheet)
-        XCTAssertEqual(module.layer.cornerRadius, HassTokens.Radius.module)
-        XCTAssertEqual(module.backgroundColor, UKDesignSurface.sheetCell)
+        while ancestor != nil && !(ancestor is UKDropdownRow) { ancestor = ancestor?.superview }
+        let dropdown = try XCTUnwrap(ancestor as? UKDropdownRow)
+        XCTAssertEqual(dropdown.surface, .sheet)
+        XCTAssertEqual(dropdown.layer.cornerRadius, HassTokens.Radius.module)
+        XCTAssertEqual(dropdown.backgroundColor, UKDesignSurface.sheetCell)
     }
 
     private enum Failure: Error { case offline }

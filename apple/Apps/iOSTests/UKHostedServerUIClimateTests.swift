@@ -292,11 +292,11 @@ final class UKHostedServerUIClimateTests: XCTestCase {
             let page = try ServerUIRendererFixture.root(host)
             let hub = try XCTUnwrap(page.nodes["zone-menus"]?.view)
             let alert = try XCTUnwrap(page.nodes["zone-notice"]?.view)
-            let pickers = HostedPage.descendants(of: hub).compactMap { $0 as? UKHubPicker }
+            let pickers = HostedPage.descendants(of: hub).compactMap { $0 as? UKDropdownButton }
             let mode = try XCTUnwrap(pickers.first { $0.accessibilityIdentifier == "zone-menus.mode" })
             let fan = try XCTUnwrap(pickers.first { $0.accessibilityIdentifier == "zone-menus.fan" })
             let notice = { HostedPage.descendants(of: alert).compactMap { $0 as? UKClimateNoticeView }.first }
-            let actions = { (picker: UKHubPicker) in (picker.menu?.children ?? []).compactMap { $0 as? UIAction } }
+            let actions = { (picker: UKDropdownButton) in (picker.menu?.children ?? []).compactMap { $0 as? UIAction } }
             HostedPage.layoutTracked()
             XCTAssertEqual(mode.accessibilityLabel, "Zone Mode")
             XCTAssertEqual(mode.accessibilityValue, "Heat")
