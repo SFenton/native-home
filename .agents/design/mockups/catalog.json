@@ -2602,7 +2602,7 @@
       "title": "Bed alarm day page (pushed)",
       "path": "modals/bedroom/bed-alarm-day-page",
       "sources": [
-        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift"
+        "apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift"
       ],
       "docs": [],
       "patterns": [],
@@ -2635,7 +2635,6 @@
       "title": "Bed alarm editor (pushed)",
       "path": "modals/bedroom/bed-alarm-editor",
       "sources": [
-        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift",
         "apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift"
       ],
       "docs": [],
@@ -2707,8 +2706,7 @@
       "path": "modals/bedroom/bed-side-sheet",
       "sources": [
         "apple/Sources/HassUI/Features/Bedroom/BedSideSheet.swift",
-        "apple/Sources/HassUI/Features/Bedroom/BedDial.swift",
-        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift"
+        "apple/Sources/HassUI/Features/Bedroom/BedDial.swift"
       ],
       "docs": [
         ".agents/patterns/bedroom-devices.md"
@@ -2796,7 +2794,8 @@
       "title": "Delete alarm? (confirmation dialogs)",
       "path": "modals/bedroom/schedule-delete-dialog",
       "sources": [
-        "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift"
+        "apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIScheduleEditorView.swift"
       ],
       "docs": [],
       "patterns": [],
@@ -2821,7 +2820,7 @@
       "mockup": "modals/bedroom/schedule-delete-dialog/schedule-delete-dialog.html",
       "status": "shipped",
       "presentation": "confirmationDialog",
-      "note": "Three call sites, one pattern; titles differ ('Delete alarm set for 7:00 AM on Weekdays?', 'Delete <activity>?').",
+      "note": "Two retained alarm call sites; the generic schedule editor uses authored delete copy.",
       "weight": 0.5
     },
     {

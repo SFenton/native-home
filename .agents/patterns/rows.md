@@ -43,8 +43,8 @@ Owner request, 2026-11-01: "Rows should inherit from a common component if they 
 
 ### Left, and why
 
-- **Not list rows:** `UKSetupPointRow` and `UKRecipeStepRow` (numbered or bulleted paragraphs with their own type scale), `UKWeatherDayRow` and the weather hour cells (table columns), `UKSprinklerPillsRow` and `UKSprinklerDayPickerRow` (pill grids), `UKRemoteTransportRow` (transport buttons), `UKTodoSpinnerRow`.
+- **Not list rows:** `UKSetupPointRow` and `UKRecipeStepRow` (numbered or bulleted paragraphs with their own type scale), `UKWeatherDayRow` and the weather hour cells (table columns), `UKSprinklerDayPickerRow` (day buttons), `UKRemoteTransportRow` (transport buttons), `UKTodoSpinnerRow`.
 - **Different controls:** `UKFlyoutRow` (rail item with selection pill), `UKLoginRowView` and the login fields, `UKSelectableOptionRow` and `UKAppIconChoiceCell` (choice cards), `UKCustomLightColorRow` (swatch grid), `UKRemoteLabelRow` family (remote tab buttons), `UKTileCell`.
 - **Centred destructive button:** `UKSignOutRow`, `UKSignOutRowView` (centred title with an inline arc): needs a centred title variant.
-- **Host cells, no layout of their own:** `UKSettingsCell`, `UKSettingsStackCell`, `UKTodoRowCell`, `UKTodoPlainCell`, `UKInventoryRowCell`, `UKFormRowContentView` / `UKCellContentView`, `UKSprinklerCellContentView` host a row view; they are the list plumbing.
+- **Host cells, no layout of their own:** `UKSettingsCell`, `UKSettingsStackCell`, `UKTodoRowCell`, `UKTodoPlainCell`, `UKInventoryRowCell`, `UKFormRowContentView` / `UKCellContentView` host a row view; they are the list plumbing.
 - **Still their own layout, candidates for the next pass:** `UKInventoryRowView` (title, location, chips, quantity stepper), `UKSprinklerRowContent`, `UKBedroomRow`, `UKStageRowView`, `UKFanTimerLengthRow`, `UKPerformanceRowView`, `UKRemote*Row`.

@@ -4,6 +4,27 @@
 
 **The registry is the index.** [`contracts/patterns.json`](../../contracts/patterns.json) holds one record per pattern (canonical components, owned files, keywords, related patterns, status, regex guards) and [`contracts/components.json`](../../contracts/components.json) maps every shared view and modifier to its pattern, tests and system-API note. Ask it, do not scan this table: `python3 tools/pattern_guard.py which <path>…` (who owns a file), `index` (the compact index), `changed --base origin/main` (patterns your diff touches, and whether their docs moved) and no argument (validate the registry and run the guards, which `pr-checks` runs, with `components_index.py --check` and `jev_ask.py sync --check`). A new pattern needs its doc here, a record in the registry and a row below.
 
+## Generic Primitives Index
+
+The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode only service-level/platform plumbing.
+
+| Surface | Start here |
+|---|---|
+| Surface and navigation | [page-base](page-base.md), [page-backdrop](page-backdrop.md), [modal-sheet](modal-sheet.md), [modal-inventory](modal-inventory.md), [overlay](overlay.md), [routes](routes.md) |
+| Grid and layout | [dynamic-grid](dynamic-grid.md), [hinge-avoidance](hinge-avoidance.md), [scroll-fit](scroll-fit.md), [scroll-frame-rate](scroll-frame-rate.md), [header-edge-fade](header-edge-fade.md) |
+| Rows and tiles | [rows](rows.md), [module-list](module-list.md), [entity-tile](entity-tile.md), [action-tiles](action-tiles.md), [tile-swipe](tile-swipe.md), [check-row](check-row.md), [swipe-row](swipe-row.md), [list-row-removal](list-row-removal.md) |
+| Tabs and form flow | [server-ui-tab-areas](server-ui-tab-areas.md), [server-ui-data-flow](server-ui-data-flow.md), [server-ui-form-flow](server-ui-form-flow.md), [settings-section](settings-section.md), [schedule-date-fields](schedule-date-fields.md), [option-picker](option-picker.md) |
+| Controls | [continuous-commit](continuous-commit.md), [dial](dial.md), [thermostat-dial](thermostat-dial.md), [server-ui-chart-gauge](server-ui-chart-gauge.md), [floating-actions](floating-actions.md), [map-controls](map-controls.md) |
+| Feedback and presentation | [alerts](alerts.md), [state-message](state-message.md), [info-box](info-box.md), [status-rail](status-rail.md), [status-pill](status-pill.md), [server-ui-badges](server-ui-badges.md), [page-indicator](page-indicator.md), [tap-feedback](tap-feedback.md), [motion](motion.md), [design-tokens](design-tokens.md) |
+
+### Superseded Domain Patterns (Do Not Extend)
+
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
+[bedroom-devices](bedroom-devices.md), [room-device-sheets](room-device-sheets.md), [room-overview-sheet](room-overview-sheet.md), [vacuum-sheet](vacuum-sheet.md), [valetudo-map](valetudo-map.md), [vacuum-lowering](vacuum-lowering.md), [media-remote](media-remote.md), [weather](weather.md).
+
+## Pattern Registry
+
 | Pattern | Canonical component | Web source |
 |---|---|---|
 | [tile-swipe.md](tile-swipe.md) | `HassUI/UIKitPort/Design/UKTileSwipeController.swift`, `HassDesign/TileSwipe.swift` | none (native only) |

@@ -22,9 +22,10 @@ This block preempts all workflow routers. When the prompt begins with `TANDEM-RO
 - **Layout.** iPhone is portrait-locked; Duo and iPad rotate. Folded and portrait windows are single-page; wide landscape may split. `SplitPolicy` decides by geometry, never device ([split-view](.agents/design/apple/split-view.md)).
 - **Sign-in.** Sign-in uses Home Assistant's login flow; only the refresh token persists, in Keychain ([auth](.agents/platforms/apple/auth.md)).
 - **Design authority.** Every UI decision cites its Apple HIG section; HIG wins over web parity, departures recorded. An optional operator-provided reference dashboard is read-only; cite `repo@sha:path:line` when supplied.
-- **Pattern first.** A behavior on several screens has one record in [patterns](.agents/patterns/README.md) and one canonical component. Extend it; sweep its consumers.
+- **Pattern first.** A behavior on several screens has one record in [patterns](.agents/patterns/README.md) and one canonical component. Start at the [Generic Primitives Index](.agents/patterns/README.md#generic-primitives-index); extend it and sweep its consumers. Superseded domain patterns are not extension points.
 - **Mockup atlas.** Every surface has a current iPhone, Duo and iPad mockup ([mockups](.agents/design/mockups/README.md)). Consult, update and view it in local Storybook (`npm run storybook`); never host it.
 - **Tests and docs.** New logic ships with unit tests; a UI change with a UX and an accessibility test per affected family, each written for all three families. Certification needs 95% logic line coverage ([testing](.agents/testing/apple/README.md)). Swift carries DocC `///` and `// MARK: -` regions.
+- **House vocabulary.** `contracts/house_scan.json` pins shrinking, exact vocabulary baselines; `python3 tools/house_scan.py --base origin/main` checks them against merge-base, and `python3 tools/house_scan.py vocabulary-baseline --write` lowers stale counts. The six pre-masked technical identifiers are `com.sfenton.home`, `group.com.sfenton.home`, `FentonHome`, `fentonhome://`, `fenton_home`, and `S+H`; never evade the scan by splitting or assembling strings.
 
 ## Workflow router
 

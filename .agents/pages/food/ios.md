@@ -1,5 +1,7 @@
 # Food & Recipes: iPhone and iPad
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** native Food implementation notes. **Read when:** changing `HassUI/Features/Food` or `HassCore/Recipes`.
 
 - Service: `EverShelfRecipeService` (HassCore) over `HassConnection.callServiceWithResponse`, which sends websocket `call_service` with `return_response: true` and returns `response`. Parsing (`RecipeParsing`) ports `recipeTypes.ts`: snake or camel keys, loose numbers and flags, strict ingredient keys, bounded lists; an inconsistent group drops grouping rather than mis-grouping. Inventory reuses the transport.

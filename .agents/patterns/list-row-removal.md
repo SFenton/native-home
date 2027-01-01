@@ -17,7 +17,7 @@ Related: [motion](motion.md) (tokens, Reduce Motion), [module-list](module-list.
 |---|---|---|
 | A server-drawn record collection that is its page's scroller (Chores, Food inventory, recipes) | `UKRecordCollectionController` (`apply(_:changed:signatures:surface:cause:)`) | `.reset` when the definition, the surface, the search text, the sort or the filter changed; else `.live` |
 | A record collection inside a page's column (a Summary tab) | `UKServerUIRecordList` (`apply(keys:rows:changed:surface:density:cause:)`) | the same, from `UKServerUICollectionView.listCause` |
-| Forms and settings | `UKFormViewController.setSections(_:animated:cause:)` (built with `holdsOnlyForRemovals: true`), `UKSettingsListDriver`, `UKSprinklerListController` | `.live` when `animated`, else `.reset` |
+| Forms and settings | `UKFormViewController.setSections(_:animated:cause:)` (built with `holdsOnlyForRemovals: true`), `UKSettingsListDriver` | `.live` when `animated`, else `.reset` |
 
 `UKServerUICollectionSource.listQuestion` carries what a source is asked beyond its search text (Inventory: sort, direction, filter, phase). A source with no sort or filter keeps the default.
 

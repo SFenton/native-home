@@ -706,11 +706,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab",
-   "swift": [],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/Features/Bedroom/WakeLightSheet",
    "swift": [],
    "journeys": []

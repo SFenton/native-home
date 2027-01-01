@@ -1,5 +1,7 @@
 # Your Summary (the Profile button)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the sheet behind the header Profile button: the web's Daily Report modal as a full-height sheet with four bottom tabs. **Read when:** changing `HassUI/Features/Settings/Profile`, `HassCore/Profile`, the Profile badge or the summary's chore and food rows.
 
 Owner-approved design, 2026-10-17. Replaces the single-scroll Account sheet (2026-10-16), whose pieces are now the Profile tab.

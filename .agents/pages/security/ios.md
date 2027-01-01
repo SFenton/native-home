@@ -1,5 +1,7 @@
 # Security: iPhone and iPad
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** how the app draws the Security page. **Read when:** changing how a published page, card or tile that Security uses is drawn.
 
 - The page, the Security System sheet and the Quick Links entry are published layouts. The app has no security screen, sheet, chip or entity setting; it draws the parts ([state-styles](../../design/state-styles.md#cards-built-from-parts)).

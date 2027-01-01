@@ -1,5 +1,7 @@
 # Home
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** platform-neutral spec for the Home (At a Glance overview) page. **Read when:** changing Home on any platform.
 
 Source: `ha-sfenton-react-dash@9ac2a46:src/pages/AtAGlancePage.tsx` (render at lines 1244–1280), entity config in `src/constants/atAGlance.ts`.

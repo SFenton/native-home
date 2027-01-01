@@ -1,5 +1,7 @@
 # Room device sheets
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the device sheets opened from room tiles: bathroom fan and grill. **Read when:** adding or changing one of them, or a new device sheet that follows the same shape.
 
 Web source: `ha-sfenton-react-dash@9ac2a46` `src/components/hass/BathroomFanModalContent.tsx`, `GrillModalContent.tsx` (spec: `plans/room-devices-spec.md` in the project files).
@@ -27,6 +29,7 @@ Web source: `ha-sfenton-react-dash@9ac2a46` `src/components/hass/BathroomFanModa
   **No "Auto-disable lock"**: the app always sends `auto_unlock: true` and never `timer_auto_unlock`, so the lock is released when the timer ends. The script's own `timer_cancel` leaves the lock as it is (it only clears the auto-unlock flag); that is Home Assistant's behaviour and stays untouched. Everything goes through `script.<room>_bathroom_fan_command`.
   The sheet is `.hassSheet(.form)`, fitted to its content.
 - **Any other device.** A device with no sheet here is composed in the Studio: a `state-tile` that presents a modal of `dial-control`, `tile-grid`, `bound-control` and `status-pill` parts, with its rules as expressions. Do not add a model, control or projection named after a device; `ServerUIRemovedDeviceKindsTests` refuses the retired ones.
+- **Generic schedule editor.** `sh.schedule-editor@1` renders authored schedule lists and editors; it is not a device sheet. The generic controller keeps shell focus, routing and dirty-exit confirmation separate from the schedule data; delete copy is authored.
 - **Grill.** State header and four cards: probe sensors read-only with units, Keep Warm and Smoke switches. An unavailable sensor shows and speaks its authored offline text, without a unit or switch action.
 - **Accessibility.** Tiles are buttons with state values; sensors are static text. Headings add no dial focus stop.
   Timers speak durations. All controls are reachable at AX5.

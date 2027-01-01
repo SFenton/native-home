@@ -58,6 +58,9 @@ class LocalCiTests(unittest.TestCase):
                          {item["id"] for item in ci_local.commands("linux") + ci_local.commands("macos")})
         self.assertIn("custom-base", next(item for item in ci_local.commands("linux", "custom-base")
                                           if item["id"] == "build-path-check")["cmd"])
+        self.assertEqual(next(item for item in ci_local.commands("linux", "custom-base")
+                              if item["id"] == "house-scan")["cmd"],
+                         ["python3", "tools/house_scan.py", "--base", "custom-base"])
 
     def test_execution_stops_at_first_failure_and_sets_base(self):
         commands = ci_local.commands("linux")[:3]
@@ -73,6 +76,8 @@ class LocalCiTests(unittest.TestCase):
         self.assertEqual(linux["swift-package"]["cmd"], ["swift", "package", "--package-path", "apple", "dump-package"])
         self.assertIn("tool-tests-core", linux)
         self.assertIn("house-scan", linux)
+        self.assertIn('tools/house_scan.py --base "origin/$BASE_REF"', WORKFLOW.read_text())
+        self.assertIn('github.event_name', WORKFLOW.read_text().split("House-data lint", 1)[1].split("No build/ paths added", 1)[0])
 
     def test_local_macos_never_invokes_hosted_ci_wrapper(self):
         macos = {item["id"]: item for item in ci_local.commands("macos")}

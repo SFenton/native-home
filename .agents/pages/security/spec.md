@@ -1,5 +1,7 @@
 # Security
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** platform-neutral spec for the Security page. **Read when:** changing Security on any platform.
 
 Source: `ha-sfenton-react-dash@9ac2a46:src/components/hass/SecurityDashboard.tsx`, `SecurityControls.tsx`, `GarageDoorTile.tsx`, `useGarageDoorCommand.ts`; config in `src/constants/securityPage.ts` and `src/constants/garageDoors.ts`.

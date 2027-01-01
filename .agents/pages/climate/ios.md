@@ -1,5 +1,7 @@
 # Climate (iPhone, iPhone Duo and iPad)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** how the renderer draws the Climate spec. **Read when:** changing the published Climate pages or `HassCore/Climate`.
 
 Climate is composed from the publication ([architecture](../../platforms/apple/architecture.md#server-driven-root)). Logic stays in `HassCore/Climate` (`ClimateLogic`, `ClimateController`) and `HassCore/Config/ClimateConfig.swift`, rendered through the `ServerUIClimate*` composition types and `UIKitPort/Features/Climate`.

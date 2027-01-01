@@ -28,7 +28,7 @@ def commands(tier: str, base: str = "origin/main") -> List[Dict[str, object]]:
         ("storybook-catalog", ["python3", "tools/storybook_catalog.py", "--check"]),
         ("pattern-guard", ["python3", "tools/pattern_guard.py"]),
         ("components-index", ["python3", "tools/components_index.py", "--check"]),
-        ("house-scan", ["python3", "tools/house_scan.py"]),
+        ("house-scan", ["python3", "tools/house_scan.py", "--base", base]),
         ("build-path-check", ["python3", "tools/build_path_check.py", "--base", base]),
         ("motion-lint", ["tools/lint_motion.sh"]),
         ("test-plans", ["python3", "tools/test_plans.py", "--check"]),

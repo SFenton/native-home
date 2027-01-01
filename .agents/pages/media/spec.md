@@ -1,5 +1,7 @@
 # Media
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** platform-neutral spec for the Media page (web route `media`). **Read when:** changing Media on any platform.
 
 Source: `ha-sfenton-react-dash@9ac2a46:src/pages/DashboardViewPage.tsx` `MediaPage` and `mediaPageCardFromItem` (2749-2867), `src/constants/portedDashboard.ts` `MEDIA_SECTIONS` (827), the Studio's `lead-row` and `app-launch` source cards in `src/constants/roomPages.ts` (352-408), `src/constants/surfaceSemantics.ts` `MEDIA_PAGE_REMOTE_HASH_BY_ENTITY_ID` (83). Entry: Home Quick Links "Media" (`atAGlance.ts:257`).

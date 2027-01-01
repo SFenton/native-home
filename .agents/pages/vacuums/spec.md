@@ -1,5 +1,7 @@
 # Vacuums
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** platform-neutral spec for the Vacuums page, vacuum sheet and Mapped map. **Read when:** changing vacuums on any platform.
 
 

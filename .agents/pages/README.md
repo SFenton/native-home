@@ -2,6 +2,8 @@
 
 > **What:** one folder per web route with a platform-neutral spec and per-platform notes. **Read when:** porting or changing a page.
 
+Domain pages marked **Superseded** are not extension points; delete them when their domain migrates to Studio. Platform plumbing in Settings has no banner.
+
 Full screen map: the coordinator's private dashboard inventory (link kept outside the repo).
 
 | Page | Web route | Spec | Native status |

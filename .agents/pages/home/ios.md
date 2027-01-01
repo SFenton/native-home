@@ -1,5 +1,7 @@
 # Home: iPhone and iPad
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** native Home implementation notes. **Read when:** changing `HassUI/Features/Home`.
 
 - `HomeScreen` is a `ScrollView` in a `NavigationStack` with a large title. HIG: Navigation bars, Scroll views.

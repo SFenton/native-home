@@ -21,7 +21,7 @@
   Mock.mount({
     kind: 'modal', id: 'bed-alarm-editor', title: 'Bed alarm editor (pushed)', area: 'bedroom', status: 'shipped',
     summary: 'Adds or edits one Bed alarm, pushed inside the bed sheet. From the Alarms tab a day picker shows; from a day page or an existing alarm the day is locked and named in the title. Time, Alarm Enabled (edit only), Use Room Wake Lights, Save and (edit) Delete. Save and Delete save through the wake-light link first.',
-    source: ['apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift', 'apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift', 'apple/Sources/HassCore/Bedroom/BedSideController.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKPrimaryButton.swift'],
+    source: ['apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift', 'apple/Sources/HassCore/Bedroom/BedSideController.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKPrimaryButton.swift'],
     spec: ['.agents/patterns/bedroom-devices.md', '.agents/patterns/schedule-date-fields.md'],
     patterns: ['bedroom-devices', 'modal-sheet', 'schedule-date-fields', 'optimistic-actions'],
     hig: ['Sheets', 'Pickers', 'Toggles', 'Action sheets', 'Buttons'],
@@ -98,7 +98,7 @@
       ],
       swiftui: [
         { rule: 'Data: draft state separate from the model', verdict: 'pass', note: '@State draft; controller.save commits, so Back never half-writes.' },
-        { rule: 'Navigation: confirmationDialog attached to its control', verdict: 'pass', note: 'Fixed on claude/hig-alerts: the presenter now sits on the triggering button (or a sibling). The dialog is attached to the ScrollView (BedAlarmsTab.swift) rather than the Delete button, so the iPad popover and Liquid Glass origin do not anchor to the control (navigation.md).' },
+        { rule: 'Navigation: confirmationDialog attached to its control', verdict: 'pass', note: 'Fixed on claude/hig-alerts: the presenter now sits on the triggering button (or a sibling). The dialog is attached to the ScrollView rather than the Delete button, so the iPad popover and Liquid Glass origin do not anchor to the control (navigation.md).' },
         { rule: 'Data: avoid Binding(get:set:) in the body', verdict: 'pass', note: 'Fixed: ClockTimeField binds through the private computed `date` (Binding.projected) and reads the environment calendar (BedroomComponents.swift).' },
         { rule: 'Design: disable, do not hide, unavailable actions', verdict: 'pass', note: 'Save and Delete disable with an InlineAlert naming the cause.' },
         { rule: 'Motion: Reduce Motion', verdict: 'pass', note: 'stateColorTransition on chips (0.2 s reduced); no custom movement.' },

@@ -1,5 +1,7 @@
 # Vacuum sheet
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the robot vacuum sheet (map, status tiles, Controls/Rooms/Auto-Clean/Dock/Info tabs, area editor, cleaning report). **Read when:** opening a vacuum from any screen or changing vacuum controls.
 
 The decided redesign (option B with amendments): [design/vacuum-sheet-redesign.md](../design/vacuum-sheet-redesign.md).

@@ -1,5 +1,7 @@
 # Inventory: iPhone and iPad
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** native implementation notes for the inventory pages, and item editor. **Read when:** changing `HassCore/Inventory` or `HassUI/Features/Inventory`.
 
 - **Services.** `EverShelfClient` (`HassCore/Inventory`) wraps every Pantryhub service the pages call over the one `HassConnection` websocket. Services with responses go through `HassServiceResponding.callServiceForResponse` (`call_service` with `return_response: true`); `todo.add_item` has none. Home Assistant owns every change: actions call the service, then re-read the page.

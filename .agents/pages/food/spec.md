@@ -1,5 +1,7 @@
 # Food & Recipes
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the Food & Recipes hub, the Recipes grid and the recipe detail. **Read when:** porting or changing `Features/Food` or the Pantryhub recipe services.
 
 Web source: `ha-sfenton-react-dash@9ac2a46` `src/pages/FoodHubPage.tsx`, `src/pages/RecipesPage.tsx`, `src/components/hass/recipes/*`, `src/constants/everShelfFood.ts`; copy from `src/i18n/locales/en/pages/food.json` and `modals/recipe.json`. Project plan: `plans/recipes-spec.md`.

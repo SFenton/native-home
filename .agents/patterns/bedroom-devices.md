@@ -1,5 +1,7 @@
 # Bedroom devices (wake light, bed sides)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the Primary Bedroom's Wake-Light Alarms and bed sides: tiles, sheets, alarm editors, the active alarm and the Tonight/All Nights prompt. **Read when:** placing these on a page, touching wake-light or bed alarms, or changing Solo Trip bed behavior.
 
 Web source: `ha-sfenton-react-dash@9ac2a46:src/components/hass/wakeLights/*`, `src/pages/DashboardViewPage.tsx:3522-6318` (Bed), `src/components/hass/{BedTemperatureScopePrompt,SleepypodActiveAlarmSection}.tsx`. Spec: `plans/bedroom-devices-spec.md` in the project files. Integrations: `SFenton/ha-wake-light`, `SFenton/eight_sleep`.
@@ -24,7 +26,7 @@ Web source: `ha-sfenton-react-dash@9ac2a46:src/components/hass/wakeLights/*`, `s
 | Active alarm card (Snooze, Stop) | `HassUI/Features/Bedroom/BedActiveAlarm.swift` |
 | Temperature tab (stage levels) | `HassUI/Features/Bedroom/BedScheduleTab.swift` |
 | Special Modes tab (Hot Flash) | `HassUI/Features/Bedroom/BedSpecialModesTab.swift` |
-| Alarms tab, day page, alarm editor | `HassUI/Features/Bedroom/BedAlarmsTab.swift` |
+| Alarms tab, day page, alarm editor | Superseded; shared controls remain in `HassUI/Features/Bedroom/BedroomComponents.swift` |
 | Status tab | `HassUI/Features/Bedroom/BedStatusTab.swift` |
 | Bed side room tile | the room page card (`UKRoomSectionContent`); there is no dedicated tile view |
 | Shared rows, notices, choice grid, day picker | `HassUI/Features/Bedroom/BedroomComponents.swift` |

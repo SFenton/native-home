@@ -1,5 +1,7 @@
 # Custom Lights (iPhone and iPad)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** how the native Custom Lights page is built. **Read when:** changing `HassUI/Features/CustomLights`.
 
 - Entities, swatches and service calls: `CustomLightsConfig` (`HassCore/Config/CustomLightsConfig.swift`), unit-tested.

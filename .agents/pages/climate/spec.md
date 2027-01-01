@@ -1,5 +1,7 @@
 # Climate
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** platform-neutral spec for the Climate (thermostat) page and its advanced-controls sheet. **Read when:** changing Climate on any platform.
 
 Source: `ha-sfenton-react-dash@9ac2a46:src/pages/DashboardViewPage.tsx` `ThermostatPage` (7397) and the modal components above it (6295–7395); rooms in `src/constants/portedDashboard.ts:671` (`THERMOSTAT_ROOMS`), tabs in `src/constants/surfaceSemantics.ts:174` (`THERMOSTAT_MODAL_TABS`), contact sensors in `src/constants/atAGlance.ts:707` (`CONTACT_GROUPS`). Entity ids and copy live in `HassCore/Config/ClimateConfig.swift`; the rules in `HassCore/Climate/ClimateLogic.swift`.

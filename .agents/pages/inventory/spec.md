@@ -1,5 +1,7 @@
 # Food inventory pages spec (port of React `EverShelfInventoryPanel` x6 + `ScanItemCameraSheet`)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** platform-neutral spec for the six inventory pages, item editor and Add Item scan sheet. **Read when:** porting or changing them. iOS notes: [ios.md](ios.md).
 
 Source: SFenton/ha-sfenton-react-dash @9ac2a46. `src/pages/DashboardViewPage.tsx` (EVERSHELF_INVENTORY_PAGES :1814-1821, EverShelfInventoryPage :7451-7455, route switch :7481, controls :7501), `src/components/hass/EverShelfInventoryPanel.tsx` (2054 lines), `src/components/hass/EverShelfInventoryControls.ts`, `src/components/hass/expiryDate.ts`, `src/components/hass/ScanItemCameraSheet.tsx` (1635 lines), `src/components/shell/DashboardFloatingAction.tsx` (:55-100), `src/constants/everShelfFood.ts`, `src/constants/routes.ts` (:17-22, :47-52, :167). Copy: `src/i18n/locales/en/pages/food.json` (delete.*, inventory.*).

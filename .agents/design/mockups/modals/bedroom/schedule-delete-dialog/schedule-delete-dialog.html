@@ -29,7 +29,7 @@
   Mock.mount({
     kind: 'modal', id: 'schedule-delete-dialog', title: 'Delete alarm? (confirmation dialogs)', area: 'bedroom', status: 'shipped',
     summary: 'One pattern, two call sites: a confirmation dialog with a visible title and one red destructive button (Cancel is added by the system when not written): "Delete alarm set for 6:45 AM on Weekdays?" (wake editor) and "Delete alarm set for 6:30 AM on Monday?" (bed editor). An action sheet on iPhone, a popover on iPad.',
-    source: ['apple/Sources/HassUI/Features/Bedroom/BedAlarmsTab.swift'],
+    source: ['apple/Sources/HassUI/Features/Bedroom/BedroomComponents.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIScheduleEditorView.swift'],
     spec: ['.agents/patterns/bedroom-devices.md', '.agents/patterns/room-device-sheets.md', '.agents/design/direction-g.md'],
     patterns: ['bedroom-devices', 'room-device-sheets', 'modal-sheet'],
     hig: ['Action sheets', 'Alerts', 'Popovers'],
@@ -64,7 +64,7 @@
         { rule: 'Alerts: name the thing being deleted', verdict: 'pass', note: 'BedAlarmEditor.deletePrompt(time:day:) ends after the time when no day exists; no dangling "on".' },
       ],
       swiftui: [
-        { rule: 'Navigation: attach the dialog to its triggering control', verdict: 'pass', note: 'Fixed on claude/hig-alerts: the presenter now sits on the triggering button (or a sibling). Wake and bed editors attach confirmationDialog to the ScrollView (WakeLightEditor.swift, BedAlarmsTab.swift).' },
+        { rule: 'Navigation: attach the dialog to its triggering control', verdict: 'pass', note: 'The generic schedule editor presents its authored delete confirmation from the triggering button (UKServerUIScheduleEditorView.swift); the retained alarm mockups show the same pattern.' },
         { rule: 'Navigation: item-based presentation', verdict: 'pass', note: 'Each editor owns one Bool for one dialog on its own Delete button, and the pending alarm is the editor\'s own draft; no item to unwrap.' },
       ],
     },
@@ -72,7 +72,7 @@
       'loading, error, offline, medium, large and fitted do not apply to a system confirmation dialog; the dialog sits over the large sheet\'s pushed editor. Each state here is one call site, plus AX5.',
       'The bed editor\'s prompt uses `draft.days.first?.label` (a bed alarm edit has exactly one day).',
     ],
-    changelog: [{ date: '2026-10-23', note: 'First pass: three call sites.' }],
+    changelog: [{ date: '2026-10-23', note: 'First pass: alarm call sites.' }],
   });
 })();
 </script></body></html>

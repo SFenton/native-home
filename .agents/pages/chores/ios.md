@@ -1,5 +1,7 @@
 # Chores, Groceries and To-Do (iPhone and iPad)
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** native structure and departures for the todo pages. **Read when:** changing `HassUI/Features/Chores` or `HassCore/Todo`.
 
 - `ChoresScreen` (tab) and `AdminTodoScreen` (Settings row, hidden from non-admin viewers by the cached viewer id) host a `ChoresModel` (service, shared `TodoStore`, viewer id cached in `UserDefaults` `chores.viewerUserId` and refreshed from `auth/current_user`). Sub-pages push with `navigationDestination(for: ChoresConfig.Page.self)`, which hands the `ChoresModel` on explicitly: a pushed page's environment comes from the section's `NavigationStack`, above `ChoresModelHost`, and without it every quick link crashed (2026-10-13).

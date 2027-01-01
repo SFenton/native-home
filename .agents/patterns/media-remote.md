@@ -1,5 +1,7 @@
 # Media remote
 
+> **Superseded — do not extend; delete when domain migrates to Studio.**
+
 > **What:** the media remote sheet (the 3×3 remote grid with power, and the Remote/Apps/Devices/Hue Sync sections) shared by every TV in the house. **Read when:** opening a remote from any screen, adding a remote, or changing remote controls.
 
 Web source: `ha-sfenton-react-dash@9ac2a46:src/components/hass/MediaRemoteModalContent.tsx`, `src/constants/mediaRemotes.ts`.
