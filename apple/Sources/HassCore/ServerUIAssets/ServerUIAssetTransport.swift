@@ -47,19 +47,7 @@ public struct ServerUIAssetTransport: ServerUIAssetFetching {
     public init(server: HassServer, tokenProvider: @escaping @Sendable () async throws -> String, session: URLSession? = nil) {
         self.server = server
         self.tokenProvider = tokenProvider
-        if let session {
-            self.session = session
-        } else {
-            let configuration = URLSessionConfiguration.ephemeral
-            configuration.urlCache = nil
-            configuration.httpCookieStorage = nil
-            configuration.urlCredentialStorage = nil
-            configuration.httpShouldSetCookies = false
-            configuration.waitsForConnectivity = false
-            configuration.timeoutIntervalForRequest = 15
-            configuration.timeoutIntervalForResource = 15
-            self.session = URLSession(configuration: configuration)
-        }
+        self.session = session ?? HassOriginRequest.session()
     }
 
     /// Downloads the asset bytes.
@@ -67,6 +55,7 @@ public struct ServerUIAssetTransport: ServerUIAssetFetching {
         try Task.checkCancellation()
         guard ServerUICompositionShape.matches(asset.sha256, "^[0-9a-f]{64}$") else { throw ServerUIAssetError.assetOrigin }
         let url = server.url(Self.path(for: asset.sha256))
+        guard HassOriginRequest.sameOrigin(url, server.baseURL) else { throw ServerUIAssetError.assetOrigin }
 
         let token: String
         do { token = try await tokenProvider() }
@@ -75,11 +64,7 @@ public struct ServerUIAssetTransport: ServerUIAssetFetching {
             throw ServerUIAssetError.credentialUnavailable
         }
         try Task.checkCancellation()
-        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~+/")
-        let unpadded = token.dropLast(token.reversed().prefix(while: { $0 == "=" }).count)
-        guard !unpadded.isEmpty, unpadded.unicodeScalars.allSatisfy(allowed.contains) else {
-            throw ServerUIAssetError.invalidCredential
-        }
+        guard HassOriginRequest.token(token) != nil else { throw ServerUIAssetError.invalidCredential }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         request.httpMethod = "GET"
         request.httpShouldHandleCookies = false

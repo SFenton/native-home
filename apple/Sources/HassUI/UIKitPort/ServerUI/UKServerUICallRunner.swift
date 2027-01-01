@@ -35,6 +35,18 @@ final class UKServerUICallRunner {
 
     init(context: UKContext) { self.context = context }
 
+    func http(_ action: ServerUIHttpAction, reader: some ServerUIReading, refresh: @escaping @MainActor ([String]) async -> Void) async -> Bool {
+        guard let connection = context.connection, let tokens = context.session?.tokens else { return false }
+        let transport = ServerUIHttpTransport(connection: connection, server: connection.server, tokenProvider: { try await tokens.validAccessToken() })
+        let params = action.reference.params.compactMapValues { $0.evaluate(reader).json }
+        do {
+            let response = try await transport.run(.init(requestId: action.reference.requestId, params: params, body: action.body?.evaluate(reader).json))
+            guard (200..<300).contains(response.status) else { return false }
+            await refresh(action.refresh)
+            return true
+        } catch { return false }
+    }
+
     /// The optimistic state a call has put on `entityID`, or `nil` while Home Assistant's own value shows.
     func pendingState(_ entityID: String) -> String? {
         for model in models.values where model.isPending(entityID) { return model.shown(entityID) }

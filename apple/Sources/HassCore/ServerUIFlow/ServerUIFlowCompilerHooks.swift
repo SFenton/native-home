@@ -20,6 +20,7 @@ extension ServerUICompositionCompiler {
         let decoded = ServerUIFlowDecoder.decode(inputs.value, at: inputs.pointer)
         issues += decoded.issues
         guard let flow = decoded.flow else { throw Issue(.invalidValue, inputs.pointer) }
+        if case .httpRequest = flow.request { require("http-request") }
         let found = ServerUIFlowCompiler.check(flow, at: c.pointer)
         issues += found.issues
         for capability in found.capabilities { require(capability) }

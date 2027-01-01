@@ -133,6 +133,7 @@ struct ServerUICompositionCompiler {
             try checkKnownCapabilities(capabilities, accepting: known)
             throw first
         }
+        if let first = ServerUICompositionShape.first(ServerUIHttpComposition.issues(json)) { throw first }
         var compiler = Self()
         compiler.components = expansion
         compiler.stackTapIssues = ServerUIStackTapCheck.issues(in: json) + ServerUIRepeatCheck.issues(in: json)
@@ -1191,6 +1192,15 @@ struct ServerUICompositionCompiler {
                                       confirmWhen: confirmWhen(c.field("confirmation"))))
         case "conditional": return try conditionalAction(c, bedSideDisc: bedSideDisc)
         case "call-service": return try .callService(callService(c))
+        case "http-request":
+            require("http-request")
+            var parser = ServerUIExpressionParser(scope: repeatScope)
+            guard let reference = ServerUIHttpComposition.reference(c.value, at: c.pointer, parser: &parser) else { throw Issue(.invalidValue, c.pointer) }
+            let body = c.value["body"].map { parser.operand($0, at: c.path("body")) } ?? nil
+            try absorb(parser)
+            let confirmation = c.value["confirmation"] == nil ? nil : try confirmation(c.field("confirmation"))
+            return .httpRequest(.init(reference: reference, body: body, confirmation: confirmation,
+                                      feedback: c.value["feedback"]?.string, refresh: c.value["refresh"]?.array?.compactMap(\.string) ?? []))
         case "push": require("actions.navigation"); return try .push(push(c))
         case "select-tab":
             require("actions.navigation")
@@ -1517,6 +1527,21 @@ struct ServerUICompositionCompiler {
             if depth != 1 || surfaceKind != .page { add(.invalidCombination, c.path("layout") + "/foldSide") }
         }
         let props = try c.field("props")
+        if try c.s("type") == "remote-image" {
+            require("remote-image")
+            require("http-request")
+            var parser = ServerUIExpressionParser(scope: repeatScope)
+            guard let image = ServerUIHttpComposition.reference(try props.field("image").value, at: props.path("image"), parser: &parser),
+                  let aspect = ServerUIRemoteImage.Aspect(rawValue: try props.s("aspect")),
+                  let fit = ServerUIRemoteImage.Fit(rawValue: try props.s("fit")),
+                  let corner = ServerUIRemoteImage.Corner(rawValue: try props.s("corner")) else { throw Issue(.invalidValue, props.pointer) }
+            try absorb(parser)
+            let a11y = try c.field("a11y")
+            let accessibility: ServerUIRemoteImage.Accessibility = try a11y.s("element") == "hidden" ? .hidden : .image(stringValue(a11y.field("label")))
+            return .remoteImage(.init(node: node, image: image, aspect: aspect, fit: fit, corner: corner,
+                placeholderSymbol: try props.s("placeholderSymbol"), a11y: accessibility,
+                action: c.value["action"] == nil ? nil : try action(c.field("action"))))
+        }
         if depth > 1, ["form", "pinned-actions"].contains(try c.s("type")) {
             add(.invalidCombination, c.path("type"))
         }

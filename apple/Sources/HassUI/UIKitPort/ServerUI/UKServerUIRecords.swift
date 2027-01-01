@@ -217,7 +217,7 @@ extension ServerUICompositionDocument.Action {
         switch self {
         case .back, .dismiss, .dismissThenPush, .selectTab: true
         case .present(_, _, let policy): policy == .replace
-        case .push, .domain, .setLocal, .callService: false
+        case .push, .domain, .setLocal, .callService, .httpRequest: false
         case .conditional(let rule): rule.actions.contains(where: \.leavesForm)
         }
     }

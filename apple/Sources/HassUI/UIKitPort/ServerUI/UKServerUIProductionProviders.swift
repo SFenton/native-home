@@ -394,18 +394,20 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             case .source(let id):
                 await flows.session(id, window: window)?.refresh()
             }
-        })
+        }, http: session?.tokens.map { tokens in ServerUIHttpTransport(connection: connection, server: connection.server, tokenProvider: { try await tokens.validAccessToken() }) })
     }
 
     /// What a Data Flow reads and calls: the one connection's feed and calls, the entity store and the signed-in person.
     private func flowHost(entitySources: [String: String], appState: UKServerUIAppStateSource?) -> ServerUIFlowHost {
         let connection = connection
-        return Self.flowHost(store: connection.store, feed: HassFlowFeed(connection: connection), entitySources: entitySources, user: { [weak self] in self?.user },
+        var host = Self.flowHost(store: connection.store, feed: HassFlowFeed(connection: connection), entitySources: entitySources, user: { [weak self] in self?.user },
                              appState: appState, call: { domain, service, target, data, timeout in
             // The flow's timeout is its own `timeoutSeconds`: HAKit never answers a command in flight when the socket closed.
             try await connection.callServiceReturningResult(domain, service, target: target.mapValues(\.foundationValue),
                                                             data: data.mapValues(\.foundationValue), timeout: timeout)["response"] ?? .null
         })
+        host.http = session?.tokens.map { tokens in ServerUIHttpTransport(connection: connection, server: connection.server, tokenProvider: { try await tokens.validAccessToken() }) }
+        return host
     }
 
     /// The Data Flow host over one entity store and its live feed. `call` is the only way a flow acts, so a caller that must not write passes one that throws.

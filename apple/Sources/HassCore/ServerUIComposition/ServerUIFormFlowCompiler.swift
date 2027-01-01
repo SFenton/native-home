@@ -57,6 +57,14 @@ extension ServerUICompositionCompiler {
             let id = try item.s("id")
             let capture = captureOps.contains(id)
             let target = try formFlowOptionalOperand(item, "target", at: path)
+            let http: ServerUIFormFlow.Operation.HTTP?
+            if item.value["http"] != nil {
+                require("http-request")
+                let value = try item.field("http")
+                http = .init(requestId: try value.s("requestId"),
+                             body: try formFlowOptionalOperand(value, "body", at: value.pointer),
+                             upload: value.value["upload"] == .bool(true))
+            } else { http = nil }
             let busyText = try formFlowOptionalOperand(item, "busyText", at: path)
             let when = try formFlowOptionalPredicate(item, "when", at: path)
             let failWhen = try formFlowOptionalPredicate(item, "failWhen", at: path)
@@ -100,14 +108,14 @@ extension ServerUICompositionCompiler {
                 case .pick(let keys, _): keys.contains(idempotencyKey)
                 }
             }) { add(.invalidCombination, item.path("idempotencyKey")) }
-            operations.append(.init(id: id, kind: kind, service: try item.s("service"), target: target, data: data,
+            operations.append(.init(id: id, kind: kind, service: try item.optionalString("service") ?? "", target: target, data: data,
                                     timeoutSeconds: try item.i("timeoutSeconds"), mode: mode, busyText: busyText,
                                     when: when, reuse: item.value["reuse"] != nil,
                                     idempotencyKey: idempotencyKey, failWhen: failWhen, failureText: failureText,
                                     blocksSubmit: item.value["blocksSubmit"] == .bool(true), assign: assignments,
                                     then: try item.value["then"].map { _ in try item.field("then").array().map { try $0.string() } } ?? [],
                                     status: statuses,
-                                    exitWhileBusy: try item.value["exitWhileBusy"].map { _ in try item.e("exitWhileBusy") }))
+                                    exitWhileBusy: try item.value["exitWhileBusy"].map { _ in try item.e("exitWhileBusy") }, http: http))
         }
         addDuplicatePointers(try operationCursors.map { try $0.s("id") }, at: c.path("operations"), suffix: "id")
 
@@ -367,6 +375,13 @@ extension ServerUICompositionCompiler {
 
         for (index, operation) in flow.operations.enumerated() {
             let base = at + "/operations/\(index)"
+            if operation.http?.upload == true {
+                let captures = flow.steps.flatMap(\.groups).flatMap(\.fields).compactMap { field -> [String]? in
+                    guard case .camera(.photo(let photo)) = field.control else { return nil }
+                    return photo.onCapture.compactMap { if case .run(let id) = $0 { id } else { nil } }
+                }.flatMap { $0 }
+                if !captures.contains(operation.id) { add(.invalidCombination, base + "/http/upload") }
+            }
             if let target = operation.target { inspectFormFlowOperand(target, at: base + "/target", drafts: drafts, operations: operations) }
             if let busyText = operation.busyText { inspectFormFlowOperand(busyText, at: base + "/busyText", drafts: drafts, operations: operations) }
             if let when = operation.when { inspectFormFlowPredicate(when, at: base + "/when", drafts: drafts, operations: operations) }
@@ -562,7 +577,8 @@ extension ServerUICompositionCompiler {
                 if case .run(let id) = action { id } else { nil }
             }
             let carriesInput = runs.contains { id in
-                operations[id]?.data.contains(where: { entry in
+                if operations[id]?.http?.upload == true { return true }
+                return operations[id]?.data.contains(where: { entry in
                     if case .value(_, let value, let condition) = entry {
                         return formFlowOperandReadsInput(value) || condition.map(formFlowPredicateReadsInput) == true
                     }

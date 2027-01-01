@@ -140,6 +140,7 @@ enum UKServerUIPreflight {
         for (index, component) in components.enumerated() {
             let path = pointer + "/\(index)"
             switch component {
+            case .remoteImage: break
             case .scheduleEditor(let editor):
                 if let icon = editor.itemIcon { try symbol(icon, at: path + "/props/itemIcon") }
                 for (index, field) in editor.fields.enumerated() {

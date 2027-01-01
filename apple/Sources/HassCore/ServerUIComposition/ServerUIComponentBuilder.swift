@@ -135,6 +135,13 @@ extension ServerUIComponentExpansion {
                 let target: JSONValue?
                 if let nodeId = binding.nodeId { target = Self.find(nodeId, in: entry.node) }
                 else { target = entry.sources.first { $0["id"]?.string == binding.sourceId } }
+                let steps = Self.steps(binding.field)
+                if let target, let last = steps.last, ["requestId", "type"].contains(last) {
+                    let holder = Self.read(target, field: steps.dropLast().joined(separator: "/"))
+                    if holder?["type"] == .string("http-request") {
+                        issues.append(Issue(.bindingType, at + "/field")); continue
+                    }
+                }
                 guard let target else {
                     issues.append(Issue(.invalidReference, at + (binding.nodeId != nil ? "/nodeId" : "/sourceId")))
                     continue

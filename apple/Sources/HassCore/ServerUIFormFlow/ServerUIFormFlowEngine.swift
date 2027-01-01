@@ -184,6 +184,7 @@ public final class ServerUIFormFlowEngine {
     @ObservationIgnored private let countBytes: ByteCounter
     private var stepIndex = 0
     @ObservationIgnored private var lastDetectedAt = Date.distantPast
+    @ObservationIgnored private var captureBytes: Data?
 
     private static let logger = Logger(subsystem: "com.sfenton.home", category: "form-flow")
 
@@ -402,12 +403,26 @@ public final class ServerUIFormFlowEngine {
 
     /// Supplies a photo data URL to the active camera's actions.
     public func capture(_ dataURL: String) async {
+        captureBytes = nil
         await awaitOpen()
         let photo = flow.steps[stepIndex].groups.flatMap(\.fields).lazy.compactMap { field -> ServerUIFormFlow.Photo? in
             if case let .camera(.photo(photo)) = field.control { photo } else { nil }
         }.first
         guard !closed, let photo else { return }
         await runActions(photo.onCapture, byUser: true, input: .string(dataURL))
+    }
+
+    /// Supplies raw camera bytes; only legacy service operations encode them as a data URL.
+    public func capture(_ data: Data) async {
+        captureBytes = data
+        await awaitOpen()
+        let photo = flow.steps[stepIndex].groups.flatMap(\.fields).lazy.compactMap { field -> ServerUIFormFlow.Photo? in
+            if case let .camera(.photo(photo)) = field.control { photo } else { nil }
+        }.first
+        guard !closed, let photo else { return }
+        let legacy = photo.onCapture.contains { if case .run(let id) = $0 { operationDefinitions[id]?.http == nil } else { false } }
+        let input = legacy ? "data:image/jpeg;base64," + data.base64EncodedString() : ""
+        await runActions(photo.onCapture, byUser: true, input: .string(input))
     }
 
     /// Whether the active navigation has a previous visit.
@@ -429,6 +444,7 @@ public final class ServerUIFormFlowEngine {
     /// Returns the authored unavailable copy when the submit service is missing.
     public func checkAvailability() async throws -> String? {
         guard let operation = operationDefinitions[flow.submit.operation] else { return nil }
+        if operation.http != nil { return nil }
         let services = try await host.serviceNames()
         guard !services.contains(operation.service) else { return nil }
         return flow.unavailableText ?? "This form isn't available right now."
@@ -754,7 +770,8 @@ public final class ServerUIFormFlowEngine {
                                                          target: callInput.target, data: callInput.data))
         let request = ServerUIFormFlowCallRequest(id: id, service: operation.service, target: callInput.target,
                                                   data: callInput.data, timeout: .seconds(operation.timeoutSeconds),
-                                                  response: operation.kind == .response)
+                                                  response: operation.kind == .response, http: operation.http, uploadData: operation.http?.upload == true ? captureBytes : nil,
+                                                  body: operation.http?.body.flatMap { evaluate($0, input: captureInput) })
         let response: JSONValue
         switch await call(request, generation: generation) {
         case .success(let value): response = value

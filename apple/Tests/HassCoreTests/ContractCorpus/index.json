@@ -3,6 +3,52 @@
   "description": "Shared Studio and app publication corpus. Accept files must decode; reject files must fail with exactly the first issue (code, pointer, capability), sorted by pointer then code. houseScripts lists the script service names the house document declares for its remotes.",
   "cases": [
     {
+      "file": "accept/schedule-editor-basic.json",
+      "outcome": "accept",
+      "note": "A generic schedule editor with no custom fields."
+    },
+    {
+      "file": "accept/schedule-editor-fields.json",
+      "outcome": "accept",
+      "note": "Generic schedule choices, dials, a stepper, boolean and text with conditional summaries."
+    },
+    {
+      "file": "reject/schedule-editor-duplicate-key.json",
+      "outcome": "reject",
+      "note": "Duplicate schedule field keys are refused.",
+      "issue": {
+        "code": "duplicate_id",
+        "pointer": "/document/pages/0/components/0/props/fields/1/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-reserved-key.json",
+      "outcome": "reject",
+      "note": "A reserved HA schedule data key is refused.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/key"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-unknown-when-field.json",
+      "outcome": "reject",
+      "note": "A condition must name a declared field.",
+      "issue": {
+        "code": "unknown_reference",
+        "pointer": "/document/pages/0/components/0/props/fields/0/visibleWhen/field"
+      }
+    },
+    {
+      "file": "reject/schedule-editor-invalid-choice-default.json",
+      "outcome": "reject",
+      "note": "A choice default must name an option.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/0/components/0/props/fields/0/defaultValue"
+      }
+    },
+    {
       "file": "reject/pending-conditions-room-device-reads.json",
       "outcome": "reject",
       "note": "A room-device condition reads phase directly and stateText through a typed operand.",
@@ -16996,49 +17042,81 @@
       }
     },
     {
-      "file": "accept/schedule-editor-basic.json",
+      "file": "accept/http-request-valid.json",
       "outcome": "accept",
-      "note": "A generic schedule editor with no custom fields."
+      "note": "Generic HTTP contract: http-request-valid"
     },
     {
-      "file": "accept/schedule-editor-fields.json",
+      "file": "accept/http-remote-image-valid.json",
       "outcome": "accept",
-      "note": "Generic schedule choices, dials, a stepper, boolean and text with conditional summaries."
+      "note": "Generic HTTP contract: http-remote-image-valid"
     },
     {
-      "file": "reject/schedule-editor-duplicate-key.json",
+      "file": "accept/http-form-valid.json",
+      "outcome": "accept",
+      "note": "Generic HTTP contract: http-form-valid"
+    },
+    {
+      "file": "reject/http-request-missing-params.json",
       "outcome": "reject",
-      "note": "Duplicate schedule field keys are refused.",
+      "note": "Generic HTTP contract: http-request-missing-params",
       "issue": {
-        "code": "duplicate_id",
-        "pointer": "/document/pages/0/components/0/props/fields/1/key"
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/1/props/image/params"
       }
     },
     {
-      "file": "reject/schedule-editor-reserved-key.json",
+      "file": "reject/http-request-invalid-id.json",
       "outcome": "reject",
-      "note": "A reserved HA schedule data key is refused.",
+      "note": "Generic HTTP contract: http-request-invalid-id",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/0/components/0/props/fields/0/key"
+        "pointer": "/document/pages/2/components/1/props/image/requestId"
       }
     },
     {
-      "file": "reject/schedule-editor-unknown-when-field.json",
+      "file": "reject/http-request-url.json",
       "outcome": "reject",
-      "note": "A condition must name a declared field.",
-      "issue": {
-        "code": "unknown_reference",
-        "pointer": "/document/pages/0/components/0/props/fields/0/visibleWhen/field"
-      }
-    },
-    {
-      "file": "reject/schedule-editor-invalid-choice-default.json",
-      "outcome": "reject",
-      "note": "A choice default must name an option.",
+      "note": "Generic HTTP contract: http-request-url",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/0/components/0/props/fields/0/defaultValue"
+        "pointer": "/document/pages/2/components/1/props/image/params"
+      }
+    },
+    {
+      "file": "reject/http-request-refresh.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-refresh",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/2/action/refresh/0"
+      }
+    },
+    {
+      "file": "reject/http-request-hidden-action.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-request-hidden-action",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/1/a11y/element"
+      }
+    },
+    {
+      "file": "reject/http-form-xor.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-form-xor",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http"
+      }
+    },
+    {
+      "file": "reject/http-form-upload.json",
+      "outcome": "reject",
+      "note": "Generic HTTP contract: http-form-upload",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/2/props/flow/operations/0/http/upload"
       }
     }
   ]

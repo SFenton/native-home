@@ -169,6 +169,12 @@ public enum ServerUIFlowEvaluator {
 
     // MARK: Request
 
+    static func httpParams(_ reference: ServerUIHttpReference, flow: ServerUIFlow, context: ServerUIFlowContext) -> [String: JSONValue] {
+        let meter = Meter(limit: budget)
+        let environment = Environment(context: context, meter: meter, parameters: Parameters(flow, context: context, meter: meter), item: nil)
+        return reference.params.compactMapValues { let value = json($0, environment); return value == .null ? nil : value }
+    }
+
     /// The service call a `service-response` request makes: its domain, service, target and data with the parameters filled in. A target
     /// or data key whose operand is `null` is left out. `nil` for any other request, and when the run is over budget.
     public static func serviceCall(_ flow: ServerUIFlow, context: ServerUIFlowContext, budget: Int = budget)

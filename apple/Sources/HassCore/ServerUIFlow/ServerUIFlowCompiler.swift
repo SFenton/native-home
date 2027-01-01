@@ -100,6 +100,13 @@ public enum ServerUIFlowCompiler {
             else if let domain, !value.hasPrefix(domain + ".") { issue(.invalidCombination, join(at, "value")) }
         }
         switch flow.request {
+        case .httpRequest(let reference, _, let shape):
+            var local = Typing.Facts()
+            for (key, operand) in reference.params.sorted(by: { $0.key < $1.key }) {
+                var budget = Typing.Budget()
+                _ = Typing.type(operand, requestScope, at: join(requestAt, "params", key), &local, budget: &budget)
+            }
+            absorb(local); shapeCheck(shape, join(requestAt, "responseShape"))
         case .serviceResponse(_, _, let target, let data, _, let responseShape):
             var local = Typing.Facts()
             let targets = (target ?? [:]).sorted { $0.key < $1.key }
@@ -161,7 +168,7 @@ public enum ServerUIFlowCompiler {
         var takesRefresh = true
         switch flow.request {
         case .subscription, .entities, .none: takesRefresh = false
-        case .serviceResponse: isService = true
+        case .serviceResponse, .httpRequest: isService = true
         case .entityAttribute: break
         }
         if !takesRefresh {

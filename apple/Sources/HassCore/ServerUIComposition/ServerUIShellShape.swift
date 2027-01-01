@@ -56,7 +56,9 @@ extension ServerUICompositionShape {
         absent: object(["pick": array(.text(64, blank: false), 16, minimum: 1), "from": formFlowResultReference]))
     private static let formFlowOperation: Shape = object([
         "id": id, "kind": .choice(["response", "fire"]),
-        "service": .pattern("^[a-z0-9_]+\\.[a-z0-9_]+$", Int.max),
+        "service": .optional(.pattern("^[a-z0-9_]+\\.[a-z0-9_]+$", Int.max)),
+        "http": .optional(object(["type": fixed("http-request"), "requestId": httpID,
+            "body": .optional(.formOperand(initial: false)), "upload": .optional(.trueOnly)])),
         "target": .optional(.formOperand(initial: false)),
         "data": array(formFlowDataEntry, ServerUIFormFlow.Limits.data),
         "timeoutSeconds": .rangedNumber(1, 60, integer: true),

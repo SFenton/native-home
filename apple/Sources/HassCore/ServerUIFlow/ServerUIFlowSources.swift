@@ -39,6 +39,7 @@ public enum ServerUIFlowSources {
     /// The shape of the data the request hands the first step. A `none` request is typed by the compiler, which has the scope.
     static func requestShape(_ request: ServerUIFlow.Request) -> Shape {
         switch request {
+        case .httpRequest(_, _, let shape): return shape
         case .entities(_, let attributes):
             var fields: [String: Shape] = ["entityId": .text(.entityId), "state": .text]
             for name in attributes { fields[name] = .any }

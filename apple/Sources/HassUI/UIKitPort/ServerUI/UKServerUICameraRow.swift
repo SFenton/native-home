@@ -22,6 +22,7 @@ final class UKServerUICameraRow: UIView, UKFormCameraControl {
     let camera: FormCameraController
     private let armed: () -> Bool
     private let onOutput: (String) -> Void
+    private let onPhoto: ((Data) -> Void)?
     private let finder: UKCameraViewfinder
     private let column: UKCameraColumn
     private let bag = UKObservationBag()
@@ -37,12 +38,13 @@ final class UKServerUICameraRow: UIView, UKFormCameraControl {
     ///   - onOutput: Receives a value read from the feed, or the photo as a JPEG data URL.
     init(configuration: ServerUIFormFlow.Camera, label: String, identifier: String,
          camera: FormCameraController = FormCameraController(),
-         armed: @escaping () -> Bool = { true }, onOutput: @escaping (String) -> Void) {
+         armed: @escaping () -> Bool = { true }, onOutput: @escaping (String) -> Void, onPhoto: ((Data) -> Void)? = nil) {
         self.configuration = configuration
         self.label = label
         self.camera = camera
         self.armed = armed
         self.onOutput = onOutput
+        self.onPhoto = onPhoto
         finder = UKCameraViewfinder(label: label)
         let photo: ServerUIFormFlow.Photo? = if case .photo(let photo) = configuration { photo } else { nil }
         column = UKCameraColumn(finder: finder, showsShutter: photo != nil)
@@ -154,8 +156,11 @@ final class UKServerUICameraRow: UIView, UKFormCameraControl {
             guard let self else { return }
             let data = await self.camera.capturePhoto()
             if let data {
-                let base64 = await Task.detached(priority: .userInitiated) { data.base64EncodedString() }.value
-                self.onOutput("data:image/jpeg;base64," + base64)
+                if let onPhoto = self.onPhoto { onPhoto(data) }
+                else {
+                    let base64 = await Task.detached(priority: .userInitiated) { data.base64EncodedString() }.value
+                    self.onOutput("data:image/jpeg;base64," + base64)
+                }
             }
             self.captureTask = nil
             self.syncCamera()

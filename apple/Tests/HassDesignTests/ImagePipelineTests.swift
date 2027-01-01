@@ -57,6 +57,30 @@ func pngData(width: Int, height: Int, gray: CGFloat = 0.5) -> Data {
 /// ``ImagePipeline`` and ``CachedImage``: keys, freshness, downsampling, the disk store and revalidation.
 @Suite(.serialized)
 struct ImagePipelineTests {
+    @Test func authorizerScopesKeysAndRetriesOnce() async {
+        let (pipeline, _) = makePipeline()
+        let url = URL(string: "https://example.com/api/fenton_home/http_proxy/demo-items")!
+        let auth = Auth()
+        pipeline.setAuthorizer(auth)
+        #expect(pipeline.cacheKey(for: url) != ImagePipeline.key(for: url))
+        StubImageProtocol.handler = { request in
+            if request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh" { return .init(status: 200, body: pngData(width: 8, height: 8)) }
+            return .init(status: 401)
+        }
+        let result = await collect(pipeline, url)
+        #expect(!result.isEmpty)
+        #expect(StubImageProtocol.requests.count == 2)
+        pipeline.setAuthorizer(nil)
+        #expect(pipeline.memoryImage(for: url) == nil)
+    }
+    private struct Auth: ImageRequestAuthorizing {
+        func cacheScope(for url: URL) -> String? { "scope" }
+        func authorize(_ request: URLRequest, forceRefresh: Bool) async throws -> URLRequest {
+            var request = request
+            request.setValue(forceRefresh ? "Bearer fresh" : "Bearer old", forHTTPHeaderField: "Authorization")
+            return request
+        }
+    }
     private func makePipeline() -> (ImagePipeline, URL) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("images-\(UUID())")
         let configuration = URLSessionConfiguration.ephemeral
