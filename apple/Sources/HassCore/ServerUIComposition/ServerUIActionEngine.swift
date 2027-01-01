@@ -19,6 +19,12 @@ public struct ServerUINormalizedCall: Sendable {
     public var optimistic: [JSONValue] = []
     public var failureText: String?
     public var accept: (@MainActor (JSONValue) -> Bool)?
+    public var failureMessage: (@MainActor (JSONValue?) -> String)?
+    public var started: (@MainActor (ServerUINormalizedCall) -> Void)?
+    public var succeeded: (@MainActor (JSONValue) -> Void)?
+    public var failed: (@MainActor (JSONValue?) -> Void)?
+    public var fingerprintInput: (@MainActor (JSONValue?, JSONValue) async -> String)?
+    public var countBytes: (@MainActor (JSONValue) async -> Int)?
     public var fingerprint: String?
     public var policy: ServerUIActionEngine.DuplicatePolicy = .ignore
     public init(id: String, domain: String, service: String) { self.id = id; self.domain = domain; self.service = service }
@@ -36,6 +42,9 @@ public struct ServerUIActionOutcome: Equatable, Sendable {
 public struct ServerUIActionHost {
     public var call: @MainActor (ServerUINormalizedCall) async throws -> JSONValue
     public var sleep: @MainActor (Int) async -> Void = { try? await Task.sleep(for: .milliseconds($0)) }
+    public var later: @MainActor (Int, @escaping @MainActor () -> Void) -> any ScheduledWork = { ms, work in
+        TaskRevertScheduler().schedule(after: .milliseconds(ms), work)
+    }
     public var uuid: @MainActor () -> String = { UUID().uuidString.lowercased() }
     public var revision: @MainActor () -> Int = { 0 }
     public var environment: @MainActor () -> (any ServerUIReading)? = { nil }
@@ -55,7 +64,7 @@ public struct ServerUIActionHost {
 @MainActor @Observable
 public final class ServerUIActionEngine {
     public enum DuplicatePolicy: Sendable { case ignore, latest, reuse, replace }
-    private struct Attempt { let generation: Int; let fingerprint: String; let task: Task<ServerUIActionOutcome, Never> }
+    private struct Attempt { let generation: Int; let fingerprint: String; let ticket: Int?; let task: Task<ServerUIActionOutcome, Never> }
     private struct Race { let continuation: CheckedContinuation<ServerUIActionOutcome, Never>; let generation: Int }
     @ObservationIgnored private var host: ServerUIActionHost
     @ObservationIgnored public let store: GenericOptimisticStore
@@ -69,6 +78,7 @@ public final class ServerUIActionEngine {
     @ObservationIgnored private var waiters: [Int: CheckedContinuation<Void, Never>] = [:]
     @ObservationIgnored private var nextTicket = 0
     @ObservationIgnored private var cancelledTickets = Set<Int>()
+    @ObservationIgnored private var acquiredTickets = Set<Int>()
     @ObservationIgnored private var dispatchBusy = false
     @ObservationIgnored private var dispatches: [Int] = []
     @ObservationIgnored private var dispatchWaiters: [Int: CheckedContinuation<Void, Never>] = [:]
@@ -84,7 +94,7 @@ public final class ServerUIActionEngine {
     func replaceHost(_ host: ServerUIActionHost) { self.host = host }
     public func state(_ key: String) -> ServerUIActionState { states[key] ?? .idle }
     public func failure(_ key: String) -> String? { failures[key] }
-    public func isSending(_ key: String) -> Bool { inFlight[key] != nil || states[key] == .running }
+    public func isSending(_ key: String) -> Bool { inFlight[key] != nil }
     public func nextGeneration(_ key: String) -> Int { (generations[key] ?? 0) + 1 }
     public func isPending(_ site: String, stateOnly: Bool = false) -> Bool { store.isPending(site, stateOnly: stateOnly) }
     public func prepare(_ call: ServerUINormalizedCall, controlKey: String, visualSite: String, generation: Int) {
@@ -106,6 +116,7 @@ public final class ServerUIActionEngine {
         for item in inFlight.values { item.task.cancel() }; inFlight.removeAll()
         cancelledTickets.formUnion(reservations)
         for waiter in waiters.values { waiter.resume() }; waiters.removeAll(); reservations.removeAll(); active = 0
+        acquiredTickets.removeAll(); cancelledTickets.removeAll()
         for waiter in dispatchWaiters.values { waiter.resume() }; dispatchWaiters.removeAll(); dispatches.removeAll(); dispatchBusy = false
         dispatchNext = nil
         generations.removeAll(); successes.removeAll(); idempotency.removeAll(); states.removeAll(); failures.removeAll(); host.notify()
@@ -122,25 +133,35 @@ public final class ServerUIActionEngine {
     }
     public func cancel(_ key: String) {
         generations[key, default: 0] += 1; releaseTimers[key]?.cancel(); releaseTimers[key] = nil
-        inFlight[key]?.task.cancel(); inFlight[key] = nil; states[key] = .idle; failures[key] = nil; host.notify()
+        let attempt = inFlight.removeValue(forKey: key)
+        if let ticket = attempt?.ticket { releaseReservation(ticket); releaseTicket(ticket) }
+        attempt?.task.cancel(); states[key] = .idle; failures[key] = nil; host.notify()
+    }
+    public func skip(_ key: String) { cancel(key); states[key] = .skipped; host.notify() }
+    public func rejectUnresolved(_ key: String, message: String) {
+        cancel(key); states[key] = .failed; failures[key] = message; host.notify()
     }
     public func call(_ call: ServerUINormalizedCall, controlKey: String? = nil, visualSite: String? = nil,
                      policy: DuplicatePolicy? = nil, queue: Bool = false, generation supplied: Int? = nil, queueTicket: Int? = nil) async -> ServerUIActionOutcome {
         let key = controlKey ?? call.id, site = visualSite ?? key, policy = policy ?? call.policy
-        let fingerprint = call.fingerprint ?? ServerUICompositionJSON.canonical(.object(["target": call.target ?? .null, "data": call.data]))
+        let fingerprint = call.fingerprint ?? Self.fingerprint(target: call.target, data: call.data)
         if let current = inFlight[key] {
             if policy == .ignore { return .init(.ignored) }
-            if policy == .reuse && current.fingerprint == fingerprint && generations[key] == current.generation { return await current.task.value }
+            if policy == .reuse && current.fingerprint == fingerprint && generations[key] == current.generation && states[key] == .running { return await current.task.value }
         }
-        if policy == .reuse, successes[key] == fingerprint { states[key] = .succeeded; host.notify(); return .init(.succeeded) }
+        if policy == .reuse, successes[key] == fingerprint { states[key] = .succeeded; failures[key] = nil; host.notify(); return .init(.succeeded) }
         if let supplied, let current = generations[key], supplied < current { return .init(.superseded) }
         let generation = supplied ?? (generations[key] ?? 0) + 1
         generations[key] = generation; states[key] = .running; failures[key] = nil
         let owner = ServerUIOptimisticOwner(site, key, generation)
         store.clearFailure(site)
-        if let current = inFlight[key] { store.supersede(owner); store.reject(.init(site, key, current.generation)) }
-        let task = Task { @MainActor in await self.perform(call, key: key, owner: owner, fingerprint: fingerprint, queued: queue, ticket: queueTicket) }
-        inFlight[key] = Attempt(generation: generation, fingerprint: fingerprint, task: task)
+        if let current = inFlight[key] {
+            store.supersede(owner); store.reject(.init(site, key, current.generation))
+            if let ticket = current.ticket { releaseReservation(ticket); releaseTicket(ticket) }
+        }
+        let ticket = queue ? (queueTicket ?? reserve()) : nil
+        let task = Task { @MainActor in await self.perform(call, key: key, owner: owner, fingerprint: fingerprint, queued: queue, ticket: ticket) }
+        inFlight[key] = Attempt(generation: generation, fingerprint: fingerprint, ticket: ticket, task: task)
         host.notify()
         return await task.value
     }
@@ -149,19 +170,30 @@ public final class ServerUIActionEngine {
         func settle(_ state: ServerUIActionState, _ result: JSONValue? = nil, _ message: String? = nil) -> ServerUIActionOutcome {
             if inFlight[key]?.generation == owner.generation { inFlight[key] = nil; releaseTimers[key]?.cancel(); releaseTimers[key] = nil }
             guard generations[key] == owner.generation else { store.reject(owner); return .init(.superseded) }
-            if state == .succeeded { successes[key] = fingerprint; idempotency[call.id] = nil; store.accepted(owner) }
-            else { store.reject(owner); failures[key] = message ?? call.failureText ?? "" }
+            if state == .succeeded { successes[key] = fingerprint; idempotency[key] = nil; store.accepted(owner); if let result { call.succeeded?(result) } }
+            else {
+                store.reject(owner); let failure = call.failureMessage?(result) ?? message ?? call.failureText ?? ""
+                failures[key] = failure; call.failed?(result)
+            }
             states[key] = state; host.notify(); return .init(state, result: result, message: message)
         }
-        guard let data = prepared(call, fingerprint: fingerprint) else { return settle(.failed, nil, "Request is too large.") }
+        var actualFingerprint = call.fingerprint ?? fingerprint
+        if call.fingerprint == nil, let fingerprintInput = call.fingerprintInput { actualFingerprint = await fingerprintInput(call.target, call.data) }
+        guard generations[key] == owner.generation else { if let ticket { releaseReservation(ticket) }; return settle(.superseded) }
+        guard let data = prepared(call, key: key, fingerprint: actualFingerprint) else { if let ticket { releaseReservation(ticket) }; return settle(.failed, nil, "Request is too large.") }
+        if let count = call.countBytes {
+            let size = await count(data)
+            if size > 2097152 { if let ticket { releaseReservation(ticket) }; return settle(.failed, nil, "Request is too large.") }
+        }
+        guard generations[key] == owner.generation else { if let ticket { releaseReservation(ticket) }; return settle(.superseded) }
         var sent = call; sent.data = data
+        call.started?(sent)
         for entry in call.optimistic { commit(entry, owner: owner) }
         if call.timeoutMs == nil {
             let ms = max(15000, call.optimistic.compactMap(Self.revertMs).max() ?? 0)
-            releaseTimers[key] = TaskRevertScheduler().schedule(after: .milliseconds(ms)) { [weak self] in
+            releaseTimers[key] = host.later(ms) { [weak self] in
                 if self?.inFlight[key]?.generation == owner.generation {
                     self?.inFlight[key] = nil
-                    self?.states[key] = .idle
                     self?.host.notify()
                 }
             }
@@ -170,21 +202,26 @@ public final class ServerUIActionEngine {
         let attempts = retry?.attempts ?? 0
         for attempt in 0...attempts {
             if generations[key] != owner.generation { return settle(.failed) }
-            if queued, !(await acquire(ticket: attempt == 0 ? ticket : nil)) { return settle(.failed) }
-            if generations[key] != owner.generation { if queued { release() }; return settle(.failed) }
+            let currentTicket = queued ? (attempt == 0 ? ticket : reserve()) : nil
+            if let currentTicket, !(await acquire(ticket: currentTicket)) { return settle(.failed) }
+            if generations[key] != owner.generation { if let currentTicket { releaseTicket(currentTicket) }; return settle(.failed) }
             let result: JSONValue
             do { result = try await send(sent, dispatch: queued ? (attempt == 0 ? ticket : nil) : nil) }
             catch {
-                if queued { release() }
+                if let currentTicket { releaseTicket(currentTicket) }
                 let kind = (error as? ServerUIActionFailure) ?? .transport
                 if let retry, attempt < attempts && (kind == .notSent || call.retrySafe && (kind == .timeout || kind == .transport)) {
                     await host.sleep(retry.delayMs * (attempt + 1)); continue
                 }
                 return settle(.failed, nil, call.failureText)
             }
-            if queued { release() }
+            if let currentTicket { releaseTicket(currentTicket) }
             if generations[key] != owner.generation { return settle(.failed) }
-            guard ServerUICompositionJSON.canonical(result).utf8.count <= 262144 else { return settle(.failed, nil, call.failureText) }
+            let size: Int
+            if let count = call.countBytes { size = await count(result) }
+            else { size = ServerUICompositionJSON.canonical(result).utf8.count }
+            guard generations[key] == owner.generation else { return settle(.superseded) }
+            guard size <= 262144 else { return settle(.failed, nil, call.failureText) }
             if call.accept?(result) == false { return settle(.failed, result, call.failureText) }
             return settle(.succeeded, result)
         }
@@ -192,7 +229,7 @@ public final class ServerUIActionEngine {
     }
     private func acquire(ticket: Int? = nil) async -> Bool {
         let ticket = ticket ?? reserve()
-        if reservations.first == ticket, active < 4 { reservations.removeFirst(); active += 1; scheduleWake(); return true }
+        if reservations.first == ticket, active < 4 { reservations.removeFirst(); acquiredTickets.insert(ticket); active += 1; scheduleWake(); return true }
         await withCheckedContinuation { waiters[ticket] = $0; wake() }
         if cancelledTickets.remove(ticket) != nil { return false }
         scheduleWake()
@@ -203,10 +240,14 @@ public final class ServerUIActionEngine {
     }
     private func wake() {
         if active < 4, let head = reservations.first, let waiter = waiters.removeValue(forKey: head) {
-            reservations.removeFirst(); active += 1; waiter.resume()
+            reservations.removeFirst(); acquiredTickets.insert(head); active += 1; waiter.resume()
         }
     }
     private func release() { active = max(0, active - 1); wake() }
+    private func releaseTicket(_ ticket: Int) { if acquiredTickets.remove(ticket) != nil { release() } }
+    private static func fingerprint(target: JSONValue?, data: JSONValue) -> String {
+        ServerUICompositionJSON.canonical(target.map { .object(["target": $0, "data": data]) } ?? .object(["data": data]))
+    }
     private func dispatch(_ ticket: Int?) async {
         guard let ticket else { return }
         dispatches.append(ticket)
@@ -241,13 +282,13 @@ public final class ServerUIActionEngine {
         init(_ continuation: CheckedContinuation<JSONValue, any Error>) { self.continuation = continuation }
         func finish(_ result: Result<JSONValue, any Error>) { guard !done else { return }; done = true; work?.cancel(); timer?.cancel(); continuation.resume(with: result) }
     }
-    private func prepared(_ call: ServerUINormalizedCall, fingerprint: String) -> JSONValue? {
+    private func prepared(_ call: ServerUINormalizedCall, key: String, fingerprint: String) -> JSONValue? {
         guard ServerUICompositionJSON.canonical(call.data).utf8.count <= 2097152 else { return nil }
-        guard let key = call.idempotencyKey, case .object(var values) = call.data else { return call.data }
-        if case .string = values[key] { return call.data }
-        let old = idempotency[call.id]
+        guard let dataKey = call.idempotencyKey, case .object(var values) = call.data else { return call.data }
+        if case .string = values[dataKey] { return call.data }
+        let old = idempotency[key]
         let value = old?.0 == fingerprint ? old!.1 : host.uuid()
-        idempotency[call.id] = (fingerprint, value); values[key] = .string(value)
+        idempotency[key] = (fingerprint, value); values[dataKey] = .string(value)
         let data = JSONValue.object(values)
         return ServerUICompositionJSON.canonical(data).utf8.count <= 2097152 ? data : nil
     }
@@ -315,6 +356,11 @@ public final class ServerUIActionEngine {
             }
             return values.values.allSatisfy(resolvable)
         }
+        func prompt(_ step: JSONValue, message: String) async -> ServerUIActionState? {
+            if let viewer = reading.viewer?.userId, step["exemptUserIds"]?.array?.contains(.string(viewer)) == true { return nil }
+            if !(await (confirm ?? host.confirm)(step, message)) { return .cancelled }
+            return host.revision() == revision ? nil : .superseded
+        }
         func run(_ steps: [JSONValue], depth: Int) async -> ServerUIActionOutcome {
             for (index, step) in steps.enumerated() {
                 let type = step["type"]?.string ?? "", id = step["id"]?.string ?? "\(depth):\(index)"
@@ -323,6 +369,20 @@ public final class ServerUIActionEngine {
                 case "call-service":
                     operationStates[id] = .running
                     guard let domain = step["domain"]?.string, let service = step["service"]?.string else { return failure(step) }
+                    if let confirmation = step["confirmation"], confirmation["type"] == .string("additional") {
+                        var parser = ServerUIExpressionParser(formFlow: true, formFlowStructureOnly: true, evaluationOnly: true)
+                        let when = confirmation["when"].flatMap { parser.predicate($0, at: "") }
+                        if ServerUIControlRules.asksFirst(when, in: reading) {
+                            var promptStep = confirmation.object ?? [:]
+                            promptStep["type"] = .string("confirm"); promptStep["id"] = .string(id)
+                            let message = confirmation["message"]?.string ?? ""
+                            if let value = confirmation["message"] { promptStep["message"] = .object(["type": .string("literal"), "value": value]) }
+                            if let state = await prompt(.object(promptStep), message: message) {
+                                if state == .cancelled { operationStates[id] = .skipped }
+                                return .init(state)
+                            }
+                        }
+                    }
                     var call = ServerUINormalizedCall(id: id, domain: domain, service: service)
                     if let data = step["data"] { guard let value = evaluated(data, environment: reading) else { return failure(step) }; call.data = value }
                     if let target = step["target"]?.object {
@@ -335,11 +395,16 @@ public final class ServerUIActionEngine {
                     if let attempts = step["retry"]?["attempts"]?.number { call.retry = (Int(attempts), Int(step["retry"]?["delayMs"]?.number ?? 0)) }
                     call.optimistic = step["optimistic"]?.array ?? []
                     call.failureText = step["failureText"].flatMap { evaluated($0, environment: reading)?.string }
-                    var outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace)
-                    if let result = outcome.result { results[id] = result }
-                    if outcome.state == .succeeded && (step["failWhen"].map { self.predicate($0, environment: reading) } == true || step["okWhen"].map { !self.predicate($0, environment: reading) } == true) {
-                        outcome = .init(.failed, result: outcome.result); store.reject(.init(site, "\(controlKey)/\(id)", self.generations["\(controlKey)/\(id)"] ?? 0))
+                    if call.response, step["failWhen"] != nil || step["okWhen"] != nil {
+                        call.accept = { response in
+                            results[id] = response
+                            if let condition = step["failWhen"], self.predicate(condition, environment: reading) { return false }
+                            if let condition = step["okWhen"], !self.predicate(condition, environment: reading) { return false }
+                            return true
+                        }
                     }
+                    let outcome = await self.call(call, controlKey: "\(controlKey)/\(id)", visualSite: site, policy: .replace)
+                    if let result = outcome.result { results[id] = result }
                     if outcome.state == .failed, let branch = step["onError"]?["steps"]?.array {
                         operationStates[id] = .failed
                         let next = await run(branch, depth: depth + 1)
@@ -375,7 +440,7 @@ public final class ServerUIActionEngine {
                 case "confirm", "choose-sheet":
                     let message = step["message"].flatMap { self.evaluated($0, environment: reading)?.string } ?? ""
                     if type == "confirm" {
-                        if !(await (confirm ?? host.confirm)(step, message)) { return .init(.cancelled) }
+                        if let state = await prompt(step, message: message) { return .init(state) }
                     } else {
                         guard let answer = await (choose ?? host.choose)(step, message) else { return .init(.cancelled) }
                         results[id] = .object(["value": .string(answer)])
@@ -392,7 +457,7 @@ public final class ServerUIActionEngine {
             .init(.failed, message: step["failureText"].flatMap { evaluated($0, environment: reading)?.string } ?? sequence.failureText?.evaluate(reading).json?.string ?? "Couldn't complete the action.")
         }
         let marker = Task { @MainActor in ServerUIActionOutcome(.running) }
-        inFlight[controlKey] = Attempt(generation: generation, fingerprint: "", task: marker)
+        inFlight[controlKey] = Attempt(generation: generation, fingerprint: "", ticket: nil, task: marker)
         let outcome = await run(sequence.steps, depth: 0)
         if inFlight[controlKey]?.generation == generation { inFlight[controlKey] = nil }
         states[controlKey] = outcome.state; host.notify()
@@ -402,11 +467,9 @@ public final class ServerUIActionEngine {
             toast?(message, label, duration) { @MainActor in
                 if undo["rollback"] == .bool(true) { self.store.rollback(.init(site, controlKey, generation)) }
                 else if let steps = undo["action"]?["steps"]?.array {
-                    var compiler = ServerUICompositionCompiler()
-                    if let value = try? ServerUIActionSequence(.object(["type": .string("sequence"), "steps": .array(steps)]), at: "", compiler: &compiler) {
-                        let result = await self.sequence(value, controlKey: "\(controlKey)#undo", visualSite: site, results: results, states: operationStates)
-                        if result.state == .failed { self.host.failure("Couldn't undo.") }
-                    }
+                    let value = ServerUIActionSequence(evaluating: .object(["type": .string("sequence"), "steps": .array(steps)]))
+                    let result = await self.sequence(value, controlKey: "\(controlKey)#undo", visualSite: site, results: results, states: operationStates)
+                    if result.state == .failed { self.host.failure("Couldn't undo.") }
                 }
             }
         }

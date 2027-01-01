@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-local-ok-when",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "returnResponse": true,
+        "okWhen": {
+          "type": "compare",
+          "op": "eq",
+          "left": {
+            "type": "literal",
+            "value": 1
+          },
+          "right": {
+            "type": "literal",
+            "value": 2
+          }
+        },
+        "optimistic": [
+          {
+            "target": {
+              "type": "local-state",
+              "stateId": "demo"
+            },
+            "value": {
+              "type": "literal",
+              "value": true
+            }
+          }
+        ]
+      }
+    ],
+    "observeLocal": true
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "response": {
+        "value": 1
+      }
+    }
+  ],
+  "expected": {
+    "state": "failed",
+    "sent": [
+      "first"
+    ],
+    "local": false,
+    "failed": true,
+    "failure": "Couldn't complete the action."
+  }
+}

@@ -19,13 +19,46 @@
         "data": {},
         "response": false
       }
-    ]
+    ],
+    "observeSending": true
   },
-  "events": [],
+  "events": [
+    {
+      "call": "first"
+    },
+    {
+      "tick": 10000,
+      "expect": {
+        "state": "running",
+        "sent": [
+          "first"
+        ],
+        "sending": true
+      }
+    },
+    {
+      "tick": 5001,
+      "expect": {
+        "state": "running",
+        "sent": [
+          "first"
+        ],
+        "sending": false
+      }
+    },
+    {
+      "settle": "first",
+      "expect": {
+        "state": "succeeded",
+        "sending": false
+      }
+    }
+  ],
   "expected": {
-    "state": "running",
+    "state": "succeeded",
     "sent": [
       "first"
-    ]
+    ],
+    "sending": false
   }
 }

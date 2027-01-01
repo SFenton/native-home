@@ -27,4 +27,27 @@ final class GenericOptimisticStoreTests: XCTestCase {
         store.sourcePublished("source", base)
         XCTAssertEqual(store.project("source", base)[0]["title"], .string("before"))
     }
+
+    @MainActor
+    func testAcceptedAttributeAndConfirmationPatchRetainUntilMatchingLiveValues() {
+        let store = GenericOptimisticStore()
+        let owner = ServerUIOptimisticOwner("node", "control", 1)
+        let entity = "demo_entity"
+        store.commit(.init(target: .entity(entity, ["attributes", "level"]), owner: owner, value: .number(100),
+                           clearOn: .confirmation, revertMs: 1000), live: .number(10))
+        let base: [JSONValue] = [.object(["id": .string("row"), "title": .string("before")])]
+        store.commit(.init(target: .pipeline("source", "id", .string("row")), owner: owner,
+                           value: .object(["title": .string("after")]), op: "patch", clearOn: .confirmation), live: nil)
+        store.accepted(owner)
+        XCTAssertEqual(store.entity(entity, ["attributes", "level"]), .number(100))
+        XCTAssertEqual(store.project("source", base)[0]["title"], .string("after"))
+        store.live(.entity(entity, ["attributes", "level"]), .number(50))
+        store.sourcePublished("source", base)
+        XCTAssertEqual(store.entity(entity, ["attributes", "level"]), .number(100))
+        XCTAssertEqual(store.project("source", base)[0]["title"], .string("after"))
+        store.live(.entity(entity, ["attributes", "level"]), .number(100))
+        store.sourcePublished("source", [.object(["id": .string("row"), "title": .string("after")])])
+        XCTAssertNil(store.entity(entity, ["attributes", "level"]))
+        XCTAssertEqual(store.project("source", base)[0]["title"], .string("before"))
+    }
 }

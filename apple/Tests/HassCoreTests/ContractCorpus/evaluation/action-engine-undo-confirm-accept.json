@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "name": "action-engine-undo-confirm-accept",
+  "subject": {
+    "kind": "undo",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first"
+      }
+    ],
+    "undo": {
+      "message": {
+        "type": "literal",
+        "value": "Changed."
+      },
+      "action": {
+        "steps": [
+          {
+            "type": "call-service",
+            "id": "unlock",
+            "domain": "lock",
+            "service": "unlock",
+            "confirmation": {
+              "type": "additional",
+              "style": "alert",
+              "title": "Unlock?",
+              "confirmLabel": "Unlock",
+              "cancelLabel": "Cancel",
+              "destructive": true
+            }
+          }
+        ]
+      }
+    },
+    "observePrompts": true
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "expect": {
+        "toast": true
+      }
+    },
+    {
+      "undo": true,
+      "expect": {
+        "prompts": [
+          "unlock"
+        ],
+        "sent": [
+          "first"
+        ]
+      }
+    },
+    {
+      "confirm": true,
+      "expect": {
+        "sent": [
+          "first",
+          "unlock"
+        ]
+      }
+    },
+    {
+      "settle": "unlock"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "unlock"
+    ],
+    "toast": true,
+    "prompts": [
+      "unlock"
+    ]
+  }
+}

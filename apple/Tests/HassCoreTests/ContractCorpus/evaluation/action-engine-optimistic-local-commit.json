@@ -22,7 +22,8 @@
           }
         ]
       }
-    ]
+    ],
+    "observeLocal": true
   },
   "events": [
     {

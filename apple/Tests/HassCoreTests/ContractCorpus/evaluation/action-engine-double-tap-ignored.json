@@ -21,7 +21,14 @@
       }
     ]
   },
-  "events": [],
+  "events": [
+    {
+      "call": "first"
+    },
+    {
+      "call": "first"
+    }
+  ],
   "expected": {
     "state": "ignored",
     "sent": [

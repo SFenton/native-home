@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "name": "action-engine-optimistic-pipeline-retained",
+  "subject": {
+    "kind": "optimistic",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "optimistic": [
+          {
+            "target": {
+              "type": "pipeline-item",
+              "sourceId": "pipeline",
+              "key": {
+                "field": "id",
+                "value": {
+                  "type": "literal",
+                  "value": "one"
+                }
+              }
+            },
+            "revertMs": 1000,
+            "clearOn": "liveChange",
+            "op": "patch",
+            "fields": {
+              "text": {
+                "type": "literal",
+                "value": "new"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "observeProjected": true,
+    "observePending": true
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "expect": {
+        "pending": true,
+        "projected": [
+          {
+            "id": "one",
+            "text": "new"
+          }
+        ]
+      }
+    },
+    {
+      "publish": {
+        "source": "pipeline",
+        "rows": [
+          {
+            "id": "one",
+            "text": "old"
+          }
+        ]
+      },
+      "expect": {
+        "pending": false
+      }
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first"
+    ],
+    "pending": false,
+    "projected": [
+      {
+        "id": "one",
+        "text": "old"
+      }
+    ]
+  }
+}

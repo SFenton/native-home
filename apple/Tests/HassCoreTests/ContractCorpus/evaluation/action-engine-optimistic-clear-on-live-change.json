@@ -13,7 +13,7 @@
           {
             "target": {
               "type": "ha-entity",
-              "sourceId": "source",
+              "sourceId": "light.demo_lamp",
               "path": [
                 "state"
               ]
@@ -27,7 +27,18 @@
           }
         ]
       }
-    ]
+    ],
+    "initial": {
+      "live": [
+        {
+          "id": "light.demo_lamp",
+          "path": [
+            "state"
+          ],
+          "value": "off"
+        }
+      ]
+    }
   },
   "events": [
     {
@@ -35,7 +46,7 @@
     },
     {
       "live": {
-        "id": "light.demo",
+        "id": "light.demo_lamp",
         "path": [
           "state"
         ],

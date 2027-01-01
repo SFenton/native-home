@@ -21,9 +21,30 @@
       }
     ]
   },
-  "events": [],
+  "events": [
+    {
+      "call": {
+        "id": "first",
+        "controlKey": "tile/open",
+        "visualSite": "tile"
+      }
+    },
+    {
+      "call": {
+        "id": "first",
+        "controlKey": "tile/stop",
+        "visualSite": "tile"
+      }
+    },
+    {
+      "settle": "first"
+    },
+    {
+      "settle": "first"
+    }
+  ],
   "expected": {
-    "state": "running",
+    "state": "succeeded",
     "sent": [
       "first",
       "first"

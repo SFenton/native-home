@@ -1,0 +1,96 @@
+{
+  "format": 1,
+  "name": "action-engine-undo-originating-result",
+  "subject": {
+    "kind": "undo",
+    "steps": [
+      {
+        "type": "call-service",
+        "domain": "script",
+        "service": "demo_action",
+        "id": "first",
+        "returnResponse": true
+      }
+    ],
+    "undo": {
+      "message": {
+        "type": "literal",
+        "value": "Changed."
+      },
+      "action": {
+        "steps": [
+          {
+            "type": "call-service",
+            "domain": "script",
+            "service": "demo_action",
+            "id": "undo",
+            "data": {
+              "type": "object",
+              "fields": {
+                "value": {
+                  "type": "read",
+                  "from": {
+                    "type": "result",
+                    "operation": "first",
+                    "path": [
+                      "id"
+                    ]
+                  },
+                  "as": "number",
+                  "missing": "unavailable"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "observeRequests": true
+  },
+  "events": [
+    {
+      "start": true
+    },
+    {
+      "settle": "first",
+      "response": {
+        "id": 42
+      },
+      "expect": {
+        "toast": true
+      }
+    },
+    {
+      "undo": true,
+      "expect": {
+        "sent": [
+          "first",
+          "undo"
+        ]
+      }
+    },
+    {
+      "settle": "undo"
+    }
+  ],
+  "expected": {
+    "state": "succeeded",
+    "sent": [
+      "first",
+      "undo"
+    ],
+    "toast": true,
+    "requests": [
+      {
+        "id": "first",
+        "data": {}
+      },
+      {
+        "id": "undo",
+        "data": {
+          "value": 42
+        }
+      }
+    ]
+  }
+}

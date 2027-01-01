@@ -21,7 +21,26 @@
       }
     ]
   },
-  "events": [],
+  "events": [
+    {
+      "call": {
+        "id": "first",
+        "policy": "latest"
+      }
+    },
+    {
+      "call": {
+        "id": "first",
+        "policy": "latest"
+      }
+    },
+    {
+      "settle": "first"
+    },
+    {
+      "settle": "first"
+    }
+  ],
   "expected": {
     "state": "succeeded",
     "sent": [

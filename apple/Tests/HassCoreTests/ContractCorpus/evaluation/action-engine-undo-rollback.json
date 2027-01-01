@@ -19,7 +19,8 @@
         "value": "Changed."
       },
       "rollback": true
-    }
+    },
+    "observeLocal": true
   },
   "events": [
     {

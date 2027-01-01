@@ -80,4 +80,31 @@ final class ServerUIActionEngineTests: XCTestCase {
         await undo?()
         XCTAssertEqual(local, .string("before"))
     }
+
+    @MainActor
+    func testSensitiveUndoPromptsBeforeSendingAndRejectionSendsNothing() async {
+        var sent: [String] = [], prompts: [String] = []
+        var host = ServerUIActionHost { call in sent.append(call.id); return .null }
+        host.confirm = { step, _ in prompts.append(step["id"]?.string ?? ""); return false }
+        let engine = ServerUIActionEngine(host: host)
+        let sequence = ServerUIActionSequence(evaluating: .object([
+            "steps": .array([.object(["type": .string("call-service"), "id": .string("first"), "domain": .string("script"), "service": .string("demo_action")])]),
+            "undo": .object([
+                "message": .object(["type": .string("literal"), "value": .string("Changed.")]),
+                "action": .object(["steps": .array([.object([
+                    "type": .string("call-service"), "id": .string("unlock"), "domain": .string("lock"), "service": .string("unlock"),
+                    "confirmation": .object(["type": .string("additional"), "style": .string("alert"), "title": .string("Unlock?"),
+                                             "confirmLabel": .string("Unlock"), "cancelLabel": .string("Cancel"), "destructive": .bool(true)])
+                ])])])
+            ])
+        ]))
+        var undo: (@MainActor () async -> Void)?
+        let outcome = await engine.sequence(sequence, controlKey: "control") { _, _, _, action in undo = action }
+        XCTAssertEqual(outcome.state, .succeeded)
+        XCTAssertEqual(sent, ["first"])
+        XCTAssertNotNil(undo)
+        await undo?()
+        XCTAssertEqual(prompts, ["unlock"])
+        XCTAssertEqual(sent, ["first"])
+    }
 }

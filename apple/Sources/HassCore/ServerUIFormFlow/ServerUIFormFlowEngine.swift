@@ -141,7 +141,10 @@ public final class ServerUIFormFlowEngine {
     /// The draft ids the viewer has edited or cleared.
     public private(set) var touched: Set<String> = []
     /// The current state of every authored operation.
-    public private(set) var states: [String: ServerUIFormFlow.Operation.State] = [:]
+    public var states: [String: ServerUIFormFlow.Operation.State] {
+        if closed { return closedStates }
+        return Dictionary(uniqueKeysWithValues: flow.operations.map { ($0.id, operationState($0.id)) })
+    }
     /// The current status message, if any.
     public private(set) var status: ServerUIFormFlowStatus?
     /// The current blocking error text, if any.
@@ -150,7 +153,7 @@ public final class ServerUIFormFlowEngine {
     public private(set) var done = false
     /// Whether this engine has been closed.
     public private(set) var closed = false
-    public var blockingFailureMessage: String? { blockedOperation().map { failureMessages[$0.id] ?? text($0.failureText) } }
+    public var blockingFailureMessage: String? { blockedOperation().map { failureMessage($0.id) ?? text($0.failureText) } }
     public var hasUnrecoverableSubmitBlock: Bool {
         flow.operations.contains { $0.blocksSubmit && states[$0.id] == .failed && !flow.submit.ensure.contains($0.id) }
     }
@@ -168,12 +171,9 @@ public final class ServerUIFormFlowEngine {
     @ObservationIgnored private let host: any ServerUIFormFlowHost
     @ObservationIgnored private let draftDefinitions: [String: ServerUIFormFlow.DraftKey]
     @ObservationIgnored private let operationDefinitions: [String: ServerUIFormFlow.Operation]
-    @ObservationIgnored private var generations: [String: Int] = [:]
     @ObservationIgnored private var results: [String: JSONValue] = [:]
-    @ObservationIgnored private var lastSuccess: [String: ServerUIFormFlowOperationInput] = [:]
-    @ObservationIgnored private var failureMessages: [String: String] = [:]
-    @ObservationIgnored private var inFlight: [String: InFlight] = [:]
-    @ObservationIgnored private var tickets: [String: Int] = [:]
+    @ObservationIgnored private var closedStates: [String: ServerUIFormFlow.Operation.State] = [:]
+    @ObservationIgnored private var closedFailures: [String: String] = [:]
     @ObservationIgnored private var uuidNumbers: [String: Int] = [:]
     @ObservationIgnored private var pendingCalls: [ServerUIFormFlowCallSnapshot] = []
     @ObservationIgnored private var history: [Int] = []
@@ -191,12 +191,6 @@ public final class ServerUIFormFlowEngine {
 
     typealias Fingerprinter = @MainActor (JSONValue?, JSONValue) async -> String
     typealias ByteCounter = @MainActor (JSONValue) async -> Int
-
-    private struct InFlight {
-        let input: ServerUIFormFlowOperationInput
-        let generation: Int
-        let task: Task<Void, Never>
-    }
 
     @MainActor
     private final class VoidRace {
@@ -245,10 +239,6 @@ public final class ServerUIFormFlowEngine {
         actionEngine = ServerUIActionEngine(host: actionHost)
         draftDefinitions = Dictionary(uniqueKeysWithValues: flow.draft.map { ($0.key, $0) })
         operationDefinitions = Dictionary(uniqueKeysWithValues: flow.operations.map { ($0.id, $0) })
-        for operation in flow.operations {
-            states[operation.id] = .idle
-            generations[operation.id] = 0
-        }
         for definition in flow.draft {
             guard let initial = definition.initial,
                   let value = initial.evaluate(reading(input: nil)).json else { continue }
@@ -386,14 +376,10 @@ public final class ServerUIFormFlowEngine {
     /// Ends the session and abandons every running generation.
     public func close() {
         guard !closed else { return }
+        closedStates = operationState()
+        for operation in flow.operations where closedStates[operation.id] == .running { closedStates[operation.id] = .idle }
+        closedFailures = Dictionary(uniqueKeysWithValues: flow.operations.compactMap { operation in actionEngine.failure(operation.id).map { (operation.id, $0) } })
         actionEngine.clear()
-        for operation in flow.operations where states[operation.id] == .running {
-            abandon(operation.id)
-            generations[operation.id, default: 0] += 1
-            states[operation.id] = .idle
-            inFlight[operation.id] = nil
-            failureMessages[operation.id] = nil
-        }
         closed = true
     }
 
@@ -482,23 +468,13 @@ public final class ServerUIFormFlowEngine {
         stepIndex = index
         visitedSteps.insert(index)
         status = nil
-        error = blockingFailureMessage
-        status = error.map { ServerUIFormFlowStatus(text: $0, severity: .error) }
+        error = nil
         await runActions(flow.steps[index].onEnter, byUser: false)
     }
 
     private func cancel(_ id: String) {
         guard operationDefinitions[id] != nil else { return }
-        abandon(id)
-        generations[id, default: 0] += 1
-        states[id] = .idle
-        inFlight[id] = nil
-        failureMessages[id] = nil
-    }
-
-    private func abandon(_ id: String) {
         actionEngine.cancel(id)
-        if let ticket = tickets.removeValue(forKey: id) { actionEngine.releaseReservation(ticket) }
     }
 
     // MARK: Draft and evaluation
@@ -605,164 +581,91 @@ public final class ServerUIFormFlowEngine {
                                 waitForCompletion: Bool = true) async {
         guard !closed, let operation = operationDefinitions[id] else { return }
         if operation.when.map({ condition($0) }) == false {
-            abandon(id)
-            generations[id, default: 0] += 1
-            states[id] = .skipped
-            inFlight[id] = nil
-            failureMessages[id] = nil
+            actionEngine.skip(id)
             return
         }
         if clearStatus {
             status = nil
             error = nil
         }
-        failureMessages[id] = nil
 
         let evaluated: ServerUIFormFlowOperationInput
         do {
             evaluated = try ServerUIFormFlowData.operationInput(for: operation, reading: reading(input: input))
         } catch {
-            let generation = (generations[id] ?? 0) + 1
-            generations[id] = generation
-            states[id] = .running
-            fail(operation, generation: generation, cause: error)
+            actionEngine.rejectUnresolved(id, message: text(operation.failureText))
+            fail(operation, cause: error)
             return
         }
 
-        let reusesInput = sameInput || operation.reuse
-        if reusesInput, let existing = inFlight[id], inputsMatch(evaluated, existing.input) {
-            if waitForCompletion { await existing.task.value }
-            return
-        }
-        if reusesInput, let lastSuccess = lastSuccess[id], inputsMatch(evaluated, lastSuccess) {
-            states[id] = .succeeded
-            return
-        }
-
-        abandon(id)
-        let generation = (generations[id] ?? 0) + 1
-        generations[id] = generation
-        states[id] = .running
-        let ticket = actionEngine.reserve()
-        tickets[id] = ticket
-        let task: Task<Void, Never> = Task { @MainActor [weak self] in
-            guard let self else { return }
-            let fingerprint = await self.fingerprintInput(evaluated.target, evaluated.data)
-            guard !self.closed, generation == self.generations[id], self.states[id] == .running else {
-                self.actionEngine.releaseReservation(ticket)
-                return
-            }
-            let prepared = ServerUIFormFlowOperationInput(
-                target: evaluated.target, data: evaluated.data, fingerprint: fingerprint
-            )
-            let callInput = self.withIdempotency(operation: operation, target: evaluated.target,
-                                                 data: evaluated.data, fingerprint: fingerprint)
-            let requestBytes = await self.countBytes(callInput.data)
-            guard !self.closed, generation == self.generations[id], self.states[id] == .running else {
-                self.actionEngine.releaseReservation(ticket)
-                return
-            }
-            guard requestBytes <= ServerUIFormFlowData.maximumRequestBytes else {
-                self.actionEngine.releaseReservation(ticket)
-                self.fail(operation, generation: generation,
-                          cause: ServerUIFormFlowData.EvaluationError.requestPayloadTooLarge)
-                return
-            }
-            await self.run(operation, id: id, generation: generation, callInput: callInput,
-                           input: prepared, captureInput: input, ticket: ticket)
-        }
-        inFlight[id] = InFlight(input: evaluated, generation: generation, task: task)
-        if waitForCompletion {
-            await task.value
-            if inFlight[id]?.generation == generation { inFlight[id] = nil }
-        } else {
-            Task { @MainActor [weak self] in
-                await task.value
-                if self?.inFlight[id]?.generation == generation { self?.inFlight[id] = nil }
-            }
-        }
-    }
-
-    private func inputsMatch(_ lhs: ServerUIFormFlowOperationInput,
-                              _ rhs: ServerUIFormFlowOperationInput) -> Bool {
-        lhs.target == rhs.target && lhs.data == rhs.data
-    }
-
-    private func run(_ operation: ServerUIFormFlow.Operation, id: String, generation: Int,
-                     callInput: (target: JSONValue?, data: JSONValue), input: ServerUIFormFlowOperationInput,
-                     captureInput: JSONValue?, ticket: Int) async {
-        guard !closed, generation == generations[id], states[id] == .running else { return }
-        pendingCalls.append(ServerUIFormFlowCallSnapshot(id: id, service: operation.service,
-                                                         target: callInput.target, data: callInput.data))
         let parts = operation.service.split(separator: ".", maxSplits: 1).map(String.init)
-        guard parts.count == 2 else { fail(operation, generation: generation); return }
+        guard parts.count == 2 else { actionEngine.rejectUnresolved(id, message: text(operation.failureText)); fail(operation); return }
         var request = ServerUINormalizedCall(id: id, domain: parts[0], service: parts[1])
-        request.target = callInput.target
-        request.data = callInput.data
+        request.target = evaluated.target
+        request.data = evaluated.data
         request.timeoutMs = Int(operation.timeoutSeconds) * 1000
         request.response = operation.kind == .response
         request.idempotencyKey = operation.idempotencyKey
-        request.policy = .replace
-        let outcome = await actionEngine.call(request, controlKey: id, visualSite: id, policy: .replace, queue: true, queueTicket: ticket)
-        guard !closed, generation == generations[id], states[id] == .running else { return }
-        guard outcome.state == .succeeded, let response = outcome.result else {
-            if outcome.state != .superseded { fail(operation, generation: generation, cause: ServerUIActionFailure.transport) }
-            return
+        request.policy = sameInput || operation.reuse ? .reuse : .replace
+        request.fingerprintInput = fingerprintInput
+        request.countBytes = countBytes
+        request.failureMessage = { [weak self] response in
+            guard let self else { return "" }
+            return self.text(operation.failureText, current: response.map { (id, $0) })
         }
-        guard !closed, generation == generations[id], states[id] == .running else { return }
-        guard await countBytes(response) <= ServerUIFormFlowData.maximumResponseBytes else {
-            guard !closed, generation == generations[id], states[id] == .running else { return }
-            fail(operation, generation: generation,
-                 cause: ServerUIFormFlowData.EvaluationError.responsePayloadTooLarge)
-            return
+        request.started = { [weak self] call in
+            guard let self else { return }
+            if let key = operation.idempotencyKey, let value = call.data[key]?.string, self.uuidNumbers[value] == nil {
+                self.uuidNumbers[value] = self.uuidNumbers.count + 1
+            }
+            self.pendingCalls.append(ServerUIFormFlowCallSnapshot(id: id, service: operation.service, target: call.target, data: call.data))
         }
-        guard !closed, generation == generations[id], states[id] == .running else { return }
-        let current = (id: id, response: response)
-        if let failWhen = operation.failWhen, condition(failWhen, current: current) {
-            fail(operation, generation: generation, response: response)
-            return
+        request.accept = { [weak self] response in
+            guard let self else { return false }
+            guard let failWhen = operation.failWhen else { return true }
+            return !self.condition(failWhen, current: (id, response))
         }
-        results[id] = response
-        states[id] = .succeeded
-        lastSuccess[id] = input
+        request.succeeded = { [weak self] response in self?.succeeded(operation, response: response, captureInput: input) }
+        request.failed = { [weak self] response in
+            self?.fail(operation, response: response, cause: response == nil ? ServerUIActionFailure.transport : nil)
+        }
+        if waitForCompletion { _ = await actionEngine.call(request, controlKey: id, visualSite: id, queue: true) }
+        else { Task { @MainActor [weak self] in _ = await self?.actionEngine.call(request, controlKey: id, visualSite: id, queue: true) } }
+    }
+
+    private func succeeded(_ operation: ServerUIFormFlow.Operation, response: JSONValue, captureInput: JSONValue?) {
+        guard !closed else { return }
+        let current = (id: operation.id, response: response)
+        results[operation.id] = response
         for assignment in operation.assign {
-            guard generation == generations[id] else { return }
             if let when = assignment.when, !condition(when, current: current) { continue }
             if assignment.policy == .untouched, touched.contains(assignment.key) { continue }
-            if let value = evaluate(assignment.value, input: captureInput, current: current) {
-                _ = assignDraft(assignment.key, value: value, byUser: false)
-            }
+            if let value = evaluate(assignment.value, input: captureInput, current: current) { _ = assignDraft(assignment.key, value: value, byUser: false) }
         }
         if let matched = operation.status.first(where: { condition($0.when, current: current) }) {
             status = ServerUIFormFlowStatus(text: text(matched.text, current: current), severity: matched.severity)
         }
+        if !operation.then.isEmpty {
+            Task { @MainActor [weak self] in await self?.follow(operation, input: captureInput) }
+        }
+    }
+
+    private func follow(_ operation: ServerUIFormFlow.Operation, input: JSONValue?) async {
         for next in operation.then {
-            await startOperation(next, input: captureInput, sameInput: false, clearStatus: false,
+            await startOperation(next, input: input, sameInput: false, clearStatus: false,
                                  waitForCompletion: false)
         }
     }
 
-    private func withIdempotency(operation: ServerUIFormFlow.Operation,
-                                 target: JSONValue?, data: JSONValue,
-                                 fingerprint: String) -> (target: JSONValue?, data: JSONValue) {
-        guard let key = operation.idempotencyKey else { return (target, data) }
-        let result = actionEngine.idempotent(operation.id, key: key, data: data, fingerprint: fingerprint)
-        if let value = actionEngine.idempotencyValue(operation.id), uuidNumbers[value] == nil { uuidNumbers[value] = uuidNumbers.count + 1 }
-        return (target, result)
-    }
-
-    private func fail(_ operation: ServerUIFormFlow.Operation, generation: Int,
-                      response: JSONValue? = nil, cause: (any Error)? = nil) {
-        guard generation == generations[operation.id] else { return }
-        states[operation.id] = .failed
+    private func fail(_ operation: ServerUIFormFlow.Operation, response: JSONValue? = nil, cause: (any Error)? = nil) {
+        guard !closed else { return }
         let message = text(operation.failureText, current: response.map { (operation.id, $0) })
-        failureMessages[operation.id] = message
         if !message.isEmpty {
             error = message
             status = ServerUIFormFlowStatus(text: message, severity: .error)
         }
         if let cause {
-            Self.logger.error("Form flow operation \(operation.id, privacy: .private) generation \(generation, privacy: .public) failed: \(String(describing: cause), privacy: .private)")
+            Self.logger.error("Form flow operation \(operation.id, privacy: .private) failed: \(String(describing: cause), privacy: .private)")
         }
     }
 
@@ -783,7 +686,7 @@ public final class ServerUIFormFlowEngine {
         }
         for id in flow.submit.ensure { await startOperation(id, sameInput: true) }
         if let blocked = blockedOperation() {
-            let message = failureMessages[blocked.id] ?? text(blocked.failureText)
+            let message = failureMessage(blocked.id) ?? text(blocked.failureText)
             error = message
             status = message.isEmpty ? nil : ServerUIFormFlowStatus(text: message, severity: .error)
             return
@@ -857,8 +760,20 @@ public final class ServerUIFormFlowEngine {
     private func submitReady() -> Bool { !blockingBusy() && !hasUnrecoverableSubmitBlock }
 
     private func operationState() -> [String: ServerUIFormFlow.Operation.State] {
-        Dictionary(uniqueKeysWithValues: flow.operations.map { ($0.id, states[$0.id] ?? .idle) })
+        states
     }
+
+    private func operationState(_ id: String) -> ServerUIFormFlow.Operation.State {
+        switch actionEngine.state(id) {
+        case .idle, .cancelled, .ignored, .superseded: .idle
+        case .running: .running
+        case .succeeded: .succeeded
+        case .failed: .failed
+        case .skipped: .skipped
+        }
+    }
+
+    private func failureMessage(_ id: String) -> String? { closed ? closedFailures[id] : actionEngine.failure(id) }
 
     // MARK: Fields and calls
 

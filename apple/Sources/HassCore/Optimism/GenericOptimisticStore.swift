@@ -111,7 +111,7 @@ public final class GenericOptimisticStore {
                     let before = localValue?(id)
                     setLocal?(id, entry.layer.value)
                     snapshots[owner, default: []].append(Snapshot(state: id, before: before, after: entry.layer.value))
-                } else if case .entity(_, let path) = target, path == ["state"], entry.layer.holdMs != nil {
+                } else if case .entity = target {
                     layers[target]?[index].accepted = true
                     continue
                 } else if case .pipeline = target {
@@ -163,10 +163,13 @@ public final class GenericOptimisticStore {
                 let confirmed: Bool
                 switch entry.layer.op {
                 case "remove": confirmed = match == nil
-                case "patch": confirmed = match != nil && (entry.layer.value.object?.allSatisfy { match?[$0.key] == $0.value } ?? false)
+                case "patch", "insert":
+                    confirmed = match?.object != nil && (entry.layer.value.object?.allSatisfy { match?[$0.key] == $0.value } ?? false)
                 default: confirmed = match != nil
                 }
-                if entry.layer.clearOn == .liveChange && entry.accepted || confirmed { remove(entry.layer.owner, only: target) }
+                if entry.layer.clearOn == .liveChange && entry.accepted || entry.layer.clearOn == .confirmation && confirmed {
+                    remove(entry.layer.owner, only: target)
+                }
             }
         }
     }
