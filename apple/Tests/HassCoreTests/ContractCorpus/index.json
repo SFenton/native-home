@@ -17473,6 +17473,65 @@
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/action/arguments/record"
       }
+    },
+    {
+      "file": "accept/form-flow-v2-fields.json",
+      "outcome": "accept",
+      "note": "Structured form fields and whole draft data compile."
+    },
+    {
+      "file": "accept/schedule-editor-v2-json.json",
+      "outcome": "accept",
+      "note": "A JSON schedule uses point entries and weekday grouping."
+    },
+    {
+      "file": "accept/bound-v2-color-picker.json",
+      "outcome": "accept",
+      "note": "The color-picker bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-text-submit.json",
+      "outcome": "accept",
+      "note": "The text-submit bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-time-picker.json",
+      "outcome": "accept",
+      "note": "The time-picker bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-date-picker.json",
+      "outcome": "accept",
+      "note": "The date-picker bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-slider.json",
+      "outcome": "accept",
+      "note": "The slider bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-button.json",
+      "outcome": "accept",
+      "note": "The button bound input compiles."
+    },
+    {
+      "file": "reject/form-flow-v2-data-exclusive.json",
+      "outcome": "reject",
+      "note": "Value and draft cannot coexist on one data entry.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/flow/operations/0/data/0/key"
+      }
+    },
+    {
+      "file": "accept/form-flow-v2-attachments.json",
+      "outcome": "accept",
+      "note": "Attachments upload during Submit and emit a list."
+    },
+    {
+      "file": "accept/bound-v2-inputs.json",
+      "outcome": "accept",
+      "note": "Hold, text, time, date and decimal slider in one page."
     }
   ]
 }

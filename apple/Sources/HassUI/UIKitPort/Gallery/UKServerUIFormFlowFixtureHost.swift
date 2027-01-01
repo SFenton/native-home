@@ -66,8 +66,8 @@ final class ServerUIFormFlowFixtureHost: ServerUIFormFlowHost {
     func refresh(_ target: ServerUIFormFlow.Refresh) async throws {}
     func sleep(_ duration: Duration) async throws { try await Task.sleep(for: duration) }
     func serviceNames() async throws -> Set<String> {
-        ["evershelf.resolve_barcode", "evershelf.prepare_scanned_product", "evershelf.suggest_location",
-         "evershelf.read_expiry_image", "evershelf.add_scanned_item"]
+        ["demo_catalog.lookup_code", "demo_catalog.prepare_entry", "demo_catalog.suggest_group",
+         "demo_catalog.read_date_image", "demo_catalog.save_entry"]
     }
 
     private func delay(for id: String, call: Int) -> Int64 {

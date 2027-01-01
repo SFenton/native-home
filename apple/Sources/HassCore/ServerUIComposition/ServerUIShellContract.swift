@@ -13,6 +13,14 @@ extension ServerUICompositionDocument {
             case .boolean(let value): .bool(value)
             }
         }
+        public init?(json: JSONValue) {
+            switch json {
+            case .string(let value): self = .string(value)
+            case .number(let value): self = .number(value)
+            case .bool(let value): self = .boolean(value)
+            default: return nil
+            }
+        }
     }
 
     /// Closed validation, shared by local controls and native domain draft adapters.

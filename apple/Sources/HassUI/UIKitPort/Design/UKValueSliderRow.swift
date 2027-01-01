@@ -1,5 +1,6 @@
 #if os(iOS)
 import HassDesign
+import HassCore
 import UIKit
 
 /// One adjustable authored value row; direct consumers and gesture owners share the same control.
@@ -19,7 +20,7 @@ final class UKValueSliderRow: UKRowView {
     var value: Double {
         didSet {
             guard value != oldValue else { return }
-            slider.value = Float(value)
+            slider.value = Float(ServerUINumberGrid.index(value, min: range.lowerBound, max: range.upperBound, step: step))
             show()
         }
     }
@@ -28,6 +29,8 @@ final class UKValueSliderRow: UKRowView {
     }
     private let slider = UISlider()
     private var began = false
+    private var tickLabels: [Double: String] = [:]
+    private var tickInterval: Double?
 
     init(_ title: String, value: Double, identifier: String, range: ClosedRange<Double> = 0...100,
          step: Double = 5, format: String? = nil, horizontalPadding: CGFloat? = nil,
@@ -35,9 +38,13 @@ final class UKValueSliderRow: UKRowView {
         self.title = title; self.identifier = identifier; self.range = range; self.step = step; self.format = format
         self.value = value; self.onChange = onChange
         var content = UKRowContent(title, style: .form)
+        content.titleInk = .label; content.valueInk = .label
         content.horizontalPadding = horizontalPadding; content.outerInsets = insets
         super.init(content)
-        slider.minimumValue = Float(range.lowerBound); slider.maximumValue = Float(range.upperBound); slider.value = Float(value)
+        slider.minimumValue = 0; slider.maximumValue = Float(ServerUINumberGrid.count(min: range.lowerBound, max: range.upperBound, step: step)); slider.value = Float(ServerUINumberGrid.index(value, min: range.lowerBound, max: range.upperBound, step: step))
+        slider.minimumTrackTintColor = .systemBlue; slider.maximumTrackTintColor = .systemGray3
+        slider.tintColor = .systemBlue; slider.thumbTintColor = .systemBlue
+        slider.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
         slider.addAction(UIAction { [weak self] _ in self?.slid() }, for: .valueChanged)
         slider.addAction(UIAction { [weak self] _ in self?.start() }, for: .touchDown)
         slider.addAction(UIAction { [weak self] _ in self?.end() }, for: [.touchUpInside, .touchUpOutside])
@@ -48,23 +55,37 @@ final class UKValueSliderRow: UKRowView {
         show()
     }
 
+    func ticks(interval: Double, labels: [Double: String]) {
+        tickInterval = interval; tickLabels = labels
+        let marks = UIStackView(); marks.axis = .horizontal; marks.distribution = .equalSpacing
+        let count = Int(((range.upperBound - range.lowerBound) / interval).rounded())
+        for index in 0...min(count, 40) {
+            let value = range.lowerBound + Double(index) * interval
+            let label = UILabel(); label.font = .preferredFont(forTextStyle: .caption2); label.textColor = .label
+            label.text = labels[value] ?? (index == 0 || index == count ? value.formatted(.number.precision(.fractionLength(0...6))) : "·")
+            marks.addArrangedSubview(label)
+        }
+        setBody(nil)
+        let column = UIStackView(arrangedSubviews: [slider, marks]); column.axis = .vertical; setBody(column)
+    }
+
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     override var accessibilityElements: [Any]? { get { nil } set {} }
 
     private func text(_ value: Double) -> String {
         if let format { return format.replacingOccurrences(of: "{value}", with: value.formatted(.number.precision(.fractionLength(0...6)))) }
-        return "\(Int(value))%"
+        return value.formatted(.number.precision(.fractionLength(0...6))) + "%"
     }
 
     private func show() {
         var content = rowContent
-        content.value = text(value); update(content)
-        accessibilityValue = format == nil ? "\(Int(value)) percent" : text(value)
+        content.titleInk = .label; content.valueInk = .label; content.value = text(value); update(content)
+        accessibilityValue = tickLabels[value] ?? (format == nil ? "\(text(value)) percent" : text(value))
     }
 
     private func snapped(_ raw: Double) -> Double {
-        let offset = ((raw - range.lowerBound) / step).rounded() * step
-        return min(range.upperBound, max(range.lowerBound, range.lowerBound + offset))
+        let index = Int(((raw - range.lowerBound) / step).rounded())
+        return min(range.upperBound, max(range.lowerBound, ServerUINumberGrid.value(min: range.lowerBound, step: step, index: index)))
     }
 
     private func start() {
@@ -74,8 +95,9 @@ final class UKValueSliderRow: UKRowView {
 
     private func slid() {
         start()
-        let snapped = snapped(Double(slider.value))
-        slider.value = Float(snapped)
+        let index = Int(slider.value.rounded())
+        let snapped = ServerUINumberGrid.value(min: range.lowerBound, step: step, index: index)
+        slider.value = Float(index)
         guard snapped != value else { return }
         value = snapped; UKTapFeedback.step(); onChange(snapped)
     }

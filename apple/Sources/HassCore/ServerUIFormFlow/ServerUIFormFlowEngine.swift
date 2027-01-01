@@ -186,7 +186,19 @@ public final class ServerUIFormFlowEngine {
     @ObservationIgnored private let actionEngine: ServerUIActionEngine
     private var stepIndex = 0
     @ObservationIgnored private var lastDetectedAt = Date.distantPast
-    @ObservationIgnored private var captureBytes: Data?
+    @ObservationIgnored private var pendingInitial = Set<String>()
+    @ObservationIgnored private var assigned = Set<String>()
+    @ObservationIgnored private var choices: [String: [ServerUIFormFlow.Option]] = [:]
+    @ObservationIgnored private var choiceStates: [String: String] = [:]
+    @ObservationIgnored private var bufferedChoices: [String: String] = [:]
+    @ObservationIgnored private var invalidChoices = Set<String>()
+    @ObservationIgnored private var rowNumbers: [String: Int] = [:]
+    @ObservationIgnored private var attachmentFiles: [String: [ServerUIUploadPayload]] = [:]
+    @ObservationIgnored private var uploadResults: [String: [String: JSONValue]] = [:]
+    @ObservationIgnored private var uploadFailures: [String: String] = [:]
+    @ObservationIgnored private var attachmentDirty = false
+    private var attachmentsRevision = 0
+    public private(set) var rowError: (key: String, row: String, field: String, message: String)?
 
     private static let logger = Logger(subsystem: "com.sfenton.home", category: "form-flow")
 
@@ -232,7 +244,7 @@ public final class ServerUIFormFlowEngine {
         var actionHost = ServerUIActionHost { call in
             let request = ServerUIFormFlowCallRequest(id: call.id, service: call.http == nil ? "\(call.domain).\(call.service)" : "",
                 target: call.target, data: call.data, timeout: .milliseconds(call.timeoutMs ?? 15000), response: call.response,
-                http: flow.operations.first(where: { $0.id == call.id })?.http, uploadData: call.uploadData, body: call.http?.body)
+                http: flow.operations.first(where: { $0.id == call.id || call.id.hasPrefix($0.id + "#") })?.http, upload: call.upload, body: call.http?.body)
             do { return try await host.call(request) }
             catch let error as ServerUIFormFlowHostError where error == .timeout { throw ServerUIActionFailure.timeout }
         }
@@ -241,12 +253,32 @@ public final class ServerUIFormFlowEngine {
         actionHost.sleep = { try? await host.sleep(.milliseconds($0)) }
         actionEngine = ServerUIActionEngine(host: actionHost)
         draftDefinitions = Dictionary(uniqueKeysWithValues: flow.draft.map { ($0.key, $0) })
-        operationDefinitions = Dictionary(uniqueKeysWithValues: flow.operations.map { ($0.id, $0) })
+        operationDefinitions = Dictionary(flow.operations.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for definition in flow.draft {
+            if let initial = flow.initialValues[definition.key] {
+                let result: ServerUIReadResult
+                switch initial {
+                case .operand(let operand): result = operand.evaluate(reading(input: nil))
+                case .structured(let read): result = read.value(in: reader)
+                }
+                switch result {
+                case .value(.null): continue
+                case .value(let value):
+                    if assignDraft(definition.key, value: value, byUser: false) { continue }
+                case .loading: pendingInitial.insert(definition.key)
+                case .unavailable: break
+                }
+            }
             guard let initial = definition.initial,
                   let value = initial.evaluate(reading(input: nil)).json else { continue }
             _ = assignDraft(definition.key, value: value, byUser: false)
         }
+        for definition in flow.draft where definition.kind == .records {
+            if draft[definition.key] == nil, (definition.minItems ?? 0) > 0 {
+                draft[definition.key] = .array((0..<(definition.minItems ?? 0)).map { _ in newRow(definition.key) })
+            }
+        }
+        reconcile()
         let onEnter = flow.steps[0].onEnter
         var asyncIndex = 0
         while asyncIndex < onEnter.count,
@@ -287,7 +319,12 @@ public final class ServerUIFormFlowEngine {
     /// Sets a scalar draft value from a user edit.
     public func set(_ key: String, _ value: JSONValue) {
         guard !closed else { return }
+        if let def = draftDefinitions[key], def.kind == .choice, def.optionsFrom != nil, choiceStates[key] == "loading", choices[key] == nil {
+            if case .string(let value) = value { bufferedChoices[key] = value }
+            return
+        }
         _ = assignDraft(key, value: value, byUser: true)
+        if defExists(key) { invalidChoices.remove(key) }
         status = nil
         error = nil
     }
@@ -297,6 +334,8 @@ public final class ServerUIFormFlowEngine {
         guard !closed else { return }
         draft[key] = nil
         touched.insert(key)
+        invalidChoices.remove(key)
+        bufferedChoices[key] = nil
         status = nil
         error = nil
     }
@@ -344,18 +383,19 @@ public final class ServerUIFormFlowEngine {
 
     /// Supplies a photo data URL to the active camera's actions.
     public func capture(_ dataURL: String) async {
-        captureBytes = nil
         await awaitOpen()
         let photo = flow.steps[stepIndex].groups.flatMap(\.fields).lazy.compactMap { field -> ServerUIFormFlow.Photo? in
             if case let .camera(.photo(photo)) = field.control { photo } else { nil }
         }.first
         guard !closed, let photo else { return }
-        await runActions(photo.onCapture, byUser: true, input: .string(dataURL))
+        let raw = dataURL.split(separator: ",", maxSplits: 1).last.flatMap { Data(base64Encoded: String($0)) }
+        var upload: ServerUIUploadPayload?
+        if let raw { upload = await ServerUIUploadPayload.make(id: UUID().uuidString, data: raw, contentType: "image/jpeg", filename: "capture.jpg") }
+        await runActions(photo.onCapture, byUser: true, input: .string(dataURL), upload: upload)
     }
 
     /// Supplies raw camera bytes; only legacy service operations encode them as a data URL.
     public func capture(_ data: Data) async {
-        captureBytes = data
         await awaitOpen()
         let photo = flow.steps[stepIndex].groups.flatMap(\.fields).lazy.compactMap { field -> ServerUIFormFlow.Photo? in
             if case let .camera(.photo(photo)) = field.control { photo } else { nil }
@@ -363,7 +403,8 @@ public final class ServerUIFormFlowEngine {
         guard !closed, let photo else { return }
         let legacy = photo.onCapture.contains { if case .run(let id) = $0 { operationDefinitions[id]?.http == nil } else { false } }
         let input = legacy ? "data:image/jpeg;base64," + data.base64EncodedString() : ""
-        await runActions(photo.onCapture, byUser: true, input: .string(input))
+        let upload = await ServerUIUploadPayload.make(id: UUID().uuidString, data: data, contentType: "image/jpeg", filename: "capture.jpg")
+        await runActions(photo.onCapture, byUser: true, input: .string(input), upload: upload)
     }
 
     /// Whether the active navigation has a previous visit.
@@ -398,6 +439,8 @@ public final class ServerUIFormFlowEngine {
         for operation in flow.operations where closedStates[operation.id] == .running { closedStates[operation.id] = .idle }
         closedFailures = Dictionary(uniqueKeysWithValues: flow.operations.compactMap { operation in actionEngine.failure(operation.id).map { (operation.id, $0) } })
         actionEngine.clear()
+        attachmentFiles.removeAll(); uploadResults.removeAll(); uploadFailures.removeAll()
+        attachmentsRevision &+= 1
         closed = true
     }
 
@@ -418,7 +461,7 @@ public final class ServerUIFormFlowEngine {
             close()
             return .close
         }
-        if flow.exit?.withChanges == .confirm, !touched.isEmpty { return .confirmDiscard }
+        if flow.exit?.withChanges == .confirm, !touched.isEmpty || hasAttachmentChanges { return .confirmDiscard }
         close()
         return .close
     }
@@ -452,7 +495,7 @@ public final class ServerUIFormFlowEngine {
     }
 
     private func runActions(_ actions: [ServerUIFormFlow.Action], byUser: Bool, input: JSONValue? = nil,
-                            opening: Bool = false) async {
+                            opening: Bool = false, upload: ServerUIUploadPayload? = nil) async {
         if opening { releaseOpen() }
         for action in actions {
             if closed { return }
@@ -461,7 +504,7 @@ public final class ServerUIFormFlowEngine {
                 setValue(.set(key: key, value: value), byUser: byUser)
             case .run(let id):
                 let operation = operationDefinitions[id]
-                await startOperation(id, input: input, waitForCompletion: operation?.mode == .blocking)
+                await startOperation(id, input: input, waitForCompletion: operation?.mode == .blocking, upload: upload)
             case .cancel(let id):
                 cancel(id)
             case .next:
@@ -501,6 +544,7 @@ public final class ServerUIFormFlowEngine {
         guard let definition = draftDefinitions[key], let coerced = coerce(value, for: definition) else { return false }
         draft[key] = coerced
         if byUser { touched.insert(key) }
+        if !byUser { assigned.insert(key) }
         return true
     }
 
@@ -542,11 +586,192 @@ public final class ServerUIFormFlowEngine {
             guard case let .string(date) = value,
                   date.isEmpty || date.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return nil }
             return value
+        case .time:
+            guard case .string(let time) = value else { return nil }
+            if time.isEmpty { return value }
+            if time.range(of: #"^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$"#, options: .regularExpression) == nil { return nil }
+            return .string(String(time.prefix(5)))
+        case .stringList:
+            guard case .array(let items) = value else { return nil }
+            let strings = items.compactMap { item -> String? in
+                guard case .string(let text) = item else { return nil }
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                return trimmed.isEmpty ? nil : trimmed
+            }
+            guard strings.count == items.filter({ $0.string?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }).count,
+                  strings.count <= (definition.maxItems ?? 20), strings.count >= (definition.minItems ?? 0),
+                  strings.allSatisfy({ $0.utf16.count <= (definition.itemMaxLength ?? 200) }) else { return nil }
+            return .array(strings.map(JSONValue.string))
+        case .weekdays:
+            guard case .array(let items) = value else { return nil }
+            let days = Set(items.compactMap(\.string))
+            guard days.count == items.count, days.isSubset(of: Set(Weekday.allCases.map(\.rawValue))), days.count >= (definition.minItems ?? 0) else { return nil }
+            return .array(Weekday.allCases.map(\.rawValue).filter { days.contains($0) }.map(JSONValue.string))
+        case .records:
+            guard case .array(let items) = value, items.count <= (definition.maxItems ?? 50), items.count >= (definition.minItems ?? 0) else { return nil }
+            var rows: [JSONValue] = []
+            for item in items {
+                guard case .object(let object) = item, case .string = object["id"], case .object(let values) = object["values"] else { return nil }
+                var result: [String: JSONValue] = [:]
+                for (key, value) in values {
+                    guard let field = definition.fields?.first(where: { $0.key == key }), let coerced = coerce(value, for: field) else { return nil }
+                    result[key] = coerced
+                }
+                rows.append(.object(["id": object["id"]!, "values": .object(result)]))
+            }
+            return .array(rows)
         case .choice:
             guard case let .string(choice) = value,
-                  definition.options?.contains(where: { $0.value == choice }) == true else { return nil }
+                  (choices[definition.key] ?? definition.options)?.contains(where: { $0.value == choice }) == true else { return nil }
             return value
         }
+    }
+
+    private func defExists(_ key: String) -> Bool { draftDefinitions[key] != nil }
+    private func newRow(_ key: String) -> JSONValue {
+        rowNumbers[key, default: 0] += 1
+        var values: [String: JSONValue] = [:]
+        if let fields = draftDefinitions[key]?.fields {
+            for field in fields {
+                if let initial = field.initial, let value = initial.evaluate(reading(input: nil)).json, let coerced = coerce(value, for: field) { values[field.key] = coerced }
+            }
+        }
+        return .object(["id": .string("r\(rowNumbers[key]!)"), "values": .object(values)])
+    }
+    public func rows(_ key: String) -> [JSONValue] { draft[key]?.array ?? [] }
+    public func rowVisible(_ key: String, row: JSONValue, index: Int, predicate: ServerUIPredicate?) -> Bool {
+        guard let predicate else { return true }
+        var values: [String: JSONValue]
+        if case .object(let object)? = row["values"] { values = object } else { values = [:] }
+        if let fields = draftDefinitions[key]?.fields {
+            for field in fields where field.kind == .weekdays { values[field.key] = .number(Double(values[field.key]?.array?.count ?? 0)) }
+        }
+        return predicate.evaluate(EngineReading(base: reader, flow: FlowReading(draft: draft, touched: touched, results: results, states: operationState(), step: stepIndex, stepId: stepID, stepCount: flow.steps.count, input: nil), rowItem: .object(values), rowIndex: index)) == .yes
+    }
+    public func addRow(_ key: String) {
+        guard let definition = draftDefinitions[key], definition.kind == .records, rows(key).count < (definition.maxItems ?? 50) else { return }
+        draft[key] = .array(rows(key) + [newRow(key)]); touched.insert(key)
+    }
+    public func removeRow(_ key: String, rowId: String) {
+        guard let definition = draftDefinitions[key], rows(key).count > (definition.minItems ?? 0) else { return }
+        draft[key] = .array(rows(key).filter { $0["id"]?.string != rowId }); touched.insert(key)
+    }
+    public func moveRow(_ key: String, rowId: String, toIndex: Int) {
+        var values = rows(key)
+        guard let index = values.firstIndex(where: { $0["id"]?.string == rowId }), (0..<values.count).contains(toIndex) else { return }
+        values.insert(values.remove(at: index), at: toIndex); draft[key] = .array(values); touched.insert(key)
+    }
+    public func setRow(_ key: String, rowId: String, subKey: String, value: JSONValue) {
+        guard let field = draftDefinitions[key]?.fields?.first(where: { $0.key == subKey }), let coerced = coerce(value, for: field) else { return }
+        editRow(key, rowId: rowId, subKey: subKey, value: coerced)
+    }
+    public func clearRow(_ key: String, rowId: String, subKey: String) { editRow(key, rowId: rowId, subKey: subKey, value: nil) }
+    private func editRow(_ key: String, rowId: String, subKey: String, value: JSONValue?) {
+        var values = rows(key)
+        guard let index = values.firstIndex(where: { $0["id"]?.string == rowId }), case .object(var row) = values[index], case .object(var fields) = row["values"] else { return }
+        fields[subKey] = value; row["values"] = .object(fields); values[index] = .object(row); draft[key] = .array(values); touched.insert(key)
+    }
+    public func options(_ key: String) -> [ServerUIFormFlow.Option] { choices[key] ?? draftDefinitions[key]?.options ?? [] }
+    public func choiceState(_ key: String) -> String { choiceStates[key] ?? "ready" }
+    public func choiceInvalid(_ key: String) -> Bool { invalidChoices.contains(key) }
+    public func reconcile() {
+        for key in pendingInitial {
+            guard !touched.contains(key), !assigned.contains(key), let initial = flow.initialValues[key] else { continue }
+            let result: ServerUIReadResult
+            switch initial { case .operand(let operand): result = operand.evaluate(reading(input: nil)); case .structured(let read): result = read.value(in: reader) }
+            if case .loading = result { continue }
+            pendingInitial.remove(key)
+            if case .value(.null) = result { continue }
+            if case .value(let value) = result, assignDraft(key, value: value, byUser: false) { continue }
+            if let definition = draftDefinitions[key], let initial = definition.initial, let value = initial.evaluate(reading(input: nil)).json { _ = assignDraft(key, value: value, byUser: false) }
+        }
+        for definition in flow.draft where definition.optionsFrom != nil {
+            guard let config = definition.optionsFrom else { continue }
+            let state: String; let values: [JSONValue]
+            switch config.from {
+            case .records(let id):
+                let read = reader.readRecords(providerId: id); state = read.state; values = read.records
+            case .source(let read):
+                switch read.value(in: reader) {
+                case .loading: state = "loading"; values = []
+                case .unavailable: state = "error"; values = []
+                case .value(.array(let items)): state = items.isEmpty ? "empty" : "ready"; values = items
+                default: state = "error"; values = []
+                }
+            }
+            choiceStates[definition.key] = state
+            if state == "loading" || state == "error" || state == "unavailable" {
+                if choices[definition.key] == nil, let options = definition.options { choices[definition.key] = options }
+                continue
+            }
+            if state == "empty" { choices[definition.key] = []; continue }
+            if state == "ready" && values.isEmpty { choiceStates[definition.key] = "empty"; choices[definition.key] = []; continue }
+            var options: [ServerUIFormFlow.Option] = []; var seen = Set<String>()
+            for item in values.prefix(100) {
+                let raw = config.valuePath.map { Self.path(item, $0) } ?? item
+                let value: String?
+                if case .string(let text) = raw { value = text } else if case .number(let number) = raw, number.isFinite { value = ServerUIOperand.scalarText(.number(number)) } else { value = nil }
+                guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, seen.insert(value).inserted else { continue }
+                let label = (config.labelPath.map { Self.path(item, $0) } ?? raw)?.string ?? value
+                options.append(.init(value: value, label: label))
+            }
+            choices[definition.key] = options
+            if let buffered = bufferedChoices.removeValue(forKey: definition.key), options.contains(where: { $0.value == buffered }) { draft[definition.key] = .string(buffered) }
+            if let current = draft[definition.key]?.string, !options.contains(where: { $0.value == current }) { draft[definition.key] = nil; invalidChoices.insert(definition.key) }
+        }
+    }
+    private static func path(_ value: JSONValue, _ path: [String]) -> JSONValue { path.reduce(value) { $0[$1] ?? .null } }
+    public func attach(_ field: String, _ upload: ServerUIUploadPayload) -> Bool {
+        guard attachmentError(field, upload) == nil else { return false }
+        attachmentFiles[field, default: []].append(upload); attachmentDirty = true; attachmentsRevision &+= 1; return true
+    }
+    public func attachmentError(_ field: String, _ upload: ServerUIUploadPayload) -> String? {
+        guard let config = flow.steps.flatMap(\.groups).flatMap(\.fields).first(where: { $0.identity == field }),
+              case .attachments(let config) = config.control else { return "This attachment field is unavailable." }
+        let current = attachmentFiles[field] ?? []
+        if current.contains(where: { $0.id == upload.id }) { return "This attachment has already been added." }
+        if current.count >= config.maxFiles { return "You can add up to \(config.maxFiles) attachments." }
+        if upload.data.count > config.maxFileBytes { return "This file is too large." }
+        if attachmentFiles.values.flatMap({ $0 }).reduce(upload.data.count, { $0 + $1.data.count }) > 30 * 1024 * 1024 { return "Attachments exceed the 30 MB limit." }
+        if !config.accept.contains(where: { $0 == upload.contentType || $0.hasSuffix("/*") && upload.contentType.hasPrefix(String($0.dropLast())) }) { return "This file type is not supported." }
+        return nil
+    }
+    public func detach(_ field: String, id: String) {
+        attachmentFiles[field]?.removeAll { $0.id == id }; uploadResults[field]?[id] = nil
+        if uploadFailures[field] == id { uploadFailures[field] = nil }
+        attachmentDirty = true; attachmentsRevision &+= 1
+    }
+    public func attachments(_ field: String) -> [ServerUIUploadPayload] { _ = attachmentsRevision; return attachmentFiles[field] ?? [] }
+    public func failedAttachment(_ field: String) -> String? { _ = attachmentsRevision; return uploadFailures[field] }
+    public var hasAttachmentChanges: Bool { _ = attachmentsRevision; return attachmentDirty }
+    public var hasDraftChanges: Bool {
+        _ = attachmentsRevision
+        if !touched.isEmpty || attachmentDirty { return true }
+        return flow.draft.contains { definition in
+            guard let initial = definition.initial, let value = initial.evaluate(reading(input: nil)).json else { return false }
+            return draft[definition.key] != value
+        }
+    }
+    public func retry(_ field: String, id: String) async { await upload(field, id: id) }
+    private func upload(_ field: String, id: String) async {
+        guard let config = flow.steps.flatMap(\.groups).flatMap(\.fields).first(where: { $0.identity == field }),
+              case .attachments(let settings) = config.control, let file = attachmentFiles[field]?.first(where: { $0.id == id }),
+              let operation = operationDefinitions[settings.operation] else { return }
+        attachmentsRevision &+= 1
+        await startOperation(operation.id, waitForCompletion: true, upload: file)
+        guard attachmentFiles[field]?.contains(where: { $0.id == id }) == true else { return }
+        if states[operation.id] == .succeeded {
+            let response = results[operation.id] ?? .null
+            let paths = operationDefinitions[flow.submit.operation]?.data.compactMap { entry -> [String]? in
+                if case .uploads(_, field, let path, _) = entry { return path }; return nil
+            } ?? []
+            if paths.contains(where: { path in path.reduce(response) { $0[$1] ?? .null } == .null }) {
+                uploadFailures[field] = id; attachmentsRevision &+= 1
+                let message = text(operation.failureText); error = message; status = .init(text: message, severity: .error); return
+            }
+            uploadResults[field, default: [:]][id] = response; uploadFailures[field] = nil; attachmentsRevision &+= 1
+        }
+        else { uploadFailures[field] = id; attachmentsRevision &+= 1 }
     }
 
     private func dateValue(for offset: ServerUIFormFlow.DateOffset, today: String? = nil) -> String {
@@ -577,26 +802,50 @@ public final class ServerUIFormFlowEngine {
     private func reading(input: JSONValue?,
                          current: (id: String, response: JSONValue)? = nil,
                          draftOverride: [String: JSONValue]? = nil) -> EngineReading {
+        _ = attachmentsRevision
         var operationStates = operationState()
         var operationResults = results
         if let current {
             operationStates[current.id] = .succeeded
             operationResults[current.id] = current.response
         }
+        var values = draftOverride ?? draft
+        for definition in flow.draft where definition.kind == .records {
+            guard let config = flow.steps.flatMap(\.groups).flatMap(\.fields).compactMap({ if case .repeatingGroup(let value) = $0.control, $0.key == definition.key { value } else { nil } }).first else { continue }
+            let filtered = rows(definition.key).enumerated().map { index, row -> JSONValue in
+                guard case .object(var object) = row, case .object(var fields) = object["values"] else { return row }
+                for field in config.fields where !rowVisible(definition.key, row: row, index: index, predicate: field.visibleWhen) { fields[field.key] = nil }
+                object["values"] = .object(fields); return .object(object)
+            }
+            values["$rows:\(definition.key)"] = .array(filtered)
+        }
+        for (key, result) in uploadResults {
+            let field = flow.steps.flatMap(\.groups).flatMap(\.fields).first { $0.identity == key }
+            let shown = field.map { $0.visibleWhen?.evaluate(baseReading(input: input, current: current, draftOverride: draftOverride)) != .no } ?? true
+            values["$uploads:\(key)"] = .array(shown ? (attachmentFiles[key] ?? []).compactMap { result[$0.id] } : [])
+        }
         return EngineReading(
             base: reader,
-            flow: FlowReading(draft: draftOverride ?? draft, touched: touched,
+            flow: FlowReading(draft: values, touched: touched,
                               results: operationResults, states: operationStates,
                               step: stepIndex, stepId: flow.steps[stepIndex].id,
                               stepCount: flow.steps.count, input: input)
         )
     }
 
+    private func baseReading(input: JSONValue?, current: (id: String, response: JSONValue)? = nil,
+                             draftOverride: [String: JSONValue]? = nil) -> EngineReading {
+        var states = operationState(), responses = results
+        if let current { states[current.id] = .succeeded; responses[current.id] = current.response }
+        return EngineReading(base: reader, flow: FlowReading(draft: draftOverride ?? draft, touched: touched, results: responses, states: states,
+            step: stepIndex, stepId: flow.steps[stepIndex].id, stepCount: flow.steps.count, input: input))
+    }
+
     // MARK: Operations and scheduler
 
     private func startOperation(_ id: String, input: JSONValue? = nil,
                                 sameInput: Bool = false, clearStatus: Bool = true,
-                                waitForCompletion: Bool = true) async {
+                                waitForCompletion: Bool = true, upload: ServerUIUploadPayload? = nil) async {
         guard !closed, let operation = operationDefinitions[id] else { return }
         if operation.when.map({ condition($0) }) == false {
             actionEngine.skip(id)
@@ -624,7 +873,7 @@ public final class ServerUIFormFlowEngine {
         if let http = operation.http {
             let params: [String: JSONValue] = if case .object(let value) = evaluated.data { value } else { [:] }
             request.http = .init(requestId: http.requestId, params: params, body: http.body.flatMap { evaluate($0, input: input) })
-            request.uploadData = http.upload ? captureBytes : nil
+            request.upload = http.upload ? upload : nil
         }
         request.timeoutMs = Int(operation.timeoutSeconds) * 1000
         request.response = operation.kind == .response
@@ -648,7 +897,7 @@ public final class ServerUIFormFlowEngine {
             guard let failWhen = operation.failWhen else { return true }
             return !self.condition(failWhen, current: (id, response))
         }
-        request.succeeded = { [weak self] response in self?.succeeded(operation, response: response, captureInput: input) }
+        request.succeeded = { [weak self] response in self?.succeeded(operation, response: response, captureInput: input, upload: upload) }
         request.failed = { [weak self] response in
             self?.fail(operation, response: response, cause: response == nil ? ServerUIActionFailure.transport : nil)
         }
@@ -656,7 +905,7 @@ public final class ServerUIFormFlowEngine {
         else { Task { @MainActor [weak self] in _ = await self?.actionEngine.call(request, controlKey: id, visualSite: id, queue: true) } }
     }
 
-    private func succeeded(_ operation: ServerUIFormFlow.Operation, response: JSONValue, captureInput: JSONValue?) {
+    private func succeeded(_ operation: ServerUIFormFlow.Operation, response: JSONValue, captureInput: JSONValue?, upload: ServerUIUploadPayload?) {
         guard !closed else { return }
         let current = (id: operation.id, response: response)
         results[operation.id] = response
@@ -669,14 +918,14 @@ public final class ServerUIFormFlowEngine {
             status = ServerUIFormFlowStatus(text: text(matched.text, current: current), severity: matched.severity)
         }
         if !operation.then.isEmpty {
-            Task { @MainActor [weak self] in await self?.follow(operation, input: captureInput) }
+            Task { @MainActor [weak self] in await self?.follow(operation, input: captureInput, upload: upload) }
         }
     }
 
-    private func follow(_ operation: ServerUIFormFlow.Operation, input: JSONValue?) async {
+    private func follow(_ operation: ServerUIFormFlow.Operation, input: JSONValue?, upload: ServerUIUploadPayload?) async {
         for next in operation.then {
             await startOperation(next, input: input, sameInput: false, clearStatus: false,
-                                 waitForCompletion: false)
+                                 waitForCompletion: false, upload: upload)
         }
     }
 
@@ -702,12 +951,20 @@ public final class ServerUIFormFlowEngine {
             return
         }
         if let field = missingRequiredField() {
-            let message = "\(field.label) is required."
+            let message = rowError?.message ?? "\(field.label) is required."
             error = message
             status = ServerUIFormFlowStatus(text: message, severity: .error)
             return
         }
+        if let rowError { error = rowError.message; status = .init(text: rowError.message, severity: .error); return }
         for id in flow.submit.ensure { await startOperation(id, sameInput: true) }
+        for field in flow.steps.flatMap(\.groups).flatMap(\.fields) {
+            guard case .attachments = field.control, let id = field.identity, condition(field.visibleWhen) else { continue }
+            for file in attachmentFiles[id] ?? [] where uploadResults[id]?[file.id] == nil {
+                await upload(id, id: file.id)
+                if uploadFailures[id] != nil { return }
+            }
+        }
         if let blocked = blockedOperation() {
             let message = failureMessage(blocked.id) ?? text(blocked.failureText)
             error = message
@@ -763,6 +1020,17 @@ public final class ServerUIFormFlowEngine {
             for group in step.groups {
                 guard condition(group.visibleWhen) else { continue }
                 for field in group.fields {
+                    if case .repeatingGroup(let config) = field.control, let key = field.key, condition(field.visibleWhen) {
+                        for (index, row) in rows(key).enumerated() {
+                            guard let id = row["id"]?.string else { continue }
+                            for rowField in config.fields where rowField.required && rowVisible(key, row: row, index: index, predicate: rowField.visibleWhen) {
+                                if !ServerUIFormFlowData.requiredPresent(row["values"]?[rowField.key]) {
+                                    rowError = (key, id, rowField.key, "\(config.itemTitle.replacingOccurrences(of: "{n}", with: "\(index + 1)")): \(rowField.label) is required.")
+                                    return field
+                                }
+                            }
+                        }
+                    }
                     guard field.required, let key = field.key, condition(field.visibleWhen),
                           !ServerUIFormFlowData.requiredPresent(draft[key]) else { continue }
                     return field
@@ -780,7 +1048,7 @@ public final class ServerUIFormFlowEngine {
         flow.operations.first { $0.blocksSubmit && states[$0.id] == .failed }
     }
 
-    private func submitReady() -> Bool { !blockingBusy() && !hasUnrecoverableSubmitBlock }
+    private func submitReady() -> Bool { !blockingBusy() && !hasUnrecoverableSubmitBlock && invalidChoices.isEmpty }
 
     private func operationState() -> [String: ServerUIFormFlow.Operation.State] {
         states
@@ -875,19 +1143,22 @@ private struct FlowReading: ServerUIFormFlowReading, Sendable {
 private struct EngineReading: ServerUIReading {
     let base: any ServerUIReading
     let flow: FlowReading
+    var rowItem: JSONValue? = nil
+    var rowIndex: Int? = nil
 
     func read(sourceId: String, path: [String]) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path) }
     func readStateText(sourceId: String, path: [String]) -> ServerUIReadResult { base.readStateText(sourceId: sourceId, path: path) }
     func readRaw(sourceId: String) -> ServerUIReadResult { base.readRaw(sourceId: sourceId) }
     func readChanged(sourceId: String) -> ServerUIReadResult { base.readChanged(sourceId: sourceId) }
+    func readRecords(providerId: String) -> (state: String, records: [JSONValue]) { base.readRecords(providerId: providerId) }
     func viewerPersonState() -> ServerUIReadResult { base.viewerPersonState() }
     var viewer: ServerUIViewer? { base.viewer }
     var controlValue: JSONValue? { base.controlValue }
     var controlValues: [String: JSONValue] { base.controlValues }
     var clock: ServerUIClock? { base.clock }
     var secondClock: ServerUIClock? { base.secondClock }
-    var item: JSONValue? { base.item }
-    var index: Int? { base.index }
+    var item: JSONValue? { rowItem ?? base.item }
+    var index: Int? { rowIndex ?? base.index }
     func parameter(_ name: String) -> JSONValue? { base.parameter(name) }
     var formFlow: (any ServerUIFormFlowReading)? { flow }
     var isFlow: Bool { true }

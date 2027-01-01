@@ -24,6 +24,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     private(set) var opening = false
     private(set) var definition: ServerUICompositionDocument.Form?
     private weak var page: UKServerUIPage?
+    private weak var standaloneParent: UIViewController?
     private var form: UKFormViewController?
     private var controls: [String: UKServerUIFormControl] = [:]
     private var schedules: [String: UKServerUIScheduleFields] = [:]
@@ -97,16 +98,26 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     }
 
     func bind(_ definition: ServerUICompositionDocument.Form, factory: UKServerUIFormFactory, page: UKServerUIPage) {
+        bind(definition, factory: factory, page: page, parent: page, context: page.context)
+    }
+
+    func bind(_ definition: ServerUICompositionDocument.Form, factory: UKServerUIFormFactory, parent: UIViewController, context: UKContext) {
+        bind(definition, factory: factory, page: nil, parent: parent, context: context)
+    }
+
+    private func bind(_ definition: ServerUICompositionDocument.Form, factory: UKServerUIFormFactory, page: UKServerUIPage?,
+                      parent: UIViewController, context: UKContext) {
         self.page = page
+        standaloneParent = page == nil ? parent : nil
         self.factory = factory
         if form == nil {
-            let controller = UKFormViewController(context: page.context, embedded: true)
-            page.addChild(controller)
+            let controller = UKFormViewController(context: context, embedded: true)
+            parent.addChild(controller)
             controller.loadViewIfNeeded()
             // The sheet already owns the grouped ground. The content-height form must not draw a second surface over it.
-            if page.isSheet { controller.view.backgroundColor = .clear }
+            if page?.isSheet == true { controller.view.backgroundColor = .clear }
             addSubview(controller.view)
-            controller.didMove(toParent: page)
+            controller.didMove(toParent: parent)
             controller.collectionView.isScrollEnabled = false
             controller.collectionView.contentInsetAdjustmentBehavior = .never
             form = controller
@@ -174,7 +185,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                         self?.failure = error.localizedDescription
                     }
                     self?.render()
-                    page.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form"))
+                    page?.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form"))
                 }
             }
         } else { render() }
@@ -185,10 +196,13 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
         controls[identifier]?.updateCount
     }
 
+    func control(_ identifier: String) -> UKServerUIFormControl? { controls[identifier] }
+
     var hostsCamera: Bool {
-        controls.values.contains {
+        if let session = session as? any UKServerUIFormSessionViews { return session.hostsCameraViewfinder }
+        return controls.values.contains {
             $0.view is any UKFormCameraGeometryHost && $0.view.window != nil && !$0.view.isHidden && $0.view.alpha > 0
-        } || (session as? any UKServerUIFormSessionViews)?.hostsCameraViewfinder == true
+        }
     }
 
     /// Applies camera geometry synchronously from the page's layout pass.
@@ -472,13 +486,13 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                     let key = "\(group.id.utf8.count):\(group.id).\(value.key)"
                     if value.control == .weekdays, case .string(let csv) = value.value {
                         let selected = Set(csv.split(separator: ",").map(String.init))
-                        for day in DonetickTaskForm.weekdays {
-                            rows.append(.init(id: key + "." + day.value,
-                                .option(title: day.label, subtitle: nil, swatch: [], isSelected: selected.contains(day.value)) { [weak self] in
+                        for day in [Weekday.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday] {
+                            rows.append(.init(id: key + "." + day.rawValue,
+                                .option(title: day.label, subtitle: nil, swatch: [], isSelected: selected.contains(day.rawValue)) { [weak self] in
                                     guard !session.isBusy, value.enabled else { return }
                                     var next = selected
-                                    if !next.insert(day.value).inserted { next.remove(day.value) }
-                                    do { try session.set(.string(DonetickTaskForm.weekdays.map(\.value).filter(next.contains).joined(separator: ",")),
+                                    if !next.insert(day.rawValue).inserted { next.remove(day.rawValue) }
+                                    do { try session.set(.string([Weekday.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday].map(\.rawValue).filter(next.contains).joined(separator: ",")),
                                                          group: group.id, field: value.key) }
                                     catch { self?.failure = error.localizedDescription }
                                     self?.render()
@@ -626,24 +640,24 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
 
     /// Saves the draft; also the seam a hosted test presses Save through.
     func save() {
-        guard !blocksExit, !finishedNavigation, let session, session.canSave, let page,
+        guard !blocksExit, !finishedNavigation, let session, session.canSave, let parent = page ?? standaloneParent,
               (session as? any ServerUISteppedFormSession)?.progress.canSubmit != false else { return }
         saving = true
-        page.view.endEditing(true)
+        parent.view.endEditing(true)
         Task { [self] in
             do {
                 try await session.save()
                 saving = false
                 failure = nil
                 if session.dismissesOnSave,
-                   let action = definition?.success ?? (session is UKServerUIFormFlowSession ? .dismiss(scope: .currentModal) : nil) {
+                   let page, let action = definition?.success ?? (session is UKServerUIFormFlowSession ? .dismiss(scope: .currentModal) : nil) {
                     finishedNavigation = true
                     page.renderer?.activate(action, from: page)
                 }
             } catch {
                 saving = false
                 failure = session.error ?? error.localizedDescription
-                page.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form"))
+                page?.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form"))
             }
             render()
         }
@@ -822,7 +836,7 @@ final class UKServerUIFormControl {
             applyUpdate = { _, _ in }
         case .attachment:
             if let session = session as? any ServerUIAttachmentFormSession, let page {
-                let control = UKServerUIAttachments(session: session, page: page, report: report)
+                let control = UKAdminTodoAttachments(session: session, page: page, report: report)
                 view = control
                 applyUpdate = { _, _ in control.update() }
             } else {

@@ -1,5 +1,7 @@
 # Server UI form flow
 
+v2 adds `initialValues`, dynamic `optionsFrom`, `string-list`, `weekday-select`, depth-one `repeating-group`, and memory-only `attachments`. Structured values project as counts in expressions and submit through `draft`/`pluck`/`csv`; uploads precede submit and retain per-file retry. A time field binds only a `time` draft.
+
 > **What:** a server-authored multi-step UIKit form that owns draft state and Home Assistant operations. **Read when:** adding or drawing a declarative form flow.
 
 - Capabilities `sh.form-flow@1` and `sh.form-camera@1` admit the authored grammar. `ServerUIFormFlowEngine` is the one state machine; `ServerUIFormFlowSession` projects observable values for UIKit. `UKServerUIFormFlowFactory` opens the engine, checks submit-service availability and adapts it to `ServerUIFormSession`.
@@ -9,4 +11,6 @@
 - While a flow operation is busy, Back follows the exit policy and may ask the authored confirmation.
 - Cancel and swipe dismissal always enter `ServerUIFormFlowSession.exit(confirmed:)`. A busy `cancel` exits at once, `confirm` asks the authored Stop Waiting question and its authored confirm label, and a changed draft follows the authored discard policy. Done-confirm flows draw the check state and expose `formflow.done`; Done-dismiss flows run the authored success action immediately.
 - Header and status copy use `UKFormChromeSections`. Status changes are announced, and status identifiers use `formflow.status`. Field identifiers are `formflow.<step>.<field>`; the gallery's simulated camera keeps `formCamera.simulate` and `formCamera.openSettings`.
-- Tests: `ServerUIFormFlowEngineTests` and corpus tests own state; `UKServerUIFormFlowHostedTests` owns retained views, chrome, AX5 and camera lifecycle; `FormFlowJourneyTests` owns iPhone, Duo and iPad journeys. The Add Item mockup is [scan-item-sheet](../design/mockups/modals/inventory/scan-item-sheet/README.md); reusable rows are in [form-flow-controls](../design/mockups/components/forms/form-flow-controls/README.md).
+- Tests: `ServerUIFormFlowEngineTests` and corpus tests own state; `UKServerUIFormFlowHostedTests` owns retained views, chrome, AX5 and camera lifecycle; `FormFlowJourneyTests` owns iPhone, Duo and iPad journeys. Reusable rows are in [form-flow-controls](../design/mockups/components/forms/form-flow-controls/README.md).
+
+Owned files: UKAttachmentsView, UKStringListView, UKRepeatingRowsView.

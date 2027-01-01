@@ -149,7 +149,8 @@ public enum ServerUIIngestedCapabilities {
     /// Multi-step authored forms and their camera fields (lane `form-flow`).
     public static let formFlow: [String] = ["sh.form-flow@1", "sh.form-camera@1"]
     public static let actionEngine: [String] = ["sh.action-sequence@1", "sh.optimistic-targets@1", "sh.action-undo@1"]
+    public static let formInputs = ["sh.form-flow-fields@1", "sh.form-attachments@1", "sh.schedule-editor-modes@1", "sh.bound-input@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine + http + w04 }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + roomTileFace + overviewTileFace + cameraTileFace + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + appLaunchTile + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine + http + w04 + formInputs }
 }

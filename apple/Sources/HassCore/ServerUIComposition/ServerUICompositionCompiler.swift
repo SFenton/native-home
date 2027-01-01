@@ -1365,21 +1365,28 @@ struct ServerUICompositionCompiler {
         // The fields each kind uses, and only those.
         let allowed: [D.BoundControl.Kind: Set<String>] = [
             .toggle: ["isOn"], .stepper: ["value", "range", "format"], .slider: ["value", "range", "format", "commit"],
-            .choice: ["options"], .button: []
+            .choice: ["options"], .button: [], .colorPicker: [], .textSubmit: ["value"], .timePicker: ["value"], .datePicker: ["value"]
         ]
         for key in ["isOn", "value", "range", "format", "options"] where props.value[key] != nil && allowed[kind]?.contains(key) != true {
             add(.invalidCombination, props.path(key))
         }
-        if props.value["commit"] != nil && kind != .slider { add(.invalidCombination, props.path("commit")) }
+        if props.value["commit"] != nil && ![D.BoundControl.Kind.slider, .colorPicker, .timePicker, .datePicker].contains(kind) { add(.invalidCombination, props.path("commit")) }
+        for (key, kinds) in [("holdRepeat", [D.BoundControl.Kind.button]), ("ticks", [.slider]), ("input", [.textSubmit]), ("limits", [.timePicker, .datePicker]), ("color", [.colorPicker])] {
+            if props.value[key] != nil, !kinds.contains(kind) { add(.invalidCombination, props.path(key)) }
+        }
+        if kind == .colorPicker, props.value["color"] == nil { add(.missingRequired, props.path("color")) }
+        if kind == .textSubmit, props.value["input"] == nil { add(.missingRequired, props.path("input")) }
+        if [.colorPicker, .textSubmit, .timePicker, .datePicker].contains(kind) || props.value["holdRepeat"] != nil || props.value["ticks"] != nil { require("bound-input") }
         let actionKeys: [D.BoundControl.Kind: Set<String>] = [
-            .toggle: ["onAction", "offAction"], .stepper: ["action"], .slider: ["action"], .choice: [], .button: ["action"]
+            .toggle: ["onAction", "offAction"], .stepper: ["action"], .slider: ["action"], .choice: [], .button: ["action"],
+            .colorPicker: [], .textSubmit: ["action"], .timePicker: ["action"], .datePicker: ["action"]
         ]
         for key in ["onAction", "offAction", "action", "onDragChange", "onRelease"] where c.value[key] != nil &&
             !(actionKeys[kind]?.contains(key) == true || (kind == .slider && ["onDragChange", "onRelease"].contains(key))) {
             add(.invalidCombination, c.path(key))
         }
         for key in actionKeys[kind] ?? [] where c.value[key] == nil { add(.missingRequired, c.path(key)) }
-        for key in (kind == .stepper ? ["value", "range"] : kind == .slider ? ["value"] : allowed[kind] ?? []) where props.value[key] == nil { add(.missingRequired, props.path(key)) }
+        for key in (kind == .stepper ? ["value", "range"] : [.slider, .timePicker, .datePicker].contains(kind) ? ["value"] : kind == .textSubmit ? [] : allowed[kind] ?? []) where props.value[key] == nil { add(.missingRequired, props.path(key)) }
         // A slider is the canonical percent row, and a stepper's two ends and its step are whole numbers it can land on.
         controlContext = kind != .button
         defer { controlContext = false }
@@ -1403,8 +1410,9 @@ struct ServerUICompositionCompiler {
         var range: D.BoundControl.Range?
         if props.value["range"] != nil {
             let r = try props.field("range")
-            let parsed = try D.BoundControl.Range(minimum: r.i("min"), maximum: r.i("max"), step: r.i("step"))
-            if parsed.minimum >= parsed.maximum || parsed.step < 1 || (parsed.maximum - parsed.minimum) % parsed.step != 0 {
+            let parsed = try D.BoundControl.Range(minimum: r.n("min"), maximum: r.n("max"), step: r.n("step"))
+            if [parsed.minimum, parsed.maximum, parsed.step].contains(where: { $0.rounded() != $0 }) { require("bound-input") }
+            if !ServerUINumberGrid.valid(min: parsed.minimum, max: parsed.maximum, step: parsed.step) {
                 add(.invalidValue, props.path("range"))
             }
             range = parsed
@@ -1439,7 +1447,83 @@ struct ServerUICompositionCompiler {
         control.follow = try followPolicy(props)
         control.onDragChange = drag
         control.onRelease = release
+        if let ticks = props.value["ticks"] {
+            let raw = try props.field("ticks"), interval = try raw.n("interval")
+            let grid = range ?? .init(minimum: 0, maximum: 100, step: 5)
+            let count = (grid.maximum - grid.minimum) / interval
+            if interval < grid.step || abs(interval / grid.step - (interval / grid.step).rounded()) > 0.000_001 || count > 40 || abs(count - count.rounded()) > 0.000_001 { add(.invalidValue, raw.path("interval")) }
+            var labels: [Double: String] = [:]
+            if raw.value["labels"] != nil {
+                for item in try raw.field("labels").array() {
+                    let value = try item.n("value"), label = try item.s("label")
+                    if labels[value] != nil { add(.duplicateID, item.path("value")) }
+                    if value < grid.minimum || value > grid.maximum || abs((value - grid.minimum) / grid.step - ((value - grid.minimum) / grid.step).rounded()) > 0.000_001 { add(.invalidValue, item.path("value")) }
+                    labels[value] = label
+                }
+            }
+            control.ticks = .init(interval: interval, labels: labels)
+        }
+        if let hold = props.value["holdRepeat"] {
+            let raw = try props.field("holdRepeat")
+            control.holdRepeat = try .init(initialDelayMs: raw.i("initialDelayMs"), repeatIntervalMs: raw.i("repeatIntervalMs"))
+            if let action, case .additional = action.confirmation { add(.invalidCombination, props.path("holdRepeat")) }
+            if let action, ["lock", "alarm_control_panel", "cover", "valve", "homeassistant"].contains(action.domain) { add(.invalidCombination, props.path("holdRepeat")) }
+            _ = hold
+        }
+        if props.value["input"] != nil {
+            let raw = try props.field("input")
+            control.input = try .init(placeholder: raw.optionalString("placeholder"), submitLabel: raw.s("submitLabel"), maxLength: raw.i("maxLength"),
+                trim: raw.value["trim"] != .bool(false), clearOnSubmit: raw.value["clearOnSubmit"] != .bool(false), autocorrect: raw.value["autocorrect"] == .bool(true))
+        }
+        if props.value["limits"] != nil {
+            let raw = try props.field("limits")
+            control.limits = try .init(min: raw.value["min"].map { _ in try operand(raw.field("min")) }, max: raw.value["max"].map { _ in try operand(raw.field("max")) })
+            if case .literal(.string(let min)) = control.limits?.min, case .literal(.string(let max)) = control.limits?.max, min > max { add(.invalidValue, raw.pointer) }
+        }
+        if props.value["color"] != nil {
+            let raw = try props.field("color")
+            var channels: [D.BoundControl.Color.Channel] = []
+            var modes = Set<String>()
+            for item in try raw.field("channels").array() {
+                let mode = try item.s("mode"), value = try item.field("value")
+                if !modes.insert(mode).inserted || mode == "hs" && modes.contains("rgb") || mode == "rgb" && modes.contains("hs") { add(.duplicateID, item.path("mode")) }
+                let read: ServerUIFormFlow.InitialValue
+                if value.value["type"] == .string("source") { read = .structured(structuredRead(value)!) }
+                else { read = try .operand(operand(value)) }
+                let range = try item.value["range"].map { _ -> D.BoundControl.Range in
+                    let r = try item.field("range"); return try .init(minimum: r.n("min"), maximum: r.n("max"), step: r.n("step"))
+                }
+                if mode == "kelvin" {
+                    if range == nil { add(.missingRequired, item.path("range")) }
+                    if let range, range.minimum >= range.maximum || Int(range.maximum - range.minimum) % Int(range.step) != 0 { add(.invalidValue, item.path("range")) }
+                } else if range != nil { add(.invalidCombination, item.path("range")) }
+                let action = try callService(item.field("action"))
+                if !action.usesControl { add(.invalidCombination, item.path("action")) }
+                if case .additional = action.confirmation { add(.invalidCombination, item.path("action") + "/confirmation") }
+                channels.append(.init(mode: mode, value: read, action: action, range: range))
+            }
+            let presets = try raw.value["presets"].map { _ in try raw.field("presets").array().map { item -> D.BoundControl.Color.Preset in
+                let mode = try item.s("mode"), value = item.value["value"]!
+                if !modes.contains(mode) { add(.invalidReference, item.path("mode")) }
+                if !Self.validColor(mode, value, range: channels.first(where: { $0.mode == mode })?.range) { add(.invalidValue, item.path("value")) }
+                return try .init(id: item.s("id"), label: item.s("label"), mode: mode, value: value)
+            } } ?? []
+            if Set(presets.map(\.id)).count != presets.count { add(.duplicateID, raw.path("presets")) }
+            control.color = try .init(channels: channels, activeMode: raw.value["activeMode"].map { _ in try operand(raw.field("activeMode")) }, presets: presets)
+        }
+        if [.textSubmit, .timePicker, .datePicker].contains(kind), let action, !action.usesControl { add(.invalidCombination, c.path("action")) }
+        if [.colorPicker, .timePicker, .datePicker].contains(kind), props.value["commit"] != nil {
+            if props.value["commit"]?["mode"] != .string("settle") { add(.invalidCombination, props.path("commit")) }
+            require("continuous-commit")
+        }
         return control
+    }
+
+    private static func validColor(_ mode: String, _ value: JSONValue, range: D.BoundControl.Range?) -> Bool {
+        guard let values = value.array else { return mode == "kelvin" && value.finiteNumber.map { n in n.rounded() == n && range.map { n >= $0.minimum && n <= $0.maximum && Int(n - $0.minimum) % Int($0.step) == 0 } == true } == true }
+        if mode == "rgb" { return values.count == 3 && values.allSatisfy { $0.finiteNumber.map { $0.rounded() == $0 && (0...255).contains($0) } == true } }
+        if mode == "hs" { return values.count == 2 && values[0].finiteNumber.map { (0..<360).contains($0) } == true && values[1].finiteNumber.map { (0...100).contains($0) } == true }
+        return false
     }
 
 
@@ -1829,7 +1913,7 @@ struct ServerUICompositionCompiler {
                     case .percent: control = .percent
                     case .segmented: control = .segmented
                     case .camera(.detect): control = .camera
-                    case .button, .note, .camera(.photo): return nil
+                    case .button, .note, .camera(.photo), .stringList, .weekdaySelect, .repeatingGroup, .attachments: return nil
                     }
                     let options = source.options?.map { D.LocalField.Option(id: $0.value, label: $0.label) } ?? []
                     return D.Form.Field(key: key, label: field.label, control: control, options: options)
@@ -1943,7 +2027,30 @@ struct ServerUICompositionCompiler {
         case "schedule-editor":
             require("schedule-editor")
             issues += ServerUIScheduleEditor.validate(props)
-            return try .scheduleEditor(ServerUIScheduleEditor.decode(props, node: node, symbol: { try symbol($0) }))
+            for key in ["storage", "json", "autoEnableBlockedByEntityId", "timeMode", "overlap", "grouping", "entryNames", "entryEnabled", "copyToDays", "maxEntries", "maxEntriesPerDay"] where props.value[key] != nil { require("schedule-editor-modes") }
+            if let labels = props.value["labels"], ["copyToDays", "copyConfirm", "overlapError", "nameRequiredError", "daysRequiredError", "staleError"].contains(where: { labels[$0] != nil }) { require("schedule-editor-modes") }
+            var schedule = try ServerUIScheduleEditor.decode(props, node: node, symbol: { try symbol($0) })
+            if props.value["json"] != nil {
+                let json = try props.field("json"), value = try json.field("value"), action = try json.field("saveAction")
+                guard let read = structuredRead(value) else { return .scheduleEditor(schedule) }
+                let outer = controlContext; controlContext = true; defer { controlContext = outer }
+                if action.value["type"] == .string("call-service") {
+                    let call = try callService(action)
+                    if !call.usesControl { add(.invalidCombination, action.pointer) }
+                    schedule.json = .init(value: read, format: try json.optionalString("format") ?? "object", saveAction: .service(call))
+                } else {
+                    require("http-request")
+                    let params: [String: JSONValue]
+                    if case .object(let object)? = action.value["params"] { params = object } else { params = [:] }
+                    var parsed: [String: ServerUIOperand] = [:]
+                    for (key, raw) in params { parsed[key] = try actionOperand(raw, at: action.path("params") + "/" + key, capability: "http-request") }
+                    let body = try action.value["body"].map { raw in try actionOperand(raw, at: action.path("body"), capability: "http-request") }
+                    if !parsed.values.contains(where: \.usesControl) && body?.usesControl != true { add(.invalidCombination, action.pointer) }
+                    let ref = try ServerUIHttpReference(requestId: action.s("requestId"), params: parsed)
+                    schedule.json = .init(value: read, format: try json.optionalString("format") ?? "object", saveAction: .http(.init(reference: ref, body: body, confirmation: nil, feedback: nil, refresh: [])))
+                }
+            }
+            return .scheduleEditor(schedule)
         case "info-box":
             require("info-box")
             return try .infoBox(.init(node: node, message: stringValue(props.field("message")), tone: props.e("tone"),

@@ -83,6 +83,52 @@ private struct ServerUIFormFlowRichReading: ServerUIReading {
 struct ServerUIFormFlowEngineTests {
     private static let literalTitle = ServerUIOperand.literal(.string("Item"))
 
+    @Test func uploadPathExtractsResponseAndRejectsMissing() throws {
+        let op = operation("save", data: [.uploads(key: "files", field: "files", path: ["id"], when: nil)])
+        let reading = UploadReading(value: .array([.object(["id": .string("one")])]))
+        #expect(try ServerUIFormFlowData.operationInput(for: op, reading: reading).data["files"] == .array([.string("one")]))
+        let missing = UploadReading(value: .array([.object([:])]))
+        #expect(throws: ServerUIFormFlowData.EvaluationError.invalidTarget) { try ServerUIFormFlowData.operationInput(for: op, reading: missing) }
+    }
+
+    @Test func attachmentVisibilityDoesNotRecurseAndHiddenUploadsEmitEmpty() async throws {
+        let host = ServerUIFormFlowManualHost()
+        host.callHandler = { request in request.id == "upload" ? .object(["id": .string("file")]) : .null }
+        let upload = operation("upload", service: "", mode: .blocking, http: .init(requestId: "demo-upload", upload: true))
+        let save = operation("save", mode: .blocking, data: [.uploads(key: "files", field: "files", path: ["id"], when: nil)])
+        let field = ServerUIFormFlow.Field(id: "files", key: nil, label: "Files", control: .attachments(.init(sources: ["files"], accept: ["application/pdf"], maxFiles: 2, maxFileBytes: 100, addLabel: "Add", operation: "upload")), placeholder: nil, required: false, visibleWhen: .not(.touched("hide")), enabledWhen: nil)
+        let submit = ServerUIFormFlow.Submit(operation: "save", ensure: [], requires: nil, requiresText: nil, done: .init(mode: .confirm, title: .literal(.string("Done")), message: nil), refresh: [])
+        let definition = flow(operations: [upload, save], draft: [.init(key: "hide", kind: .boolean, initial: .literal(.bool(false)))], fields: [field], primaryActions: [.submit], submit: submit)
+        let visible = ServerUIFormFlowEngine(flow: definition, reader: ServerUIFormFlowEmptyReading(), host: host)
+        let file = ServerUIUploadPayload(id: "one", identity: "one", data: Data([1]), contentType: "application/pdf", filename: "one.pdf")
+        #expect(visible.attach("files", file))
+        await visible.retry("files", id: "one")
+        await visible.press("primary")
+        #expect(host.requests.last?.data["files"] == .array([.string("file")]))
+        let hidden = ServerUIFormFlowEngine(flow: definition, reader: ServerUIFormFlowEmptyReading(), host: host)
+        #expect(hidden.attach("files", file))
+        await hidden.retry("files", id: "one")
+        hidden.set("hide", .bool(true))
+        await hidden.press("primary")
+        #expect(host.requests.last?.data["files"] == .array([]))
+    }
+
+    private struct UploadReading: ServerUIReading {
+        let value: JSONValue
+        var viewer: ServerUIViewer? { nil }
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult { .unavailable }
+        func viewerPersonState() -> ServerUIReadResult { .unavailable }
+        var formFlow: (any ServerUIFormFlowReading)? { UploadFlow(value: value) }
+    }
+    private struct UploadFlow: ServerUIFormFlowReading {
+        let value: JSONValue
+        func draft(_ key: String) -> ServerUIReadResult { key == "$uploads:files" ? .value(value) : .unavailable }
+        func result(operation: String, path: [String]) -> ServerUIReadResult { .unavailable }
+        func touched(_ key: String) -> Bool { false }
+        func state(_ operation: String) -> ServerUIFormFlow.Operation.State? { nil }
+        var step: Int { 0 }; var stepId: String? { nil }; var stepCount: Int { 1 }; var input: JSONValue? { nil }
+    }
+
     private func operation(_ id: String, service: String? = nil, mode: ServerUIFormFlow.Operation.Mode = .background,
                            data: [ServerUIFormFlow.DataEntry] = [], failure: String = "Failed",
                            reuse: Bool = false, idempotencyKey: String? = nil,
@@ -143,7 +189,7 @@ struct ServerUIFormFlowEngineTests {
         let bytes = Data([1, 2, 3])
         await camera.capture(bytes)
         #expect(host.requests.last?.http == upload)
-        #expect(host.requests.last?.uploadData == bytes)
+        #expect(host.requests.last?.upload?.data == bytes)
         #expect(camera.states["upload"] == .succeeded)
     }
 

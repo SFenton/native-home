@@ -12,7 +12,7 @@ public struct ServerUINormalizedCall: Sendable {
     public var target: JSONValue?
     public var data: JSONValue = .object([:])
     public var http: ServerUIHttpRequest?
-    public var uploadData: Data?
+    public var upload: ServerUIUploadPayload?
     public var response = false
     public var timeoutMs: Int?
     public var retrySafe = false
@@ -147,7 +147,7 @@ public final class ServerUIActionEngine {
     public func call(_ call: ServerUINormalizedCall, controlKey: String? = nil, visualSite: String? = nil,
                      policy: DuplicatePolicy? = nil, queue: Bool = false, generation supplied: Int? = nil, queueTicket: Int? = nil) async -> ServerUIActionOutcome {
         let key = controlKey ?? call.id, site = visualSite ?? key, policy = policy ?? call.policy
-        let fingerprint = call.fingerprint ?? Self.fingerprint(target: call.target, data: call.data)
+        let fingerprint = call.fingerprint ?? Self.fingerprint(target: call.target, data: call.data, body: call.http?.body, upload: call.upload)
         if let current = inFlight[key] {
             if policy == .ignore { return .init(.ignored) }
             if policy == .reuse && current.fingerprint == fingerprint && generations[key] == current.generation && states[key] == .running { return await current.task.value }
@@ -248,8 +248,12 @@ public final class ServerUIActionEngine {
     }
     private func release() { active = max(0, active - 1); wake() }
     private func releaseTicket(_ ticket: Int) { if acquiredTickets.remove(ticket) != nil { release() } }
-    private static func fingerprint(target: JSONValue?, data: JSONValue) -> String {
-        ServerUICompositionJSON.canonical(target.map { .object(["target": $0, "data": data]) } ?? .object(["data": data]))
+    private static func fingerprint(target: JSONValue?, data: JSONValue, body: JSONValue? = nil, upload: ServerUIUploadPayload? = nil) -> String {
+        var value = ["data": data]
+        if let target { value["target"] = target }
+        if let body { value["body"] = body }
+        if let upload { value["upload"] = .object(["identity": .string(upload.identity), "contentType": .string(upload.contentType), "filename": .string(upload.filename)]) }
+        return ServerUICompositionJSON.canonical(.object(value))
     }
     private func dispatch(_ ticket: Int?) async {
         guard let ticket else { return }

@@ -7,6 +7,16 @@
     "apple/Sources/HassUI/Controls/**/*.swift",
     "apple/Sources/HassUI/UIKitPort/Design/UKActionToast.swift",
     "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKAttachmentsView.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKColorPickerControl.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKDatePickerLine.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKHoldRepeat.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKLabeledField.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKRepeatingRowsView.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKStringListView.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKTextSubmitRow.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKWeekdayPicker.swift",
+    "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
     "apple/Sources/HassUI/App/Shell/VerticalBarTitle.swift"
   ],
   "internal": [
@@ -1278,6 +1288,10 @@
       },
       "owns": [
         "apple/Sources/HassDesign/ScheduleDate*.swift"
+      ,
+        "apple/Sources/HassUI/UIKitPort/Design/UKDatePickerLine.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKWeekdayPicker.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKLabeledField.swift"
       ],
       "guards": [],
       "related": {
@@ -2705,6 +2719,10 @@
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICameraRow.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormBusyRow.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKFormStepFooter.swift"
+      ,
+        "apple/Sources/HassUI/UIKitPort/Design/UKAttachmentsView.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKStringListView.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKRepeatingRowsView.swift"
       ],
       "guards": [],
       "related": {
@@ -2856,6 +2874,74 @@
         "apple/Sources/HassCore/Derived/**",
         "apple/Sources/HassCore/Profile/PersonLookup.swift",
         "apple/Sources/HassCore/Entities/EntityIDCache.swift"
+      ],
+      "guards": [],
+      "related": {
+        "patterns": []
+      },
+      "supersedes": [],
+      "supersededBy": null
+    },
+    {
+      "id": "schedule-editor",
+      "title": "Schedule editor",
+      "status": "current",
+      "doc": ".agents/patterns/schedule-editor.md",
+      "summary": "Generic schedule editing and canonical JSON schedules.",
+      "keywords": [
+        "schedule-editor",
+        "input",
+        "schedule"
+      ],
+      "web": [],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassCore/Schedules/GenericScheduleController.swift",
+            "symbol": "GenericScheduleController"
+          },
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIScheduleEditorView.swift",
+            "symbol": "UKServerUIScheduleEditorView"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassCore/Schedules/GenericScheduleController.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIScheduleEditorView.swift"
+      ],
+      "guards": [],
+      "related": {
+        "patterns": []
+      },
+      "supersedes": [],
+      "supersededBy": null
+    },
+    {
+      "id": "bound-inputs",
+      "title": "Bound inputs",
+      "status": "current",
+      "doc": ".agents/patterns/bound-inputs.md",
+      "summary": "Generic color, hold, text, date/time and decimal slider controls.",
+      "keywords": [
+        "bound-inputs",
+        "input",
+        "schedule"
+      ],
+      "web": [],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIControlBinding.swift",
+            "symbol": "UKServerUIControlBinding"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIControlBinding.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKColorPickerControl.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKHoldRepeat.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKTextSubmitRow.swift"
       ],
       "guards": [],
       "related": {

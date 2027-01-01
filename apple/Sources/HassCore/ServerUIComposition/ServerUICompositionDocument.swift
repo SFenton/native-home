@@ -552,7 +552,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         /// The side of the hinge a page's top-level component says it sits on while the Duo is partly folded (`sh.fold-sides@1`); `nil` leaves it to the rule.
         public var foldSide: ServerUIFoldSide? = nil
 
-        init(id: String, title: String, span: Int, visibleWhen: ServerUIVisibility? = nil, enabledWhen: ServerUIEnabledRule? = nil) {
+        public init(id: String, title: String, span: Int, visibleWhen: ServerUIVisibility? = nil, enabledWhen: ServerUIEnabledRule? = nil) {
             self.id = id
             self.title = title
             self.span = span

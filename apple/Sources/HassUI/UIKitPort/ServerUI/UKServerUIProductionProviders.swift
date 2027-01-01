@@ -182,7 +182,10 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             context: UKContext(store: connection.store, caller: caller), responder: caller,
             canEditBedroom: canEditBedroom, bedrooms: supplied.bedrooms, remotes: supplied.remotes,
             collections: try presentationCollections(settings, for: publication), retaining: nil)
-        let preflightRecords = try prepared.bedroomRegistry.addingCollections(to: try records(for: publication))
+        var preflightRecords = try prepared.bedroomRegistry.addingCollections(to: try records(for: publication))
+        #if DEBUG
+        if publication.document.id == "form-flow-gallery" { UKFormFlowGallery.register(&preflightRecords) }
+        #endif
         try UKServerUIRenderer.preflight(publication, collections: prepared.collections,
             records: preflightRecords,
             remoteProviders: prepared.remotes, store: connection.store,

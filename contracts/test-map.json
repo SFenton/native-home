@@ -47,6 +47,18 @@
  ],
  "rules": [
   {
+   "prefix": "apple/Sources/HassCore/Schedules/ScheduleEntriesDocument.swift",
+   "swift": ["ServerUIFormInputsTests", "GenericScheduleTests", "ServerUIScheduleEditorTests"],
+   "journeys": [],
+   "hosted": ["ServerUIScheduleEditorHostedTests"]
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
+   "swift": ["ServerUIFormInputsTests"],
+   "journeys": [],
+   "hosted": ["UKHostedBoundSliderTests"]
+  },
+  {
    "prefix": "apple/Tests/HassCoreTests/ServerUIDialCorpusAnswers",
    "swift": [
     "ServerUIExpressionCorpusTests",

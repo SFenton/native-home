@@ -10,24 +10,57 @@ extension ServerUICompositionDocument {
     /// of its value: after a request it shows what Home Assistant reports (or the optimistic value the call declared).
     public struct BoundControl: Equatable, Sendable {
         /// The authored kind choices.
-        public enum Kind: String, Sendable, CaseIterable { case toggle, stepper, slider, choice, button }
+        public enum Kind: String, Sendable, CaseIterable { case toggle, stepper, slider, choice, button, colorPicker = "color-picker", textSubmit = "text-submit", timePicker = "time-picker", datePicker = "date-picker" }
         /// Where a toggle sits: a list row with a switch, or a glass tile.
         public enum Surface: String, Sendable { case row, tile }
 
         /// A stepper's whole-number range (a slider is the canonical 0 to 100 in steps of 5).
         public struct Range: Equatable, Sendable {
-            public let minimum: Int
-            public let maximum: Int
-            public let step: Int
+            public let minimum: Double
+            public let maximum: Double
+            public let step: Double
 
             /// Creates a range.
-            public init(minimum: Int, maximum: Int, step: Int) {
+            public init(minimum: Double, maximum: Double, step: Double) {
                 self.minimum = minimum
                 self.maximum = maximum
                 self.step = step
             }
         }
 
+            public struct Ticks: Equatable, Sendable {
+                public let interval: Double
+                public let labels: [Double: String]
+            }
+            public struct HoldRepeat: Equatable, Sendable {
+                public let initialDelayMs: Int
+                public let repeatIntervalMs: Int
+            }
+            public struct Input: Equatable, Sendable {
+                public let placeholder: String?
+                public let submitLabel: String
+                public let maxLength: Int
+                public let trim: Bool
+                public let clearOnSubmit: Bool
+                public let autocorrect: Bool
+            }
+            public struct Limits: Equatable, Sendable { public let min: ServerUIOperand?; public let max: ServerUIOperand? }
+            public struct Color: Equatable, Sendable {
+                public struct Channel: Equatable, Sendable {
+                    public let mode: String
+                    public let value: ServerUIFormFlow.InitialValue
+                    public let action: ServerUICallService
+                    public let range: Range?
+                    public init(mode: String, value: ServerUIFormFlow.InitialValue, action: ServerUICallService, range: Range? = nil) { self.mode = mode; self.value = value; self.action = action; self.range = range }
+                }
+                public struct Preset: Equatable, Sendable {
+                    public let id: String; public let label: String; public let mode: String; public let value: JSONValue
+                    public init(id: String, label: String, mode: String, value: JSONValue) { self.id = id; self.label = label; self.mode = mode; self.value = value }
+                }
+                public let channels: [Channel]
+                public let activeMode: ServerUIOperand?
+                public let presets: [Preset]
+            }
         /// One option of a choice: shown selected while its predicate holds, sends its call when picked.
         public struct Option: Equatable, Sendable {
             public let id: String
@@ -45,6 +78,11 @@ extension ServerUICompositionDocument {
         /// Stepper and slider: the value shown (a slider reads a number from 0 to 100).
         public let value: ServerUIOperand?
         public let range: Range?
+        public var ticks: Ticks?
+        public var holdRepeat: HoldRepeat?
+        public var input: Input?
+        public var limits: Limits?
+        public var color: Color?
         /// Stepper: a pattern with a `{value}` hole for the label, or `nil` for the bare number.
         public let valueFormat: String?
         public var commit = ServerUICommitPolicy.release
@@ -67,7 +105,7 @@ extension ServerUICompositionDocument {
 
         /// Every call the control can send.
         public var actions: [ServerUICallService] {
-            [onAction, offAction, action].compactMap { $0 } + options.map(\.action) + [optionsFrom?.action].compactMap { $0 }
+            [onAction, offAction, action].compactMap { $0 } + options.map(\.action) + [optionsFrom?.action].compactMap { $0 } + (color?.channels.map(\.action) ?? [])
         }
 
         /// The source ids the shown value depends on (what an observation of the control tracks).
@@ -78,6 +116,8 @@ extension ServerUICompositionDocument {
             ids.formUnion(onRelease?.sourceIds ?? [])
             for option in options { ids.formUnion(option.selectedWhen.sourceIds) }
             if let optionsFrom { ids.formUnion(optionsFrom.sourceIds) }
+            if let color { for channel in color.channels { if case .structured(let read) = channel.value { ids.insert(read.sourceId) } }; ids.formUnion(color.activeMode?.sourceIds ?? []) }
+            ids.formUnion(limits?.min?.sourceIds ?? []); ids.formUnion(limits?.max?.sourceIds ?? [])
             ids.formUnion(row.sourceIds)
             return ids
         }

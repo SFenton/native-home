@@ -15,6 +15,7 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | Rows and tiles | [rows](rows.md), [module-list](module-list.md), [entity-tile](entity-tile.md), [action-tiles](action-tiles.md), [tile-swipe](tile-swipe.md), [check-row](check-row.md), [swipe-row](swipe-row.md), [list-row-removal](list-row-removal.md) |
 | Tabs and form flow | [server-ui-tab-areas](server-ui-tab-areas.md), [server-ui-data-flow](server-ui-data-flow.md), [server-ui-form-flow](server-ui-form-flow.md), [settings-section](settings-section.md), [schedule-date-fields](schedule-date-fields.md), [option-picker](option-picker.md) |
 | Controls | [continuous-commit](continuous-commit.md), [dial](dial.md), [thermostat-dial](thermostat-dial.md), [server-ui-chart-gauge](server-ui-chart-gauge.md), [floating-actions](floating-actions.md), [map-controls](map-controls.md) |
+| Form inputs and schedules | [server-ui-form-flow](server-ui-form-flow.md), [schedule-editor](schedule-editor.md), [bound-inputs](bound-inputs.md), [schedule-date-fields](schedule-date-fields.md) |
 | Feedback and presentation | [alerts](alerts.md), [state-message](state-message.md), [info-box](info-box.md), [status-rail](status-rail.md), [status-pill](status-pill.md), [server-ui-badges](server-ui-badges.md), [page-indicator](page-indicator.md), [tap-feedback](tap-feedback.md), [motion](motion.md), [design-tokens](design-tokens.md) |
 
 ### Superseded Domain Patterns (Do Not Extend)

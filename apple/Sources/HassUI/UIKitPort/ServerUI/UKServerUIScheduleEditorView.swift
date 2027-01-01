@@ -13,6 +13,12 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
     private var scheduleEntity: EntityBox?
     private var last: String?
     private var ticker: Task<Void, Never>?
+    private var reader: (any ServerUIReading)?
+    private var callRunner: UKServerUICallRunner?
+    private var http: (any ServerUIHttpPerforming)?
+    func configure(reader: any ServerUIReading, runner: UKServerUICallRunner?, http: (any ServerUIHttpPerforming)? = nil) {
+        self.reader = reader; callRunner = runner; self.http = http
+    }
     override init(frame: CGRect) {
         super.init(frame: frame)
         column.axis = .vertical; column.spacing = HassTokens.Spacing.s
@@ -35,11 +41,33 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
     func bind(_ definition: ServerUIScheduleEditor, store: (any HassScheduleStoring)?, context: UKContext) {
         if self.definition != definition || controller == nil {
             self.definition = definition; bag.removeAll(); last = nil
-            scheduleEntity = context.store.entity(definition.scheduleEntityId)
-            controller = store.map { GenericScheduleController(definition: definition, store: $0, caller: context.caller,
+            scheduleEntity = definition.scheduleEntityId.isEmpty ? nil : context.store.entity(definition.scheduleEntityId)
+            let chosenStore = store ?? (definition.storage == "json" ? InMemoryHassScheduleStore() : nil)
+            controller = chosenStore.map { GenericScheduleController(definition: definition, store: $0, caller: context.caller,
                 state: { context.store.value($0)?.state },
                 activeRuleID: { context.store.value(definition.scheduleEntityId)?.attributes["rule_id"]?.string }) }
             if let controller {
+                if definition.storage == "json", let json = definition.json {
+                    controller.useJSON(source: { [weak self] in
+                        guard let self else { return .unavailable }
+                        return json.value.value(in: self.reader ?? UKServerUIReader(bindings: UKServerUIBindings(sources: [], context: context), viewerSource: UKServerUIViewerSource(), runner: nil))
+                    }, save: { [weak self] value in
+                        guard let self, let runner = self.callRunner else { throw GenericScheduleController.Failure.unavailable }
+                        var value = value
+                        if json.format == "string" {
+                            let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
+                            value = .string(String(decoding: try encoder.encode(value), as: UTF8.self))
+                        }
+                        switch json.saveAction {
+                        case .service(let call):
+                            guard let resolved = call.resolve(UKServerUIReader(bindings: UKServerUIBindings(sources: [], context: context), viewerSource: UKServerUIViewerSource(), runner: runner, controlValue: value)) else { throw GenericScheduleController.Failure.invalid }
+                            runner.run(site: definition.node.id, call: call, resolved: resolved, entities: [])
+                        case .http(let action):
+                            let reader = UKServerUIReader(bindings: UKServerUIBindings(sources: [], context: context), viewerSource: UKServerUIViewerSource(), runner: runner, controlValue: value)
+                            guard await runner.http(action, reader: reader, site: definition.node.id, refresh: { _ in }) else { throw GenericScheduleController.Failure.unavailable }
+                        }
+                    })
+                }
                 bag.observe(track: { [weak self] in
                     guard let self else { return }
                     _ = controller.rules; _ = controller.ready; _ = controller.loading; _ = controller.isAdmin
@@ -51,10 +79,12 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
                     self?.render(message: controller.error.map { String(describing: $0) })
                 })
                 bag.observe { [weak controller] in
+                    guard !definition.scheduleEntityId.isEmpty else { return }
                     let value = context.store.entity(definition.scheduleEntityId).state
                     _ = value?.lastChanged
                     if let controller { Task { @MainActor in await controller.reload() } }
                 }
+                Task { @MainActor [weak controller] in await controller?.load() }
             } else { render(message: nil) }
         }
     }
@@ -70,10 +100,23 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
             if controller.ready && controller.rules.isEmpty && message == nil { views.append(label(definition.labels.empty)) }
             if controller.ready && !controller.isAdmin { views.append(label(definition.labels.readOnly)) }
             if controller.hasUnsupportedBlocks { views.append(label("This schedule contains unsupported blocks.")) }
-            for rule in controller.rules {
+            let days: [Weekday?] = definition.grouping == "weekday" ? Weekday.allCases.map(Optional.some) : [nil]
+            for day in days {
+                let rules = day.map { day in controller.rules.filter { $0.days.contains(day) } } ?? controller.rules
+                if let day {
+                    let header = UIStackView(); header.axis = .horizontal
+                    let title = label(day.label); title.accessibilityTraits = .header; header.addArrangedSubview(title)
+                    if let copy = definition.copyToDays, controller.canEdit, !rules.isEmpty {
+                        let button = UIButton(type: .system); button.setTitle(copy.label, for: .normal); button.accessibilityIdentifier = "\(definition.node.id).\(day.rawValue).copy"
+                        button.addAction(UIAction { [weak self] _ in self?.copy(rules) }, for: .touchUpInside); header.addArrangedSubview(button)
+                    }
+                    views.append(header)
+                }
+            for rule in rules {
                 let active = controller.isRunning(rule), summary = controller.summaryText(for: rule)
                 let detail = [summary, active ? definition.labels.activeSuffix : ""].filter { !$0.isEmpty }.joined(separator: " • ")
-                var content = UKRowContent(rule.label, subtitle: [controller.daysSummary(for: rule.days), controller.timeRangeText(start: rule.start, end: rule.end)].joined(separator: " · "),
+                let time = controller.timeRangeText(start: rule.start, end: rule.end)
+                var content = UKRowContent(definition.entryNames ? rule.label : controller.daysSummary(for: rule.days), subtitle: [controller.daysSummary(for: rule.days), time].filter { !$0.isEmpty }.joined(separator: " · "),
                     symbol: definition.itemIcon?.drawn, showsChevron: controller.canEdit)
                 content.titleWeight = .bold; content.identifier = "\(definition.node.id).\(rule.id)"
                 let row = UKRowView(content, surface: .sheet)
@@ -90,10 +133,11 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
                     button.isAccessibilityElement = true
                     button.accessibilityTraits = .button
                     button.accessibilityIdentifier = "\(definition.node.id).\(rule.id)"
-                    button.accessibilityLabel = [rule.label, controller.daysSummary(for: rule.days), controller.timeRangeText(start: rule.start, end: rule.end), detail].filter { !$0.isEmpty }.joined(separator: ", ")
+                    button.accessibilityLabel = [rule.label, controller.daysSummary(for: rule.days), time, detail].filter { !$0.isEmpty }.joined(separator: ", ")
                     button.addAction(UIAction { [weak self] _ in self?.open(rule) }, for: .touchUpInside)
                 }
                 views.append(stack)
+            }
             }
             if controller.canEdit { views.append(action(definition.labels.add, id: "\(definition.node.id).add", systemImage: "plus", prominence: .prominent) { [weak self] in self?.open(nil) }) }
         } else { views.append(label(definition.labels.readOnly)) }
@@ -116,6 +160,14 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
         if let nav = page.navigationController { nav.pushViewController(editor, animated: true) }
         else { let nav = UINavigationController(rootViewController: editor); page.present(nav, animated: true) }
     }
+    private func copy(_ rules: [GenericScheduleRule]) {
+        guard let controller, let definition, let page = ukOwningViewController else { return }
+        UKScheduleCopySheet.present(from: page, source: self, title: definition.labels.copyToDays ?? "Copy to Days",
+            confirm: definition.labels.copyConfirm ?? "Copy", identifier: "\(definition.node.id).copy") { [weak self] days in
+            Task { do { try await controller.copy(rules, to: days) } catch { self?.showCopyError(error) } }
+        }
+    }
+    private func showCopyError(_ error: any Error) { let alert = UIAlertController(title: "Unable to copy", message: String(describing: error), preferredStyle: .alert); alert.addAction(UIAlertAction(title: "OK", style: .cancel)); ukOwningViewController?.present(alert, animated: true) }
 }
 
 @MainActor
@@ -157,23 +209,35 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         let name = UITextField(); name.borderStyle = .roundedRect; name.text = draft.label; name.placeholder = definition.labels.nameLabel
         name.accessibilityIdentifier = "\(definition.node.id).name"; name.delegate = self
         name.addAction(UIAction { [weak self] _ in self?.draft.label = name.text ?? ""; self?.changed() }, for: .editingChanged)
-        column.addArrangedSubview(UKBedroomField.labeled(definition.labels.nameLabel, field: name))
+        if definition.entryNames { column.addArrangedSubview(UKLabeledField.labeled(definition.labels.nameLabel, field: name)) }
         column.addArrangedSubview(UKWeekdayPicker(title: "Days", days: draft.days, identifier: "\(definition.node.id).days") { [weak self] days in
             self?.draft.days = days; self?.changed()
         })
-        times.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
-        times.distribution = .fillEqually
-        times.spacing = HassTokens.Spacing.m
-        times.accessibilityIdentifier = "\(definition.node.id).times"
-        times.addArrangedSubview(UKClockTimeField.make(title: "Start", time: draft.start, identifier: "\(definition.node.id).start") { [weak self] value in
-            self?.draft.start = value; self?.changed()
-        })
-        times.addArrangedSubview(UKClockTimeField.make(title: "End", time: draft.end, identifier: "\(definition.node.id).end") { [weak self] value in
-            self?.draft.end = value; self?.changed()
-        })
-        column.addArrangedSubview(times)
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: UKScheduleActivityEditor, _) in
-            self.times.axis = self.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+        if definition.timeMode == "range" || definition.timeMode == "point" {
+            times.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+            times.distribution = .fillEqually
+            times.spacing = HassTokens.Spacing.m
+            times.accessibilityIdentifier = "\(definition.node.id).times"
+            times.addArrangedSubview(UKClockTimeField.make(title: definition.timeMode == "point" ? "Time" : "Start", time: draft.start, identifier: "\(definition.node.id).\(definition.timeMode == "point" ? "time" : "start")") { [weak self] value in
+                self?.draft.start = value; self?.changed()
+            })
+            if definition.timeMode == "range" {
+                times.addArrangedSubview(UKClockTimeField.make(title: "End", time: draft.end, identifier: "\(definition.node.id).end") { [weak self] value in self?.draft.end = value; self?.changed() })
+            }
+            column.addArrangedSubview(times)
+            registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: UKScheduleActivityEditor, _) in
+                self.times.axis = self.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+            }
+        }
+        if let enabled = definition.entryEnabled {
+            let toggle = UISwitch(); toggle.isOn = draft.extraData["enabled"]?.bool ?? enabled.defaultValue
+            toggle.accessibilityIdentifier = "\(definition.node.id).enabled"
+            toggle.addAction(UIAction { [weak self] _ in self?.draft.extraData["enabled"] = .bool(toggle.isOn); self?.changed() }, for: .valueChanged)
+            column.addArrangedSubview(UKToggleLine(title: enabled.label, symbol: nil, toggle: toggle, identifier: "\(definition.node.id).enabled"))
+        }
+        if isExisting, let copy = definition.copyToDays {
+            let button = UIButton(type: .system); button.setTitle(copy.label, for: .normal); button.accessibilityIdentifier = "\(definition.node.id).copy"
+            button.addAction(UIAction { [weak self] _ in self?.copy() }, for: .touchUpInside); column.addArrangedSubview(button)
         }
         fields.axis = .vertical; fields.spacing = HassTokens.Spacing.m
         column.addArrangedSubview(fields)
@@ -218,13 +282,11 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
             }
         }
         let message: String?
-        if draft.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { message = "Enter a name." }
-        else if draft.days.isEmpty { message = "Choose at least one day." }
-        else if draft.start.count != 5 || draft.end.count != 5 ||
-            draft.start.range(of: ServerUIScheduleEditor.timePattern, options: .regularExpression) == nil ||
-            draft.end.range(of: ServerUIScheduleEditor.timePattern, options: .regularExpression) == nil ||
-            draft.start == draft.end { message = "Start and end times must differ and be valid." }
-        else if let conflict = controller.conflict(for: draft) { message = "Overlaps \(conflict.label)." }
+        if definition.entryNames && draft.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { message = definition.labels.nameRequiredError ?? "Enter a name." }
+        else if draft.days.isEmpty { message = definition.labels.daysRequiredError ?? "Choose at least one day." }
+        else if definition.timeMode != "none" && (draft.start.range(of: ServerUIScheduleEditor.timePattern, options: .regularExpression) == nil ||
+            definition.timeMode == "range" && (draft.end.range(of: ServerUIScheduleEditor.timePattern, options: .regularExpression) == nil || draft.start == draft.end)) { message = "Start and end times must differ and be valid." }
+        else if let conflict = controller.conflict(for: draft) { message = definition.labels.overlapError ?? "Overlaps \(conflict.label)." }
         else { message = nil }
         if alert.arrangedSubviews.first?.accessibilityLabel != message.map({ "Error: \($0)" }) {
             alert.ukSetArranged(message.map { [UKInlineAlertView($0, severity: .error)] } ?? [])
@@ -243,7 +305,7 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
                 view = dropdown
             } else {
                 let stack = UIStackView(); stack.axis = .vertical; stack.spacing = 8
-                stack.addArrangedSubview(UKBedroomField.labeled(field.label, field: UIView()))
+                stack.addArrangedSubview(UKLabeledField.labeled(field.label, field: UIView()))
                 var row = UIStackView(); row.axis = .horizontal; row.distribution = .fillEqually; row.spacing = 8
                 for (index, option) in options.enumerated() {
                     let button = UKChipButton(title: option.label, accessibilityTitle: option.label, shape: .rounded(12), spacing: 4,
@@ -266,7 +328,7 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
                 let dial = UKDialControlView(); apply(dial, field); fieldViews[field.key] = dial
                 dial.onCommit = { [weak self] commit in self?.draft.values[field.key] = commit.values[commit.id].map(JSONValue.number); self?.changed() }
                 dial.accessibilityIdentifier = id
-                view = UKBedroomField.labeled(field.label, field: dial)
+                view = UKLabeledField.labeled(field.label, field: dial)
             } else {
                 let stepper = UIStepper(); stepper.minimumValue = min; stepper.maximumValue = max; stepper.stepValue = step
                 stepper.value = draft.values[field.key]?.number ?? min; stepper.accessibilityIdentifier = id
@@ -284,7 +346,7 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
             text.addAction(UIAction { [weak self] _ in
                 let value = text.text ?? ""; self?.draft.values[field.key] = .string(value); self?.changed()
             }, for: .editingChanged)
-            view = UKBedroomField.labeled(field.label, field: text)
+            view = UKLabeledField.labeled(field.label, field: text)
         }
         return view
     }
@@ -325,6 +387,17 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
             catch { confirm?.update(isEnabled: true); alert.ukSetArranged([UKInlineAlertView(String(describing: error), severity: .error)]) }
         }
     }
+    private func copy() {
+        guard let policy = definition.copyToDays else { return }
+        UKScheduleCopySheet.present(from: self, source: view, title: definition.labels.copyToDays ?? policy.label,
+            confirm: definition.labels.copyConfirm ?? "Copy", identifier: "\(definition.node.id).copy") { [weak self] days in
+            Task { [weak self] in
+                guard let self else { return }
+                do { try await controller.copy([draft], to: days); close() }
+                catch { alert.ukSetArranged([UKInlineAlertView(String(describing: error), severity: .error)]) }
+            }
+        }
+    }
     private func delete() {
         let trimmed = draft.label.trimmingCharacters(in: .whitespacesAndNewlines)
         let fits = !trimmed.isEmpty && trimmed.count <= AlertCopy.titleNameLimit
@@ -346,5 +419,36 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         if let nav = navigationController, nav.viewControllers.count > 1 { nav.popViewController(animated: true) }
         else { dismiss(animated: true) }
     }
+}
+
+@MainActor
+private final class UKScheduleCopySheet: UIViewController {
+    private let picker: UKWeekdayPicker
+    private let run: ([Weekday]) -> Void
+    init(title: String, confirm: String, identifier: String, run: @escaping ([Weekday]) -> Void) {
+        picker = UKWeekdayPicker(title: nil, days: [], identifier: identifier) { _ in }
+        self.run = run
+        super.init(nibName: nil, bundle: nil); self.title = title
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "Cancel", style: .plain, target: self, action: #selector(cancel))
+        let item = UIBarButtonItem(title: confirm, style: .done, target: self, action: #selector(confirmCopy))
+        item.accessibilityIdentifier = identifier + ".confirm"; navigationItem.rightBarButtonItem = item
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    override func viewDidLoad() {
+        super.viewDidLoad(); view.backgroundColor = .systemBackground
+        view.addSubview(picker); picker.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([picker.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            picker.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            picker.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16)])
+    }
+    static func present(from page: UIViewController, source: UIView, title: String, confirm: String, identifier: String, run: @escaping ([Weekday]) -> Void) {
+        let sheet = UKScheduleCopySheet(title: title, confirm: confirm, identifier: identifier, run: run)
+        let navigation = UINavigationController(rootViewController: sheet)
+        if page.traitCollection.userInterfaceIdiom == .pad { navigation.modalPresentationStyle = .popover; navigation.popoverPresentationController?.sourceView = source; navigation.popoverPresentationController?.sourceRect = source.bounds }
+        else { navigation.modalPresentationStyle = .pageSheet; navigation.sheetPresentationController?.detents = [.medium()]; navigation.sheetPresentationController?.prefersGrabberVisible = true }
+        page.present(navigation, animated: true)
+    }
+    @objc private func cancel() { dismiss(animated: true) }
+    @objc private func confirmCopy() { let days = picker.selectedDays; dismiss(animated: true); run(days) }
 }
 #endif

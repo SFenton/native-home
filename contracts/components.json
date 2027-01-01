@@ -2216,10 +2216,142 @@
    }
   },
   {
+   "name": "UKAttachmentsView",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKAttachmentsView.swift",
+   "pattern": "server-ui-form-flow",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKColorPickerControl",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKColorPickerControl.swift",
+   "pattern": "bound-inputs",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKDatePickerLine",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKDatePickerLine.swift",
+   "pattern": "schedule-date-fields",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKHoldRepeat",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKHoldRepeat.swift",
+   "pattern": "bound-inputs",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKLabeledField",
+   "kind": "enum",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKLabeledField.swift",
+   "pattern": "schedule-date-fields",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
    "name": "UKNoticeCard",
    "kind": "class",
    "file": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard.swift",
    "pattern": "action-toast",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKRepeatingRowsView",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKRepeatingRowsView.swift",
+   "pattern": "server-ui-form-flow",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKStringListView",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKStringListView.swift",
+   "pattern": "server-ui-form-flow",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKTextSubmitRow",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKTextSubmitRow.swift",
+   "pattern": "bound-inputs",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKValueSliderRow",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
+   "pattern": "continuous-commit",
+   "tests": {
+    "swift": [
+     "ServerUIFormInputsTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKClockTimeField",
+   "kind": "enum",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKWeekdayPicker.swift",
+   "pattern": "schedule-date-fields",
+   "tests": {
+    "swift": [
+     "HassUITests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "UKWeekdayPicker",
+   "kind": "class",
+   "file": "apple/Sources/HassUI/UIKitPort/Design/UKWeekdayPicker.swift",
+   "pattern": "schedule-date-fields",
    "tests": {
     "swift": [
      "HassUITests"

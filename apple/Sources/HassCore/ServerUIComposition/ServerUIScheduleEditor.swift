@@ -7,6 +7,29 @@ public struct ServerUIScheduleEditor: Equatable, Sendable {
     public let node: ServerUICompositionDocument.Node
     public let scheduleId: String
     public let scheduleEntityId: String
+    public var storage = "ha-schedule"
+    public var json: JSONStorage?
+    public var timeMode = "range"
+    public var overlap = "reject"
+    public var grouping = "rules"
+    public var entryNames = true
+    public var entryEnabled: EntryEnabled?
+    public var copyToDays: CopyToDays?
+    public var maxEntries: Int?
+    public var maxEntriesPerDay: Int?
+    public var autoEnableBlocker: String? { autoEnableBlockedByEntityId ?? vacationEntityId }
+    public var autoEnableBlockedByEntityId: String?
+    /// The legacy vacationEntityId remains accepted only in HA mode.
+    public static let legacyBlockerKey = "vacationEntityId"
+    public struct JSONStorage: Equatable, Sendable {
+        public let value: ServerUIStructuredRead
+        public let format: String
+        public let saveAction: ServerUIAction
+        public init(value: ServerUIStructuredRead, format: String = "object", saveAction: ServerUIAction) { self.value = value; self.format = format; self.saveAction = saveAction }
+    }
+    public enum ServerUIAction: Equatable, Sendable { case service(ServerUICallService), http(ServerUIHttpAction) }
+    public struct EntryEnabled: Equatable, Sendable { public let label: String; public let defaultValue: Bool; public init(label: String, defaultValue: Bool) { self.label = label; self.defaultValue = defaultValue } }
+    public struct CopyToDays: Equatable, Sendable { public let label: String; public let existing: String; public init(label: String, existing: String) { self.label = label; self.existing = existing } }
     public let enabledEntityId: String?
     public let vacationEntityId: String?
     public let itemIcon: ServerUISymbol?
@@ -17,12 +40,21 @@ public struct ServerUIScheduleEditor: Equatable, Sendable {
 
     public struct Labels: Equatable, Sendable {
         public var add, empty, loading, readOnly, activeSuffix, newTitle, editTitle, deleteConfirm, nameLabel: String
+        public var copyToDays: String?; public var copyConfirm: String?; public var overlapError: String?
+        public var nameRequiredError: String?; public var daysRequiredError: String?; public var staleError: String?
+        public init(add: String, empty: String, loading: String, readOnly: String, activeSuffix: String, newTitle: String, editTitle: String, deleteConfirm: String, nameLabel: String) {
+            self.add = add; self.empty = empty; self.loading = loading; self.readOnly = readOnly; self.activeSuffix = activeSuffix; self.newTitle = newTitle; self.editTitle = editTitle; self.deleteConfirm = deleteConfirm; self.nameLabel = nameLabel
+        }
     }
     public struct Defaults: Equatable, Sendable {
         public var label: String
         public var days: [Weekday]
         public var start: String
         public var end: String
+        public var time: String?
+        public init(label: String, days: [Weekday], start: String = "", end: String = "", time: String? = nil) {
+            self.label = label; self.days = days; self.start = start; self.end = end; self.time = time
+        }
     }
     public struct Field: Equatable, Sendable {
         public var key: String
@@ -119,11 +151,14 @@ extension ServerUIScheduleEditor {
             return try .init(field: c.s("field"), equals: equals, notEquals: not)
         }
         let l = try c.field("labels"), d = try c.field("defaults")
-        let labels = try Labels(add: l.s("add"), empty: l.s("empty"), loading: l.s("loading"), readOnly: l.s("readOnly"),
+        var labels = try Labels(add: l.s("add"), empty: l.s("empty"), loading: l.s("loading"), readOnly: l.s("readOnly"),
             activeSuffix: l.s("activeSuffix"), newTitle: l.s("newTitle"), editTitle: l.s("editTitle"),
             deleteConfirm: l.s("deleteConfirm"), nameLabel: l.s("nameLabel"))
+        labels.copyToDays = try l.optionalString("copyToDays"); labels.copyConfirm = try l.optionalString("copyConfirm")
+        labels.overlapError = try l.optionalString("overlapError"); labels.nameRequiredError = try l.optionalString("nameRequiredError")
+        labels.daysRequiredError = try l.optionalString("daysRequiredError"); labels.staleError = try l.optionalString("staleError")
         let defaults = try Defaults(label: d.s("label"), days: d.field("days").array().map { try $0.enumeration() },
-            start: d.s("start"), end: d.s("end"))
+            start: d.optionalString("start") ?? "", end: d.optionalString("end") ?? "", time: d.optionalString("time"))
         let fields = try c.field("fields").array().map { f -> Field in
             let key = try f.s("key"), label = try f.s("label"), kind = try f.s("kind")
             let visible = f.value["visibleWhen"] == nil ? nil : try condition(f.field("visibleWhen"))
@@ -152,9 +187,18 @@ extension ServerUIScheduleEditor {
         let summary = try c.field("summary").array().map { rule in
             try SummaryRule(when: rule.value["when"] == nil ? nil : condition(rule.field("when")), template: rule.s("template"))
         }
-        return try Self(node: node, scheduleId: text("scheduleId"), scheduleEntityId: text("scheduleEntityId"),
-            enabledEntityId: c.optionalString("enabledEntityId"), vacationEntityId: c.optionalString("vacationEntityId"),
+        var editor = try Self(node: node, scheduleId: c.optionalString("scheduleId") ?? "", scheduleEntityId: c.optionalString("scheduleEntityId") ?? "",
+            enabledEntityId: c.optionalString("enabledEntityId"), vacationEntityId: c.optionalString(Self.legacyBlockerKey),
             itemIcon: optionalSymbol(c, "itemIcon"), labels: labels, defaults: defaults, fields: fields, summary: summary)
+        editor.storage = try c.optionalString("storage") ?? "ha-schedule"; editor.timeMode = try c.optionalString("timeMode") ?? "range"
+        editor.overlap = try c.optionalString("overlap") ?? "reject"; editor.grouping = try c.optionalString("grouping") ?? "rules"
+        editor.entryNames = c.value["entryNames"] != .bool(false)
+        editor.maxEntries = try c.value["maxEntries"].map { _ in try c.i("maxEntries") }
+        editor.maxEntriesPerDay = try c.value["maxEntriesPerDay"].map { _ in try c.i("maxEntriesPerDay") }
+        editor.autoEnableBlockedByEntityId = try c.optionalString("autoEnableBlockedByEntityId")
+        if c.value["entryEnabled"] != nil { let x = try c.field("entryEnabled"); editor.entryEnabled = try .init(label: x.s("label"), defaultValue: x.b("defaultValue")) }
+        if c.value["copyToDays"] != nil { let x = try c.field("copyToDays"); editor.copyToDays = try .init(label: x.s("label"), existing: x.s("existing")) }
+        return editor
     }
 
     static func validate(_ c: Cursor) -> [ServerUICompositionError] {
@@ -162,10 +206,29 @@ extension ServerUIScheduleEditor {
         func add(_ code: ServerUICompositionError.Code, _ path: String) { issues.append(.init(code, path)) }
         func invalid(_ path: String) { add(.invalidValue, path) }
         let fields = (try? c.field("fields").array()) ?? []
+        let json = c.value["storage"] == .string("json")
+        if json {
+            if c.value["json"] == nil { add(.missingRequired, c.path("json")) }
+            for key in ["scheduleId", "scheduleEntityId", "enabledEntityId", Self.legacyBlockerKey, "autoEnableBlockedByEntityId"] where c.value[key] != nil { add(.invalidCombination, c.path(key)) }
+        } else {
+            for key in ["scheduleId", "scheduleEntityId"] where c.value[key] == nil { add(.missingRequired, c.path(key)) }
+            for key in ["json", "entryEnabled"] where c.value[key] != nil { add(.invalidCombination, c.path(key)) }
+            if c.value["timeMode"] != nil && c.value["timeMode"] != .string("range") { add(.invalidCombination, c.path("timeMode")) }
+            if c.value["overlap"] == .string("allow") { add(.invalidCombination, c.path("overlap")) }
+        }
+        if c.value[Self.legacyBlockerKey] != nil, c.value["autoEnableBlockedByEntityId"] != nil { add(.invalidCombination, c.path("autoEnableBlockedByEntityId")) }
+        let mode = c.value["timeMode"]?.string ?? "range", d = (try? c.field("defaults"))
+        if let d {
+            for key in ["start", "end", "time"] {
+                let needed = mode == "range" && key != "time" || mode == "point" && key == "time"
+                if needed && d.value[key] == nil { add(.missingRequired, d.path(key)) }
+                if !needed && d.value[key] != nil { add(.invalidCombination, d.path(key)) }
+            }
+        }
         var keys = Set<String>()
         for f in fields {
             if let key = try? f.s("key") {
-                if Self.reservedKeys.contains(key) { invalid(f.path("key")) }
+                if Self.reservedKeys.contains(key) || json && ["id", "days", "time", "start", "end", "enabled", "values"].contains(key) { invalid(f.path("key")) }
                 if !keys.insert(key).inserted { add(.duplicateID, f.path("key")) }
             }
         }

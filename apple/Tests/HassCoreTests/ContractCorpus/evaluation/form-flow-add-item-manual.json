@@ -78,32 +78,32 @@
           "kind": "choice",
           "initial": {
             "type": "literal",
-            "value": "dispensa"
+            "value": "group_a"
           },
           "options": [
             {
-              "value": "dispensa",
-              "label": "Pantry"
+              "value": "group_a",
+              "label": "Group A"
             },
             {
-              "value": "frigo",
-              "label": "Fridge"
+              "value": "group_b",
+              "label": "Group B"
             },
             {
-              "value": "freezer",
-              "label": "Freezer"
+              "value": "group_c",
+              "label": "Group C"
             },
             {
-              "value": "spice_rack",
-              "label": "Spice Rack"
+              "value": "group_d",
+              "label": "Group D"
             },
             {
-              "value": "cabinet",
-              "label": "Cabinet"
+              "value": "group_e",
+              "label": "Group E"
             },
             {
-              "value": "altro",
-              "label": "Library"
+              "value": "other",
+              "label": "Other"
             }
           ]
         }
@@ -1087,42 +1087,42 @@
                   },
                   "cases": [
                     {
-                      "equals": "dispensa",
+                      "equals": "group_a",
                       "then": {
                         "type": "literal",
-                        "value": "pantry"
+                        "value": "group a"
                       }
                     },
                     {
-                      "equals": "frigo",
+                      "equals": "group_b",
                       "then": {
                         "type": "literal",
-                        "value": "fridge"
+                        "value": "group b"
                       }
                     },
                     {
-                      "equals": "freezer",
+                      "equals": "group_c",
                       "then": {
                         "type": "literal",
-                        "value": "freezer"
+                        "value": "group_c"
                       }
                     },
                     {
-                      "equals": "spice_rack",
+                      "equals": "group_d",
                       "then": {
                         "type": "literal",
-                        "value": "spice rack"
+                        "value": "group d"
                       }
                     },
                     {
-                      "equals": "cabinet",
+                      "equals": "group_e",
                       "then": {
                         "type": "literal",
-                        "value": "cabinet"
+                        "value": "group_e"
                       }
                     },
                     {
-                      "equals": "altro",
+                      "equals": "other",
                       "then": {
                         "type": "literal",
                         "value": "library"
@@ -1252,7 +1252,7 @@
                     },
                     "then": {
                       "type": "literal",
-                      "value": "Selected from your previous EverShelf entries."
+                      "value": "Selected from your previous the catalog entries."
                     }
                   },
                   {
@@ -1265,7 +1265,7 @@
                     },
                     "then": {
                       "type": "literal",
-                      "value": "Suggested for this product by EverShelf."
+                      "value": "Suggested for this product by the catalog."
                     }
                   },
                   {
@@ -1284,7 +1284,7 @@
                 ],
                 "otherwise": {
                   "type": "literal",
-                  "value": "Using the app default until EverShelf finds a better match."
+                  "value": "Using the app default until the catalog finds a better match."
                 }
               },
               "fields": [
@@ -1355,7 +1355,7 @@
         {
           "id": "resolve",
           "kind": "response",
-          "service": "evershelf.resolve_barcode",
+          "service": "demo_catalog.lookup_code",
           "timeoutSeconds": 15,
           "mode": "blocking",
           "busyText": {
@@ -1715,7 +1715,7 @@
         {
           "id": "prepare",
           "kind": "response",
-          "service": "evershelf.prepare_scanned_product",
+          "service": "demo_catalog.prepare_entry",
           "timeoutSeconds": 15,
           "mode": "background",
           "reuse": "same-input",
@@ -1956,7 +1956,7 @@
         {
           "id": "suggest",
           "kind": "response",
-          "service": "evershelf.suggest_location",
+          "service": "demo_catalog.suggest_group",
           "timeoutSeconds": 10,
           "mode": "background",
           "reuse": "same-input",
@@ -2113,27 +2113,27 @@
                   "in": [
                     {
                       "type": "literal",
-                      "value": "dispensa"
+                      "value": "group_a"
                     },
                     {
                       "type": "literal",
-                      "value": "frigo"
+                      "value": "group_b"
                     },
                     {
                       "type": "literal",
-                      "value": "freezer"
+                      "value": "group_c"
                     },
                     {
                       "type": "literal",
-                      "value": "spice_rack"
+                      "value": "group_d"
                     },
                     {
                       "type": "literal",
-                      "value": "cabinet"
+                      "value": "group_e"
                     },
                     {
                       "type": "literal",
-                      "value": "altro"
+                      "value": "other"
                     },
                     {
                       "type": "literal",
@@ -2190,7 +2190,7 @@
         {
           "id": "readExpiry",
           "kind": "response",
-          "service": "evershelf.read_expiry_image",
+          "service": "demo_catalog.read_date_image",
           "timeoutSeconds": 45,
           "mode": "blocking",
           "busyText": {
@@ -2728,7 +2728,7 @@
         {
           "id": "add",
           "kind": "response",
-          "service": "evershelf.add_scanned_item",
+          "service": "demo_catalog.save_entry",
           "timeoutSeconds": 20,
           "mode": "blocking",
           "idempotencyKey": "idempotency_key",
@@ -3013,51 +3013,51 @@
                   },
                   "cases": [
                     {
-                      "equals": "dispensa",
+                      "equals": "group_a",
                       "then": {
                         "type": "literal",
-                        "value": "Pantry"
+                        "value": "Group A"
                       }
                     },
                     {
-                      "equals": "frigo",
+                      "equals": "group_b",
                       "then": {
                         "type": "literal",
-                        "value": "Fridge"
+                        "value": "Group B"
                       }
                     },
                     {
-                      "equals": "freezer",
+                      "equals": "group_c",
                       "then": {
                         "type": "literal",
-                        "value": "Freezer"
+                        "value": "Group C"
                       }
                     },
                     {
-                      "equals": "spice_rack",
+                      "equals": "group_d",
                       "then": {
                         "type": "literal",
-                        "value": "Spice Rack"
+                        "value": "Group D"
                       }
                     },
                     {
-                      "equals": "cabinet",
+                      "equals": "group_e",
                       "then": {
                         "type": "literal",
-                        "value": "Cabinet"
+                        "value": "Group E"
                       }
                     },
                     {
-                      "equals": "altro",
+                      "equals": "other",
                       "then": {
                         "type": "literal",
-                        "value": "Library"
+                        "value": "Other"
                       }
                     }
                   ],
                   "otherwise": {
                     "type": "literal",
-                    "value": "Library"
+                    "value": "Other"
                   }
                 }
               }
@@ -3099,51 +3099,51 @@
               },
               "cases": [
                 {
-                  "equals": "dispensa",
+                  "equals": "group_a",
                   "then": {
                     "type": "literal",
-                    "value": "Pantry"
+                    "value": "Group A"
                   }
                 },
                 {
-                  "equals": "frigo",
+                  "equals": "group_b",
                   "then": {
                     "type": "literal",
-                    "value": "Fridge"
+                    "value": "Group B"
                   }
                 },
                 {
-                  "equals": "freezer",
+                  "equals": "group_c",
                   "then": {
                     "type": "literal",
-                    "value": "Freezer"
+                    "value": "Group C"
                   }
                 },
                 {
-                  "equals": "spice_rack",
+                  "equals": "group_d",
                   "then": {
                     "type": "literal",
-                    "value": "Spice Rack"
+                    "value": "Group D"
                   }
                 },
                 {
-                  "equals": "cabinet",
+                  "equals": "group_e",
                   "then": {
                     "type": "literal",
-                    "value": "Cabinet"
+                    "value": "Group E"
                   }
                 },
                 {
-                  "equals": "altro",
+                  "equals": "other",
                   "then": {
                     "type": "literal",
-                    "value": "Library"
+                    "value": "Other"
                   }
                 }
               ],
               "otherwise": {
                 "type": "literal",
-                "value": "Library"
+                "value": "Other"
               }
             }
           }
@@ -3171,51 +3171,51 @@
                 },
                 "cases": [
                   {
-                    "equals": "dispensa",
+                    "equals": "group_a",
                     "then": {
                       "type": "literal",
-                      "value": "Pantry"
+                      "value": "Group A"
                     }
                   },
                   {
-                    "equals": "frigo",
+                    "equals": "group_b",
                     "then": {
                       "type": "literal",
-                      "value": "Fridge"
+                      "value": "Group B"
                     }
                   },
                   {
-                    "equals": "freezer",
+                    "equals": "group_c",
                     "then": {
                       "type": "literal",
-                      "value": "Freezer"
+                      "value": "Group C"
                     }
                   },
                   {
-                    "equals": "spice_rack",
+                    "equals": "group_d",
                     "then": {
                       "type": "literal",
-                      "value": "Spice Rack"
+                      "value": "Group D"
                     }
                   },
                   {
-                    "equals": "cabinet",
+                    "equals": "group_e",
                     "then": {
                       "type": "literal",
-                      "value": "Cabinet"
+                      "value": "Group E"
                     }
                   },
                   {
-                    "equals": "altro",
+                    "equals": "other",
                     "then": {
                       "type": "literal",
-                      "value": "Library"
+                      "value": "Other"
                     }
                   }
                 ],
                 "otherwise": {
                   "type": "literal",
-                  "value": "Library"
+                  "value": "Other"
                 }
               }
             }
@@ -3223,26 +3223,26 @@
         },
         "refresh": [
           {
-            "providerId": "records-inventory-pantry"
+            "providerId": "records-example-items-group-a"
           },
           {
-            "providerId": "records-inventory-all-food"
+            "providerId": "records-example-items-all"
           },
           {
-            "providerId": "records-inventory-fridge"
+            "providerId": "records-example-items-group-b"
           },
           {
-            "providerId": "records-inventory-freezer"
+            "providerId": "records-example-items-group-c"
           },
           {
-            "providerId": "records-inventory-spice-rack"
+            "providerId": "records-example-items-group-d"
           },
           {
-            "providerId": "records-inventory-cabinet"
+            "providerId": "records-example-items-group-e"
           }
         ]
       },
-      "unavailableText": "EverShelf isn't set up in Home Assistant.",
+      "unavailableText": "the catalog isn't set up in Home Assistant.",
       "subtitle": {
         "type": "format",
         "pattern": "{title} · Step {n} of {c}",
@@ -3343,7 +3343,7 @@
           "after": 0,
           "json": {
             "success": true,
-            "location": "frigo",
+            "location": "group_b",
             "source": "history_barcode"
           }
         }
@@ -3380,7 +3380,7 @@
           "expiryManual": false,
           "hasExpiry": false,
           "prepared": false,
-          "location": "dispensa"
+          "location": "group_a"
         },
         "touched": [
           "manual"
@@ -3413,7 +3413,7 @@
           "expiryManual": false,
           "hasExpiry": false,
           "prepared": false,
-          "location": "dispensa",
+          "location": "group_a",
           "name": "Loose Tomatoes"
         },
         "touched": [
@@ -3448,7 +3448,7 @@
           "expiryManual": false,
           "hasExpiry": false,
           "prepared": false,
-          "location": "dispensa",
+          "location": "group_a",
           "name": "Loose Tomatoes"
         },
         "touched": [
@@ -3465,7 +3465,7 @@
         "calls": [
           {
             "id": "prepare",
-            "service": "evershelf.prepare_scanned_product",
+            "service": "demo_catalog.prepare_entry",
             "data": {
               "name": "Loose Tomatoes"
             }
@@ -3491,7 +3491,7 @@
           "expiryManual": false,
           "hasExpiry": false,
           "prepared": false,
-          "location": "dispensa",
+          "location": "group_a",
           "name": "Loose Tomatoes",
           "productId": 42
         },
@@ -3509,7 +3509,7 @@
         "calls": [
           {
             "id": "suggest",
-            "service": "evershelf.suggest_location",
+            "service": "demo_catalog.suggest_group",
             "data": {
               "mode": "manual",
               "name": "Loose Tomatoes",
@@ -3538,7 +3538,7 @@
           "expiryManual": false,
           "hasExpiry": false,
           "prepared": false,
-          "location": "frigo",
+          "location": "group_b",
           "name": "Loose Tomatoes",
           "productId": 42
         },

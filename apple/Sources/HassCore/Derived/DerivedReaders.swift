@@ -23,7 +23,8 @@ public final class DerivedReaders {
 
     nonisolated deinit {
         guard !endActions.isEmpty else { return }
-        // Most observations hold no end action; avoid actor deinitialisation for those empty collectors.
+        // An isolated deinit creates a Swift task-local lookup scope; UIKit can release this collector during autorelease teardown,
+        // where stopping that scope freed a static/dyld address. Most collectors have no end action; otherwise run inline on main.
         if Thread.isMainThread {
             MainActor.assumeIsolated { for action in endActions.values { action() } }
         } else {

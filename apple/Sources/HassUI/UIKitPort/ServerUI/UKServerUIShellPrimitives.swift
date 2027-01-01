@@ -446,7 +446,7 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         let nextBoundInstallation = nextBoundControl == nil ? nil : boundInstallation
         let send: (D.LocalValue) -> Void = { [weak self] value in
             guard let self, self.boundCallbackInstallation === nextBoundInstallation else { return }
-            binding.send(value)
+            binding.send(value.json)
         }
         let bindingChanged = self.boundControl != nextBoundControl
             || self.boundCallbackInstallation !== nextBoundInstallation
@@ -472,11 +472,27 @@ final class UKServerUILocalControl: UKServerUIFittingView {
             build(spec, surface: surface, send: send, binding: binding)
         }
         (content as? UKSurfaceStyled)?.surface = surface
-        let value = sliderValue(binding.value())
+        let raw = binding.value()
+        let value = (binding as? UKServerUIBoundBinding)?.control.kind == .colorPicker && raw != nil ? .string("") : sliderValue(raw.flatMap(D.LocalValue.init(json:)))
+        if let bound = binding as? UKServerUIBoundBinding, bound.control.kind == .colorPicker, let picker = control as? UKColorPickerControl {
+            show = { [weak picker] _ in
+                guard let picker else { return }
+                for channel in bound.control.color?.channels ?? [] {
+                    if let value = bound.colorValue(channel.mode) { picker.show(mode: channel.mode, value: value) }
+                }
+                if let mode = bound.colorMode { picker.active(mode) }
+            }
+            show(.string(""))
+        }
         let details = binding.rowDetails()
+        if let bound = binding as? UKServerUIBoundBinding, let picker = control as? UKDatePickerLine {
+            let min = bound.control.limits?.min?.evaluate(bound.reader).json?.string
+            let max = bound.control.limits?.max?.evaluate(bound.reader).json?.string
+            picker.applyLimits(min: min, max: max)
+        }
         rowToggle?.update(details)
         setAvailable(value != nil, spec: spec)
-        if let value { show(value) }
+        if (binding as? UKServerUIBoundBinding)?.control.kind != .colorPicker, let value { show(value) }
         setEnabledByRule(enabled, spec: spec)
         if let id = sliderID { links?.noteChildChanged(id: id) }
         // A subtitle, an unavailable word or a failure caption can add a line. Clear this view's kept height too, not only the
@@ -576,6 +592,43 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         self.row = row
         enable = { _ in }
         var host: UIView = row
+        if let bound = binding as? UKServerUIBoundBinding {
+            switch bound.control.kind {
+            case .textSubmit:
+                let input = bound.control.input
+                let view = UKTextSubmitRow(title: spec.title, label: input?.submitLabel ?? "Send", placeholder: input?.placeholder,
+                    identifier: spec.identifier, maxLength: input?.maxLength ?? 1000, trim: input?.trim ?? true,
+                    clearOnSubmit: input?.clearOnSubmit ?? true, autocorrect: input?.autocorrect ?? false) { text, done in bound.sendText(text, completion: done) }
+                control = view; show = { if case .string(let text) = $0 { view.show(text) } }; content = view; addSubview(view); view.ukPin(to: self); return
+            case .colorPicker:
+                let view = UKColorPickerControl(title: spec.title, presets: bound.control.color?.presets ?? [], identifier: spec.identifier, channels: bound.control.color?.channels ?? []) { mode, value in bound.sendColor(mode, value) }
+                if case .settle(let ms) = bound.control.commit { view.quiet(ms) }
+                view.completion = { mode, value, done in bound.sendColor(mode, value, completion: done) }
+                control = view; content = view; addSubview(view); view.ukPin(to: self); return
+            case .timePicker, .datePicker:
+                let date = bound.control.kind == .datePicker
+                var timer: Task<Void, Never>?
+                let quiet: Int = if case .settle(let ms) = bound.control.commit { ms } else { 600 }
+                let view = UKDatePickerLine(title: spec.title, mode: date ? .date : .time, date: Date(), identifier: spec.identifier) { value in
+                    let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"
+                    let text = formatter.string(from: value)
+                    timer?.cancel()
+                    timer = Task { @MainActor in try? await Task.sleep(for: .milliseconds(quiet)); if !Task.isCancelled { binding.send(.string(text)) } }
+                }
+                let min = bound.control.limits?.min?.evaluate(bound.reader).json?.string
+                let max = bound.control.limits?.max?.evaluate(bound.reader).json?.string
+                let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"
+                if let min, let max, min > max { view.picker.isEnabled = false }
+                if let min, let value = formatter.date(from: min) { view.picker.minimumDate = value }
+                if let max, let value = formatter.date(from: max) { view.picker.maximumDate = value }
+                view.picker.addAction(UIAction { _ in
+                    timer?.cancel(); let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"; binding.send(.string(formatter.string(from: view.picker.date)))
+                }, for: [.editingDidEnd, .touchUpInside])
+                control = view; show = { if case .string(let text) = $0 { let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"; if let value = formatter.date(from: text) { view.picker.date = value } } }
+                content = view; addSubview(view); view.ukPin(to: self); return
+            default: break
+            }
+        }
         switch spec.face {
         case .toggle where spec.row != nil:
             // A toggle with its own parts or icon is the module row (or check row) the vacuum and climate atoms drew.
@@ -600,18 +653,19 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         case .stepper(let minimum, let maximum, let step, let format):
             let stepper = UKControllerStepper(value: minimum, in: minimum...maximum, step: step, title: spec.title,
                                               format: { format?.replacingOccurrences(of: "{value}", with: "\($0)") ?? "\($0)" }) {
-                send(.number(Double($0)))
+                send(.number($0))
             }
             stepper.accessibilityIdentifier = spec.identifier + ".value"
             row.setBody(stepper)
             row.isTextAccessible = false
             control = stepper
             enable = { stepper.isEnabled = $0 }
-            show = { if case .number(let value) = $0 { stepper.show(Int(value.rounded())) } }
+            show = { if case .number(let value) = $0 { stepper.show(value) } }
         case .slider(let minimum, let maximum, let step, let format):
             let slider = UKValueSliderRow(spec.title, value: minimum, identifier: spec.identifier + ".value",
                                            range: minimum...maximum, step: step, format: format) { send(.number($0)) }
             if let bound = binding as? UKServerUIBoundBinding {
+                if let ticks = bound.control.ticks { slider.ticks(interval: ticks.interval, labels: ticks.labels) }
                 let follow = bound.control.follow
                 let following = follow != nil && follow?.mode != .none
                 let engine = UKServerUIContinuousCommit(policy: bound.control.commit, min: minimum, max: maximum, step: step,

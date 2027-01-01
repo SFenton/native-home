@@ -71,25 +71,25 @@ public final class UKActionToggle: UISwitch {
 /// A stepper that shows a controller's value and sends the requested one (`ControllerStepper`). The label shows the value;
 /// the plus and minus buttons send `value ± step` within the range.
 public final class UKControllerStepper: UIView {
-    public let range: ClosedRange<Int>
-    public let step: Int
+    public let range: ClosedRange<Double>
+    public let step: Double
     /// Whether either direction can submit an intent, independent of the current value.
     public var isEnabled = true { didSet { updateButtons() } }
 
-    private let send: (Int) -> Void
+    private let send: (Double) -> Void
     private let decrement = UIButton(type: .system)
     private let increment = UIButton(type: .system)
     private let label = UILabel()
     private let row = UIStackView()
     private let actions = UIView()
     private let title: String?
-    private let format: (Int) -> String
-    private var shown: Int
+    private let format: (Double) -> String
+    private var shown: Double
     private lazy var fullLabelWidth = label.widthAnchor.constraint(equalTo: row.widthAnchor)
 
     /// The row around it shows `title`: the label is the value alone, and the buttons speak the title.
-    public init(value: Int, in range: ClosedRange<Int>, step: Int, title: String? = nil, format: @escaping (Int) -> String = { "\($0)" },
-                send: @escaping (Int) -> Void) {
+    public init(value: Double, in range: ClosedRange<Double>, step: Double, title: String? = nil, format: @escaping (Double) -> String = { "\($0)" },
+                send: @escaping (Double) -> Void) {
         self.range = range
         self.step = step
         self.send = send
@@ -123,6 +123,10 @@ public final class UKControllerStepper: UIView {
         ukOnContentSizeChange { [weak self] in self?.updateLayout() }
     }
 
+    public convenience init(value: Int, in range: ClosedRange<Int>, step: Int, title: String? = nil, format: @escaping (Int) -> String = { "\($0)" }, send: @escaping (Int) -> Void) {
+        self.init(value: Double(value), in: Double(range.lowerBound)...Double(range.upperBound), step: Double(step), title: title, format: { format(Int($0)) }, send: { send(Int($0)) })
+    }
+
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     /// Both directions speak the shared value, including any unavailable copy supplied by the containing row.
@@ -136,7 +140,7 @@ public final class UKControllerStepper: UIView {
     }
 
     /// The value the controller reports.
-    public func show(_ value: Int) {
+    public func show(_ value: Double) {
         shown = min(max(value, range.lowerBound), range.upperBound)
         let text = format(value)
         accessibilityValue = text
@@ -176,9 +180,9 @@ public final class UKControllerStepper: UIView {
 
     private func adjust(increases: Bool) {
         guard increases ? increment.isEnabled : decrement.isEnabled else { return }
-        let (next, overflow) = increases ? shown.addingReportingOverflow(step) : shown.subtractingReportingOverflow(step)
+        let next = increases ? shown + step : shown - step
         let limit = increases ? range.upperBound : range.lowerBound
-        send(overflow ? limit : min(max(next, range.lowerBound), range.upperBound))
+        send(min(max(next, range.lowerBound), range.upperBound))
     }
 }
 #endif

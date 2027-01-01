@@ -190,15 +190,18 @@ struct ServerUIContractCorpusTests {
     @Test func supportedCapabilitiesEqualTheCorpusList() throws {
         let url = Self.directory.appendingPathComponent("capabilities.json")
         let supported = ServerUICompositionPublication.supportedCapabilities
+        let corpusBefore = try JSONDecoder().decode([String].self, from: Data(contentsOf: url))
+        let pending = try JSONDecoder().decode([String].self, from: Data(contentsOf: Self.directory.appendingPathComponent("capabilities.pending.json")))
         if ProcessInfo.processInfo.environment["FENTON_REGEN_CAPABILITIES"] == "1" {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .withoutEscapingSlashes]
-            var text = String(decoding: try encoder.encode(supported.sorted()), as: UTF8.self)
+            let nativeOnly = Set(["sh.form-field-values@1"])
+            let shipped = Set(supported).subtracting(Set(pending).union(nativeOnly)).union(corpusBefore)
+            var text = String(decoding: try encoder.encode(shipped.sorted()), as: UTF8.self)
             text += "\n"
             try Data(text.utf8).write(to: url, options: .atomic)
         }
         let corpus = try JSONDecoder().decode([String].self, from: Data(contentsOf: url))
-        let pending = try JSONDecoder().decode([String].self, from: Data(contentsOf: Self.directory.appendingPathComponent("capabilities.pending.json")))
         #expect(corpus == corpus.sorted(), "capabilities.json must be sorted")
         #expect(Set(supported).count == supported.count, "a capability is listed twice")
         #expect(Set(corpus).isSubset(of: Set(supported)), "every Studio-shipped capability must be supported")

@@ -31,6 +31,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         )
         let backdrop = try ServerUIRendererFixture.backdrop()
         try fixtures.prepare(publication, backdrop: backdrop)
+        var records = fixtures.records; UKFormFlowGallery.register(&records)
         var environment = ProcessInfo.processInfo.environment
         if let variant { environment["FENTON_FORMFLOW_VARIANT"] = variant }
         if let hang { environment["FENTON_GALLERY_HANG"] = hang }
@@ -38,11 +39,11 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         let host = try ServerUIFormFlowFixtureHost(environment: environment)
         let renderer = try UKServerUIRenderer(
             publication: publication, context: fixtures.context, backdrop: backdrop,
-            records: fixtures.records, formFlowHost: host, roomResidentId: { fixtures.viewerKey },
+            records: records, formFlowHost: host, roomResidentId: { fixtures.viewerKey },
             accountProvider: fixtures, shellHeader: fixtures.header
         )
         let window = HostedPage.show(renderer, size: size)
-        let root = try ServerUIRendererFixture.root(renderer, "tab-inventory")
+        let root = try ServerUIRendererFixture.root(renderer, "tab-items")
         try renderer.perform(.present(modalId: "modal-form-flow", arguments: .init(), ifPresented: .reject), from: root)
         XCTAssertTrue(HostedPage.until(8) { renderer.modal?.topViewController is UKServerUIPage })
         let page = try XCTUnwrap(renderer.modal?.topViewController as? UKServerUIPage)
@@ -59,6 +60,98 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
                        try Data(contentsOf: corpus.appendingPathComponent("accept/form-flow-add-item.json")))
         XCTAssertEqual(UKServerUIFormFlowFixtures.evaluation,
                        try Data(contentsOf: corpus.appendingPathComponent("evaluation/form-flow-add-item-happy.json")))
+    }
+
+    func testAttachmentFactoryImmediatelyPurgesDetachedRowsAndNotifiesObservation() async throws {
+        let config = ServerUIFormFlow.Attachments(sources: ["files"], accept: ["application/pdf"], maxFiles: 2, maxFileBytes: 100,
+                                                  addLabel: "Add", operation: "upload")
+        let field = ServerUIFormFlow.Field(id: "files", key: nil, label: "Files", control: .attachments(config), placeholder: nil,
+                                           required: false, visibleWhen: nil, enabledWhen: nil)
+        let upload = ServerUIFormFlow.Operation(id: "upload", kind: .response, service: "", target: nil, data: [], timeoutSeconds: 1,
+            mode: .blocking, busyText: nil, when: nil, reuse: false, idempotencyKey: nil, failWhen: nil,
+            failureText: .literal(.string("Upload failed")), blocksSubmit: false, assign: [], then: [], status: [], exitWhileBusy: nil,
+            http: .init(requestId: "demo-upload", upload: true))
+        let save = ServerUIFormFlow.Operation(id: "save", kind: .response, service: "demo_catalog.save_entry", target: nil,
+            data: [.uploads(key: "files", field: "files", path: ["id"], when: nil)], timeoutSeconds: 1, mode: .blocking,
+            busyText: nil, when: nil, reuse: false, idempotencyKey: nil, failWhen: nil,
+            failureText: .literal(.string("Save failed")), blocksSubmit: false, assign: [], then: [], status: [], exitWhileBusy: nil)
+        let step = ServerUIFormFlow.Step(id: "details", title: "Details", instructions: [], groups: [.init(id: "main", title: nil, footer: nil,
+            visibleWhen: nil, fields: [field])], primary: .init(label: .literal(.string("Save")), actions: [.submit], enabledWhen: nil),
+            secondary: nil, onEnter: [])
+        let flow = ServerUIFormFlow(title: "Attachments", subtitle: nil, draft: [], steps: [step], operations: [upload, save],
+            submit: .init(operation: "save", ensure: [], requires: nil, requiresText: nil, done: .init(mode: .confirm,
+            title: .literal(.string("Done")), message: nil), refresh: []), exit: nil, unavailableText: nil)
+        var definition = ServerUICompositionDocument.Form(node: .init(id: "formflow", title: "Attachments", span: 1), providerId: "",
+            fields: [.init(key: "files", label: "Files", control: .text)], saveLabel: "Save", selectionOnly: false, success: nil)
+        definition.flow = flow
+        let factory = UKServerUIFormFlowFactory.make(definition, flow: flow, host: try ServerUIFormFlowFixtureHost(), reader: AttachmentReading())
+        let opened = try await factory.open()
+        let session = try XCTUnwrap(opened as? UKServerUIFormFlowSession)
+        let value = try XCTUnwrap(session.groups.first?.fields.first)
+        let identifier = "formflow.details.files"
+        let control = try XCTUnwrap(session.control(for: value, identifier: identifier) { _ in })
+        let row = try XCTUnwrap(control.view as? UKAttachmentsView)
+        control.update(value, true)
+        var updates = 0
+        let observation = UKObservation(track: { _ = session.hasChanges }, apply: { updates += 1; control.update(value, true) })
+        defer { observation.cancel() }
+        let file = ServerUIUploadPayload(id: "file", identity: "file", data: Data([1, 2, 3]), contentType: "application/pdf", filename: "file.pdf")
+
+        row.picked(file)
+        XCTAssertEqual(session.engine.attachments("files"), [file])
+        XCTAssertEqual(row.rowFiles["file"]?.data, file.data)
+        XCTAssertNotNil(FeatureHost.view(identifier + ".file", in: row))
+        let attached = await FeatureHost.settleAsync(until: { updates >= 2 })
+        XCTAssertTrue(attached, "attaching must wake a form view tracking only hasChanges")
+
+        let remove = try XCTUnwrap(HostedPage.descendants(of: row).compactMap { $0 as? UIButton }.first { $0.title(for: .normal) == "Remove" })
+        remove.sendActions(for: .touchUpInside)
+        XCTAssertTrue(session.engine.attachments("files").isEmpty)
+        XCTAssertNil(row.rowFiles["file"], "detach must synchronously release the payload before observation runs")
+        XCTAssertNil(FeatureHost.view(identifier + ".file", in: row))
+        let detached = await FeatureHost.settleAsync(until: { updates >= 3 })
+        XCTAssertTrue(detached, "detach must wake observation even though hasChanges remains true")
+
+        row.picked(file)
+        let reattached = await FeatureHost.settleAsync(until: { updates >= 4 })
+        XCTAssertTrue(reattached)
+        await session.engine.retry("files", id: "file")
+        XCTAssertEqual(session.engine.failedAttachment("files"), "file")
+        let retried = await FeatureHost.settleAsync(until: { updates >= 5 && FeatureHost.view(identifier + ".file.retry", in: row) != nil })
+        XCTAssertTrue(retried, "retry failure must wake observation and draw the per-file Retry action")
+
+        session.engine.detach("files", id: "file")
+        row.picked(.init(id: "bad", identity: "", data: Data([1]), contentType: "text/plain", filename: "bad.txt"))
+        let error = try XCTUnwrap(FeatureHost.view(identifier + ".error", in: row) as? UILabel)
+        XCTAssertEqual(error.text, "This file type is not supported.")
+        XCTAssertFalse(error.isHidden)
+        XCTAssertTrue(session.canSave)
+        var started: [String] = []
+        var resume: CheckedContinuation<ServerUIUploadPayload?, Never>?
+        let loading = Task {
+            await row.load(["first", "second"]) { id in
+                started.append(id)
+                if id == "first" { return await withCheckedContinuation { resume = $0 } }
+                return .init(id: id, identity: "", data: Data([2]), contentType: "application/pdf", filename: "\(id).pdf")
+            }
+        }
+        let waiting = await FeatureHost.settleAsync(until: { resume != nil && !session.canSave })
+        XCTAssertTrue(waiting)
+        XCTAssertEqual(session.loadingAttachmentFields, ["files"])
+        XCTAssertEqual(started, ["first"])
+        XCTAssertTrue(error.isHidden)
+        resume?.resume(returning: .init(id: "first", identity: "", data: Data([1]), contentType: "application/pdf", filename: "first.pdf"))
+        await loading.value
+        XCTAssertTrue(session.canSave)
+        XCTAssertTrue(session.loadingAttachmentFields.isEmpty)
+        XCTAssertEqual(started, ["first", "second"])
+        XCTAssertEqual(session.engine.attachments("files").map(\.id), ["first", "second"])
+    }
+
+    private struct AttachmentReading: ServerUIReading {
+        var viewer: ServerUIViewer? { nil }
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult { .unavailable }
+        func viewerPersonState() -> ServerUIReadResult { .unavailable }
     }
 
     func testHeaderAndStatusUpdateWithoutReplacingOrTouchingAnUnrelatedFieldAcrossFamilies() async throws {
@@ -376,7 +469,7 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         let screen = try await screen(size: CGSize(width: 393, height: 852))
         await screen.session.press("manualName")
         let dirty = await FeatureHost.settleAsync(until: { screen.session.hasChanges })
-        XCTAssertTrue(dirty)
+        XCTAssertTrue(dirty, "manual=\(String(describing: screen.session.engine.draft["manual"])) touched=\(screen.session.engine.touched) step=\(screen.session.engine.stepID)")
         let cancel = try XCTUnwrap(screen.page.navigationItem.leftBarButtonItem)
         XCTAssertTrue(FeatureHost.press(cancel))
         let asked = await FeatureHost.settleAsync(until: { FeatureHost.alert(on: screen.renderer) != nil })

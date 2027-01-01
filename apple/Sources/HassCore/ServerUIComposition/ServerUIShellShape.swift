@@ -52,7 +52,11 @@ extension ServerUICompositionShape {
         absent: object(["months": .rangedNumber(1, 120, integer: true)]))
     private static let formFlowResultReference = object(["operation": id, "path": array(.text(160, blank: false), 8, minimum: 1)])
     private static let formFlowDataEntry: Shape = .objectUnion(key: "key",
-        present: object(["key": .text(64, blank: false), "value": .formOperand(initial: false), "when": .optional(.formPredicate)]),
+        present: .objectUnion(key: "draft",
+            present: object(["key": .text(64, blank: false), "draft": flowDraftKey, "as": .optional(.choice(["json", "csv"])), "pluck": .optional(flowDraftKey), "when": .optional(.formPredicate)]),
+            absent: .objectUnion(key: "uploads",
+                present: object(["key": .text(64, blank: false), "uploads": id, "path": .optional(array(.text(160, blank: false), 8, minimum: 1)), "when": .optional(.formPredicate)]),
+                absent: object(["key": .text(64, blank: false), "value": .formOperand(initial: false), "when": .optional(.formPredicate)]))),
         absent: object(["pick": array(.text(64, blank: false), 16, minimum: 1), "from": formFlowResultReference]))
     private static let formFlowOperation: Shape = object([
         "id": id, "kind": .choice(["response", "fire"]),
@@ -75,12 +79,22 @@ extension ServerUICompositionShape {
         "exitWhileBusy": .optional(.choice(["cancel", "confirm"]))
     ])
 
+    private static let rowField: Shape = object([
+        "key": flowDraftKey, "label": label, "control": .choice(["text", "multiline", "number", "toggle", "choice", "segmented", "date", "time", "percent", "weekday-select"]),
+        "placeholder": .optional(label), "required": .optional(.bool), "visibleWhen": .optional(.rowPredicate), "enabledWhen": .optional(.rowPredicate)
+    ])
     private static let formFlowField: Shape = object([
         "id": .optional(id), "key": .optional(flowDraftKey), "label": label,
         "control": .choice(["text", "multiline", "number", "toggle", "choice", "date", "time", "percent", "segmented",
-                             "date-presets", "button", "note", "camera"]),
+                             "date-presets", "button", "note", "camera", "string-list", "weekday-select", "repeating-group", "attachments"]),
         "placeholder": .optional(label), "required": .optional(.bool),
         "visibleWhen": .optional(.formPredicate), "enabledWhen": .optional(.formPredicate),
+        "list": .optional(object(["addLabel": .text(40, blank: false), "placeholder": .optional(label), "emptyText": .optional(label)])),
+        "repeat": .optional(object(["itemTitle": label, "addLabel": .text(40, blank: false), "removeLabel": .text(40, blank: false),
+            "emptyText": .optional(label), "reorder": .optional(.bool), "fields": array(rowField, 8, minimum: 1)])),
+        "attachments": .optional(object(["sources": array(.choice(["photos", "files"]), 2, minimum: 1),
+            "accept": array(.text(160, blank: false), 16, minimum: 1), "maxFiles": .rangedNumber(1, 10, integer: true),
+            "maxFileBytes": .rangedNumber(1, 15_728_640, integer: true), "addLabel": .text(40, blank: false), "operation": id])),
         "value": .optional(.formOperand(initial: false)),
         "presets": .optional(array(object(["label": .text(40, blank: false), "add": formFlowDateOffset]),
                                    ServerUIFormFlow.Limits.presets, minimum: 1)),
@@ -122,14 +136,28 @@ extension ServerUICompositionShape {
     private static let formFlowShape: Shape = object([
         "title": .optional(.text(80, blank: false)), "subtitle": .optional(.formOperand(initial: false)),
         "draft": array(object([
-            "key": flowDraftKey, "kind": .choice(["text", "number", "boolean", "date", "choice"]),
+            "key": flowDraftKey, "kind": .choice(["text", "number", "boolean", "date", "time", "choice", "string-list", "weekdays", "records"]),
             "initial": .optional(.formOperand(initial: true)),
             "maxLength": .optional(.rangedNumber(1, 2000, integer: true)),
+            "minItems": .optional(.rangedNumber(0, 64, integer: true)), "maxItems": .optional(.rangedNumber(1, 64, integer: true)),
+            "itemMaxLength": .optional(.rangedNumber(1, 500, integer: true)),
+            "fields": .optional(array(object(["key": flowDraftKey, "kind": .choice(["text", "number", "boolean", "date", "time", "choice", "weekdays"]),
+                "initial": .optional(.formOperand(initial: true)), "maxLength": .optional(.rangedNumber(1, 2000, integer: true)),
+                "minItems": .optional(.rangedNumber(0, 7, integer: true)),
+                "bounds": .optional(object(["min": .number(-Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude, integer: false),
+                    "max": .number(-Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude, integer: false),
+                    "step": .optional(.rangedNumber(Double.leastNonzeroMagnitude, Double.greatestFiniteMagnitude, integer: false))])),
+                "options": .optional(array(object(["value": id, "label": label]), 24, minimum: 1))]), 8, minimum: 1)),
+            "optionsFrom": .optional(object(["from": .objectUnion(key: "providerId",
+                present: object(["type": fixed("records"), "providerId": id]), absent: .structuredRead),
+                "valuePath": .optional(array(.text(160, blank: false), 8, minimum: 1)), "labelPath": .optional(array(.text(160, blank: false), 8, minimum: 1)),
+                "labels": .optional(.choice(["as-is", "title-case"])), "loadingText": label, "emptyText": label, "errorText": label])),
             "bounds": .optional(object(["min": .number(-Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude, integer: false),
                                         "max": .number(-Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude, integer: false),
                                         "step": .optional(.rangedNumber(Double.leastNonzeroMagnitude, Double.greatestFiniteMagnitude, integer: false))])),
             "options": .optional(array(object(["value": id, "label": .text(80, blank: false)]), 24, minimum: 1))
         ]), ServerUIFormFlow.Limits.draft, minimum: 1),
+        "initialValues": .optional(.dictionary(flowDraftKey, .formInitialValue, 32)),
         "steps": array(formFlowStep, ServerUIFormFlow.Limits.steps, minimum: 1),
         "operations": .optional(array(formFlowOperation, ServerUIFormFlow.Limits.operations)),
         "submit": object([
@@ -159,9 +187,20 @@ extension ServerUICompositionShape {
                 "kind": .choice(ServerUICompositionDocument.BoundControl.Kind.allCases.map(\.rawValue)),
                 "surface": .optional(.choice(["row", "tile"])),
                 "isOn": .optional(predicate), "value": .optional(operand),
-                "range": .optional(object(["min": .number(-1_000_000, 1_000_000, integer: true),
-                                           "max": .number(-1_000_000, 1_000_000, integer: true),
-                                           "step": .number(1, 1_000_000, integer: true)])),
+                "range": .optional(object(["min": .number(-1_000_000, 1_000_000, integer: false),
+                                           "max": .number(-1_000_000, 1_000_000, integer: false),
+                                           "step": .rangedNumber(0.000_001, 1_000_000, integer: false)])),
+                "ticks": .optional(object(["interval": .rangedNumber(Double.leastNonzeroMagnitude, Double.greatestFiniteMagnitude, integer: false),
+                    "labels": .optional(array(object(["value": .number(-1_000_000, 1_000_000, integer: false), "label": .text(40, blank: false)]), 11, minimum: 1))])),
+                "holdRepeat": .optional(object(["initialDelayMs": .rangedNumber(200, 2000, integer: true), "repeatIntervalMs": .rangedNumber(100, 2000, integer: true)])),
+                "input": .optional(object(["placeholder": .optional(label), "submitLabel": .text(40, blank: false),
+                    "maxLength": .rangedNumber(1, 1000, integer: true), "trim": .optional(.bool), "clearOnSubmit": .optional(.bool), "autocorrect": .optional(.bool)])),
+                "limits": .optional(object(["min": .optional(operand), "max": .optional(operand)])),
+                "color": .optional(object(["channels": array(object(["mode": .choice(["rgb", "hs", "kelvin"]),
+                    "value": .formInitialValue, "action": callService, "range": .optional(object(["min": .rangedNumber(1000, 20000, integer: true),
+                    "max": .rangedNumber(1000, 20000, integer: true), "step": .rangedNumber(1, 2000, integer: true)]))]), 2, minimum: 1),
+                    "activeMode": .optional(operand), "presets": .optional(array(object(["id": id, "label": .text(40, blank: false),
+                    "mode": .choice(["rgb", "hs", "kelvin"]), "value": .json]), 12, minimum: 1))])),
                 "format": .optional(.text(240, blank: false)),
                 "commit": .optional(commitPolicy),
                 "follow": .optional(followPolicy),

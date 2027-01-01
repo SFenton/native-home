@@ -1,0 +1,313 @@
+{
+  "format": 1,
+  "name": "form-flow-v2-fields",
+  "note": "A structured form stores whole values and emits CSV days.",
+  "subject": {
+    "formflow": {
+      "draft": [
+        {
+          "key": "title",
+          "kind": "text"
+        },
+        {
+          "key": "days",
+          "kind": "weekdays"
+        },
+        {
+          "key": "tags",
+          "kind": "string-list"
+        },
+        {
+          "key": "time",
+          "kind": "time"
+        },
+        {
+          "key": "rows",
+          "kind": "records",
+          "maxItems": 4,
+          "fields": [
+            {
+              "key": "time",
+              "kind": "time"
+            }
+          ]
+        },
+        {
+          "key": "choice",
+          "kind": "choice",
+          "options": [
+            {
+              "value": "one",
+              "label": "One"
+            }
+          ],
+          "optionsFrom": {
+            "from": {
+              "type": "source",
+              "sourceId": "source-entity",
+              "path": [
+                "attributes",
+                "choices"
+              ]
+            },
+            "loadingText": "Loading",
+            "emptyText": "Empty",
+            "errorText": "Unavailable"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "id": "details",
+          "groups": [
+            {
+              "id": "main",
+              "fields": [
+                {
+                  "key": "days",
+                  "label": "Days",
+                  "control": "weekday-select"
+                },
+                {
+                  "key": "tags",
+                  "label": "Tags",
+                  "control": "string-list",
+                  "list": {
+                    "addLabel": "Add"
+                  }
+                },
+                {
+                  "key": "time",
+                  "label": "Time",
+                  "control": "time"
+                },
+                {
+                  "key": "rows",
+                  "label": "Rows",
+                  "control": "repeating-group",
+                  "repeat": {
+                    "itemTitle": "Row {n}",
+                    "addLabel": "Add Row",
+                    "removeLabel": "Remove",
+                    "fields": [
+                      {
+                        "key": "time",
+                        "label": "Row time",
+                        "control": "time"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "key": "choice",
+                  "label": "Choice",
+                  "control": "choice"
+                },
+                {
+                  "id": "files",
+                  "label": "Files",
+                  "control": "attachments",
+                  "attachments": {
+                    "sources": [
+                      "files"
+                    ],
+                    "accept": [
+                      "image/*"
+                    ],
+                    "maxFiles": 3,
+                    "maxFileBytes": 1024,
+                    "addLabel": "Add",
+                    "operation": "upload"
+                  }
+                }
+              ]
+            }
+          ],
+          "primary": {
+            "label": {
+              "type": "literal",
+              "value": "Continue"
+            },
+            "do": [
+              {
+                "type": "submit"
+              }
+            ]
+          }
+        }
+      ],
+      "operations": [
+        {
+          "id": "save",
+          "kind": "fire",
+          "service": "script.form_flow_fixture_save",
+          "data": [
+            {
+              "key": "days",
+              "draft": "days",
+              "as": "csv"
+            }
+          ],
+          "timeoutSeconds": 5,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Unable to save."
+          }
+        },
+        {
+          "id": "upload",
+          "kind": "response",
+          "http": {
+            "type": "http-request",
+            "requestId": "demo-items",
+            "upload": true
+          },
+          "data": [],
+          "timeoutSeconds": 10,
+          "mode": "blocking",
+          "failureText": {
+            "type": "literal",
+            "value": "Failed"
+          }
+        }
+      ],
+      "submit": {
+        "operation": "save",
+        "done": {
+          "mode": "dismiss",
+          "title": {
+            "type": "literal",
+            "value": "Done"
+          }
+        }
+      },
+      "initialValues": {
+        "title": {
+          "type": "literal",
+          "value": "Example"
+        }
+      }
+    }
+  },
+  "env": {
+    "clock": "2027-01-01T12:00:00",
+    "sources": {},
+    "responses": {}
+  },
+  "expected": {
+    "events": [
+      {
+        "set": {
+          "key": "days",
+          "value": [
+            "monday",
+            "sunday"
+          ]
+        }
+      },
+      {
+        "set": {
+          "key": "tags",
+          "value": [
+            "one",
+            "two"
+          ]
+        }
+      }
+    ],
+    "snapshots": [
+      {
+        "step": "details",
+        "draft": {
+          "title": "Example",
+          "days": [
+            "sunday",
+            "monday"
+          ]
+        },
+        "touched": [
+          "days"
+        ],
+        "structured": {
+          "choices": {
+            "choice": "error"
+          },
+          "rows": {
+            "rows": []
+          },
+          "attachments": {},
+          "invalid": []
+        },
+        "ops": {
+          "save": "idle",
+          "upload": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
+        "visibleFields": [
+          "days",
+          "tags",
+          "time",
+          "rows",
+          "choice",
+          "files"
+        ],
+        "done": false
+      },
+      {
+        "step": "details",
+        "draft": {
+          "title": "Example",
+          "days": [
+            "sunday",
+            "monday"
+          ],
+          "tags": [
+            "one",
+            "two"
+          ]
+        },
+        "touched": [
+          "days",
+          "tags"
+        ],
+        "structured": {
+          "choices": {
+            "choice": "error"
+          },
+          "rows": {
+            "rows": []
+          },
+          "attachments": {},
+          "invalid": []
+        },
+        "ops": {
+          "save": "idle",
+          "upload": "idle"
+        },
+        "calls": [],
+        "status": null,
+        "error": null,
+        "busy": false,
+        "canSubmit": true,
+        "blockingFailureMessage": null,
+        "hasUnrecoverableSubmitBlock": false,
+        "visibleFields": [
+          "days",
+          "tags",
+          "time",
+          "rows",
+          "choice",
+          "files"
+        ],
+        "done": false
+      }
+    ]
+  }
+}

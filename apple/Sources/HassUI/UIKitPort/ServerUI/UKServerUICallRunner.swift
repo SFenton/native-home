@@ -24,11 +24,13 @@ final class UKServerUICallRunner {
     @ObservationIgnored private var finishers: [Task<Void, Never>] = []
     @ObservationIgnored private var failureIDsBySite: [String: [Int]] = [:]
     @ObservationIgnored private var nextFailureID = 0
+    @ObservationIgnored private let injectedHTTP: (any ServerUIHttpPerforming)?
     @ObservationIgnored private(set) var sentCount = 0
     private var revision = 0
 
-    init(context: UKContext) {
+    init(context: UKContext, http: (any ServerUIHttpPerforming)? = nil) {
         self.context = context
+        injectedHTTP = http
         var host = ServerUIActionHost { call in
             guard let caller = context.caller else { throw ServerUIActionFailure.transport }
             var data: [String: any Sendable] = [:]
@@ -45,8 +47,12 @@ final class UKServerUICallRunner {
             return .null
         }
         host.http = { call in
-            guard let request = call.http, let connection = context.connection, let tokens = context.session?.tokens else { throw ServerUIActionFailure.transport }
-            let transport = ServerUIHttpTransport(connection: connection, server: connection.server, tokenProvider: { try await tokens.validAccessToken() })
+            guard let request = call.http else { throw ServerUIActionFailure.transport }
+            let transport: any ServerUIHttpPerforming
+            if let http { transport = http } else {
+                guard let connection = context.connection, let tokens = context.session?.tokens else { throw ServerUIActionFailure.transport }
+                transport = ServerUIHttpTransport(connection: connection, server: connection.server, tokenProvider: { try await tokens.validAccessToken() })
+            }
             let response = try await transport.run(request)
             guard (200..<300).contains(response.status) else { throw ServerUIActionFailure.rejected }
             return response.body
@@ -71,7 +77,7 @@ final class UKServerUICallRunner {
 
     func http(_ action: ServerUIHttpAction, reader: some ServerUIReading, site: String,
               refresh: @escaping @MainActor ([String]) async -> Void) async -> Bool {
-        guard context.connection != nil, context.session?.tokens != nil else { return false }
+        guard injectedHTTP != nil || context.connection != nil && context.session?.tokens != nil else { return false }
         let outcome = await engine.http(action, reader: reader, controlKey: site, visualSite: site)
         guard outcome.state == .succeeded else { recordFailure(site); return false }
         await refresh(action.refresh)
