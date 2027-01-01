@@ -48,12 +48,13 @@ source is not defined still compiles: the app shows nothing for it and never rea
 
 The `state-style-*` files (8 accept, 26 reject, and the `fills` cases below) cover `sh.state-style@1`: the document-level style library (rules, fallback,
 actions, request settings, the closed indicator list, the arc refused on a state with an action) and the `state-tile` node
-(style id, the tile's built-in style, per-state overrides). They are written by `scripts/generate-state-style-corpus.ts`; do not
+(a required authored style id and per-state overrides). They are written by `scripts/generate-state-style-corpus.ts`; do not
 edit them by hand. The `state-style-fills-*` files (6 compiled, 12 refused; a compiled case is `accept/state-style-fills-*`) cover `sh.state-style-fills@1`, shipped:
 a per-state `fill` (the document's `solid-rgb`) on a rule or the fallback, and the style's `hiddenWords`. The refused ones are a bad channel, a
 fill that is not a `solid-rgb`, a fill on a tile override, a rule that gives `unavailable` a class other than unknown, and bad hidden words.
-`state-styles/built-in.json` is the eight built-in styles as data: not a case, but a fixture the Studio and the
-app both test their own built-in data against.
+`scripts/generate-w06-generic-corpus.ts` writes artwork, generic alert and navigation cases. Studio presets are copied into documents;
+there is no built-in wire fixture. The 10 presets are `garage-door`, `lock`, `blind`, `robot-vacuum`, `robot-mower`,
+`switch-plain`, `boolean-plain`, `binary-detector`, `binary-notice` and `binary-connectivity`.
 Robot uses `house` while docked and `robotic.vacuum` for every other state and the fallback, matching native `StateStyle.robot`.
 
 The `component-values-*` files (8 pending accepts, `reject/pending-component-values-*`, and 13 refused) cover `sh.component-values@1`, pending: a parameter of the kind
@@ -157,8 +158,8 @@ and Swift disagree (text order, text equality, number text, rounding) and the st
 a step on data the compiler refuses, to pin that evaluation is total; `expectedShape` is the hand-written shape after the steps. Written by
 the same generator, with hand-written expectations: do not edit by hand.
 
-The `profile-badges-` files (and their `pending-` twins) cover the four ids of the Profile Icon and badges lane (`sh.shell-profile@1`, `sh.avatar@1`, `sh.badge-spoken@1`, `sh.badge-nodes@1`): the header's `profile` block, the `avatar` node, `spoken` on a value badge and a badge on `action-tile`, `light-group-tile`, `room-card`,
-`room-chip`, `settings-link`, `avatar` and a drawn header `button`. They are written by `scripts/profile-badges-corpus.ts` through `generate-expression-corpus.ts`; do not edit them by hand. Show at Most and Spoken As are the Studio's, never published: the cases hold what they work out into, and a case that leaves `cap` or a
+The `profile-badges-` files (and their `pending-` twins) cover the four ids of the Profile Icon and badges lane (`sh.shell-profile@1`, `sh.avatar@1`, `sh.badge-spoken@1`, `sh.badge-nodes@1`): the header's `profile` block, the `avatar` node, `spoken` on a value badge and a badge on
+`settings-link`, `avatar` and a drawn header `button`. They are written by `scripts/profile-badges-corpus.ts` through `generate-expression-corpus.ts`; do not edit them by hand. Show at Most and Spoken As are the Studio's, never published: the cases hold what they work out into, and a case that leaves `cap` or a
 Spoken As line in a badge is refused as an unknown field. The `badge-cap-*` and `badge-spoken-*` evaluation cases pin `resolveBadge`: the answer carries `spoken` (the words, or `null` for the drawn text) only when the badge has a `spoken` operand. `badge-chrome-button` (a drawn header badge) declares `sh.badge-nodes@1` and is pending with them.
 
 The `component-`, `ref-`, `param-` and `body-` files (and their `pending-` twins) cover the lane L-linked id `sh.component-ref@1`: the `componentLibrary`

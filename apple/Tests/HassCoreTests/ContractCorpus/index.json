@@ -162,7 +162,7 @@
     {
       "file": "accept/family-room-power-icon.json",
       "outcome": "accept",
-      "note": "A room-card Power action may author a disc icon only when the reader declares sh.room-power-icon@1."
+      "note": "A bedroom power disc action may author its own icon with sh.room-power-icon@1."
     },
     {
       "file": "reject/room-power-icon-missing-capability.json",
@@ -171,7 +171,7 @@
         "code": "capability_manifest_mismatch",
         "pointer": "/capabilities"
       },
-      "note": "An authored room Power disc icon without sh.room-power-icon@1 is refused before publication."
+      "note": "A bedroom power disc action with its own icon must declare sh.room-power-icon@1."
     },
     {
       "file": "accept/family-local-controls.json",
@@ -4991,7 +4991,7 @@
     {
       "file": "accept/confirm-when-domain.json",
       "outcome": "accept",
-      "note": "A power tile that asks first only while a condition holds."
+      "note": "A service call that asks first only while a condition holds."
     },
     {
       "file": "reject/confirm-when-on-policy.json",
@@ -15454,7 +15454,7 @@
     {
       "file": "accept/tile-swipe-light-detent-haptic-none-band-off.json",
       "outcome": "accept",
-      "note": "A light group tile with its own detent, no haptic ticks and no band: the bubble still shows."
+      "note": "A light group tile with its own detent, no haptic ticks and no band: the value is still spoken."
     },
     {
       "file": "accept/tile-swipe-light-with-no-swipe-needs-no-id.json",
@@ -15484,7 +15484,7 @@
     {
       "file": "accept/tile-swipe-label-and-format.json",
       "outcome": "accept",
-      "note": "The words VoiceOver and the bubble use: a label and a format with the value token."
+      "note": "The words VoiceOver and the tile line use: a label and a format with the value token."
     },
     {
       "file": "accept/tile-swipe-together-with-progress-and-discs.json",
@@ -15509,7 +15509,7 @@
     {
       "file": "accept/tile-swipe-band-off-state-tile.json",
       "outcome": "accept",
-      "note": "A setpoint's share of its range means nothing to the eye: the band is off, the bubble stays."
+      "note": "A setpoint's share of its range means nothing to the eye: the band is off, the value is still spoken."
     },
     {
       "file": "reject/tile-swipe-axis-vertical.json",
@@ -15559,7 +15559,7 @@
     {
       "file": "reject/tile-swipe-feedback-field.json",
       "outcome": "reject",
-      "note": "The band is `band` and the bubble is always drawn: there is no `feedback` field.",
+      "note": "The band is `band` and the feedback is always drawn: there is no `feedback` field.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/swipe/feedback"
@@ -15577,7 +15577,7 @@
     {
       "file": "reject/tile-swipe-on-another-tile.json",
       "outcome": "reject",
-      "note": "Only a light group tile and a state tile take a swipe: an action tile refuses it.",
+      "note": "A navigation tile does not take a swipe.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/swipe"
@@ -15694,7 +15694,7 @@
     {
       "file": "reject/tile-swipe-format-without-value.json",
       "outcome": "reject",
-      "note": "The bubble must show the number: a format with no `{value}` is refused.",
+      "note": "The value words must include the number: a format with no `{value}` is refused.",
       "issue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/swipe/format"
@@ -15785,7 +15785,7 @@
     {
       "file": "accept/tile-ink-default-action-tile.json",
       "outcome": "accept",
-      "note": "A power action tile with the neutral family: its glyph and state line draw the primary ink when off."
+      "note": "A generic switch state tile: its glyph and state line draw the primary ink when off."
     },
     {
       "file": "accept/grid-groups-two-groups.json",
@@ -16765,7 +16765,7 @@
     {
       "file": "reject/tile-ground-on-a-room-face.json",
       "outcome": "reject",
-      "note": "A projected room face rejects a ground.",
+      "note": "A standalone room card rejects a generic ground.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/offFill"
@@ -17367,65 +17367,6 @@
       }
     },
     {
-      "file": "accept/form-flow-v2-fields.json",
-      "outcome": "accept",
-      "note": "Structured form fields and whole draft data compile."
-    },
-    {
-      "file": "accept/schedule-editor-v2-json.json",
-      "outcome": "accept",
-      "note": "A JSON schedule uses point entries and weekday grouping."
-    },
-    {
-      "file": "accept/bound-v2-color-picker.json",
-      "outcome": "accept",
-      "note": "The color-picker bound input compiles."
-    },
-    {
-      "file": "accept/bound-v2-text-submit.json",
-      "outcome": "accept",
-      "note": "The text-submit bound input compiles."
-    },
-    {
-      "file": "accept/bound-v2-time-picker.json",
-      "outcome": "accept",
-      "note": "The time-picker bound input compiles."
-    },
-    {
-      "file": "accept/bound-v2-date-picker.json",
-      "outcome": "accept",
-      "note": "The date-picker bound input compiles."
-    },
-    {
-      "file": "accept/bound-v2-slider.json",
-      "outcome": "accept",
-      "note": "The slider bound input compiles."
-    },
-    {
-      "file": "accept/bound-v2-button.json",
-      "outcome": "accept",
-      "note": "The button bound input compiles."
-    },
-    {
-      "file": "reject/form-flow-v2-data-exclusive.json",
-      "outcome": "reject",
-      "note": "Value and draft cannot coexist on one data entry.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/flow/operations/0/data/0/key"
-      }
-    },
-    {
-      "file": "accept/form-flow-v2-attachments.json",
-      "outcome": "accept",
-      "note": "Attachments upload during Submit and emit a list."
-    },
-    {
-      "file": "accept/bound-v2-inputs.json",
-      "outcome": "accept",
-      "note": "Hold, text, time, date and decimal slider in one page."
-    },
-    {
       "file": "accept/state-style-presets.json",
       "outcome": "accept",
       "note": "A library holding the generic style presets as authored styles."
@@ -17618,6 +17559,65 @@
       "file": "accept/style-presets.json",
       "outcome": "accept",
       "note": "W06 generic style presets."
+    },
+    {
+      "file": "accept/form-flow-v2-fields.json",
+      "outcome": "accept",
+      "note": "Structured form fields and whole draft data compile."
+    },
+    {
+      "file": "accept/schedule-editor-v2-json.json",
+      "outcome": "accept",
+      "note": "A JSON schedule uses point entries and weekday grouping."
+    },
+    {
+      "file": "accept/bound-v2-color-picker.json",
+      "outcome": "accept",
+      "note": "The color-picker bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-text-submit.json",
+      "outcome": "accept",
+      "note": "The text-submit bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-time-picker.json",
+      "outcome": "accept",
+      "note": "The time-picker bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-date-picker.json",
+      "outcome": "accept",
+      "note": "The date-picker bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-slider.json",
+      "outcome": "accept",
+      "note": "The slider bound input compiles."
+    },
+    {
+      "file": "accept/bound-v2-button.json",
+      "outcome": "accept",
+      "note": "The button bound input compiles."
+    },
+    {
+      "file": "reject/form-flow-v2-data-exclusive.json",
+      "outcome": "reject",
+      "note": "Value and draft cannot coexist on one data entry.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/props/flow/operations/0/data/0/key"
+      }
+    },
+    {
+      "file": "accept/form-flow-v2-attachments.json",
+      "outcome": "accept",
+      "note": "Attachments upload during Submit and emit a list."
+    },
+    {
+      "file": "accept/bound-v2-inputs.json",
+      "outcome": "accept",
+      "note": "Hold, text, time, date and decimal slider in one page."
     }
   ]
 }
