@@ -269,6 +269,9 @@ extension ServerUICompositionDocument.Component {
         case .dialBedSideTarget: return []
         case .collection(let value): return value.selection.map { [$0] } ?? []
         case .rowCollection(let value): return value.rowAction.map { [$0] } ?? []
+        case .repeatNode(let value):
+            let collection = value.collection
+            return (collection?.checkable.map { [$0.action] + ($0.uncheck.map { [$0] } ?? []) } ?? []) + (collection?.leading?.actions ?? []).map(\.action) + (collection?.trailing?.actions ?? []).map(\.action)
         case .form(let value): return value.success.map { [$0] } ?? []
         case .pinnedActions(let value): return value.items.map(\.action)
         case .statusChip(let value): return value.action.map { [$0] } ?? []

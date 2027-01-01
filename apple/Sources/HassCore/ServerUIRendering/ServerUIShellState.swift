@@ -179,6 +179,11 @@ public final class ServerUIRowCollection {
     private(set) public var recordCount = 0
     /// Publishes a fresh base to the scene's optimistic store, never a projected copy.
     public var onPublished: (@MainActor ([JSONValue]) -> Void)?
+    public var publish: (@MainActor ([JSONValue], GenericOptimisticStore.PublishChange, Bool) -> Void)?
+    public var sourceCount: Int { records.count }
+    public private(set) var refreshing = false
+    public var complete = true
+    public var change: GenericOptimisticStore.PublishChange = .replace
 
     /// The field of the one record a flow gave (`{from: read}` of a record or single-value flow): loading until its first answer, and
     /// unavailable when it gave nothing there. A later failure keeps the last answer.
@@ -201,10 +206,11 @@ public final class ServerUIRowCollection {
         nextPage = action
     }
     public func resetPaging() {
-        rows = []
-        records = []
-        recordCount = 0
-        phase = .loading
+        beginReplacement(clearing: true)
+    }
+    public func beginReplacement(clearing: Bool) {
+        if clearing { rows = []; records = []; recordCount = 0; phase = .loading }
+        else { refreshing = true }
         setPaging(failed: false, loading: false, action: nil)
     }
 
@@ -229,6 +235,8 @@ public final class ServerUIRowCollection {
                 if let value = row.value { fields["value"] = .string(value) }
                 return .object(fields)
             })
+            publish?(items.map { .object(["id": .string($0.id), "title": .string($0.title)]) }, change, complete)
+            refreshing = false
         } else if phase == .ready {
             throw Failure.invalidRows
         }
@@ -244,6 +252,8 @@ public final class ServerUIRowCollection {
             if records != items { records = items }
             if recordCount != items.count { recordCount = items.count }
             onPublished?(items)
+            publish?(items, change, complete)
+            refreshing = false
         } else if phase == .ready {
             throw Failure.invalidRows
         }

@@ -77,7 +77,8 @@ struct UKServerUIReader: ServerUIReading {
     var item: JSONValue? { MainActor.assumeIsolated { bindings.cell?.record } }
 
     /// The position of the repeat cell being drawn (`index` operands).
-    var index: Int? { MainActor.assumeIsolated { bindings.cell?.index } }
+    var index: Int? { MainActor.assumeIsolated { bindings.cell?.section == nil ? bindings.cell?.index : nil } }
+    var section: ServerUISectionScope? { MainActor.assumeIsolated { bindings.cell?.section } }
 
     var viewer: ServerUIViewer? {
         MainActor.assumeIsolated { viewerSource.viewer(in: bindings.context.store) }
@@ -155,7 +156,8 @@ struct UKServerUIReader: ServerUIReading {
                 switch bindings.read(.init(sourceId: sourceId, path: path, kind: .string)) {
                 case .ready(let value):
                     if !live, case .pipeline = source, let collection = bindings.flowCollection?(sourceId) {
-                        let records = runner?.engine.store.project(sourceId, collection.records) ?? collection.records
+                        let key = bindings.pipelineKey?(sourceId) ?? sourceId
+                        let records = runner?.engine.store.project(key, collection.records) ?? collection.records
                         if let first = records.first {
                             var value: JSONValue? = first
                             for segment in path { value = value?[segment] }

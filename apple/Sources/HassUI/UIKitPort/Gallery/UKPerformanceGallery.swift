@@ -16,10 +16,32 @@ enum UKPerformanceGallery {
     static func make() -> UIViewController {
         let root: UIViewController
         switch ProcessInfo.processInfo.environment["FENTON_GALLERY_PERF"] ?? "screen" {
+        case "repeat-list-500": root = UKRepeatWorkloadViewController(kind: "list")
+        case "repeat-sections-500": root = UKRepeatWorkloadViewController(kind: "sections")
+        case "repeat-carousel-500": root = UKRepeatWorkloadViewController(kind: "strip")
         case "gate": root = UKGateDemoViewController()
         case "grid": root = UKGridWorkloadViewController()
         case "chips": root = UKChipRailWorkloadViewController()
         default: root = UKGalleryNoteViewController(title: "Performance", symbol: "gauge.with.needle")
+        }
+
+        @MainActor
+        final class UKRepeatWorkloadViewController: UIViewController {
+            private let kind: String
+            init(kind: String) { self.kind = kind; super.init(nibName: nil, bundle: nil) }
+            @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+            override func viewDidLoad() {
+                super.viewDidLoad(); view.backgroundColor = .systemBackground; title = "Repeat"
+                let rows = (0..<500).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
+                if kind == "strip" {
+                    let strip = UKServerUIRepeatStrip(); strip.configure(.init(layout: .horizontalCarousel)) { _ in let label = UILabel(); label.text = "Item"; return label }
+                    strip.apply(rows); view.addSubview(strip); strip.frame = .init(x: 16, y: 120, width: view.bounds.width - 32, height: 100)
+                } else {
+                    let list = UKServerUIRepeatCollection(layout: .list); list.configure(.init(layout: .list)) { _ in let label = UILabel(); label.text = "Item"; return label }
+                    let sections = (0..<20).map { index in ServerUIRepeatEvaluation.Section(key: .number(Double(index)), title: "\(index)", index: index, count: 25, rows: Array(rows[(index * 25)..<((index + 1) * 25)])) }
+                    list.apply(.init(rows: rows, sections: kind == "sections" ? sections : [])); view.addSubview(list); list.frame = view.bounds
+                }
+            }
         }
         return UKGalleryGround.navigation(root: root)
     }

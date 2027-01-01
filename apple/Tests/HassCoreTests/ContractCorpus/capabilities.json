@@ -171,6 +171,7 @@
   "sh.remote-keys@1",
   "sh.remote-speaker-targets@1",
   "sh.remote-volume@1",
+  "sh.repeat-collection@1",
   "sh.repeat-paging-options@1",
   "sh.repeat-presentation@1",
   "sh.repeat@1",

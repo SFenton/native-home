@@ -70,8 +70,9 @@ final class UKServerUIRecordList: UIView, UKGridMeasuring, UICollectionViewDeleg
                density: ModuleDensity = .thin, cause: ListUpdateCause = .live) {
         let previousKeys = self.keys
         let restyled = self.surface != surface || self.density != density
+        let positions = Dictionary(uniqueKeysWithValues: previousKeys.enumerated().map { ($0.element, $0.offset) })
         let moved = Set(keys.indices.filter { index in
-            let before = previousKeys.firstIndex(of: keys[index])
+            let before = positions[keys[index]]
             return before.map { ($0 == 0) != (index == 0) || ($0 == previousKeys.count - 1) != (index == keys.count - 1) } ?? false
         }.map { keys[$0] })
         let replaced = Set(keys.filter { key in

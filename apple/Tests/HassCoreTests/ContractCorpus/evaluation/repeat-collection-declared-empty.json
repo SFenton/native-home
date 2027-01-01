@@ -1,0 +1,69 @@
+{
+  "name": "declared-empty",
+  "props": {
+    "providerId": "w08-flow",
+    "axis": "vertical",
+    "spacing": {
+      "type": "token",
+      "name": "s"
+    },
+    "loadingText": "Loading",
+    "emptyText": "Nothing to show",
+    "unavailableText": "Unavailable",
+    "errorText": "Could not update",
+    "staleText": "Out of date",
+    "layout": "list",
+    "key": [
+      "id"
+    ],
+    "list": {
+      "style": "inset-grouped"
+    },
+    "sections": {
+      "by": {
+        "type": "item",
+        "path": [
+          "group"
+        ]
+      },
+      "order": {
+        "type": "declared"
+      },
+      "values": [
+        {
+          "key": "A",
+          "title": "A"
+        }
+      ],
+      "showEmpty": true
+    },
+    "search": {
+      "stateId": "w08-search",
+      "placeholder": "Search",
+      "clearLabel": "Clear search"
+    },
+    "noMatchText": "No matches",
+    "pullToRefresh": true,
+    "loadMore": {
+      "trigger": "near-end",
+      "label": "Load More"
+    }
+  },
+  "rows": [],
+  "expected": {
+    "rows": [],
+    "sections": [
+      {
+        "key": "A",
+        "count": 0,
+        "index": 0,
+        "title": "A",
+        "rows": []
+      }
+    ],
+    "matchedCount": 0,
+    "truncated": false,
+    "active": false,
+    "noMatch": false
+  }
+}

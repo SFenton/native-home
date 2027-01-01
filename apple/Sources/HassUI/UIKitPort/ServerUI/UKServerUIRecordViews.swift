@@ -126,6 +126,7 @@ final class UKServerUICollectionView: UIView, UKGridMeasuring {
     /// The collection and its empty-state overlay, pinned together under the gate.
     private func makeScrollerBody(for definition: ServerUICompositionDocument.Collection) -> UIView {
         let controller = UKRecordCollectionController(shape: definition.template == .recipes ? .grid : .list)
+        controller.gridGeometry = .init(minItemWidth: 160, minColumns: 2, maxColumns: 8, spacing: HassTokens.Spacing.m, aspect: ImageCard.aspectRatio)
         controller.owner = self
         scroller = controller
         let collection = controller.collectionView
@@ -665,7 +666,7 @@ extension UKServerUICollectionView: UKRecordCollectionOwner {
         case .summary: summary
         case .header(let id): headerViews[id]?.view
         case .footer: loadingMore
-        case .record: nil
+        case .record, .lead, .controls, .state, .trail: nil
         }
     }
 }

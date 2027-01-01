@@ -59,6 +59,7 @@ enum ServerUICompositionShape {
         case formOperand(initial: Bool), formPredicate
         /// One of two strict object shapes, selected by the presence of `key`.
         case objectUnion(key: String, present: Shape, absent: Shape)
+        case collectionScalar, repeatCollectionAction
     }
 
     typealias Issue = ServerUICompositionError
@@ -929,6 +930,15 @@ enum ServerUICompositionShape {
             visit(value, field)
         case .json:
             break
+        case .collectionScalar:
+            switch value {
+            case .string(let text): if text.isEmpty || text.utf16.count > 80 { issue(.limitExceeded) }
+            case .number(let number): if !number.isFinite { issue(.invalidValue) }
+            case .bool: break
+            default: issue(.invalidValue)
+            }
+        case .repeatCollectionAction:
+            visit(value, ruledAction)
         case .scheduleEditor:
             visit(value, Self.scheduleEditorShape)
             issues += ServerUIScheduleEditor.validate(Cursor(value, pointer))

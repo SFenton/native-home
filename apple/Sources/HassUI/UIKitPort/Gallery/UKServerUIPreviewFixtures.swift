@@ -228,7 +228,8 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
             }
             return read(source, path)
         }
-        return flows.scoped(source, flow: flow, window: flowWindow, presentation: presentation, frame: frame, host: host)
+        let collection = flows.scoped(source, flow: flow, window: flowWindow, presentation: presentation, frame: frame, host: host)
+        return collection
     }
 
     private func profile(id: String, current: @escaping () -> Bool) -> UKServerUIProfileProvider {

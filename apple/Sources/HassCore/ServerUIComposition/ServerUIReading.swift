@@ -30,6 +30,13 @@ public enum ServerUIReadResult: Equatable, Sendable {
     }
 }
 
+public struct ServerUISectionScope: Equatable, Sendable {
+    public var key: JSONValue
+    public var count: Int
+    public var index: Int
+    public init(key: JSONValue, count: Int, index: Int) { self.key = key; self.count = count; self.index = index }
+}
+
 /// The signed-in person an authored expression can ask about.
 public struct ServerUIViewer: Equatable, Sendable {
     /// Home Assistant's user id.
@@ -99,6 +106,7 @@ public protocol ServerUIReading {
     var item: JSONValue? { get }
     /// The 0-based position of that item (`index` operands, `sh.repeat@1`); `nil` outside a flow step and a repeat cell.
     var index: Int? { get }
+    var section: ServerUISectionScope? { get }
     /// The evaluated value of the flow parameter `name` (`param` operands); `nil` when the flow has no such parameter.
     func parameter(_ name: String) -> JSONValue?
     func presentArg(_ name: String) -> JSONValue?
@@ -127,6 +135,7 @@ public extension ServerUIReading {
     var secondClock: ServerUIClock? { clock }
     var item: JSONValue? { nil }
     var index: Int? { nil }
+    var section: ServerUISectionScope? { nil }
     func parameter(_ name: String) -> JSONValue? { nil }
     func presentArg(_ name: String) -> JSONValue? { nil }
     func localState(_ stateId: String) -> JSONValue? { nil }
@@ -143,6 +152,7 @@ struct ServerUIScopedReading: ServerUIReading {
     let base: any ServerUIReading
     let item: JSONValue?
     let index: Int?
+    var section: ServerUISectionScope? { base.section }
     var viewer: ServerUIViewer? { base.viewer }
     var clock: ServerUIClock? { base.clock }
     var secondClock: ServerUIClock? { base.secondClock }

@@ -619,6 +619,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         // The repeat cell being built, if any: its nodes are keyed by cell and read the cell's record.
         var currentCell: UKServerUICellScope?
         var cellKey = ""
+        let builder = UKServerUINodeBuilder { component in
+            node(component)
+        }
         func node(_ component: D.Component) -> UIView {
             let id = cellKey.isEmpty ? component.node.id : component.node.id + "#" + cellKey
             let entry = nodes[id].flatMap { $0.matches(component) ? $0 : nil } ?? UKServerUINode(component, surface: context.surface)
@@ -1037,6 +1040,91 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             case .repeatNode(let value):
                 if let view = entry.view as? UKRepeatView, let template = value.template {
                     let (plan, records, awaitsFirstRows) = renderer.repeatContent(value, page: self)
+                    if let collection = value.collection {
+                        let host = view.collectionView(collection) { scope in
+                            let outer = currentCell; currentCell = scope
+                            defer { currentCell = outer }
+                            return node(template)
+                        }
+                        let evaluation = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: records, environment: renderer.reader(page: self), limit: value.limit,
+                            local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }))
+                        host?.apply(evaluation, word: evaluation.noMatch ? collection.noMatchText : nil)
+                        view.collectionRows(evaluation.rows)
+                        if let host {
+                            if let header = value.sectionHeader {
+                                host.header = { section in
+                                    let scope = UKServerUICellScope(index: section.index)
+                                    scope.rebind(nil, index: section.index, rowKey: nil, section: section.scope)
+                                    let outer = currentCell; currentCell = scope
+                                    defer { currentCell = outer }
+                                    return node(header)
+                                }
+                            }
+                            host.controls.configure(collection, fields: renderer.publication.document.localState, values: renderer.localState.values)
+                            host.controls.set = { [weak renderer] id, value in try? renderer?.localState.set(value, for: id) }
+                            host.controls.reset = { [weak renderer] in
+                                guard let renderer else { return }
+                                for field in renderer.publication.document.localState where [collection.search?.stateId, collection.sort?.stateId, collection.sort?.reverse?.stateId].compactMap({ $0 }).contains(field.id) || collection.filters.contains(where: { $0.stateId == field.id }) {
+                                    try? renderer.localState.set(field.initial, for: field.id)
+                                }
+                            }
+                            if let source = renderer.flowCollection(value.providerId, page: self) {
+                                host.refreshAction = { await source.refresher?() }
+                                host.moreAction = source.nextPage
+                                host.paging(available: source.nextPage != nil, loading: source.nextPageLoading, failed: source.nextPageFailed,
+                                            label: value.loadMore?.label ?? "Load More", retry: value.loadMore?.retryLabel ?? "Retry")
+                            }
+                            if let check = collection.checkable {
+                                host.checked = { [weak host, weak renderer, weak self] key in
+                                    guard let host, let renderer, let self else { return false }
+                                    return renderer.withCellScope(of: host.rowHost(key)) { check.checked.evaluate(renderer.reader(page: self)) == .yes }
+                                }
+                                host.checkEnabled = { [weak host, weak renderer, weak self] key in
+                                    guard let host, let renderer, let self else { return false }
+                                    return check.enabledWhen.map { predicate in renderer.withCellScope(of: host.rowHost(key)) { predicate.evaluate(renderer.reader(page: self)) == .yes } } ?? true
+                                }
+                                host.checkLabel = { [weak host, weak renderer, weak self] key in
+                                    guard let host, let renderer, let self else { return nil }
+                                    return renderer.withCellScope(of: host.rowHost(key)) { check.label.evaluate(renderer.reader(page: self)).json?.string }
+                                }
+                                host.checkAction = { [weak host, weak renderer, weak self] key, next in
+                                    guard let host, let renderer, let self, let action = next ? check.action : check.uncheck else { return }
+                                    try? renderer.perform(action, from: self, source: host.rowHost(key), site: "\(value.node.id)#\(key)/check", completion: { [weak host] success in
+                                        if !success { host?.fail(key) }
+                                    })
+                                }
+                            }
+                            entry.bag.observe { [weak host, weak renderer, weak self] in
+                                guard let host, let renderer, let self else { return }
+                                let (_, records, _) = renderer.repeatContent(value, page: self)
+                                let evaluation = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: records, environment: renderer.reader(page: self), limit: value.limit,
+                                    local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }))
+                                host.apply(evaluation, word: evaluation.noMatch ? collection.noMatchText : nil)
+                                host.controls.sync(renderer.localState.values)
+                                if let source = renderer.flowCollection(value.providerId, page: self) {
+                                    host.paging(available: source.nextPage != nil, loading: source.nextPageLoading, failed: source.nextPageFailed)
+                                    host.moreAction = source.nextPage
+                                    let base = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: source.records, environment: renderer.reader(page: self), limit: value.limit,
+                                        local: renderer.localState.values.mapValues(\.json))
+                                    host.unprojected(base.rows.count)
+                                    host.questionChanged(renderer.localState.values.keys.sorted().map { "\($0)=\(renderer.localState.values[$0]?.json ?? .null)" }.joined(separator: "|"), sourceCount: source.sourceCount)
+                                }
+                            }
+                            host.swipe = { [weak host, weak renderer, weak self] key, leading in
+                                guard let host, let renderer, let self else { return nil }
+                                let side = leading ? collection.leading : collection.trailing
+                                return UKSwipeAction.configuration((side?.actions ?? []).compactMap { action in
+                                    guard key.hasPrefix("s:") || key.hasPrefix("n:") || key.hasPrefix("b:") else { return nil }
+                                    let source = host.rowHost(key)
+                                    if let when = action.when, renderer.withCellScope(of: source, { when.evaluate(renderer.reader(page: self)) != .yes }) { return nil }
+                                    return UKSwipeAction(action.label, systemImage: action.symbol.drawn) { done in
+                                        try? renderer.perform(action.action, from: self, source: source, site: "\(value.node.id)#\(key)/swipe/\(action.id)", completion: { done($0) })
+                                    }
+                                }, allowsFullSwipe: side?.fullSwipe ?? false)
+                            }
+                        }
+                        break
+                    }
                     let recordIdentity = renderer.repeatRecordIdentity(value)
                     let pagingIdentity = renderer.repeatPagingIdentity(value)
                     func key(_ record: JSONValue) -> String? {
@@ -1364,13 +1452,23 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             UKServerUIBadgeViews.bind(component, entry: entry, renderer: renderer)
             return entry.view
         }
-        let roots = definition.components.map { ($0, node($0)) }
+        let roots = definition.components.map { ($0, builder.node($0)) }
+        if let id = scrollerID, let hosted = (retained[id]?.view as? UKRepeatView)?.collection,
+           let position = roots.firstIndex(where: { $0.0.node.id == id }) {
+            hosted.setSiblings(roots.enumerated().compactMap { index, item in
+                guard index != position, item.0.node.id != id else { return nil }
+                if case .pinnedActions = item.0 { return nil }
+                return (item.0.node.id, item.1, index < position)
+            })
+            hosted.reapplySiblings()
+        }
         let views = roots.filter {
             if case .pinnedActions = $0.0 { return false }
             return $0.0.node.id != scrollerID && renderer.componentVisible($0.0)
         }.map(\.1)
         scrollerCollectionID = scrollerID
-        hostScroller(scrollerID.flatMap { retained[$0]?.view as? UKServerUICollectionView })
+        hostScroller(scrollerID.flatMap { retained[$0]?.view as? UKServerUICollectionView },
+                     repeat: scrollerID.flatMap { (retained[$0]?.view as? UKRepeatView)?.collection })
         let sections = drawsFoldSides ? foldSections(roots, scrollerID: scrollerID, renderer: renderer) : []
         let rootChanged = drawsFoldSides ? foldColumns.sections != sections : column.views != views
         // Clear changed owners before reattaching: canonical setters remove their previous children,
@@ -1451,6 +1549,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     }
 
     /// Hosts the keyed root views in ``foldColumns`` (on) or in the plain column (off), and hands the container the page's padding.
+    func restoreRepeatRow(_ key: String) {
+        for node in nodes.values { (node.view as? UKRepeatView)?.collection?.restore(key) }
+    }
+
     private func setFoldSides(on: Bool, body: UKPageScrollView) {
         if on != drawsFoldSides {
             clearRoots()
@@ -1541,6 +1643,9 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             if case .pinnedActions = $0 { return false }
             return true
         }
+        guard !body.isEmpty else { return nil }
+        if let repeatNode = body.compactMap({ if case .repeatNode(let value) = $0, value.collection?.host == .page { return value }; return nil }).first,
+           renderer.componentVisible(body.first(where: { $0.node.id == repeatNode.node.id })!) { return repeatNode.node.id }
         guard body.count == 1, case .collection(let value) = body[0], UKServerUICollectionView.hostsScroller(value.template),
               renderer.componentVisible(body[0]) else { return nil }
         return value.node.id
@@ -1549,12 +1654,12 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     /// Puts the body column, or the record collection's own scroller, in the page's scroller slot, and names it the page's scroll view.
     ///
     /// - Parameter collection: The collection that is the page's whole body, or nil for the column.
-    private func hostScroller(_ collection: UKServerUICollectionView?) {
+    private func hostScroller(_ collection: UKServerUICollectionView?, repeat repeatCollection: UKServerUIRepeatCollection? = nil) {
         guard let body else { return }
         nodes.values.compactMap { $0.view as? UKServerUICollectionView }.forEach { $0.setScrollLifecycleDelegate(nil) }
         collection?.setScrollLifecycleDelegate(self)
-        let host = collection?.scrollerHost ?? body
-        let scroll: UIScrollView = collection?.scrollerView ?? body
+        let host = collection?.scrollerHost ?? repeatCollection ?? body
+        let scroll: UIScrollView = collection?.scrollerView ?? repeatCollection?.controller.collectionView ?? body
         if slot.subviews.first !== host {
             keyboardBodyLimit?.isActive = false
             keyboardBodyLimit = nil

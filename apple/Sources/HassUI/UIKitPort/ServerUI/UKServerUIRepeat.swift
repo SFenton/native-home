@@ -36,6 +36,8 @@ final class UKServerUICellScope {
     private(set) var record: JSONValue?
     /// The cell's 0-based position.
     private(set) var index: Int
+    private(set) var rowKey: String?
+    private(set) var section: ServerUISectionScope?
     @ObservationIgnored private var recordIdentity: ServerUIRepeatRecordIdentity?
     @ObservationIgnored private var deferredItemLifetime = UKServerUIDeferredRepeatItemLifetime<ServerUIRepeatRecordKey>()
     /// The list the cell's repeat draws, so a chart in the cell with no flow of its own reads the whole list (`sh.chart@1`). Reading its records
@@ -52,6 +54,13 @@ final class UKServerUICellScope {
     func set(_ new: JSONValue?) { set(new, identity: recordIdentity) }
 
     func setIndex(_ index: Int) { if self.index != index { self.index = index } }
+    func rebind(_ record: JSONValue?, index: Int, rowKey: String?, section: ServerUISectionScope? = nil) {
+        if self.rowKey != rowKey { self.section = nil; deferredItemLifetime = .init() }
+        if self.rowKey != rowKey { self.rowKey = rowKey }
+        if self.section != section { self.section = section }
+        setIndex(index)
+        set(record)
+    }
 
     /// Gives the cell a record and the compiler-admitted identity provenance of its repeat provider.
     func set(_ new: JSONValue?, identity: ServerUIRepeatRecordIdentity?) {
@@ -79,6 +88,7 @@ final class UKServerUICellHost: UIView, UKGridMeasuring {
     let scope: UKServerUICellScope
     /// The template's view for this cell.
     let content: UIView
+    var leadingInset: CGFloat = 0
     var minHeight: CGFloat? {
         didSet { if oldValue != minHeight { setNeedsLayout() } }
     }
@@ -99,7 +109,7 @@ final class UKServerUICellHost: UIView, UKGridMeasuring {
 
     /// The height of the cell at `width`.
     func gridHeight(forWidth width: CGFloat) -> CGFloat {
-        max(minHeight ?? 0, contentHeight(forWidth: templateWidth(in: width)))
+        max(minHeight ?? 0, contentHeight(forWidth: templateWidth(in: max(0, width - leadingInset))))
     }
 
     private func templateWidth(in width: CGFloat) -> CGFloat {
@@ -122,9 +132,9 @@ final class UKServerUICellHost: UIView, UKGridMeasuring {
     override func sizeThatFits(_ size: CGSize) -> CGSize { .init(width: size.width, height: gridHeight(forWidth: size.width)) }
     override func layoutSubviews() {
         super.layoutSubviews()
-        let width = templateWidth(in: bounds.width)
+        let width = templateWidth(in: max(0, bounds.width - leadingInset))
         let height = minHeight == nil ? bounds.height : contentHeight(forWidth: width)
-        content.frame = .init(x: (bounds.width - width) / 2, y: (bounds.height - height) / 2, width: width, height: height)
+        content.frame = .init(x: leadingInset + (bounds.width - leadingInset - width) / 2, y: (bounds.height - height) / 2, width: width, height: height)
     }
 }
 
@@ -149,6 +159,20 @@ final class UKRepeatView: UIView, UKGridMeasuring {
     private static let buttonGap: CGFloat = 12
 
     private var definition: ServerUIRepeat?
+    private(set) var collection: UKServerUIRepeatCollection?
+    private var strip: UKServerUIRepeatStrip?
+    var templateBuilder: (() -> UIView)?
+    func collectionView(_ props: ServerUIRepeatCollection, build: @escaping (UKServerUICellScope) -> UIView) -> UKServerUIRepeatCollection? {
+        if props.layout == .horizontalCarousel {
+            if strip == nil { let view = UKServerUIRepeatStrip(); strip = view; addSubview(view) }
+            strip?.configure(props, build: build)
+            return nil
+        }
+        if collection == nil { let view = UKServerUIRepeatCollection(layout: props.layout); collection = view; addSubview(view) }
+        collection?.configure(props, build: build)
+        return collection
+    }
+    func collectionRows(_ rows: [ServerUIRepeatEvaluation.Row]) { strip?.apply(rows) }
     private var cells: [UKServerUICellHost] = []
     private weak var sheetReadiness: UKServerUISheetReadiness?
     private var awaitsFirstRows = false
@@ -493,6 +517,8 @@ final class UKRepeatView: UIView, UKGridMeasuring {
 
     func gridHeight(forWidth width: CGFloat) -> CGFloat {
         guard let definition else { return 0 }
+        if let collection { return collection.controller.embedded ? collection.gridHeight(forWidth: width) : 0 }
+        if let strip { return strip.gridHeight(forWidth: width) }
         syncPager(width: width)
         let note = footnote.isHidden ? 0 : ceil(footnote.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude)).height) + 4
         let wordHeight = wordHeight(forWidth: width)
@@ -517,6 +543,8 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         super.layoutSubviews()
         guard let definition else { return }
         let width = bounds.width
+        if let collection { collection.frame = bounds; return }
+        if let strip { strip.frame = bounds; return }
         syncPager(width: width)
         let note = footnote.isHidden ? 0 : ceil(footnote.sizeThatFits(.init(width: width, height: .greatestFiniteMagnitude)).height)
         let wordHeight = wordHeight(forWidth: width)

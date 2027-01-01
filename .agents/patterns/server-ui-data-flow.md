@@ -9,3 +9,5 @@
 - Tests: `ServerUIFlowSessionTests`, `ServerUIPipelineCorpusTests`.
 - W04: a flow parameter may read local state or a frozen presentation argument; request operands read parameters instead of external values directly. Zoned dates and calendar operations use the clock's IANA zone; never infer a device offset for `home`.
 - A user-driven, multi-step draft is [server-ui-form-flow](server-ui-form-flow.md), not a Data Flow collection session.
+
+See [repeat collection](repeat-collection.md) for keyed rows, section scope and retained actions.

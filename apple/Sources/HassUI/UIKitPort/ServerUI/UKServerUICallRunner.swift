@@ -13,6 +13,8 @@ final class UKServerUICallRunner {
         var localValue: @MainActor (String) -> JSONValue? = { _ in nil }
         var setLocal: @MainActor (String, JSONValue) -> Bool = { _, _ in false }
         var target: @MainActor (String) -> String? = { $0 }
+        var pipelineKey: @MainActor (String) -> String = { $0 }
+        var rows: @MainActor (String) -> [JSONValue] = { _ in [] }
         var revision: @MainActor () -> Int = { 0 }
         var refresh: @MainActor (JSONValue) async throws -> Void = { _ in }
         var navigate: @MainActor (JSONValue) -> Void = { _ in }
@@ -54,6 +56,7 @@ final class UKServerUICallRunner {
         host.failure = { UKActionToastHost.shared.show($0, duration: UKActionToastHost.failureDuration, error: true) }
         let environment = self.environment
         host.target = { environment.target($0) }
+        host.pipelineKey = { environment.pipelineKey($0) }
         host.environment = { environment.reader() }
         host.liveEnvironment = { environment.liveReader() }
         host.localValue = { environment.localValue($0) }
@@ -63,6 +66,7 @@ final class UKServerUICallRunner {
         host.refresh = { try await environment.refresh($0) }
         host.navigate = { environment.navigate($0) }
         engine = ServerUIActionEngine(host: host)
+        engine.store.rows = { environment.rows($0) }
         engine.store.onTimeout = { [weak self] site in
             self?.revision += 1
             UKActionToastHost.shared.withdraw(site)
@@ -84,11 +88,14 @@ final class UKServerUICallRunner {
                    setLocal: @escaping @MainActor (String, JSONValue) -> Bool,
                    target: @escaping @MainActor (String) -> String?,
                    revision: @escaping @MainActor () -> Int,
+                   pipelineKey: @escaping @MainActor (String) -> String = { $0 },
+                   rows: @escaping @MainActor (String) -> [JSONValue] = { _ in [] },
                    refresh: @escaping @MainActor (JSONValue) async throws -> Void = { _ in },
                    navigate: @escaping @MainActor (JSONValue) -> Void = { _ in }) {
         environment.reader = reader; environment.liveReader = liveReader; environment.localValue = local
         environment.setLocal = setLocal; environment.target = target; environment.revision = revision
         environment.changed = { [weak self] in self?.revision += 1 }
+        environment.pipelineKey = pipelineKey; environment.rows = rows
         environment.refresh = refresh; environment.navigate = navigate
         engine.store.localValue = local
         engine.store.setLocal = { if setLocal($0, $1) {} }

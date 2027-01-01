@@ -3,11 +3,7 @@ import HassDesign
 import UIKit
 
 /// The touch target of a ``UKCheckRow``: presses like a plain button (the row dims while it is held).
-final class UKCheckToggle: UIControl {
-    override var isHighlighted: Bool {
-        didSet { if isHighlighted != oldValue { alpha = isHighlighted ? CGFloat(HassTokens.ControlState.pressedOpacity) : 1 } }
-    }
-}
+final class UKCheckToggle: UKCheckControl {}
 
 /// The check variant of the canonical row (``UKRowView``; ``CheckRow``, `.agents/patterns/check-row.md`, `rows.md`): a check circle the
 /// size of the title in the leading slot, the caller's text block, and an optional trailing accessory.
@@ -41,6 +37,7 @@ final class UKCheckRow: UKRowView {
         model.check = .init(isChecked: false, checkedTint: UKDesignInk.success, uncheckedTint: UKDesignInk.secondary)
         model.verticalPadding = CheckRowMetrics.verticalPadding
         super.init(model, textView: content)
+        toggle.showsGlyph = false
         accessoryTrailingInset = CheckRowMetrics.plainTrailingInset
         content.isUserInteractionEnabled = false
         installTapTarget(toggle)

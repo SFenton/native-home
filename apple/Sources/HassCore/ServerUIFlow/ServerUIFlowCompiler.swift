@@ -37,7 +37,7 @@ public enum ServerUIFlowCompiler {
     // MARK: The flow
 
     /// Compiles one flow. `at` is the source's pointer, such as `/document/dataSources/3`.
-    public static func check(_ flow: ServerUIFlow, at source: String) -> Result {
+    public static func check(_ flow: ServerUIFlow, at source: String, collection: Bool = false) -> Result {
         let base = join(source, "inputs")
         var facts = Typing.Facts()
         func issue(_ code: Issue.Code, _ pointer: String) { facts.issues.append(Issue(code, pointer)) }
@@ -255,10 +255,13 @@ public enum ServerUIFlowCompiler {
         let clean = facts.issues.count == before
         let outputAt = join(base, "output")
         switch flow.output {
-        case .rows(let maximum, _), .records(let maximum):
-            if maximum > ServerUIFlow.Limits.rows, flow.paging == nil { issue(.limitExceeded, join(outputAt, "max")) }
+        case .rows(let maximum, _):
+            if maximum > (flow.paging == nil ? 100 : 200) { issue(.limitExceeded, join(outputAt, "max")) }
+        case .records(let maximum):
+            if maximum > (collection ? 500 : flow.paging == nil ? 100 : 200) { issue(.limitExceeded, join(outputAt, "max")) }
         default: break
         }
+        if let paging = flow.paging, paging.maximumItems > (collection && flow.givesRecords ? 500 : 200) { issue(.limitExceeded, join(requestAt, "paging", "maximumItems")) }
         let rowScope = { (item: Shape) in Typing.Scope(item: item, parameters: kinds, allowsRead: false, allowsViewer: false) }
         if clean {
             let core = final.withoutNull, present = core.kinds

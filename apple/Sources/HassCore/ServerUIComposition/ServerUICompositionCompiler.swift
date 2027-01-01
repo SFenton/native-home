@@ -93,6 +93,9 @@ struct ServerUICompositionCompiler {
     private(set) var components = ServerUIComponentExpansion(.null)
     /// The record shape the walk is inside while it decodes the template of a `repeat` (`sh.repeat@1`); `item` and `index` mean something only there.
     var repeatScope: ServerUIExpressionParser.Scope?
+    var repeatSiblings: [JSONValue] = []
+    var collectionLocalFields: [D.LocalField]? { localFields }
+    var repeatConsumers: [String: [Bool]] = [:]
     /// The document's data sources as written (after the components expanded), by id: a `repeat` reads the shape of its flow's records from here, since
     /// the pages are compiled before the sources are.
     var rawSources: [String: JSONValue] = [:]
@@ -1554,6 +1557,9 @@ struct ServerUICompositionCompiler {
 
     mutating func components(_ c: Cursor, depth: Int, gridChild: Bool) throws -> [D.Component] {
         var result: [D.Component] = []
+        let previous = repeatSiblings
+        if depth == 1 { repeatSiblings = c.value.array ?? [] }
+        defer { repeatSiblings = previous }
         for child in try c.array() {
             do { result.append(try component(child, depth: depth, gridChild: gridChild)) }
             catch let issue as Issue { issues.append(issue) }

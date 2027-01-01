@@ -47,6 +47,30 @@
  ],
  "rules": [
   {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKRecordCollectionController",
+   "swift": [],
+   "hosted": ["UKHostedRepeatCollectionTests", "UKHostedRepeatCollectionPerformanceTests"],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKCheckControl",
+   "swift": [],
+   "hosted": ["UKHostedRepeatCollectionTests"],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUINodeBuilder",
+   "swift": [],
+   "hosted": ["UKHostedRepeatCollectionTests"],
+   "journeys": []
+  },
+  {
+   "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeat",
+   "swift": ["ServerUIRepeatCollectionTests"],
+   "hosted": ["UKHostedRepeatCollectionTests", "UKHostedRepeatCollectionPerformanceTests"],
+   "journeys": []
+  },
+  {
    "prefix": "apple/Tests/HassCoreTests/ServerUIDialCorpusAnswers",
    "swift": [
     "ServerUIExpressionCorpusTests",

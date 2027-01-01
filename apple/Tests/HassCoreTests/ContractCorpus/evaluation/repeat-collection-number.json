@@ -1,0 +1,104 @@
+{
+  "name": "number",
+  "props": {
+    "providerId": "w08-flow",
+    "axis": "vertical",
+    "spacing": {
+      "type": "token",
+      "name": "s"
+    },
+    "loadingText": "Loading",
+    "emptyText": "Nothing to show",
+    "unavailableText": "Unavailable",
+    "errorText": "Could not update",
+    "staleText": "Out of date",
+    "layout": "list",
+    "key": [
+      "id"
+    ],
+    "list": {
+      "style": "inset-grouped"
+    },
+    "sections": {
+      "by": {
+        "type": "item",
+        "path": [
+          "group"
+        ]
+      },
+      "order": {
+        "type": "first-seen"
+      },
+      "showCount": true
+    },
+    "search": {
+      "stateId": "w08-search",
+      "placeholder": "Search",
+      "clearLabel": "Clear search"
+    },
+    "noMatchText": "No matches",
+    "pullToRefresh": true,
+    "loadMore": {
+      "trigger": "near-end",
+      "label": "Load More"
+    }
+  },
+  "rows": [
+    {
+      "id": 1
+    },
+    {
+      "id": "1"
+    }
+  ],
+  "expected": {
+    "rows": [
+      {
+        "row": {
+          "id": 1
+        },
+        "key": "n:1",
+        "baseIndex": 0,
+        "index": 0
+      },
+      {
+        "row": {
+          "id": "1"
+        },
+        "key": "s:1",
+        "baseIndex": 1,
+        "index": 1
+      }
+    ],
+    "sections": [
+      {
+        "key": null,
+        "count": 2,
+        "index": 0,
+        "title": "Other",
+        "rows": [
+          {
+            "row": {
+              "id": 1
+            },
+            "key": "n:1",
+            "baseIndex": 0,
+            "index": 0
+          },
+          {
+            "row": {
+              "id": "1"
+            },
+            "key": "s:1",
+            "baseIndex": 1,
+            "index": 1
+          }
+        ]
+      }
+    ],
+    "matchedCount": 2,
+    "truncated": false,
+    "active": false,
+    "noMatch": false
+  }
+}

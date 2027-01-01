@@ -21,7 +21,10 @@ extension ServerUICompositionCompiler {
         issues += decoded.issues
         guard let flow = decoded.flow else { throw Issue(.invalidValue, inputs.pointer) }
         if case .httpRequest = flow.request { require("http-request") }
-        let found = ServerUIFlowCompiler.check(flow, at: c.pointer)
+        let consumers = repeatConsumers[id] ?? []
+        let collection = !consumers.isEmpty && consumers.allSatisfy { $0 }
+        let found = ServerUIFlowCompiler.check(flow, at: c.pointer, collection: collection)
+        if collection && (flow.paging?.maximumItems ?? 0) > 200 || collection && flow.givesRecords && { if case .records(let max) = flow.output { return max > 200 }; return false }() { require("repeat-collection") }
         issues += found.issues
         for capability in found.capabilities { require(capability) }
         // Only a parameter may read another source; the typing refuses a `read` anywhere else.
