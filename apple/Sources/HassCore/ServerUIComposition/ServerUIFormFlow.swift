@@ -105,6 +105,11 @@ public struct ServerUIFormFlow: Equatable, Sendable {
         public let loadingText: String
         public let emptyText: String
         public let errorText: String
+        public init(from: From, valuePath: [String]? = nil, labelPath: [String]? = nil, labels: String? = nil,
+                    loadingText: String = "Loading", emptyText: String = "No options", errorText: String = "Unable to load options") {
+            self.from = from; self.valuePath = valuePath; self.labelPath = labelPath; self.labels = labels
+            self.loadingText = loadingText; self.emptyText = emptyText; self.errorText = errorText
+        }
     }
 
     /// One authored scalar draft slot and its validation constraints.

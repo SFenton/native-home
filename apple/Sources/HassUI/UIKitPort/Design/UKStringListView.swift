@@ -12,7 +12,7 @@ final class UKStringListView: UIStackView {
         self.send = send; super.init(frame: .zero); axis = .vertical; spacing = HassTokens.Spacing.s
         field.placeholder = placeholder; field.accessibilityIdentifier = identifier + ".input"
         let add = UIButton(type: .system); add.setTitle(label, for: .normal); add.accessibilityIdentifier = identifier + ".add"
-        add.addAction(UIAction { [weak self] _ in guard let self, let value = self.field.text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return }; self.values.append(value); self.field.text = ""; self.send(self.values); self.show(self.values) }, for: .touchUpInside)
+        add.addAction(UIAction { [weak self] _ in guard let self, let value = self.field.text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return }; self.values.append(value); self.field.text = ""; self.field.resignFirstResponder(); self.send(self.values); self.show(self.values) }, for: .touchUpInside)
         let row = UIStackView(arrangedSubviews: [field, add]); row.spacing = HassTokens.Spacing.s
         items.axis = .vertical; addArrangedSubview(row); addArrangedSubview(items)
     }

@@ -62,6 +62,7 @@ final class UKAttachmentsView: UIStackView, PHPickerViewControllerDelegate, UIDo
             let row = UIStackView(); row.axis = .horizontal; row.spacing = 8
             let title = UILabel(); title.text = file.filename; title.accessibilityIdentifier = identifier + "." + file.id
             let remove = UIButton(type: .system); remove.setTitle("Remove", for: .normal)
+            remove.accessibilityIdentifier = identifier + "." + file.id + ".remove"
             remove.addAction(UIAction { [weak self] _ in self?.remove?(file.id) }, for: .touchUpInside)
             row.addArrangedSubview(title); row.addArrangedSubview(remove); addArrangedSubview(row); rows[file.id] = row
         }

@@ -150,19 +150,19 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
             let row = UKStringListView(label: config.addLabel, placeholder: config.placeholder, identifier: identifier) { [weak self] items in
                 if let key = authored.key { self?.flow.engine.set(key, .array(items.map(JSONValue.string))) }
             }
-            return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, _ in if let key = authored.key { row.show(self?.flow.engine.draft[key]?.array?.compactMap(\.string) ?? []) } }
+            return UKServerUIFormControl(view: row, measuresInnerView: true, updatesOnEveryRender: true) { [weak self] _, _ in if let key = authored.key { row.show(self?.flow.engine.draft[key]?.array?.compactMap(\.string) ?? []) } }
         case .weekdaySelect:
             let row = UKWeekdayPicker(title: field.label, days: [], identifier: identifier) { [weak self] days in
                 if let key = authored.key { self?.flow.engine.set(key, .array(days.map { .string($0.rawValue) })) }
             }
-            return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, _ in if let key = authored.key { row.show(days: (self?.flow.engine.draft[key]?.array ?? []).compactMap { $0.string.flatMap(Weekday.init(rawValue:)) }) } }
+            return UKServerUIFormControl(view: row, measuresInnerView: true, updatesOnEveryRender: true) { [weak self] _, _ in if let key = authored.key { row.show(days: (self?.flow.engine.draft[key]?.array ?? []).compactMap { $0.string.flatMap(Weekday.init(rawValue:)) }) } }
         case .repeatingGroup(let config):
             let definitions = Dictionary((flow.engine.flow.draft.first { $0.key == authored.key }?.fields ?? []).map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
             let row = UKRepeatingRowsView(config: config, identifier: identifier, definitions: definitions,
                 visible: { [weak self] row, index, predicate in guard let self, let key = authored.key else { return true }; return self.flow.engine.rowVisible(key, row: row, index: index, predicate: predicate) },
                 enabled: { [weak self] row, index, predicate in guard let self, let key = authored.key else { return true }; return self.flow.engine.rowVisible(key, row: row, index: index, predicate: predicate) },
                 add: { [weak self] in if let key = authored.key { self?.flow.engine.addRow(key) } })
-            return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, _ in
+            return UKServerUIFormControl(view: row, measuresInnerView: true, updatesOnEveryRender: true) { [weak self] _, _ in
                 guard let self, let key = authored.key else { return }
                 row.show(self.flow.engine.rows(key), edit: { [weak self] id, field, value in self?.flow.engine.setRow(key, rowId: id, subKey: field, value: value) },
                     move: { [weak self] id, index in self?.flow.engine.moveRow(key, rowId: id, toIndex: index) },
@@ -187,7 +187,7 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
                             self.flow.engine.detach(field, id: id)
                             row?.show(self.flow.engine.attachments(field), failed: self.flow.engine.failedAttachment(field))
                         })
-            return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, enabled in
+            return UKServerUIFormControl(view: row, measuresInnerView: true, updatesOnEveryRender: true) { [weak self] _, enabled in
                 row.isUserInteractionEnabled = enabled
                 if let field = authored.identity { row.show(self?.flow.engine.attachments(field) ?? [], failed: self?.flow.engine.failedAttachment(field)) }
             }

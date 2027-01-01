@@ -32,6 +32,7 @@ final class UKTextSubmitRow: UIStackView, UITextFieldDelegate {
         guard field.markedTextRange == nil, let raw = field.text else { return }
         let value = trim ? raw.trimmingCharacters(in: .whitespacesAndNewlines) : raw
         guard !value.isEmpty, value.utf16.count <= maxLength else { return }
+        field.resignFirstResponder()
         send(value) { [weak self] success in if success, self?.clearOnSubmit == true { self?.clear() } }
     }
     func clear() { field.text = "" }

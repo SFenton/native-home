@@ -24,6 +24,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     private(set) var opening = false
     private(set) var definition: ServerUICompositionDocument.Form?
     private weak var page: UKServerUIPage?
+    private weak var standaloneParent: UIViewController?
     private var form: UKFormViewController?
     private var controls: [String: UKServerUIFormControl] = [:]
     private var schedules: [String: UKServerUIScheduleFields] = [:]
@@ -97,16 +98,26 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     }
 
     func bind(_ definition: ServerUICompositionDocument.Form, factory: UKServerUIFormFactory, page: UKServerUIPage) {
+        bind(definition, factory: factory, page: page, parent: page, context: page.context)
+    }
+
+    func bind(_ definition: ServerUICompositionDocument.Form, factory: UKServerUIFormFactory, parent: UIViewController, context: UKContext) {
+        bind(definition, factory: factory, page: nil, parent: parent, context: context)
+    }
+
+    private func bind(_ definition: ServerUICompositionDocument.Form, factory: UKServerUIFormFactory, page: UKServerUIPage?,
+                      parent: UIViewController, context: UKContext) {
         self.page = page
+        standaloneParent = page == nil ? parent : nil
         self.factory = factory
         if form == nil {
-            let controller = UKFormViewController(context: page.context, embedded: true)
-            page.addChild(controller)
+            let controller = UKFormViewController(context: context, embedded: true)
+            parent.addChild(controller)
             controller.loadViewIfNeeded()
             // The sheet already owns the grouped ground. The content-height form must not draw a second surface over it.
-            if page.isSheet { controller.view.backgroundColor = .clear }
+            if page?.isSheet == true { controller.view.backgroundColor = .clear }
             addSubview(controller.view)
-            controller.didMove(toParent: page)
+            controller.didMove(toParent: parent)
             controller.collectionView.isScrollEnabled = false
             controller.collectionView.contentInsetAdjustmentBehavior = .never
             form = controller
@@ -174,7 +185,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                         self?.failure = error.localizedDescription
                     }
                     self?.render()
-                    page.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form"))
+                    page?.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form"))
                 }
             }
         } else { render() }
@@ -184,6 +195,8 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
     func retainedControlUpdateCount(_ identifier: String) -> Int? {
         controls[identifier]?.updateCount
     }
+
+    func control(_ identifier: String) -> UKServerUIFormControl? { controls[identifier] }
 
     var hostsCamera: Bool {
         if let session = session as? any UKServerUIFormSessionViews { return session.hostsCameraViewfinder }
@@ -627,24 +640,24 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
 
     /// Saves the draft; also the seam a hosted test presses Save through.
     func save() {
-        guard !blocksExit, !finishedNavigation, let session, session.canSave, let page,
+        guard !blocksExit, !finishedNavigation, let session, session.canSave, let parent = page ?? standaloneParent,
               (session as? any ServerUISteppedFormSession)?.progress.canSubmit != false else { return }
         saving = true
-        page.view.endEditing(true)
+        parent.view.endEditing(true)
         Task { [self] in
             do {
                 try await session.save()
                 saving = false
                 failure = nil
                 if session.dismissesOnSave,
-                   let action = definition?.success ?? (session is UKServerUIFormFlowSession ? .dismiss(scope: .currentModal) : nil) {
+                   let page, let action = definition?.success ?? (session is UKServerUIFormFlowSession ? .dismiss(scope: .currentModal) : nil) {
                     finishedNavigation = true
                     page.renderer?.activate(action, from: page)
                 }
             } catch {
                 saving = false
                 failure = session.error ?? error.localizedDescription
-                page.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form"))
+                page?.renderer?.onError(.init(code: .unavailableSource, pointer: "/document/form"))
             }
             render()
         }
