@@ -73,14 +73,15 @@ extension ServerUIVacuumLowering {
         /// The robot style every lowered card names: the built-in `robot`, with the purple the cleaning family draws on the states that are
         /// lit (cleaning, returning and paused). An error and an idle robot keep the class face. A paused robot is a resting, lit face, as
         /// the old tile drew it (the built-in class is a warning, whose amber ground wins over a fill).
+        private static let robotGlyph = "robotic.vacuum"
         private static let loweredRobotStyle = StateStyle(id: "robot", name: "Robot", domain: "vacuum", actionId: "robot", rules: [
             StateRule(["docked"], .resting, glyph: "house"),
-            StateRule(["idle"], .resting, glyph: "robotic.vacuum"),
-            StateRule(["cleaning", "mowing"], .resting, active: true, glyph: "robotic.vacuum", indicator: .breathe),
-            StateRule(["paused"], .warning, glyph: "robotic.vacuum"),
-            StateRule(["returning"], .inProgress, glyph: "robotic.vacuum"),
-            StateRule(["error"], .error, glyph: "robotic.vacuum"),
-            StateRule(["unavailable", "unknown"], .unknown, glyph: "robotic.vacuum"),
+            StateRule(["idle"], .resting, glyph: robotGlyph),
+            StateRule(["cleaning", "mowing"], .resting, active: true, glyph: robotGlyph, indicator: .breathe),
+            StateRule(["paused"], .warning, glyph: robotGlyph),
+            StateRule(["returning"], .inProgress, glyph: robotGlyph),
+            StateRule(["error"], .error, glyph: robotGlyph),
+            StateRule(["unavailable", "unknown"], .unknown, glyph: robotGlyph),
         ])
         static var robotStyle: StateStyle {
             let rules = loweredRobotStyle.rules.map { rule -> StateRule in
