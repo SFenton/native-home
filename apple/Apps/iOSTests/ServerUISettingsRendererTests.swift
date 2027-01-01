@@ -1093,7 +1093,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
                 let atom = try XCTUnwrap(HostedPage.descendants(of: page.view).compactMap { $0 as? UKServerUISettingsAtom }.first)
                 let tile = try XCTUnwrap(atom.content as? UKGlassTileView)
                 if kind == "household-toggle" {
-                    XCTAssertEqual(tile.model.behavior, .perform(PowerToggleActions.actionId), "A toggle with no house lists is still a working toggle.")
+                    XCTAssertEqual(tile.model.behavior, .perform(HouseholdTileActions.powerActionId), "A toggle with no house lists is still a working toggle.")
                     XCTAssertEqual(tile.model.actions.first?.symbol, "power", "The disc draws the action glyph.")
                     XCTAssertEqual(tile.model.symbol, "lightbulb", "The face keeps the authored icon.")
                 } else {

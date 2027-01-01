@@ -1,5 +1,7 @@
 # UIKit port: the tiles slice of HassDesign
 
+W06: `UKGlassTileView` draws `40×40` icon artwork or full-bleed artwork with a bottom scrim. Remote entity pictures use `UKCachedImageView` and `ImagePipeline.shared`; staged assets use their resolved local URL.
+
 > **What:** the UIKit counterparts of the HassDesign tile library (`apple/Sources/HassUI/UIKitPort/Design/`), for the feature lanes that build screens on them. **Read when:** a screen needs a tile, chip rail, status pill, grid, ticker, spinner or image card in the UIKit port. Rules of the port: [uikit-port](uikit-port.md).
 
 ## Conventions

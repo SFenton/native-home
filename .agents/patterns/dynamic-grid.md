@@ -1,5 +1,7 @@
 # Dynamic grid
 
+W06: the authored state tile is the generic action and artwork surface in a grid. The grid does not infer a device kind from its title or family.
+
 > **What:** the responsive tile grid. **Read when:** laying out tiles, cameras or quick links.
 
 - One layout: `DynamicGridLayout(minCellWidth:maxColumns:spacing:)`. Column count is `floor((width + spacing) / (minCellWidth + spacing))`, clamped to `1...maxColumns`; leftover width is shared equally by all tracks.

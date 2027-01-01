@@ -59,7 +59,6 @@ extension ServerUICompositionDocument {
         public let stateLabels: [RoomStateLabel]
         public let visibility: RoomVisibility?
         public let action: Action?
-        public let power: PowerAction?
         public var alternate: RoomAlternate? = nil
         public var personalization: RoomPersonalization? = nil
         public var stateColors: [RoomStateColor] = []

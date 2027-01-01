@@ -57,7 +57,6 @@ public extension ServerUICompositionDocument {
     }
     struct RoomOverviewTile: Equatable, Sendable {
         public let chip: StatusChip
-        public var powerSourceId: String? = nil
         /// The words for its states (`sh.state-words@1`).
         public var words: ServerUIStateWords? = nil
     }

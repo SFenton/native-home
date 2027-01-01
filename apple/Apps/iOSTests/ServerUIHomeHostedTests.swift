@@ -55,8 +55,11 @@ final class ServerUIHomeHostedTests: XCTestCase {
         XCTAssertEqual(source.daily.phase, .empty)
         XCTAssertNil(host.pageContext.connection)
         XCTAssertEqual(caller.attempts, 0, "Forecast reads never traverse the command caller.")
-        let light = try XCTUnwrap(host.bindings.lights["fixture-light-source"])
-        await (try light.perform(LightControl.power("light.demo_study", on: true))).value
+        let id = try XCTUnwrap(host.bindings.entityID(for: "fixture-light-source").value)
+        do {
+            try await caller.callService("light", "turn_on", data: ["entity_id": id])
+            XCTFail("The caller must reject commands")
+        } catch { XCTAssertEqual(caller.attempts, 1) }
         XCTAssertEqual(caller.attempts, 1, "The original rejecting command path is still installed.")
         let changed = try ServerUIRendererFixture.changing(json(),
             path: "/document/dataSources/1/inputs/weatherEntityId/value", to: .string("weather.demo_other"))
@@ -477,38 +480,6 @@ final class ServerUIHomeHostedTests: XCTestCase {
         XCTAssertTrue(host.bindings.weather["fixture-weather"] === source)
         XCTAssertEqual(chip.accessibilityLabel, "Study lights, 1 On")
         XCTAssertGreaterThan(chip.frame.height, 0)
-    }
-
-    func testNetworkLifetimeBlocksControlRetargetAndTitleReplacementAfterOverlayExpiry() async throws {
-        let caller = HomeHostedHeldCaller()
-        var base = try json()
-        let capabilities = Set(try XCTUnwrap(base["capabilities"]?.array).compactMap(\.string) + ["sh.room-light-power@1"])
-        base = try ServerUIRendererFixture.changing(base, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
-        base = try ServerUIRendererFixture.changing(base, path: "/document/dataSources/0/inputs/format", to: .string("room"))
-        base = try ServerUIRendererFixture.changing(base, path: "/document/modals/0/components/0/children/0/props/powerSourceId", to: .string("fixture-light-source"))
-        let (host, window, _) = try makeHost(caller: caller, value: base)
-        defer { window.isHidden = true; caller.finish() }
-        let light = try XCTUnwrap(host.bindings.lights["fixture-light-source"])
-        let task = try light.perform(LightControl.power("light.demo_study", on: true))
-        await caller.waitForStart()
-        light.actions.overlay.reset("light.demo_study")
-        XCTAssertTrue(light.hasPendingIntent)
-        let retargeted = try ServerUIRendererFixture.changing(
-            ServerUIRendererFixture.changing(base, path: "/document/dataSources/0/inputs/entityIds/0/value", to: .string("light.demo_other")),
-            path: "/document/dataSources/2/inputs/entityId/value", to: .string("light.demo_other")
-        )
-        let renamed = try ServerUIRendererFixture.changing(
-            base, path: "/document/modals/0/components/0/children/0/title", to: .string("Changed while in flight")
-        )
-        for candidateJSON in [retargeted, renamed] {
-            let candidate = try publication(candidateJSON)
-            XCTAssertThrowsError(try host.validateUpdate(candidate)) {
-                XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .interactionBlocked)
-            }
-        }
-        caller.finish()
-        await task.value
-        XCTAssertEqual(caller.target, "light.demo_study")
     }
 
     func testPublicationReplacesAReusedIDWithItsNewControlFamilyAndRetainsUnchangedChildren() throws {

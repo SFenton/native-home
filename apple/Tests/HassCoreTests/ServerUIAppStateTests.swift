@@ -89,13 +89,13 @@ import Testing
     typealias D = ServerUICompositionDocument
 
     @Test func aModelsFieldsAndKindsAreCheckedAndTheCountsNameTheirCapability() {
-        let power = D.Source.powerToggle(id: "p", entityId: .literal("switch.demo_lamp"))
-        #expect(ServerUIModelReads.check(power, path: ["isOn"], kind: .boolean) == nil)
-        #expect(ServerUIModelReads.check(power, path: ["isOn"], kind: .string) == .issue(.bindingType, suffix: "/as"))
+        let power = D.Source.appState(id: "p", topic: .window)
+        #expect(ServerUIModelReads.check(power, path: ["widthClass"], kind: .string) == nil)
+        #expect(ServerUIModelReads.check(power, path: ["widthClass"], kind: .boolean) == .issue(.bindingType, suffix: "/as"))
         #expect(ServerUIModelReads.check(power, path: ["nope"], kind: .string) == .issue(.invalidReference, suffix: "/from/path"))
         // A condition leaf names no kind, so its pointer is the leaf's own path.
         #expect(ServerUIModelReads.check(power, path: ["nope"], kind: nil) == .issue(.invalidReference, suffix: "/path"))
-        #expect(ServerUIModelReads.check(power, path: ["isOn", "deeper"], kind: nil) == .issue(.invalidReference, suffix: "/path"))
+        #expect(ServerUIModelReads.check(power, path: ["widthClass", "deeper"], kind: nil) == .issue(.invalidReference, suffix: "/path"))
         let window = D.Source.appState(id: "w", topic: .window)
         #expect(ServerUIModelReads.check(window, path: ["widthClass"], kind: .string) == nil)
         #expect(ServerUIModelReads.check(window, path: ["hour"], kind: .number) == .issue(.invalidReference, suffix: "/from/path"))

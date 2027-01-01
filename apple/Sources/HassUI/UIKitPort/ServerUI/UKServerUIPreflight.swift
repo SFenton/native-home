@@ -237,7 +237,8 @@ enum UKServerUIPreflight {
             case .roomNavigationGrid: break
             case .navigationTile(let tile):
                 try symbol(tile.icon, at: path + "/icon")
-            case .actionTile(let tile): try symbol(tile.icon, at: path + "/icon")
+            case .inlineAlert(let alert):
+                if let icon = alert.icon { try symbol(icon, at: path + "/icon") }
             case .stateTile(let tile):
                 try symbol(tile.icon, at: path + "/icon")
                 for (index, disc) in tile.parts.discs.enumerated() { try symbol(disc.icon, at: path + "/props/discs/\(index)/icon") }
@@ -284,18 +285,6 @@ enum UKServerUIPreflight {
     static func padding(_ value: D.Insets, rightToLeft: Bool) -> UIEdgeInsets {
         UIEdgeInsets(top: value.top.points, left: (rightToLeft ? value.trailing : value.leading).points,
                      bottom: value.bottom.points, right: (rightToLeft ? value.leading : value.trailing).points)
-    }
-
-    static func family(_ value: D.Family) -> ColorFamily? {
-        switch value {
-        case .neutral: nil
-        case .lights: .lights
-        case .groceries: .groceries
-        case .choreResident1: .choreResident1
-        case .choreResident2: .choreResident2
-        case .choreUnassigned: .choreUnassigned
-        case .choreHome: .choreHome
-        }
     }
 
     static func textStyle(_ value: D.TextStyle) -> UIFont.TextStyle {

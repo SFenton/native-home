@@ -153,7 +153,7 @@ struct ServerUIAppearanceTests {
     @Test func aStateStyleRuleKeepsBothMembersOfItsFillPair() throws {
         let publication = try Self.publication("appearance-state-style-fill")
         #expect(publication.capabilities.contains("sh.state-style-fills@1") && publication.capabilities.contains("sh.solid-appearance@1"))
-        let rule = try #require(publication.document.stateStyles?.entries.first?.style.rules.first)
+        let rule = try #require(publication.document.stateStyles?.styles.first?.rules.first)
         #expect(rule.fill == 0x9C6DC3 && rule.fillDark == 0xC88CFA)
         let resolved = StateStyle(id: "s", name: "S", domain: "switch", actionId: "a", rules: [rule]).resolve(
             EntityState(entityId: "switch.demo_x", state: rule.states.first ?? "on"), entityId: "switch.demo_x")

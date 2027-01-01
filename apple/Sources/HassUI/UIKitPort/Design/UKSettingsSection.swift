@@ -8,49 +8,75 @@ import UIKit
 /// read as "Warning: …"; an error is red text with no box, read as "Error: …".
 final class UKInlineAlertView: UIView {
     typealias Severity = InlineAlert.Severity
+    enum Surface { case sheet, wallpaper }
     private let icon = UIImageView()
     private let text: UILabel
+    private let titleLabel = UILabel.uk(.subheadline, weight: .semibold, ink: UKDesignInk.primary)
+    private let button = UIButton(type: .system)
+    private let copy = UIStackView()
+    private let module = UKModuleView(.thin)
     private let stack = UIStackView()
+    private var action: (() -> Void)?
+    private var surface: Surface = .sheet
+    var messageHidden = false
     private let contentAlignment: UIStackView.Alignment
-    private let inset: CGFloat
+    private var inset: CGFloat = 0
+    private var verticalInset: CGFloat = 0
+    private var horizontalInset: CGFloat = 0
+    private var topConstraint: NSLayoutConstraint?
+    private var bottomConstraint: NSLayoutConstraint?
+    private var leadingConstraint: NSLayoutConstraint?
+    private var trailingConstraint: NSLayoutConstraint?
     private let stacksAtAccessibilitySizes: Bool
 
     init(_ message: String, symbol: String? = nil, severity: Severity = .warning,
          alignment: UIStackView.Alignment = .firstBaseline, stacksAtAccessibilitySizes: Bool = false) {
         text = UILabel.uk(.subheadline, ink: severity == .error ? UKDesignInk.error : UKDesignInk.primary)
         contentAlignment = alignment
-        inset = severity == .warning ? HassTokens.Spacing.m : 0
         self.stacksAtAccessibilitySizes = stacksAtAccessibilitySizes
         super.init(frame: .zero)
+        inset = severity == .warning ? HassTokens.Spacing.m : 0
+        verticalInset = inset
+        horizontalInset = inset
         let symbolName = symbol ?? (severity == .error ? "exclamationmark.circle.fill"
             : severity == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill")
         icon.isAccessibilityElement = false
         icon.setContentHuggingPriority(.required, for: .horizontal)
         icon.setContentCompressionResistancePriority(.required, for: .horizontal)
         text.text = message
+        text.isHidden = message.isEmpty
+        titleLabel.numberOfLines = 0
+        titleLabel.isHidden = true
+        button.isHidden = true
+        button.contentHorizontalAlignment = .leading
+        button.addAction(UIAction { [weak self] _ in self?.action?() }, for: .touchUpInside)
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        button.setContentCompressionResistancePriority(.required, for: .vertical)
+        copy.axis = .vertical
+        copy.spacing = HassTokens.Spacing.s
+        copy.addArrangedSubview(titleLabel)
+        copy.addArrangedSubview(text)
+        copy.addArrangedSubview(button)
         if stacksAtAccessibilitySizes { text.numberOfLines = 0 }
         stack.addArrangedSubview(icon)
-        stack.addArrangedSubview(text)
+        stack.addArrangedSubview(copy)
         updateStackAxis()
         stack.spacing = HassTokens.Spacing.s
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
+        topConstraint = stack.topAnchor.constraint(equalTo: topAnchor, constant: verticalInset)
+        bottomConstraint = stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -verticalInset)
+        leadingConstraint = stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: horizontalInset)
+        trailingConstraint = stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -horizontalInset)
+        NSLayoutConstraint.activate([topConstraint!, bottomConstraint!, leadingConstraint!, trailingConstraint!])
         switch severity {
         case .info:
             icon.image = UIImage(systemName: symbolName, withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.subheadline)))
             icon.tintColor = UKDesignInk.action
-            NSLayoutConstraint.activate([
-                stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
-                stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            ])
             accessibilityLabel = "Information: \(message)"
         case .warning:
             icon.image = UIImage(systemName: symbolName, withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.body)))
             icon.tintColor = UKDesignInk.warning
-            NSLayoutConstraint.activate([
-                stack.topAnchor.constraint(equalTo: topAnchor, constant: inset), stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -inset),
-                stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset), stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
-            ])
             backgroundColor = UKDesignInk.warning.withAlphaComponent(HassTokens.Wash.alert)
             layer.cornerRadius = HassTokens.Radius.chip
             layer.cornerCurve = .continuous
@@ -58,10 +84,6 @@ final class UKInlineAlertView: UIView {
         case .error:
             icon.image = UIImage(systemName: symbolName, withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.subheadline)))
             icon.tintColor = UKDesignInk.error
-            NSLayoutConstraint.activate([
-                stack.topAnchor.constraint(equalTo: topAnchor), stack.bottomAnchor.constraint(equalTo: bottomAnchor),
-                stack.leadingAnchor.constraint(equalTo: leadingAnchor), stack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            ])
             accessibilityLabel = "Error: \(message)"
         }
         // SwiftUI's combined alert reads "Warning: …" as one element while its text stays a static text of its own: a labelled
@@ -69,6 +91,47 @@ final class UKInlineAlertView: UIView {
         isAccessibilityElement = false
         accessibilityContainerType = .semanticGroup
         text.isAccessibilityElement = true
+    }
+
+    func update(_ message: String, title: String? = nil, symbolName: String? = nil, severity: Severity = .info,
+                surface: Surface = .sheet, actionLabel: String? = nil, action: (() -> Void)? = nil) {
+        self.surface = surface
+        self.action = action
+        verticalInset = surface == .wallpaper ? HassTokens.Spacing.m + 2 : severity == .warning ? HassTokens.Spacing.m : 0
+        horizontalInset = surface == .wallpaper ? HassTokens.Spacing.l : severity == .warning ? HassTokens.Spacing.m : 0
+        inset = horizontalInset
+        topConstraint?.constant = verticalInset
+        bottomConstraint?.constant = -verticalInset
+        leadingConstraint?.constant = horizontalInset
+        trailingConstraint?.constant = -horizontalInset
+        text.text = message
+        text.isHidden = message.isEmpty
+        titleLabel.text = title
+        titleLabel.isHidden = title?.isEmpty != false
+        button.setTitle(actionLabel, for: .normal)
+        button.isHidden = actionLabel == nil || action == nil
+        button.isAccessibilityElement = !button.isHidden
+        button.accessibilityLabel = actionLabel
+        let defaultSymbol = severity == .error ? "exclamationmark.circle.fill" : severity == .warning ? "exclamationmark.triangle.fill" : "info.circle.fill"
+        icon.image = UIImage(systemName: symbolName ?? defaultSymbol, withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.subheadline)))
+        icon.tintColor = surface == .wallpaper ? (severity == .error ? UKInk.danger : severity == .warning ? UKInk.warning : UKInk.action)
+            : (severity == .error ? UKDesignInk.error : severity == .warning ? UKDesignInk.warning : UKDesignInk.action)
+        text.textColor = surface == .wallpaper ? .white : (severity == .error ? UKDesignInk.error : UKDesignInk.primary)
+        titleLabel.textColor = surface == .wallpaper ? .white : UKDesignInk.primary
+        button.tintColor = surface == .wallpaper ? UKInk.action : UKDesignInk.action
+        backgroundColor = surface == .sheet && severity == .warning ? UKDesignInk.warning.withAlphaComponent(HassTokens.Wash.alert) : .clear
+        module.isHidden = surface != .wallpaper
+        if surface == .wallpaper {
+            if module.superview == nil { insertSubview(module, at: 0); module.ukPin(to: self) }
+            module.density = severity == .info ? .thin : .dense
+            module.layer.borderColor = severity == .error ? UKInk.danger.withAlphaComponent(0.15).cgColor : severity == .warning ? UKInk.warning.withAlphaComponent(0.15).cgColor : UIColor.clear.cgColor
+            module.layer.borderWidth = severity == .info ? 0 : 1
+        }
+        layer.cornerRadius = surface == .sheet && severity == .warning ? HassTokens.Radius.chip : 0
+        text.accessibilityLabel = "\(severity == .error ? "Error" : severity == .warning ? "Warning" : "Information"): \(message)"
+        accessibilityLabel = text.accessibilityLabel
+        setNeedsLayout()
+        invalidateIntrinsicContentSize()
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -91,23 +154,30 @@ final class UKInlineAlertView: UIView {
                                           verticalFittingPriority: UILayoutPriority) -> CGSize {
         var size = super.systemLayoutSizeFitting(targetSize, withHorizontalFittingPriority: horizontalFittingPriority,
                                                 verticalFittingPriority: verticalFittingPriority)
-        guard stacksAtAccessibilitySizes,
-              targetSize.width.isFinite, targetSize.width > 0, targetSize.width < 20_000 else { return size }
+        guard targetSize.width.isFinite, targetSize.width > 0, targetSize.width < 20_000 else { return size }
         size.height = max(size.height, fittedHeight(forWidth: targetSize.width))
         return size
+    }
+
+    override func sizeThatFits(_ size: CGSize) -> CGSize {
+        guard size.width.isFinite, size.width > 0, size.width < 20_000 else { return super.sizeThatFits(size) }
+        return CGSize(width: size.width, height: fittedHeight(forWidth: size.width))
     }
 
     /// The wrapped message must fit after subtracting the symbol and warning margins.
     func fittedHeight(forWidth width: CGFloat) -> CGFloat {
         let iconSize = icon.intrinsicContentSize
-        if stacksAtAccessibilitySizes && traitCollection.ukIsAccessibilitySize {
-            let textWidth = max(1, width - 2 * inset)
-            let textSize = text.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude))
-            return ceil(2 * inset + iconSize.height + stack.spacing + textSize.height)
+        let textWidth = max(1, width - 2 * horizontalInset - (stacksAtAccessibilitySizes && traitCollection.ukIsAccessibilitySize ? 0 : max(0, iconSize.width) + HassTokens.Spacing.s))
+        let labels = [titleLabel, text].filter { !$0.isHidden }.map {
+            ceil($0.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude)).height)
         }
-        let textWidth = max(1, width - 2 * inset - max(0, iconSize.width) - HassTokens.Spacing.s)
-        let textSize = text.sizeThatFits(CGSize(width: textWidth, height: .greatestFiniteMagnitude))
-        return ceil(2 * inset + max(iconSize.height, textSize.height))
+        let buttonHeight = button.isHidden ? nil : max(44, button.intrinsicContentSize.height)
+        let heights = labels + [buttonHeight].compactMap { $0 }
+        let copyHeight = heights.reduce(0, +) + CGFloat(max(0, heights.count - 1)) * copy.spacing
+        if stacksAtAccessibilitySizes && traitCollection.ukIsAccessibilitySize {
+            return ceil(2 * verticalInset + iconSize.height + stack.spacing + copyHeight)
+        }
+        return ceil(2 * verticalInset + max(iconSize.height, copyHeight))
     }
 
     @available(*, unavailable)

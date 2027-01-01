@@ -124,7 +124,7 @@ private func entity(_ id: String, _ state: String, _ attributes: [String: JSONVa
 @Suite(.demoHouse) struct BuiltInStyleTests {
     private let id = "cover.demo_garage_door_1"
 
-    @Test func thereAreSevenBuiltInStylesWithUniqueIds() {
+    @Test func fixturesHaveSevenDistinctStyles() {
         #expect(StateStyle.builtIn.map(\.id) == ["garage-door", "lock", "blind", "robot", "detector", "notice", "switch"])
         #expect(Set(StateStyle.builtIn.map(\.id)).count == 7)
         #expect(StateStyle.builtIn(id: "lock") == StateStyle.lock && StateStyle.builtIn(id: "nope") == nil)

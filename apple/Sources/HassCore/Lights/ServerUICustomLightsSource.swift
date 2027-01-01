@@ -28,7 +28,7 @@ public final class ServerUICustomLightsSource {
     private var queued: Set<String> = []
     @ObservationIgnored private let caller: any HassServiceCalling
     @ObservationIgnored private var colorTasks: [String: Task<Void, Never>] = [:]
-    @ObservationIgnored private var lights: [String: ServerUIHomeLightSource] = [:]
+    @ObservationIgnored private var lights: [String: ConfiguredLightSource] = [:]
     @ObservationIgnored private var idleWaiters: [CheckedContinuation<Void, Never>] = []
 
     /// Creates the session over one store and transport.
@@ -37,7 +37,7 @@ public final class ServerUICustomLightsSource {
         self.store = store
         self.caller = caller
         for light in settings.lights {
-            lights[light.entityId] = ServerUIHomeLightSource(entityId: light.entityId, caller: caller) { store.entity(light.entityId).state }
+            lights[light.entityId] = ConfiguredLightSource(entityId: light.entityId, caller: caller) { store.entity(light.entityId).state }
         }
     }
 
@@ -73,7 +73,7 @@ public final class ServerUICustomLightsSource {
         settings.swatch(for: mode?.state ?? "", custom: settings.lights.compactMap { CustomLightsConfig.RGB(entity: store.entity($0.entityId).state) })
     }
     /// The per-light source for `entityId`, or `nil` for a light outside the group.
-    public func light(_ entityId: String) -> ServerUIHomeLightSource? { lights[entityId] }
+    public func light(_ entityId: String) -> ConfiguredLightSource? { lights[entityId] }
     /// Whether `entityId` is in the group, available and in custom mode.
     public func canEdit(_ entityId: String) -> Bool {
         isCustom && lights[entityId] != nil && store.entity(entityId).state?.isUnavailable == false

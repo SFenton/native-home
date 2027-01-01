@@ -33,7 +33,7 @@ enum UKHouseholdTiles {
         return toggleModel(title: title, subtitle: subtitle(display, face: face),
                            symbol: symbol, tint: isGuest ? nil : UKHouseholdTint.settingsSwitch,
                            family: isGuest ? .success : nil, display: display,
-                           behavior: TileBehavior(HouseholdTileActions.classification(of: .toggle), primary: PowerToggleActions.actionId),
+                           behavior: TileBehavior(HouseholdTileActions.classification(of: .toggle), primary: HouseholdTileActions.powerActionId),
                            specs: specs, identifier: identifier,
                            stateCandidates: isGuest ? ["Guests staying", "No guests", "Unavailable", "Didn't Respond"]
                                : HouseholdTileActions.stateTextCandidates)
@@ -78,7 +78,7 @@ enum UKHouseholdTiles {
                 title: tile.title, subtitle: unavailable ? "Unavailable" : failed ? "Didn't Respond" : StateText.titleCase(value),
                 symbol: specs.first?.symbol ?? "lock.fill", tint: UKHouseholdTint.settingsControl, isActive: !unavailable && value != "locked",
                 isUnavailable: unavailable, isError: value == "jammed" || failed,
-                behavior: TileBehavior(HouseholdTileActions.classification(of: tile), primary: StateStyle.lock.actionId), actions: specs.items,
+                behavior: TileBehavior(HouseholdTileActions.classification(of: tile), primary: HouseholdTileActions.doorsActionId), actions: specs.items,
                 identifier: "household.tile.\(tile.entityId)")
             model.stateCandidates = HouseholdTileActions.doors.stateTextCandidates
             return model

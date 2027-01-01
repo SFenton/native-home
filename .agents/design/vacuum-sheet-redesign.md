@@ -1,5 +1,7 @@
 # Vacuum sheet redesign
 
+W06: the native robot lowering uses an explicit internal style; makers instead author a robot style in Studio. No runtime built-in style IDs remain.
+
 > **What:** the redesign of the robot vacuum sheet (map, status, settings, rooms, Auto-Clean, dock, run controls), decided 2026-10-28: option B (the Recommended column) with the owner's amendments. **Read when:** touching `HassUI/Features/Vacuums/*`, `ValetudoMapView`, `AlertCopy` (Use Area / Use Rooms) or any vacuum mockup.
 
 Proposal: [vacuum-sheet-redesign.html](mockups/proposals/vacuum-sheet-redesign/vacuum-sheet-redesign.html) (in the [local Storybook catalog](mockups/README.md); section 6 "Decided" draws the final design, the options weighed are folded away below it). Atlas, drawn as built (shipped in PR #210): [vacuum-sheet](mockups/modals/vacuums/vacuum-sheet/README.md), [vacuum-switch-dialog](mockups/modals/vacuums/vacuum-switch-dialog/README.md), [vacuum-area-editor](mockups/modals/vacuums/vacuum-area-editor/README.md), [vacuum-outcome-report](mockups/modals/vacuums/vacuum-outcome-report/README.md), [vacuum-map-canvas](mockups/components/vacuums/vacuum-map-canvas/README.md), [vacuum-status-chip](mockups/components/vacuums/vacuum-status-chip/README.md).

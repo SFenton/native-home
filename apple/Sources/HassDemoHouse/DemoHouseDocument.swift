@@ -3787,20 +3787,6 @@ extension DemoHouse {
     }
    }
   ],
-  "scriptPowerDevices": [
-   {
-    "activeEntityId": "input_boolean.demo_switch_1",
-    "offScript": "demo_room_power_toggle",
-    "onScript": "demo_room_console_2",
-    "symbol": "power"
-   },
-   {
-    "activeEntityId": "input_boolean.demo_input_boolean_5",
-    "offScript": "demo_room_power_toggle",
-    "onScript": "demo_room_media_1",
-    "symbol": "power"
-   }
-  ],
   "sourceSelect": {
    "actions": {
     "consoleSourceToggle": {

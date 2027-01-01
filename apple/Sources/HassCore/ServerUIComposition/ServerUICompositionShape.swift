@@ -36,8 +36,7 @@ enum ServerUICompositionShape {
         /// `cases`, which is a limit of its own. This is how the Studio reports a rule inside a union of plain and ruled forms.
         case collapsed(Shape)
         case component
-        case actionTile(power: Shape, appLaunch: Shape)
-        case stateTile(ordinary: Shape, wake: Shape, room: Shape, overview: Shape, camera: Shape)
+        case stateTile(ordinary: Shape, wake: Shape)
         case dialControl(ordinary: Shape, bedSideTarget: Shape)
         case boundControl(
             ordinary: Shape,
@@ -378,7 +377,6 @@ enum ServerUICompositionShape {
             "model": .variant("model", [
                 "home-status@1": homeStatusSource,
                 "home-weather@1": homeWeatherSource,
-                "home-light@1": homeLightSource,
                 "climate@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("climate@1"), "inputs": climateInputs
                 ]),
@@ -397,10 +395,6 @@ enum ServerUICompositionShape {
                 "app-state@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("app-state@1"),
                     "inputs": object(["topic": .choice(ServerUIAppState.Topic.allCases.map(\.rawValue))])
-                ]),
-                "power-toggle@1": object([
-                    "id": id, "kind": fixed("model"), "model": fixed("power-toggle@1"),
-                    "inputs": object(["entityId": value(literal: .text(160, blank: false))])
                 ]),
                 "household-away-status@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("household-away-status@1"),
@@ -510,7 +504,7 @@ enum ServerUICompositionShape {
                                            "subtitleSourceIds": array(id, 16)])),
             "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),
             "stateColors": .optional(array(object(["state": .text(160, blank: false), "fill": solidSlot]), 32)),
-            "action": .optional(navigationAction), "power": .optional(roomPowerAction)
+            "action": .optional(navigationAction)
         ])
     }()
     static let cameraSource: Shape = {
@@ -606,10 +600,6 @@ enum ServerUICompositionShape {
     /// A power toggle on a data source.
     static let domainAction: Shape = {
         object(["type": fixed("domain"), "sourceId": id, "intent": fixed("power.toggle"),
-                "feedback": fixed("policy"), "confirmation": confirmation])
-    }()
-    static let roomPowerAction: Shape = {
-        object(["type": fixed("domain"), "sourceId": id, "intent": fixed("power.toggle"),
                 "feedback": fixed("policy"), "confirmation": confirmation, "icon": .optional(symbol)])
     }()
     static let navigationAction: Shape = {
@@ -656,7 +646,7 @@ enum ServerUICompositionShape {
             "status-chip": node("status-chip", ["props": object(statusProps), "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)]),
             "status-rail": node("status-rail", ["props": object([:]), "children": array(.component, 20)]),
             "room-overview-tile": node("room-overview-tile", [
-                "props": object(statusProps.merging(["powerSourceId": .optional(id), "words": .optional(stateWords)])),
+                "props": object(statusProps.merging(["words": .optional(stateWords)])),
                 "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)
             ]),
             "weather-panel": node("weather-panel", ["props": weatherProps, "action": .optional(homeNavigationAction)]),
@@ -665,7 +655,14 @@ enum ServerUICompositionShape {
                 ordinary: dialControlNode(base, title: "dial-control"),
                 bedSideTarget: dialBedSideTargetNode(base)),
             "room-device-control": roomDeviceControl,
-            "inline-alert": climateAwayAlertNode(base),
+            "inline-alert": node("inline-alert", [
+                "icon": .optional(symbol), "action": .optional(ruledAction),
+                "props": object(["severity": .either(text: .choice(["info", "warning", "error"]), object: object([
+                    "type": fixed("conditional"), "cases": array(object(["when": predicate, "then": .choice(["info", "warning", "error"])]), 16, minimum: 1),
+                    "otherwise": .choice(["info", "warning", "error"])])),
+                    "title": .optional(textValue(.text(200, blank: true))), "message": textValue(.text(2_000, blank: true)),
+                    "actionLabel": .optional(label)])
+            ]),
             "remote-control": node("remote-control", [
                 "binding": object(["sourceId": id]), "props": remoteControl, "feedback": remoteFeedback
             ]),
@@ -741,7 +738,6 @@ enum ServerUICompositionShape {
             ]),
             "navigation-tile": node("navigation-tile", [
                 "icon": symbol, "props": object([
-                    "family": .choice(["neutral", "lights", "groceries", "chore-resident-1", "chore-resident-2", "chore-unassigned", "chore-home"]),
                     "selected": .choice(["navigation-path", "none"]), "titleProviderId": .optional(id),
                     "subtitle": textValue(.text(2_000, blank: true)),
                     "roomVisibility": .optional(roomVisibility),
@@ -766,41 +762,6 @@ enum ServerUICompositionShape {
                 wake: node("state-tile", [
                     "icon": symbol, "binding": wakeFaceBinding, "action": navigationAction,
                     "props": object(["providerFeedback": object(["label": title, "unavailableText": title])])
-                ]),
-                room: node("state-tile", [
-                    "icon": symbol, "badge": .optional(badge),
-                    "binding": object(["sourceId": id, "projection": fixed("room-state@1")]),
-                    "props": object(["roomFace": roomCardProps])
-                ]),
-                overview: node("state-tile", [
-                    "badge": .optional(badge),
-                    "binding": object(["sourceId": id, "projection": fixed("status-overview@1")]),
-                    "props": object([
-                        "overviewFace": object(statusProps.filter { $0.key != "sourceId" }.merging([
-                            "powerSourceId": .optional(id),
-                            "action": .optional(ruledHomeNavigationAction)
-                        ])),
-                        "words": .optional(stateWords)
-                    ])
-                ]),
-                camera: node("state-tile", [
-                    "binding": object(["sourceId": id, "projection": fixed("camera-preview@1")]),
-                    "props": object(["openHint": title]),
-                    "action": object(["type": fixed("present"), "modalId": id, "arguments": object([:]), "ifPresented": fixed("reject")])
-                ])),
-            "action-tile": .actionTile(
-                power: node("action-tile", [
-                    "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("power-tile@1")]),
-                    "props": object([
-                        "family": .choice(["neutral", "lights"]), "bodyActionId": fixed("power"),
-                        "actionOrder": .array(fixed("power"), 1, 1), "stateText": fixed("provider"), "feedback": fixed("policy"),
-                        "powerLabels": .optional(object(["on": title, "off": title]))
-                    ]),
-                    "action": domainAction
-                ]),
-                appLaunch: node("action-tile", [
-                    "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("app-launch@1")]),
-                    "props": object(["appFace": object(appFaceFields)]), "feedback": remoteFeedback
                 ])),
             "room-card": node("room-card", [
                 "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("room-state@1")]),
@@ -1004,19 +965,14 @@ enum ServerUICompositionShape {
             }
         case .component:
             visit(value, component)
-        case .actionTile(let power, let appLaunch):
+        case .stateTile(let ordinary, let wake):
             let projection = value["binding"]?["projection"]?.string
-            let isApp = projection == "app-launch@1" || (projection == nil && value["props"]?["appFace"] != nil)
-            visit(value, isApp ? appLaunch : power)
-        case .stateTile(let ordinary, let wake, let room, let overview, let camera):
-            let projection = value["binding"]?["projection"]?.string
-            let tile = if projection == "wake-tile-face@1" { wake }
-                else if projection == "room-state@1" { room }
-                else if projection == "status-overview@1" { overview }
-                else if projection == "camera-preview@1" { camera }
-                else { ordinary }
+            let tile = projection == "wake-tile-face@1" ? wake : ordinary
             if projection != nil, case .object(let props)? = value["props"] {
                 let propsPointer = ServerUICompositionJSON.pointer(pointer, "props")
+                if ["tile-face@1", "wake-tile-face@1"].contains(projection ?? ""), props["artwork"] != nil {
+                    issue(.unknownField, ServerUICompositionJSON.pointer(propsPointer, "artwork"))
+                }
                 for key in ["glyphPlacement", "bodyDiscId", "personalization"] where props[key] != nil {
                     issue(.unknownField, ServerUICompositionJSON.pointer(propsPointer, key))
                 }
@@ -1274,7 +1230,7 @@ extension ServerUICompositionShape {
         object([
             "type": fixed("state-styles@1"),
             "styles": array(object([
-                "id": id, "name": label, "base": .optional(.choice(StateStyle.builtIn.map(\.id))),
+                "id": id, "name": label,
                 "domain": .pattern("^[a-z][a-z0-9_]*$", 64), "actionId": .optional(id),
                 "togglesDisc": .optional(.bool), "drawsErrorDisc": .optional(.bool), "hiddenWords": .optional(word),
                 "rules": array(object(stateLook.merging(["states": array(word, 16, minimum: 1)]) { $1 }), 32, minimum: 1),
@@ -1284,7 +1240,7 @@ extension ServerUICompositionShape {
     }()
     private static let stateStyleBinding: Shape = {
         object([
-            "entityId": entityId, "styleId": .optional(id), "builtIn": .optional(.choice(StateStyle.builtIn.map(\.id))),
+            "entityId": entityId, "styleId": id,
             "overrides": .optional(array(object([
                 "state": word, "icon": .optional(word), "text": .optional(word),
                 "indicator": .optional(.choice(StateIndicator.allCases.map(\.rawValue))),

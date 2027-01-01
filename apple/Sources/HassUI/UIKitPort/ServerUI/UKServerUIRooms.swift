@@ -11,7 +11,6 @@ extension UKServerUIBindings {
         switch component {
         case .navigationTile(let tile): return roomVisible(tile.roomVisibility)
         case .roomCard(let card), .roomChip(let card):
-            if let power = card.power, powers[power.sourceId]?.hasPendingIntent == true { return true }
             return roomVisible(card.visibility)
         case .roomSection(let section):
             if section.children.contains(where: roomHasPendingCommand) { return true }
@@ -26,9 +25,7 @@ extension UKServerUIBindings {
             return false
         }) { return true }
         switch component {
-        case .roomOverviewTile(let tile): return tile.powerSourceId.flatMap { lights[$0]?.hasPendingIntent } == true
         case .climate(let control): return climates[control.props.sourceId]?.hasPendingIntent == true
-        case .roomCard(let card), .roomChip(let card): return card.power.map { powers[$0.sourceId]?.hasPendingIntent == true } ?? false
         default: return component.childComponents.contains(where: roomHasPendingCommand)
         }
     }
@@ -74,22 +71,15 @@ enum UKServerUIRooms {
                                family: face.family, isActive: face.isActive,
                                action: bodyDisabled ? nil : body, animated: !first)
             } else if let view = view as? UKGlassTileView {
-                let powerId = definition.power.flatMap { bindings.entityID(for: $0.sourceId).value }
-                let power = definition.power.flatMap { bindings.powers[$0.sourceId] }
-                let discSymbol = definition.power?.icon?.drawn ?? definition.icon.drawn
-                let projection = power?.projection(entityID: powerId, symbol: discSymbol)
-                let specs = projection.map { [$0.spec] } ?? []
-                let behavior: TileBehavior = body != nil ? .navigate
-                    : definition.power != nil ? .perform(PowerToggleActions.actionId) : .inert
+                let behavior: TileBehavior = body != nil ? .navigate : .inert
                 var model = UKGlassTileModel(title: card.title,
-                                             subtitle: projection?.failed == true ? "Didn't Respond" : subtitle,
+                                             subtitle: subtitle,
                                              symbol: definition.icon.drawn, family: face.family,
-                                             isActive: projection?.spec.isOn ?? face.isActive,
+                                             isActive: face.isActive,
                                              isUnavailable: display.isUnavailable || bodyDisabled,
-                                             isError: projection?.failed == true, behavior: behavior,
-                                             actions: specs.items, identifier: definition.node.id)
+                                             behavior: behavior, identifier: definition.node.id)
                 model.navigationEnabled = body == nil ? nil : !bodyDisabled
-                model.stateCandidates = projection?.candidates ?? definition.stateLabels.map(\.label)
+                model.stateCandidates = definition.stateLabels.map(\.label)
                 if let color = RoomFormat.background(card, entity) {
                     model.fillRGB = UInt32((color.red * 255).rounded()) << 16
                         | UInt32((color.green * 255).rounded()) << 8 | UInt32((color.blue * 255).rounded())
@@ -100,11 +90,7 @@ enum UKServerUIRooms {
                 }
                 if body != nil { model.bodyHint = "Opens \(definition.node.title)" }
                 model.reapplyGeneration = page.context.store.reapplyGeneration
-                view.configure(model, environment: UKTileEnvironment(context: page.context), animated: !first, action: body,
-                               perform: { [weak page, weak view] _ in
-                    guard let page, let action = definition.power else { return }
-                    page.renderer?.activate(.domain(action), from: page, source: view, symbol: discSymbol)
-                })
+                view.configure(model, environment: UKTileEnvironment(context: page.context), animated: !first, action: body)
                 view.ukRemeasureContainers()
             }
             first = false

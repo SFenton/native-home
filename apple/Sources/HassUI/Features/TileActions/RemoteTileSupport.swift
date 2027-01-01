@@ -9,7 +9,7 @@ enum RemoteTileSupport {
 
     /// Whether `specs` are the transport of a playing, paused or buffering remote (not the Power disc of an idle one).
     static func showsTransport(_ specs: [TileActionSpec]) -> Bool {
-        specs.contains { $0.id != PowerToggleActions.actionId }
+        specs.contains { $0.id != MediaTransportActions.powerActionId }
     }
 
     /// Whether the volume slider shows under the transport: the remote is in a transport state, its volume entity reports a state,

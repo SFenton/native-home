@@ -64,14 +64,6 @@ extension ServerUIRendererFixture {
 // MARK: - All-family-compatible hosted journeys
 
 @MainActor
-private final class RoomPowerHeldCaller: HassServiceCalling {
-    var pending: CheckedContinuation<Void, Error>?
-    func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
-        try await withCheckedThrowingContinuation { pending = $0 }
-    }
-}
-
-@MainActor
 final class ServerUIRoomsRendererTests: XCTestCase {
     private static let iconMappings = [
         (kind: "appliance", authored: "mdi:motion-sensor", drawn: "figure.walk.motion"),
@@ -320,51 +312,19 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         }
     }
 
-    func testBodyOpensDetailsWithoutSendingTheSeparatePowerDiscIntent() throws {
+    func testBodyOpensDetailsWithoutSendingACommand() throws {
         let (host, window, caller) = try ServerUIRendererFixture.roomHost()
         defer { window.isHidden = true }
         let root = try ServerUIRendererFixture.root(host)
         let card = try XCTUnwrap(root.nodes["room-card-demo"]?.view as? UKGlassTileView)
-        let disc = try XCTUnwrap(card.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-        XCTAssertEqual(disc.accessibilityIdentifier, "room-card-demo.action.power")
         XCTAssertEqual(card.model.behavior, .navigate)
+        XCTAssertTrue(card.model.actions.isEmpty)
         XCTAssertTrue(card.accessibilityActivate())
         XCTAssertTrue(HostedPage.until { host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last == "page-echo" })
         XCTAssertTrue(caller.calls.isEmpty)
     }
 
-    func testPowerDiscUsesAuthoredIconAndFallsBackToTheCardIconAcrossFamilies() throws {
-        var withoutIcon = try ServerUIRendererFixture.roomsJSON()
-        guard case .object(var props) = try XCTUnwrap(
-            withoutIcon["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array?[0]["props"]
-        ), case .object(var power) = props["power"] else {
-            XCTFail("room power fixture is not an object")
-            return
-        }
-        power["icon"] = nil
-        props["power"] = .object(power)
-        withoutIcon = try ServerUIRendererFixture.changing(
-            withoutIcon, path: "/document/pages/0/components/1/children/0/props", to: .object(props)
-        )
-        withoutIcon = try ServerUIRendererFixture.withoutRoomPowerIconCapability(withoutIcon)
-
-        for width: CGFloat in [390, 466, 834] {
-            for (json, expected) in [
-                (try ServerUIRendererFixture.roomsJSON(), "bolt.fill"),
-                (withoutIcon, "powerplug"),
-            ] {
-                let (host, window, _) = try ServerUIRendererFixture.roomHost(
-                    size: CGSize(width: width, height: 900), json: json
-                )
-                let card = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["room-card-demo"]?.view as? UKGlassTileView)
-                let disc = try XCTUnwrap(card.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-                XCTAssertEqual(disc.item.symbol, expected, "width \(width)")
-                window.isHidden = true
-            }
-        }
-    }
-
-    func testUnavailableRoomCardKeepsNavigationAvailableWithoutExposingItsPowerAction() throws {
+    func testUnavailableRoomCardKeepsNavigationAvailableWithoutAnAction() throws {
         for width: CGFloat in [390, 540, 720, 1024] {
             let (host, window, caller) = try ServerUIRendererFixture.roomHost(size: CGSize(width: width, height: 900))
             defer { window.isHidden = true }
@@ -375,9 +335,7 @@ final class ServerUIRoomsRendererTests: XCTestCase {
             XCTAssertEqual(card.model.behavior, .navigate)
             XCTAssertTrue(card.isEnabled, "the detail destination is independent of the source (width \(width))")
             XCTAssertFalse(card.accessibilityTraits.contains(.notEnabled), "width \(width)")
-            let disc = try XCTUnwrap(card.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-            XCTAssertFalse(disc.isEnabled, "the source-gated command stays unavailable")
-            XCTAssertTrue(disc.accessibilityTraits.contains(.notEnabled))
+            XCTAssertTrue(card.model.actions.isEmpty)
             XCTAssertTrue(card.accessibilityActivate())
             XCTAssertTrue(HostedPage.until { host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last == "page-echo" })
             XCTAssertTrue(caller.calls.isEmpty)
@@ -541,127 +499,6 @@ final class ServerUIRoomsRendererTests: XCTestCase {
         let section = try XCTUnwrap(root.nodes["earlier-section"]?.view)
         XCTAssertTrue(root.nodes["room-chip-demo"]?.view === chip)
         XCTAssertTrue(HostedPage.descendants(of: section).contains { $0 === chip })
-    }
-
-    func testAPowerCardThatOpensASheetKeepsItsBodyIconAndUsesItsAuthoredPowerIcon() throws {
-        var fixture = try ServerUIRendererFixture.roomsJSON()
-        let card = "/document/pages/0/components/1/children/0"
-        let modalID = try XCTUnwrap(fixture["document"]?["modals"]?.array?.first?["id"])
-        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/kind", to: "power")
-        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/binding/sourceId", to: "source-room-visible")
-        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/icon/name", to: "drop.fill")
-        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/power/icon/name", to: "power")
-        fixture = try ServerUIRendererFixture.changing(fixture, path: card + "/props/action", to: .object([
-            "type": "present", "modalId": modalID, "arguments": .object([:]), "ifPresented": "reject",
-        ]))
-        let (host, window, caller) = try ServerUIRendererFixture.roomHost(json: fixture)
-        defer { window.isHidden = true }
-        let page = try ServerUIRendererFixture.root(host)
-        let tile = try XCTUnwrap(page.nodes["room-card-demo"]?.view as? UKGlassTileView)
-        XCTAssertEqual(tile.model.behavior, .navigate)
-        XCTAssertEqual(tile.model.symbol, "drop.fill")
-        XCTAssertEqual(tile.model.actions.map(\.symbol), ["power"])
-        XCTAssertEqual(tile.model.actions.first?.isOn, false)
-        XCTAssertEqual(tile.model.actions.first?.phase, .ready)
-        host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "unavailable")])
-        XCTAssertTrue(HostedPage.until { tile.model.actions.first?.phase == .unavailable })
-        XCTAssertEqual(tile.model.actions.map(\.symbol), ["power"])
-        XCTAssertFalse(tile.model.isUnavailable)
-        XCTAssertNil(host.modal)
-        XCTAssertTrue(caller.calls.isEmpty)
-    }
-
-    func testPowerDiscSendsOnlyExplicitPowerWithoutOpeningTheBody() throws {
-        let (host, window, caller) = try ServerUIRendererFixture.roomHost()
-        defer { window.isHidden = true }
-        let card = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["room-card-demo"]?.view as? UKGlassTileView)
-        let disc = try XCTUnwrap(card.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-        disc.sendActions(for: .touchUpInside)
-        XCTAssertTrue(HostedPage.until { caller.calls == ["switch.turn_on"] })
-        XCTAssertEqual(caller.data.first?["entity_id"] as? String, "switch.demo_room")
-        XCTAssertEqual(host.navigation.snapshot.stacks[.tab("tab-alpha")], ["page-orbit"])
-    }
-
-    func testGenericRoomFaceUsesSeparateAccessibleTargetsAtFamilyWidths() throws {
-        var json = try ServerUIRendererFixture.roomsJSON()
-        let path = "/document/pages/0/components/1/children/0"
-        let children = try XCTUnwrap(json["document"]?["pages"]?.array?[0]["components"]?.array?[1]["children"]?.array)
-        guard case .object(var card) = children[0] else { return XCTFail("Expected the room card fixture.") }
-        card["type"] = "state-tile"
-        card["props"] = .object(["roomFace": try XCTUnwrap(card["props"])])
-        json = try ServerUIRendererFixture.changing(json, path: path, to: .object(card))
-        let caps = try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string)
-        json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(
-            (caps.filter { $0 != "sh.room-card@1" } + ["sh.room-tile-face@1"]).sorted().map(JSONValue.string)
-        ))
-        for width: CGFloat in [390, 466, 951, 1024] {
-            let (host, window, caller) = try ServerUIRendererFixture.roomHost(size: CGSize(width: width, height: 900), json: json)
-            defer { window.isHidden = true }
-            let root = try ServerUIRendererFixture.root(host)
-            root.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
-            HostedPage.layoutTracked()
-            let tile = try XCTUnwrap(root.nodes["room-card-demo"]?.view as? UKGlassTileView)
-            let disc = try XCTUnwrap(tile.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-            XCTAssertEqual(disc.accessibilityIdentifier, "room-card-demo.action.power")
-            XCTAssertGreaterThanOrEqual(disc.bounds.width, HassTokens.minTarget)
-            XCTAssertGreaterThanOrEqual(disc.bounds.height, HassTokens.minTarget)
-
-            host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "unavailable")])
-            XCTAssertTrue(HostedPage.until { tile.model.isUnavailable })
-            XCTAssertTrue(tile.isEnabled, "Unavailable display data leaves the authored body reachable.")
-            XCTAssertFalse(tile.accessibilityTraits.contains(.notEnabled))
-            XCTAssertFalse(disc.isEnabled, "The separate command stays unavailable.")
-            XCTAssertTrue(caller.calls.isEmpty)
-            host.pageContext.store.apply([EntityState(entityId: "switch.demo_room", state: "off")])
-            XCTAssertTrue(HostedPage.until { !tile.model.isUnavailable })
-            disc.sendActions(for: .touchUpInside)
-            XCTAssertTrue(HostedPage.until { caller.calls == ["switch.turn_on"] })
-            XCTAssertEqual(caller.data.first?["entity_id"] as? String, "switch.demo_room")
-            XCTAssertEqual(host.navigation.snapshot.stacks[.tab("tab-alpha")], ["page-orbit"])
-            XCTAssertTrue(root.nodes["room-card-demo"]?.view === tile)
-            XCTAssertTrue(tile.accessibilityActivate())
-            XCTAssertTrue(HostedPage.until { host.navigation.snapshot.stacks[.tab("tab-alpha")]?.last == "page-echo" })
-            XCTAssertEqual(caller.calls, ["switch.turn_on"])
-        }
-    }
-
-    func testLiveAcknowledgmentCannotEndTheActualPowerCallOrHideItsControl() throws {
-        let store = EntityStore(), caller = RoomPowerHeldCaller()
-        store.replaceAll([EntityState(entityId: "switch.demo_room", state: "off"),
-                          EntityState(entityId: "input_boolean.demo_visible", state: "on")])
-        let host = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(ServerUIRendererFixture.roomsJSON()),
-                                          context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop())
-        let window = HostedPage.show(host)
-        defer {
-            caller.pending?.resume()
-            caller.pending = nil
-            window.isHidden = true
-        }
-        let card = try XCTUnwrap(ServerUIRendererFixture.root(host).nodes["room-card-demo"]?.view as? UKGlassTileView)
-        let disc = try XCTUnwrap(card.accessibilityElements?.compactMap { $0 as? UKTileActionDisc }.first)
-        disc.sendActions(for: .touchUpInside)
-        XCTAssertTrue(HostedPage.until { caller.pending != nil })
-        let renamed = try ServerUIRendererFixture.changing(ServerUIRendererFixture.roomsJSON(),
-            path: "/document/pages/0/title", to: .string("Updated room title"))
-        XCTAssertNoThrow(try host.validateUpdate(ServerUIRendererFixture.publication(renamed)))
-        let hidden = try ServerUIRendererFixture.changing(renamed,
-            path: "/document/pages/0/components/1/props/visibility",
-            to: .object(["sourceId": .string("source-room-visible"), "states": .array([.string("off")])]))
-        XCTAssertThrowsError(try host.validateUpdate(ServerUIRendererFixture.publication(hidden))) {
-            XCTAssertEqual(($0 as? UKServerUIRendererError)?.code, .interactionBlocked)
-        }
-        store.apply([EntityState(entityId: "switch.demo_room", state: "on"),
-                     EntityState(entityId: "input_boolean.demo_visible", state: "off")])
-        let power = try XCTUnwrap(host.bindings.powers["source-room-power"])
-        XCTAssertTrue(power.hasPendingIntent)
-        XCTAssertEqual(power.projection(entityID: "switch.demo_room", symbol: "powerplug").spec.phase, .inFlight)
-        XCTAssertThrowsError(try host.bindings.validateReplacement([]))
-        HostedPage.wait(0.1)
-        XCTAssertNotNil(card.superview)
-        caller.pending?.resume()
-        caller.pending = nil
-        XCTAssertTrue(HostedPage.until { !power.hasPendingIntent && card.superview == nil })
-        XCTAssertNoThrow(try host.validateUpdate(ServerUIRendererFixture.publication(hidden)))
     }
 
     func testRoomChoiceDismissesBeforePushAndRecordsOneConfiguredVisit() async throws {

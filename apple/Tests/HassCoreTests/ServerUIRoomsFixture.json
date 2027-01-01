@@ -18,7 +18,7 @@
         "action":{"type":"push","pageId":"page-lattice","arguments":{},"origin":"sender","duplicate":"reuse-nearest"},
         "bodyHint":"Opens Demo B"}
      ]},
-    {"id":"source-room-power","kind":"model","model":"power-toggle@1","inputs":{"entityId":{"type":"literal","value":"switch.demo_room"}}}
+    {"id":"source-room-power","kind":"ha-entity","entityId":{"type":"literal","value":"switch.demo_room"}}
   ],
   "components": [
     {"id":"room-section-demo","title":"Demo devices","type":"room-section","layout":{"span":1},
@@ -30,9 +30,7 @@
         "props":{"kind":"power","showState":true,"subtitleSourceIds":[],"activeStates":["on"],"disabledStates":["locked"],
           "stateLabels":[{"state":"on","label":"Running"},{"state":"off","label":"Stopped"}],
           "visibility":{"sourceId":"source-room-visible","states":["on"]},
-          "action":{"type":"push","pageId":"page-echo","arguments":{},"origin":"sender","duplicate":"reuse-nearest"},
-          "power":{"type":"domain","sourceId":"source-room-power","intent":"power.toggle","feedback":"policy",
-            "confirmation":{"type":"policy"},"icon":{"type":"sf-symbol","name":"bolt.fill","rendering":"canonical","unavailable":"reject"}}}},
+          "action":{"type":"push","pageId":"page-echo","arguments":{},"origin":"sender","duplicate":"reuse-nearest"}}},
        {"id":"room-chip-demo","title":"Demo status","type":"room-chip","layout":{"span":1},
         "icon":{"type":"sf-symbol","name":"person","rendering":"canonical","unavailable":"reject"},
         "binding":{"sourceId":"source-room-state","projection":"room-state@1"},

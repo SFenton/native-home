@@ -125,7 +125,6 @@ struct HouseConfigFlipDTests {
             #expect(MediaRemotes.MusicRoom.xboxActiveStates == ["on"])
             #expect(MediaRemotes.MusicRoom.xboxLinkedState == "demo-linked")
             #expect(MediaRemotes.MusicRoom.mediaOptimisticEntityIds.first == "sensor.demo_source")
-            #expect(SourceSelectActions.trackedEntityIds.first == "sensor.demo_source")
         }
     }
 

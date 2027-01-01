@@ -19,7 +19,7 @@ struct PageGalleryRecorderTests {
         store.replaceAll(HomePageFixtures.states, freshness: .live)
         store.apply([EntityState(entityId: PageGalleryRecorder.mediaStreamer, state: "on")])
         let recorder = PageGalleryRecorder(store: store)
-        try await recorder.callService("script", ScriptPowerActions.toggleScript, data: [:])
+        try await recorder.callService("script", "demo_room_power_toggle", data: [:])
         await settle { store.value(PageGalleryRecorder.mediaStreamer)?.state == "playing" }
         #expect(store.value(PageGalleryRecorder.mediaStreamer)?.state == "playing")
         try await recorder.callService("media_player", "media_next_track", data: ["entity_id": PageGalleryRecorder.mediaStreamer])

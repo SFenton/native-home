@@ -240,6 +240,7 @@ final class UKServerUIProductionHost: UIViewController {
                 bedroomProviders: bedrooms, remoteProviders: remotes,
                 deviceResponder: runtime.providers.caller,
                 canEditBedroom: canEditBedroom,
+                stagedAssetURL: { [assets = prepared.assets] id in assets.assets.first { $0.id == id }?.fileURL },
                 roomResidentId: { [weak providers = runtime.providers] in providers?.roomResidentID },
                 accountProvider: runtime.providers, settingsProviders: settings, shellHeader: runtime.providers.shellHeader,
                 scheduleStore: runtime.providers.caller)

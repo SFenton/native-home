@@ -16,7 +16,7 @@ struct HouseholdTileActionsTests {
     // MARK: Mapping
 
     @Test func aSwitchIsAPowerActionTileFromItsControlKindAndTheReadingsStayFlat() {
-        #expect(HouseholdTileActions.kind(of: .toggle) == .power)
+        #expect(HouseholdTileActions.kind(of: .toggle) == .command)
         #expect(HouseholdTileActions.classification(of: .toggle) == .action(1))
         #expect(HouseholdTileActions.kind(of: .readOnly) == .none && HouseholdTileActions.classification(of: .readOnly) == .state)
         #expect(HouseholdTileActions.kind(of: .presence) == .none && HouseholdTileActions.classification(of: .presence) == .state)

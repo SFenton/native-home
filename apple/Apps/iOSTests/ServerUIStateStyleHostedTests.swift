@@ -61,6 +61,70 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
         return (host, window, tile, store, caller)
     }
 
+    func testArtworkUsesAStagedAssetAndFallsBackToTheAuthoredGlyph() async throws {
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("accept/tile-artwork-asset.json"))
+        let json = try JSONDecoder().decode(JSONValue.self, from: bytes)
+        let publication = try ServerUIRendererFixture.publication(json)
+        let image = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+            UIColor.red.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }.pngData())
+        let url = URL.temporaryDirectory.appendingPathComponent("w06-artwork-\(UUID().uuidString).png")
+        try image.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        for loaded in [false, true] {
+            let store = EntityStore()
+            store.replaceAll([EntityState(entityId: "switch.example", state: "on")])
+            let host = try UKServerUIRenderer(publication: publication,
+                context: UKContext(store: store, caller: HostedCaller()),
+                backdrop: ServerUIRendererFixture.backdrop(), stagedAssetURL: { $0 == "picture" && loaded ? url : nil })
+            let window = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: 393, height: 852)))
+            defer { window.isHidden = true }
+            let page = try XCTUnwrap(host.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+            await HostedPage.settle { page.nodes["tile"]?.view is UKGlassTileView }
+            let tile = try XCTUnwrap(page.nodes["tile"]?.view as? UKGlassTileView)
+            XCTAssertEqual(tile.model.artwork?.url, loaded ? url : nil)
+            XCTAssertEqual(tile.model.artwork?.isLocal, true)
+            HostedPage.layoutTracked()
+            let images = tile.subviews.compactMap { $0 as? UIImageView }.filter { !$0.isHidden }
+            XCTAssertEqual(images.contains { $0.image != nil }, loaded)
+            if !loaded { XCTAssertEqual(tile.face.drawnGlyphAlpha, 1, accuracy: 0.01) }
+        }
+        await HostedPage.pump(passes: 5)
+    }
+
+    func testInlineAlertActionHasItsOwnAccessibleHitTargetAndRunsTheAuthoredAction() async throws {
+        let bytes = try Data(contentsOf: ServerUIRendererFixture.corpus("accept/inline-alert-action.json"))
+        var json = try JSONDecoder().decode(JSONValue.self, from: bytes)
+        guard case .object(var document)? = json["document"] else { return XCTFail("Expected a document") }
+        document["localState"] = .array([.object([
+            "id": .string("alert-action"), "type": .string("boolean"), "initial": .bool(false)
+        ])])
+        json = try ServerUIRendererFixture.changing(json, path: "/document", to: .object(document))
+        json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components/0/action", to: .object([
+            "type": .string("set-local"), "stateId": .string("alert-action"), "value": .object(["type": .string("boolean"), "value": .bool(true)])
+        ]))
+        let caps = try XCTUnwrap(json["capabilities"]?.array).compactMap(\.string).filter { $0 != "sh.actions.navigation@1" } + ["sh.local-state@1"]
+        json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(caps.sorted().map(JSONValue.string)))
+        let publication = try ServerUIRendererFixture.publication(json)
+        let (host, window, caller) = try ServerUIRendererFixture.host(publication: publication)
+        defer { window.isHidden = true }
+        let page = try XCTUnwrap(host.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        await HostedPage.settle { page.nodes["alert"]?.view is UKInlineAlertView }
+        let alert = try XCTUnwrap(page.nodes["alert"]?.view as? UKInlineAlertView)
+        let button = try XCTUnwrap(HostedPage.descendants(of: alert).compactMap { $0 as? UIButton }.first { !$0.isHidden })
+        HostedPage.layoutTracked()
+        alert.setNeedsLayout()
+        alert.layoutIfNeeded()
+        XCTAssertEqual(button.accessibilityLabel, "Open")
+        XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
+        XCTAssertFalse(alert.isAccessibilityElement)
+        XCTAssertTrue(button.isAccessibilityElement)
+        HostedDriver.use(button)
+        XCTAssertEqual(host.localState.values["alert-action"], .boolean(true))
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+
     func testAnAuthoredStyleRendersOnTheTileAndFollowsTheLiveState() async throws {
         for width in Self.widths {
             let (_, window, tile, store, _) = try await host(Self.corpus("authored-vacuum"), width: width, state: "cleaning")
@@ -118,27 +182,20 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
         }
     }
 
-    func testADeviceWithoutTheCapabilityShowsTheBuiltInStyleAndRejectsNothing() async throws {
+    func testADeviceWithoutTheCapabilityShowsTheUnknownFace() async throws {
         for width in Self.widths {
             let (_, window, tile, _, _) = try await host(Self.corpus("authored-vacuum"), width: width, state: "cleaning", capability: false)
             defer { window.isHidden = true }
-            XCTAssertEqual(tile.model.look?.text, "Cleaning", "the robot style's own words, not the override's (width \(width))")
-            XCTAssertEqual(tile.model.look?.indicator, .breathe)
+            XCTAssertEqual(tile.model.look?.text, "Unavailable")
+            XCTAssertEqual(tile.model.look?.stateClass, .unknown)
+            XCTAssertEqual(tile.model.look?.icon, "fan")
             HostedPage.hideTracked()
         }
     }
 
-    func testAnUnknownStyleIdFallsBackToTheTilesBuiltInStyle() async throws {
-        for width in Self.widths {
-            let (_, window, tile, _, _) = try await host(Self.corpus("authored-vacuum", styleId: "removed-style"), width: width, state: "cleaning")
-            defer { window.isHidden = true }
-            // The built-in robot style with the tile's overrides: the override still names the text.
-            XCTAssertEqual(tile.model.look?.text, "Vacuuming", "width \(width)")
-            // The built-in robot style draws the robot for a robot at work; where this OS cannot draw it, the tile's own icon stands.
-            XCTAssertEqual(tile.model.look?.icon, UIImage(systemName: StateStyle.robotGlyph) != nil ? StateStyle.robotGlyph : "fan",
-                           "the built-in robot style gives the glyph, and the tile's own icon is the fallback")
-            XCTAssertEqual(tile.model.look?.indicator, .pulse)
-            HostedPage.hideTracked()
+    func testAnUnknownStyleIdRejectsRatherThanFallingBack() throws {
+        XCTAssertThrowsError(try Self.corpus("authored-vacuum", styleId: "removed-style")) {
+            XCTAssertEqual(($0 as? ServerUICompositionError)?.code, .invalidReference)
         }
     }
 
@@ -275,8 +332,21 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
         return (look, resolution)
     }
 
+    private static let robot = StateStyle(id: "robot", name: "Robot", domain: "vacuum", actionId: "robot", rules: [
+        StateRule(["docked"], .resting, glyph: "house"), StateRule(["returning"], .inProgress, glyph: "fan"),
+        StateRule(["unavailable", "unknown"], .unknown, glyph: "fan")
+    ])
+    private static let lock = StateStyle(id: "lock", name: "Lock", domain: "lock", actionId: "lock", rules: [
+        StateRule(["locked"], .resting), StateRule(["unlocked"], .resting, active: true),
+        StateRule(["locking"], .inProgress), StateRule(["open"], .warning, active: true),
+        StateRule(["jammed"], .error, active: true), StateRule(["unavailable", "unknown"], .unknown)
+    ])
+    private static let plainSwitch = StateStyle(id: "switch", name: "Switch", domain: "switch", actionId: "switch", rules: [
+        StateRule(["on"], .resting, active: true), StateRule(["off"], .resting), StateRule(["unavailable", "unknown"], .unknown)
+    ])
+
     func testLitOnReturningKeepsInProgressTheArcAndTheSpokenClass() {
-        let (look, _) = Self.look(.robot, "returning", colour: .lit, hasDisc: false)
+        let (look, _) = Self.look(Self.robot, "returning", colour: .lit, hasDisc: false)
         XCTAssertEqual(look.stateClass, .inProgress)
         XCTAssertEqual(look.indicator, .arc)
         XCTAssertEqual(look.colour, .init(.inProgress, active: true), "the face is lit")
@@ -285,13 +355,13 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
     }
 
     func testLitOnALockStateWithARequestInFlightIsInProgress() {
-        let (look, _) = Self.look(.lock, "locked", colour: .lit, request: .init(isInFlight: true))
+        let (look, _) = Self.look(Self.lock, "locked", colour: .lit, request: .init(isInFlight: true))
         XCTAssertEqual(look.stateClass, .inProgress, "the request decides the class, not the token")
         XCTAssertEqual(look.colour, .init(.inProgress, active: true))
     }
 
     func testLitOnALockStateWithAFailedRequestIsAnErrorWithTheErrorFace() {
-        let (look, resolution) = Self.look(.lock, "locked", colour: .lit, request: .init(failed: true))
+        let (look, resolution) = Self.look(Self.lock, "locked", colour: .lit, request: .init(failed: true))
         XCTAssertEqual(look.stateClass, .error)
         XCTAssertEqual(look.colour, .init(.error, active: resolution.isActive), "the error face, not the token's")
         XCTAssertEqual(look.indicator, .wiggle)
@@ -299,9 +369,9 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
 
     func testATokenNeverChangesTheSpokenValue() {
         for state in ["locked", "unlocked", "locking", "open", "jammed"] {
-            let plain = Self.look(.lock, state, colour: nil).0
+            let plain = Self.look(Self.lock, state, colour: nil).0
             for token in StateColour.allCases {
-                let tokened = Self.look(.lock, state, colour: token).0
+                let tokened = Self.look(Self.lock, state, colour: token).0
                 XCTAssertEqual(StateTileLook.spokenValue(text: tokened.text, stateClass: tokened.stateClass),
                                StateTileLook.spokenValue(text: plain.text, stateClass: plain.stateClass), "\(state) \(token)")
                 XCTAssertEqual(tokened.stateClass, plain.stateClass)
@@ -311,18 +381,18 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
     }
 
     func testATokenSetsOnlyTheLitFaceOfARestingState() {
-        XCTAssertEqual(Self.look(.switch, "on", colour: .unlit).0.colour, .init(.resting, active: false))
-        XCTAssertEqual(Self.look(.switch, "off", colour: .lit).0.colour, .init(.resting, active: true))
+        XCTAssertEqual(Self.look(Self.plainSwitch, "on", colour: .unlit).0.colour, .init(.resting, active: false))
+        XCTAssertEqual(Self.look(Self.plainSwitch, "off", colour: .lit).0.colour, .init(.resting, active: true))
     }
 
     func testAWarningAnErrorAndAnUnknownStateKeepTheirClassFace() {
-        XCTAssertEqual(Self.look(.lock, "open", colour: .unlit).0.colour, .init(.warning, active: true))
-        XCTAssertEqual(Self.look(.lock, "jammed", colour: .unlit).0.colour, .init(.error, active: true))
-        XCTAssertEqual(Self.look(.lock, "open", colour: .unlit).0.stateClass, .warning)
+        XCTAssertEqual(Self.look(Self.lock, "open", colour: .unlit).0.colour, .init(.warning, active: true))
+        XCTAssertEqual(Self.look(Self.lock, "jammed", colour: .unlit).0.colour, .init(.error, active: true))
+        XCTAssertEqual(Self.look(Self.lock, "open", colour: .unlit).0.stateClass, .warning)
     }
 
     func testAColourTokenDoesNotOverrideTheUnknownFace() {
-        var resolution = StateStyle.robot.resolve(EntityState(entityId: "vacuum.demo_x", state: "docked"), entityId: "vacuum.demo_x")
+        var resolution = Self.robot.resolve(EntityState(entityId: "vacuum.demo_x", state: "docked"), entityId: "vacuum.demo_x")
         resolution.colour = .lit
         let look = UKStateTileLooks.look(resolution, request: .init(isUnknown: true), icon: "fan", text: "Unavailable", isActive: false,
                                          hasDisc: false)

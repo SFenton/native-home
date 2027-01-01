@@ -6,52 +6,29 @@ import Observation
 /// Pins the actual call lifetime independently of the shorter optimistic overlay lifetime.
 @MainActor
 @Observable
-public final class ServerUIHomeLightSource {
+public final class ConfiguredLightSource {
     /// The authored failure choices.
     public enum Failure: Error, Equatable { case unavailable, invalidCommand }
     public let entityId: String
-    public let memberEntityIds: [String]
     public private(set) var inFlight = 0
     public let actions: OptimisticActions
     @ObservationIgnored private let read: @MainActor () -> EntityState?
-    @ObservationIgnored private let readMember: @MainActor (String) -> EntityState?
     @ObservationIgnored private var generation = 0
 
     /// Creates a server uihome light source.
-    public init(entityId: String, memberEntityIds: [String] = [], caller: any HassServiceCalling,
+    public init(entityId: String, caller: any HassServiceCalling,
                 scheduler: any RevertScheduler = TaskRevertScheduler(), actions: OptimisticActions? = nil,
-                readMember: @escaping @MainActor (String) -> EntityState? = { _ in nil },
                 read: @escaping @MainActor () -> EntityState?) {
         self.entityId = entityId
-        self.memberEntityIds = memberEntityIds
         self.read = read
-        self.readMember = readMember
-        let ids = Set([entityId] + memberEntityIds)
+        let ids = Set([entityId])
         self.actions = actions ?? OptimisticActions(rules: Dictionary(uniqueKeysWithValues: ids.map { ($0, .liveChange) }),
-            caller: caller, scheduler: scheduler) { id in id == entityId ? read()?.state : readMember(id)?.state }
+            caller: caller, scheduler: scheduler) { _ in read()?.state }
     }
 
-    public var hasPendingIntent: Bool { inFlight > 0 || ([entityId] + memberEntityIds).contains(where: actions.isPending) }
+    public var hasPendingIntent: Bool { inFlight > 0 || actions.isPending(entityId) }
     public var isFailed: Bool { actions.isFailed(entityId) }
     public var shown: EntityState? { read()?.showing(actions.shown(entityId)) }
-
-    /// The room disc uses the canonical aggregate rule and its exact group/member optimism.
-    public func roomPower(title: String) -> TileActionSpec {
-        let members = memberEntityIds.isEmpty ? [entityId] : memberEntityIds
-        let group = RoomGroup(title, entityId: entityId, members.map { RoomGroupItem("", $0) })
-        let spec = RoomLightsPowerActions(group).actions { id in
-            let entity = id == self.entityId ? self.read() : self.readMember(id)
-            return entity?.isUnavailable == false ? entity?.showing(self.actions.shown(id)) : entity
-        }[0]
-        return read()?.isUnavailable == false ? spec : spec.with(phase: .unavailable)
-    }
-
-    /// Toggles the room lights and returns the task that finishes the call.
-    @discardableResult
-    public func performRoomPower(title: String, expected: TileActionSpec) throws -> Task<Void, Never> {
-        guard expected == roomPower(title: title), expected.phase == .ready else { throw Failure.unavailable }
-        return try perform(LightControl.power(entityId, on: expected.isOn != true))
-    }
 
     /// Validates again at the gesture boundary; callers cannot smuggle a different target/service.
     @discardableResult
@@ -71,7 +48,7 @@ public final class ServerUIHomeLightSource {
         generation += 1
         let generation = generation
         let call = actions.perform(command.domain, command.service, data: command.serviceData,
-                                   showing: Set([entityId] + memberEntityIds).sorted().map {
+                                   showing: [entityId].map {
                                        OptimisticIntent($0, value: command.service == "turn_off" ? "off" : "on")
                                    },
                                    failing: entityId, onFailure: { [weak self] in

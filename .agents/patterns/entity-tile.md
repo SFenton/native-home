@@ -1,5 +1,7 @@
 # Entity tile
 
+W06: `state-tile` requires an entity and a document `styleId`. `props.artwork` supports an icon badge or a full fill; `node.icon` is the fallback. Artwork never invents an external URL.
+
 > **What:** the glass tile used for entity controls. **Read when:** showing an entity as a tappable tile.
 
 [Action tiles](action-tiles.md) share their action and navigation semantics.

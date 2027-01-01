@@ -280,9 +280,6 @@ public extension HouseConfig {
         public var remoteIdByMediaPlayer: [String: String]
         /// The source-select remote's role constants.
         public var sourceSelect: SourceSelectRemote
-        /// Devices powered through a script, each a power disc tracked by an `input_boolean` (`ScriptPowerActions`). Optional:
-        /// absent means none.
-        public var scriptPowerDevices: [ScriptPowerActions]?
     }
 
     /// Room devices (`BathroomFanConfig`, `GrillConfig`).

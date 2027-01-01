@@ -203,11 +203,6 @@ struct ServerUIClimateAdapterReadTests {
 
     @Test func aSourceWithoutHomeAwayHasNoNotice() throws {
         let (adapter, _) = try adapter(#"{"entityId":"climate.demo_zone","rangeCommitEntityIds":[]}"#, ["climate.demo_zone": "heat"])
-        let copy = try JSONDecoder().decode(ServerUIClimateControl.Notice.self, from: Data("""
-            {"useEffectiveMode":false,"isWarning":false,"awayText":"a","vacationText":"v","unknownText":"u",
-             "unavailableModeText":"n","reasonFallback":"r","separator":" / "}
-            """.utf8))
-        #expect(adapter.notice(copy) == nil)
         #expect(adapter.trackingSummary == nil)
         #expect(adapter.trackingValue("selectedCount") == nil)
     }

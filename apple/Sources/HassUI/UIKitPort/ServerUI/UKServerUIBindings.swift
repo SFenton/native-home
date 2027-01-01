@@ -24,10 +24,7 @@ final class UKServerUIBindings {
     typealias D = ServerUICompositionDocument
     let context: UKContext
     private(set) var definitions: [String: D.Source]
-    private(set) var powers: [String: UKServerUIPowerSource]
     private(set) var weather: [String: UKServerUIWeatherSource] = [:]
-    private(set) var lights: [String: ServerUIHomeLightSource] = [:]
-    private var homeLightActions: OptimisticActions?
     private(set) var climates: [String: ServerUIClimateAdapter]
     private var climateController: ClimateController?
     let roomVisits: ServerUIRoomVisits?
@@ -75,10 +72,6 @@ final class UKServerUIBindings {
         vacuumEnvironment = vacuums
         self.cameraPool = cameraPool
         definitions = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
-        powers = Dictionary(uniqueKeysWithValues: sources.compactMap {
-            if case .powerToggle = $0 { return ($0.id, UKServerUIPowerSource(context: context)) }
-            return nil
-        })
         let climateController = context.caller.map {
             ClimateController(store: context.store, caller: $0, configuredEntityIds: Self.climateTargets(sources))
         }
@@ -116,9 +109,7 @@ final class UKServerUIBindings {
             throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
         }
         // A dependency change can retarget an otherwise identical model descriptor.
-        if !changed.isEmpty, powers.values.contains(where: \.hasPendingIntent)
-            || lights.values.contains(where: \.hasPendingIntent)
-            || climates.values.contains(where: \.hasPendingIntent)
+        if !changed.isEmpty, climates.values.contains(where: \.hasPendingIntent)
             || devices.values.contains(where: \.hasPendingIntent)
             || vacuums.values.contains(where: \.isPinned)
             || cameras.values.contains(where: \.hasPendingIntent) {
@@ -141,11 +132,6 @@ final class UKServerUIBindings {
 
     func apply(_ sources: [D.Source]) {
         let next = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
-        powers = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
-            guard case .powerToggle = source else { return nil }
-            let retained = definitions[source.id] == source ? powers[source.id] : nil
-            return (source.id, retained ?? UKServerUIPowerSource(context: context))
-        })
         devices = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
             guard case .roomDevice(_, let descriptor) = source, let caller = context.caller ?? context.connection else { return nil }
             let retained = definitions[source.id] == source ? devices[source.id] : nil
@@ -187,29 +173,8 @@ final class UKServerUIBindings {
             let retained = definitions[source.id] == source ? weather[source.id] : nil
             return (source.id, retained ?? UKServerUIWeatherSource(configuration: configuration, context: context, reader: weatherReader))
         })
-        let targets = Self.homeLightTargets(sources)
-        let changed = homeLightActions == nil || targets != Self.homeLightTargets(Array(definitions.values))
-        if changed {
-            homeLightActions = (context.caller ?? context.connection).map {
-                OptimisticActions(store: context.store, rules: Dictionary(uniqueKeysWithValues: targets.map { ($0, .liveChange) }), caller: $0)
-            }
-        }
-        lights = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
-            guard case .homeLight(_, let entityId, let members) = source, let caller = context.caller ?? context.connection else { return nil }
-            let retained = !changed && definitions[source.id] == source ? lights[source.id] : nil
-            return (source.id, retained ?? ServerUIHomeLightSource(entityId: entityId, memberEntityIds: members, caller: caller,
-                actions: homeLightActions, readMember: { [context] in context.store.entity($0).state }) { [context] in
-                context.store.entity(entityId).state
-            })
-        })
     }
 
-    private static func homeLightTargets(_ sources: [D.Source]) -> Set<String> {
-        Set(sources.flatMap { source -> [String] in
-            if case .homeLight(_, let entityId, let members) = source { return [entityId] + members }
-            return []
-        })
-    }
 
     /// The projected status of a source; `words` are a room overview tile's own (`sh.state-words@1`).
     ///
@@ -273,7 +238,7 @@ final class UKServerUIBindings {
 
     private func homeEntity(_ id: String) -> EntityState? {
         let entity = context.store.entity(id).state
-        return entity?.isUnavailable == false ? entity?.showing(homeLightActions?.shown(id)) : entity
+        return entity
     }
 
     private static func climateTargets(_ sources: [D.Source]) -> [String] {
@@ -364,8 +329,6 @@ final class UKServerUIBindings {
         }
         guard case .ready(let id) = value else { return value }
         guard validIDs.isValid(id) else { return .unavailable }
-        if case .powerToggle = source,
-           !D.Source.powerEntityDomains.contains(String(id.prefix(while: { $0 != "." }))) { return .unavailable }
         return .ready(id)
     }
 
@@ -528,19 +491,6 @@ final class UKServerUIBindings {
             case (.number, .number(let number)) where number.isFinite: return .ready(value)
             default: return .unavailable
             }
-        case .powerToggle:
-            guard let power = powers[read.sourceId] else { return .unavailable }
-            let state = power.projection(entityID: id, symbol: "")
-            if context.valuesPending { return .loading }
-            guard let field = read.path.first, read.path.count == 1 else { return .unavailable }
-            switch field {
-            case "stateText": return .ready(.string(state.text))
-            case "phase":
-                return .ready(.string(state.spec.phase == .ready ? "ready" : (state.spec.phase == .inFlight ? "inFlight" : "unavailable")))
-            case "isError": return .ready(.bool(state.failed))
-            case "isOn": return state.spec.phase == .unavailable ? .unavailable : .ready(.bool(state.spec.isOn == true))
-            default: return .unavailable
-            }
         case .climate:
             guard read.path.count == 1, let climate = climates[read.sourceId] else { return .unavailable }
             if read.path != ["phase"] {
@@ -570,7 +520,7 @@ final class UKServerUIBindings {
         case .inventorySummary, .todoCounts, .roomNavigation, .roomDevice, .bedroom,
              .mediaRemote, .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .camera, .settingsProvider, .appState, .pipeline:
             return .unavailable
-        case .homeStatus, .homeWeather, .homeLight: return .unavailable
+        case .homeStatus, .homeWeather: return .unavailable
         }
     }
 
@@ -611,7 +561,7 @@ final class UKServerUIBindings {
     }
 
     func hasPendingDomainIntent(_ sourceId: String) -> Bool {
-        powers[sourceId]?.hasPendingIntent == true || bedroom(sourceId)?.protectsPublication == true
+        bedroom(sourceId)?.protectsPublication == true
     }
 
     func install(_ prepared: UKServerUIDeviceProviders) {
@@ -622,60 +572,4 @@ final class UKServerUIBindings {
     }
 }
 
-// MARK: - Canonical optimistic power
-
-/// One configured model, retaining overlays by immutable target even when a read-derived target changes.
-@MainActor
-@Observable
-final class UKServerUIPowerSource {
-    struct Projection {
-        let spec: TileActionSpec
-        let text: String
-        let failed: Bool
-        let candidates: [String]
-    }
-
-    @ObservationIgnored private let context: UKContext
-    private(set) var actions: [String: OptimisticActions] = [:]
-    private var pendingNetworkCalls = 0
-
-    init(context: UKContext) { self.context = context }
-
-    var hasPendingIntent: Bool { pendingNetworkCalls > 0 || actions.contains { $0.value.isPending($0.key) } }
-
-    func projection(entityID: String?, symbol: String) -> Projection {
-        let provider = entityID.map { PowerToggleActions.entity($0, symbol: symbol) }
-            ?? PowerToggleActions(entityId: "", symbol: symbol, feedback: .optimistic, turnOn: nil, turnOff: nil)
-        let live = entityID.flatMap { context.store.entity($0).state }
-        let optimistic = entityID.flatMap { actions[$0]?.shown($0) }
-        let shown = live?.showing(optimistic)
-        var spec = provider.actions(for: live?.isUnavailable == false ? shown : live)[0]
-        if context.caller == nil { spec = spec.with(phase: .unavailable) }
-        else if pendingNetworkCalls > 0, spec.phase != .unavailable { spec = spec.with(phase: .inFlight) }
-        let failed = entityID.map { actions[$0]?.isFailed($0) == true } ?? false
-        spec.isError = failed
-        let unavailable = EntityState.isUnavailable(live?.state)
-        let text = unavailable ? "Unavailable" : (failed ? "Didn't Respond" : (spec.isOn == true ? "On" : "Off"))
-        return Projection(spec: spec, text: text, failed: failed, candidates: provider.stateTextCandidates)
-    }
-
-    /// Revalidates at gesture/confirmation time. The provider chooses an explicit on/off call, never toggle.
-    func perform(entityID: String, spec: TileActionSpec) throws {
-        guard D.Source.powerEntityDomains.contains(String(entityID.prefix(while: { $0 != "." }))),
-              let caller = context.caller, spec.phase == .ready, spec.call != nil,
-              projection(entityID: entityID, symbol: spec.symbol).spec == spec else {
-            throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources")
-        }
-        let model = actions[entityID] ?? OptimisticActions(store: context.store, rules: [entityID: .liveChange], caller: caller)
-        actions[entityID] = model
-        pendingNetworkCalls += 1
-        model.perform(spec, failing: entityID)
-        Task { [self] in
-            await model.waitForCalls()
-            pendingNetworkCalls -= 1
-        }
-    }
-
-    private typealias D = ServerUICompositionDocument
-}
 #endif
