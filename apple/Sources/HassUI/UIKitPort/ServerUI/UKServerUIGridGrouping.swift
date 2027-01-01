@@ -26,7 +26,7 @@ final class UKServerUIGridGrouping: NSObject, UIGestureRecognizerDelegate {
     private var arrangement: [ObjectIdentifier] = []
     private var faces: [ObjectIdentifier: UKGridFace] = [:]
     /// The visible children in the grid's order, with the span each asked for; the page sets it before each arrangement.
-    private var children: [(view: UIView, span: Int)] = []
+    private var children: [(view: UIView, span: Int, automaticWidth: Bool)] = []
     private let press = UILongPressGestureRecognizer()
     private var touching = false
     /// When a person last tapped the grid (not a touch that scrolled).
@@ -75,14 +75,14 @@ final class UKServerUIGridGrouping: NSObject, UIGestureRecognizerDelegate {
     // MARK: Arranging
 
     /// The items for `visible`: a heading and the tiles of each group that has any, in the groups' order.
-    func items(_ visible: [(view: UIView, span: Int)]) -> [UKGridItem] {
+    func items(_ visible: [(view: UIView, span: Int, automaticWidth: Bool)]) -> [UKGridItem] {
         children = visible
         faces = Dictionary(uniqueKeysWithValues: visible.map { (ObjectIdentifier($0.view), $0.view.ukGridFace) })
         let sections = groups.arrange(visible.indices.map { (key: $0, state: state(faces[ObjectIdentifier(visible[$0].view)] ?? .idle)) })
         var items: [UKGridItem] = []
         for section in sections {
             items.append(UKGridItem(header(section.group), isHeader: true))
-            items += section.keys.map { UKGridItem(visible[$0].view, span: visible[$0].span) }
+            items += section.keys.map { UKGridItem(visible[$0].view, span: visible[$0].span, automaticWidth: visible[$0].automaticWidth) }
         }
         arrangement = items.map { ObjectIdentifier($0.view) }
         return items

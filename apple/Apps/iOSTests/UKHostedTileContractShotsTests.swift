@@ -105,7 +105,7 @@ final class UKHostedTileContractShotsTests: XCTestCase {
                             environment: UKTileEnvironment())
         }
         let grouping = UKServerUIGridGrouping(groups, gridID: "shot", grid: grid, surface: .page)
-        grid.regroupItems(grouping.items(tiles.map { ($0, 1) }))
+        grid.regroupItems(grouping.items(tiles.map { ($0, 1, true) }))
         let width = backdrop.bounds.width - 40
         grid.frame = CGRect(x: 20, y: 10, width: width, height: grid.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
         grid.layoutIfNeeded()

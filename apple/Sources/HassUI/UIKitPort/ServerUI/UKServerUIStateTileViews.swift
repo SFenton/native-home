@@ -70,13 +70,16 @@ enum UKServerUIStateTileViews {
                                          hasDisc: spec != nil)
         let isUnknown = request.isUnknown || look.stateClass == .unknown
         let hasDisc = spec != nil && !isUnknown
+        let authoredDiscs = !tile.parts.discs.isEmpty
+        // Authored discs own the trailing strip; only explicit leading placement adds the style's own disc beside them.
+        let showsStyleDisc = !authoredDiscs || tile.glyphPlacement == .leading
         var model: UKGlassTileModel
         if hasDisc {
             model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: leading, family: .neutral,
                                      isActive: resolution.isActive, isUnavailable: isUnknown,
                                      isError: look.stateClass == .error,
                                      behavior: tile.action == nil ? .perform(style.actionId) : .navigate,
-                                     actions: spec.map { [$0].items } ?? [], identifier: tile.node.id)
+                                     actions: showsStyleDisc ? spec.map { [$0].items } ?? [] : [], identifier: tile.node.id)
         } else if tile.action != nil {
             model = UKGlassTileModel(title: tile.node.title, subtitle: words, symbol: leading, family: .neutral,
                                      isActive: resolution.isActive, isUnavailable: isUnknown,
@@ -88,7 +91,7 @@ enum UKServerUIStateTileViews {
         }
         model.fillRGB = resolution.fill
         model.fillDarkRGB = resolution.fillDark
-        model.keepsLeadingGlyph = tile.glyphPlacement == .leading
+        model.keepsLeadingGlyph = tile.glyphPlacement == .leading || (authoredDiscs && tile.parts.bodyDiscId == nil)
         if let swipe = tile.swipe {
             model.stateCandidates.append(swipe.format(swipe.range.max))
             if let zero = swipe.zeroWord { model.stateCandidates.append(zero) }
@@ -222,7 +225,7 @@ enum UKServerUIStateTileViews {
             // `enabledWhen`: while it says no, the action's disc dims in place and the taps do nothing.
             if !allowed, let spec = face.spec {
                 face.spec = spec.with(phase: .unavailable)
-                face.model.actions = face.spec.map { [$0].items } ?? []
+                if tile.parts.discs.isEmpty || tile.glyphPlacement == .leading { face.model.actions = face.spec.map { [$0].items } ?? [] }
             }
             var subtitle: String?
             if !(isProjected && hidden), !face.hidesAuthoredLine, let value = tile.parts.subtitle {

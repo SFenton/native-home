@@ -117,7 +117,7 @@ final class UKInlineAlertView: UIView {
         icon.tintColor = surface == .wallpaper ? (severity == .error ? UKInk.danger : severity == .warning ? UKInk.warning : UKInk.action)
             : (severity == .error ? UKDesignInk.error : severity == .warning ? UKDesignInk.warning : UKDesignInk.action)
         text.textColor = surface == .wallpaper ? .white : (severity == .error ? UKDesignInk.error : UKDesignInk.primary)
-        titleLabel.textColor = surface == .wallpaper ? .white : UKDesignInk.primary
+        titleLabel.textColor = surface == .wallpaper ? .white : (severity == .error ? UKDesignInk.error : UKDesignInk.primary)
         button.tintColor = surface == .wallpaper ? UKInk.action : UKDesignInk.action
         backgroundColor = surface == .sheet && severity == .warning ? UKDesignInk.warning.withAlphaComponent(HassTokens.Wash.alert) : .clear
         module.isHidden = surface != .wallpaper

@@ -378,6 +378,8 @@ final class UKServerUIFormFlowHostedTests: DemoHouseTestCase {
         let finder = try XCTUnwrap(FeatureHost.view("formflow.barcode.barcode", in: screen.page.view) as? UKCameraViewfinder)
         let row = try XCTUnwrap(finder.row.superview?.superview as? UKServerUICameraRow)
         let form = try XCTUnwrap(screen.page.formView)
+        let started = await FeatureHost.settleAsync(until: { row.camera.mode != .off })
+        XCTAssertTrue(started)
         XCTAssertNotEqual(row.camera.mode, .off)
         form.detach()
         XCTAssertEqual(row.camera.mode, .off)

@@ -773,14 +773,14 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             case .roomSection(let section):
                 if let view = entry.view as? UKRoomSectionContent {
                     let children = section.children.map { ($0, node($0)) }
-                    let items = children.filter { renderer.componentVisible($0.0) }.map { UKGridItem($0.1, span: $0.0.node.span) }
+                    let items = children.filter { renderer.componentVisible($0.0) }.map { UKGridItem($0.1, span: $0.0.node.span, automaticWidth: $0.0.node.hasAutomaticWidth) }
                     if view.itemViews != items.map(\.view) || view.itemSpans != items.map(\.span) { sectionChanges.append(view) }
                     var last: [UIView]?
                     layoutBindings.append { [weak view, weak renderer, weak self] in
                         entry.bag.observe { [weak view, weak renderer, weak self] in
                             guard let view, let renderer else { return }
                             let items = children.filter { renderer.componentVisible($0.0) }
-                                .map { UKGridItem($0.1, span: $0.0.node.span) }
+                                .map { UKGridItem($0.1, span: $0.0.node.span, automaticWidth: $0.0.node.hasAutomaticWidth) }
                             if last != items.map(\.view) {
                                 view.configure(title: section.node.title, arrangement: section.layout,
                                                leadJoinsAtRegularWidth: section.leadJoinsAtRegularWidth, items: items)
@@ -932,18 +932,18 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     entry.grouping?.relayout = { [weak self] animated in self?.body?.contentChanged(animated: animated) }
                     let grouping = entry.grouping
                     func arranged() -> [UKGridItem] {
-                        let shown = children.filter { renderer.componentVisible($0.0) }.map { (view: $0.1, span: $0.0.node.span) }
-                        return grouping?.items(shown) ?? shown.map { UKGridItem($0.view, span: $0.span) }
+                        let shown = children.filter { renderer.componentVisible($0.0) }.map { (view: $0.1, span: $0.0.node.span, automaticWidth: $0.0.node.hasAutomaticWidth) }
+                        return grouping?.items(shown) ?? shown.map { UKGridItem($0.view, span: $0.span, automaticWidth: $0.automaticWidth) }
                     }
                     let items = arranged()
-                    if view.items.map(\.view) != items.map(\.view) || view.items.map(\.span) != items.map(\.span) {
+                    if view.items.map(\.view) != items.map(\.view) || view.items.map(\.span) != items.map(\.span) || view.items.map(\.automaticWidth) != items.map(\.automaticWidth) {
                         containerChanges.append(({ view.setItems([]) }, { view.setItems(items) }))
                     }
                     layoutBindings.append { [weak view, weak renderer, weak self] in
                         entry.bag.observe { [weak view, weak renderer, weak self] in
                             guard let view, let renderer else { return }
                             let items = arranged()
-                            if view.items.map(\.view) != items.map(\.view) || view.items.map(\.span) != items.map(\.span) {
+                            if view.items.map(\.view) != items.map(\.view) || view.items.map(\.span) != items.map(\.span) || view.items.map(\.automaticWidth) != items.map(\.automaticWidth) {
                                 view.setItems(items)
                                 self?.body?.contentChanged(animated: false)
                             }

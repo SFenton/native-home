@@ -162,6 +162,20 @@ final class ServerUIStateStyleHostedTests: XCTestCase {
         XCTAssertTrue(caller.calls.isEmpty)
     }
 
+    func testInlineAlertCriticalTitleAndBodyUseTheSameLightSheetErrorInk() throws {
+        let alert = UKInlineAlertView("Message", severity: .error)
+        alert.update("Message", title: "Critical", severity: .error, surface: .sheet)
+        let labels = HostedPage.descendants(of: alert).compactMap { $0 as? UILabel }
+        let title = try XCTUnwrap(labels.first { $0.text == "Critical" })
+        let body = try XCTUnwrap(labels.first { $0.text == "Message" })
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        XCTAssertEqual(title.textColor.resolvedColor(with: light), body.textColor.resolvedColor(with: light))
+        XCTAssertEqual(title.textColor.resolvedColor(with: light), UKDesignInk.error.resolvedColor(with: light))
+        alert.update("Message", title: "Critical", severity: .error, surface: .wallpaper)
+        XCTAssertEqual(title.textColor, .white)
+        XCTAssertEqual(body.textColor, .white)
+    }
+
     func testAnAuthoredStyleRendersOnTheTileAndFollowsTheLiveState() async throws {
         for width in Self.widths {
             let (_, window, tile, store, _) = try await host(Self.corpus("authored-vacuum"), width: width, state: "cleaning")

@@ -36,6 +36,26 @@ final class ServerUIActionEngineTests: XCTestCase {
     }
 
     @MainActor
+    func testCancellingTheCallerReleasesTheTimedWorkWithoutWaitingForItsTimeout() async {
+        var started = false
+        let host = ServerUIActionHost { _ in
+            started = true
+            try await Task.sleep(for: .seconds(60))
+            return .null
+        }
+        let engine = ServerUIActionEngine(host: host)
+        var call = ServerUINormalizedCall(id: "operation", domain: "script", service: "demo_action")
+        call.timeoutMs = 60_000
+        let caller = Task { await engine.call(call) }
+        for _ in 0..<100 where !started { await Task.yield() }
+        XCTAssertTrue(started)
+        caller.cancel()
+        let result = await caller.value
+        XCTAssertEqual(result.state, .superseded)
+        XCTAssertFalse(engine.isSending("operation"))
+    }
+
+    @MainActor
     func testRejectedLayerDoesNotRemoveAnotherControl() async {
         let store = GenericOptimisticStore()
         let host = ServerUIActionHost { call in if call.service == "demo_fail" { throw ServerUIActionFailure.rejected }; return .null }
