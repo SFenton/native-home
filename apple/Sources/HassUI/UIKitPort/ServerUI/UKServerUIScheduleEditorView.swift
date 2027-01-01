@@ -126,6 +126,7 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
     private let isExisting: Bool
     private let scroll = UIScrollView()
     private let column = UIStackView()
+    private let times = UIStackView()
     private let fields = UIStackView()
     private let alert = UIStackView()
     private var confirm: UKSheetConfirmItem?
@@ -160,22 +161,27 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         column.addArrangedSubview(UKWeekdayPicker(title: "Days", days: draft.days, identifier: "\(definition.node.id).days") { [weak self] days in
             self?.draft.days = days; self?.changed()
         })
-        column.addArrangedSubview(UKClockTimeField.make(title: "Start", time: draft.start, identifier: "\(definition.node.id).start") { [weak self] value in
+        times.axis = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+        times.distribution = .fillEqually
+        times.spacing = HassTokens.Spacing.m
+        times.accessibilityIdentifier = "\(definition.node.id).times"
+        times.addArrangedSubview(UKClockTimeField.make(title: "Start", time: draft.start, identifier: "\(definition.node.id).start") { [weak self] value in
             self?.draft.start = value; self?.changed()
         })
-        column.addArrangedSubview(UKClockTimeField.make(title: "End", time: draft.end, identifier: "\(definition.node.id).end") { [weak self] value in
+        times.addArrangedSubview(UKClockTimeField.make(title: "End", time: draft.end, identifier: "\(definition.node.id).end") { [weak self] value in
             self?.draft.end = value; self?.changed()
         })
+        column.addArrangedSubview(times)
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: UKScheduleActivityEditor, _) in
+            self.times.axis = self.traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? .vertical : .horizontal
+        }
         fields.axis = .vertical; fields.spacing = HassTokens.Spacing.m
         column.addArrangedSubview(fields)
         alert.axis = .vertical; column.addArrangedSubview(alert)
         if isExisting {
-            weak var buttonRef: UKPrimaryButton?
             let button = UKPrimaryButton(definition.labels.deleteConfirm, systemImage: "trash", prominence: .destructive) { [weak self] in
-                guard let button = buttonRef else { return }
-                self?.delete(button)
+                self?.delete()
             }
-            buttonRef = button
             button.accessibilityIdentifier = "\(definition.node.id).delete"
             column.addArrangedSubview(UKPillRow(button, side: HassTokens.Spacing.s, bottom: HassTokens.Spacing.s))
         }
@@ -203,6 +209,7 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         } else {
             for field in definition.fields where visible.contains(field.key) {
                 if let dial = fieldViews[field.key] as? UKDialControlView { apply(dial, field) }
+                if let picker = fieldViews[field.key] as? UKHubPicker { apply(picker, field) }
                 if case .choice(.grid, let options, _) = field.kind {
                     for (button, option) in zip(choiceButtons[field.key] ?? [], options) {
                         button.show(chosen: draft.values[field.key] == option.value.json)
@@ -230,16 +237,10 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         switch field.kind {
         case .choice(let style, let options, _):
             if style == .menu {
-                let button = UIButton(type: .system); button.showsMenuAsPrimaryAction = true
-                func menu() {
-                    button.menu = UIMenu(children: options.map { option in UIAction(title: option.label, image: option.icon.flatMap { UIImage(systemName: $0.drawn) },
-                        state: draft.values[field.key] == option.value.json ? .on : .off) { [weak self] _ in
-                            self?.draft.values[field.key] = option.value.json; self?.changed(); menu()
-                        } })
-                    button.setTitle(options.first { $0.value.json == draft.values[field.key] }?.label ?? field.label, for: .normal)
-                }
-                menu(); button.accessibilityIdentifier = id
-                view = UKBedroomField.labeled(field.label, field: button)
+                let picker = UKHubPicker(label: field.label, identifier: id) { _ in }
+                apply(picker, field)
+                fieldViews[field.key] = picker
+                view = UKRowView(.init(field.label, style: .form), accessory: picker, surface: .sheet)
             } else {
                 let stack = UIStackView(); stack.axis = .vertical; stack.spacing = 8
                 stack.addArrangedSubview(UKBedroomField.labeled(field.label, field: UIView()))
@@ -287,6 +288,18 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
         }
         return view
     }
+    private func apply(_ picker: UKHubPicker, _ field: ServerUIScheduleEditor.Field) {
+        guard case .choice(_, let options, _) = field.kind else { return }
+        let selected = draft.values[field.key]
+        let current = options.first { $0.value.json == selected }
+        picker.update(value: current?.label ?? field.label, symbol: nil, actions: options.map { option in
+            UIAction(title: option.label, image: option.icon.flatMap { UIImage(systemName: $0.drawn) },
+                     state: selected == option.value.json ? .on : .off) { [weak self] _ in
+                self?.draft.values[field.key] = option.value.json
+                self?.changed()
+            }
+        })
+    }
     private func apply(_ dial: UKDialControlView, _ field: ServerUIScheduleEditor.Field) {
         guard case .number(_, let min, let max, let step, let unit, let color, let trails, _) = field.kind else { return }
         let ink = Self.color(color) ?? UKDesignInk.action
@@ -312,20 +325,22 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
             catch { confirm?.update(isEnabled: true); alert.ukSetArranged([UKInlineAlertView(String(describing: error), severity: .error)]) }
         }
     }
-    private func delete(_ source: UIView) {
-        let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
-        alert.addAction(UIAlertAction(title: definition.labels.deleteConfirm, style: .destructive) { [weak self] _ in
+    private func delete() {
+        let trimmed = draft.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fits = !trimmed.isEmpty && trimmed.count <= AlertCopy.titleNameLimit
+        let spec = AlertCopy.Spec(
+            title: fits ? "Delete \(trimmed)?" : "\(definition.labels.deleteConfirm)?",
+            message: !fits && !trimmed.isEmpty ? trimmed : nil,
+            confirm: .init(title: definition.labels.deleteConfirm, role: .destructive)
+        )
+        UKAlerts.alert(spec, from: self, confirmID: "\(definition.node.id).delete.confirm", cancelID: "\(definition.node.id).delete.cancel") { [weak self] in
             guard let self else { return }
             Task { [weak self] in
                 guard let self else { return }
                 do { try await controller.delete(draft.id); close() }
                 catch { self.alert.ukSetArranged([UKInlineAlertView(String(describing: error), severity: .error)]) }
             }
-        })
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
-        alert.popoverPresentationController?.sourceView = source
-        alert.popoverPresentationController?.sourceRect = source.bounds
-        present(alert, animated: true)
+        }
     }
     @objc private func close() {
         if let nav = navigationController, nav.viewControllers.count > 1 { nav.popViewController(animated: true) }

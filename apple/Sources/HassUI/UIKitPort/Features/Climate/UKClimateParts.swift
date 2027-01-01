@@ -77,7 +77,9 @@ final class UKHubPicker: UIButton {
         chevron.tintColor = UKInk.action
         chevron.isAccessibilityElement = false
         chevron.setContentHuggingPriority(.required, for: .horizontal)
-        valueLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        valueLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        setContentHuggingPriority(.required, for: .horizontal)
+        setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         content.axis = .horizontal
         content.alignment = .center
         content.spacing = 4
@@ -101,17 +103,27 @@ final class UKHubPicker: UIButton {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    override var intrinsicContentSize: CGSize {
+        CGSize(width: UIView.noIntrinsicMetric, height: UIView.noIntrinsicMetric)
+    }
+
     /// Shows the current value and the choices.
     func update(value: String, symbol: String?, options: [ClimateLogic.Option], selected: String?, systemIcons: Bool = false) {
+        update(value: value, symbol: symbol, actions: options.map { option in
+            UIAction(title: option.label, image: UIImage(systemName: systemIcons ? option.icon ?? "thermometer" : ClimateStyle.symbol(option.icon ?? "mdi:thermometer-check")),
+                     state: option.value == selected ? .on : .off) { [weak self] _ in self?.onSelect(option.value) }
+        })
+    }
+
+    /// Shows the current value with caller-supplied menu actions (shared by Climate and generic ServerUI forms).
+    func update(value: String, symbol: String?, actions: [UIAction], enabled: Bool = true) {
         valueLabel.text = value
         symbolView.isHidden = symbol == nil
         symbolView.image = symbol.flatMap { UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(font: UKFont.bodyEmphasis())) }
         accessibilityValue = value
-        isEnabled = !options.isEmpty
-        menu = UIMenu(children: options.map { option in
-            UIAction(title: option.label, image: UIImage(systemName: systemIcons ? option.icon ?? "thermometer" : ClimateStyle.symbol(option.icon ?? "mdi:thermometer-check")),
-                     state: option.value == selected ? .on : .off) { [weak self] _ in self?.onSelect(option.value) }
-        })
+        isEnabled = enabled && !actions.isEmpty
+        menu = UIMenu(children: actions)
+        invalidateIntrinsicContentSize()
     }
 }
 
