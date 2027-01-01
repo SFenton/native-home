@@ -423,7 +423,7 @@
     "modals": [
       {
         "id": "w08-sheet",
-        "title": "Light sheet",
+        "title": "Collection",
         "icon": {
           "type": "sf-symbol",
           "name": "house",
@@ -470,7 +470,7 @@
         "components": [
           {
             "id": "w08-sheet-list",
-            "title": "w08-sheet-list",
+            "title": "w08-list",
             "type": "repeat",
             "layout": {
               "span": 1
@@ -493,11 +493,178 @@
               ],
               "list": {
                 "style": "inset-grouped"
+              },
+              "sections": {
+                "by": {
+                  "type": "item",
+                  "path": [
+                    "group"
+                  ]
+                },
+                "order": {
+                  "type": "first-seen"
+                },
+                "showCount": true
+              },
+              "search": {
+                "stateId": "w08-search",
+                "placeholder": "Search",
+                "clearLabel": "Clear search"
+              },
+              "filters": [
+                {
+                  "stateId": "w08-filter",
+                  "label": "Alpha only"
+                }
+              ],
+              "sort": {
+                "stateId": "w08-sort",
+                "label": "Sort",
+                "orders": [
+                  {
+                    "option": "first",
+                    "keys": [
+                      {
+                        "value": {
+                          "type": "item",
+                          "path": [
+                            "id"
+                          ]
+                        },
+                        "kind": "text",
+                        "direction": "ascending"
+                      }
+                    ]
+                  },
+                  {
+                    "option": "second",
+                    "keys": [
+                      {
+                        "value": {
+                          "type": "item",
+                          "path": [
+                            "title"
+                          ]
+                        },
+                        "kind": "text",
+                        "direction": "descending"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "where": {
+                "type": "all",
+                "of": [
+                  {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "text",
+                          "op": "trim",
+                          "of": {
+                            "type": "read",
+                            "from": {
+                              "type": "local-state",
+                              "stateId": "w08-search"
+                            },
+                            "as": "string",
+                            "missing": "unavailable"
+                          }
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": ""
+                        }
+                      },
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "text",
+                          "op": "contains",
+                          "of": {
+                            "type": "text",
+                            "op": "lower",
+                            "of": {
+                              "type": "item",
+                              "path": [
+                                "title"
+                              ]
+                            }
+                          },
+                          "search": {
+                            "type": "text",
+                            "op": "lower",
+                            "of": {
+                              "type": "read",
+                              "from": {
+                                "type": "local-state",
+                                "stateId": "w08-search"
+                              },
+                              "as": "string",
+                              "missing": "unavailable"
+                            }
+                          }
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": true
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "any",
+                    "of": [
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "read",
+                          "from": {
+                            "type": "local-state",
+                            "stateId": "w08-filter"
+                          },
+                          "as": "boolean",
+                          "missing": "unavailable"
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": false
+                        }
+                      },
+                      {
+                        "type": "compare",
+                        "op": "eq",
+                        "left": {
+                          "type": "item",
+                          "path": [
+                            "group"
+                          ]
+                        },
+                        "right": {
+                          "type": "literal",
+                          "value": "Alpha"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              "noMatchText": "No matches",
+              "pullToRefresh": true,
+              "loadMore": {
+                "trigger": "near-end",
+                "label": "Load More"
               }
             },
             "children": [
               {
-                "id": "w08-sheet-list-cell",
+                "id": "w08-sheet-list-w08-list-cell",
                 "title": "w08-cell",
                 "type": "row",
                 "layout": {
@@ -748,6 +915,248 @@
             "active": false,
             "class": "resting",
             "icon": "thermometer.medium"
+          }
+        },
+        {
+          "id": "lock",
+          "name": "Lock",
+          "domain": "lock",
+          "actionId": "lock",
+          "togglesDisc": true,
+          "drawsErrorDisc": true,
+          "rules": [
+            {
+              "states": [
+                "locked"
+              ],
+              "class": "resting",
+              "active": false,
+              "action": {
+                "verb": "Unlock",
+                "icon": "lock.fill",
+                "service": "unlock"
+              }
+            },
+            {
+              "states": [
+                "unlocked"
+              ],
+              "class": "resting",
+              "active": true,
+              "action": {
+                "verb": "Lock",
+                "icon": "lock.open",
+                "service": "lock"
+              }
+            },
+            {
+              "states": [
+                "open"
+              ],
+              "class": "warning",
+              "active": true,
+              "action": {
+                "verb": "Lock",
+                "icon": "lock.open",
+                "service": "lock"
+              }
+            },
+            {
+              "states": [
+                "locking"
+              ],
+              "class": "in-progress",
+              "active": false,
+              "action": {
+                "verb": "Unlock",
+                "icon": "lock.fill",
+                "service": "unlock",
+                "tappable": false
+              }
+            },
+            {
+              "states": [
+                "unlocking",
+                "opening"
+              ],
+              "class": "in-progress",
+              "active": true,
+              "action": {
+                "verb": "Lock",
+                "icon": "lock.open",
+                "service": "lock",
+                "tappable": false
+              }
+            },
+            {
+              "states": [
+                "jammed"
+              ],
+              "class": "error",
+              "active": true,
+              "action": {
+                "verb": "Lock",
+                "icon": "lock.trianglebadge.exclamationmark",
+                "service": "lock"
+              }
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false,
+              "icon": "lock.fill",
+              "action": {
+                "verb": "Unlock",
+                "icon": "lock.fill",
+                "service": "unlock",
+                "tappable": false
+              }
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "icon": "lock.fill",
+            "action": {
+              "verb": "Unlock",
+              "icon": "lock.fill",
+              "service": "unlock",
+              "tappable": false
+            }
+          },
+          "request": {
+            "lockoutSeconds": 0,
+            "ackTimeoutSeconds": 10,
+            "settleTimeoutSeconds": 2,
+            "errorHoldSeconds": 4,
+            "onTimeout": "revert",
+            "pendingStates": {
+              "lock": "locking",
+              "unlock": "unlocking"
+            },
+            "errorWords": "Didn't Respond"
+          }
+        },
+        {
+          "id": "garage-door",
+          "name": "Garage door",
+          "domain": "cover",
+          "actionId": "door",
+          "togglesDisc": true,
+          "rules": [
+            {
+              "states": [
+                "closed"
+              ],
+              "class": "resting",
+              "active": false,
+              "action": {
+                "verb": "Open",
+                "icon": "door.garage.closed",
+                "service": "open_cover"
+              }
+            },
+            {
+              "states": [
+                "open"
+              ],
+              "class": "resting",
+              "active": true,
+              "action": {
+                "verb": "Close",
+                "icon": "door.garage.open",
+                "service": "close_cover"
+              }
+            },
+            {
+              "states": [
+                "opening"
+              ],
+              "class": "in-progress",
+              "active": true,
+              "action": {
+                "verb": "Stop",
+                "icon": "stop.fill",
+                "service": "stop_cover",
+                "requiresFeature": 8,
+                "otherwise": {
+                  "verb": "Reverse",
+                  "icon": "arrow.uturn.down",
+                  "service": "close_cover"
+                }
+              }
+            },
+            {
+              "states": [
+                "closing"
+              ],
+              "class": "in-progress",
+              "active": true,
+              "action": {
+                "verb": "Stop",
+                "icon": "stop.fill",
+                "service": "stop_cover",
+                "requiresFeature": 8,
+                "otherwise": {
+                  "verb": "Reverse",
+                  "icon": "arrow.uturn.up",
+                  "service": "open_cover"
+                }
+              }
+            },
+            {
+              "states": [
+                "unavailable",
+                "unknown"
+              ],
+              "class": "unknown",
+              "active": false,
+              "icon": "door.garage.closed",
+              "action": {
+                "verb": "Open",
+                "icon": "door.garage.closed",
+                "tappable": false
+              }
+            }
+          ],
+          "fallback": {
+            "class": "unknown",
+            "active": false,
+            "icon": "door.garage.closed",
+            "action": {
+              "verb": "Open",
+              "icon": "door.garage.closed",
+              "tappable": false
+            }
+          },
+          "request": {
+            "lockoutSeconds": 2,
+            "ackTimeoutSeconds": 10,
+            "settleTimeoutSeconds": 45,
+            "errorHoldSeconds": 8,
+            "onTimeout": "error",
+            "pendingStates": {
+              "open_cover": "opening",
+              "close_cover": "closing"
+            },
+            "pendingWords": [
+              {
+                "service": "close_cover",
+                "text": "Sending Close…"
+              },
+              {
+                "service": "open_cover",
+                "text": "Sending Open…"
+              },
+              {
+                "service": "stop_cover",
+                "text": "Stopping…"
+              }
+            ],
+            "errorWords": "Error"
           }
         }
       ]

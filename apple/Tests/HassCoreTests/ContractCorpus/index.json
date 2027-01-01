@@ -18025,7 +18025,7 @@
       "outcome": "reject",
       "issue": {
         "code": "invalid_reference",
-        "pointer": "/document/pages/0/components/0/props/filters/0/stateId"
+        "pointer": "/document/modals/0/components/0/props/filters/0/stateId"
       },
       "note": "Generic repeat collection state-wrong."
     },
