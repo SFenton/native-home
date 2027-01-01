@@ -43,6 +43,21 @@
   ],
   "patterns": [
     {
+      "id": "repeat-collection",
+      "title": "Repeat collection",
+      "status": "current",
+      "doc": ".agents/patterns/repeat-collection.md",
+      "summary": "configured record lists, grids and strips with keyed cell reuse.",
+      "keywords": ["repeat", "collection", "keyed rows"],
+      "web": [],
+      "canonical": {"apple": [{"path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeatCollection.swift", "symbol": "UKServerUIRepeatCollection"}]},
+      "owns": ["apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeat*.swift"],
+      "guards": [],
+      "related": {"patterns": ["list-row-removal", "check-row", "optimistic-actions"]},
+      "supersedes": [],
+      "supersededBy": null
+    },
+    {
       "id": "action-tiles",
       "title": "Action tiles",
       "status": "current",

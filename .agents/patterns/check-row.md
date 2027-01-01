@@ -12,3 +12,5 @@
 - **Tint is the consumer's meaning, not the layout's:** a completed chore and a done checklist step are success green; a room chosen for a rule is the action colour. The component takes `checkedTint` / `uncheckedTint`.
 - **Consumers (swept 2026-10-30):** `TodoItemRow` / `UKTodoItemRow` (accessory: edit or Undo), `VacationChecklistRow` / `UKVacationChecklistRow`, `TrackingRoomsDetail` / `UKTrackingRoomsDetail` (the Selected Rooms, Critical Protection and Occupied Only pages). Recipe ingredient rows show a state glyph, not a toggle, and the App Icon picker is a single selection with its own grid, so neither uses it.
 - **Tests:** `Tests/HassDesignTests` pin `CheckRowMetrics`; the chores, vacation and climate journeys find the rows by their unchanged identifiers (`todo.item.*`, `todo.edit.*`, `vacation.checklist.*`, `climate.track.*`).
+
+See [repeat collection](repeat-collection.md) for keyed rows, section scope and retained actions.

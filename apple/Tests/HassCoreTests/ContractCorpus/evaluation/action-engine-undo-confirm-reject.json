@@ -68,6 +68,7 @@
     }
   ],
   "expected": {
+    "failure": "Couldn't undo.",
     "state": "succeeded",
     "sent": [
       "first"

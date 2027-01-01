@@ -88,3 +88,8 @@ Chores long without fadeGeometry|FENTON_GALLERY=chores FENTON_GALLERY_CLEAN=1 FE
 Chores long without glassBar|FENTON_GALLERY=chores FENTON_GALLERY_CLEAN=1 FENTON_GALLERY_CHORES=12 FENTON_PERF_DISABLE=glassBar
 Chores long without scrollEdge|FENTON_GALLERY=chores FENTON_GALLERY_CLEAN=1 FENTON_GALLERY_CHORES=12 FENTON_PERF_DISABLE=scrollEdge
 Chores long without backdrop|FENTON_GALLERY=chores FENTON_GALLERY_CLEAN=1 FENTON_GALLERY_CHORES=12 FENTON_PERF_DISABLE=backdrop
+
+[repeat]
+repeat-list-500|FENTON_GALLERY=performance FENTON_GALLERY_PERF=repeat-list-500
+repeat-sections-500|FENTON_GALLERY=performance FENTON_GALLERY_PERF=repeat-sections-500
+repeat-carousel-500|FENTON_GALLERY=performance FENTON_GALLERY_PERF=repeat-carousel-500

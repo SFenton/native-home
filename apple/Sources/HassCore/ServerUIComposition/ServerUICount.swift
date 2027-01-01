@@ -85,6 +85,7 @@ struct ServerUIWatchedReader<Base: ServerUIReading>: ServerUIReading {
     var secondClock: ServerUIClock? { base.secondClock }
     var item: JSONValue? { base.item }
     var index: Int? { base.index }
+    var section: ServerUISectionScope? { base.section }
     func parameter(_ name: String) -> JSONValue? { base.parameter(name) }
     var isFlow: Bool { base.isFlow }
     var locale: Locale? { base.locale }

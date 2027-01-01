@@ -13,7 +13,11 @@ extension ServerUICompositionCompiler {
     mutating func repeatComponent(_ c: Cursor, node: D.Node, props: Cursor, depth: Int) throws -> D.Component {
         require("repeat")
         if repeatScope != nil { add(.invalidCombination, c.path("type")) }
+        if let layout = props.value["layout"]?.string {
+            if layout == "horizontal-carousel" { require("repeat-collection") }
+        }
         let providerId = try props.s("providerId")
+        repeatConsumers[providerId, default: []].append(props.value["layout"] != nil)
         let recordSet: ServerUIRepeat.RecordSet? = try props.value["recordSet"] == nil ? nil : props.e("recordSet")
         let axis: ServerUIRepeat.Axis = try props.e("axis")
         let loadMore = props.value["loadMore"] == nil ? nil : try props.field("loadMore")
@@ -21,7 +25,7 @@ extension ServerUICompositionCompiler {
             require("pipeline-cursor")
             if axis != .vertical { add(.invalidCombination, props.path("loadMore")) }
         }
-        if let limit = props.value["limit"]?.number, limit > Double(ServerUIRepeat.maximumCells), loadMore == nil { add(.limitExceeded, props.path("limit")) }
+        if let limit = props.value["limit"]?.number, limit > Double(ServerUIRepeat.maximumCells), loadMore == nil, props.value["layout"] == nil { add(.limitExceeded, props.path("limit")) }
         var paging: ServerUIRepeat.Paging?
         if props.value["paging"] != nil {
             let field = try props.field("paging")
@@ -58,8 +62,12 @@ extension ServerUICompositionCompiler {
             stale: props.value["stalePresentation"] == nil ? nil : props.e("stalePresentation"))
         if presentation != .init() { require("repeat-presentation") }
         let items = try c.field("children").array()
-        if placeholderCount != nil, items.count < 2 { add(.missingRequired, c.path("children")) }
-        else if placeholderCount == nil, items.count > 1 { add(.invalidCombination, c.path("children") + "/1") }
+        let childCount = 1 + (placeholderCount == nil ? 0 : 1) + (props.value["sections"]?["header"] == .bool(true) ? 1 : 0)
+        if items.count < childCount { add(.missingRequired, c.path("children")) }
+        else if items.count > childCount {
+            if items.count > 2 { add(.limitExceeded, c.path("children")) }
+            else { add(.invalidCombination, c.path("children") + "/1") }
+        }
 
         // The selected source determines what `item` may read.
         var shape: ServerUIFlowShape?
@@ -77,17 +85,20 @@ extension ServerUICompositionCompiler {
             } else { add(.bindingType, props.path("providerId")) }
         } else { add(.invalidReference, props.path("providerId")) }
 
+        let collection = try repeatCollection(props, node: c.value, shape: shape)
         let outer = repeatScope
         defer { repeatScope = outer }
         var children: [D.Component] = []
         for (index, child) in items.enumerated() {
             // With no usable flow the paths cannot be checked, but `item` and `index` still stand: any shape fits.
-            repeatScope = .cell(shape ?? .any, placeholder: index == 1)
+            let role = ServerUIRepeat.childRole(props: props.value, index: index)
+            repeatScope = role == "header" ? .section : .cell(shape ?? .any, placeholder: role != "cell")
             do { children.append(try component(child, depth: depth + 1, gridChild: false)) } catch let issue as Issue { issues.append(issue) }
         }
+        let defaultLimit = collection?.host == .page && loadMore != nil ? ServerUIRepeat.maximumPagedCells : ServerUIRepeat.maximumCells
         var repeatNode = try ServerUIRepeat(
             node: node, providerId: providerId, axis: axis, spacing: space(props.field("spacing")),
-            limit: props.value["limit"] == nil ? (loadMore == nil ? ServerUIRepeat.maximumCells : ServerUIRepeat.maximumPagedCells) : props.i("limit"), paging: paging, placeholderCount: placeholderCount,
+            limit: props.value["limit"] == nil ? (collection == nil && loadMore != nil ? ServerUIRepeat.maximumPagedCells : defaultLimit) : props.i("limit"), paging: paging, placeholderCount: placeholderCount,
             words: .init(loading: props.s("loadingText"), empty: props.s("emptyText"), unavailable: props.s("unavailableText"),
                          error: props.s("errorText"), stale: props.s("staleText")),
             children: children, recordSet: recordSet, presentation: presentation)
@@ -100,6 +111,7 @@ extension ServerUICompositionCompiler {
                 retryLabel: loadMore.value["retryLabel"]?.string ?? "Retry", trigger: try loadMore.s("trigger"))
         }
         repeatNode.truncatedText = try props.optionalString("truncatedText")
+        repeatNode.collection = collection
         return .repeatNode(repeatNode)
     }
 

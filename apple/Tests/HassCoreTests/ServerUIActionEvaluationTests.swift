@@ -256,6 +256,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
             engine.replaceHost(host)
             store.localValue = { [weak self] in self?.values[$0] }
             store.setLocal = { [weak self] id, value in self?.values[id] = value }
+            store.rows = { [weak self] _ in self?.rows ?? [] }
         }
         func reading() -> Reading { Reading(live: { [weak self] source, path in self?.live["\(source)/\(path.joined(separator: "/"))"] }) }
         func call(_ request: ServerUIFormFlowCallRequest) async throws -> JSONValue {
@@ -278,7 +279,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ContractCorpus/evaluation")
         let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.hasPrefix("action-engine-") }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-        XCTAssertEqual(files.count, 51)
+        XCTAssertEqual(files.count, 60)
         for file in files {
             let fixture = try JSONDecoder().decode(Evaluation.self, from: Data(contentsOf: file))
             let harness = Harness(fixture.subject)

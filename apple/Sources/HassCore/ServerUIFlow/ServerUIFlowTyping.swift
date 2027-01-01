@@ -167,6 +167,9 @@ public struct ServerUIFlowTyping {
             facts.usesRepeat = true
             if scope.item == nil { report(&facts, .invalidCombination, at) }
             return .integer
+        case .section(let field):
+            report(&facts, .invalidCombination, at)
+            return field == .key ? .any : .integer
         case .progress(let from, let to):
             facts.needsOperands = true
             facts.flowExtras = true

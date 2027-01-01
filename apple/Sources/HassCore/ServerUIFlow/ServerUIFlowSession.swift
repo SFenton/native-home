@@ -100,7 +100,7 @@ extension ServerUIOperand {
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.localStateReads.union(to.localStateReads)
         case .count(let entries): entries.reduce(into: Set<String>()) { $0.formUnion($1.test.localStateReads) }
         case .listIncludes(_, _, let value): value.localStateReads
-        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .draft, .result, .input, .step, .presentArg: []
+        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .draft, .result, .input, .step, .presentArg: []
         }
     }
     var presentArgReads: Set<String> {
@@ -115,7 +115,7 @@ extension ServerUIOperand {
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.presentArgReads.union(to.presentArgReads)
         case .count(let entries): entries.reduce(into: Set<String>()) { $0.formUnion($1.test.presentArgReads) }
         case .listIncludes(_, _, let value): value.presentArgReads
-        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .param, .clock, .rawState, .lastChanged, .listCount, .draft, .result, .input, .step, .localState: []
+        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .draft, .result, .input, .step, .localState: []
         }
     }
     /// The `(source, path)` reads a flow parameter makes. A flow reads only through a parameter (the typing refuses any other), so only
@@ -134,7 +134,7 @@ extension ServerUIOperand {
         case .choose(let cases, let otherwise): cases.flatMap { $0.when.flowReads + $0.then.flowReads } + otherwise.flowReads
         case .count(let entries): entries.flatMap { $0.test.flowReads }
         case .listIncludes(_, _, let value): value.flowReads
-        case .literal, .control, .controlStopper, .viewer, .item, .index, .param, .clock, .rawState, .lastChanged,
+        case .literal, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged,
              .listCount, .draft, .result, .input, .step: []
         }
     }
@@ -192,13 +192,16 @@ public final class ServerUIFlowSession {
     private var pendingCursor: JSONValue?
     private var feedIdentity: String?
     private var pagingIdentity: String?
+    private var subjectIdentity: String?
+    private var questionIdentity: String?
+    private var replacing = false
 
     /// Creates a session. Nothing runs until ``start()``.
     public init(flow: ServerUIFlow, collection: ServerUIRowCollection, host: ServerUIFlowHost) {
         self.flow = flow
         self.collection = collection
         self.host = host
-        if flow.paging != nil { collection.maximumRecords = 200 }
+        if flow.paging != nil { collection.maximumRecords = flow.paging?.maximumItems ?? 200 }
         collection.refresher = { [weak self] in await self?.refresh() }
     }
 
@@ -266,15 +269,15 @@ public final class ServerUIFlowSession {
     /// Pull to refresh: runs the flow again, and ends when its result is published. A feed has nothing to pull; it already follows.
     public func refresh() async {
         guard started, flow.refreshesManually || flow.refresh == nil else { return }
-        if flow.paging != nil { resetPaging() }
+        if flow.paging != nil { beginReplacement(clearing: false) }
         evaluate()
         await runTask?.value
     }
 
-    private func resetPaging() {
-        paging = .init()
-        pendingCursor = nil
-        collection.resetPaging()
+    private func beginReplacement(clearing: Bool) {
+        if clearing { paging = .init(); pendingCursor = nil }
+        replacing = true
+        collection.beginReplacement(clearing: clearing)
     }
 
     private func watchInterval() {
@@ -428,9 +431,13 @@ public final class ServerUIFlowSession {
         })
         if flow.paging != nil {
             let identity = ServerUIFlowEvaluator.pagingIdentity(flow, context: taken.context)
-            if pagingIdentity != identity {
+            let subject = ServerUICompositionJSON.canonical(.object(taken.context.presentArgs))
+            let question = identity
+            if subjectIdentity != subject || pagingIdentity != identity {
+                let clearing = subjectIdentity != nil && subjectIdentity != subject
+                if questionIdentity != question || clearing { beginReplacement(clearing: clearing) }
+                subjectIdentity = subject; questionIdentity = question
                 pagingIdentity = identity
-                resetPaging()
                 if page { return }
             }
         }
@@ -476,12 +483,18 @@ public final class ServerUIFlowSession {
         if let paging = flow.paging {
             if run.status != .ok { if page { pageFailure() } else { fail(mine) }; return }
             let incoming = run.held(for: flow.output)
-            guard self.paging.merge(incoming, response: response, paging: paging) else { if page { pageFailure() } else { fail(mine) }; return }
+            var next = replacing && !page ? ServerUIFlowPaging() : self.paging
+            guard next.merge(incoming, response: response, paging: paging) else { if page { pageFailure() } else { fail(mine) }; return }
+            self.paging = next
+            collection.change = page ? .append : .replace
+            collection.complete = self.paging.next == .end || self.paging.records.count >= paging.maximumItems
             let result = flow.givesRows ? self.paging.records.compactMap { item -> ServerUIRowItem? in
                 guard let id = item["id"]?.string, let title = item["title"]?.string else { return nil }
                 return .init(id: id, title: title, subtitle: item["subtitle"]?.string, value: item["value"]?.string)
             } : []
-            if flow.givesRows { try? collection.apply(result, phase: .ready) } else { try? collection.apply(records: self.paging.records, phase: .ready) }
+            do { if flow.givesRows { try collection.apply(result, phase: .ready) } else { try collection.apply(records: self.paging.records, phase: .ready) } }
+            catch { if page { pageFailure() } else { fail(mine) }; return }
+            replacing = false
             publications += 1
             hasGoodRows = true
             if fresh { degraded = false; lastSuccess = .now }
@@ -493,7 +506,9 @@ public final class ServerUIFlowSession {
     }
 
     public func loadMore() {
-        guard flow.paging != nil, paging.next == .ready, !inFlight, let cursor = paging.cursor else { return }
+        guard flow.paging != nil, !inFlight else { return }
+        if paging.next == .error { beginReplacement(clearing: false); evaluate(); return }
+        guard paging.next == .ready, let cursor = paging.cursor else { return }
         pendingCursor = cursor
         collection.setPaging(failed: false, loading: true, action: nil)
         evaluate(page: true)

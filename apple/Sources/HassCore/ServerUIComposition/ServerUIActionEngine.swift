@@ -55,6 +55,7 @@ public struct ServerUIActionHost {
     public var localValue: @MainActor (String) -> JSONValue? = { _ in nil }
     public var setLocal: @MainActor (String, JSONValue) -> Bool = { _, _ in false }
     public var target: @MainActor (String) -> String? = { _ in nil }
+    public var pipelineKey: @MainActor (String) -> String = { $0 }
     public var confirm: @MainActor (JSONValue, String) async -> Bool = { _, _ in false }
     public var choose: @MainActor (JSONValue, String) async -> String? = { _, _ in nil }
     public var navigate: @MainActor (JSONValue) -> Void = { _ in }
@@ -66,6 +67,12 @@ public struct ServerUIActionHost {
 
 @MainActor @Observable
 public final class ServerUIActionEngine {
+    public struct Origin: @unchecked Sendable {
+        public let pipelineKey: @MainActor (String) -> String
+        public let refresh: @MainActor (JSONValue) async throws -> Void
+        public init(pipelineKey: @escaping @MainActor (String) -> String, refresh: @escaping @MainActor (JSONValue) async throws -> Void) { self.pipelineKey = pipelineKey; self.refresh = refresh }
+    }
+    @TaskLocal public static var origin: Origin?
     public enum DuplicatePolicy: Sendable { case ignore, latest, reuse, replace }
     private struct Attempt { let generation: Int; let fingerprint: String; let ticket: Int?; let task: Task<ServerUIActionOutcome, Never> }
     private struct Race { let continuation: CheckedContinuation<ServerUIActionOutcome, Never>; let generation: Int }
@@ -93,6 +100,7 @@ public final class ServerUIActionEngine {
         self.host = host; self.store = store
         if store.localValue == nil { store.localValue = { host.localValue($0) } }
         if store.setLocal == nil { store.setLocal = { _ = host.setLocal($0, $1) } }
+        if store.rows == nil { store.rows = { _ in [] } }
     }
     func replaceHost(_ host: ServerUIActionHost) { self.host = host }
     public func state(_ key: String) -> ServerUIActionState { states[key] ?? .idle }
@@ -287,7 +295,7 @@ public final class ServerUIActionEngine {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
             let race = ActionRace<Void>(continuation)
             race.work = Task { @MainActor in
-                do { try await self.host.refresh(target); race.finish(.success(())) } catch { race.finish(.failure(error)) }
+                do { if let origin = Self.origin { try await origin.refresh(target) } else { try await self.host.refresh(target) }; race.finish(.success(())) } catch { race.finish(.failure(error)) }
             }
             let timer = host.later(timeout) { race.finish(.failure(ServerUIActionFailure.timeout)) }
             race.timer = { timer.cancel() }
@@ -337,7 +345,8 @@ public final class ServerUIActionEngine {
             if op == "patch" { var fields: [String: JSONValue] = [:]; for (name, operand) in entry["fields"]?.object ?? [:] { if let val = evaluated(operand) { fields[name] = val } }; value = .object(fields) }
             else if op == "insert", let val = entry["item"].flatMap({ evaluated($0) }) { value = val }
             else if op == "remove" { value = .null } else { return }
-            store.commit(.init(target: .pipeline(source, field, key), owner: owner, value: value, op: op, at: entry["at"]?.string, clearOn: entry["clearOn"]?.string == "confirmation" ? .confirmation : .liveChange, failsOnTimeout: entry["failsOnTimeout"]?.bool ?? false, revertMs: Self.revertMs(entry)), live: nil)
+            let scoped = Self.origin?.pipelineKey(source) ?? host.pipelineKey(source)
+            store.commit(.init(target: .pipeline(scoped, field, key), owner: owner, value: value, op: op, at: entry["at"]?.string, clearOn: entry["clearOn"]?.string == "confirmation" ? .confirmation : .liveChange, failsOnTimeout: entry["failsOnTimeout"]?.bool ?? false, revertMs: Self.revertMs(entry)), live: nil)
         default: break
         }
     }
@@ -381,6 +390,7 @@ public final class ServerUIActionEngine {
         let revision = host.revision()
         var results = priorResults, operationStates = priorStates
         let owner = ServerUIOptimisticOwner(site, controlKey, generation)
+        var owners = [owner]
         var shown = false
         let reading = ActionReading(base: host.environment(), results: { results }, states: { operationStates })
         func resolvable(_ raw: JSONValue) -> Bool {
@@ -399,6 +409,10 @@ public final class ServerUIActionEngine {
         func run(_ steps: [JSONValue], depth: Int) async -> ServerUIActionOutcome {
             for (index, step) in steps.enumerated() {
                 let type = step["type"]?.string ?? "", id = step["id"]?.string ?? "\(depth):\(index)"
+                if type == "call-service" || type == "http-request" {
+                    let child = "\(controlKey)/\(id)"
+                    owners.append(.init(site, child, nextGeneration(child)))
+                }
                 if !predicate(step["when"], environment: reading) { operationStates[id] = .skipped; continue }
                 switch type {
                 case "http-request":
@@ -541,17 +555,25 @@ public final class ServerUIActionEngine {
         if inFlight[controlKey]?.generation == generation { inFlight[controlKey] = nil }
         states[controlKey] = outcome.state; host.notify()
         if outcome.state == .succeeded, shown { store.accepted(owner) }
+        if outcome.state == .failed { store.releaseGroup(owners); store.reject(owner) }
+        if outcome.state == .cancelled { store.releaseGroup(owners); store.drop(owner) }
         if outcome.state == .failed { host.failure(outcome.message ?? "Couldn't complete the action.") }
         if outcome.state == .succeeded, let undo = sequence.undo, resolvable(undo), let message = undo["message"].flatMap({ evaluated($0, environment: reading)?.string }), !message.isEmpty, message.count <= 80 {
             let label = undo["label"]?.string ?? "Undo", duration = Int(undo["durationMs"]?.number ?? 5000)
+            if undo["action"] != nil { store.retain(owners) }
             toast?(message, label, duration) { @MainActor in
                 if undo["rollback"] == .bool(true) { self.store.rollback(owner) }
                 else if let steps = undo["action"]?["steps"]?.array {
+                    self.store.beginUndo(owners)
                     let value = ServerUIActionSequence(evaluating: .object(["type": .string("sequence"), "steps": .array(steps)]))
                     let result = await self.sequence(value, controlKey: "\(controlKey)#undo", visualSite: site, results: results, states: operationStates)
-                    if result.state == .failed { self.host.failure("Couldn't undo.") }
+                    self.store.endUndo(owners, succeeded: result.state == .succeeded)
+                    if result.state == .failed || result.state == .cancelled { self.host.failure("Couldn't undo.") }
                 }
             }
+            _ = host.later(duration + 30000) { [weak self] in self?.store.releaseGroup(owners) }
+        } else if outcome.state == .succeeded {
+            store.releaseGroup(owners)
         }
         return outcome
     }

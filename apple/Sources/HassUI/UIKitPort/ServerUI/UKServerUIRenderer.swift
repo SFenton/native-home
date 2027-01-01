@@ -234,6 +234,13 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
         return collections[id]
     }
+    func pipelineKey(_ id: String, page: UKServerUIPage? = nil) -> String {
+        let caller = page ?? bindings.activePage
+        guard publication.document.scopedSourceIds.contains(id),
+              let presentation = caller?.presentationID.flatMap({ id in navigation.snapshot.presentations.first(where: { $0.id == id }) })
+                ?? (caller == nil ? navigation.snapshot.presentations.last : nil) else { return id }
+        return "\(id):\(presentation.id.uuidString):\(presentation.frame(at: caller?.depth ?? presentation.pages.count))"
+    }
 
     private func repeatRows(_ repeatNode: ServerUIRepeat, page: UKServerUIPage?) -> (ServerUIRowCollection.Phase?, [JSONValue]) {
         switch repeatNode.recordSet {
@@ -243,7 +250,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             return (phase, values)
         case nil:
             guard let collection = flowCollection(repeatNode.providerId, page: page) else { return (nil, []) }
-            let projected = callRunner.engine.store.project(repeatNode.providerId, collection.records)
+            let projected = callRunner.engine.store.project(pipelineKey(repeatNode.providerId, page: page), collection.records)
             return (collection.phase, projected)
         }
     }
@@ -400,7 +407,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         notificationSource = UKServerUINotificationSource(push: context.push)
         callRunner = UKServerUICallRunner(context: pageContext)
         super.init(nibName: nil, bundle: nil)
-        for (id, collection) in collections { collection.onPublished = { [weak self] in self?.callRunner.engine.store.sourcePublished(id, $0) } }
+        for (id, collection) in collections { collection.publish = { [weak self] rows, change, complete in self?.callRunner.engine.store.sourcePublished(id, rows, change: change, complete: complete) } }
         callRunner.configure(reader: { [weak self] in self?.reader() }, liveReader: { [weak self] in
             guard let self else { return nil }; var reading = self.reader(); reading.live = true; return reading
         }, local: { [weak self] id in self?.localState.values[id].map(Self.actionValue) }, setLocal: { [weak self] id, value in
@@ -410,9 +417,15 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             guard let self else { return nil }
             if case .ready(let entity) = self.bindings.entityID(for: id) { return entity }
             return id.contains(".") ? id : nil
-        }, revision: { [weak self] in self?.publication.revision ?? 0 }, refresh: { [weak self] target in
+        }, revision: { [weak self] in self?.publication.revision ?? 0 }, pipelineKey: { [weak self] id in self?.pipelineKey(id) ?? id }, rows: { [weak self] id in
+            guard let self else { return [] }
+            if let collection = self.collections[id] { return collection.records }
+            let parts = id.split(separator: ":", maxSplits: 2).map(String.init)
+            guard parts.count == 3, let presentation = UUID(uuidString: parts[1]), let frame = Int(parts[2]) else { return [] }
+            return self.scopedCollection?(parts[0], presentation, frame)?.records ?? []
+        }, refresh: { [weak self] target in
             guard let self else { return }
-            if let id = target["sourceId"]?.string { await self.collections[id]?.refresher?() }
+            if let id = target["sourceId"]?.string { await self.flowCollection(id, page: self.bindings.activePage)?.refresher?() }
             else if let id = target["providerId"]?.string { try await self.records.collections[id]?.load() }
         }, navigate: { [weak self] action in
             guard let self, let page = self.allPages.first(where: { $0.view.window != nil }) as? UKServerUIPage,
@@ -422,6 +435,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         tabBag.logicTally = bindings.logicTally
         bindings.readerProvider = { [unowned self] in self.reader() }
         bindings.flowCollection = { [weak self] in self?.flowCollection($0) }
+        bindings.pipelineKey = { [weak self] in self?.pipelineKey($0) ?? $0 }
         nativeExitGate = .init(blocksExit: { [weak self] page in
             guard let self else { return true }
             return self.attachedSettingsProviders(from: page).contains(where: \.blocksExit)
@@ -851,7 +865,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         if let nextCanEditBedroom { canEditBedroom = nextCanEditBedroom }
         deviceProviders = prepared.domain
         collections = prepared.collections
-        for (id, collection) in collections { collection.onPublished = { [weak self] in self?.callRunner.engine.store.sourcePublished(id, $0) } }
+        for (id, collection) in collections { collection.publish = { [weak self] rows, change, complete in self?.callRunner.engine.store.sourcePublished(id, rows, change: change, complete: complete) } }
         bindings.install(prepared)
         bindings.apply(candidate.document.dataSources)
         let backgroundChanged = publication.document.theme.background != candidate.document.theme.background
@@ -1606,16 +1620,41 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                             submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion)
             case .sequence(let sequence):
                 let key = site ?? source?.accessibilityIdentifier ?? page.surfaceID
-                let visual = site?.split(separator: "#", maxSplits: 1).first.map(String.init) ?? key
+                let visual = site ?? key
+                let presentation = page.presentationID.flatMap { id in navigation.snapshot.presentations.first(where: { $0.id == id }) }
+                let presentationID = presentation?.id
+                let frame = presentation.map { $0.frame(at: page.depth) }
+                let scoped = publication.document.scopedSourceIds
+                let lookup = scopedCollection
+                let documentCollections = collections
+                let captured: [String: ServerUIRowCollection] = Dictionary(uniqueKeysWithValues: scoped.compactMap { id in
+                    guard let presentationID, let frame, let collection = lookup?(id, presentationID, frame) else { return nil }
+                    return (id, collection)
+                })
+                let origin = ServerUIActionEngine.Origin(pipelineKey: { id in
+                    guard scoped.contains(id), let presentationID, let frame else { return id }
+                    return "\(id):\(presentationID.uuidString):\(frame)"
+                }, refresh: { target in
+                    guard let id = target["sourceId"]?.string else { return }
+                    if let collection = captured[id] { await collection.refresher?() }
+                    else if scoped.contains(id), let presentationID, let frame, let lookup { await lookup(id, presentationID, frame)?.refresher?() }
+                    else { await documentCollections[id]?.refresher?() }
+                })
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    let outcome = await self.callRunner.engine.sequence(sequence, controlKey: key, visualSite: visual, toast: { message, label, duration, undo in
-                        UKActionToastHost.shared.show(message, label: label, duration: duration, undo: undo, key: visual)
+                    let outcome = await ServerUIActionEngine.$origin.withValue(origin) { await self.callRunner.engine.sequence(sequence, controlKey: key, visualSite: visual, toast: { message, label, duration, undo in
+                        UKActionToastHost.shared.show(message, label: label, duration: duration, undo: { [weak page] in
+                            if let split = visual.range(of: "#"), let suffix = visual.range(of: "/check") {
+                                let key = String(visual[split.upperBound..<suffix.lowerBound])
+                                page?.restoreRepeatRow(key)
+                            }
+                            await undo()
+                        }, key: visual)
                     }, confirm: { [weak self, weak page] step, message in
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self) != nil
                     }, choose: { [weak self, weak page] step, message in
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self)
-                    })
+                    }) }
                     if outcome.state == .failed { self.callRunner.recordFailure(visual) }
                     completion?(outcome.state == .succeeded)
                 }
@@ -1638,7 +1677,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                     let key = site ?? source?.accessibilityIdentifier ?? page.surfaceID
                     let success = await self.callRunner.http(http, reader: reader, site: key) { [weak self] ids in
                         guard let self else { return }
-                        for id in ids { await self.collections[id]?.refresher?() }
+                        for id in ids { await self.flowCollection(id, page: page)?.refresher?() }
                     }
                     completion?(success)
                 }
