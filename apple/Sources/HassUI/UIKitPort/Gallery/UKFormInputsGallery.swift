@@ -24,7 +24,7 @@ extension UKGallery {
         let text = UKTextSubmitRow(title: "Text submit", label: "Send", placeholder: "Type here", identifier: "bound-text") { _ in }
         let list = UKStringListView(label: "Add", placeholder: "Item", identifier: "form-list") { _ in }
         let weekdays = UKWeekdayPicker(title: "Weekdays", days: [.monday], identifier: "form-days") { _ in }
-        let color = UKColorPickerControl(title: "Color", presets: [], identifier: "bound-color") { _ in }
+        let color = UKColorPickerControl(title: "Color", presets: [], identifier: "bound-color") { _, _ in }
         let time = UKClockTimeField.make(title: "Time", time: "07:00", identifier: "bound-time") { _ in }
         let date = UKDatePickerLine(title: "Date", mode: .date, date: Date(), identifier: "bound-date") { _ in }
         let slider = UKValueSliderRow("Decimal slider", value: 0.3, identifier: "bound-slider", range: 0...1, step: 0.1, format: "{value}") { _ in }
@@ -33,14 +33,25 @@ extension UKGallery {
             fields: [.init(key: "time", label: "Time", control: "time")]), identifier: "form-rows") {}
         rows.show([.object(["id": .string("r1"), "values": .object(["time": .string("07:00")])])], edit: { _, _, _ in }, move: { _, _ in }, remove: { _ in })
         let attachments = UKAttachmentsView(config: .init(sources: ["photos", "files"], accept: ["image/*", "application/pdf"], maxFiles: 3, maxFileBytes: 15_728_640, addLabel: "Add Attachment", operation: "upload"), identifier: "form-files") { _ in }
-        let schedule = UILabel(); schedule.text = "Schedule • Weekday grouping • 07:00"; schedule.accessibilityIdentifier = "schedule.weekday"
+        let schedule = UKServerUIScheduleEditorView()
+        let store = EntityStore()
+        let reading = GalleryScheduleReading()
+        let caller = GalleryScheduleCaller(reading: reading)
+        let context = UKContext(store: store, caller: caller)
+        let runner = UKServerUICallRunner(context: context)
+        var definition = ServerUIScheduleEditor(node: .init(id: "example_schedule", title: "Schedule", span: 1), scheduleId: "", scheduleEntityId: "",
+            labels: .init(add: "Add Entry", empty: "Empty", loading: "Loading", readOnly: "Read only", activeSuffix: "Active", newTitle: "New Entry", editTitle: "Edit Entry", deleteConfirm: "Delete", nameLabel: "Name"),
+            defaults: .init(label: "Entry", days: [.monday], time: "07:00"))
+        definition.storage = "json"; definition.timeMode = "point"; definition.grouping = "weekday"; definition.copyToDays = .init(label: "Copy to Days", existing: "keep")
+        definition.json = .init(value: .init(sourceId: "example_schedule_source", path: ["attributes", "schedule"]), saveAction: .service(.init(domain: "example", service: "save", data: ["value": .control])))
+        schedule.configure(reader: reading, runner: runner); schedule.bind(definition, store: InMemoryHassScheduleStore(), context: context)
         let hold = UIButton(type: .system); hold.setTitle("Hold repeat", for: .normal); hold.accessibilityIdentifier = "bound-hold"
         var count = 0; let counter = UILabel(); counter.text = "0 calls"; counter.accessibilityIdentifier = "bound-hold.count"
         let repeatControl = UKHoldRepeat(initial: 0.4, interval: 0.2) { done in count += 1; counter.text = "\(count) calls"; done(true) }
         hold.addAction(UIAction { _ in repeatControl.begin() }, for: .touchDown)
         hold.addAction(UIAction { _ in repeatControl.end() }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
-        let copy = UIButton(type: .system); copy.setTitle("Copy to Days", for: .normal); copy.accessibilityIdentifier = "schedule.copy"
-        copy.addAction(UIAction { _ in let picker = UKWeekdayPicker(title: "Copy to Days", days: [], identifier: "schedule.copy.days") { _ in }; stack.addArrangedSubview(picker) }, for: .touchUpInside)
+        let copy = UIButton(type: .system); copy.setTitle("Copy to Days", for: .normal); copy.accessibilityIdentifier = "example_schedule_copy"
+        copy.addAction(UIAction { _ in let picker = UKWeekdayPicker(title: "Copy to Days", days: [], identifier: "example_schedule_copy_days") { _ in }; stack.addArrangedSubview(picker) }, for: .touchUpInside)
         [text, list, weekdays, rows, attachments, color, time, date, slider, hold, counter, schedule, copy].forEach { stack.addArrangedSubview($0) }
         if ProcessInfo.processInfo.environment["FENTON_GALLERY_INTERACTIVE"] == "1" {
             Task { @MainActor [weak self] in
@@ -53,6 +64,23 @@ extension UKGallery {
                 }
             }
         }
+    }
+}
+
+private final class GalleryScheduleReading: ServerUIReading, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: JSONValue = .object(["version": .number(1), "entries": .array([.object(["id": .string("one"), "label": .string("Morning"), "days": .array([.string("monday")]), "time": .string("07:00")])])])
+    var value: JSONValue { get { lock.lock(); defer { lock.unlock() }; return stored } set { lock.lock(); defer { lock.unlock() }; stored = newValue } }
+    var viewer: ServerUIViewer? { nil }
+    func read(sourceId: String, path: [String]) -> ServerUIReadResult { .value(value) }
+    func viewerPersonState() -> ServerUIReadResult { .unavailable }
+}
+@MainActor private final class GalleryScheduleCaller: HassServiceCalling {
+    let reading: GalleryScheduleReading
+    init(reading: GalleryScheduleReading) { self.reading = reading }
+    func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
+        if let value = data["value"] as? JSONValue { reading.value = value }
+        else if let value = data["value"], JSONSerialization.isValidJSONObject(value), let bytes = try? JSONSerialization.data(withJSONObject: value), let decoded = try? JSONDecoder().decode(JSONValue.self, from: bytes) { reading.value = decoded }
     }
 }
 #endif

@@ -164,12 +164,13 @@ final class UKServerUIScheduleEditorView: UKServerUIFittingView {
         let picker = UKWeekdayPicker(title: definition.labels.copyToDays ?? definition.copyToDays?.label ?? "Copy to Days", days: [], identifier: "\(definition.node.id).copy") { _ in }
         let alert = UIAlertController(title: definition.labels.copyToDays ?? "Copy to Days", message: nil, preferredStyle: .actionSheet)
         let host = UIViewController(); host.view.addSubview(picker); picker.ukPin(to: host.view); host.preferredContentSize = CGSize(width: 320, height: 180); alert.setValue(host, forKey: "contentViewController")
-        alert.addAction(UIAlertAction(title: definition.labels.copyConfirm ?? "Copy", style: .default) { _ in
+        alert.addAction(UIAlertAction(title: definition.labels.copyConfirm ?? "Copy", style: .default) { [weak self] _ in
             let days = picker.selectedDays
-            Task { try? await controller.copy(rules, to: days) }
+            Task { do { try await controller.copy(rules, to: days) } catch { self?.showCopyError(error) } }
         })
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel)); page.present(alert, animated: true)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel)); alert.popoverPresentationController?.sourceView = self; alert.popoverPresentationController?.sourceRect = bounds; page.present(alert, animated: true)
     }
+    private func showCopyError(_ error: any Error) { let alert = UIAlertController(title: "Unable to copy", message: String(describing: error), preferredStyle: .alert); alert.addAction(UIAlertAction(title: "OK", style: .cancel)); ukOwningViewController?.present(alert, animated: true) }
 }
 
 @MainActor
@@ -385,7 +386,7 @@ private final class UKScheduleActivityEditor: UIViewController, UITextFieldDeleg
                 guard let self else { return }; let days = picker.selectedDays
                 Task { [weak self] in do { try await self?.controller.copy([self!.draft], to: days); self?.close() } catch { self?.alert.ukSetArranged([UKInlineAlertView(String(describing: error), severity: .error)]) } }
             })
-            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel)); present(alert, animated: true)
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel)); alert.popoverPresentationController?.sourceView = view; alert.popoverPresentationController?.sourceRect = view.bounds; present(alert, animated: true)
         }
     private func delete(_ source: UIView) {
         let alert = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)

@@ -20,7 +20,7 @@ final class UKValueSliderRow: UKRowView {
     var value: Double {
         didSet {
             guard value != oldValue else { return }
-            slider.value = Float(value)
+            slider.value = Float(ServerUINumberGrid.index(value, min: range.lowerBound, max: range.upperBound, step: step))
             show()
         }
     }
@@ -40,7 +40,8 @@ final class UKValueSliderRow: UKRowView {
         var content = UKRowContent(title, style: .form)
         content.horizontalPadding = horizontalPadding; content.outerInsets = insets
         super.init(content)
-        slider.minimumValue = Float(range.lowerBound); slider.maximumValue = Float(range.upperBound); slider.value = Float(value)
+        slider.minimumValue = 0; slider.maximumValue = Float(ServerUINumberGrid.count(min: range.lowerBound, max: range.upperBound, step: step)); slider.value = Float(ServerUINumberGrid.index(value, min: range.lowerBound, max: range.upperBound, step: step))
+        slider.minimumTrackTintColor = UKDesignInk.action; slider.maximumTrackTintColor = UKDesignInk.secondary
         slider.addAction(UIAction { [weak self] _ in self?.slid() }, for: .valueChanged)
         slider.addAction(UIAction { [weak self] _ in self?.start() }, for: .touchDown)
         slider.addAction(UIAction { [weak self] _ in self?.end() }, for: [.touchUpInside, .touchUpOutside])
@@ -90,8 +91,9 @@ final class UKValueSliderRow: UKRowView {
 
     private func slid() {
         start()
-        let snapped = snapped(Double(slider.value))
-        slider.value = Float(snapped)
+        let index = Int(slider.value.rounded())
+        let snapped = ServerUINumberGrid.value(min: range.lowerBound, step: step, index: index)
+        slider.value = Float(index)
         guard snapped != value else { return }
         value = snapped; UKTapFeedback.step(); onChange(snapped)
     }

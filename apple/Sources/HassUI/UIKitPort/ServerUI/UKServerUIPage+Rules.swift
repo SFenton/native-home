@@ -86,12 +86,11 @@ extension UKServerUIPage {
                 button.accessibilityIdentifier = control.node.id
                 button.isEnabled = nodeEnabled && globallyEnabled
                 if let repeatConfig = control.holdRepeat {
-                    let hold = UKHoldRepeat(initial: Double(repeatConfig.initialDelayMs) / 1000, interval: Double(repeatConfig.repeatIntervalMs) / 1000) { done in
+                    let hold = UKHoldRepeat.install(button, initial: Double(repeatConfig.initialDelayMs) / 1000, interval: Double(repeatConfig.repeatIntervalMs) / 1000) { done in
                         guard !renderer.callRunner.isBusy(node: control.node.id) else { done(true); return }
-                        renderer.activate(.callService(call), from: self, source: button, site: control.node.id); done(true)
+                        renderer.activate(.callService(call), from: self, source: button, site: control.node.id, completion: done)
                     }
-                    button.addAction(UIAction { _ in hold.begin() }, for: .touchDown)
-                    button.addAction(UIAction { _ in hold.end() }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
+                    if !button.isEnabled { hold.cancel() }
                 }
                 button.action = { [weak self, weak entry, weak wrapper, weak button, weak renderer] () -> Void in
                     guard let self, let entry, let wrapper, let button, let renderer,
@@ -243,6 +242,11 @@ extension UKServerUIPage {
                     guard let self, let view, let renderer else { done(false); return }
                     renderer.activate(.callService(call), from: self, source: view, control: .number(value),
                                       site: control.node.id + "#set", confirmed: false, clearing: .confirmation, revertAfter: 4, completion: done)
+                }
+                binding.sendResult = { [weak self, weak view, weak renderer] call, value, slot, done in
+                    guard let self, let view, let renderer else { done(false); return }
+                    renderer.activate(.callService(call), from: self, source: view, control: value,
+                                      site: control.node.id + "#" + slot, completion: done)
                 }
                 binding.event = { [weak self, weak view, weak renderer] slot, value, call, done in
                     guard let self, let view, let renderer else { done(false); return }

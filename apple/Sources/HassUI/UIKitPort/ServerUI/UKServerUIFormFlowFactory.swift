@@ -151,7 +151,11 @@ final class UKServerUIFormFlowSession: ServerUISteppedFormSession, UKServerUIFor
             }
             return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, _ in if let key = authored.key { row.show(days: (self?.flow.engine.draft[key]?.array ?? []).compactMap { $0.string.flatMap(Weekday.init(rawValue:)) }) } }
         case .repeatingGroup(let config):
-            let row = UKRepeatingRowsView(config: config, identifier: identifier) { [weak self] in if let key = authored.key { self?.flow.engine.addRow(key) } }
+            let definitions = Dictionary((flow.engine.flow.draft.first { $0.key == authored.key }?.fields ?? []).map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
+            let row = UKRepeatingRowsView(config: config, identifier: identifier, definitions: definitions,
+                visible: { [weak self] row, index, predicate in guard let self, let key = authored.key else { return true }; return self.flow.engine.rowVisible(key, row: row, index: index, predicate: predicate) },
+                enabled: { [weak self] row, index, predicate in guard let self, let key = authored.key else { return true }; return self.flow.engine.rowVisible(key, row: row, index: index, predicate: predicate) },
+                add: { [weak self] in if let key = authored.key { self?.flow.engine.addRow(key) } })
             return UKServerUIFormControl(view: row, updatesOnEveryRender: true) { [weak self] _, _ in
                 guard let self, let key = authored.key else { return }
                 row.show(self.flow.engine.rows(key), edit: { [weak self] id, field, value in self?.flow.engine.setRow(key, rowId: id, subKey: field, value: value) },

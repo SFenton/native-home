@@ -1,99 +1,39 @@
 #if os(iOS)
 import HassCore
-import PhotosUI
 import UIKit
-import UniformTypeIdentifiers
 
-// MARK: - Native media control
-
-@MainActor
-final class UKAdminTodoAttachments: UIView, PHPickerViewControllerDelegate {
-    private let stack = UIStackView()
+/// Adapts the generic attachment picker to the admin To-Do session's image-only validation and upload boundary.
+@MainActor final class UKAdminTodoAttachments: UIView {
+    private let picker: UKAttachmentsView
     private let session: any ServerUIAttachmentFormSession
-    private weak var page: UIViewController?
     private let report: (any Error) -> Void
     private var shown: [AdminTodoUpload.Image]?
-
     init(session: any ServerUIAttachmentFormSession, page: UIViewController, report: @escaping (any Error) -> Void) {
-        self.session = session; self.page = page; self.report = report
+        self.session = session; self.report = report
+        picker = UKAttachmentsView(config: .init(sources: ["photos"], accept: AdminTodoUpload.mimeTypes.sorted(), maxFiles: AdminTodoUpload.maxImages, maxFileBytes: 15_728_640, addLabel: "Add Images", operation: "upload"), identifier: "adminTodo.images", buttonIdentifier: "adminTodo.images") { _ in }
         super.init(frame: .zero)
-        stack.axis = .vertical
-        addSubview(stack); stack.ukPin(to: self)
+        addSubview(picker); picker.ukPin(to: self)
+        picker.rows { file, remove in UKAdminTodoImageRowView(image: .init(data: file.data, filename: file.filename, mimeType: file.contentType), onRemove: remove) }
+        picker.actions(retry: { _ in }, remove: { [weak self] id in
+            guard let self, let index = Int(id) else { return }
+            do { var images = session.images; guard images.indices.contains(index) else { return }; images.remove(at: index); try session.beginReadingImages(); try session.finishReadingImages(images, failure: nil); self.update() } catch { report(error) }
+        })
+        picker.batch(start: { try session.beginReadingImages() }, end: { [weak self] files, error in
+            guard let self else { return }
+            do {
+                if let error { try session.finishReadingImages(nil, failure: error.localizedDescription); report(error); return }
+                if files.isEmpty { try session.finishReadingImages(nil, failure: nil); return }
+                let images = files.enumerated().map { index, file in AdminTodoUpload.Image(data: file.data, filename: "image-\(index + 1).\(file.contentType == "image/jpeg" ? "jpg" : file.contentType == "image/png" ? "png" : "webp")", mimeType: file.contentType) }
+                try session.finishReadingImages(images, failure: nil); self.update()
+            } catch { report(error) }
+        })
         update()
     }
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
+    required init?(coder: NSCoder) { fatalError() }
     func update() {
         isUserInteractionEnabled = !session.isBusy
-        guard shown != session.images else { return }
-        shown = session.images
-        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (index, image) in session.images.enumerated() {
-            stack.addArrangedSubview(UKAdminTodoImageRowView(image: image) { [weak self] in
-                guard let self else { return }
-                do {
-                    var images = session.images
-                    guard images.indices.contains(index), images[index] == image else { throw ServerUIRecordFailure.staleSelection }
-                    images.remove(at: index)
-                    try session.beginReadingImages()
-                    try session.finishReadingImages(images, failure: nil)
-                    update()
-                } catch { report(error) }
-            })
-        }
-        stack.addArrangedSubview(UKTodoButtonRow(title: session.images.isEmpty ? "Add Images" : "Choose Different Images",
-            symbol: "photo.on.rectangle.angled", ink: UKDesignInk.action, identifier: "adminTodo.images") { [weak self] in self?.pick() })
-    }
-
-    private func pick() {
-        guard let page else { return }
-        do {
-            try session.beginReadingImages()
-            var configuration = PHPickerConfiguration(photoLibrary: .shared())
-            configuration.filter = .images
-            configuration.selectionLimit = AdminTodoUpload.maxImages
-            let picker = PHPickerViewController(configuration: configuration)
-            picker.delegate = self
-            page.present(picker, animated: true)
-        } catch { report(error) }
-    }
-
-    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-        picker.dismiss(animated: true)
-        Task { [self] in
-            do {
-                if results.isEmpty { try session.finishReadingImages(nil, failure: nil); return }
-                var images: [AdminTodoUpload.Image] = []
-                for (index, result) in results.enumerated() {
-                    let provider = result.itemProvider
-                    guard let type = provider.registeredTypeIdentifiers.compactMap(UTType.init).first(where: {
-                        AdminTodoUpload.mimeTypes.contains($0.preferredMIMEType ?? "")
-                    }), let mime = type.preferredMIMEType else {
-                        throw ServerUIRecordFailure.unavailable("Choose PNG, JPEG, or WebP images.")
-                    }
-                    let data = try await Self.load(provider, type.identifier)
-                    images.append(.init(data: data, filename: "image-\(index + 1).\(type.preferredFilenameExtension ?? "img")", mimeType: mime))
-                }
-                try session.finishReadingImages(images, failure: nil)
-                update()
-            } catch {
-                if session.isBusy {
-                    do { try session.finishReadingImages(nil, failure: error.localizedDescription) }
-                    catch { report(error) }
-                }
-                report(error)
-            }
-        }
-    }
-
-    private static func load(_ provider: NSItemProvider, _ type: String) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
-            provider.loadDataRepresentation(forTypeIdentifier: type) { data, error in
-                if let data { continuation.resume(returning: data) }
-                else { continuation.resume(throwing: error ?? CocoaError(.fileReadUnknown)) }
-            }
-        }
+        guard shown != session.images else { return }; shown = session.images
+        picker.show(session.images.enumerated().map { index, image in .init(id: String(index), identity: "", data: image.data, contentType: image.mimeType, filename: image.filename) }, failed: nil)
     }
 }
 #endif

@@ -83,6 +83,30 @@ private struct ServerUIFormFlowRichReading: ServerUIReading {
 struct ServerUIFormFlowEngineTests {
     private static let literalTitle = ServerUIOperand.literal(.string("Item"))
 
+    @Test func uploadPathExtractsResponseAndRejectsMissing() throws {
+        let op = operation("save", data: [.uploads(key: "files", field: "files", path: ["id"], when: nil)])
+        let reading = UploadReading(value: .array([.object(["id": .string("one")])]))
+        #expect(try ServerUIFormFlowData.operationInput(for: op, reading: reading).data["files"] == .array([.string("one")]))
+        let missing = UploadReading(value: .array([.object([:])]))
+        #expect(throws: ServerUIFormFlowData.EvaluationError.invalidTarget) { try ServerUIFormFlowData.operationInput(for: op, reading: missing) }
+    }
+
+    private struct UploadReading: ServerUIReading {
+        let value: JSONValue
+        var viewer: ServerUIViewer? { nil }
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult { .unavailable }
+        func viewerPersonState() -> ServerUIReadResult { .unavailable }
+        var formFlow: (any ServerUIFormFlowReading)? { UploadFlow(value: value) }
+    }
+    private struct UploadFlow: ServerUIFormFlowReading {
+        let value: JSONValue
+        func draft(_ key: String) -> ServerUIReadResult { key == "$uploads:files" ? .value(value) : .unavailable }
+        func result(operation: String, path: [String]) -> ServerUIReadResult { .unavailable }
+        func touched(_ key: String) -> Bool { false }
+        func state(_ operation: String) -> ServerUIFormFlow.Operation.State? { nil }
+        var step: Int { 0 }; var stepId: String? { nil }; var stepCount: Int { 1 }; var input: JSONValue? { nil }
+    }
+
     private func operation(_ id: String, service: String? = nil, mode: ServerUIFormFlow.Operation.Mode = .background,
                            data: [ServerUIFormFlow.DataEntry] = [], failure: String = "Failed",
                            reuse: Bool = false, idempotencyKey: String? = nil,

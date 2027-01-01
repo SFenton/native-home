@@ -464,7 +464,8 @@ final class UKServerUILocalControl: UKServerUIFittingView {
             build(spec, surface: surface, send: send, binding: binding)
         }
         (content as? UKSurfaceStyled)?.surface = surface
-        let value = sliderValue(binding.value().flatMap(D.LocalValue.init(json:)))
+        let raw = binding.value()
+        let value = (binding as? UKServerUIBoundBinding)?.control.kind == .colorPicker && raw != nil ? .string("") : sliderValue(raw.flatMap(D.LocalValue.init(json:)))
         let details = binding.rowDetails()
         rowToggle?.update(details)
         setAvailable(value != nil, spec: spec)
@@ -571,17 +572,35 @@ final class UKServerUILocalControl: UKServerUIFittingView {
             case .textSubmit:
                 let input = bound.control.input
                 let view = UKTextSubmitRow(title: spec.title, label: input?.submitLabel ?? "Send", placeholder: input?.placeholder,
-                    identifier: spec.identifier) { [weak self] text in guard let self else { return }; binding.send(.string(text)) }
+                    identifier: spec.identifier, maxLength: input?.maxLength ?? 1000, trim: input?.trim ?? true,
+                    clearOnSubmit: input?.clearOnSubmit ?? true, autocorrect: input?.autocorrect ?? false) { text, done in bound.sendText(text, completion: done) }
                 control = view; show = { if case .string(let text) = $0 { view.show(text) } }; content = view; addSubview(view); view.ukPin(to: self); return
             case .colorPicker:
-                let view = UKColorPickerControl(title: spec.title, presets: bound.control.color?.presets ?? [], identifier: spec.identifier) { binding.send($0) }
-                control = view; show = { _ in }; content = view; addSubview(view); view.ukPin(to: self); return
+                let view = UKColorPickerControl(title: spec.title, presets: bound.control.color?.presets ?? [], identifier: spec.identifier, channels: bound.control.color?.channels ?? []) { mode, value in bound.sendColor(mode, value) }
+                view.completion = { mode, value, done in bound.sendColor(mode, value, completion: done) }
+                control = view; show = { [weak view] value in
+                    guard let view, let mode = bound.colorMode, let value = bound.colorValue(mode) else { return }
+                    view.show(mode: mode, value: value)
+                }; content = view; addSubview(view); view.ukPin(to: self); return
             case .timePicker, .datePicker:
                 let date = bound.control.kind == .datePicker
+                var timer: Task<Void, Never>?
+                let quiet: Int = if case .settle(let ms) = bound.control.commit { ms } else { 600 }
                 let view = UKDatePickerLine(title: spec.title, mode: date ? .date : .time, date: Date(), identifier: spec.identifier) { value in
                     let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"
-                    binding.send(.string(formatter.string(from: value)))
+                    let text = formatter.string(from: value)
+                    timer?.cancel()
+                    timer = Task { @MainActor in try? await Task.sleep(for: .milliseconds(quiet)); if !Task.isCancelled { binding.send(.string(text)) } }
                 }
+                let min = bound.control.limits?.min?.evaluate(bound.reader).json?.string
+                let max = bound.control.limits?.max?.evaluate(bound.reader).json?.string
+                let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"
+                if let min, let max, min > max { view.picker.isEnabled = false }
+                if let min, let value = formatter.date(from: min) { view.picker.minimumDate = value }
+                if let max, let value = formatter.date(from: max) { view.picker.maximumDate = value }
+                view.picker.addAction(UIAction { _ in
+                    timer?.cancel(); let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"; binding.send(.string(formatter.string(from: view.picker.date)))
+                }, for: [.editingDidEnd, .touchUpInside])
                 control = view; show = { if case .string(let text) = $0 { let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = date ? "yyyy-MM-dd" : "HH:mm"; if let value = formatter.date(from: text) { view.picker.date = value } } }
                 content = view; addSubview(view); view.ukPin(to: self); return
             default: break

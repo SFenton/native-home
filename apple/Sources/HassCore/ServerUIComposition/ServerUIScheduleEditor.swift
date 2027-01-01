@@ -25,10 +25,11 @@ public struct ServerUIScheduleEditor: Equatable, Sendable {
         public let value: ServerUIStructuredRead
         public let format: String
         public let saveAction: ServerUIAction
+        public init(value: ServerUIStructuredRead, format: String = "object", saveAction: ServerUIAction) { self.value = value; self.format = format; self.saveAction = saveAction }
     }
     public enum ServerUIAction: Equatable, Sendable { case service(ServerUICallService), http(ServerUIHttpAction) }
-    public struct EntryEnabled: Equatable, Sendable { public let label: String; public let defaultValue: Bool }
-    public struct CopyToDays: Equatable, Sendable { public let label: String; public let existing: String }
+    public struct EntryEnabled: Equatable, Sendable { public let label: String; public let defaultValue: Bool; public init(label: String, defaultValue: Bool) { self.label = label; self.defaultValue = defaultValue } }
+    public struct CopyToDays: Equatable, Sendable { public let label: String; public let existing: String; public init(label: String, existing: String) { self.label = label; self.existing = existing } }
     public let enabledEntityId: String?
     public let vacationEntityId: String?
     public let itemIcon: ServerUISymbol?
@@ -41,6 +42,9 @@ public struct ServerUIScheduleEditor: Equatable, Sendable {
         public var add, empty, loading, readOnly, activeSuffix, newTitle, editTitle, deleteConfirm, nameLabel: String
         public var copyToDays: String?; public var copyConfirm: String?; public var overlapError: String?
         public var nameRequiredError: String?; public var daysRequiredError: String?; public var staleError: String?
+        public init(add: String, empty: String, loading: String, readOnly: String, activeSuffix: String, newTitle: String, editTitle: String, deleteConfirm: String, nameLabel: String) {
+            self.add = add; self.empty = empty; self.loading = loading; self.readOnly = readOnly; self.activeSuffix = activeSuffix; self.newTitle = newTitle; self.editTitle = editTitle; self.deleteConfirm = deleteConfirm; self.nameLabel = nameLabel
+        }
     }
     public struct Defaults: Equatable, Sendable {
         public var label: String

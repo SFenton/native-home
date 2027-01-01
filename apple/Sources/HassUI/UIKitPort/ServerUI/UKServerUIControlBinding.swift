@@ -93,6 +93,7 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
     var failed = false
     /// Sends one authored call with the control's new value (the slot names which of the control's calls it is).
     let dispatch: (ServerUICallService, JSONValue?, String) -> Void
+    var sendResult: ((ServerUICallService, JSONValue, String, @escaping @MainActor @Sendable (Bool) -> Void) -> Void)?
     /// Runs the whole send (current value, polarity and dispatch) in the installing view's current cell.
     var withCurrentSender: (@escaping () -> Void) -> Void = { run in run() }
     var continuous: ((ServerUICallService, Double, @escaping @MainActor (Bool) -> Void) -> Void)?
@@ -196,6 +197,24 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
     func send(_ value: JSONValue) {
         withCurrentSender { resolve(value) }
     }
+    func sendColor(_ mode: String, _ value: JSONValue) {
+        withCurrentSender {
+            if let channel = control.color?.channels.first(where: { $0.mode == mode }) { dispatch(channel.action, value, mode) }
+        }
+    }
+    func sendText(_ value: String, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
+        guard let action = control.action else { completion(false); return }
+        withCurrentSender { if let sendResult { sendResult(action, .string(value), "set", completion) } else { dispatch(action, .string(value), "set"); completion(true) } }
+    }
+    func sendColor(_ mode: String, _ value: JSONValue, completion: @escaping @MainActor @Sendable (Bool) -> Void) {
+        guard let action = control.color?.channels.first(where: { $0.mode == mode })?.action else { completion(false); return }
+        withCurrentSender { if let sendResult { sendResult(action, value, mode, completion) } else { dispatch(action, value, mode); completion(true) } }
+    }
+    func colorValue(_ mode: String) -> JSONValue? {
+        guard let channel = control.color?.channels.first(where: { $0.mode == mode }) else { return nil }
+        switch channel.value { case .operand(let operand): return operand.evaluate(reader).json; case .structured(let read): return read.value(in: reader).json }
+    }
+    var colorMode: String? { control.color?.activeMode?.evaluate(reader).json?.string ?? control.color?.channels.first?.mode }
 
     func sendContinuous(_ value: Double, completion: @escaping @MainActor (Bool) -> Void) {
         guard let action = control.action else { completion(true); return }
@@ -226,7 +245,8 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
         case (.textSubmit, .string), (.timePicker, .string), (.datePicker, .string):
             if let action = control.action { dispatch(action, value, "set") }
         case (.colorPicker, _):
-            if let channel = control.color?.channels.first { dispatch(channel.action, value, channel.mode) }
+            let mode = value.finiteNumber != nil ? "kelvin" : value.array?.count == 2 ? "hs" : "rgb"
+            if let channel = control.color?.channels.first(where: { $0.mode == mode }) { dispatch(channel.action, value, channel.mode) }
         default: break
         }
     }

@@ -48,7 +48,7 @@ enum ServerUIFormFlowData {
                 }
             case .draft(let key, let source, let encoding, let pluck, let when):
                 if let when, when.evaluate(reading) != .yes { continue }
-                guard let value = reading.formFlow?.draft(source).json else { continue }
+                guard let value = reading.formFlow?.draft("$rows:\(source)").json ?? reading.formFlow?.draft(source).json else { continue }
                 if let pluck, case .array(let rows) = value {
                     values[key] = .array(rows.compactMap { $0["values"]?[pluck] })
                 } else if encoding == "csv", case .array(let items) = value {
@@ -56,9 +56,18 @@ enum ServerUIFormFlowData {
                 } else if case .array(let rows) = value {
                     values[key] = .array(rows.map { $0["values"] ?? $0 })
                 } else { values[key] = value }
-            case .uploads(let key, let field, _, let when):
+            case .uploads(let key, let field, let path, let when):
                 if let when, when.evaluate(reading) != .yes { continue }
-                values[key] = reading.formFlow?.draft("$uploads:\(field)").json ?? .array([])
+                let files = reading.formFlow?.draft("$uploads:\(field)").json?.array ?? []
+                if let path {
+                    var extracted: [JSONValue] = []
+                    for file in files {
+                        let value = path.reduce(file) { $0[$1] ?? .null }
+                        guard value != .null else { throw EvaluationError.invalidTarget }
+                        extracted.append(value)
+                    }
+                    values[key] = .array(extracted)
+                } else { values[key] = .array(files) }
             }
         }
         let data = JSONValue.object(values)

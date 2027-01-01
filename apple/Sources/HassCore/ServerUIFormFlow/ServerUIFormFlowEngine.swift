@@ -639,7 +639,12 @@ public final class ServerUIFormFlowEngine {
     public func rows(_ key: String) -> [JSONValue] { draft[key]?.array ?? [] }
     public func rowVisible(_ key: String, row: JSONValue, index: Int, predicate: ServerUIPredicate?) -> Bool {
         guard let predicate else { return true }
-        return predicate.evaluate(EngineReading(base: reader, flow: FlowReading(draft: draft, touched: touched, results: results, states: operationState(), step: stepIndex, stepId: stepID, stepCount: flow.steps.count, input: nil), rowItem: row["values"], rowIndex: index)) == .yes
+        var values: [String: JSONValue]
+        if case .object(let object)? = row["values"] { values = object } else { values = [:] }
+        if let fields = draftDefinitions[key]?.fields {
+            for field in fields where field.kind == .weekdays { values[field.key] = .number(Double(values[field.key]?.array?.count ?? 0)) }
+        }
+        return predicate.evaluate(EngineReading(base: reader, flow: FlowReading(draft: draft, touched: touched, results: results, states: operationState(), step: stepIndex, stepId: stepID, stepCount: flow.steps.count, input: nil), rowItem: .object(values), rowIndex: index)) == .yes
     }
     public func addRow(_ key: String) {
         guard let definition = draftDefinitions[key], definition.kind == .records, rows(key).count < (definition.maxItems ?? 50) else { return }
@@ -742,7 +747,16 @@ public final class ServerUIFormFlowEngine {
               case .attachments(let settings) = config.control, let file = attachmentFiles[field]?.first(where: { $0.id == id }),
               let operation = operationDefinitions[settings.operation] else { return }
         await startOperation(operation.id, waitForCompletion: true, upload: file)
-        if states[operation.id] == .succeeded { uploadResults[field, default: [:]][id] = results[operation.id] ?? .null; uploadFailures[field] = nil }
+        if states[operation.id] == .succeeded {
+            let response = results[operation.id] ?? .null
+            let paths = operationDefinitions[flow.submit.operation]?.data.compactMap { entry -> [String]? in
+                if case .uploads(_, field, let path, _) = entry { return path }; return nil
+            } ?? []
+            if paths.contains(where: { path in path.reduce(response) { $0[$1] ?? .null } == .null }) {
+                uploadFailures[field] = id; let message = text(operation.failureText); error = message; status = .init(text: message, severity: .error); return
+            }
+            uploadResults[field, default: [:]][id] = response; uploadFailures[field] = nil
+        }
         else { uploadFailures[field] = id }
     }
 
@@ -781,8 +795,19 @@ public final class ServerUIFormFlowEngine {
             operationResults[current.id] = current.response
         }
         var values = draftOverride ?? draft
+        for definition in flow.draft where definition.kind == .records {
+            guard let config = flow.steps.flatMap(\.groups).flatMap(\.fields).compactMap({ if case .repeatingGroup(let value) = $0.control, $0.key == definition.key { value } else { nil } }).first else { continue }
+            let filtered = rows(definition.key).enumerated().map { index, row -> JSONValue in
+                guard case .object(var object) = row, case .object(var fields) = object["values"] else { return row }
+                for field in config.fields where !rowVisible(definition.key, row: row, index: index, predicate: field.visibleWhen) { fields[field.key] = nil }
+                object["values"] = .object(fields); return .object(object)
+            }
+            values["$rows:\(definition.key)"] = .array(filtered)
+        }
         for (key, result) in uploadResults {
-            values["$uploads:\(key)"] = .array((attachmentFiles[key] ?? []).compactMap { result[$0.id] })
+            let field = flow.steps.flatMap(\.groups).flatMap(\.fields).first { $0.identity == key }
+            let shown = field.map { condition($0.visibleWhen) } ?? true
+            values["$uploads:\(key)"] = .array(shown ? (attachmentFiles[key] ?? []).compactMap { result[$0.id] } : [])
         }
         return EngineReading(
             base: reader,
@@ -903,7 +928,7 @@ public final class ServerUIFormFlowEngine {
             return
         }
         if let field = missingRequiredField() {
-            let message = "\(field.label) is required."
+            let message = rowError?.message ?? "\(field.label) is required."
             error = message
             status = ServerUIFormFlowStatus(text: message, severity: .error)
             return
