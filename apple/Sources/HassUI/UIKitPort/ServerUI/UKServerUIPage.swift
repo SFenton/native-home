@@ -767,8 +767,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         guard let self else { return }
                         self.renderer?.activate(action, from: self, source: source)
                     }, onError: { [weak renderer] in renderer?.onError($0) })
-            case .vacuum(let control):
-                (entry.view as? UKServerUIVacuumView)?.configure(control, source: renderer.bindings.vacuums[control.sourceId], page: self)
+            case .pictureSurface(let surface):
+                (entry.view as? UKServerUIPictureSurfaceView)?.configure(surface, page: self)
             case .accountHeader(let header):
                 if let view = entry.view as? UKAccountHeaderView {
                     view.bindAvatar { [weak renderer] in
@@ -1755,7 +1755,7 @@ final class UKServerUINode {
         case collection, form, recipePart, pinnedActions
         case statusRail
         case stateTile, stateTileWithFeedback, climate
-        case roomDeviceControl, deviceControl, bedroom, dialBedSideTarget, vacuum, video
+        case roomDeviceControl, deviceControl, bedroom, dialBedSideTarget, pictureSurface, video
         case bootstrapMessage, notificationBanner, overlay, stack, shape, symbol, repeatNode, chart, linearGauge, dial, dialControl, arcTrack
     }
 
@@ -1820,7 +1820,7 @@ final class UKServerUINode {
         case .roomDeviceControl: view = UKServerUIRoomDeviceAtom()
         case .deviceControl: view = UKServerUIDeviceAtom()
         case .bedroom, .dialBedSideTarget: view = UKServerUIBedroomControl()
-        case .vacuum: view = UKServerUIVacuumView()
+        case .pictureSurface: view = UKServerUIPictureSurfaceView()
         case .accountHeader: view = UKAccountHeaderView()
         case .video: view = UKStreamVideoView()
         case .notificationBanner(let banner):
@@ -1891,7 +1891,7 @@ final class UKServerUINode {
         case .deviceControl: .deviceControl
         case .bedroom: .bedroom
         case .dialBedSideTarget: .dialBedSideTarget
-        case .vacuum: .vacuum
+        case .pictureSurface: .pictureSurface
         case .notificationBanner: .notificationBanner
         case .overlay: .overlay
         case .stack: .stack

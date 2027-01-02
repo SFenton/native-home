@@ -10,8 +10,6 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
     case garageDoor
     /// ``FanRailActions``.
     case bathroomFan
-    /// ``VacuumActions``.
-    case vacuum
     /// ``MediaTransportActions``: Power while off, transport while playing.
     case mediaRemote
     /// A single config-defined command with no dedicated provider yet.
@@ -30,7 +28,7 @@ public enum TileActionKind: String, Equatable, Sendable, CaseIterable {
         switch self {
         case .none: 0
         case .lock, .garageDoor, .mediaRemote, .command, .momentaryCommand, .bedSidePower, .hotFlash, .sprinkler: 1
-        case .bathroomFan, .vacuum: 2
+        case .bathroomFan: 2
         }
     }
 }

@@ -9,7 +9,7 @@
 <script src="../../pages/sprinklers/_vacation-sprinklers.js"></script>
 <script src="../../pages/chores/_chores.js"></script>
 <script src="../../modals/room-devices/_devices-vacuums.js"></script>
-<script src="../../modals/vacuums/_devices-vacuums.js"></script>
+
 <script src="../action-navigation-tiles/_action-tiles.js"></script>
 <script src="../selection-tiles/_selection.js"></script>
 <script src="_rollout.js"></script>
@@ -229,14 +229,6 @@
       actions: [{ id: 'startpause', symbol: st === 'cleaning' ? 'pause.fill' : 'play.fill', label: st === 'cleaning' ? 'Pause' : st === 'paused' ? 'Resume' : 'Start' },
         { id: 'dock', symbol: 'house.fill', label: 'Dock', dim: st === 'docked' }] });
   }
-  function vacuums(ctx, mode) {
-    var sc = [['main', 'docked'], ['music', 'cleaning'], ['theater', 'paused']];
-    var body = RO.pair(mode, { today: sc.map(function (x) { return vac.robotTile(x[0], x[1]); }), prop: sc.map(function (x) { return robotProp(x[0], x[1]); }) }, { min: 150, max: 6 });
-    return Mock.page(ctx, { title: 'Vacuums', back: 'Home', section: 'home', badge: 3, choresBadge: 2, body: [h('div.ui-section', { style: { gap: '8px' } }, K.PageSectionHeader({ title: 'Robot Vacuums' }), body,
-      RO.note('Main Floor docked (Dock dims), Studio cleaning, Media Room paused. Start/Pause and Dock are the same two discs the room-page vacuum tile has.'))] });
-  }
-
-  var ZONES = ['living_room', 'bedroom_1', 'kitchen', 'office', 'hallway', 'guest_room'], PICK = ['living_room', 'kitchen', 'office'];
   function roomItems(order) { return ZONES.map(function (id) { var i = order.indexOf(id); return { id: id, title: vac.zoneTitle(id), order: i >= 0 ? i + 1 : 0 }; }); }
   function roomsSheet(ctx, mode, order) {
     var c = { family: 'cleaning', multi: true };
@@ -383,7 +375,7 @@
   Mock.mount({
     kind: 'proposal', id: 'tile-rollout-settings-more', title: 'Tile rollout: Settings and more', status: 'proposed',
     summary: 'Proposal · 2026-10-27 · Rolls the action and navigation tile convention out to sixteen more surfaces (audit items 18 to 33): Admin, Auto-Reset, High AQI, Guest Controls, car Doors, Chores quick links, Vacation Mode, Solo Trip, the sprinkler controller card, the Vacuums page and sheet. Today beside Proposed on iPhone, Duo and iPad. Two sub-choices for the owner: 25 (car Doors acts?) and 26 (Chores count placement). Recommendation: 25 B, 26 A.',
-    source: ['apple/Sources/HassUI/UIKitPort/Features/Household/UKHouseholdSettings.swift', 'apple/Sources/HassUI/Features/Settings/Household/HouseholdSettingsPage.swift', 'apple/Sources/HassCore/Config/HouseholdSettingsConfig.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIChoresCollection.swift', 'apple/Sources/HassUI/UIKitPort/Features/Household/UKVacation.swift', 'apple/Sources/HassUI/Features/Sprinklers/SprinklersScreen.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIVacuumView.swift', 'apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs.swift', 'apple/Sources/HassCore/TileActions/HouseholdTileActions.swift', 'apple/Sources/HassCore/TileActions/StateStyleActions.swift', 'apple/Sources/HassCore/TileActions/VacuumActions.swift'],
+    source: ['apple/Sources/HassUI/UIKitPort/Features/Household/UKHouseholdSettings.swift', 'apple/Sources/HassUI/Features/Settings/Household/HouseholdSettingsPage.swift', 'apple/Sources/HassCore/Config/HouseholdSettingsConfig.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIChoresCollection.swift', 'apple/Sources/HassUI/UIKitPort/Features/Household/UKVacation.swift', 'apple/Sources/HassUI/Features/Sprinklers/SprinklersScreen.swift', 'apple/Sources/HassCore/TileActions/HouseholdTileActions.swift', 'apple/Sources/HassCore/TileActions/StateStyleActions.swift'],
     spec: ['.agents/design/action-navigation-tiles.md', '.agents/patterns/action-tiles.md', '.agents/patterns/entity-tile.md', '.agents/pages/settings/household.md', '.agents/pages/vacation/spec.md', '.agents/pages/vacuums/spec.md'],
     patterns: ['action-tiles', 'entity-tile', 'dynamic-grid', 'tap-feedback', 'motion'],
     hig: ['Toggles', 'Buttons', 'Lists and tables', 'Alerts', 'Badging', 'Accessibility', 'SF Symbols'],
@@ -410,8 +402,6 @@
       'solo-end': { title: '28 · Solo Trip: turning off asks first', note: 'AlertCopy.endSoloTrip; End Solo Trip is plain.', render: soloEnd },
       'sprinklers': { title: '30 · Sprinklers: idle (Front Yard) and watering (Backyard)', note: 'Today: the module row. Proposed: a navigation tile with a chevron; the Stop Watering disc is dimmed while idle and live while watering. Backyard also shows the low battery alert.', render: s(sprinklers, 'pair') },
       'vacuums': { title: '31 · Vacuums page: docked, cleaning, paused', note: 'Navigation tiles with Start/Pause and Dock beside the chevron, as on the room page.', render: s(vacuums, 'pair') },
-      'vacuum-rooms': { title: '32 · Vacuum sheet: Rooms cards', note: 'Living Room 1, Kitchen 2, Office 3. Press Play on the Motion section to add Hallway and remove Living Room.', render: s(roomsSheet, 'pair') },
-      'vacuum-selected': { title: '33 · Vacuum sheet: Selected Rooms and Full Clean', note: 'Today is a row in a module; Proposed is a navigation tile with a chevron. Full Clean keeps its warning under the tile.', render: selectedSheet },
       'unavailable': { title: 'Entities unavailable', note: 'Admin with every entity unavailable: the tiles dim, read "Unavailable" and the discs dim in place.', render: s(admin, 'pair', true) },
       'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, note: 'The disc drops below the text at accessibility sizes (action-tiles pattern); one column; titles wrap.', render: s(admin, 'pair', false) },
     },

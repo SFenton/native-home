@@ -17,7 +17,7 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | Paging | [carousel](carousel.md), [page-indicator](page-indicator.md), [repeat-collection](repeat-collection.md) |
 | Rows and tiles | [rows](rows.md), [module-list](module-list.md), [entity-tile](entity-tile.md), [action-tiles](action-tiles.md), [tile-swipe](tile-swipe.md), [check-row](check-row.md), [swipe-row](swipe-row.md), [list-row-removal](list-row-removal.md) |
 | Tabs and form flow | [server-ui-tab-areas](server-ui-tab-areas.md), [server-ui-data-flow](server-ui-data-flow.md), [server-ui-form-flow](server-ui-form-flow.md), [settings-section](settings-section.md), [schedule-date-fields](schedule-date-fields.md), [option-picker](option-picker.md) |
-| Controls | [continuous-commit](continuous-commit.md), [dial](dial.md), [thermostat-dial](thermostat-dial.md), [server-ui-chart-gauge](server-ui-chart-gauge.md), [floating-actions](floating-actions.md), [map-controls](map-controls.md) |
+| Controls | [continuous-commit](continuous-commit.md), [dial](dial.md), [thermostat-dial](thermostat-dial.md), [server-ui-chart-gauge](server-ui-chart-gauge.md), [floating-actions](floating-actions.md), [map-controls](map-controls.md), [picture-surface](picture-surface.md) |
 | Form inputs and schedules | [server-ui-form-flow](server-ui-form-flow.md), [schedule-editor](schedule-editor.md), [bound-inputs](bound-inputs.md), [schedule-date-fields](schedule-date-fields.md) |
 | Feedback and presentation | [alerts](alerts.md), [state-message](state-message.md), [info-box](info-box.md), [status-rail](status-rail.md), [status-pill](status-pill.md), [server-ui-badges](server-ui-badges.md), [page-indicator](page-indicator.md), [tap-feedback](tap-feedback.md), [motion](motion.md), [design-tokens](design-tokens.md) |
 
@@ -25,7 +25,7 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 
 > **Superseded — do not extend; delete when domain migrates to Studio.**
 
-[bedroom-devices](bedroom-devices.md), [room-device-sheets](room-device-sheets.md), [room-overview-sheet](room-overview-sheet.md), [vacuum-sheet](vacuum-sheet.md), [valetudo-map](valetudo-map.md), [vacuum-lowering](vacuum-lowering.md), [media-remote](media-remote.md), [weather](weather.md).
+[bedroom-devices](bedroom-devices.md), [room-device-sheets](room-device-sheets.md), [room-overview-sheet](room-overview-sheet.md), [media-remote](media-remote.md).
 
 ## Pattern Registry
 
@@ -33,7 +33,8 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 |---|---|---|
 | [tile-swipe.md](tile-swipe.md) | `HassUI/UIKitPort/Design/UKTileSwipeController.swift`, `HassDesign/TileSwipe.swift` | none (native only) |
 | [continuous-commit.md](continuous-commit.md) | `HassDesign/ContinuousCommit.swift`, `HassUI/UIKitPort/ServerUI/UKServerUIContinuousCommit.swift` | Studio's generic drag and release slots |
-| [map-controls.md](map-controls.md) | `HassUI/UIKitPort/Design/UKMapControlsView.swift`, `HassCore/Vacuums/MapControlFit.swift` | none (native only) |
+| [map-controls.md](map-controls.md) | `HassUI/UIKitPort/Design/UKMapControlsView.swift`, `HassCore/ServerUIComposition/MapControlFit.swift` | none (native only) |
+| [picture-surface.md](picture-surface.md) | `HassUI/UIKitPort/ServerUI/UKServerUIPictureSurfaceView.swift` | none (native only) |
 | [dynamic-grid.md](dynamic-grid.md) | `HassDesign/DynamicGridLayout.swift` | `src/components/core/DynamicGrid.tsx` |
 | [hinge-avoidance.md](hinge-avoidance.md) | `HassDesign/HingeAvoidance.swift`, `HassUI/UIKitPort/Design/UKFoldColumns.swift`, `HassUI/App/Layout/FoldColumns.swift` | none (iPhone Duo and iPad) |
 | [action-tiles.md](action-tiles.md) | `HassDesign/TileActions/TileActionStrip.swift`, `HassDesign/TileActions/TileActionButtonStyle.swift`, `HassCore/TileActions/TileActionSpec.swift` | none (native convention) |
@@ -56,7 +57,6 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | [media-remote.md](media-remote.md) | `HassUI/Features/MediaRemote/MediaRemoteControls.swift` | `src/components/hass/MediaRemoteModalContent.tsx` |
 | [floating-actions.md](floating-actions.md) | `HassDesign/FloatingActionBar.swift`, `HassUI/UIKitPort/Design/UKForm.swift` | `src/components/core/FloatingActionButton.tsx`, `src/components/shell/DashboardFloatingAction.tsx` |
 | [image-card.md](image-card.md) | `HassDesign/ImageCard.swift` | `src/components/hass/recipes/RecipeCard.tsx` |
-| [vacuum-sheet.md](vacuum-sheet.md) | `HassUI/UIKitPort/ServerUI/UKServerUIVacuumView.swift` | `src/components/hass/VacuumCard.tsx` |
 | [overlay.md](overlay.md) | `HassUI/UIKitPort/ServerUI/UKServerUIOverlay.swift` | none (native only) |
 | [server-ui-tab-areas.md](server-ui-tab-areas.md) | `HassUI/UIKitPort/ServerUI/UKServerUITabAreas.swift` | none (native only) |
 | [server-ui-badges.md](server-ui-badges.md) | `HassUI/UIKitPort/ServerUI/UKServerUIBadgeViews.swift` | none (native only) |
@@ -64,8 +64,6 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | [server-ui-form-flow.md](server-ui-form-flow.md) | `HassCore/ServerUIFormFlow/ServerUIFormFlowEngine.swift`, `HassUI/UIKitPort/ServerUI/UKServerUIFormFlowFactory.swift` | none (native only) |
 | [server-ui-chart-gauge.md](server-ui-chart-gauge.md) | `HassUI/UIKitPort/Design/UKChartView.swift`, `UKLinearGaugeView.swift` | none (the Studio's `chart` and `gauge` nodes) |
 | [dial.md](dial.md) | `HassUI/UIKitPort/Design/UKDialView.swift`, `UKDialControlView.swift`, `UKArcTrackView.swift` | none (the Studio's `dial`, `dial-control` and `arc-track` nodes) |
-| [vacuum-lowering.md](vacuum-lowering.md) | `HassCore/ServerUIComposition/ServerUIVacuumLowering.swift` | `src/components/hass/VacuumCard.tsx` |
-| [valetudo-map.md](valetudo-map.md) | `HassUI/UIKitPort/Features/Vacuums/UKValetudoMapView.swift`, `HassCore/Vacuums/ValetudoMap.swift` | `src/components/hass/ValetudoMapCard.tsx` |
 | [thermostat-dial.md](thermostat-dial.md) | `HassDesign/ThermostatDial/ThermostatDial.swift` | `src/components/hass/CircularControlDial.tsx` |
 | [schedule-date-fields.md](schedule-date-fields.md) | `HassUI/UIKitPort/Design/UKScheduleDateFields.swift` | `NativePickerField` in `ScheduleConfirmationForm` |
 | [alerts.md](alerts.md) | `HassUI/Common/AlertCopy.swift` | none (native only) |
@@ -85,7 +83,6 @@ The 99% Studio rule: compose and configure generic ServerUI primitives; hardcode
 | [image-cache.md](image-cache.md) | `HassDesign/Images/ImagePipeline.swift`, `HassUI/UIKitPort/Design/UKImageViews.swift` | browser HTTP cache (`decoding="async"` images) |
 | [avatar.md](avatar.md) | `HassCore/Profile/PersonAvatars.swift` | none (native only; Home Assistant `person.*` `entity_picture`) |
 | [telemetry.md](telemetry.md) | `HassTelemetry/Telemetry.swift` | none (native only) |
-| [weather.md](weather.md) | `HassUI/UIKitPort/Features/Home/UKWeatherCarousel.swift` | `src/components/hass/WeatherSummary.tsx`, `useWeatherForecasts.ts`, `weatherPresentation.ts`, `weatherDayBriefing.ts` |
 | [video-player.md](video-player.md) | `HassUI/Features/Streams/StreamPool.swift`, `HassUI/Features/Streams/StreamLiveModel.swift`, `HassCore/Streams/StreamState.swift`, `HassUI/UIKitPort/Features/Streams/UKStreamVideoView.swift`, `HassUI/UIKitPort/Features/Streams/UKStreamVideoView.swift` | `go2rtc` `www/stream-manager.js`, `rtcStreamRetention.ts` |
 | [routes.md](routes.md) | `HassCore/Routes/RouteRequest.swift`, `HassCore/Push/PushLink.swift`, `FentonActivityModel/RouteCatalog.swift`, `Apps/iOS/RouteEntity.swift` | none (native; authored by the Studio) |
 | [resume-lifecycle.md](resume-lifecycle.md) | `HassTelemetry/ResourceCensus.swift`, `HassUI/Diagnostics/ResourceCensusProbe.swift`, `HassUI/UIKitPort/Design/UKPaging.swift` | none (native only) |

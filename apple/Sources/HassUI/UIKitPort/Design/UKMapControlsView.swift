@@ -21,6 +21,7 @@ struct UKMapControlItem: Equatable {
     var identifier: String
     /// A dimmed button keeps its place and does nothing.
     var isEnabled = true
+    public var selected: Bool = false
 }
 
 /// One corner's group as it draws now: a row or a column of the buttons that are visible.
@@ -137,6 +138,7 @@ extension UKMapControlsView {
         let corner: MapControlCorner
         private let onPress: (String) -> Void
         private let glass = UKNavigationGlassView(shape: .capsule)
+        private let pill = UIView()
         /// The opaque plate Reduce Transparency and Increase Contrast give a group (`.agents/design/mockups`, vacuum-map-controls).
         private let plate = UIView()
         private let icons = UIStackView()
@@ -148,6 +150,7 @@ extension UKMapControlsView {
             self.corner = corner
             self.onPress = onPress
             super.init(frame: .zero)
+            pill.isUserInteractionEnabled = false; pill.layer.cornerCurve = .continuous; addSubview(pill); pill.ukPin(to:self)
             glass.isUserInteractionEnabled = false
             addSubview(glass)
             glass.ukPin(to: self)
@@ -176,6 +179,7 @@ extension UKMapControlsView {
         override func layoutSubviews() {
             super.layoutSubviews()
             plate.layer.cornerRadius = min(bounds.width, bounds.height) / 2
+            pill.layer.cornerRadius = min(bounds.width, bounds.height) / 2
         }
 
         /// Shows `result.shown` buttons of `group` and, when the rule says so, More with the rest.
@@ -187,6 +191,8 @@ extension UKMapControlsView {
             let isRow = group.axis == .row && states.count > 1
             let wanted: NSLayoutConstraint.Axis = isRow ? .horizontal : .vertical
             if states != applied || axis != wanted {
+                let same=axis == wanted && applied.count == states.count && zip(applied,states).allSatisfy { $0.0.identity == $0.1.identity }
+                if same { for (button,state) in zip(buttons.arrangedSubviews.compactMap { $0 as? Button },states) { button.update(state) }; applied=states; return }
                 applied = states
                 axis = wanted
                 icons.axis = wanted
@@ -207,6 +213,8 @@ extension UKMapControlsView {
             if #available(iOS 26, *) { hasGlass = true }
             // iOS 26's glass turns opaque by itself under Reduce Transparency; below it the thin material is replaced by an opaque fill.
             let opaque = (reduced && !hasGlass) || darker
+            let dark = traitCollection.userInterfaceStyle == .dark
+            pill.backgroundColor = UIColor(white:dark ? 1 : 0,alpha:0.08); pill.layer.borderColor = UIColor(white:dark ? 1 : 0,alpha:0.25).cgColor; pill.layer.borderWidth = 1; pill.isHidden = opaque
             plate.backgroundColor = opaque ? Self.plateFill : .clear
             plate.layer.borderWidth = darker ? 1 : 0
             plate.layer.borderColor = UKDesignInk.primary.resolvedColor(with: traitCollection).cgColor
@@ -226,10 +234,11 @@ extension UKMapControlsView {
         enum Kind: Equatable {
             case item(UKMapControlItem)
             case more([UKMapControlItem], corner: MapControlCorner)
+            var identity:String { switch self { case .item(let item): return "item:\(item.id)"; case .more(_,let corner): return "more:\(corner.rawValue)" } }
         }
 
         let iconView = UIImageView()
-        private let kind: Kind
+        private var kind: Kind
         private let onPress: (String) -> Void
 
         init(kind: Kind, onPress: @escaping (String) -> Void) {
@@ -257,6 +266,8 @@ extension UKMapControlsView {
             UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.body, weight: .semibold)))
         }
 
+        func update(_ state:Kind) { kind=state; if case .item(let item)=state { iconView.image=Self.image(item.symbol) }; configureAccessibility(); if case .more=state { configureAction() } }
+
         private func configureAccessibility() {
             isAccessibilityElement = true
             accessibilityTraits = .button
@@ -270,13 +281,19 @@ extension UKMapControlsView {
                 largeContentTitle = item.label
                 largeContentImage = Self.image(item.symbol)
                 isEnabled = item.isEnabled
+                isSelected = item.selected
+                if item.selected { accessibilityTraits.insert(.selected) } else { accessibilityTraits.remove(.selected) }
+                iconView.tintColor = item.selected ? .systemBlue : UKDesignInk.primary
+                iconView.backgroundColor = item.selected ? UIColor.systemBlue.withAlphaComponent(0.18) : .clear
+                iconView.layer.cornerRadius = item.selected ? 12 : 0
                 if !item.isEnabled { accessibilityTraits.insert(.notEnabled) }
                 iconView.alpha = item.isEnabled ? 1 : 0.4
             case .more(_, let corner):
-                accessibilityLabel = "More Map Controls"
+                isSelected=false; accessibilityTraits.remove(.selected); iconView.tintColor=UKDesignInk.primary; iconView.backgroundColor = .clear
+                accessibilityLabel = "More Surface Controls"
                 accessibilityHint = "Shows the rest of the buttons in this corner."
                 accessibilityIdentifier = "map.controls.more.\(corner.rawValue)"
-                largeContentTitle = "More Map Controls"
+                largeContentTitle = "More Surface Controls"
                 largeContentImage = Self.image("ellipsis")
             }
         }
@@ -292,7 +309,7 @@ extension UKMapControlsView {
                 // HIG, Menus: a menu of the commands that did not fit, in order, each with its symbol and its label as the title.
                 menu = UIMenu(children: hidden.map { item in
                     UIAction(title: item.label, subtitle: item.isEnabled ? nil : item.value, image: UIImage(systemName: item.symbol),
-                             attributes: item.isEnabled ? [] : .disabled) { [onPress] _ in
+                             attributes: item.isEnabled ? [] : .disabled, state: item.selected ? .on : .off) { [onPress] _ in
                         UKTapFeedback.tap()
                         onPress(item.id)
                     }

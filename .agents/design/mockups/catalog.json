@@ -11,7 +11,6 @@
     "bedroom",
     "media",
     "sprinklers",
-    "vacuums",
     "food",
     "inventory",
     "vacation",
@@ -833,50 +832,6 @@
       "owner": "vacation-sprinklers",
       "mockup": "pages/sprinklers/sprinklers/sprinklers.html",
       "status": "shipped",
-      "weight": 3
-    },
-    {
-      "id": "vacuums",
-      "kind": "page",
-      "area": "vacuums",
-      "title": "Vacuums",
-      "path": "pages/vacuums/vacuums",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIVacuumView.swift"
-      ],
-      "docs": [
-        ".agents/pages/vacuums/spec.md",
-        ".agents/pages/vacuums/ios.md",
-        ".agents/patterns/vacuum-sheet.md"
-      ],
-      "patterns": [
-        "vacuum-sheet",
-        "dynamic-grid",
-        "module-list"
-      ],
-      "presentedFrom": [],
-      "presents": [
-        "vacuum-sheet"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page",
-      "statesHint": [
-        "summary line ('1 Cleaning')",
-        "Studio | Media Room | Main Floor tiles docked|cleaning|error|paused",
-        "Auto-Clean rows (toggles)",
-        "split on landscape iPad/Duo (robots left, auto-clean right)",
-        "unavailable"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "pages/vacuums/vacuums/vacuums.html",
-      "status": "shipped",
-      "deviceNote": "Splits only where SplitPolicy allows (iPad landscape, Duo unfolded landscape).",
       "weight": 3
     },
     {
@@ -2681,185 +2636,6 @@
       "weight": 1
     },
     {
-      "id": "vacuum-area-editor",
-      "kind": "modal",
-      "area": "vacuums",
-      "title": "Vacuum area editor (pushed)",
-      "path": "modals/vacuums/vacuum-area-editor",
-      "sources": [
-        "apple/Sources/HassUI/Features/Vacuums/VacuumAreaEditor.swift"
-      ],
-      "docs": [
-        ".agents/patterns/valetudo-map.md"
-      ],
-      "patterns": [
-        "valetudo-map"
-      ],
-      "presentedFrom": [
-        "vacuum-sheet"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "draw mode",
-        "move/resize with handles",
-        "pan + pinch zoom",
-        "map unavailable",
-        "VoiceOver edit actions"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "modals/vacuums/vacuum-area-editor/vacuum-area-editor.html",
-      "status": "shipped",
-      "presentation": "push inside sheet",
-      "weight": 1
-    },
-    {
-      "id": "vacuum-outcome-report",
-      "kind": "modal",
-      "area": "vacuums",
-      "title": "Cleaning outcome report (pushed)",
-      "path": "modals/vacuums/vacuum-outcome-report",
-      "sources": [
-        "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel.swift"
-      ],
-      "docs": [],
-      "patterns": [],
-      "presentedFrom": [
-        "vacuum-sheet"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "completed",
-        "interrupted",
-        "stuck detail"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "modals/vacuums/vacuum-outcome-report/vacuum-outcome-report.html",
-      "status": "shipped",
-      "presentation": "push inside sheet",
-      "weight": 1
-    },
-    {
-      "id": "vacuum-sheet",
-      "kind": "modal",
-      "area": "vacuums",
-      "title": "Vacuum sheet (Controls, Rooms, Auto-Clean, Dock, Info)",
-      "path": "modals/vacuums/vacuum-sheet",
-      "sources": [
-        "apple/Sources/HassUI/Features/Vacuums/VacuumSheet.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs.swift",
-        "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel.swift",
-        "apple/Sources/HassUI/Features/Vacuums/VacuumComponents.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumComponents.swift"
-      ],
-      "docs": [
-        ".agents/patterns/vacuum-sheet.md",
-        ".agents/pages/vacuums/ios.md",
-        ".agents/pages/vacuums/spec.md"
-      ],
-      "patterns": [
-        "vacuum-sheet",
-        "valetudo-map",
-        "modal-sheet"
-      ],
-      "presentedFrom": [
-        "vacuums",
-        "home"
-      ],
-      "presents": [
-        "vacuum-area-editor",
-        "vacuum-outcome-report",
-        "vacuum-switch-dialog"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "docked (Selected Rooms, Use Area tile, pop-up Cleaning Settings, Clean)",
-        "Mode Vacuum (no Water row) and Mop (no Fan row)",
-        "cleaning (map grows, Pause and Stop action tiles, no header)",
-        "paused/resumable",
-        "error (stuck, notices)",
-        "low battery (minimal mode)",
-        "unavailable",
-        "last-reported map",
-        "map unavailable",
-        "cleaning report",
-        "map + status tiles left, tabs right on wide windows",
-        "ax5",
-        "tab bodies: controls (target tiles), rooms (order selection tiles), auto-clean (check-disc tiles), dock (action tiles with footers), info",
-        "content swap between tabs cross-fades via SmoothContentSwap",
-        "map buttons: corner groups as a row or column, More (system menu) on overflow",
-        "map buttons: blocked command dimmed; robot unavailable hides Locate and Clean",
-        "map flipped horizontally, vertically, both"
-      ],
-      "motionHint": [
-        "map grows while cleaning; tab switch cross-fades (0.13/0.17 s)",
-        "Water and Fan rows animate in and out (standard, content quick)"
-      ],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "modals/vacuums/vacuum-sheet/vacuum-sheet.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large, section tabs)",
-      "deviceNote": "Page sheet on iPad; Live Activity cards open this sheet on the room page.",
-      "weight": 3
-    },
-    {
-      "id": "vacuum-switch-dialog",
-      "kind": "modal",
-      "area": "vacuums",
-      "title": "Use Area / Use Rooms (confirmation)",
-      "path": "modals/vacuums/vacuum-switch-dialog",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs.swift",
-        "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel.swift"
-      ],
-      "docs": [],
-      "patterns": [],
-      "presentedFrom": [
-        "vacuum-sheet"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "Use Rooms?",
-        "Use Area?"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "modals/vacuums/vacuum-switch-dialog/vacuum-switch-dialog.html",
-      "status": "shipped",
-      "presentation": "confirmationDialog + alert",
-      "note": "Two call sites: a confirmationDialog on the Rooms/Controls tabs and an alert 'Switch to Rooms' on the map.",
-      "weight": 0.5
-    },
-    {
       "id": "recipe-detail-sheet",
       "kind": "modal",
       "area": "food",
@@ -4647,94 +4423,6 @@
       "weight": 1
     },
     {
-      "id": "vacuum-map-canvas",
-      "kind": "component",
-      "area": "vacuums",
-      "title": "Valetudo map canvas and map frame",
-      "path": "components/vacuums/vacuum-map-canvas",
-      "sources": [
-        "apple/Sources/HassUI/Features/Vacuums/ValetudoMapView.swift",
-        "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel.swift"
-      ],
-      "docs": [
-        ".agents/patterns/valetudo-map.md"
-      ],
-      "patterns": [
-        "valetudo-map"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "flat neutral rooms, no names",
-        "selected rooms (white, numbered black badges)",
-        "skipped rooms (hatched)",
-        "robot position",
-        "no map",
-        "last reported",
-        "cleaning (grown)",
-        "corner button groups (default Locate, row, column)",
-        "orientation (flip horizontal, vertical, both)",
-        "More closed and open",
-        "button states (blocked, unavailable, Increase Contrast)"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "components/vacuums/vacuum-map-canvas/vacuum-map-canvas.html",
-      "status": "shipped",
-      "weight": 2
-    },
-    {
-      "id": "vacuum-status-chip",
-      "kind": "component",
-      "area": "vacuums",
-      "title": "Vacuum tiles, chips and setting rows",
-      "path": "components/vacuums/vacuum-status-chip",
-      "sources": [
-        "apple/Sources/HassUI/Features/Vacuums/VacuumComponents.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumComponents.swift",
-        "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKVacuumTabs.swift"
-      ],
-      "docs": [],
-      "patterns": [
-        "vacuum-sheet",
-        "status-pill"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "status tiles (3 equal)",
-        "order chip and badge",
-        "pop-up setting rows (Water, Fan animate)",
-        "action tiles (target, run, dock, footers)",
-        "selection tiles (Rooms, Auto-Clean)",
-        "Clean button",
-        "ax5"
-      ],
-      "motionHint": [
-        "Water row in and out",
-        "selection disc"
-      ],
-      "inFlight": null,
-      "owner": "devices-vacuums",
-      "mockup": "components/vacuums/vacuum-status-chip/vacuum-status-chip.html",
-      "status": "shipped",
-      "weight": 1
-    },
-    {
       "id": "image-card",
       "kind": "component",
       "area": "food",
@@ -6492,8 +6180,7 @@
       "title": "SF Symbol map and family glyphs",
       "path": "components/icons/symbol-map",
       "sources": [
-        "apple/Sources/HassDesign/SymbolMap.swift",
-        "apple/Sources/HassUI/Features/Vacuums/VacuumComponents.swift"
+        "apple/Sources/HassDesign/SymbolMap.swift"
       ],
       "docs": [
         ".agents/design/direction-g.md"
@@ -6517,7 +6204,8 @@
       "owner": "bedroom-motion",
       "mockup": "components/icons/symbol-map/symbol-map.html",
       "status": "shipped",
-      "weight": 1
+      "weight": 1,
+      "source": []
     },
     {
       "id": "thermostat-dial",
@@ -8145,19 +7833,6 @@
       "note": "Before and after for Chores, Summary tabs, Recipes, Inventory and Accessibility 5."
     },
     {
-      "id": "vacuum-sheet-redesign",
-      "kind": "proposal",
-      "area": "proposals",
-      "title": "Vacuum sheet redesign",
-      "path": "proposals/vacuum-sheet-redesign",
-      "sources": [],
-      "status": "decided",
-      "decision": ".agents/design/mockups/proposals/vacuum-sheet-redesign/README.md",
-      "mockup": "proposals/vacuum-sheet-redesign/vacuum-sheet-redesign.html",
-      "note": "Owner picked option B with amendments (2026-10-28); section 6 draws the final design.",
-      "shippedIn": "#210"
-    },
-    {
       "id": "single-page-motion",
       "kind": "proposal",
       "area": "proposals",
@@ -8325,23 +8000,6 @@
       "shippedIn": "#122"
     },
     {
-      "id": "vacuum-map-controls",
-      "kind": "proposal",
-      "area": "proposals",
-      "title": "Map orientation and corner button groups",
-      "path": "proposals/vacuum-map-controls",
-      "sources": [
-        "apple/Sources/HassUI/Features/Vacuums/VacuumMapPanel.swift",
-        "apple/Sources/HassUI/Features/Vacuums/ValetudoMapView.swift",
-        "apple/Sources/HassCore/Vacuums/ValetudoMapGeometry.swift"
-      ],
-      "status": "decided",
-      "mockup": "proposals/vacuum-map-controls/vacuum-map-controls.html",
-      "note": "Owner request 2026-11-16 (gate matches_request=yes): flip the map; button groups as a row or column in each corner, ordered; the app handles overflow with a More menu. Built on t3/native-ingest (4b066cd6). Current design: vacuum-sheet and vacuum-map-canvas. The README lists what the build settled (Clean and Locate hidden while unavailable, More a system menu).",
-      "decision": "proposals/vacuum-map-controls/README.md",
-      "shippedIn": "#122"
-    },
-    {
       "id": "text-keep",
       "kind": "proposal",
       "area": "proposals",
@@ -8394,6 +8052,48 @@
       "appearance": "dark-sheet",
       "mockup": "modals/home/scene-ground/scene-ground.html",
       "status": "shipped"
+    },
+    {
+      "id": "picture-surface",
+      "kind": "component",
+      "area": "design",
+      "title": "Picture surface",
+      "path": "components/surfaces/picture-surface",
+      "sources": [
+        "apple/Sources/HassDesign/InfoBox.swift"
+      ],
+      "docs": [
+        ".agents/patterns/info-box.md"
+      ],
+      "patterns": [
+        "picture-surface"
+      ],
+      "presentedFrom": [],
+      "presents": [],
+      "devices": [
+        "iphone",
+        "duo",
+        "ipad"
+      ],
+      "appearance": "dark-page+system-sheet",
+      "statesHint": [
+        "info",
+        "warning",
+        "ax5"
+      ],
+      "motionHint": [],
+      "inFlight": null,
+      "owner": "inventory",
+      "mockup": "components/surfaces/picture-surface/picture-surface.html",
+      "status": "shipped",
+      "weight": 1,
+      "summary": "Generic image and vector surface.",
+      "source": [
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPictureSurfaceView.swift"
+      ],
+      "spec": [
+        ".agents/patterns/picture-surface.md"
+      ]
     }
   ]
 }

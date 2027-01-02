@@ -6,16 +6,17 @@
   "tools/parity_loop/surfaces.json",
   ".agents/patterns/*.md"
  ],
- "count": 194,
+ "count": 216,
  "byKind": {
-  "alert": 6,
-  "control": 83,
-  "dialog": 7,
+  "alert": 7,
+  "control": 90,
+  "dialog": 6,
   "flow": 23,
   "full-screen-cover": 1,
-  "push": 20,
-  "push-in-sheet": 12,
-  "sheet": 32,
+  "policy": 13,
+  "push": 21,
+  "push-in-sheet": 11,
+  "sheet": 34,
   "tab-switch": 10
  },
  "proposalsSkipped": 56,
@@ -1299,57 +1300,6 @@
     "tokens": [],
     "seconds": [],
     "cut": true
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "vacuums",
-   "itemKind": "page",
-   "area": "vacuums",
-   "title": "Vacuums",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "vacuum-sheet",
-    "dynamic-grid",
-    "module-list"
-   ],
-   "status": "shipped",
-   "id": "vacuums:push",
-   "kind": "push",
-   "trigger": {
-    "from": [],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Quick Links > Vacuums",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "page-vacuums (route vacuums)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system push, `standard` 0.3 s",
-    "tokens": [
-     "standard"
-    ],
-    "seconds": [
-     0.3
-    ],
-    "cut": false
    },
    "scenario": null,
    "reduceMotion": "motion.md section 8"
@@ -4375,324 +4325,6 @@
    "reduceMotion": "motion.md section 8"
   },
   {
-   "item": "vacuum-area-editor",
-   "itemKind": "modal",
-   "area": "vacuums",
-   "title": "Vacuum area editor (pushed)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "valetudo-map"
-   ],
-   "status": "shipped",
-   "id": "vacuum-area-editor:push-in-sheet",
-   "kind": "push-in-sheet",
-   "presentation": "push inside sheet",
-   "trigger": {
-    "from": [
-     "vacuum-sheet"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Vacuum sheet > Rooms > Use Area (push)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum",
-      "Rooms",
-      "Use Area"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-vacuum-N-area (3)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum",
-      "Rooms",
-      "Use Area"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system push-in-sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "vacuum-outcome-report",
-   "itemKind": "modal",
-   "area": "vacuums",
-   "title": "Cleaning outcome report (pushed)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [],
-   "status": "shipped",
-   "id": "vacuum-outcome-report:push-in-sheet",
-   "kind": "push-in-sheet",
-   "presentation": "push inside sheet",
-   "trigger": {
-    "from": [
-     "vacuum-sheet"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Vacuum sheet > report (push)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum",
-      "Info or report"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-vacuum-N-report (3)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum",
-      "Info or report"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system push-in-sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "vacuum-sheet",
-   "itemKind": "modal",
-   "area": "vacuums",
-   "title": "Vacuum sheet (Controls, Rooms, Auto-Clean, Dock, Info)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "vacuum-sheet",
-    "valetudo-map",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "vacuum-sheet:sheet",
-   "kind": "sheet",
-   "presentation": "sheet (page, large, section tabs)",
-   "trigger": {
-    "from": [
-     "vacuums",
-     "room-page"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Vacuums > a vacuum (large sheet, tabs Controls, Rooms, Auto-Clean, Dock, Info)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum card"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-vacuum-N-sheet (3)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum card"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system sheet",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "vacuum-sheet",
-   "itemKind": "modal",
-   "area": "vacuums",
-   "title": "Vacuum sheet (Controls, Rooms, Auto-Clean, Dock, Info)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "vacuum-sheet",
-    "valetudo-map",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "vacuum-sheet:control-1",
-   "kind": "control",
-   "trigger": {
-    "from": [
-     "vacuums",
-     "room-page"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Vacuums > a vacuum (large sheet, tabs Controls, Rooms, Auto-Clean, Dock, Info)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum card"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-vacuum-N-sheet (3)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum card"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "map grows while cleaning; tab switch cross-fades (0.13/0.17 s)",
-    "tokens": [],
-    "seconds": [
-     0.17
-    ],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "vacuum-sheet",
-   "itemKind": "modal",
-   "area": "vacuums",
-   "title": "Vacuum sheet (Controls, Rooms, Auto-Clean, Dock, Info)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [
-    "vacuum-sheet",
-    "valetudo-map",
-    "modal-sheet"
-   ],
-   "status": "shipped",
-   "id": "vacuum-sheet:control-2",
-   "kind": "control",
-   "trigger": {
-    "from": [
-     "vacuums",
-     "room-page"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Vacuums > a vacuum (large sheet, tabs Controls, Rooms, Auto-Clean, Dock, Info)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum card"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "device-vacuum-N-sheet (3)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum card"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "Water and Fan rows animate in and out (standard, content quick)",
-    "tokens": [
-     "quick",
-     "standard"
-    ],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
-   "item": "vacuum-switch-dialog",
-   "itemKind": "modal",
-   "area": "vacuums",
-   "title": "Use Area / Use Rooms (confirmation)",
-   "devices": [
-    "iphone",
-    "duo",
-    "ipad"
-   ],
-   "patterns": [],
-   "status": "shipped",
-   "id": "vacuum-switch-dialog:dialog",
-   "kind": "dialog",
-   "presentation": "confirmationDialog + alert",
-   "trigger": {
-    "from": [
-     "vacuum-sheet"
-    ],
-    "reference": {
-     "launch": "--gallery-fixture",
-     "route": "Vacuum sheet > Use Area / Use Rooms (confirmation)",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum",
-      "Rooms",
-      "Use Area or Use Rooms"
-     ]
-    },
-    "native": {
-     "launch": "--server-ui-preview",
-     "route": "inline confirm",
-     "steps": [
-      "manual: Header trailing group: Quick Links button (opens the Quick Links sheet)",
-      "Vacuums",
-      "a vacuum",
-      "Rooms",
-      "Use Area or Use Rooms"
-     ]
-    },
-    "status": "mapped"
-   },
-   "expect": {
-    "text": "system dialog",
-    "tokens": [],
-    "seconds": [],
-    "cut": false
-   },
-   "scenario": null,
-   "reduceMotion": "motion.md section 8"
-  },
-  {
    "item": "recipe-detail-sheet",
    "itemKind": "modal",
    "area": "food",
@@ -6448,6 +6080,46 @@
   },
   {
    "item": "brightness-tile",
+   "itemKind": "component",
+   "area": "tiles",
+   "title": "Brightness tile (drag dragger)",
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [
+    "entity-tile",
+    "tile-swipe"
+   ],
+   "status": "shipped",
+   "id": "brightness-tile:control-2",
+   "kind": "control",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": null,
+     "steps": []
+    },
+    "native": {
+     "launch": "--server-ui-preview",
+     "route": null,
+     "steps": []
+    },
+    "status": "unmapped"
+   },
+   "expect": {
+    "text": "a swipe across the detents: band and bubble follow with no animation, one call on release",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "item": "suggested-recipes-carousel",
    "itemKind": "component",
    "area": "tiles",
    "title": "Brightness tile (drag dragger)",
@@ -8297,7 +7969,7 @@
     "status": "mapped"
    },
    "expect": {
-    "text": "single-page layouts: the columns' motion, both pages a full width on `standard` over one still wallpaper (single-page-motion.md); destination content is present in its first frame (motion §4.2)",
+    "text": "single-page layouts: the columns' motion, both pages a full width on `standard` over one still wallpaper (single-page-motion.md); destination content is present in its first frame (motion \u00a74.2)",
     "tokens": [
      "standard"
     ],
@@ -8469,7 +8141,7 @@
     "status": "mapped"
    },
    "expect": {
-    "text": "system sheet; content present on arrival, no entrance animation inside sheets (motion §4.4)",
+    "text": "system sheet; content present on arrival, no entrance animation inside sheets (motion \u00a74.4)",
     "tokens": [],
     "seconds": [],
     "cut": false
@@ -8729,7 +8401,7 @@
     "status": "mapped"
    },
    "expect": {
-    "text": "tab switch is a cut: no transition (motion §4.1); one wallpaper behind the tabs never moves",
+    "text": "tab switch is a cut: no transition (motion \u00a74.1); one wallpaper behind the tabs never moves",
     "tokens": [],
     "seconds": [],
     "cut": true
@@ -8938,6 +8610,299 @@
     "cut": false
    },
    "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:launch-signed-out",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Launch, signed out",
+   "kind": "policy",
+   "expect": {
+    "text": "Intro (board 1): glow \u2192 mark springs in \u2192 title \u2192 form rises, \u22481.2 s / Every launch while signed out",
+    "tokens": [],
+    "seconds": [
+     1.2
+    ],
+    "cut": false
+   },
+   "firstTime": "Intro (board 1): glow \u2192 mark springs in \u2192 title \u2192 form rises, \u22481.2 s",
+   "again": "Every launch while signed out",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:launch-signed-in",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Launch, signed in",
+   "kind": "policy",
+   "expect": {
+    "text": "No intro. The launch ground cross-fades (\u22640.2 s) to the saved screen / Same",
+    "tokens": [],
+    "seconds": [
+     0.2
+    ],
+    "cut": false
+   },
+   "firstTime": "No intro. The launch ground cross-fades (\u22640.2 s) to the saved screen",
+   "again": "Same",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:sign-in-home",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Sign in \u2192 Home",
+   "kind": "policy",
+   "expect": {
+    "text": "Arrival (board 2): the sign-in screen lifts away, the house photo fades in, the title and chips arrive, the tiles rise with a 60 ms stagger (first screenful only), the tab bar rises; \u22480.8 s / Once per session; a second sign-in after a sign-out plays it again",
+    "tokens": [],
+    "seconds": [
+     0.8
+    ],
+    "cut": false
+   },
+   "firstTime": "Arrival (board 2): the sign-in screen lifts away, the house photo fades in, the title and chips arrive, the tiles rise with a 60 ms stagger (first screenful only), the tab bar rises; \u22480.8 s",
+   "again": "Once per session; a second sign-in after a sign-out plays it again",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:tab-switch",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Tab switch",
+   "kind": "policy",
+   "expect": {
+    "text": "Cut / Cut",
+    "tokens": [],
+    "seconds": [],
+    "cut": true
+   },
+   "firstTime": "Cut",
+   "again": "Cut",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:tab-root-content",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Tab root content",
+   "kind": "policy",
+   "expect": {
+    "text": "Already there (snapshot or live) / Already there",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "firstTime": "Already there (snapshot or live)",
+   "again": "Already there",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:push-to-a-page",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Push to a page",
+   "kind": "policy",
+   "expect": {
+    "text": "System push / System push, every time",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "firstTime": "System push",
+   "again": "System push, every time",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:pushed-page-s-content",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Pushed page's content",
+   "kind": "policy",
+   "expect": {
+    "text": "Already there / Already there",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "firstTime": "Already there",
+   "again": "Already there",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:tile-its-own-page-or-viewer-room-camera-recipe",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Tile \u2192 its own page or viewer** (room, camera, recipe)",
+   "kind": "policy",
+   "expect": {
+    "text": "Zoom (iOS 18+) / Zoom, every time",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "firstTime": "Zoom (iOS 18+)",
+   "again": "Zoom, every time",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:modal-sheet",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Modal sheet",
+   "kind": "policy",
+   "expect": {
+    "text": "System sheet; see [Modals](#44-modals) for content / Same",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "firstTime": "System sheet; see [Modals](#44-modals) for content",
+   "again": "Same",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:network-backed-page-or-sheet-with-nothing-saved",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Network-backed page or sheet with nothing saved",
+   "kind": "policy",
+   "expect": {
+    "text": "Loading gate: spinner after 150 ms (`.page` profile per the owner: \u22651 s, then 500 ms out), content fades in and rises 4 pt / Saved results show at once; fresh data swaps in quietly",
+    "tokens": [],
+    "seconds": [
+     1.0
+    ],
+    "cut": false
+   },
+   "firstTime": "Loading gate: spinner after 150 ms (`.page` profile per the owner: \u22651 s, then 500 ms out), content fades in and rises 4 pt",
+   "again": "Saved results show at once; fresh data swaps in quietly",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:live-value-change",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Live value change",
+   "kind": "policy",
+   "expect": {
+    "text": "Numbers roll (0.2 s); background and tint colours cross-fade (`state`, 0.6 s) / Same",
+    "tokens": [
+     "state"
+    ],
+    "seconds": [
+     0.2,
+     0.6
+    ],
+    "cut": false
+   },
+   "firstTime": "Numbers roll (0.2 s); background and tint colours cross-fade (`state`, 0.6 s)",
+   "again": "Same",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:user-action-toggle-complete-delete-reorder",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "User action** (toggle, complete, delete, reorder)",
+   "kind": "policy",
+   "expect": {
+    "text": "Optimistic change at once; rows insert or remove with the standard list animation / Same",
+    "tokens": [
+     "standard"
+    ],
+    "seconds": [],
+    "cut": false
+   },
+   "firstTime": "Optimistic change at once; rows insert or remove with the standard list animation",
+   "again": "Same",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "policy:resume-reconnect-snapshot-load",
+   "item": null,
+   "itemKind": "policy",
+   "area": "shell",
+   "title": "Resume, reconnect, snapshot load",
+   "kind": "policy",
+   "expect": {
+    "text": "Nothing animates / Nothing",
+    "tokens": [],
+    "seconds": [],
+    "cut": false
+   },
+   "firstTime": "Nothing animates",
+   "again": "Nothing",
+   "scenario": null,
+   "reduceMotion": "motion.md section 8"
+  },
+  {
+   "id": "calibration:primary-button-enabled",
+   "item": null,
+   "itemKind": "component",
+   "area": "design",
+   "title": "PrimaryButton, enabled and disabled (motion gallery)",
+   "kind": "control",
+   "expect": {
+    "text": "the primary button's enabled state changes (`state` cross-fade)",
+    "tokens": [
+     "state"
+    ],
+    "seconds": [],
+    "cut": false
+   },
+   "devices": [
+    "iphone",
+    "duo",
+    "ipad"
+   ],
+   "patterns": [],
+   "status": "shipped",
+   "scenario": "control-calib",
+   "event": "disable",
+   "trigger": {
+    "from": [],
+    "reference": {
+     "launch": "--gallery-fixture",
+     "route": "gallery page motion",
+     "steps": [
+      "Toggle Primary"
+     ]
+    },
+    "native": {
+     "launch": "--gallery-fixture",
+     "route": "gallery page motion",
+     "steps": [
+      "Toggle Primary"
+     ]
+    },
+    "status": "calibrated"
+   },
    "reduceMotion": "motion.md section 8"
   }
  ]

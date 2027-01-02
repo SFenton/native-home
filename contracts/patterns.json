@@ -48,7 +48,7 @@
       "title": "Repeat collection",
       "status": "current",
       "doc": ".agents/patterns/repeat-collection.md",
-      "summary": "configured record lists, grids and carousels with keyed cell reuse.",
+      "summary": "configured record lists, grids, carousels and strips with keyed cell reuse.",
       "keywords": [
         "repeat",
         "collection",
@@ -824,7 +824,7 @@
       "title": "Media remote",
       "status": "current",
       "doc": ".agents/patterns/media-remote.md",
-      "summary": "the media remote sheet (the 3\u00d73 remote grid with power, and the Remote/Apps/Devices/Hue Sync sections) shared by every TV in the house.",
+      "summary": "the media remote sheet (the 3×3 remote grid with power, and the Remote/Apps/Devices/Hue Sync sections) shared by every TV in the house.",
       "keywords": [
         "media remote",
         "tv",
@@ -1747,120 +1747,6 @@
       "supersededBy": null
     },
     {
-      "id": "vacuum-sheet",
-      "title": "Vacuum sheet",
-      "status": "current",
-      "doc": ".agents/patterns/vacuum-sheet.md",
-      "summary": "the robot vacuum sheet (map, status, Controls/Rooms/Auto-Clean/Dock/Info tabs, area editor, cleaning report).",
-      "keywords": [
-        "vacuum",
-        "robot",
-        "clean",
-        "rooms",
-        "dock",
-        "auto-clean",
-        "area editor",
-        "cleaning report"
-      ],
-      "web": [
-        "src/components/hass/VacuumCard.tsx"
-      ],
-      "canonical": {
-        "apple": [
-          {
-            "path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIVacuumView.swift",
-            "symbol": "UKServerUIVacuumView"
-          }
-        ]
-      },
-      "owns": [
-        "apple/Sources/HassUI/Features/Vacuums/Vacuum*.swift",
-        "apple/Sources/HassCore/Vacuums/Vacuum*.swift",
-        "apple/Sources/HassUI/Features/Vacuums/VacuumSheet.swift"
-      ],
-      "guards": [],
-      "related": {
-        "patterns": []
-      },
-      "supersedes": [],
-      "supersededBy": null
-    },
-    {
-      "id": "vacuum-lowering",
-      "title": "Vacuum kinds built from generic parts",
-      "status": "current",
-      "doc": ".agents/patterns/vacuum-lowering.md",
-      "summary": "the vacuum-control kinds the compiler rewrites into generic parts, and the ones that stay native.",
-      "keywords": [
-        "vacuum",
-        "lowering",
-        "vacuum-control",
-        "state-tile",
-        "bound-control"
-      ],
-      "web": [],
-      "canonical": {
-        "apple": [
-          {
-            "path": "apple/Sources/HassCore/ServerUIComposition/ServerUIVacuumLowering.swift",
-            "symbol": "ServerUIVacuumLowering"
-          }
-        ]
-      },
-      "owns": [
-        "apple/Sources/HassCore/ServerUIComposition/ServerUIVacuumLowering*.swift"
-      ],
-      "guards": [],
-      "related": {
-        "patterns": [
-          "vacuum-sheet"
-        ]
-      },
-      "supersedes": [],
-      "supersededBy": null
-    },
-    {
-      "id": "valetudo-map",
-      "title": "Mapped map",
-      "status": "current",
-      "doc": ".agents/patterns/valetudo-map.md",
-      "summary": "decoding and drawing a Mapped map (rooms, walls, robot, dock, paths, areas).",
-      "keywords": [
-        "map",
-        "valetudo",
-        "floor plan",
-        "walls",
-        "robot position",
-        "no-go",
-        "path"
-      ],
-      "web": [
-        "src/components/hass/ValetudoMapCard.tsx"
-      ],
-      "canonical": {
-        "apple": [
-          {
-            "path": "apple/Sources/HassUI/UIKitPort/Features/Vacuums/UKValetudoMapView.swift",
-            "symbol": "UKValetudoMapView"
-          },
-          {
-            "path": "apple/Sources/HassCore/Vacuums/ValetudoMap.swift",
-            "symbol": "ValetudoMap"
-          }
-        ]
-      },
-      "owns": [
-        "apple/Sources/HassCore/Vacuums/ValetudoMap*.swift",
-        "apple/Sources/HassCore/Vacuums/MapAreaEdit.swift"
-      ],
-      "guards": [],
-      "related": {
-        "patterns": []
-      },
-      "supersedes": [],
-      "supersededBy": null
-    },
-    {
       "id": "house-config-facade",
       "title": "House configuration facades",
       "status": "current",
@@ -2452,14 +2338,14 @@
             "symbol": "UKMapControlsView"
           },
           {
-            "path": "apple/Sources/HassCore/Vacuums/MapControlFit.swift",
+            "path": "apple/Sources/HassCore/ServerUIComposition/MapControlFit.swift",
             "symbol": "MapControlFit"
           }
         ]
       },
       "owns": [
-        "apple/Sources/HassCore/Vacuums/MapControlFit.swift",
-        "apple/Sources/HassCore/Vacuums/MapOrientation.swift",
+        "apple/Sources/HassCore/ServerUIComposition/MapControlFit.swift",
+        "apple/Sources/HassCore/ServerUIComposition/MapOrientation.swift",
         "apple/Sources/HassCore/ServerUIComposition/ServerUIMapControls*.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKMapControlsView.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIMapControls.swift"
@@ -2467,8 +2353,7 @@
       "guards": [],
       "related": {
         "patterns": [
-          "valetudo-map",
-          "overlay"
+          "picture-surface"
         ]
       },
       "supersedes": [],
@@ -3059,6 +2944,30 @@
       },
       "supersedes": [],
       "supersededBy": null
+    },
+    {
+      "id": "picture-surface",
+      "title": "Picture surface",
+      "status": "current",
+      "doc": ".agents/patterns/picture-surface.md",
+      "summary": "Generic image and vector surface.",
+      "keywords": [
+        "picture",
+        "surface"
+      ],
+      "web": [],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPictureSurfaceView.swift",
+            "symbol": "UKServerUIPictureSurfaceView"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIPictureSurface*.swift"
+      ],
+      "guards": []
     }
   ]
 }

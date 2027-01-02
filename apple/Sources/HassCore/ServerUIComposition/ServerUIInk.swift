@@ -42,3 +42,11 @@ public struct ServerUIInk: Equatable, Sendable {
     /// The colour for an appearance.
     public func color(isDark: Bool) -> Color { isDark ? dark : light }
 }
+
+/// An authored ink and its optional rule, evaluated in the current item scope.
+public struct ServerUIRuledInk: Equatable, Sendable {
+    public let ink: ServerUIInk
+    public let rule: ServerUIConditional<ServerUIInk>?
+    public init(_ ink: ServerUIInk, rule: ServerUIConditional<ServerUIInk>? = nil) { self.ink=ink; self.rule=rule }
+    public func resolve(_ reader: any ServerUIReading) -> ServerUIInk { ink.ruled(rule,in:reader) }
+}

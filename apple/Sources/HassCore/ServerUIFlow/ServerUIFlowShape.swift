@@ -33,6 +33,21 @@ public indirect enum ServerUIFlowShape: Equatable, Sendable {
         }
     }
 
+    public func matches(_ value: JSONValue) -> Bool {
+        switch (self, value) {
+        case (.any, _): return true
+        case (.never, _): return false
+        case (.null, .null), (.boolean, .bool), (.number, .number), (.string, .string):
+            if case .number(let integer) = self, let number = value.number, integer && number.rounded() != number { return false }
+            if case .string(_, let values) = self, let values, let text = value.string { return values.contains(text) }
+            return true
+        case (.array(let item), .array(let values)): return values.allSatisfy { item.matches($0) }
+        case (.object(let fields), .object(let values)): return fields.allSatisfy { key, field in values[key].map { field.shape.matches($0) } ?? field.isOptional } && values.keys.allSatisfy { fields[$0] != nil }
+        case (.union(let shapes), _): return shapes.contains { $0.matches(value) }
+        default: return false
+        }
+    }
+
     /// The kinds of the members of a shape.
     public enum Kind: String, Sendable, CaseIterable { case null, boolean, number, string, array, object, any, never, union }
 

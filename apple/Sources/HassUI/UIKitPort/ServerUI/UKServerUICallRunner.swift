@@ -118,6 +118,7 @@ final class UKServerUICallRunner {
         case .string(let value): return .string(value)
         case .number(let value): return .number(value)
         case .bool(let value): return .boolean(value)
+        case .array(let value): return .list(value)
         default: return nil
         }
     }
@@ -145,7 +146,7 @@ final class UKServerUICallRunner {
              entities: [(entityID: String, value: ServerUICallService.Optimistic)],
              clearing: OptimisticOverlay.ClearRule = .liveChange, revertAfter: TimeInterval? = nil,
              completion: (@MainActor (Bool) -> Void)? = nil,
-             policy: ServerUIActionEngine.DuplicatePolicy = .latest) -> Int? {
+             policy: ServerUIActionEngine.DuplicatePolicy = .latest, reading: (any ServerUIReading)? = nil) -> Int? {
         guard context.caller != nil else { completion?(false); return nil }
         if policy == .ignore, engine.isSending(site) { return nil }
         nextFailureID += 1; let id = nextFailureID
@@ -162,10 +163,10 @@ final class UKServerUICallRunner {
         }
         normalized.optimistic += call.optimisticEntries
         let generation = engine.nextGeneration(site)
-        engine.prepare(normalized, controlKey: site, visualSite: site, generation: generation)
+        engine.prepare(normalized, controlKey: site, visualSite: site, generation: generation, reading: reading)
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
-            let outcome = await self.engine.call(normalized, controlKey: site, visualSite: site, policy: policy, generation: generation)
+            let outcome = await self.engine.call(normalized, controlKey: site, visualSite: site, policy: policy, generation: generation, reading: reading)
             if outcome.state == .failed { self.recordFailure(site, id: id) }
             self.revision += 1; completion?(outcome.state == .succeeded)
         }
