@@ -43,8 +43,14 @@ class RegistryAgainstSchemaTests(unittest.TestCase):
 
     def test_room_card_kinds_match_the_native_enum(self):
         text = ROOM.read_text(encoding="utf-8")
-        enum = re.search(r"enum ServerUIRemoteFamily.*?\n    case ([^\n]+)\n    case wakeLight = \"wake-light\"", text, re.S)
-        native = {c.strip() for c in enum.group(1).split(",")} - {"wakeLight"} | {"wake-light"}
+        enum = re.search(r"enum ServerUIRemoteFamily[^{]*\{(.*?)\n\}", text, re.S)
+        self.assertIsNotNone(enum)
+        native = set()
+        for line in re.findall(r"^\s*case\s+(.+)$", enum.group(1), re.M):
+            for case in line.split(","):
+                match = re.fullmatch(r"\s*(\w+)(?:\s*=\s*\"([^\"]+)\")?\s*", case)
+                self.assertIsNotNone(match, case)
+                native.add(match.group(2) or match.group(1))
         registry = {k["room_kind"] for k in KINDS["kinds"] if k.get("room_kind")}
         self.assertEqual(registry, native)
 

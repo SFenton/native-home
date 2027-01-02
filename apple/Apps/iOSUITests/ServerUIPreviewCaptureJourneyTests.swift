@@ -43,7 +43,7 @@ final class ServerUIPreviewCaptureJourneyTests: XCTestCase {
         let family = FentonHomeApp.family == .iPad ? "ipad" : "iphone"
         func shot(_ step: String) {
             usleep(800_000)
-            keepScreenshot(app, "native-\(family)-\(step)-after")
+            keepScreenshot(app, "native-\(family)-\(step)\(step == "rooms-grid-before" ? "" : "-after")")
         }
         func button(_ id: String) -> XCUIElement { app.buttons[id].firstMatch }
         func room(_ letter: String) -> XCUIElement { app.buttons.matching(label: letter).firstMatch }

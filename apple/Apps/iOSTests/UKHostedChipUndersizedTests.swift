@@ -63,14 +63,23 @@ final class UKHostedChipUndersizedTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(fitted.size.height, 150 / 1.18 - 0.5)
             XCTAssertEqual(cell.contentView.layer.cornerRadius, 0)
             let host = UKServerUICellHost(scope: .init(index: 0), content: tile)
+            host.minHeight = 44
             cell.configure(host, aspect: 1.18)
             XCTAssertEqual(cell.contentView.layer.cornerRadius, 0)
             XCTAssertFalse(cell.contentView.layer.masksToBounds)
+            cell.frame = CGRect(origin: .zero, size: fitted.size)
+            cell.layoutIfNeeded()
+            host.layoutIfNeeded()
+            tile.layoutIfNeeded()
+            XCTAssertGreaterThanOrEqual(tile.bounds.height + 1, tile.bounds.width / 1.18)
+            XCTAssertEqual(tile.bounds.height, fitted.size.height, accuracy: 1)
+            if category == .accessibilityExtraExtraExtraLarge {
+                XCTAssertGreaterThanOrEqual(tile.bounds.height, tile.gridHeight(forWidth: tile.bounds.width) - 1)
+            }
             cell.configure(UIView())
             XCTAssertEqual(cell.contentView.layer.cornerRadius, 12)
             XCTAssertTrue(cell.contentView.layer.masksToBounds)
         }
-
     }
 
     func testUIKitReaderForwardsKeyedAppState() {

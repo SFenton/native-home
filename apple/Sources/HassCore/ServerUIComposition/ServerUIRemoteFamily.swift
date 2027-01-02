@@ -2,8 +2,8 @@ import Foundation
 
 /// The authored families a media remote device tile can draw.
 public enum ServerUIRemoteFamily: String, CaseIterable, Sendable {
-    case air, appliance, fan, grill, laundry, light, media, power, vacuum, vent
-    case wakeLight = "wake-light"
+    case air, appliance, fan, laundry, light, media, power, vent
+    case cooking = "grill", cleaning = "vacuum", scheduledLight = "wake-light"
 }
 
 public extension ServerUICompositionDocument {

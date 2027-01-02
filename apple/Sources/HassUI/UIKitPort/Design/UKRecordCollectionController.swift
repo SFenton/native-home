@@ -581,6 +581,7 @@ final class UKRecordCardCell: UICollectionViewCell {
         contentView.backgroundColor = own ? .clear : .secondarySystemGroupedBackground
         contentView.layer.cornerRadius = own ? 0 : 12
         contentView.layer.masksToBounds = !own
+        if let host = view as? UKServerUICellHost { host.fillsHeight = own && aspect != nil }
         guard let view else { hosted?.removeFromSuperview(); hosted = nil; return }
         guard hosted !== view else { return }
         hosted?.removeFromSuperview()

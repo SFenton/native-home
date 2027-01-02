@@ -75,13 +75,13 @@ final class UKServerUIRemoteAtom: UIView, UKGridWrapping {
     typealias D = ServerUICompositionDocument
     private static func family(_ kind: ServerUIRemoteFamily, icon: String) -> ColorFamily {
         switch kind {
-        case .light, .wakeLight: icon == "mdi:heat-wave" ? .power : .lights
+        case .light, .scheduledLight: icon == "mdi:heat-wave" ? .power : .lights
         case .air, .fan: .air
         case .vent: .vents
-        case .vacuum, .appliance, .laundry: .cleaning
+        case .cleaning, .appliance, .laundry: .cleaning
         case .media: .media
         case .power: .power
-        case .grill: .cooking
+        case .cooking: .cooking
         }
     }
     private let column = UKColumnView(spacing: HassTokens.Spacing.m)
