@@ -10,7 +10,7 @@ import Testing
 struct ServerUIOperandCapabilityTests {
     private func corpus(_ file: String) throws -> JSONValue {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent(ServerUIContractCorpusTests.corpusFile(file))
-        return try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
+        return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
     }
 
     private func decode(_ json: JSONValue) throws -> ServerUICompositionPublication {

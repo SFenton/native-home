@@ -22,7 +22,7 @@ struct ServerUIStyleTests {
     }
 
     private func publication(_ file: String) throws -> ServerUICompositionPublication {
-        let bytes = try ServerUIContractCorpusTests.data( Self.directory.appendingPathComponent("accept/\(file).json"))
+        let bytes = try Data(contentsOf: Self.directory.appendingPathComponent("accept/\(file).json"))
         return try HouseConfigSource.$scoped.withValue(Self.house) { try ServerUICompositionPublication.decode(bytes) }
     }
 

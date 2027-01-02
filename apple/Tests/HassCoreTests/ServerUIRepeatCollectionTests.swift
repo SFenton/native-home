@@ -60,7 +60,7 @@ struct ServerUIRepeatCollectionTests {
         let files = try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix("repeat-collection-") }.sorted()
         #expect(!files.isEmpty)
         for file in files {
-            let json = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( root.appendingPathComponent(file)))
+            let json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: root.appendingPathComponent(file)))
             let raw = try #require(json["props"])
             var props = ServerUIRepeatCollection(layout: .list)
             props.key = raw["key"]?.array?.compactMap(\.string)

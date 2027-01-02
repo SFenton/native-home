@@ -69,7 +69,7 @@ struct StateGoldenTests {
     private struct Golden: Decodable, Sendable { let pin: String; let hassCoreTree: String; let rowCount: Int; let rows: [String: JSONValue] }
 
     private static func load<T: Decodable>(_ type: T.Type, _ name: String) -> T {
-        do { return try JSONDecoder().decode(T.self, from: ServerUIContractCorpusTests.data( directory.appendingPathComponent(name))) }
+        do { return try JSONDecoder().decode(T.self, from: Data(contentsOf: directory.appendingPathComponent(name))) }
         catch { fatalError("StateGolden/\(name): \(error)") }
     }
 
@@ -79,7 +79,7 @@ struct StateGoldenTests {
     static let kinds: [String: Kind] = {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("tools/state_space/kinds.json")
-        guard let registry = try? JSONDecoder().decode(Registry.self, from: ServerUIContractCorpusTests.data( url)) else { fatalError("kinds.json") }
+        guard let registry = try? JSONDecoder().decode(Registry.self, from: Data(contentsOf: url)) else { fatalError("kinds.json") }
         return Dictionary(uniqueKeysWithValues: registry.kinds.map { ($0.id, $0) })
     }()
 

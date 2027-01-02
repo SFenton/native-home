@@ -22,7 +22,7 @@ import Testing
     private func publication(_ components: String, extra: [String], localState: String? = nil,
                              tweak: (inout [String: JSONValue]) -> Void = { _ in }) throws -> JSONValue {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url)),
+        guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)),
               case .object(var document)? = root["document"], case .array(var pages)? = document["pages"],
               case .object(var page) = pages[2], case .array(var sources)? = document["dataSources"] else { throw E(.invalidValue, "") }
         let decoder = JSONDecoder()
@@ -305,7 +305,7 @@ import Testing
     @Test func aRepeatBoundToggleAdmitsItemAndIndexRulesAndCalls() throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("ContractCorpus/accept/repeat-vertical.json")
-        guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url)),
+        guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)),
               case .object(var document)? = root["document"],
               case .array(var pages)? = document["pages"],
               case .object(var page) = pages[2],

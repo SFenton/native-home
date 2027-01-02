@@ -9,11 +9,11 @@ import Testing
 @MainActor
 struct ServerUITileContractTests {
     private func publication(_ file: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json")))
+        try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json")))
     }
 
     private func genericGridPublication(_ file: String) throws -> ServerUICompositionPublication {
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json"))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json"))
         guard case .object(var envelope) = try JSONDecoder().decode(JSONValue.self, from: bytes),
               case .object(var document) = envelope["document"], case .array(var pages) = document["pages"],
               case .object(var page) = pages[2], case .array(var nodes) = page["components"],
@@ -127,7 +127,7 @@ struct ServerUITileContractTests {
             ("tile-swipe-options-rest-track", ServerUICompositionError.Code.unknownVariant, "/document/pages/2/components/0/props/swipe/rest"),
             ("tile-layout-options-density", ServerUICompositionError.Code.unknownField, "/document/pages/2/components/0/props/density"),
         ] {
-            let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("reject/\(file).json"))
+            let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("reject/\(file).json"))
             #expect(throws: ServerUICompositionError(code, pointer)) { try ServerUICompositionPublication.decode(bytes) }
         }
     }

@@ -13,7 +13,7 @@ import Testing
                                             drawsSymbol: { $0 != "demo.symbol.that.does.not.exist" })
 
     private func group(horizontal: String, priority: String = "normal", rail: String = "eligible") throws -> D.ChromeGroup {
-        var json = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( fixtureURL))
+        var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixtureURL))
         let path = ["document", "navigation", "chrome", "groups", "0"]
         func set(_ value: JSONValue, _ keys: [String]) {
             func walk(_ node: JSONValue, _ keys: ArraySlice<String>) -> JSONValue {
@@ -50,7 +50,7 @@ import Testing
     }
 
     @Test func theCoreSymbolNameIsTheAuthoredNameWhateverTheDeviceDraws() throws {
-        let symbol = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( fixtureURL)).document.navigation.tabs[0].icon
+        let symbol = try ServerUICompositionPublication.decode(Data(contentsOf: fixtureURL)).document.navigation.tabs[0].icon
         let before = symbol.name
         // Core reads no process-global: facts only change an answer when a caller asks them (`older.symbol`), never `Symbol.name`.
         #expect(older.symbol("demo.symbol.that.does.not.exist") == ServerUIDeviceFacts.fallbackSymbol)

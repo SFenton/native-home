@@ -10,7 +10,7 @@ import Testing
 struct ServerUIDeviceProvidersTests {
     func publication() throws -> ServerUICompositionPublication {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUIDeviceProvidersFixture.json")
-        return try .decode(ServerUIContractCorpusTests.data( url))
+        return try .decode(Data(contentsOf: url))
     }
 
     func store() -> EntityStore {
@@ -218,7 +218,7 @@ struct ServerUIDeviceProvidersTests {
 
     @Test func suppliedPrivateRecipeHasExactNativeCapabilityClosure() throws {
         guard let path = ProcessInfo.processInfo.environment["SDUI_DEVICE_RECIPE"] else { return }
-        let value = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( URL(fileURLWithPath: path)))
+        let value = try ServerUICompositionPublication.decode(Data(contentsOf: URL(fileURLWithPath: path)))
         #expect(value.document.pages.count > 16)
         #expect(value.document.dataSources.count > 100)
     }

@@ -11,7 +11,7 @@ import Testing
 struct ServerUITodoCollectionTests {
     private func corpus(_ name: String) throws -> ServerUICompositionPublication {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(name).json")
-        return try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url))
+        return try ServerUICompositionPublication.decode(Data(contentsOf: url))
     }
 
     private func collections(_ publication: ServerUICompositionPublication) -> [String: ServerUICompositionDocument.TodoCollection] {

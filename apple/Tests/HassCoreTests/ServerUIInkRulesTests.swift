@@ -21,7 +21,7 @@ import Testing
 
     private static func nodes(_ file: String) throws -> [ServerUICompositionDocument.Component] {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json")
-        return try all(ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url)).document.pages[2].surface.components)
+        return try all(ServerUICompositionPublication.decode(Data(contentsOf: url)).document.pages[2].surface.components)
     }
 
     private static func rgb(_ red: Int, _ green: Int, _ blue: Int) -> ServerUIInk.Color { .init(rgb: ServerUIRGB(red: red, green: green, blue: blue)) }

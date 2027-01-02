@@ -132,7 +132,7 @@ struct ServerUIFormFlowEvaluationTests {
             .filter { $0.hasPrefix("form-flow-") && $0.hasSuffix(".json") }
             .sorted()
         return files.compactMap { file in
-            guard let data = try? ServerUIContractCorpusTests.data( directory.appendingPathComponent(file)),
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(file)),
                   let value = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
             return Case(file: String(file.dropLast(5)), value: value)
         }

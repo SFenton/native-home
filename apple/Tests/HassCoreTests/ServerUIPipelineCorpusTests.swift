@@ -26,7 +26,7 @@ struct ServerUIPipelineCorpusTests {
     nonisolated static let cases: [Case] = {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0.hasSuffix(".json") }.sorted()
         return names.compactMap { name in
-            guard let data = try? ServerUIContractCorpusTests.data( directory.appendingPathComponent(name)),
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
                   let file = try? JSONDecoder().decode(JSONValue.self, from: data) else { return nil }
             return Case(name: String(name.dropLast(5)), file: file)
         }

@@ -258,7 +258,7 @@ import Testing
     @Test func declaringLevelsDoesNotMakeModalPushesLeaveTheSheet() throws {
         let state = try ServerUINavigationState(catalog: compositionCatalog())
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ContractCorpus/accept/sheet-modal-push-from-level.json")
-        let publication = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( source))
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: source))
         #expect(publication.document.declaresSheetLevels)
         #expect(!publication.document.pushLeavesSheet(to: "modal-target"))
         #expect(!publication.document.pushLeavesSheet(to: "level-one"))
@@ -347,7 +347,7 @@ import Testing
 
     private func compositionCatalog(initialTab: String? = "tab-alpha", sharedRoot: Bool = false) throws -> ServerUINavigationCatalog {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        var root = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( file)) as? [String: Any])
+        var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
         var navigation = try #require(document["navigation"] as? [String: Any])
         navigation["initialTabId"] = initialTab.map { $0 as Any } ?? NSNull()

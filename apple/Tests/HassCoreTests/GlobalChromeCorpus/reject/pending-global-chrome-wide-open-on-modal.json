@@ -8,15 +8,16 @@
     "sh.actions.navigation@1",
     "sh.assets.publisher@1",
     "sh.backdrop@1",
+    "sh.badge-nodes@1",
     "sh.badges@1",
     "sh.bindings@1",
     "sh.chrome@1",
     "sh.composition@1",
     "sh.grid@1",
-    "sh.home-status@1",
     "sh.operands@1",
     "sh.page-wide-open@1",
     "sh.page@1",
+    "sh.pipeline@1",
     "sh.sheet@1",
     "sh.shell@1",
     "sh.state-style@1",
@@ -642,25 +643,69 @@
       {
         "id": "lights",
         "kind": "model",
-        "model": "home-status@1",
+        "model": "pipeline@1",
         "inputs": {
-          "projection": "lights",
-          "format": "summary",
-          "entityIds": [
-            {
+          "title": "Lights",
+          "parameters": [],
+          "request": {
+            "type": "none",
+            "value": {
               "type": "literal",
-              "value": "light.demo_study"
+              "value": {
+                "count": 18,
+                "total": 24,
+                "unavailableCount": 0,
+                "state": "active",
+                "stateText": "18 On",
+                "isActive": true,
+                "phase": "ready"
+              }
             }
-          ]
-        },
-        "labels": {
-          "idle": "All Off",
-          "active": "On",
-          "countSuffix": " On",
-          "loading": "Loading",
-          "unavailable": "Unavailable",
-          "empty": "No lights",
-          "hidden": "Hidden"
+          },
+          "steps": [],
+          "output": {
+            "kind": "record"
+          },
+          "schema": {
+            "kind": "object",
+            "fields": {
+              "count": {
+                "shape": {
+                  "kind": "number"
+                }
+              },
+              "total": {
+                "shape": {
+                  "kind": "number"
+                }
+              },
+              "unavailableCount": {
+                "shape": {
+                  "kind": "number"
+                }
+              },
+              "state": {
+                "shape": {
+                  "kind": "string"
+                }
+              },
+              "stateText": {
+                "shape": {
+                  "kind": "string"
+                }
+              },
+              "isActive": {
+                "shape": {
+                  "kind": "boolean"
+                }
+              },
+              "phase": {
+                "shape": {
+                  "kind": "string"
+                }
+              }
+            }
+          }
         }
       }
     ],

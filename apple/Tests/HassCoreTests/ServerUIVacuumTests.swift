@@ -8,13 +8,13 @@ import Testing
 @Suite struct ServerUIVacuumTests {
     static func descriptor() throws -> ServerUIVacuumDescriptor {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUIVacuumDescriptorFixture.json")
-        return try JSONDecoder().decode(ServerUIVacuumDescriptor.self, from: ServerUIContractCorpusTests.data( url))
+        return try JSONDecoder().decode(ServerUIVacuumDescriptor.self, from: Data(contentsOf: url))
     }
 
     private func publication(primitive: [String: Any], source: String = "source-robot",
                              edit: (inout [String: Any]) throws -> Void = { _ in }) throws -> ServerUICompositionPublication {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var root = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( folder.appendingPathComponent("ServerUICompositionFixture.json"))) as? [String: Any])
+        var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("ServerUICompositionFixture.json"))) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
         var sources = try #require(document["dataSources"] as? [[String: Any]])
         let descriptor = try JSONSerialization.jsonObject(with: JSONEncoder().encode(Self.descriptor()))

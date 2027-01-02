@@ -8,7 +8,7 @@ import Testing
 @Suite struct ServerUIExtensionRouteTests {
     private func bytes(capabilities: [String] = ["sh.native-extensions@1"], change: (inout [String: Any]) throws -> Void = { _ in }) throws -> Data {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        var root = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( file)) as? [String: Any])
+        var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
         let page = try #require((document["pages"] as? [[String: Any]])?.first?["id"] as? String)
         let modal = try #require((document["modals"] as? [[String: Any]])?.first?["id"] as? String)

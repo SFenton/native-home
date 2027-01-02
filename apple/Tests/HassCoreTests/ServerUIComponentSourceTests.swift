@@ -12,12 +12,12 @@ struct ServerUIComponentSourceTests {
     typealias Builder = ServerUIComponentExpansion.Builder
 
     private static func publication(_ file: String) throws -> JSONValue {
-        var parser = try ServerUICompositionJSON(ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(file)))
+        var parser = try ServerUICompositionJSON(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(file)))
         return try parser.parse()
     }
 
     private static func decode(_ file: String) throws -> ServerUICompositionPublication {
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(file))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(file))
         return try HouseConfigSource.$scoped.withValue(HouseConfigSource()) { try ServerUICompositionPublication.decode(bytes) }
     }
 

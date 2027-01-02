@@ -6,7 +6,7 @@ struct ServerUIScheduleEditorTests {
     private typealias E = ServerUICompositionError
     private func fixture(_ name: String = "basic") throws -> JSONValue {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/schedule-editor-\(name).json")
-        return try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
+        return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
     }
     private func bytes(_ value: JSONValue) throws -> Data { try JSONEncoder().encode(value) }
     private func mutation(_ edit: (inout [String: JSONValue]) -> Void) throws -> JSONValue {

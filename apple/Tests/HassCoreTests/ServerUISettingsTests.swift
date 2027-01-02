@@ -13,7 +13,7 @@ import Testing
                              capabilities: [String] = [], target: Set<String>? = nil,
                              edit: (inout [String: JSONValue]) -> Void = { _ in }) throws -> P {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        var root = try JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( url)) as! [String: Any]
+        var root = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [String: Any]
         var document = root["document"] as! [String: Any]
         var pages = document["pages"] as! [[String: Any]]
         let symbol: JSONValue = .object(["type": .string("sf-symbol"), "name": .string("gearshape"),

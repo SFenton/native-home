@@ -266,7 +266,7 @@ struct ServerUIFlowSessionTests {
 
     @Test func theUpcomingChoresFlowOfTheCorpusRunsThroughASession() async throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "ContractCorpus/accept/list-parts-row-action.json")
-        let publication = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url))
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: url))
         var found: ServerUIFlow?
         for case .pipeline("upcoming", let flow) in publication.document.dataSources { found = flow }
         let flow = try #require(found)
@@ -784,7 +784,7 @@ struct ServerUIFlowSessionTests {
     /// A flow that reads `clock` runs again when the app's clock moves a minute, on the answer it already has: the service is called once.
     @Test func aFlowThatReadsTheClockRunsAgainWhenTheMinuteMovesWithoutCallingTheServiceAgain() async throws {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "ContractCorpus/accept/list-parts-row-action.json")
-        let publication = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url))
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: url))
         var found: ServerUIFlow?
         for case .pipeline("upcoming", let flow) in publication.document.dataSources { found = flow }
         let flow = try #require(found)
@@ -822,7 +822,7 @@ struct ServerUIFlowSessionTests {
 
     private static func corpusFlow(_ file: String, _ id: String) throws -> ServerUIFlow {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "ContractCorpus/accept/\(file).json")
-        let publication = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url))
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: url))
         for case .pipeline(let source, let flow) in publication.document.dataSources where source == id { return flow }
         throw Boom()
     }

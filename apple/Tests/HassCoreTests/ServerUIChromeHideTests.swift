@@ -13,7 +13,7 @@ struct ServerUIChromeHideTests {
 
     private static func document(_ name: String) throws -> D {
         let corpus = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("GlobalChromeCorpus/accept", isDirectory: true)
-        let data = try ServerUIContractCorpusTests.data( corpus.appendingPathComponent("global-chrome-\(name).json"))
+        let data = try Data(contentsOf: corpus.appendingPathComponent("global-chrome-\(name).json"))
         return try ServerUICompositionPublication.decode(data).document
     }
 

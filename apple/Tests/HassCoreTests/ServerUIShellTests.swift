@@ -10,7 +10,7 @@ import Testing
 
     private func fixture(_ name: String) throws -> JSONValue {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(name)
-        return try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
+        return try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
     }
 
     private func publication(pinned: Bool = false, header: Bool = false, atoms: Bool = false, coordinated: Bool = false,
@@ -184,11 +184,11 @@ import Testing
     private func publication(columns: Bool = false, adaptive: Bool = false, capabilities: [String] = [],
                              components edit: (inout [JSONValue]) throws -> Void = { _ in }) throws -> ServerUICompositionPublication {
         let directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        var root = try object(JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( directory.appendingPathComponent("ServerUICompositionFixture.json"))))
+        var root = try object(JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: directory.appendingPathComponent("ServerUICompositionFixture.json"))))
         var document = try object(root["document"])
         var pages = try #require(document["pages"]?.array)
         var page = try object(pages[2])
-        let fragment = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( directory.appendingPathComponent("ServerUIRecordsFixture.json")))
+        let fragment = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: directory.appendingPathComponent("ServerUIRecordsFixture.json")))
         var components = try #require(fragment["components"]?.array)
         try edit(&components)
         if columns {

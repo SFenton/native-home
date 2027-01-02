@@ -73,24 +73,24 @@ struct ServerUIDraftCompileTests {
     func compilesTheNamedPublication() async throws {
         let environment = ProcessInfo.processInfo.environment
         let path = try #require(environment["PARITY_DRAFT_PUBLICATION"]), out = try #require(environment["PARITY_DRAFT_RESULT"])
-        let report = await Self.report(for: try ServerUIContractCorpusTests.data( URL(fileURLWithPath: path)))
+        let report = await Self.report(for: try Data(contentsOf: URL(fileURLWithPath: path)))
         let data = try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])
         try data.write(to: URL(fileURLWithPath: out), options: .atomic)
     }
 
     @Test func reportsAnAcceptedFileAsOk() async throws {
-        let report = await Self.report(for: try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("accept/action-rules-row.json")))
+        let report = await Self.report(for: try Data(contentsOf: Self.corpus.appendingPathComponent("accept/action-rules-row.json")))
         #expect(report["ok"] as? Bool == true)
     }
 
     @Test func reportsARejectedFileWithItsFirstIssue() async throws {
         let index = try #require(JSONSerialization.jsonObject(
-            with: ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("index.json"))) as? [String: Any])
+            with: Data(contentsOf: Self.corpus.appendingPathComponent("index.json"))) as? [String: Any])
         let cases = try #require(index["cases"] as? [[String: Any]])
         let item = try #require(cases.first { $0["outcome"] as? String == "reject" && $0["houseScripts"] == nil && $0["pending"] == nil })
         let issue = try #require(item["issue"] as? [String: Any])
         let file = try #require(item["file"] as? String)
-        let report = await Self.report(for: try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent(file)))
+        let report = await Self.report(for: try Data(contentsOf: Self.corpus.appendingPathComponent(file)))
         #expect(report["ok"] as? Bool == false)
         #expect(report["code"] as? String == issue["code"] as? String)
         #expect(report["pointer"] as? String == issue["pointer"] as? String)
@@ -137,7 +137,7 @@ struct ServerUIDraftCompileTests {
 
     /// A synthetic publication that decodes but that the app refuses at acceptance: a chip fill too light for white text.
     @Test func reportsAChipFillTheAppRefusesThoughItDecodes() async throws {
-        let base = try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("accept/appearance-fill.json"))
+        let base = try Data(contentsOf: Self.corpus.appendingPathComponent("accept/appearance-fill.json"))
         for (light, expected) in [((67, 160, 71), false), ((47, 111, 49), true)] {
             var value = try JSONSerialization.jsonObject(with: base)
             #expect(Self.paintChips(&value, red: light.0, green: light.1, blue: light.2) > 0)
@@ -162,7 +162,7 @@ struct ServerUIDraftCompileTests {
 
 extension ServerUIDraftCompileTests {
     private static func corpusJSON(_ name: String) throws -> [String: Any] {
-        try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( corpus.appendingPathComponent(name))) as? [String: Any])
+        try #require(JSONSerialization.jsonObject(with: Data(contentsOf: corpus.appendingPathComponent(name))) as? [String: Any])
     }
 
     /// What the judge refuses or does not publish is reported at its own stage, never as accepted.
@@ -198,7 +198,7 @@ extension ServerUIDraftCompileTests {
     }
 
     @Test func reportsWhatOnlyADeviceChecksOnSuccess() async throws {
-        let bytes = try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("accept/action-rules-row.json"))
+        let bytes = try Data(contentsOf: Self.corpus.appendingPathComponent("accept/action-rules-row.json"))
         let report = await Self.report(for: bytes)
         #expect(report["unchecked"] as? [String] == ServerUIAcceptance.uncheckedOnDevice)
     }
@@ -269,7 +269,7 @@ extension ServerUIDraftCompileTests {
         let cache = HouseConfigCache(fileURL: root.appendingPathComponent("live/HouseConfig.json"))
         try cache.save(DemoHouse.config, hash: nil, server: previewServer)
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        let publication = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( fixture))
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: fixture))
         let stager = try ServerUIAssetStager(partition: partition, partitionDirectory: root, transport: FixtureAssets())
         do {
             let staged = try await stager.stage(publication, documentDigest: publication.documentSha256)

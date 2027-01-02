@@ -49,7 +49,7 @@ struct ServerUIHttpTests {
     }
     @Test func demoHouseHTTPPageCompiles() throws {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ContractCorpus/accept/http-request-valid.json")
-        let base = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( fixture))
+        let base = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: fixture))
         let publication = DemoHouseHTTP.publication(base)
         let data = try JSONEncoder().encode(publication)
         let compiled = try ServerUICompositionPublication.decode(data)

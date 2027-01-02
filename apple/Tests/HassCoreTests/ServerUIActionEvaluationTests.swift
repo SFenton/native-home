@@ -281,7 +281,7 @@ final class ServerUIActionEvaluationTests: XCTestCase {
             .filter { $0.lastPathComponent.hasPrefix("action-engine-") }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         XCTAssertEqual(files.count, 60)
         for file in files {
-            let fixture = try JSONDecoder().decode(Evaluation.self, from: ServerUIContractCorpusTests.data( file))
+            let fixture = try JSONDecoder().decode(Evaluation.self, from: Data(contentsOf: file))
             let harness = Harness(fixture.subject)
             var task: Task<ServerUIActionOutcome, Never>?
             var outcome: ServerUIActionOutcome?

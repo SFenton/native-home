@@ -17,7 +17,7 @@ struct ServerUIComponentTemplateTests {
     }
 
     private static func publication(_ file: String) throws -> JSONValue {
-        var parser = try ServerUICompositionJSON(ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(file)))
+        var parser = try ServerUICompositionJSON(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(file)))
         return try parser.parse()
     }
 
@@ -191,7 +191,7 @@ struct ServerUIComponentTemplateTests {
     }
 
     @Test func aWrongDomainEntityIsRefusedAtTheArgument() throws {
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("reject/component-args-entity-id-wrong-domain.json"))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("reject/component-args-entity-id-wrong-domain.json"))
         do {
             _ = try HouseConfigSource.$scoped.withValue(HouseConfigSource()) { try ServerUICompositionPublication.decode(bytes) }
             Issue.record("a vacuum style must refuse a light")

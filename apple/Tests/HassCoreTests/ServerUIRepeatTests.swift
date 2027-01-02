@@ -297,7 +297,7 @@ struct ServerUIRepeatTests {
 
     private static func corpusEnvelope(_ path: String) throws -> [String: Any] {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent(path)
-        return try #require(try JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( url)) as? [String: Any])
+        return try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
     }
 
     @Test func aDocumentThatUsesARepeatMustDeclareIt() throws {

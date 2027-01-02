@@ -45,7 +45,7 @@ import Testing
 
     /// An accepted corpus envelope, changed.
     private static func corpus(_ name: String, _ change: (inout [String: Any]) throws -> Void) throws -> Data {
-        let bytes = try ServerUIContractCorpusTests.data( name == "fixture-home-domains" ? URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json") : ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(name).json"))
+        let bytes = try Data(contentsOf: name == "fixture-home-domains" ? URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json") : ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(name).json"))
         var root = try #require(JSONSerialization.jsonObject(with: bytes) as? [String: Any])
         try change(&root)
         return try JSONSerialization.data(withJSONObject: root)

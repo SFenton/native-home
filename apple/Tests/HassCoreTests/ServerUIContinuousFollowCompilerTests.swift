@@ -5,12 +5,12 @@ import Testing
 @MainActor
 struct ServerUIContinuousFollowCompilerTests {
     private func publication(_ name: String) throws -> JSONValue {
-        var parser = try ServerUICompositionJSON(ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/continuous-follow-\(name).json")))
+        var parser = try ServerUICompositionJSON(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/continuous-follow-\(name).json")))
         return try parser.parse()
     }
 
     private func reject(_ name: String) throws -> ServerUICompositionError? {
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("reject/continuous-follow-\(name).json"))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("reject/continuous-follow-\(name).json"))
         do { _ = try ServerUICompositionPublication.decode(bytes); return nil }
         catch let issue as ServerUICompositionError { return issue }
     }
@@ -40,10 +40,10 @@ struct ServerUIContinuousFollowCompilerTests {
             let issue = try #require(try reject(name))
             #expect(issue.code == code && issue.pointer == pointer, "\(name): \(issue)")
         }
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/continuous-follow-valid-scale-mean.json"))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/continuous-follow-valid-scale-mean.json"))
         let publication = try ServerUICompositionPublication.decode(bytes)
         #expect(publication.capabilities.contains(ServerUICapability.continuousFollow))
-        let none = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/continuous-follow-valid-none-own.json"))
+        let none = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/continuous-follow-valid-none-own.json"))
         let nonePub = try ServerUICompositionPublication.decode(none)
         #expect(nonePub.capabilities.contains(ServerUICapability.continuousFollow))
         #expect(nonePub.warnings.contains { $0.code == "follow_unused_mode" })
@@ -80,7 +80,7 @@ struct ServerUIContinuousFollowCompilerTests {
     }
 
     @Test func localExpansionRemapsTargetsAndPreservesExternalIds() throws {
-        let data = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/continuous-follow-valid-template-expanded.json"))
+        let data = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/continuous-follow-valid-template-expanded.json"))
         var parser = try ServerUICompositionJSON(data)
         let root = try parser.parse()
         guard case .object(var envelope) = root, case .object(var document) = root["document"], case .array(var library) = document["componentLibrary"],

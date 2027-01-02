@@ -13,7 +13,7 @@ struct ServerUITileInkTests {
         .appendingPathComponent("ContractCorpus", isDirectory: true)
 
     private static func publication(_ name: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( corpus.appendingPathComponent("accept/\(name).json")))
+        try ServerUICompositionPublication.decode(Data(contentsOf: corpus.appendingPathComponent("accept/\(name).json")))
     }
 
     /// The state tiles of the sample page, in order, including the ones inside a grid.
@@ -123,7 +123,7 @@ struct ServerUITileInkTests {
         for name in ["glyph-tint", "disc-glyph-tint", "cell-fit-fill", "cell-fit-natural", "fill-ink-soft", "fill-ink-white"] {
             let publication = try Self.publication("tile-ink-" + name)
             #expect(publication.capabilities.contains("sh.tile-ink@1"), "\(name) declares the id")
-            let data = try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("accept/tile-ink-\(name).json"))
+            let data = try Data(contentsOf: Self.corpus.appendingPathComponent("accept/tile-ink-\(name).json"))
             let text = try #require(String(data: data, encoding: .utf8)).replacingOccurrences(of: "\"sh.tile-ink@1\",", with: "")
             #expect(throws: (any Error).self, "\(name) without the id is refused") { _ = try ServerUICompositionPublication.decode(Data(text.utf8)) }
         }

@@ -8,7 +8,7 @@ import Testing
 struct ServerUITileBodyTests {
     private static func publication(_ name: String) throws -> ServerUICompositionPublication {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/tile-body-\(name).json")
-        return try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url))
+        return try ServerUICompositionPublication.decode(Data(contentsOf: url))
     }
 
     private static func tile(_ name: String) throws -> ServerUICompositionDocument.StateTile {

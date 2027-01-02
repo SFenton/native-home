@@ -18,7 +18,7 @@ struct ServerUIDialTests {
     }
 
     private static func decode(_ file: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(file)))
+        try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(file)))
     }
 
     /// Every dial and arc in a document, wherever a container holds it.

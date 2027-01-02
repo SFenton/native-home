@@ -21,7 +21,7 @@ struct ServerUIFoldSidesCorpusTests {
 
     @Test(arguments: cases)
     func caseDecodesAsTheStudioCompilesIt(_ item: ServerUILayoutCorpusTests.Case) throws {
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(item.file))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(item.file))
         let result: Result<ServerUICompositionPublication, any Error> = HouseConfigSource.$scoped.withValue(Self.demoHouse) {
             Result { try ServerUICompositionPublication.decode(bytes) }
         }

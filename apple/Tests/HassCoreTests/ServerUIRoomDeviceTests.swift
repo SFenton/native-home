@@ -39,7 +39,7 @@ enum DeviceLaneFixture {
     }
     static func publication(atom: JSONValue, model: String = "bathroom-fan@1", inputs: JSONValue? = nil) throws -> JSONValue {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url)),
+        guard case .object(var root) = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url)),
               case .object(var document) = root["document"], case .array(var pages) = document["pages"],
               case .object(var page) = pages[0], case .array(var components) = page["components"],
               case .array(var sources) = document["dataSources"] else { throw FixtureFailure() }

@@ -28,12 +28,12 @@ struct ServerUIGlobalChromeTests {
     }
 
     private static func publication(_ name: String) throws -> ServerUICompositionPublication {
-        try decode(String(decoding: ServerUIContractCorpusTests.data(file(name)), as: UTF8.self))
+        try decode(String(decoding: Data(contentsOf: file(name)), as: UTF8.self))
     }
 
     /// The error a fixture's bytes raise, after `edit` changed the text.
     private static func refusal(_ name: String, edit: (String) -> String = { $0 }) throws -> ServerUICompositionError? {
-        let text = try String(decoding: ServerUIContractCorpusTests.data(file(name)), as: UTF8.self)
+        let text = try String(decoding: Data(contentsOf: file(name)), as: UTF8.self)
         do { _ = try decode(edit(text)); return nil } catch { return error as? ServerUICompositionError }
     }
 
@@ -47,7 +47,7 @@ struct ServerUIGlobalChromeTests {
 
     nonisolated static let held: [Held] = {
         struct Index: Decodable { let cases: [Held] }
-        guard let data = try? ServerUIContractCorpusTests.data( corpus.appendingPathComponent("index.json")),
+        guard let data = try? Data(contentsOf: corpus.appendingPathComponent("index.json")),
               let index = try? JSONDecoder().decode(Index.self, from: data) else { return [] }
         return index.cases.filter { $0.file.hasPrefix("reject/pending-global-chrome-") }
     }()
@@ -61,7 +61,7 @@ struct ServerUIGlobalChromeTests {
 
     nonisolated static let promoted: [Promoted] = {
         struct Index: Decodable { let cases: [Promoted] }
-        guard let data = try? ServerUIContractCorpusTests.data( corpus.appendingPathComponent("index.json")),
+        guard let data = try? Data(contentsOf: corpus.appendingPathComponent("index.json")),
               let index = try? JSONDecoder().decode(Index.self, from: data) else { return [] }
         return index.cases.filter { !$0.file.contains("/pending-") }
     }()
@@ -71,7 +71,7 @@ struct ServerUIGlobalChromeTests {
     /// The corpus holds each global-chrome case as a pending reject (a shipped build refuses it); here the rules run and must give the Studio's answer.
     @Test(arguments: held)
     func eachCaseGivesTheRecordedAnswerWithTheRulesOn(_ item: Held) throws {
-        let text = try String(decoding: ServerUIContractCorpusTests.data(Self.file(item.file)), as: UTF8.self)
+        let text = try String(decoding: Data(contentsOf: Self.file(item.file)), as: UTF8.self)
         do {
             _ = try Self.decode(text)
             #expect(item.studioIssue == nil, "\(item.file) must be refused")
@@ -84,7 +84,7 @@ struct ServerUIGlobalChromeTests {
     /// The promoted cases (`sh.sheet-levels@1`, `sh.page-chrome-hide@1`, `sh.tabs-visibility@1`) are ordinary accepts and rejects: no scope, the Studio's first issue for a refusal.
     @Test(arguments: promoted)
     func eachPromotedCaseGivesItsAnswerWithNoScope(_ item: Promoted) throws {
-        let data = try ServerUIContractCorpusTests.data( Self.file(item.file))
+        let data = try Data(contentsOf: Self.file(item.file))
         do {
             _ = try ServerUICompositionPublication.decode(data)
             #expect(item.outcome == "accept", "\(item.file) must be refused")
@@ -103,7 +103,7 @@ struct ServerUIGlobalChromeTests {
 
     @Test(arguments: ServerUIGlobalChrome.all)
     func aShippedBuildRefusesAPublicationThatUsesTheId(_ id: String) throws {
-        let text = try String(decoding: ServerUIContractCorpusTests.data(Self.file("global-chrome-all")), as: UTF8.self)
+        let text = try String(decoding: Data(contentsOf: Self.file("global-chrome-all")), as: UTF8.self)
         // Keep only `id` among the four, so the refusal names it whatever the document uses.
         var lines = text
         for other in ServerUIGlobalChrome.all where other != id { lines = lines.replacingOccurrences(of: "\"\(other)\",", with: "").replacingOccurrences(of: ",\n    \"\(other)\"", with: "") }
@@ -117,7 +117,7 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aDocumentThatUsesAFieldMustDeclareItsId() throws {
-        let text = try String(decoding: ServerUIContractCorpusTests.data(Self.file("global-chrome-all")), as: UTF8.self)
+        let text = try String(decoding: Data(contentsOf: Self.file("global-chrome-all")), as: UTF8.self)
         for id in ServerUIGlobalChrome.all + ServerUIIngestedCapabilities.sheetLevels + ServerUIIngestedCapabilities.pageChrome {
             let without = text.replacingOccurrences(of: "\"\(id)\",", with: "").replacingOccurrences(of: ",\n    \"\(id)\"", with: "")
             do {
@@ -140,7 +140,7 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aDocumentWithoutLevelsHasNone() throws {
-        #expect(try Self.decode(String(decoding: ServerUIContractCorpusTests.data(Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document.levels.isEmpty)
+        #expect(try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document.levels.isEmpty)
     }
 
     @Test func twoSheetsMayPushTheSameLevel() throws {
@@ -161,7 +161,7 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aDocumentWithAnEmptyLevelsListStillLeavesTheSheetForAPage() throws {
-        let data = try ServerUIContractCorpusTests.data( Self.file("global-chrome-levels-two-levels"))
+        let data = try Data(contentsOf: Self.file("global-chrome-levels-two-levels"))
         var root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
         var modals = try #require(document["modals"] as? [[String: Any]])
@@ -177,7 +177,7 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aDocumentWithoutALevelsListKeepsEveryPushInTheSheet() throws {
-        let document = try Self.decode(String(decoding: ServerUIContractCorpusTests.data(Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document
+        let document = try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document
         #expect(!document.declaresSheetLevels)
         #expect(!document.pushLeavesSheet(to: "page-echo"))
     }
@@ -203,7 +203,7 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func anEmptyHidesObjectIsStillAUseOfTheCapability() throws {
-        let text = try String(decoding: ServerUIContractCorpusTests.data(Self.file("global-chrome-hides-tabs")), as: UTF8.self)
+        let text = try String(decoding: Data(contentsOf: Self.file("global-chrome-hides-tabs")), as: UTF8.self)
         let emptied = text.replacingOccurrences(of: "\"tabs\"\\s*:\\s*true", with: "\"tabs\":false", options: .regularExpression)
         let publication = try Self.decode(emptied)
         #expect(publication.document.pages[0].hides == .init(tabs: false, items: []))
@@ -211,7 +211,7 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aPageThatHidesNothingIsUnchanged() throws {
-        let document = try Self.decode(String(decoding: ServerUIContractCorpusTests.data(Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document
+        let document = try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document
         #expect(document.pages.allSatisfy { $0.hides == nil && $0.wideOpen == nil })
     }
 
@@ -232,14 +232,14 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aDocumentWithoutTheCapabilityKeepsTodaysRule() throws {
-        let document = try Self.decode(String(decoding: ServerUIContractCorpusTests.data(Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document
+        let document = try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document
         #expect(document.pages.allSatisfy { $0.wideOpen == nil })
     }
 
     // MARK: Tabs visibility
 
     @Test func absentTabsVisibilityIsAlways() throws {
-        let absent = try Self.decode(String(decoding: ServerUIContractCorpusTests.data(Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document.navigation
+        let absent = try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document.navigation
         #expect(absent.tabsVisibility == nil)
         #expect(absent.effectiveTabsVisibility == .always)
     }
@@ -274,7 +274,7 @@ struct ServerUIGlobalChromeTests {
         #expect(ServerUICompositionPublication.supportedCapabilities.contains(ServerUIGlobalChrome.tabsVisibility))
         let supported = Set(ServerUICompositionPublication.supportedCapabilities)
         let ingested = Set(ServerUIIngestedCapabilities.all)
-        let published = try JSONDecoder().decode([String].self, from: ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("capabilities.json")))
+        let published = try JSONDecoder().decode([String].self, from: Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("capabilities.json")))
         for id in ServerUIGlobalChrome.all {
             #expect(!supported.contains(id) && !ingested.contains(id) && !published.contains(id), "\(id) is published")
             #expect(!ServerUICompositionPublication.acceptedCapabilities.contains(id), "\(id) is accepted outside the scope")

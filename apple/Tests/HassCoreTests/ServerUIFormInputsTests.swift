@@ -22,7 +22,7 @@ struct ServerUIFormInputsTests {
         #expect(document?.json(mode: "point", names: false, enabled: false)["entries"]?.array?.first?["extra"] == .string("kept"))
     }
     @MainActor @Test func scheduleJSONCopyKeepsAndReplacesAtomically() async throws {
-        let publication = try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/schedule-editor-v2-json.json")))
+        let publication = try ServerUICompositionPublication.decode(Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/schedule-editor-v2-json.json")))
         guard case .scheduleEditor(var definition) = publication.document.pages[2].surface.components[0] else { return }
         definition.maxEntriesPerDay = 2
         let controller = GenericScheduleController(definition: definition, store: InMemoryHassScheduleStore())

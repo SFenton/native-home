@@ -28,7 +28,7 @@ struct ServerUIPartsTests {
     private func component(_ file: String, at index: Int = 0) throws -> D.Component {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json")
         let publication = try HouseConfigSource.$scoped.withValue(Self.house) {
-            try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( url))
+            try ServerUICompositionPublication.decode(Data(contentsOf: url))
         }
         return publication.document.pages[2].surface.components[index]
     }
@@ -265,7 +265,7 @@ struct ServerUIPartsTests {
 
     @Test func aChoiceControlAcceptsDropdownAndSegmentedFacesAndRejectsToggleFaces() throws {
         let baseURL = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/parts-options-from-attribute.json")
-        let baseData = try ServerUIContractCorpusTests.data( baseURL)
+        let baseData = try Data(contentsOf: baseURL)
         func compileChoice(face: String?) throws -> D.BoundControl {
             var root = try #require(try JSONSerialization.jsonObject(with: baseData) as? [String: Any])
             var doc = try #require(root["document"] as? [String: Any])
@@ -318,7 +318,7 @@ struct ServerUIPartsTests {
     /// The corpus case `file` with `capability` removed from its manifest.
     private func decode(_ file: String, without capability: String) throws -> Error? {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/\(file).json")
-        var json = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
+        var json = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         guard case .object(var object) = json, case .array(let capabilities)? = object["capabilities"] else { Issue.record("no manifest"); return nil }
         object["capabilities"] = .array(capabilities.filter { $0 != .string(capability) })
         json = .object(object)

@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct ServerUIComponentExpansionTests {
     private static func publication(_ file: String) throws -> JSONValue {
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent(file))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent(file))
         var parser = try ServerUICompositionJSON(bytes)
         return try parser.parse()
     }
@@ -66,7 +66,7 @@ struct ServerUIComponentExpansionTests {
     }
 
     @Test func aDocumentWithoutComponentsIsReturnedAsItIs() throws {
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/fixture-composition-first-slice.json"))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/fixture-composition-first-slice.json"))
         var parser = try ServerUICompositionJSON(bytes)
         let json = try parser.parse()
         let expansion = ServerUIComponentExpansion(json)
@@ -76,7 +76,7 @@ struct ServerUIComponentExpansionTests {
     }
 
     @Test func theCompiledDocumentHoldsPlainNodesWithDerivedIds() throws {
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/component-two-uses-one-page.json"))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/component-two-uses-one-page.json"))
         let publication = try HouseConfigSource.$scoped.withValue(HouseConfigSource()) { try ServerUICompositionPublication.decode(bytes) }
         let section = try #require(publication.document.pages[2].surface.components.first)
         #expect(section.node.id == "home-guests")
@@ -85,7 +85,7 @@ struct ServerUIComponentExpansionTests {
     }
 
     @Test func aSecondDecodeGivesTheSameDocument() throws {
-        let bytes = try ServerUIContractCorpusTests.data( ServerUIContractCorpusTests.directory.appendingPathComponent("accept/component-args-page-and-text.json"))
+        let bytes = try Data(contentsOf: ServerUIContractCorpusTests.directory.appendingPathComponent("accept/component-args-page-and-text.json"))
         let first = try ServerUICompositionPublication.decode(bytes)
         let second = try ServerUICompositionPublication.decode(bytes)
         #expect(first.document == second.document)

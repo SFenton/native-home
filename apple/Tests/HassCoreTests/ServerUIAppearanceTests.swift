@@ -13,7 +13,7 @@ struct ServerUIAppearanceTests {
         .appendingPathComponent("ContractCorpus", isDirectory: true)
 
     private static func publication(_ name: String) throws -> ServerUICompositionPublication {
-        try ServerUICompositionPublication.decode(ServerUIContractCorpusTests.data( corpus.appendingPathComponent("accept/\(name).json")))
+        try ServerUICompositionPublication.decode(Data(contentsOf: corpus.appendingPathComponent("accept/\(name).json")))
     }
 
     private static func json(_ text: String) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) }
@@ -123,7 +123,7 @@ struct ServerUIAppearanceTests {
     }
 
     @Test func aDocumentThatHoldsAPairMustDeclareItsCapability() throws {
-        let data = try ServerUIContractCorpusTests.data( Self.corpus.appendingPathComponent("accept/appearance-fill.json"))
+        let data = try Data(contentsOf: Self.corpus.appendingPathComponent("accept/appearance-fill.json"))
         let text = try #require(String(data: data, encoding: .utf8))
         #expect(throws: (any Error).self) {
             _ = try ServerUICompositionPublication.decode(Data(text.replacingOccurrences(of: "\"sh.solid-appearance@1\",", with: "").utf8))

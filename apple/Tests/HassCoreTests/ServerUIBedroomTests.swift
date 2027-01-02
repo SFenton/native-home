@@ -15,7 +15,7 @@ private extension JSONValue {
 
     func fixture(_ kind: K, wrongProvider: Bool = false, provider: ServerUIBedroomControl.ProviderKind? = nil) throws -> JSONValue {
         let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ServerUICompositionFixture.json")
-        var root = try JSONDecoder().decode(JSONValue.self, from: ServerUIContractCorpusTests.data( url))
+        var root = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: url))
         var document = try #require(root.object?["document"]?.object)
         var sources = try #require(document["dataSources"]?.array)
         sources.append(.object([

@@ -25,7 +25,7 @@ struct ServerUIExpressionCorpusTests {
     nonisolated static let cases: [Case] = {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0.hasSuffix(".json") && !$0.hasPrefix("form-flow-") && !$0.hasPrefix("action-engine-") && !$0.hasPrefix("repeat-collection-") }.sorted()
         return names.compactMap { name in
-            guard let data = try? ServerUIContractCorpusTests.data( directory.appendingPathComponent(name)),
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(name)),
                   let file = try? JSONDecoder().decode(JSONValue.self, from: data),
                   case .object(let subject)? = file["subject"], case .object(let env)? = file["env"],
                   let expected = file["expected"] else { return nil }

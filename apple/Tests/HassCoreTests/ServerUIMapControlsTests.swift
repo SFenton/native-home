@@ -33,7 +33,7 @@ import Testing
     private func publication(controls: [[String: Any]]?, locate flag: Bool = false, orientation: [String: Any]? = nil,
                              capabilities: [String]? = nil, areaCleaning: Bool = true, needs extra: [String] = []) throws -> ServerUICompositionPublication {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ContractCorpus/accept")
-        var root = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( folder.appendingPathComponent("surface-controls-locate-explicit.json"))) as? [String: Any])
+        var root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("surface-controls-locate-explicit.json"))) as? [String: Any])
         var document = try #require(root["document"] as? [String: Any])
         var sources = try #require(document["dataSources"] as? [[String: Any]])
         let robot = try #require(sources.firstIndex { $0["id"] as? String == "robot-src" })
@@ -71,7 +71,7 @@ import Testing
     /// The manifest of the base case without the two new ids.
     private func baseCapabilities() throws -> [String] {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("ContractCorpus/accept")
-        let root = try #require(JSONSerialization.jsonObject(with: ServerUIContractCorpusTests.data( folder.appendingPathComponent("surface-controls-locate-explicit.json"))) as? [String: Any])
+        let root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: folder.appendingPathComponent("surface-controls-locate-explicit.json"))) as? [String: Any])
         return try #require(root["capabilities"] as? [String]).filter { $0 != "sh.surface-controls@1" }
     }
 
