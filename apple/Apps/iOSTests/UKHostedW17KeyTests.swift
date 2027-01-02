@@ -1,10 +1,27 @@
 import HassCore
+import HassDesign
 import UIKit
 import XCTest
 @testable import HassUI
 
 @MainActor
 final class UKHostedW17KeyTests: XCTestCase {
+    func testArtworkScrimClipsToTheTileCorners() throws {
+        var model = UKGlassTileModel(title: "App", symbol: "app", isActive: false, kind: .command)
+        model.artwork = .init(placement: .fill, fit: .cover, url: nil, isLocal: false, background: nil)
+        let tile = UKGlassTileView(model: model)
+        tile.frame = CGRect(x: 0, y: 0, width: 160, height: 96)
+        tile.layoutIfNeeded()
+        let scrim = try XCTUnwrap(tile.layer.sublayers?.compactMap { $0 as? CAGradientLayer }.first)
+        XCTAssertTrue(scrim.masksToBounds)
+        XCTAssertEqual(scrim.cornerRadius, HassTokens.Radius.tile)
+        XCTAssertEqual(scrim.cornerCurve, .continuous)
+        XCTAssertEqual(scrim.frame, tile.bounds)
+        model.artwork = .init(placement: .icon, fit: .contain, url: nil, isLocal: false, background: nil)
+        tile.configure(model, animated: false)
+        tile.layoutIfNeeded()
+        XCTAssertEqual(scrim.cornerRadius, 0)
+    }
     func testStaticArtworkNeverReceivesBearer() async throws {
         let origin = try XCTUnwrap(URL(string: "https://example.com"))
         let tokens = TokenManager(store: InMemoryTokenStore(), initial: .init(accessToken: "synthetic-token", expiresAt: .distantFuture, refreshToken: "synthetic-refresh"))

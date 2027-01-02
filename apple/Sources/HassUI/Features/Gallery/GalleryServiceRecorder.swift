@@ -73,14 +73,14 @@ final class GalleryServiceRecorder: HassServiceCalling {
                 store.apply([entity])
             }
         case ("input_button", "press"):
-            // `input_button.<pc>_on` / `_off` drive `input_boolean.<pc>_power` (theater and office PCs).
+            // `input_button.<pc>_on` / `_off` drive `input_boolean.<pc>_power`.
             if let target, let cut = target.range(of: "_o", options: .backwards) {
                 let prefix = target[target.index(target.startIndex, offsetBy: "input_button.".count)..<cut.lowerBound]
                 set("input_boolean.\(prefix)_power", target.hasSuffix("_on") ? "on" : "off")
             }
         case ("remote", "send_command") where data["command"] as? String == "POWER":
             flip("media_player.demo_living_room_2", on: "playing")
-        case ("script", "apple_tv_power_on_off"):
+        case ("script", "demo_bedroom_power_toggle"):
             flip("media_player.demo_bedroom_1_1", on: "paused", off: "standby")
         case ("script", "demo_room_power_toggle"):
             flip("media_player.demo_media_room_1")
@@ -89,7 +89,7 @@ final class GalleryServiceRecorder: HassServiceCalling {
         case ("input_select", "select_option"):
             if let target, let option = data["option"] as? String { set(target, option) }
         default:
-            // Vacuums: the robot reacts as Valetudo would, so journeys see the next state without a real run.
+            // The robot echoes the next fixture state without a real run.
             VacuumFixtures.echo(domain, service, target: target, store: store)
         }
     }

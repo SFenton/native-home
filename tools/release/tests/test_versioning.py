@@ -152,7 +152,7 @@ class GitFlowTests(unittest.TestCase):
             subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
             self.repo.run("remote", "add", "origin", str(origin))
             v.bump(self.repo.git, ["ios"], "HEAD", OCT, push=True)
-            remote = subprocess.run(["git", "-C", str(origin), "tag", "-l"], capture_output=True, text=True).stdout
+            remote = subprocess.run(["git", "--git-dir", str(origin), "tag", "-l"], capture_output=True, text=True).stdout
             self.assertEqual(remote.split(), ["ios/v2610.01.01"])
 
     def test_late_run_for_older_commit_does_not_bump(self):

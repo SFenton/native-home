@@ -286,6 +286,7 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         artworkScrim.colors = [UIColor.black.withAlphaComponent(0.12).cgColor, UIColor.black.withAlphaComponent(0.68).cgColor]
         artworkScrim.locations = [0, 1]
         artworkScrim.isHidden = true
+        artworkScrim.masksToBounds = true
         layer.insertSublayer(artworkScrim, above: artworkImage.layer)
         artworkScrim.zPosition = 1
         face.layer.zPosition = 2
@@ -817,6 +818,8 @@ final class UKGlassTileView: UIControl, UKGridMeasuring {
         artworkImage.layer.cornerCurve = .continuous
         artworkRemote.layer.cornerCurve = .continuous
         artworkScrim.frame = bounds
+        artworkScrim.cornerRadius = artwork?.placement == .fill ? HassTokens.Radius.tile : 0
+        artworkScrim.cornerCurve = .continuous
         let pad = HassTokens.Spacing.m
         let s = HassTokens.Spacing.s
         let mirror = effectiveUserInterfaceLayoutDirection == .rightToLeft

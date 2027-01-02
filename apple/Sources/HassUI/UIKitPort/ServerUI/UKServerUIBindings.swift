@@ -380,8 +380,7 @@ final class UKServerUIBindings {
             }) else { return .unavailable }
             return .ready(value)
         }
-        if case .vacuum = source {
-            guard let controller = vacuums[read.sourceId]?.controller else { return .unavailable }
+        if let controller = vacuums[read.sourceId]?.controller {
             if context.valuesPending { return .loading }
             switch read.path {
             case ["stateText"]: return .ready(.string(VacuumFormat.state(controller.statusState)))
