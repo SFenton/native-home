@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GALLERY = ROOT / "apple/Sources/HassUI/UIKitPort/Gallery"
 FILES = ["UKServerUIPreviewFlags.swift", "UKServerUIPreviewFaults.swift", "UKServerUIPreview.swift",
-         "UKServerUIPreviewFixtures.swift", "UKServerUIPreviewFixtureServices.swift"]
+         "UKServerUIPreviewFixtures.swift", "UKServerUIPreviewFixtureServices.swift", "UKServerUIPreviewFlowFeed.swift"]
 
 
 class PreviewFlagsDebugOnlyTests(unittest.TestCase):

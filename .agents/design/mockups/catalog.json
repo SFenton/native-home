@@ -4518,7 +4518,7 @@
       "title": "Weather card (header, hourly carousel)",
       "path": "components/weather/weather-summary-card",
       "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherCard.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift",
         "apple/Sources/HassUI/Features/Home/Weather/WeatherCardContent.swift",
         "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherCarousel.swift",
         "apple/Sources/HassUI/Features/Home/Weather/WeatherSymbols.swift"

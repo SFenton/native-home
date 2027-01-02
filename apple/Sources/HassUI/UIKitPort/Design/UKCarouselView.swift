@@ -12,7 +12,7 @@ protocol UKCarouselContent: AnyObject {
 
 /// The canonical, non-paging scroll view. Stops are authored geometry, never viewport multiples.
 @MainActor
-final class UKCarouselView: UIScrollView, UIScrollViewDelegate, UKGridMeasuring, UKStackMeasuring, UKFitCaching {
+final class UKCarouselView: UIView, UIScrollViewDelegate, UKGridMeasuring, UKStackMeasuring, UKFitCaching {
     struct Item {
         let id: String
         let view: UIView
@@ -37,14 +37,23 @@ final class UKCarouselView: UIScrollView, UIScrollViewDelegate, UKGridMeasuring,
     private var measuredHeight: CGFloat = 0
     private var minimumHeight: CGFloat = 0
     private var content: (any UKCarouselContent)?
+    private let scrollTrack = UIScrollView()
     private let indicator = UKPageIndicator(page: 0, pageCount: 0, label: "Pages", identifier: "carousel.pages", ink: .label) { _ in }
     private let previous = Button(type: .custom), nextButton = Button(type: .custom)
     private let buttonBackground = UIColor.label.withAlphaComponent(0.08)
     var onPageChange: ((Int) -> Void)?
     var onHeightChange: (() -> Void)?
     var onGeometryChange: (() -> Void)?
-    var scroller: UIScrollView { self }
-    var scrollView: UIScrollView { self }
+    var scroller: UIScrollView { scrollTrack }
+    var scrollView: UIScrollView { scrollTrack }
+    var contentOffset: CGPoint { get { scrollTrack.contentOffset } set { scrollTrack.contentOffset = newValue } }
+    var contentSize: CGSize { get { scrollTrack.contentSize } set { scrollTrack.contentSize = newValue } }
+    var isPagingEnabled: Bool { get { scrollTrack.isPagingEnabled } set { scrollTrack.isPagingEnabled = newValue } }
+    var decelerationRate: UIScrollView.DecelerationRate { get { scrollTrack.decelerationRate } set { scrollTrack.decelerationRate = newValue } }
+    var isTracking: Bool { scrollTrack.isTracking }
+    var isDragging: Bool { scrollTrack.isDragging }
+    var isDecelerating: Bool { scrollTrack.isDecelerating }
+    func setContentOffset(_ offset: CGPoint, animated: Bool) { scrollTrack.setContentOffset(offset, animated: animated) }
     var currentPage: Int { page }
     var pageCount: Int { geometry?.pageCount ?? 0 }
     var blocksPublication: Bool { isTracking || isDragging || isDecelerating }
@@ -54,14 +63,17 @@ final class UKCarouselView: UIScrollView, UIScrollViewDelegate, UKGridMeasuring,
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        isPagingEnabled = false
-        decelerationRate = .fast
-        showsHorizontalScrollIndicator = false
-        showsVerticalScrollIndicator = false
-        alwaysBounceVertical = false
-        contentInsetAdjustmentBehavior = .never
+        scrollTrack.isPagingEnabled = false
+        scrollTrack.decelerationRate = .fast
+        scrollTrack.showsHorizontalScrollIndicator = false
+        scrollTrack.showsVerticalScrollIndicator = false
+        scrollTrack.alwaysBounceVertical = false
+        scrollTrack.contentInsetAdjustmentBehavior = .never
+        scrollTrack.clipsToBounds = true
+        scrollTrack.semanticContentAttribute = .forceLeftToRight
         semanticContentAttribute = .forceLeftToRight
-        delegate = self
+        scrollTrack.delegate = self
+        addSubview(scrollTrack)
         addSubview(indicator)
         indicator.onSelect = { [weak self] page in self?.show(page: page) }
         for (button, name, delta) in [(previous, "chevron.left", -1), (nextButton, "chevron.right", 1)] {
@@ -160,8 +172,9 @@ final class UKCarouselView: UIScrollView, UIScrollViewDelegate, UKGridMeasuring,
         let oldHeight = measuredHeight
         measuredHeight = track
         if oldHeight != track && oldHeight > 0 { onHeightChange?(); ukRemeasureContainers() }
-        contentSize = .init(width: max(width, CGFloat(layout.contentWidth) + 2 * CGFloat(layout.edgeInset)), height: track)
         let viewport = CGFloat(layout.viewport), inset = CGFloat(layout.edgeInset)
+        scrollTrack.frame = .init(x: inset, y: 0, width: viewport, height: track)
+        scrollTrack.contentSize = .init(width: CGFloat(layout.contentWidth), height: track)
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         let current = page
         let first = max(0, (current - 1) * layout.perPage), end = min(items.count, (current + 2) * layout.perPage)
@@ -171,11 +184,11 @@ final class UKCarouselView: UIScrollView, UIScrollViewDelegate, UKGridMeasuring,
             let position = index / layout.perPage
             let within = index % layout.perPage
             let row = within / layout.columns, column = within % layout.columns
-            let x = inset + CGFloat(position) * CGFloat(layout.stride) + CGFloat(column) * (CGFloat(layout.itemWidth) + gap)
+            let x = CGFloat(position) * CGFloat(layout.stride) + CGFloat(column) * (CGFloat(layout.itemWidth) + gap)
             let y = CGFloat(row) * (track / CGFloat(layout.activeRows))
-            item.view.frame = .init(x: rtl ? max(width, contentSize.width) - x - CGFloat(layout.itemWidth) : x, y: y,
+            item.view.frame = .init(x: rtl ? max(viewport, scrollTrack.contentSize.width) - x - CGFloat(layout.itemWidth) : x, y: y,
                                     width: CGFloat(layout.itemWidth), height: track / CGFloat(layout.activeRows))
-            if item.view.superview !== self { addSubview(item.view) }
+            if item.view.superview !== scrollTrack { scrollTrack.addSubview(item.view) }
             mounted[item.id] = item.view
         }
         for (button, leading) in [(previous, true), (nextButton, false)] {
@@ -184,12 +197,12 @@ final class UKCarouselView: UIScrollView, UIScrollViewDelegate, UKGridMeasuring,
             button.isEnabled = leading ? page > 0 : page < layout.pageCount - 1
             button.imageView?.alpha = button.isEnabled ? 1 : 0.55
             let x = edge ? (leading ? 0 : width - 44) : (leading ? width / 2 - 80 : width / 2 + 36)
-            button.frame = .init(x: contentOffset.x + x, y: edge ? (track - 44) / 2 : track, width: 44, height: 44)
+            button.frame = .init(x: x, y: edge ? (track - 44) / 2 : track, width: 44, height: 44)
         }
         indicator.isHidden = presentation.indicator == .none || layout.pageCount <= 1
         if indicator.pageCount != layout.pageCount { indicator.pageCount = layout.pageCount }
         indicator.page = page
-        indicator.frame = .init(x: contentOffset.x, y: track, width: width, height: footerHeight)
+        indicator.frame = .init(x: 0, y: track, width: width, height: footerHeight)
         if presentation.indicator == .pillDots {
             indicator.alwaysDots = CGFloat(layout.pageCount * 30) <= width - 120
         } else { indicator.alwaysDots = false }
@@ -263,10 +276,6 @@ final class UKCarouselView: UIScrollView, UIScrollViewDelegate, UKGridMeasuring,
     }
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard let layout = geometry else { return }
-        indicator.frame.origin.x = scrollView.contentOffset.x
-        let edge = presentation?.buttons == .regularWidth && regular() && layout.pageCount > 1 && presentation?.buttonPlacement == .edges
-        previous.frame.origin.x = scrollView.contentOffset.x + (edge ? 0 : bounds.width / 2 - 80)
-        nextButton.frame.origin.x = scrollView.contentOffset.x + (edge ? bounds.width - 44 : bounds.width / 2 + 36)
         let next = layout.currentPage(offset: Double(logicalOffset(scrollView.contentOffset.x)))
         if page != next { rememberAnchor(page: next, perPage: layout.perPage); page = next; indicator.page = next; onPageChange?(next); setNeedsLayout() }
     }

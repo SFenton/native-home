@@ -76,6 +76,26 @@ final class UKHostedCarouselAndWeatherSymbolTests: XCTestCase {
         XCTAssertLessThanOrEqual(strip.page, 2)
     }
 
+    func testEdgeButtonsFlankTheInsetScrollTrackWithoutOverlap() throws {
+        let items = (0..<24).map { UKCarouselView.Item(id: "\($0)", view: HeightView()) }
+        let track = track(.init(sizing: .count(compact: 6, regular: 9), snap: .page, indicator: .pillDots,
+            buttons: .regularWidth, buttonPlacement: .edges), items, width: 744, gap: 0)
+        let controller = UIViewController()
+        controller.view.addSubview(track)
+        let window = HostedPage.show(controller, size: .init(width: 744, height: 900))
+        window.traitOverrides.horizontalSizeClass = .regular
+        track.traitOverrides.horizontalSizeClass = .regular
+        track.layoutIfNeeded()
+        let leading = try XCTUnwrap(track.subviews.compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "repeat.previous" })
+        let trailing = try XCTUnwrap(track.subviews.compactMap { $0 as? UIButton }.first { $0.accessibilityIdentifier == "repeat.next" })
+        XCTAssertEqual(track.geometry?.edgeInset, 52)
+        XCTAssertEqual(track.scrollView.frame.minX, 52)
+        XCTAssertEqual(track.scrollView.frame.width, 640)
+        XCTAssertTrue(track.scrollView.clipsToBounds)
+        XCTAssertGreaterThanOrEqual(track.scrollView.frame.minX, leading.frame.maxX + 7.5)
+        XCTAssertGreaterThanOrEqual(trailing.frame.minX, track.scrollView.frame.maxX + 7.5)
+    }
+
     func testStaticVisiblePagesPreserveIdsAndRTLKeyboard() {
         let wrapper = UKServerUICarousel()
         let node = ServerUICompositionDocument.Node(id: "pages", title: "Pages", span: 1)

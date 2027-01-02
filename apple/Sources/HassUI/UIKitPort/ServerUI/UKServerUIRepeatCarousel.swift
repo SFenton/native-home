@@ -24,12 +24,12 @@ final class UKServerUIRepeatCarousel: UIView, UKGridMeasuring, UKStackMeasuring,
     var blocksPublication: Bool { carousel.blocksPublication }
     var page: Int { carousel.currentPage }
     var pageCount: Int { carousel.pageCount }
-    var scroller: UIScrollView { carousel }
+    var scroller: UIScrollView { carousel.scrollView }
     var columns: Int { carousel.geometry?.columns ?? 1 }
     var itemWidth: CGFloat { CGFloat(carousel.geometry?.itemWidth ?? 0) }
     func scroll(to page: Int) { carousel.show(page: page) }
-    var mountedPages: Int { max(1, Int(ceil(Double(carousel.subviews.compactMap { $0 as? UKServerUICellHost }.count) / Double(max(1, carousel.geometry?.perPage ?? 1))))) }
-    var visibleCount: Int { carousel.subviews.compactMap { $0 as? UKServerUICellHost }.count }
+    var mountedPages: Int { max(1, Int(ceil(Double(scroller.subviews.compactMap { $0 as? UKServerUICellHost }.count) / Double(max(1, carousel.geometry?.perPage ?? 1))))) }
+    var visibleCount: Int { scroller.subviews.compactMap { $0 as? UKServerUICellHost }.count }
     var drawnCells: [UKServerUICellHost] { rows.compactMap { hosts[$0.key ?? "#\($0.baseIndex)"] } }
     var carouselAccessibilityElements: [Any] { carousel.accessibilityElements ?? [] }
     var stackNaturalWidth: CGFloat { 0 }
