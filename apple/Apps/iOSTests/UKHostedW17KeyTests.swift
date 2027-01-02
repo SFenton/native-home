@@ -41,9 +41,10 @@ final class UKHostedW17KeyTests: XCTestCase {
         environment.surface = .sheet
         environment.inkDefault = .primary
         let host = UIViewController()
+        // The root controller owns its children's traits; a window-only override after hosting leaves them dark.
+        host.overrideUserInterfaceStyle = .light
         let window = HostedPage.show(host)
         defer { window.isHidden = true }
-        window.overrideUserInterfaceStyle = .light
         let tile = UKGlassTileView(model: model, environment: environment)
         let music = UKGlassTileView(model: .init(title: "Music", subtitle: "On", symbol: "music.note", isActive: false,
                                                   behavior: .inert, actions: [action]), environment: environment)
