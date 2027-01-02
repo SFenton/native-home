@@ -10,7 +10,6 @@
     "room-devices",
     "bedroom",
     "media",
-    "custom-lights",
     "sprinklers",
     "vacuums",
     "food",
@@ -902,52 +901,6 @@
       "status": "shipped",
       "weight": 3,
       "composition": "published"
-    },
-    {
-      "id": "custom-lights",
-      "kind": "page",
-      "area": "custom-lights",
-      "title": "Custom Lights",
-      "path": "pages/custom-lights/custom-lights",
-      "sources": [
-        "apple/Sources/HassUI/Features/CustomLights/CustomLightsScreen.swift"
-      ],
-      "docs": [
-        ".agents/pages/custom-lights/spec.md",
-        ".agents/pages/custom-lights/ios.md"
-      ],
-      "patterns": [
-        "module-list",
-        "dynamic-grid"
-      ],
-      "presentedFrom": [],
-      "presents": [
-        "custom-light-sheet",
-        "lighting-mode-picker"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page",
-      "statesHint": [
-        "manual control off (one row)",
-        "manual on, preset mode (mode row)",
-        "custom mode (light tiles + Reset All Lights)",
-        "unavailable",
-        "ax5",
-        "ManualControlRow (switch) and Lighting Mode row (swatch, up-down chevrons)",
-        "duo-part-fold (fold columns)"
-      ],
-      "motionHint": [
-        "light tiles drag for brightness; mode swatch cross-fades"
-      ],
-      "inFlight": null,
-      "owner": "media-lights-cameras",
-      "mockup": "pages/custom-lights/custom-lights/custom-lights.html",
-      "status": "shipped",
-      "weight": 3
     },
     {
       "id": "sprinklers",
@@ -2964,87 +2917,6 @@
       "presentation": "sheet (page, large, section tabs)",
       "deviceNote": "Page sheet on iPad; tabs only when the remote has more than one section (2 to 4).",
       "weight": 3
-    },
-    {
-      "id": "custom-light-sheet",
-      "kind": "modal",
-      "area": "custom-lights",
-      "title": "Custom light sheet (brightness, colour)",
-      "path": "modals/custom-lights/custom-light-sheet",
-      "sources": [
-        "apple/Sources/HassUI/Features/CustomLights/CustomLightSheet.swift"
-      ],
-      "docs": [
-        ".agents/pages/custom-lights/ios.md"
-      ],
-      "patterns": [
-        "modal-sheet",
-        "entity-tile"
-      ],
-      "presentedFrom": [
-        "custom-lights"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "colour light (colour well, Reset to Warm White, Apply to All, swatches)",
-        "white-only light",
-        "off",
-        "unavailable"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "media-lights-cameras",
-      "mockup": "modals/custom-lights/custom-light-sheet/custom-light-sheet.html",
-      "status": "shipped",
-      "presentation": "sheet (page, fitted)",
-      "deviceNote": "Page sheet on iPad; uses the system colour picker.",
-      "weight": 2
-    },
-    {
-      "id": "lighting-mode-picker",
-      "kind": "modal",
-      "area": "custom-lights",
-      "title": "Lighting Mode picker (option sheet)",
-      "path": "modals/custom-lights/lighting-mode-picker",
-      "sources": [
-        "apple/Sources/HassUI/Features/CustomLights/CustomLightsScreen.swift",
-        "apple/Sources/HassDesign/OptionPickerSheet.swift"
-      ],
-      "docs": [
-        ".agents/patterns/option-picker.md"
-      ],
-      "patterns": [
-        "option-picker"
-      ],
-      "presentedFrom": [
-        "custom-lights"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "modes with gradient swatches",
-        "selected check",
-        "custom mode live colours"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "media-lights-cameras",
-      "mockup": "modals/custom-lights/lighting-mode-picker/lighting-mode-picker.html",
-      "status": "shipped",
-      "presentation": "sheet (form, fitted)",
-      "deviceNote": "Form sheet on iPad.",
-      "weight": 2
     },
     {
       "id": "sprinkler-controller-sheet",
@@ -5422,7 +5294,7 @@
     {
       "id": "brightness-tile",
       "kind": "component",
-      "area": "custom-lights",
+      "area": "tiles",
       "title": "Brightness tile (drag dragger)",
       "path": "components/tiles/brightness-tile",
       "sources": [
@@ -8555,7 +8427,7 @@
       "path": "proposals/control-conventions",
       "sources": [],
       "status": "decided",
-      "decision": ".agents/pages/custom-lights/ios.md",
+      "decision": "PR #163",
       "mockup": "proposals/control-conventions/control-conventions.html",
       "note": "Decided 2026-10-24; partly reversed 2026-10-25 (Lighting Mode became a pop-up Menu, see the decision doc).",
       "shippedIn": "#163"

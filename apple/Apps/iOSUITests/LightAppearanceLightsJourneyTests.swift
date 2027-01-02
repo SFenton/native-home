@@ -1,6 +1,6 @@
 import XCTest
 
-/// The lights sheets in the light appearance (selected by `BrightnessTile` and `Features/CustomLights`): Home's Lights
+/// The lights sheets in the light appearance (selected by `BrightnessTile`): Home's Lights
 /// chip sheet (signed in, Live) and every section of the Direction G gallery sheet (tiles, families, app tile, inset list).
 @MainActor
 final class LightAppearanceLightsJourneyTests: LightAppearanceJourneyTestCase {

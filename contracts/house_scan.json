@@ -304,7 +304,7 @@
           "apple/Sources/": 9
         },
         "bedroom control": {
-          "apple/Sources/": 58
+          "apple/Sources/": 56
         },
         "bedroom provider": {
           "apple/Sources/": 80
@@ -340,7 +340,7 @@
           "apple/Sources/": 329
         },
         "sprinkler": {
-          "apple/Sources/": 309
+          "apple/Sources/": 307
         },
         "vacation": {
           "apple/Sources/": 555
@@ -373,13 +373,12 @@
           "tools/": 16
         },
         "front yard": {
-          ".agents/design/": 68,
-          ".agents/pages/": 9,
+          ".agents/design/": 56,
+          ".agents/pages/": 2,
           ".agents/patterns/": 1,
-          "apple/Apps/": 13,
-          "apple/Sources/": 25,
-          "apple/Tests/": 15,
-          "contracts/": 1,
+          "apple/Apps/": 6,
+          "apple/Sources/": 15,
+          "apple/Tests/": 12,
           "tools/": 2
         },
         "guest room": {
@@ -396,7 +395,7 @@
           "apple/Sources/": 43,
           "apple/Tests/": 105,
           "contracts/": 1,
-          "tools/": 72
+          "tools/": 71
         },
         "music room": {
           ".agents/": 1,

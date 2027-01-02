@@ -4,7 +4,7 @@ import XCTest
 
 /// The teardown rule of the hosted driver: a presentation still animating in is let finish before the page is dismissed
 /// (``HostedPage/settlePresentations(of:timeout:)``), so UIKit's deferred alert transition never meets a dismissed alert
-/// (`UKHostedGalleryDriveTests.testMediaRemotesSprinklersAndCustomLightsTakeInput`, nightly 2026-11-14).
+/// (`UKHostedGalleryDriveTests.testMediaRemotesAndSprinklersTakeInput`, nightly 2026-11-14).
 @MainActor
 final class UKHostedPresentationSettleTests: DemoHouseTestCase {
     private func alert() -> UIAlertController {

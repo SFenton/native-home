@@ -7,9 +7,9 @@ import Foundation
 public struct ServerUIStateWords: Equatable, Sendable {
     /// A word key.
     public enum Key: String, Sendable, CaseIterable {
-        case on, off, unavailable, count, level
-        /// The token the word must hold: `count` holds `{count}`, `level` holds `{value}`, the rest none.
-        var requiredToken: String? { self == .count ? "{count}" : self == .level ? "{value}" : nil }
+        case on, off, unavailable, count
+        /// The token the word must hold: `count` holds `{count}`, the rest none.
+        var requiredToken: String? { self == .count ? "{count}" : nil }
     }
 
     /// "On": a light group tile that does not dim, a room with one light.
@@ -20,21 +20,16 @@ public struct ServerUIStateWords: Equatable, Sendable {
     public var unavailable: String?
     /// "{count} On": a room with more than one light, with `{count}` for the number on.
     public var count: String?
-    /// "{value}%": a light's level, with `{value}` for the percentage.
-    public var level: String?
 
     /// Creates words; an absent one draws production's.
-    public init(on: String? = nil, off: String? = nil, unavailable: String? = nil, count: String? = nil, level: String? = nil) {
+    public init(on: String? = nil, off: String? = nil, unavailable: String? = nil, count: String? = nil) {
         self.on = on
         self.off = off
         self.unavailable = unavailable
         self.count = count
-        self.level = level
     }
 
     /// The keys each tile can draw; a key it cannot draw is refused, so no document holds a dead word.
-    /// The keys a brightness light control draws.
-    public static let brightnessKeys: Set<Key> = [.off, .unavailable, .level]
     /// The keys a room overview draws for a `home-status@1` projection: lights say `on` for one light and `count` for more.
     public static func overviewKeys(projection: String) -> Set<Key> {
         switch projection {
@@ -50,7 +45,6 @@ public struct ServerUIStateWords: Equatable, Sendable {
         case .off: off
         case .unavailable: unavailable
         case .count: count
-        case .level: level
         }
     }
 
@@ -71,7 +65,7 @@ public struct ServerUIStateWords: Equatable, Sendable {
         let key: Key
     }
 
-    /// The checks of a words object for a tile that takes `allowed`: each key is one the tile draws, holds its token (`count` and `level`) and no other.
+    /// The checks of a words object for a tile that takes `allowed`: each key is one the tile draws, holds its token (`count`) and no other.
     func problems(allowed: Set<Key>) -> [Problem] {
         var found: [Problem] = []
         for key in Key.allCases {
@@ -85,11 +79,6 @@ public struct ServerUIStateWords: Equatable, Sendable {
             if rest.contains(where: { $0 == "{" || $0 == "}" }) { found.append(.init(code: .invalidValue, key: key)) }
         }
         return found
-    }
-
-    /// `level` with `{value}` replaced by `percent`, or production's "45%" when no word is authored.
-    public func levelText(percent: Int) -> String {
-        (level ?? "{value}%").replacingOccurrences(of: "{value}", with: String(percent))
     }
 
     /// `count` with `{count}` replaced by `number`, or production's "3 On" when no word is authored.

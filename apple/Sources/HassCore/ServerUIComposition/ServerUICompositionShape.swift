@@ -414,7 +414,6 @@ enum ServerUICompositionShape {
                 "bedroom-provider@1": bedroomSource,
                 "media-remote-config@1": deviceProviderSource("media-remote-config@1"),
                 "bedroom-config@1": deviceProviderSource("bedroom-config@1"),
-                "custom-lights@1": deviceProviderSource("custom-lights@1"),
                 "sprinkler-controller@1": deviceProviderSource("sprinkler-controller@1"),
                 "media-remote@1": remoteSource,
                 "vacuum@1": object([
@@ -802,7 +801,6 @@ enum ServerUICompositionShape {
             ]),
             "room-app-launch": .unsupported("sh.room-app-launch@1"),
             "bedroom-control": node("bedroom-control", ["props": bedroomControl]),
-            "custom-light-control": deviceControlNode(base: base, domain: .lights),
             "sprinkler-control": deviceControlNode(base: base, domain: .sprinkler),
             "section-sides": .unsupported("sh.section-sides@1"),
             "content-panes": .unsupported("sh.content-panes@1"),

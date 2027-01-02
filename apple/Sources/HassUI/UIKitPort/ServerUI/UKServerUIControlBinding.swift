@@ -199,6 +199,23 @@ struct UKServerUIBoundBinding: UKServerUIControlBinding {
         }
     }
 
+    /// A colour channel can be used while its entity answers, even when an off light reports no colour.
+    var isColorAvailable: Bool {
+        guard let channels = control.color?.channels else { return false }
+        return channels.contains { channel in
+            if colorValue(channel.mode) != nil { return true }
+            let ids: Set<String>
+            switch channel.value {
+            case .structured(let read): ids = [read.sourceId]
+            case .operand(let operand): ids = operand.sourceIds
+            }
+            return !ids.isEmpty && ids.allSatisfy { id in
+                guard case .value(.string(let state)) = reader.readRaw(sourceId: id) else { return false }
+                return state != "unavailable" && state != "unknown"
+            }
+        }
+    }
+
     func send(_ value: JSONValue) {
         withCurrentSender { resolve(value) }
     }

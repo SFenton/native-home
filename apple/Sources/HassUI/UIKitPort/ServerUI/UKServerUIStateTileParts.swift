@@ -35,7 +35,7 @@ enum UKServerUIStateTileParts {
     ///   - read: Reads a typed value for a disc's label that is a text slot.
     ///   - memory: What the tile's discs last showed: for `whenUnknown: keep`, and the symbol and words of a rule that is still loading.
     static func apply(_ tile: D.StateTile, to model: inout UKGlassTileModel, reader: some ServerUIReading, subtitle: String?, unknown: Bool, allowed: Bool,
-                      busy: Bool, read: (D.Read) -> ServerUIReadResult = { _ in .unavailable },
+                      busy: Bool, sending: Bool? = nil, read: (D.Read) -> ServerUIReadResult = { _ in .unavailable },
                       memory: inout UKServerUILayoutMemory,
                       subtitleSizingText: String? = nil,
                       domainSpec: (D.PowerAction) -> TileActionSpec? = { _ in nil }) -> [String: TileActionSpec] {
@@ -82,8 +82,8 @@ enum UKServerUIStateTileParts {
             // A disc that holds progress follows the state, not the call: its arc outlasts the call and shows for a change made elsewhere.
             let holds = disc.holdsProgress && model.look?.stateClass == .inProgress
             return TileActionItem(id: identifier, verb: words, symbol: ServerUISymbolFallback.resolve(symbol.name),
-                                  phase: unknown || !allowed || discAllowed[disc.id] == false ? .unavailable : busy || holds ? .inFlight : .ready,
-                                  feedback: disc.holdsProgress ? .tracked : .momentary,
+                                  phase: unknown || !allowed || discAllowed[disc.id] == false ? .unavailable : (sending ?? busy) || holds ? .inFlight : .ready,
+                                  feedback: disc.holdsProgress || (sending ?? busy) ? .tracked : .momentary,
                                   // The tile's own title follows the words ("Start Main Floor"); otherwise the words are the whole label.
                                   label: disc.namesTile ? nil : words)
         }

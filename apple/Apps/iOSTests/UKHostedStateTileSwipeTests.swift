@@ -118,7 +118,7 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         """
     }
 
-    private struct Rig {
+    struct Rig {
         let host: UKServerUIRenderer
         let store: EntityStore
         let window: UIWindow
@@ -127,6 +127,8 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         let controller: UKTileSwipeController
     }
 
+    static func positionRigForFamily() async throws -> Rig { try await UKHostedStateTileSwipeTests().rig(width: 393) }
+
     private func rig(width: CGFloat, band: Bool = true, enabledWhen: Bool = false, gateOn: Bool = true, position: Int = 40, state: String = "open",
                      revert: Double = 0.5, reserved: Bool = false) async throws -> Rig {
         var root = try ServerUIRendererFixture.json()
@@ -134,11 +136,9 @@ final class UKHostedStateTileSwipeTests: XCTestCase {
         let components = try XCTUnwrap(root["document"]?["pages"]?.array?.first?["components"]?.array)
         let authored = reserved ? Self.reservedTile() : Self.tile(band: band, enabledWhen: enabledWhen, revert: revert)
         root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components", to: .array(components + [json(authored)]))
-        if reserved {
-            let styles = root["document"]?["stateStyles"]?["styles"]?.array ?? []
-            root = try ServerUIRendererFixture.changing(root, path: "/document/stateStyles",
-                to: .object(["type": .string("state-styles@1"), "styles": .array(styles + [json(Self.blindStyle())])]))
-        }
+        let styles = root["document"]?["stateStyles"]?["styles"]?.array ?? []
+        root = try ServerUIRendererFixture.changing(root, path: "/document/stateStyles",
+            to: .object(["type": .string("state-styles@1"), "styles": .array(styles + [json(Self.blindStyle())])]))
         let sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
         let added = [
             "{\"id\":\"blinds\",\"kind\":\"ha-entity\",\"entityId\":{\"type\":\"literal\",\"value\":\"\(Self.blinds)\"}}",

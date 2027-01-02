@@ -75,7 +75,6 @@ extension ServerUICompositionCompiler {
         words.off = try c.optionalString("off")
         words.unavailable = try c.optionalString("unavailable")
         words.count = try c.optionalString("count")
-        words.level = try c.optionalString("level")
         if let allowed {
             for problem in words.problems(allowed: allowed) { add(problem.code, c.path(problem.key.rawValue)) }
         }

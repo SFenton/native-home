@@ -27,8 +27,8 @@
 
 | Kind | Folder | Count |
 |---|---|---|
-| Pages | [pages/](pages/README.md) | 33 |
-| Modals | [modals/](modals/README.md) | 64 |
+| Pages | [pages/](pages/README.md) | 32 |
+| Modals | [modals/](modals/README.md) | 62 |
 | Components | [components/](components/README.md) | 96 |
 | Flows | [flows/](flows/README.md) | 14 |
 

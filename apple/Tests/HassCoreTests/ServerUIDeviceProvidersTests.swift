@@ -16,8 +16,6 @@ struct ServerUIDeviceProvidersTests {
     func store() -> EntityStore {
         let store = EntityStore()
         var states: [String: String] = [
-            "input_boolean.demo_manual": "on", "input_select.demo_mode": "Custom",
-            "light.demo_a": "on", "light.demo_b": "on", "light.demo_group": "on",
             "sensor.demo_sprinkler": "auto", "select.demo_mode": "auto", "sensor.demo_battery": "80",
             "binary_sensor.demo_fault": "off", "binary_sensor.demo_hub": "on",
             "sensor.demo_next": "unknown", "switch.demo_rain": "off", "switch.demo_smart": "on",
@@ -25,9 +23,7 @@ struct ServerUIDeviceProvidersTests {
         ]
         states["sensor.demo_history"] = "2026-11-13T10:00:00Z"
         store.replaceAll(states.map { id, state in
-            let attributes: [String: JSONValue] = id.hasPrefix("light.")
-                ? ["supported_color_modes": ["rgb"], "rgb_color": [.number(1), .number(2), .number(3)]]
-                : id == "switch.demo_program" ? SprinklerFixture.program(station: 1, days: [1, 3], times: ["07:00"])
+            let attributes: [String: JSONValue] = id == "switch.demo_program" ? SprinklerFixture.program(station: 1, days: [1, 3], times: ["07:00"])
                 : id == "valve.demo_zone" ? ["station": .number(1), "zone_name": "Demo zone"] : [:]
             return .init(entityId: id, state: state, attributes: attributes)
         })
@@ -39,9 +35,8 @@ struct ServerUIDeviceProvidersTests {
         let store = store(), caller = DeviceHeldCaller()
         let original = try ServerUIDeviceProviders(sources: sources, store: store, caller: caller)
         let retained = try ServerUIDeviceProviders(sources: sources, store: store, caller: caller, retaining: original)
-        #expect(retained.lights["lights"] === original.lights["lights"])
         #expect(retained.sprinklers["sprinkler"] === original.sprinklers["sprinkler"])
-        #expect(throws: ServerUIDeviceProviders.Failure.missingTransport("lights")) {
+        #expect(throws: ServerUIDeviceProviders.Failure.missingTransport("sprinkler")) {
             try ServerUIDeviceProviders(sources: sources, store: store, caller: nil)
         }
         #expect(throws: ServerUIDeviceProviders.Failure.storeMismatch) {
@@ -50,46 +45,9 @@ struct ServerUIDeviceProvidersTests {
         #expect(throws: ServerUIDeviceProviders.Failure.transportMismatch) {
             try ServerUIDeviceProviders(sources: sources, store: store, caller: DeviceHeldCaller(), retaining: original)
         }
-        #expect(throws: ServerUIDeviceProviders.Failure.duplicateProvider("lights")) {
+        #expect(throws: ServerUIDeviceProviders.Failure.duplicateProvider("sprinkler")) {
             try ServerUIDeviceProviders(sources: sources + [sources[0]], store: store, caller: caller)
         }
-    }
-
-    @Test func colorDebouncePinsOriginalTargetAndActualCallBeyondQueuedWork() async throws {
-        let store = store(), caller = DeviceHeldCaller()
-        let providers = try ServerUIDeviceProviders(sources: publication().document.dataSources, store: store, caller: caller)
-        let lights = try #require(providers.lights["lights"])
-        lights.setColor(.init(20, 30, 40), on: "light.demo_a")
-        lights.setColor(.init(50, 60, 70), on: "light.demo_a")
-        #expect(lights.protectsPublication)
-        #expect(throws: ServerUIDeviceProviders.Failure.busy("lights")) {
-            try ServerUIDeviceProviders(sources: [], store: store, caller: caller, retaining: providers)
-        }
-        await caller.waitForStart()
-        #expect(caller.calls.count == 1)
-        #expect(caller.calls[0].target == "light.demo_a")
-        #expect(caller.calls[0].color == [50, 60, 70])
-        #expect(lights.pendingCalls == 1)
-        caller.finish()
-        await caller.waitForFinish()
-        // The continuation completes before the owning source releases its pending count; await that release.
-        await lights.waitForCalls()
-        #expect(lights.pendingCalls == 0)
-        #expect(!lights.protectsPublication)
-    }
-
-    @Test func staleGroupConfirmationCannotUseChangedColorOrUnavailableMember() async throws {
-        let store = store(), caller = DeviceHeldCaller()
-        let providers = try ServerUIDeviceProviders(sources: publication().document.dataSources, store: store, caller: caller)
-        let lights = try #require(providers.lights["lights"])
-        let ticket = try #require(lights.confirmation(.applyColor("light.demo_a", .init(1, 2, 3))))
-        store.apply([.init(entityId: "light.demo_a", state: "on", attributes: ["rgb_color": [.number(9), .number(8), .number(7)]])])
-        #expect(!(await lights.confirm(ticket)))
-        #expect(caller.calls.isEmpty)
-        #expect(lights.error != nil)
-        store.apply([.init(entityId: "light.demo_a", state: "unavailable")])
-        #expect(!(await lights.copyColor(from: "light.demo_b", to: "light.demo_a")))
-        #expect(caller.calls.isEmpty)
     }
 
     @Test func scheduleOwnsStableRowsRejectsMalformedTimeAndPreservesDraftDuringSave() async throws {
@@ -240,7 +198,7 @@ private final class DeviceProvisioningFailure: HassServiceResponding {
 
 @MainActor
 private final class DeviceHeldCaller: HassServiceResponding {
-    struct Call { let target: String?; let color: [Int]? }
+    struct Call { let target: String? }
     struct Rejected: Error {}
     var calls: [Call] = []
     private var completion: CheckedContinuation<Void, any Error>?
@@ -249,7 +207,7 @@ private final class DeviceHeldCaller: HassServiceResponding {
     private var didFinish = false
 
     func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {
-        calls.append(.init(target: data["entity_id"] as? String, color: (data["rgb_color"] as? [any Sendable])?.compactMap { $0 as? Int }))
+        calls.append(.init(target: data["entity_id"] as? String))
         defer { didFinish = true; finished?.resume(); finished = nil }
         try await withCheckedThrowingContinuation { continuation in
             completion = continuation

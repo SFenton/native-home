@@ -420,6 +420,11 @@ final class UKServerUILocalControl: UKServerUIFittingView {
     /// The control currently drawn, for hosted tests and accessibility checks.
     var drawnControl: UIView? { control }
 
+    override func gridHeight(forWidth width: CGFloat) -> CGFloat {
+        if let picker = control as? UKColorPickerControl { return picker.gridHeight(forWidth: width) }
+        return super.gridHeight(forWidth: width)
+    }
+
     /// A scene-local control: the field's value, written through `send`.
     func apply(_ definition: D.LocalControl, field: D.LocalField, value: D.LocalValue,
                surface: TileSurface, send: @escaping (D.LocalValue) -> Void) {
@@ -474,11 +479,13 @@ final class UKServerUILocalControl: UKServerUIFittingView {
         (content as? UKSurfaceStyled)?.surface = surface
         let raw = binding.value()
         let value = (binding as? UKServerUIBoundBinding)?.control.kind == .colorPicker && raw != nil ? .string("") : sliderValue(raw.flatMap(D.LocalValue.init(json:)))
+        let available = (binding as? UKServerUIBoundBinding).flatMap { $0.control.kind == .colorPicker ? $0.isColorAvailable : nil } ?? (value != nil)
         if let bound = binding as? UKServerUIBoundBinding, bound.control.kind == .colorPicker, let picker = control as? UKColorPickerControl {
             show = { [weak picker] _ in
                 guard let picker else { return }
                 for channel in bound.control.color?.channels ?? [] {
                     if let value = bound.colorValue(channel.mode) { picker.show(mode: channel.mode, value: value) }
+                    else { picker.showNeutral(mode: channel.mode) }
                 }
                 if let mode = bound.colorMode { picker.active(mode) }
             }
@@ -491,13 +498,13 @@ final class UKServerUILocalControl: UKServerUIFittingView {
             picker.applyLimits(min: min, max: max)
         }
         rowToggle?.update(details)
-        setAvailable(value != nil, spec: spec)
+        setAvailable(available, spec: spec)
         if (binding as? UKServerUIBoundBinding)?.control.kind != .colorPicker, let value { show(value) }
         setEnabledByRule(enabled, spec: spec)
         if let id = sliderID { links?.noteChildChanged(id: id) }
         // A subtitle, an unavailable word or a failure caption can add a line. Clear this view's kept height too, not only the
         // containers above it: a view that keeps its fit has to forget it itself.
-        let now = (available: value != nil, details: details, enabled: enabled)
+        let now = (available: available, details: details, enabled: enabled)
         let changed = drawn.map { $0.available != now.available || $0.details != now.details || $0.enabled != now.enabled } ?? false
         drawn = now
         if changed { ukRemeasureContainers(includingSelf: true) }

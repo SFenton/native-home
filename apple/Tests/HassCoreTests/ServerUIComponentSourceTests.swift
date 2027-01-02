@@ -78,20 +78,19 @@ struct ServerUIComponentSourceTests {
 
     @Test func sourceKeysAreTheOnesThatNameASourceOrAProvider() {
         for key in ["sourceId", "providerId", "titleSourceId", "scopeProviderId", "SOURCEID"] { #expect(Builder.isSourceKey(key), "\(key)") }
-        for key in ["copySourceId", "entityId", "source", "pageId"] { #expect(!Builder.isSourceKey(key), "\(key)") }
+        for key in ["entityId", "source", "pageId"] { #expect(!Builder.isSourceKey(key), "\(key)") }
         for key in ["sourceIds", "providerIds", "ProviderIDs"] { #expect(Builder.isSourceListKey(key), "\(key)") }
         #expect(!Builder.isSourceListKey("sourceId"))
     }
 
     @Test func renamingChangesOnlySourceKeys() throws {
         let body = try ServerUIComponentSourceTests.json(#"""
-        {"id":"state","sourceId":"state","copySourceId":"state","title":"state","sourceIds":["state","other"],
+        {"id":"state","sourceId":"state","title":"state","sourceIds":["state","other"],
          "children":[{"providerId":"state","props":{"text":"state","scopeProviderId":"elsewhere"}}]}
         """#)
         let renamed = Builder.renamingSources(body, ["state": "tpl-9"])
         #expect(renamed["id"]?.string == "state")
         #expect(renamed["sourceId"]?.string == "tpl-9")
-        #expect(renamed["copySourceId"]?.string == "state")
         #expect(renamed["title"]?.string == "state")
         #expect(renamed["sourceIds"]?.array?.compactMap(\.string) == ["tpl-9", "other"])
         #expect(renamed["children"]?.array?.first?["providerId"]?.string == "tpl-9")

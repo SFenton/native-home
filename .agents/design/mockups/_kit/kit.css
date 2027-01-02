@@ -95,7 +95,7 @@
   --room-garage: #A6222C; --room-theater-room: #453057; --room-back-deck: #195E20; --room-north-hallway: #637145;
   --room-guest-bathroom: #407B6E; --room-master-bathroom: #59596F; --room-dining-room: #975B46; --room-entryway: #7D7200;
   /* Quick Links (QuickLinkPalette). */
-  --ql-rooms: #1F3A5F; --ql-security-unknown: #4C6270; --ql-custom-lights: #7A4A00;
+  --ql-rooms: #1F3A5F; --ql-security-unknown: #4C6270;
   /* Contact chip states (ChipTint). */
   --chip-contact-closed-fill: #3B523E; --chip-contact-closed-glyph: #7ED787;
   --chip-contact-home-fill: #8A5200;   --chip-contact-home-glyph: #FFC25C;

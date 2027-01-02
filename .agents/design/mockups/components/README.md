@@ -24,12 +24,6 @@
 | [Climate notice (away, integration warning)](climate/climate-notice/climate-notice.html) | `climate-notice` | shipped | iphone, duo, ipad |  |
 | [Thermostat Hub pill (mode and fan menus)](climate/thermostat-hub-pill/thermostat-hub-pill.html) | `thermostat-hub-pill` | shipped | iphone, duo, ipad |  |
 
-## custom-lights (1)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Brightness tile (drag dragger)](tiles/brightness-tile/brightness-tile.html) | `brightness-tile` | shipped | iphone, duo, ipad |  |
-
 ## design (34)
 
 | Mockup | Id | Status | Surfaces | Relations |
@@ -179,6 +173,12 @@
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Sprinkler controller card (row + status pills)](chips/sprinkler-controller-card/sprinkler-controller-card.html) | `sprinkler-controller-card` | shipped | iphone, duo, ipad |  |
+
+## tiles (1)
+
+| Mockup | Id | Status | Surfaces | Relations |
+|---|---|---|---|---|
+| [Brightness tile (drag dragger)](tiles/brightness-tile/brightness-tile.html) | `brightness-tile` | shipped | iphone, duo, ipad |  |
 
 ## vacation (2)
 

@@ -24,7 +24,7 @@ Evidence `build/evidence/claude-duo-widths/after/` (share and `FENTON_GRID_FILL=
 
 - **Rules 1, 2, 3 and 6 hold.** Admin's lone tiles span their section with full titles on every captured pose; unfolded portrait shows one section column (Living Room: Climate, then Devices); landscape shows two, and Living Room's final Remote section spans both.
 - **One-row grids: B wins clearly.** Guest Controls in unfolded portrait (3 in 4 tracks): B gives three equal tiles in the regular layout; A gives 1, 1, 2, and its two one-track tiles fall into the compact layout and clip ("uest Room", "usic Room"). Living Room Climate (Vent 1 + Purifier 2 in 4): B gives equal halves; A gives 1 : 3. Home's Guests Staying Over and Security Doors in landscape: B thirds, A doubles the last.
-- **A short row under another row: B is off the track lines.** Quick Links in unfolded portrait (3 tracks; Rooms + Security, then three, then Custom Lights and Sprinklers): B splits the last row 1.5 : 1.5, its seam in the middle of Vacuums above and both tiles a width found nowhere else in the grid; A gives 1 : 2, on the lines of Rooms | Security. This is the alignment cost the first decision named.
+- **A short row under another row: B is off the track lines.** Quick Links in unfolded portrait (3 tracks; Rooms + Security, then three, then generic lighting and Sprinklers): B splits the last row 1.5 : 1.5, its seam in the middle of Vacuums above and both tiles a width found nowhere else in the grid; A gives 1 : 2, on the lines of Rooms | Security. This is the alignment cost the first decision named.
 
 ## Decisions
 
@@ -72,7 +72,7 @@ Decision: 2026-11-04, the final unpaired section (Media's Media Room, a room wit
 | Music / Media Room > Remote, Media follow-up rows | Lone "Computer" on a short row | Fills its row |
 | Media, landscape flat | Media Room in the leading column, trailing empty | Media Room spans both columns, four tile tracks (built: Living Room's final Remote does); partly folded keeps its side |
 | Room pages, Media, Sprinklers, Vacation in portrait at small text | Two section columns from Small text down | One section column at every size (built at default; hosted tests cover the sizes) |
-| Quick Links sheet | "Rooms" one track; short last row | Built: rows fill; unfolded portrait and iPad last row Custom Lights 1 track + Sprinklers 2, on the lines above (round 2); folded and landscape lone Sprinklers full width |
+| Quick Links sheet | "Rooms" one track; short last row | Built: rows fill; unfolded portrait and iPad last row generic lighting 1 track + Sprinklers 2, on the lines above (round 2); folded and landscape lone Sprinklers full width |
 | Bed sheet Status (7 cards) | 4 + 3, last row leading | Built (round 2): iPad portrait 4 + (1, 1, 2) on the track lines; Duo unfolded portrait 3 / 3 / HRV full row; landscape (sheet in the leading half) 2 / 2 / 2 / HRV full row |
 | Security Doors (3), Guests Staying Over (3) | 3 of 4 tracks | Built: one row of three equal thirds in landscape; Doors in unfolded portrait 2 + Right Door full width; partly folded, per side |
 | Chores Quick Links | Groceries (span 2) alone on row 2 | Groceries fills row 2 |

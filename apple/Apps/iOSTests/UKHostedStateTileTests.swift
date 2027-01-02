@@ -4,6 +4,129 @@ import UIKit
 import XCTest
 @testable import HassUI
 
+@MainActor
+final class UKHostedW03SequenceTileTests: XCTestCase {
+    private let entity = "cover.demo_garage"
+    private func json(_ text: String) throws -> JSONValue { try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) }
+    private func node() throws -> JSONValue {
+        try json("""
+        {"id":"door","title":"Door","type":"state-tile","layout":{"span":1},
+         "icon":{"type":"sf-symbol","name":"door.garage.closed","rendering":"canonical","unavailable":"fallback"},
+         "binding":{"entityId":"cover.demo_garage","styleId":"door"},
+         "props":{"bodyDiscId":"toggle","discs":[{"id":"toggle","label":"Toggle","holdsProgress":false,
+           "icon":{"type":"sf-symbol","name":"door.garage.closed","rendering":"canonical","unavailable":"fallback"},
+           "action":{"type":"conditional","cases":[
+             {"when":{"type":"state","sourceId":"door","path":["state"],"in":["closed"]},"then":{"type":"sequence","steps":[
+               {"type":"confirm","style":"alert","title":"Open Door?","confirmLabel":"Open","cancelLabel":"Cancel","destructive":true},
+               {"type":"call-service","id":"open","when":{"type":"state","sourceId":"door","path":["state"],"in":["closed"]},
+                "domain":"cover","service":"open_cover","target":{"entity_id":{"type":"literal","value":"cover.demo_garage"}},
+                "timeoutSeconds":10,"optimistic":[{"sourceId":"door","value":"opening","revertAfterSeconds":45,"failsOnTimeout":true}]}]}},
+             {"when":{"type":"state","sourceId":"door","path":["state"],"in":["opening","closing"]},"then":{"type":"call-service","domain":"cover","service":"stop_cover",
+               "target":{"entity_id":{"type":"literal","value":"cover.demo_garage"}}}}],"otherwise":{"type":"none"}}}]}}
+        """)
+    }
+    private func rig(_ state: String = "closed", fails: Bool = false) async throws -> (UKServerUIRenderer, UKServerUIPage, UKGlassTileView, EntityStore, HostedCaller, UIWindow) {
+        var root = try ServerUIRendererFixture.json()
+        let components = try XCTUnwrap(root["document"]?["pages"]?.array?.first?["components"]?.array)
+        root = try ServerUIRendererFixture.changing(root, path: "/document/pages/0/components", to: .array(components + [node()]))
+        let sources = try XCTUnwrap(root["document"]?["dataSources"]?.array)
+        root = try ServerUIRendererFixture.changing(root, path: "/document/dataSources", to: .array(sources + [json("""
+        {"id":"door","kind":"ha-entity","entityId":{"type":"literal","value":"cover.demo_garage"}}
+        """)]))
+        let styles = try XCTUnwrap(root["document"]?["stateStyles"]?["styles"]?.array)
+        let doorStyle = try json("""
+        {"type":"state-styles@1","styles":[{"id":"door","name":"Door","domain":"cover","actionId":"toggle","rules":[
+          {"states":["closed"],"class":"resting","active":false,"text":"Closed","action":{"verb":"Open","icon":"arrow.up","service":"open_cover"}},
+          {"states":["open"],"class":"resting","active":true,"text":"Open","action":{"verb":"Close","icon":"arrow.down","service":"close_cover"}},
+          {"states":["opening","closing"],"class":"in-progress","active":false,"text":"Moving","action":{"verb":"Stop","icon":"stop.fill","service":"stop_cover"}}],
+          "fallback":{"class":"unknown","active":false,"text":"Unavailable"},"request":{"pendingWords":[{"service":"open_cover","text":"Sending Open…"},{"service":"close_cover","text":"Sending Close…"}],"errorWords":"Error","lockoutSeconds":2,"ackTimeoutSeconds":10,"settleTimeoutSeconds":45,"errorHoldSeconds":8,"onTimeout":"error"}}]}
+        """)
+        root = try ServerUIRendererFixture.changing(root, path: "/document/stateStyles/styles", to: .array(styles + (doorStyle["styles"]?.array ?? [])))
+        let caps = ServerUICompositionPublication.firstSliceCapabilities + ["sh.state-style@1", "sh.tile-parts@1", "sh.tile-body@1", "sh.call-service@1", "sh.action-sequence@1", "sh.action-rules@1", "sh.operands@1"]
+        root = try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(Array(Set(caps)).sorted().map(JSONValue.string)))
+        let store = EntityStore(); store.replaceAll([EntityState(entityId: entity, state: state)])
+        let caller = HostedCaller(); caller.fails = fails; caller.delay = .milliseconds(400)
+        let host = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(root), context: UKContext(store: store, caller: caller), backdrop: ServerUIRendererFixture.backdrop())
+        host.stateStylesEnabled = true
+        let window = HostedPage.show(host, size: HostedPage.inScene(CGSize(width: 393, height: 844)))
+        let page = try ServerUIRendererFixture.root(host)
+        let landed = await HostedPage.settle { page.nodes["door"]?.view is UKGlassTileView }
+        XCTAssertTrue(landed)
+        return (host, page, try XCTUnwrap(page.nodes["door"]?.view as? UKGlassTileView), store, caller, window)
+    }
+    private func answer(_ page: UKServerUIPage, _ title: String) async throws {
+        let landed = await HostedPage.settle { page.presentedViewController is UIAlertController }
+        XCTAssertTrue(landed)
+        let alert = try XCTUnwrap(page.presentedViewController as? UIAlertController)
+        let action = try XCTUnwrap(alert.actions.first { $0.title == title })
+        if let handler = action.value(forKey: "handler") {
+            typealias Handler = @convention(block) (UIAlertAction) -> Void
+            unsafeBitCast(handler as AnyObject, to: Handler.self)(action)
+        }
+        await HostedPage.pump(passes: 3)
+    }
+    func testConfirmRestsWhileAskingAndCancelSendsNothing() async throws {
+        let (host, page, tile, _, caller, window) = try await rig()
+        defer { window.isHidden = true }
+        tile.sendActions(for: .touchUpInside)
+        let landed = await HostedPage.settle { page.presentedViewController is UIAlertController }
+        XCTAssertTrue(landed)
+        XCTAssertFalse(host.callRunner.isSending(node: "door")); XCTAssertFalse(host.callRunner.isBusy(node: "door"))
+        XCTAssertEqual(tile.face.content.subtitle, "Closed")
+        XCTAssertEqual(tile.model.actions.first?.phase, .ready)
+        XCTAssertTrue(caller.calls.isEmpty)
+        try await answer(page, "Cancel")
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+    func testConfirmShowsSendingAndArcThenTransitions() async throws {
+        let (host, page, tile, store, caller, window) = try await rig()
+        defer { window.isHidden = true }
+        tile.sendActions(for: .touchUpInside)
+        try await answer(page, "Open")
+        let landed = await HostedPage.settle { !caller.calls.isEmpty }
+        XCTAssertTrue(landed)
+        XCTAssertTrue(host.callRunner.isSending(node: "door"))
+        XCTAssertEqual(tile.face.content.subtitle, "Sending Open…")
+        XCTAssertTrue(tile.model.actions.first?.showsProgress == true)
+        store.replaceAll([EntityState(entityId: entity, state: "opening")])
+        let completed = await HostedPage.settle { caller.completed.count == 1 }
+        XCTAssertTrue(completed)
+        await HostedPage.pump(passes: 3)
+        XCTAssertFalse(host.callRunner.isSending(node: "door"))
+        XCTAssertEqual(tile.face.content.subtitle, "Moving")
+        XCTAssertEqual(tile.model.actions.first?.phase, .ready)
+    }
+    func testStateChangeDuringConfirmDropsCall() async throws {
+        let (_, page, tile, store, caller, window) = try await rig()
+        defer { window.isHidden = true }
+        tile.sendActions(for: .touchUpInside)
+        let landed = await HostedPage.settle { page.presentedViewController is UIAlertController }
+        XCTAssertTrue(landed)
+        store.replaceAll([EntityState(entityId: entity, state: "open")])
+        try await answer(page, "Open")
+        await HostedPage.pump(passes: 3)
+        XCTAssertTrue(caller.calls.isEmpty)
+    }
+    func testGarageStopWhileOpeningDoesNotAsk() async throws {
+        let (_, page, tile, _, caller, window) = try await rig("opening")
+        defer { window.isHidden = true }
+        tile.sendActions(for: .touchUpInside)
+        let landed = await HostedPage.settle { !caller.calls.isEmpty }
+        XCTAssertTrue(landed)
+        XCTAssertEqual(caller.calls, ["cover.stop_cover"]); XCTAssertNil(page.presentedViewController)
+    }
+    func testFailedSequenceCallShowsErrorFace() async throws {
+        let (host, page, tile, _, caller, window) = try await rig(fails: true)
+        defer { window.isHidden = true }
+        tile.sendActions(for: .touchUpInside)
+        try await answer(page, "Open")
+        let failed = await HostedPage.settle { caller.completed.count == 1 && host.callRunner.isFailed(node: "door") }
+        XCTAssertTrue(failed)
+        let drawn = await HostedPage.settle { tile.face.content.isError }
+        XCTAssertTrue(drawn)
+    }
+}
+
 private func look(_ stateClass: StateTileLook.Class, _ text: String, icon: String = "stop.fill", indicator: StateTileLook.Indicator = .none,
                   active: Bool = false, action: Bool = false) -> StateTileLook {
     StateTileLook(icon: icon, colour: .init(stateClass, active: active), indicator: indicator, text: text, hasAction: action)

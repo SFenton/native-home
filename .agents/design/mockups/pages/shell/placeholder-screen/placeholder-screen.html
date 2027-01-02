@@ -11,13 +11,13 @@
   var h = Mock.h, K = Mock.components;
 
   /* PlaceholderScreen(title:symbol:) = ContentUnavailableView(title, systemImage: symbol, description: "Can't open this page right now. Check your connection and try again.", Try Again) with navigationTitle(title).
-     HomeRouteDestination builds it for a pushed Home route when the app has no connection (the debug gallery): .vacuums, .media, .customLights, .sprinklers
+     HomeRouteDestination builds it for a pushed Home route when the app has no connection (the debug gallery): .vacuums, .media, .sprinklers
      and .groceryList. It is pushed with .pageChrome(), so the wallpaper, the Back circle, Quick Links and Profile are all there; the tab bar stays. */
   var ROUTES = {
     sprinklers: { title: 'Sprinklers', symbol: 'sprinkler.and.droplets' },
     vacuums: { title: 'Vacuums', symbol: 'robotic.vacuum' },
     media: { title: 'Media', symbol: 'tv' },                       /* the app's symbol is appletvremote.gen4; not in the kit map, tv is the stand-in */
-    'custom-lights': { title: 'Custom Lights', symbol: 'lightbulb.2' },
+
     'grocery-list': { title: 'Grocery List', symbol: 'cart' },
   };
   function page(ctx, route, o) {
@@ -41,9 +41,9 @@
       'default': { title: 'Sprinklers, pushed on Home', note: 'ContentUnavailableView: symbol, "Not Available Yet", the cause, Try Again; the page title is also the large navigation title', render: R('sprinklers') },
       'vacuums': { title: 'Vacuums', render: R('vacuums') },
       'media': { title: 'Media', render: R('media') },
-      'custom-lights': { title: 'Custom Lights', render: R('custom-lights') },
+
       'grocery-list': { title: 'Grocery List (from Kitchen Groceries)', render: R('grocery-list') },
-      'long-text': { title: 'Longest route title at xxxLarge', note: 'titles come from HomeRoute.title; none is long enough to truncate, the large title wraps instead', override: { ts: 'xxxl' }, render: R('custom-lights') },
+      'long-text': { title: 'Longest route title at xxxLarge', note: 'titles come from HomeRoute.title; none is long enough to truncate, the large title wraps instead', override: { ts: 'xxxl' }, render: R('grocery-list') },
       'offline': { title: 'No network', note: 'the page chrome is shared: offline chip under the header, cloud badge on Profile', render: R('sprinklers', { connection: 'offline' }) },
       'reconnecting': { title: 'Connection down 2 s+', note: 'arc left of Quick Links, drawn by the header on every page', render: R('sprinklers', { connection: 'reconnecting' }) },
       'ax5': { title: 'Accessibility 5 text size', override: { ts: 'ax5' }, render: R('sprinklers') },

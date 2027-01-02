@@ -239,7 +239,7 @@ enum UKServerUIStateTileViews {
             }
             var discMemory = node?.layoutMemory ?? UKServerUILayoutMemory()
             face.discSpecs = UKServerUIStateTileParts.apply(tile, to: &face.model, reader: renderer.reader(), subtitle: subtitle,
-                unknown: hidden || loading || unavailable, allowed: allowed, busy: busy,
+                unknown: hidden || loading || unavailable, allowed: allowed, busy: busy, sending: renderer.callRunner.isSending(node: tile.node.id),
                 read: { renderer.bindings.textResult($0) }, memory: &discMemory, subtitleSizingText: countdownSizing,
                 domainSpec: { action in
                     if isProjected && (hidden || loading) { return nil }

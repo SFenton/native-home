@@ -139,18 +139,13 @@ struct ServerUITileContractTests {
             if case .roomOverviewTile(let tile) = c { tile.words } else { nil }
         }.first)
         #expect(overview.on == "Lit" && overview.off == "Dark" && overview.unavailable == "No Answer" && overview.count == "{count} Lit")
-        let device = try #require(components(publication("state-words-custom-light-brightness")).compactMap { c -> ServerUIStateWords? in
-            if case .deviceControl(let control) = c { control.words } else { nil }
-        }.first)
-        #expect(device.level != nil || device.off != nil || device.unavailable != nil)
     }
 
     @Test func eachTileTakesOnlyTheWordsItDraws() {
-        let all = ServerUIStateWords(on: "A", off: "B", unavailable: "C", count: "{count}", level: "{value}")
+        let all = ServerUIStateWords(on: "A", off: "B", unavailable: "C", count: "{count}")
         func refused(_ keys: Set<ServerUIStateWords.Key>) -> [String] { all.problems(allowed: keys).map { "\($0.code.rawValue):\($0.key.rawValue)" } }
-        #expect(refused(ServerUIStateWords.brightnessKeys) == ["invalid_combination:on", "invalid_combination:count"])
-        #expect(refused(ServerUIStateWords.overviewKeys(projection: "lights")) == ["invalid_combination:level"])
-        #expect(refused(ServerUIStateWords.overviewKeys(projection: "entity")).count == 4)
+        #expect(refused(ServerUIStateWords.overviewKeys(projection: "lights")).isEmpty)
+        #expect(refused(ServerUIStateWords.overviewKeys(projection: "entity")).count == 3)
     }
 
     @Test func tokensAreRequiredWhereTheyBelong() {
@@ -158,20 +153,15 @@ struct ServerUITileContractTests {
             words.problems(allowed: Set(ServerUIStateWords.Key.allCases)).first.map { "\($0.code.rawValue):\($0.key.rawValue)" }
         }
         #expect(issue(.init(count: "Many")) == "invalid_value:count")
-        #expect(issue(.init(level: "{count}")) == "invalid_value:level")
-        #expect(issue(.init(level: "{value} {value}%")) == nil)
-        #expect(issue(.init(level: "{value}{")) == "invalid_value:level")
         #expect(issue(.init(on: "{value}")) == "invalid_value:on")
         #expect(issue(.init(off: "a } b")) == "invalid_value:off")
-        #expect(issue(.init(on: "Lit", off: "Dark", count: "{count} Lit", level: "{value} percent")) == nil)
+        #expect(issue(.init(on: "Lit", off: "Dark", count: "{count} Lit")) == nil)
     }
 
     @Test func absentWordsDrawProductionsText() {
         let words = ServerUIStateWords()
-        #expect(words.levelText(percent: 45) == "45%")
         #expect(words.countText(3) == "3 On")
         #expect(ServerUIStateWords(count: "{count} Lit").countText(3) == "3 Lit")
-        #expect(ServerUIStateWords(level: "{value} percent").levelText(percent: 45) == "45 percent")
     }
 
     @Test func aRoomOverviewSaysItsWordsAndProductionsOtherwise() {

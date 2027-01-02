@@ -39,13 +39,6 @@
 | [Climate room detail (target dial, vents)](climate/climate-room-detail/climate-room-detail.html) | `climate-room-detail` | shipped | iphone, duo, ipad | from `climate-sheet` |
 | [Thermostat advanced controls (Rooms, Automation, Tracking)](climate/climate-sheet/climate-sheet.html) | `climate-sheet` | shipped | iphone, duo, ipad | from `climate`; opens `climate-room-detail`, `climate-automation-details` |
 
-## custom-lights (2)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Custom light sheet (brightness, colour)](custom-lights/custom-light-sheet/custom-light-sheet.html) | `custom-light-sheet` | shipped | iphone, duo, ipad | from `custom-lights` |
-| [Lighting Mode picker (option sheet)](custom-lights/lighting-mode-picker/lighting-mode-picker.html) | `lighting-mode-picker` | shipped | iphone, duo, ipad | from `custom-lights` |
-
 ## food (3)
 
 | Mockup | Id | Status | Surfaces | Relations |

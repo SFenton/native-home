@@ -15184,11 +15184,6 @@
       }
     },
     {
-      "file": "accept/state-words-custom-light-brightness.json",
-      "outcome": "accept",
-      "note": "The Custom Lights brightness tile takes off, unavailable and the level."
-    },
-    {
       "file": "accept/state-words-overview-lights-all-keys.json",
       "outcome": "accept",
       "note": "A lights room overview: on for a room with one light, count for more, off and unavailable."
@@ -15199,48 +15194,16 @@
       "note": "An overview that is not a lights room takes only the unavailable word: it draws its entity's own state."
     },
     {
-      "file": "accept/state-words-max-length-brightness.json",
-      "outcome": "accept",
-      "note": "The longest brightness words: 240 characters for off and unavailable, 80 for level."
-    },
-    {
       "file": "accept/state-words-max-length-overview.json",
       "outcome": "accept",
       "note": "The longest overview words: 240 characters for on, off and unavailable, 80 for count."
-    },
-    {
-      "file": "reject/state-words-custom-light-on.json",
-      "outcome": "reject",
-      "note": "The brightness tile has no \"on\": it says the level, or \"Off\".",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-custom-light-count.json",
-      "outcome": "reject",
-      "note": "The brightness tile has no count.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-custom-light-other-kind.json",
-      "outcome": "reject",
-      "note": "Only the brightness kind takes `words`: a manual switch has nothing to say.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/words"
-      }
     },
     {
       "file": "reject/state-words-overview-lights-level.json",
       "outcome": "reject",
       "note": "A lights overview has no level: it counts its lights.",
       "issue": {
-        "code": "invalid_combination",
+        "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/words/level"
       }
     },
@@ -15269,24 +15232,6 @@
       "issue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-level-without-token.json",
-      "outcome": "reject",
-      "note": "Level Text must hold `{value}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-level-with-count-token.json",
-      "outcome": "reject",
-      "note": "The level's token is `{value}`, not `{count}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/level"
       }
     },
     {
@@ -15323,15 +15268,6 @@
       "issue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-level-too-long.json",
-      "outcome": "reject",
-      "note": "Level Text is at most 80 characters.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/words/level"
       }
     },
     {
@@ -18244,6 +18180,16 @@
         "code": "invalid_reference",
         "pointer": "/document/componentLibrary/0/bindings/0/field"
       }
+    },
+    {
+      "file": "accept/bound-v2-rgb-list.json",
+      "outcome": "accept",
+      "note": "An RGB attribute may be read as a list."
+    },
+    {
+      "file": "accept/bound-v2-rgb-fill.json",
+      "outcome": "accept",
+      "note": "A bound color formats a joined RGB list with a fallback."
     }
   ]
 }

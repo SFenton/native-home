@@ -1930,16 +1930,6 @@
             "CommandActions": [
               "powerRecovery"
             ],
-            "CustomLightsConfig": [
-              "customMode",
-              "fallbackModes",
-              "frontYardTitle",
-              "groupEntityId",
-              "lightingModeTitle",
-              "lights",
-              "manualControlEntityId",
-              "modeEntityId"
-            ],
             "Empty": [
               "vacation"
             ],

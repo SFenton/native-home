@@ -134,7 +134,15 @@ extension ServerUICompositionDocument {
             ids.formUnion(onRelease?.sourceIds ?? [])
             for option in options { ids.formUnion(option.selectedWhen.sourceIds) }
             if let optionsFrom { ids.formUnion(optionsFrom.sourceIds) }
-            if let color { for channel in color.channels { if case .structured(let read) = channel.value { ids.insert(read.sourceId) } }; ids.formUnion(color.activeMode?.sourceIds ?? []) }
+            if let color {
+                for channel in color.channels {
+                    switch channel.value {
+                    case .structured(let read): ids.insert(read.sourceId)
+                    case .operand(let operand): ids.formUnion(operand.sourceIds)
+                    }
+                }
+                ids.formUnion(color.activeMode?.sourceIds ?? [])
+            }
             ids.formUnion(limits?.min?.sourceIds ?? []); ids.formUnion(limits?.max?.sourceIds ?? [])
             ids.formUnion(row.sourceIds)
             return ids

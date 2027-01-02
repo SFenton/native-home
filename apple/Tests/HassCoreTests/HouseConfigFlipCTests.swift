@@ -3,7 +3,6 @@ import Foundation
 import HassTestSupport
 import Testing
 
-/// Batch c of the house-config flip: `ClimateConfig`, `CustomLightsConfig`, the room device configs and
 /// `MasterBedroom` read the loaded document and answer empty values without one. Each test scopes its own source.
 struct HouseConfigFlipCTests {
     /// The demo house with one value of every flipped kind changed.
@@ -14,10 +13,6 @@ struct HouseConfigFlipCTests {
         config.climate.trackSelectCriticalOption = "Demo Option"
         config.climate.heatColorHex = 0x112233
         config.climate.rooms = [ClimateConfig.Room("Demo Room")]
-        config.customLights.manualControlEntityId = "input_boolean.demo_manual"
-        config.customLights.sectionTitle = "Demo Yard"
-        config.customLights.fallbackModes = ["Demo Mode"]
-        config.customLights.lights = [.init(entityId: "light.demo_demo", title: "Demo Light")]
         config.roomDevices.bathroomFans = [DemoHouse.config.roomDevices.bathroomFans[0]]
         config.roomDevices.grills = [GrillConfig(title: "Demo Grill", roomTitle: "Demo Deck", stateEntityId: "sensor.demo_grill", details: [])]
         config.bedroom.scheduleEntityId = "sensor.demo_schedule"
@@ -37,8 +32,6 @@ struct HouseConfigFlipCTests {
             #expect(ClimateConfig.globalThermostatEntityId.isEmpty)
             #expect(ClimateConfig.heatColorHex == 0)
             #expect(ClimateConfig.rooms.isEmpty)
-            #expect(CustomLightsConfig.frontYardTitle.isEmpty)
-            #expect(CustomLightsConfig.lights.isEmpty)
             #expect(BathroomFanConfig.all.isEmpty)
             #expect(GrillConfig.bearGrills.title.isEmpty && GrillConfig.bearGrills.details.isEmpty)
             #expect(MasterBedroom.scheduleEntityId.isEmpty)
@@ -58,10 +51,6 @@ struct HouseConfigFlipCTests {
             #expect(ClimateConfig.heatColorHex == 0x112233)
             #expect(ClimateConfig.rooms == house.climate.rooms)
             #expect(ClimateConfig.roomClimateEntityIds == ["climate.thermostat_contact_sensors_demo_room_virtual_thermostat"])
-            #expect(CustomLightsConfig.manualControlEntityId == "input_boolean.demo_manual")
-            #expect(CustomLightsConfig.frontYardTitle == "Demo Yard")
-            #expect(CustomLightsConfig.modes(nil) == ["Demo Mode"])
-            #expect(CustomLightsConfig.lights == house.customLights.lights)
             #expect(BathroomFanConfig.all == house.roomDevices.bathroomFans)
             #expect(GrillConfig.bearGrills.title == "Demo Grill")
             #expect(MasterBedroom.scheduleEntityId == "sensor.demo_schedule")
@@ -77,15 +66,11 @@ struct HouseConfigFlipCTests {
         let removedBedId = house.bedroom.beds[0].id
         house.bedroom.beds = []
         house.roomDevices.grills = []
-        house.customLights.lights = []
-        house.customLights.fallbackModes = []
         Self.scoped(house) {
             #expect(MasterBedroom.beds.isEmpty)
             #expect(MasterBedroom.bed(.left) == .unconfigured(.left))
             #expect(MasterBedroom.bed(id: removedBedId) == nil)
             #expect(GrillConfig.bearGrills.title.isEmpty)
-            #expect(CustomLightsConfig.lights.isEmpty)
-            #expect(CustomLightsConfig.modes(nil).isEmpty)
         }
     }
 

@@ -34,7 +34,7 @@ final class UKHostedSprinklerErrorTests: DemoHouseTestCase {
         let atom = UKServerUIDeviceAtom()
         let node = ServerUICompositionDocument.Node(id: kind.rawValue, title: kind == .card ? "Controller" : "Apply", span: 1)
         let control = ServerUIDeviceControl(node: node, domain: .sprinkler, sourceId: "sprinkler", kind: kind,
-                                            entityId: nil, copySourceId: nil, zone: kind == .apply ? 0 : nil, action: nil, confirmation: nil)
+                                            zone: kind == .apply ? 0 : nil, action: nil)
         atom.bind(control, providers: providers, context: context, presenter: { nil }, navigate: { _, _ in }, onError: { XCTFail("\($0)") })
         return atom
     }

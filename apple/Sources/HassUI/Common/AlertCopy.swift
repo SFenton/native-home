@@ -118,20 +118,6 @@ enum AlertCopy {
              confirm: Action(title: turningOn ? "Turn On" : "Turn Off", role: .plain))
     }
 
-    /// A bulk reset of the front yard lights.
-    static func resetAllLights(count: Int) -> Spec {
-        Spec(title: "Reset All Lights?",
-             message: "All \(count) lights go back to warm white.",
-             confirm: Action(title: "Reset All Lights", role: .plain))
-    }
-
-    /// Copying one light's colour onto the whole group.
-    static func applyToAllLights(count: Int) -> Spec {
-        Spec(title: "Apply to All Lights?",
-             message: "All \(count) lights take this color.",
-             confirm: Action(title: "Apply to All", role: .plain))
-    }
-
     // MARK: - Data loss (destructive confirm)
 
     /// Erasing the whole telemetry log. Clear Image Cache stays instant: the cache refills.

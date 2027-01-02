@@ -93,8 +93,7 @@ extension ServerUIComponentExpansion.Builder {
         if last == "pageId" { return "page-id" }
         if last == "modalId" { return "modal-id" }
         if last == "stateId" { return "state-id" }
-        // A `copySourceId` names an entity, not a data source, so it is taken here before the source rule.
-        if last == "entityId" || last == "copySourceId" || last.hasSuffix("EntityId") { return "entity-id" }
+        if last == "entityId" || last.hasSuffix("EntityId") { return "entity-id" }
         if last == "value", parent?["type"]?.string == "literal", steps.count > 1, ["entityId", "entity_id"].contains(steps[steps.count - 2]) {
             return "entity-id"
         }

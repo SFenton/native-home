@@ -113,7 +113,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
 
         "sh.bootstrap-policy@1", "sh.bootstrap-message@1",
         "sh.bootstrap-notifications@1", "sh.activity-presentation@1", "sh.native-extensions@1", "sh.route-links@1",
-        "sh.media-remote-config@1", "sh.bedroom-config@1", "sh.custom-lights@1", "sh.sprinkler-controller@1",
+        "sh.media-remote-config@1", "sh.bedroom-config@1", "sh.sprinkler-controller@1",
         "sh.remote-speaker-targets@1",
         // Generic actions, bound controls and per-node rules: a document requires them only when it uses them.
         "sh.call-service@1", "sh.bound-control@1", "sh.visible-when@1", "sh.selected-when@1", "sh.operands@1",

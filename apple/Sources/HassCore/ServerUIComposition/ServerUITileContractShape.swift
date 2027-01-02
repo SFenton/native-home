@@ -17,10 +17,10 @@ extension ServerUICompositionShape {
         "onDragChange": .optional(continuousAction), "onRelease": .optional(continuousAction)
     ])
 
-    /// `props.words` of a brightness control and a room overview (`sh.state-words@1`).
+    /// `props.words` of a room overview (`sh.state-words@1`).
     static let stateWords: Shape = object([
         "on": .optional(title), "off": .optional(title), "unavailable": .optional(title),
-        "count": .optional(.text(80, blank: false)), "level": .optional(.text(80, blank: false))
+        "count": .optional(.text(80, blank: false))
     ])
 
     /// `props.groups` of a `tile-grid` (`sh.grid-state-groups@1`).

@@ -40,8 +40,6 @@ public struct HouseConfig: Codable, Equatable, Sendable {
     public var security: SecuritySection
     /// The Climate page: whole-home entities and rooms.
     public var climate: ClimateSection
-    /// The Custom Lights page.
-    public var customLights: CustomLightsSection
     /// The Food and Recipes hub.
     public var food: FoodSection
     /// Chores, groceries and to-do pages, and the people behind them.
@@ -66,7 +64,7 @@ public struct HouseConfig: Codable, Equatable, Sendable {
     /// Creates a document from its sections.
     public init(
         schema: Int = HouseConfig.supportedSchema, home: HomeSection, security: SecuritySection, climate: ClimateSection,
-        customLights: CustomLightsSection, food: FoodSection, chores: ChoresSection, household: HouseholdSection,
+        food: FoodSection, chores: ChoresSection, household: HouseholdSection,
         media: MediaSection, roomDevices: RoomDevicesSection, sprinklers: SprinklersSection, vacation: VacationSection,
         vacuums: VacuumsSection, bedroom: BedroomSection, rooms: RoomsSection
     ) {
@@ -74,7 +72,6 @@ public struct HouseConfig: Codable, Equatable, Sendable {
         self.home = home
         self.security = security
         self.climate = climate
-        self.customLights = customLights
         self.food = food
         self.chores = chores
         self.household = household

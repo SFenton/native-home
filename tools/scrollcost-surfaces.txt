@@ -62,7 +62,6 @@ Live Bedroom 1|LIVE=1 FENTON_SCROLLCOST_OPEN=bedroom-1
 Live Kitchen|LIVE=1 FENTON_SCROLLCOST_OPEN=kitchen
 Live Media Room|LIVE=1 FENTON_SCROLLCOST_OPEN=media-room
 Live Media|LIVE=1 FENTON_SCROLLCOST_OPEN=media
-Live Custom Lights|LIVE=1 FENTON_SCROLLCOST_OPEN=custom-lights
 Live Sprinklers|LIVE=1 FENTON_SCROLLCOST_OPEN=sprinklers
 Live Vacuums|LIVE=1 FENTON_SCROLLCOST_OPEN=vacuums
 Live Food hub|LIVE=1 FENTON_OPEN_FOOD=hub

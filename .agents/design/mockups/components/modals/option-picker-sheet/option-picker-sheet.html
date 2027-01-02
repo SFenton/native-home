@@ -12,15 +12,15 @@
   function sw(ctx, items, o) { return F.swatches(ctx, items, Object.assign({ surfaces: ['sheet'], min: 300 }, o)); }
   var cfg = Mock.componentConfig('OptionPickerSheet', { surfaces: ['sheet'] });
 
-  /* Its one caller: Custom Lights, "Lighting Mode" (CustomLightsScreen.swift; modes and swatches from CustomLightsConfig.swift). */
+  /* Generic lighting-mode example. */
   var MODES = [{ value: 'Default', label: 'Default' }, { value: 'Custom', label: 'Custom', swatch: ['#FFB347', '#FFE0A3'] }, { value: 'Team Colors', label: 'Team Colors', swatch: ['#00FF00', '#0000FF'] }, { value: 'Valentine\'s Day', label: 'Valentine\'s Day', swatch: ['#FF0000', '#FF00EA'] }];
-  function lights(c2) { return Mock.page(c2, { title: 'Custom Lights', section: 'home', back: 'Home', badge: 3, choresBadge: 2, body: [K.GlassTile({ title: 'Lighting Mode', subtitle: 'Default', symbol: 'lightbulb.2', family: 'lights', isActive: false, kind: 'navigate' })] }); }
+  function lights(c2) { return Mock.page(c2, { title: 'Lighting', section: 'home', back: 'Home', badge: 3, choresBadge: 2, body: [K.GlassTile({ title: 'Lighting Mode', subtitle: 'Default', symbol: 'lightbulb.2', family: 'lights', isActive: false, kind: 'navigate' })] }); }
   function sheet(c2, sel) { return Mock.sheet(c2, { title: 'Lighting Mode', detent: 'fitted', size: 'form', trailing: 'close', content: K.OptionPickerSheet({ options: MODES, selected: sel || 'Default' }), presenter: lights(c2) }); }
 
   Mock.mount(Object.assign(cfg, {
     id: 'option-picker-sheet', title: 'OptionPickerSheet and GradientSwatch', area: 'design', status: 'shipped',
-    summary: 'A sheet that picks one value from a short list: rows of a label, an optional gradient swatch capsule and a checkmark on the current value. Choosing a new one calls the caller and dismisses; choosing the current one just dismisses. Used for the Lighting Mode of the front yard lights. Opaque grouped ground, system appearance, Close trailing.',
-    source: ['apple/Sources/HassDesign/OptionPickerSheet.swift', 'apple/Sources/HassUI/Features/CustomLights/CustomLightsScreen.swift', 'apple/Sources/HassCore/Config/CustomLightsConfig.swift'],
+    summary: 'A sheet that picks one value from a short list: rows of a label, an optional gradient swatch capsule and a checkmark on the current value. Choosing a new one calls the caller and dismisses; choosing the current one just dismisses. Opaque grouped ground, system appearance, Close trailing.',
+    source: ['apple/Sources/HassDesign/OptionPickerSheet.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIShellPrimitives.swift', 'apple/Sources/HassCore/ServerUIComposition/ServerUIBoundControl.swift'],
     spec: ['.agents/patterns/option-picker.md', '.agents/patterns/modal-sheet.md', '.agents/design/direction-g.md (Controls: Choosing one option)'],
     patterns: ['option-picker', 'modal-sheet', 'motion'],
     hig: ['Pickers', 'Lists and tables', 'Sheets', 'Color', 'Dynamic Type'],
@@ -32,9 +32,9 @@
         return sw(ctx, MODES.slice(0, 4).map(function (m) { return { label: 'selected: ' + m.label, width: 320, render: function () { return K.OptionPickerSheet({ options: MODES, selected: m.value }); } }; })); } },
       'no-swatch': { title: 'Labels only (Default has no swatch)', note: 'GradientSwatch draws nothing for no colours, so the label keeps the full row', render: function (ctx) {
         return sw(ctx, [{ label: 'a select with no colours', width: 320, render: function () { return K.OptionPickerSheet({ options: [{ value: 'heat', label: 'Heat' }, { value: 'cool', label: 'Cool' }, { value: 'auto', label: 'Auto' }, { value: 'off', label: 'Off' }], selected: 'cool' }); } }]); } },
-      'in-context': { title: 'In context: Custom Lights, Lighting Mode', render: function (ctx) {
+      'in-context': { title: 'In context: Lighting, Lighting Mode', render: function (ctx) {
         return sw(ctx, [
-          { label: 'iPhone: fitted form sheet over Custom Lights', width: 285, render: function () { return F.miniDevice(ctx, 'iphone', function (c2) { return sheet(c2, 'Team Colors'); }, .62); } },
+          { label: 'iPhone: fitted form sheet over Lighting', width: 285, render: function () { return F.miniDevice(ctx, 'iphone', function (c2) { return sheet(c2, 'Team Colors'); }, .62); } },
           { label: 'iPad: 540 pt form sheet', width: 400, render: function () { return F.miniDevice(ctx, 'ipad-portrait', function (c2) { return sheet(c2, 'Custom'); }, .4); } },
         ]); } },
       'long-text': { title: 'A long option name', render: function (ctx) {
@@ -50,12 +50,12 @@
     ],
 
     transitions: [
-      { from: 'Lighting Mode tile', to: 'Lighting Mode sheet', kind: 'sheet', state: 'in-context', note: 'A fitted form sheet over Custom Lights; the mode list is present on arrival. Picking a new mode sends input_select.demo_front_yard_1 and dismisses. The system slides the sheet up and scales the page back; Reduce Motion cross-fades.',
+      { from: 'Lighting Mode tile', to: 'Lighting Mode sheet', kind: 'sheet', state: 'in-context', note: 'A fitted form sheet over Lighting; the mode list is present on arrival. Picking a new mode sends input_select.demo_lighting_mode and dismisses. The system slides the sheet up and scales the page back; Reduce Motion cross-fades.',
         play: function (stage) { var host = stage.querySelector('.ui-host'); if (!host) return Promise.resolve(); return Mock.anim.sheet(host, 'out').then(function () { return Mock.sleep(300); }).then(function () { return Mock.anim.sheet(host, 'in'); }).then(function () { return Mock.sleep(500); }); } },
     ],
 
     a11y: [
-      { rule: 'Rows', note: 'Each row is a button of at least 44 pt: the label, the swatch (hidden: decorative) and the check (hidden); the current row has the selected trait. Identifier <prefix>.<value>, "customLights.mode.Seahawks".' },
+      { rule: 'Rows', note: 'Each row is a button of at least 44 pt: the label, the swatch (hidden: decorative) and the check (hidden); the current row has the selected trait. Identifier <prefix>.<value>, "lighting.mode.Seahawks".' },
       { rule: 'Not colour alone', note: 'The swatch is a preview of the colours, never the only signal: the label names the mode and the check and selected trait mark the current one.' },
       { rule: 'Close', note: 'Circle x "Close" trailing in the bar (sheet.close); a swipe down also dismisses.' },
       { rule: 'Contrast', note: 'Rows are primary ink on the sheet\'s list cells over an opaque grouped ground at every detent (the default glass let a page\'s coloured tiles show through at the medium detent and failed text contrast).' },
@@ -86,7 +86,7 @@
 
         { rule: "Navigation: sheet chrome through the shared container", verdict: "pass", note: "OptionPickerSheet is built on HassModal (title mode, Close, modalChrome and appearance from one container).", by: "swiftui-pro skill" },
 
-        { rule: "Data flow: typed selection and values in, closure out", verdict: "pass", note: "Not applicable: the option values are Home Assistant's own option strings (light effect names) read at runtime, not a closed set, and each row carries its value, so a typo cannot arise; a generic Hashable would add nothing for the one consumer (Custom Lights).", by: "swiftui-pro skill" },
+        { rule: "Data flow: typed selection and values in, closure out", verdict: "pass", note: "Not applicable: the option values are Home Assistant's own option strings (light effect names) read at runtime, not a closed set, and each row carries its value, so a typo cannot arise; a generic Hashable would add nothing for the one consumer (Lighting).", by: "swiftui-pro skill" },
 
       ],
 

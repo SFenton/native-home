@@ -81,6 +81,9 @@ public final class ServerUIActionEngine {
     @ObservationIgnored public let store: GenericOptimisticStore
     @ObservationIgnored private var generations: [String: Int] = [:]
     @ObservationIgnored private var inFlight: [String: Attempt] = [:]
+    @ObservationIgnored private var activeSequences = Set<String>()
+    @ObservationIgnored private var awaitingPrompt = Set<String>()
+    @ObservationIgnored private var sequenceTokens: [String: UUID] = [:]
     @ObservationIgnored private var successes: [String: String] = [:]
     @ObservationIgnored private var idempotency: [String: (String, String)] = [:]
     @ObservationIgnored private var releaseTimers: [String: any ScheduledWork] = [:]
@@ -106,7 +109,11 @@ public final class ServerUIActionEngine {
     func replaceHost(_ host: ServerUIActionHost) { self.host = host }
     public func state(_ key: String) -> ServerUIActionState { states[key] ?? .idle }
     public func failure(_ key: String) -> String? { failures[key] }
-    public func isSending(_ key: String) -> Bool { inFlight[key] != nil }
+    public func isSending(_ key: String) -> Bool { inFlight[key] != nil && !activeSequences.contains(key) && !awaitingPrompt.contains(key) }
+    public func isSending(node: String) -> Bool {
+        if isSending(node) || isSending(node + "#") { return true }
+        return inFlight.keys.contains { $0.hasPrefix(node + "/") && isSending($0) }
+    }
     public func nextGeneration(_ key: String) -> Int { (generations[key] ?? 0) + 1 }
     public func isPending(_ site: String, stateOnly: Bool = false) -> Bool { store.isPending(site, stateOnly: stateOnly) }
     public func prepare(_ call: ServerUINormalizedCall, controlKey: String, visualSite: String, generation: Int) {
@@ -126,6 +133,7 @@ public final class ServerUIActionEngine {
     public func clear() {
         for timer in releaseTimers.values { timer.cancel() }; releaseTimers.removeAll()
         for item in inFlight.values { item.task.cancel() }; inFlight.removeAll()
+        activeSequences.removeAll(); awaitingPrompt.removeAll(); sequenceTokens.removeAll()
         cancelledTickets.formUnion(reservations)
         for waiter in waiters.values { waiter.resume() }; waiters.removeAll(); reservations.removeAll(); active = 0
         acquiredTickets.removeAll(); cancelledTickets.removeAll()
@@ -145,6 +153,8 @@ public final class ServerUIActionEngine {
     }
     public func cancel(_ key: String) {
         generations[key, default: 0] += 1; releaseTimers[key]?.cancel(); releaseTimers[key] = nil
+        activeSequences.remove(key); awaitingPrompt.remove(key); sequenceTokens.removeValue(forKey: key)
+        for child in activeSequences.filter({ $0.hasPrefix(key + "/") }) { activeSequences.remove(child); awaitingPrompt.remove(child); sequenceTokens.removeValue(forKey: child) }
         let attempt = inFlight.removeValue(forKey: key)
         if let ticket = attempt?.ticket { releaseReservation(ticket); releaseTicket(ticket) }
         attempt?.task.cancel(); states[key] = .idle; failures[key] = nil; host.notify()
@@ -416,7 +426,9 @@ public final class ServerUIActionEngine {
                          reader: (any ServerUIReading)? = nil,
                          surfaceOwner: ObjectIdentifier? = nil) async -> ServerUIActionOutcome {
         let site = visualSite ?? controlKey
-        if isSending(controlKey) { return .init(.ignored) }
+        if activeSequences.contains(controlKey) || isSending(controlKey) { return .init(.ignored) }
+        let token = UUID(); sequenceTokens[controlKey] = token; activeSequences.insert(controlKey)
+        func ownsSequence() -> Bool { sequenceTokens[controlKey] == token }
         let generation = (generations[controlKey] ?? 0) + 1
         generations[controlKey] = generation; states[controlKey] = .running
         let revision = host.revision()
@@ -435,11 +447,16 @@ public final class ServerUIActionEngine {
         }
         func prompt(_ step: JSONValue, message: String) async -> ServerUIActionState? {
             if let viewer = reading.viewer?.userId, step["exemptUserIds"]?.array?.contains(.string(viewer)) == true { return nil }
-            if !(await (confirm ?? host.confirm)(step, message)) { return .cancelled }
+            guard ownsSequence() else { return .cancelled }
+            awaitingPrompt.insert(controlKey); host.notify()
+            let confirmed = await (confirm ?? host.confirm)(step, message)
+            if ownsSequence() { awaitingPrompt.remove(controlKey); host.notify() } else { return .cancelled }
+            if !confirmed { return .cancelled }
             return host.revision() == revision ? nil : .superseded
         }
         func run(_ steps: [JSONValue], depth: Int) async -> ServerUIActionOutcome {
             for (index, step) in steps.enumerated() {
+                guard ownsSequence() else { return .init(.cancelled) }
                 let type = step["type"]?.string ?? "", id = step["id"]?.string ?? "\(depth):\(index)"
                 if type == "call-service" || type == "http-request" {
                     let child = "\(controlKey)/\(id)"
@@ -569,7 +586,11 @@ public final class ServerUIActionEngine {
                     if type == "confirm" {
                         if let state = await prompt(step, message: message) { return .init(state) }
                     } else {
-                        guard let answer = await (choose ?? host.choose)(step, message) else { return .init(.cancelled) }
+                        guard ownsSequence() else { return .init(.cancelled) }
+                        awaitingPrompt.insert(controlKey); host.notify()
+                        let answer = await (choose ?? host.choose)(step, message)
+                        if ownsSequence() { awaitingPrompt.remove(controlKey); host.notify() } else { return .init(.cancelled) }
+                        guard let answer else { return .init(.cancelled) }
                         results[id] = .object(["value": .string(answer)])
                         if let option = step["options"]?.array?.first(where: { $0["id"]?.string == answer }), let branch = option["steps"]?.array { let next = await run(branch, depth: depth + 1); if next.state != .succeeded { return next } }
                     }
@@ -586,7 +607,9 @@ public final class ServerUIActionEngine {
         let marker = Task { @MainActor in ServerUIActionOutcome(.running) }
         inFlight[controlKey] = Attempt(generation: generation, fingerprint: "", ticket: nil, task: marker)
         let outcome = await run(sequence.steps, depth: 0)
+        guard ownsSequence() else { return .init(.cancelled) }
         if inFlight[controlKey]?.generation == generation { inFlight[controlKey] = nil }
+        activeSequences.remove(controlKey); awaitingPrompt.remove(controlKey); sequenceTokens.removeValue(forKey: controlKey)
         states[controlKey] = outcome.state; host.notify()
         if outcome.state == .succeeded, shown { store.accepted(owner) }
         if outcome.state == .failed { store.releaseGroup(owners); store.reject(owner) }
