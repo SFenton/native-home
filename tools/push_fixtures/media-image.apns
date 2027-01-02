@@ -1,0 +1,18 @@
+{
+  "aps": {
+    "alert": {
+      "body": "Demo",
+      "title": "Demo"
+    },
+    "sound": "default",
+    "mutable-content": 1
+  },
+  "fenton": {
+    "v": 2,
+    "tag": "demo",
+    "media": {
+      "kind": "image",
+      "url": "https://example.com/demo.png"
+    }
+  }
+}

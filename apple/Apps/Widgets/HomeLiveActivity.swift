@@ -6,7 +6,7 @@ import HassTelemetry
 import SwiftUI
 import WidgetKit
 
-/// The job Live Activity (`.agents/platforms/apple/live-activities-per-job.md` §8): the card on the Lock Screen and banner,
+/// The job Live Activity (`.agents/platforms/apple/live-activities.md` §8): the card on the Lock Screen and banner,
 /// StandBy, the Dynamic Island (compact, minimal, expanded), and on iOS 18 the `.small` family for Apple Watch and CarPlay.
 /// One activity is one job; a problem turns the same activity into a problem card.
 ///
@@ -68,7 +68,7 @@ struct HomeLiveActivity: Widget {
 /// The keyline around the island: the severity colour on a problem, the family accent otherwise.
 private enum IslandKeyline {
     static func color(for card: ActivityCard) -> Color {
-        if case let .problem(level) = card.style { return ActivityStyle.severity(level).circle }
+        if case let .attention(level) = card.style { return ActivityStyle.severity(level).circle }
         return ActivityStyle(tint: card.tint).accent
     }
 }

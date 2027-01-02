@@ -9,7 +9,7 @@ import Testing
 
     private func targets(routes: String, extra: String = "") -> Data {
         Data("""
-        {"type":"native-extensions@1","watch":"stub@1","routes":[\(routes)],"cameras":[]\(extra)}
+        {"type":"native-extensions@1","watch":"stub@1","routes":[\(routes)],"media":[]\(extra)}
         """.utf8)
     }
 
@@ -120,7 +120,7 @@ import Testing
         let catalog = RouteCatalog(sessionID: session, revision: 1, routes: [
             entry("home", "Home", aliases: ["overview"], keywords: ["rooms"], siri: true),
             entry("climate", "Climate", aliases: ["thermostat"], keywords: ["Température"]),
-            entry("security", "Security", keywords: ["cameras"], siri: true),
+            entry("security", "Security", keywords: ["camera"], siri: true),
         ])
         #expect(catalog.entries(withIDs: ["security", "gone", "home"]).map(\.id) == ["security", "home"])
         #expect(catalog.suggested.map(\.id) == ["home", "security"])

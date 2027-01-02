@@ -1,7 +1,7 @@
 import Foundation
 
 /// A button press on a job card, as the App Intent in `apple/Apps/Shared/LiveActivityIntents.swift` hands it to the app
-/// (`.agents/platforms/apple/live-activities-per-job.md` §7).
+/// (`.agents/platforms/apple/live-activities.md` §7).
 public enum LiveActivityAction: Hashable, Sendable {
     /// A card's button: the activity (by tag) and the control id.
     case control(tag: String, control: String)

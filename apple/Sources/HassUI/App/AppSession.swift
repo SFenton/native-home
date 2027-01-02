@@ -320,6 +320,9 @@ public final class AppSession {
         publishRouteCatalog()
     }
 
+    /// The first publication event settled without a readable publication; held links now have no authored prefixes.
+    func publicationSettledWithoutExtensions() { push.updateLinkPrefixes(nil) }
+
     /// Records who is signed in for routes that carry a `visibleWhen`, and offers the routes that now hold.
     /// - Parameters:
     ///   - userID: Home Assistant's user id.

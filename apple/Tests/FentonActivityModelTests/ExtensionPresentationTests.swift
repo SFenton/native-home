@@ -5,13 +5,13 @@ import Testing
 @Suite struct ExtensionPresentationTests {
     private let activity = """
         {"id":"appearance","jobId":"fan.demo_unit","type":"activity-presentation@1","title":"Authored Fan",
-         "glyph":"fan","tint":"air","source":"activity-engine@1","privacy":"system-sensitive@1",
+         "symbol":"fan.fill","tint":"teal","source":"activity-engine@1","privacy":"system-sensitive@1",
          "updates":"engine@1","intents":"engine-safe@1"}
         """
     private let targets = """
         {"type":"native-extensions@1","watch":"stub@1",
          "routes":[{"id":"home","path":"home","pageId":"page-home","title":"Home","summary":"Your house","icon":"house.fill"}],
-         "cameras":[{"entityId":"camera.demo_unit","title":"Entry","liveLabel":"Live","unavailableLabel":"Stream unavailable"}]}
+         "media":[{"entityId":"camera.demo_unit","title":"Entry","liveLabel":"Live","unavailableLabel":"Stream unavailable"}]}
         """
 
     @Test func deliversExactJobAppearanceAndCameraCopyWithoutNavigationOrState() throws {
@@ -20,9 +20,9 @@ import Testing
         let snapshot = try ExtensionPresentationSnapshot(sessionID: String(repeating: "a", count: 64),
             revision: 1, activities: [appearance], targets: target)
         #expect(snapshot.targets?.routes.isEmpty == true)
-        #expect(snapshot.targets?.cameras.first?.title == "Entry")
+        #expect(snapshot.targets?.media.first?.title == "Entry")
         #expect(snapshot.presentation(for: .init(tag: "job.fan.other")) == nil)
-        let attributes = HomeActivityAttributes(tag: "job.fan.demo_unit", title: "Fan", kind: "fan")
+        let attributes = HomeActivityAttributes(tag: "job.fan.demo_unit", title: "Fan")
         var state = HomeActivityState()
         state.controls = [.init(id: "stop", title: "Stop")]
         let card = ActivityCard(attributes: attributes, state: state, presentation: snapshot.presentation(for: attributes))
@@ -30,7 +30,7 @@ import Testing
         #expect(card.tag == "job.fan.demo_unit")
         #expect(card.buttons.map(\.control) == state.controls)
         #expect(card.buttons.first?.accessibilityLabel == "Stop Authored Fan")
-        state.pending = .init(control: "stop", label: "Stopping", sinceTs: 1)
+        state.pending = .init(control: "stop", label: "Stopping", sinceAt: 1)
         #expect(ActivityCard(attributes: attributes, state: state, presentation: appearance).buttons.isEmpty)
         #expect(ActivityCard(attributes: attributes, state: state, isStale: true, presentation: appearance).buttons.count == 1)
     }
@@ -95,12 +95,12 @@ import Testing
 
     @Test func engineTintPreservesJobModeChangesWhileAuthoredCopyStaysApplied() throws {
         let appearance = try JSONDecoder().decode(ActivityPresentation.self,
-            from: Data(activity.replacingOccurrences(of: "\"tint\":\"air\"", with: "\"tint\":\"engine\"").utf8))
-        var attributes = HomeActivityAttributes(tag: "job.fan.demo_unit", tint: "water")
-        #expect(ActivityCard(attributes: attributes, state: .init(), presentation: appearance).tint == "water")
-        attributes.tint = "cleaning"
+            from: Data(activity.replacingOccurrences(of: "\"tint\":\"teal\"", with: "\"tint\":\"engine\"").utf8))
+        var attributes = HomeActivityAttributes(tag: "job.fan.demo_unit", tint: "blue")
+        #expect(ActivityCard(attributes: attributes, state: .init(), presentation: appearance).tint == "blue")
+        attributes.tint = "purple"
         let card = ActivityCard(attributes: attributes, state: .init(), presentation: appearance)
-        #expect(card.tint == "cleaning")
+        #expect(card.tint == "purple")
         #expect(card.deviceTitle == "Authored Fan")
         #expect(throws: (any Error).self) {
             try JSONDecoder().decode(ActivityPresentation.self,

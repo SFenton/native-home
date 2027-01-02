@@ -22,6 +22,7 @@ enum ServerUICompositionShape {
         /// A form-flow number whose out-of-range values are invalid values, not document limits.
         case rangedNumber(Double, Double, integer: Bool)
         case choice([String])
+        case choiceOrPattern([String], String, Int)
         case variant(String, [String: Shape])
         /// As ``variant``, but a tag no variant takes is refused at the value itself (the whole choice is the wrong one), as a union is.
         case closedVariant(String, [String: Shape])
@@ -140,8 +141,8 @@ enum ServerUICompositionShape {
     static let activityPresentation: Shape = {
         object([
             "id": id, "jobId": id, "type": fixed("activity-presentation@1"), "title": .text(32, blank: false),
-            "glyph": .choice(["fan", "dishwasher", "dryer", "washer", "vacuum", "hot_flash", "generic"]),
-            "tint": .choice(["engine", "neutral", "air", "cleaning", "water", "cooling"]),
+            "symbol": .pattern("^[a-z0-9][a-z0-9.-]{0,79}$", 80),
+            "tint": .choiceOrPattern(["engine", "neutral", "teal", "cyan", "blue", "purple", "pink", "green", "orange", "yellow"], "^#[0-9A-Fa-f]{6}$", 7),
             "source": fixed("activity-engine@1"), "privacy": fixed("system-sensitive@1"),
             "updates": fixed("engine@1"), "intents": fixed("engine-safe@1")
         ])
@@ -159,8 +160,8 @@ enum ServerUICompositionShape {
                 "visibleWhen": .optional(predicate)
             ]), 64),
             "linkPrefixes": .optional(array(routePath, 8, minimum: 1)),
-            "cameras": array(object([
-                "entityId": .text(160, blank: false), "title": label,
+            "media": array(object([
+                "entityId": .pattern("^[a-z][a-z0-9_]*\\.[a-z0-9_]+$", 160), "title": label,
                 "liveLabel": .text(40, blank: false), "unavailableLabel": label
             ]), 32)
         ])
@@ -843,6 +844,12 @@ enum ServerUICompositionShape {
         case .choice(let choices):
             guard case .string(let text) = value else { issue(.invalidValue); return }
             if !choices.contains(text) { issue(.unknownVariant) }
+        case .choiceOrPattern(let choices, let pattern, let maximum):
+            guard case .string(let text) = value else { issue(.invalidValue); return }
+            if !choices.contains(text) {
+                if text.utf16.count > maximum { issue(.invalidValue) }
+                if !matches(text, pattern) { issue(.invalidValue) }
+            }
         case .variant(let key, let variants):
             guard case .object(let object) = value else { issue(.invalidValue); return }
             let path = ServerUICompositionJSON.pointer(pointer, key)

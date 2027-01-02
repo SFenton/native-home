@@ -1,0 +1,37 @@
+{
+  "aps": {
+    "timestamp": 1792249200,
+    "event": "start",
+    "content-state": {
+      "v": 3,
+      "phase": "attention",
+      "controls": [],
+      "attention": {
+        "severity": "warning",
+        "symbol": "exclamationmark",
+        "title": "Check",
+        "message": "Check it.",
+        "chips": [
+          "Error 12"
+        ]
+      }
+    },
+    "attributes-type": "HomeActivityAttributes",
+    "attributes": {
+      "tag": "job.demo",
+      "title": "Demo",
+      "symbol": "circle.dashed",
+      "tint": "neutral"
+    },
+    "alert": {
+      "title": "Demo",
+      "body": "Demo"
+    },
+    "input-push-token": 1,
+    "stale-date": 1792251000
+  },
+  "fenton": {
+    "v": 2,
+    "tag": "job.demo"
+  }
+}

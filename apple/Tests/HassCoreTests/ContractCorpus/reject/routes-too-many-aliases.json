@@ -125,10 +125,10 @@
     "liveActivities": [
       {
         "id": "native-d3faa3f8febd26566de56fd1",
-        "jobId": "vacuum.demo_unit",
+        "jobId": "activity.demo",
         "type": "activity-presentation@1",
         "title": "Cleaning",
-        "glyph": "vacuum",
+        "symbol": "circle.dashed",
         "tint": "engine",
         "source": "activity-engine@1",
         "privacy": "system-sensitive@1",
@@ -160,7 +160,7 @@
           ]
         }
       ],
-      "cameras": []
+      "media": []
     }
   }
 }

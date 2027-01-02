@@ -198,7 +198,7 @@
   "modals/cameras/video-player/video-player.html",
   "components/media/media-card-tile/media-card-tile.html",
   "components/tiles/brightness-tile/brightness-tile.html",
-  "components/widgets/camera-notification-content/camera-notification-content.html",
+  "components/widgets/media-notification-content/media-notification-content.html",
   "components/widgets/home-live-activity-widget/home-live-activity-widget.html",
   "components/widgets/push-notification-banner/push-notification-banner.html",
   "components/widgets/spotlight-and-shortcuts/spotlight-and-shortcuts.html",

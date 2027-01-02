@@ -1,6 +1,6 @@
 import Foundation
 
-/// One job's content (`aps.content-state`, contract v2, `.agents/platforms/apple/live-activities-per-job.md` §3). Home
+/// One job's content (`aps.content-state`, contract v2, `.agents/platforms/apple/live-activities.md` §3). Home
 /// Assistant's `fenton_home` engine composes it; the app writes it locally only for the optimistic pending state after a
 /// button, and for a failure notice.
 ///
@@ -8,11 +8,11 @@ import Foundation
 /// (`"v": 1`, a `jobs` list) still decodes, by taking its focused job (``init(from:)``).
 public struct HomeActivityState: Codable, Hashable, Sendable {
     /// The content-state schema this build writes.
-    public static let currentVersion = 2
+    public static let currentVersion = 3
     /// Buttons at most on a job card (HIG: one or two essential controls).
     public static let maxControls = 2
-    /// Buttons at most on a problem card (Resume, Dock, Done).
-    public static let maxProblemControls = 3
+    /// Buttons at most on a attention card (Resume, Dock, Done).
+    public static let maxAttentionControls = 3
     /// `headline` at most.
     public static let maxHeadlineLength = 32
     /// `detail` at most.
@@ -40,10 +40,10 @@ public struct HomeActivityState: Codable, Hashable, Sendable {
     public var short: String?
     /// 0…1; drives the ring when there is no time range, and a ``ActivityValue/Kind/percent`` value.
     public var progress: Double?
-    /// Up to ``maxControls`` buttons (``maxProblemControls`` on a problem card).
+    /// Up to ``maxControls`` buttons (``maxAttentionControls`` on a attention card).
     public var controls: [ActivityControl]
-    /// The problem, present exactly when ``phase`` is ``JobPhase/problem``.
-    public var problem: ActivityProblem?
+    /// The attention, present exactly when ``phase`` is ``JobPhase/attention``.
+    public var attention: ActivityAttention?
     /// A pressed control Home Assistant has not confirmed. Written only by the app.
     public var pending: ActivityPending?
     /// A one-update message in place of the value ("Couldn't reach Home").
@@ -52,9 +52,9 @@ public struct HomeActivityState: Codable, Hashable, Sendable {
     public var url: String?
 
     /// Creates a state.
-    public init(version: Int = HomeActivityState.currentVersion, phase: JobPhase = .running, headline: String? = nil,
+    public init(version: Int = HomeActivityState.currentVersion, phase: JobPhase = .active, headline: String? = nil,
                 detail: String? = nil, value: ActivityValue? = nil, short: String? = nil, progress: Double? = nil,
-                controls: [ActivityControl] = [], problem: ActivityProblem? = nil, pending: ActivityPending? = nil,
+                controls: [ActivityControl] = [], attention: ActivityAttention? = nil, pending: ActivityPending? = nil,
                 notice: String? = nil, url: String? = nil) {
         self.version = version
         self.phase = phase
@@ -64,7 +64,7 @@ public struct HomeActivityState: Codable, Hashable, Sendable {
         self.short = short
         self.progress = progress
         self.controls = controls
-        self.problem = problem
+        self.attention = attention
         self.pending = pending
         self.notice = notice
         self.url = url
@@ -72,30 +72,22 @@ public struct HomeActivityState: Codable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case version = "v"
-        case phase, headline, detail, value, short, progress, controls, problem, pending, notice, url
-        // Phase 1 (v1) only.
-        case jobs, focus
+        case phase, headline, detail, value, short, progress, controls, attention, pending, notice, url
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let declared = try container.decodeIfPresent(Int.self, forKey: .version)
-        if declared == 1 || (declared == nil && container.contains(.jobs)) {
-            let jobs = try container.decodeIfPresent([LegacyJob].self, forKey: .jobs) ?? []
-            let focus = try container.decodeIfPresent(String.self, forKey: .focus)
-            let url = try container.decodeIfPresent(String.self, forKey: .url)
-            self = LegacyJob.state(focusing: focus, in: jobs, url: url)
-            return
-        }
+        if let declared, declared < Self.currentVersion { throw DecodingError.dataCorruptedError(forKey: .version, in: container, debugDescription: "Unsupported activity state") }
         version = declared ?? Self.currentVersion
-        phase = try container.decodeIfPresent(JobPhase.self, forKey: .phase) ?? .running
+        phase = try container.decodeIfPresent(JobPhase.self, forKey: .phase) ?? .active
         headline = try container.decodeIfPresent(String.self, forKey: .headline)
         detail = try container.decodeIfPresent(String.self, forKey: .detail)
         value = try container.decodeIfPresent(ActivityValue.self, forKey: .value)
         short = try container.decodeIfPresent(String.self, forKey: .short)
         progress = try container.decodeIfPresent(Double.self, forKey: .progress)
         controls = try container.decodeIfPresent([ActivityControl].self, forKey: .controls) ?? []
-        problem = try container.decodeIfPresent(ActivityProblem.self, forKey: .problem)
+        attention = try container.decodeIfPresent(ActivityAttention.self, forKey: .attention)
         pending = try container.decodeIfPresent(ActivityPending.self, forKey: .pending)
         notice = try container.decodeIfPresent(String.self, forKey: .notice)
         url = try container.decodeIfPresent(String.self, forKey: .url)
@@ -111,7 +103,7 @@ public struct HomeActivityState: Codable, Hashable, Sendable {
         try container.encodeIfPresent(short, forKey: .short)
         try container.encodeIfPresent(progress, forKey: .progress)
         try container.encode(controls, forKey: .controls)
-        try container.encodeIfPresent(problem, forKey: .problem)
+        try container.encodeIfPresent(attention, forKey: .attention)
         try container.encodeIfPresent(pending, forKey: .pending)
         try container.encodeIfPresent(notice, forKey: .notice)
         try container.encodeIfPresent(url, forKey: .url)
@@ -120,12 +112,12 @@ public struct HomeActivityState: Codable, Hashable, Sendable {
     // MARK: - Changing (the app's own writes)
 
     /// The state right after a control press: the buttons give way to `label` ("Stopping…") until Home Assistant
-    /// confirms. `sinceTs` is whole seconds (``ActivityClock/wholeSecond(_:)``).
+    /// confirms. `sinceAt` is whole seconds (``ActivityClock/wholeSecond(_:)``).
     public func awaiting(control: String, now: Date) -> HomeActivityState {
         var copy = self
         copy.notice = nil
-        copy.pending = ActivityPending(control: control, label: ActivityPending.label(forControl: control),
-                                       sinceTs: ActivityClock.wholeSecond(now).timeIntervalSince1970)
+        copy.pending = ActivityPending(control: control, label: controls.first(where: { $0.id == control })?.pendingLabel ?? "Working…",
+                                       sinceAt: ActivityClock.wholeSecond(now).timeIntervalSince1970)
         return copy
     }
 
@@ -142,8 +134,8 @@ public struct HomeActivityState: Codable, Hashable, Sendable {
 
     // MARK: - Budget
 
-    /// The state trimmed to the wire budget: strings capped (headline 32, short 10, problem 40, message 90, chip 20, value text 16),
-    /// controls at most 2 (3 on a problem card), chips at most 1.
+    /// The state trimmed to the wire budget: strings capped (headline 32, short 10, attention 40, message 90, chip 20, value text 16),
+    /// controls at most 2 (3 on a attention card), chips at most 1.
     public func fitted() -> HomeActivityState {
         var copy = self
         copy.headline = headline.map { Self.truncated($0, to: Self.maxHeadlineLength) }
@@ -154,13 +146,13 @@ public struct HomeActivityState: Codable, Hashable, Sendable {
             value.text = value.text.map { Self.truncated($0, to: ActivityValue.maxTextLength) }
             copy.value = value
         }
-        if var problem = copy.problem {
-            problem.problem = Self.truncated(problem.problem, to: ActivityProblem.maxProblemLength)
-            problem.message = Self.truncated(problem.message, to: ActivityProblem.maxMessageLength)
-            problem.chips = problem.chips.prefix(ActivityProblem.maxChips).map { Self.truncated($0, to: ActivityProblem.maxChipLength) }
-            copy.problem = problem
+        if var attention = copy.attention {
+            attention.title = Self.truncated(attention.title, to: ActivityAttention.maxTitleLength)
+            attention.message = Self.truncated(attention.message, to: ActivityAttention.maxMessageLength)
+            attention.chips = attention.chips.prefix(ActivityAttention.maxChips).map { Self.truncated($0, to: ActivityAttention.maxChipLength) }
+            copy.attention = attention
         }
-        copy.controls = Array(controls.prefix(problem == nil ? Self.maxControls : Self.maxProblemControls))
+        copy.controls = Array(controls.prefix(attention == nil ? Self.maxControls : Self.maxAttentionControls))
         return copy
     }
 

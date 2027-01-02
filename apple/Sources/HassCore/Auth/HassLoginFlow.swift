@@ -42,15 +42,19 @@ public actor HassLoginFlow {
 
     private let server: HassServer
     private let session: URLSession
+    private let clientID: String
+    private let redirectURI: String
     private var flowID: String?
 
     /// Creates a login flow.
     /// - Parameters:
     ///   - server: The server to sign in to.
     ///   - session: URL session; tests inject a stubbed one.
-    public init(server: HassServer, session: URLSession = .shared) {
+    public init(server: HassServer, session: URLSession = .shared, clientID: String = HassServer.clientID, redirectURI: String? = nil) {
         self.server = server
         self.session = session
+        self.clientID = clientID
+        self.redirectURI = redirectURI ?? HassServer.oauthRedirectURI(clientID: clientID)
     }
 
     // MARK: - Steps
@@ -59,14 +63,14 @@ public actor HassLoginFlow {
     /// - Returns: ``Step/signedIn(_:)`` or ``Step/needsMFACode``.
     public func signIn(username: String, password: String) async throws -> Step {
         let start = try await postJSON("/auth/login_flow", startsFlow: true, body: [
-            "client_id": HassServer.clientID,
+            "client_id": clientID,
             "handler": ["homeassistant", NSNull()] as [Any],
-            "redirect_uri": HassServer.redirectURI,
+            "redirect_uri": redirectURI,
         ])
         guard let id = start["flow_id"] as? String else { throw LoginError.notHomeAssistant }
         flowID = id
         let reply = try await postJSON("/auth/login_flow/\(id)", body: [
-            "client_id": HassServer.clientID,
+            "client_id": clientID,
             "username": username,
             "password": password,
         ])
@@ -77,7 +81,7 @@ public actor HassLoginFlow {
     public func submitMFACode(_ code: String) async throws -> Step {
         guard let id = flowID else { throw LoginError.unexpectedResponse("no active flow") }
         let reply = try await postJSON("/auth/login_flow/\(id)", body: [
-            "client_id": HassServer.clientID,
+            "client_id": clientID,
             "code": code,
         ])
         return try await handle(reply, credentialError: .invalidCode)
@@ -89,12 +93,13 @@ public actor HassLoginFlow {
     public static func refresh(
         server: HassServer,
         refreshToken: String,
-        session: URLSession = .shared
+        session: URLSession = .shared,
+        clientID: String = HassServer.clientID
     ) async throws -> AuthTokens {
         let response = try await postForm(server: server, session: session, fields: [
             "grant_type": "refresh_token",
             "refresh_token": refreshToken,
-            "client_id": HassServer.clientID,
+            "client_id": clientID,
         ])
         return AuthTokens(
             accessToken: response.access_token,
@@ -124,7 +129,7 @@ public actor HassLoginFlow {
             let response = try await Self.postForm(server: server, session: session, fields: [
                 "grant_type": "authorization_code",
                 "code": code,
-                "client_id": HassServer.clientID,
+                "client_id": clientID,
             ])
             guard let refresh = response.refresh_token else {
                 throw LoginError.unexpectedResponse("token response without refresh_token")

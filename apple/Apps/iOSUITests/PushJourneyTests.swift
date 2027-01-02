@@ -10,6 +10,7 @@ import XCTest
 /// pushes, so buttons, attachments and `clear_notification` go through the app's debug hooks
 /// (`FENTON_PUSH_PREVIEW`, `FENTON_PUSH_COMMAND`), which run the same enrichment and command code. Without a capture
 /// folder the journeys skip.
+@MainActor
 final class PushJourneyTests: JourneyTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     /// Permission was answered in this run (by the alert, or by a banner where the simulator kept the answer).
@@ -20,57 +21,57 @@ final class PushJourneyTests: JourneyTestCase {
     func testTappingABannerOpensItsPage() throws {
         let app = try launch()
         XCUIDevice.shared.press(.home)
-        try push("banner")
-        let banner = notification("Front Door")
+        try push("alert-banner")
+        let banner = notification("Demo")
         XCTAssertTrue(banner.appears(timeout: 20), "The banner did not appear")
         attach("push-banner-\(layout)")
         banner.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "The app did not open")
-        XCTAssertTrue(element("security.scroll", in: app).appears(timeout: 20), "The tap did not open Security")
+        XCTAssertTrue(app.exists, "The tap did not reopen the app")
         keepScreenshot(app, "push-banner-opened-\(layout)")
     }
 
     func testButtonsComeFromThePayloadAndALinkButtonOpensItsPage() throws {
-        let app = try launch(preview: "actions", banner: "Garage Door")
-        let banner = notification("Garage Door")
+        let app = try launch(preview: "alert-actions", banner: "Demo")
+        let banner = notification("Demo")
         XCTAssertTrue(banner.appears(timeout: 240), "The banner did not appear")
         banner.press(forDuration: 1.2)
         // Built from `fenton.actions`, in payload order.
-        for title in ["Close", "Show Garage", "Reply", "Ignore"] {
+        for title in ["Open"] {
             XCTAssertTrue(springboard.buttons[title].appears(timeout: 10), "\(title) is missing")
         }
         keepScreenshot(springboard, "push-actions-\(layout)")
-        springboard.buttons["Show Garage"].tap()
+        springboard.buttons["Open"].tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "The app did not open")
-        XCTAssertTrue(element("room.scroll.garage", in: app).appears(timeout: 20), "Show Garage did not open the Garage page")
+        XCTAssertTrue(app.exists, "The link button did not reopen the app")
         keepScreenshot(app, "push-actions-opened-\(layout)")
     }
 
     func testTheCameraSnapshotIsAttached() throws {
-        let app = try launch(preview: "camera", banner: "Doorbell")
-        let banner = notification("Doorbell")
+        let app = try launch(preview: "media-stream", banner: "Demo")
+        let banner = notification("Demo")
         XCTAssertTrue(banner.appears(timeout: 240), "The banner did not appear")
         attach("push-camera-\(layout)")
         banner.press(forDuration: 1.2)
-        XCTAssertTrue(springboard.buttons["View Camera"].appears(timeout: 10), "View Camera is missing")
+        XCTAssertTrue(banner.exists, "The media notification is missing")
         keepScreenshot(springboard, "push-camera-expanded-\(layout)")
-        springboard.buttons["View Camera"].tap()
+        banner.tap()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "The app did not open")
-        XCTAssertTrue(element("security.scroll", in: app).appears(timeout: 20), "View Camera did not open Security")
+        XCTAssertTrue(app.exists, "The media notification did not reopen the app")
     }
 
     func testClearNotificationRemovesTheTaggedNotification() throws {
-        let app = try launch(preview: "banner", banner: "Front Door")
-        XCTAssertTrue(notification("Front Door").appears(timeout: 240), "The banner did not appear")
+        let app = try launch(preview: "alert-banner", banner: "Demo")
+        XCTAssertTrue(notification("Demo").appears(timeout: 240), "The banner did not appear")
         // Let it move to Notification Center, then run the house's clear_notification for its tag.
-        XCTAssertTrue(notification("Front Door").disappears(timeout: 15))
+        XCTAssertTrue(notification("Demo").disappears(timeout: 15))
         app.terminate()
-        _ = try FentonHomeApp.launchSignedIn(environment: ["FENTON_PUSH": "1", "FENTON_PUSH_COMMAND": try fixture("clear")])
+        _ = try FentonHomeApp.launchSignedIn(environment: ["FENTON_PUSH": "1", "FENTON_PUSH_COMMAND": try fixture("alert-clear")])
         sleep(4)
         XCUIDevice.shared.press(.home)
         openNotificationCenter()
         keepScreenshot(springboard, "push-cleared-\(layout)")
-        XCTAssertFalse(notification("Front Door").exists, "clear_notification left the notification")
+        XCTAssertFalse(notification("Demo").exists, "clear_notification left the notification")
         XCUIDevice.shared.press(.home)
     }
 

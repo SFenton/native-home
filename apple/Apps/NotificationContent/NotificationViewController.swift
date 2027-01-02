@@ -6,13 +6,13 @@ import UIKit
 import UserNotifications
 import UserNotificationsUI
 
-/// The UIKit app's expanded camera notification (`fenton.camera`, `.agents/platforms/apple/push.md`): the same behaviour as
+/// The UIKit app's expanded camera notification (`fenton.media`, `.agents/platforms/apple/push.md`): the same behaviour as
 /// `Apps/NotificationContent/NotificationViewController.swift`, drawn with UIKit. The snapshot at once, then the camera
-/// live over Home Assistant's streams (``CameraNotificationModel``, shared with the SwiftUI extension), with the
+/// live over Home Assistant's streams (``MediaNotificationModel``, shared with the SwiftUI extension), with the
 /// notification's own buttons.
 final class NotificationViewController: UIViewController, @preconcurrency UNNotificationContentExtension {
-    private let model = CameraNotificationModel()
-    private let cameraView = CameraNotificationUIView()
+    private let model = MediaNotificationModel()
+    private let cameraView = MediaNotificationUIView()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -44,12 +44,12 @@ final class NotificationViewController: UIViewController, @preconcurrency UNNoti
             PushTrace.shared.record("content: no fenton payload")
             return
         }
-        PushTrace.shared.record("content: \(content.categoryIdentifier), \(content.attachments.count) attachments, entity \(payload.entityID ?? "-")")
+        PushTrace.shared.record("content: \(content.categoryIdentifier), \(content.attachments.count) attachments, entity \(payload.media?.entityId ?? "-")")
         // Buttons per notification: the camera category is fixed, so its actions are set here.
         extensionContext?.notificationActions = payload.actions.map(\.notificationAction)
         model.title = content.title
         do {
-            if let appearance = try ExtensionPresentationStore.shared?.read()?.targets?.cameras.first(where: { $0.entityId == payload.entityID }) {
+            if let appearance = try ExtensionPresentationStore.shared?.read()?.targets?.media.first(where: { $0.entityId == payload.media?.entityId }) {
                 model.title = appearance.title
                 cameraView.configure(appearance)
             }
@@ -58,7 +58,7 @@ final class NotificationViewController: UIViewController, @preconcurrency UNNoti
             model.snapshot = UIImage(contentsOfFile: url.path)
             url.stopAccessingSecurityScopedResource()
         }
-        if let entity = payload.entityID { model.start(entityID: entity) }
+        if payload.media?.kind == .stream, let entity = payload.media?.entityId { model.start(entityID: entity) }
     }
 
     /// Every button goes to the app, which opens links and fires `mobile_app_notification_action`.
@@ -76,20 +76,20 @@ private extension NSLayoutConstraint {
     }
 }
 
-/// The snapshot, then the live player over it, with a Live badge once frames arrive: `CameraNotificationView` in UIKit.
+/// The snapshot, then the live player over it, with a Live badge once frames arrive: `MediaNotificationView` in UIKit.
 @MainActor
-final class CameraNotificationUIView: UIView {
+final class MediaNotificationUIView: UIView {
     private let snapshotView = UIImageView()
     private let playerView = PlayerView()
     private let badge = BadgeView()
     #if DEBUG
     private let statusLabel = PaddedLabel()
     #endif
-    private weak var model: CameraNotificationModel?
+    private weak var model: MediaNotificationModel?
     private var attachedPlayer: AVPlayer?
-    private var appearance: NativeExtensionPresentation.Camera?
+    private var appearance: NativeExtensionPresentation.Media?
 
-    func configure(_ appearance: NativeExtensionPresentation.Camera?) {
+    func configure(_ appearance: NativeExtensionPresentation.Media?) {
         self.appearance = appearance
         badge.liveLabel = appearance?.liveLabel ?? "Live"
         badge.unavailableLabel = appearance?.unavailableLabel ?? "Stream unavailable"
@@ -134,7 +134,7 @@ final class CameraNotificationUIView: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// Draws the model now and again whenever anything it read changes (one pass per change).
-    func bind(to model: CameraNotificationModel) {
+    func bind(to model: MediaNotificationModel) {
         self.model = model
         render()
     }

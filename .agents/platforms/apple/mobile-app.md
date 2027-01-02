@@ -19,7 +19,7 @@ One phone is one Home Assistant device. Push ([push](push.md)), location and sen
 ## Rules
 
 - **When:** after sign-in, once the websocket is up and the user is known (`MainTabView.loadProfileName` → `PushCoordinator.didConnect`), on every new APNs token, and once more after a webhook answers 410.
-- **S+H Home Integration optional (contract change, 2026-10-15):** `GET /api/fenton_home/config` (falling back to the pre-rename `/api/fenton_push/config` on a 404) answering **404 on both paths, or `available: false`, registers websocket-only** (no `push_url`, `push_token` or `apns_environment`), so location and sensors work on a server without the integration. A later sync adds the push details once the integration answers. Other config errors (5xx, network) stop the sync, so a broken integration never clears working push details. This replaces push's earlier "404 registers nothing"; `SFenton/ha-fenton-push` `docs/CONTRACT.md` §1 needs the same change.
+- **S+H Home Integration optional (contract change, 2026-10-15):** `GET /api/fenton_home/config` answering **404, or `available: false`, registers websocket-only** (no `push_url`, `push_token` or `apns_environment`), so location and sensors work on a server without the integration. A later sync adds the push details once the integration answers. Other config errors (5xx, network) stop the sync, so a broken integration never clears working push details. This replaces push's earlier "404 registers nothing"; `SFenton/ha-fenton-push` `docs/CONTRACT.md` §1 needs the same change.
 - **Sensors follow the registration:** the sensors are registered per webhook id (`mobileapp.sensors.registered` in `UserDefaults`), so a new registration, or one made after a 410, registers them all again; the entities belong to the device the registration created.
 - **One per user:** the webhook is reused on the next sign-in as the same user; a 410 forgets it and registers again.
 - **Keychain item:** service `com.sfenton.home.push` (push's original name, kept so phones that registered before the move keep their device), this-device-only, after first unlock.
@@ -33,3 +33,7 @@ One phone is one Home Assistant device. Push ([push](push.md)), location and sen
 ## Tests
 
 `HassCoreTests/PushTests.swift` (registrar, stores, webhook source, the simulator rule), `HassUITests/LocationCoordinatorTests.swift` (`MobileAppCoordinatorTests`), `HassUITests/PushCoordinatorTests.swift`; sensors: `HassCoreTests/SensorReporterTests.swift`, `LocationSensorsTests.swift`, `HassUITests/LocationSensorsCoordinatorTests.swift`.
+
+## Push configuration
+
+The integration configuration has one endpoint: `/api/fenton_home/config`. A 404 means it is not installed; registration still proceeds without push details.

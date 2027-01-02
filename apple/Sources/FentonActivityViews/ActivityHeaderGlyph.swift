@@ -16,7 +16,7 @@ struct ActivityHeaderGlyph: View {
                     .font(.system(size: size * 0.9, weight: .heavy))
                     .foregroundStyle(accent)
             } else {
-                ActivityGlyphImage(glyph: card.glyph, size: size, color: accent)
+                ActivitySymbolImage(glyph: card.symbol, size: size, color: accent)
             }
         }
         .frame(width: size, height: size)

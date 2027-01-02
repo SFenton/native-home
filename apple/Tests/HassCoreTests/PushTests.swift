@@ -147,17 +147,17 @@ struct HomeAssistantPushClientTests {
         await #expect(throws: PushClientError.status(500)) { try await client(StubHTTPTransport([(500, "")])).config() }
     }
 
-    @Test func oldServerFallsBackToTheLegacyPath() async throws {
+    @Test func missingIntegrationDoesNotFallBack() async throws {
         let transport = StubHTTPTransport([(404, ""), (200, configJSON)])
-        #expect(try await client(transport).config()?.available == true)
-        #expect(transport.requests.map { $0.url?.path } == ["/api/fenton_home/config", "/api/fenton_push/config"])
+        #expect(try await client(transport).config() == nil)
+        #expect(transport.requests.map { $0.url?.path } == ["/api/fenton_home/config"])
         #expect(transport.requests.last?.value(forHTTPHeaderField: "Authorization") == "Bearer ha-token")
     }
 
-    @Test func missingOnBothPathsMeansNotInstalled() async throws {
+    @Test func missingConfigMeansNotInstalled() async throws {
         let transport = StubHTTPTransport([(404, ""), (404, "")])
         #expect(try await client(transport).config() == nil)
-        #expect(transport.requests.count == 2)
+        #expect(transport.requests.count == 1)
     }
 
     @Test func otherFailuresOnTheNewPathDoNotFallBack() async throws {
@@ -267,7 +267,7 @@ struct MobileAppRegistrarTests {
 
     @Test func registersWebsocketOnlyWithoutTheIntegration() async throws {
         // 404: location and sensors still need the registration, so it goes ahead without push details.
-        let transport = StubHTTPTransport([(404, ""), (404, ""), (201, #"{"webhook_id":"w1"}"#), (404, ""), (404, ""), (200, "{}")])
+        let transport = StubHTTPTransport([(404, ""), (201, #"{"webhook_id":"w1"}"#), (404, ""), (200, "{}")])
         let store = InMemoryMobileAppRegistrationStore()
         let shared = registrar(transport, store: store)
         let outcome = try await shared.sync(userID: "u1", token: "aa")
@@ -277,8 +277,8 @@ struct MobileAppRegistrarTests {
         }
         #expect(outcome.registration == registration)
         #expect(appData == PushAppData(pushURL: nil, pushToken: nil, apnsEnvironment: nil))
-        #expect(transport.requests[2].url?.path == "/api/mobile_app/registrations")
-        #expect((body(transport.requests[2])["app_data"] as? [String: Any])?.isEmpty == true)
+        #expect(transport.requests[1].url?.path == "/api/mobile_app/registrations")
+        #expect((body(transport.requests[1])["data"] as? [String: Any]) == nil)
         #expect(store.active == registration)
         #expect(await store.currentWebhook() == MobileAppWebhook(server: server, webhookID: "w1"))
 
@@ -286,7 +286,7 @@ struct MobileAppRegistrarTests {
         let again = try await shared.sync(userID: "u1", token: "aa")
         #expect(again == .updated(registration, appData))
         #expect(again.registration == registration)
-        #expect(transport.requests[5].url?.path == "/api/webhook/w1")
+        #expect(transport.requests[3].url?.path == "/api/webhook/w1")
     }
 
     @Test func unavailableIntegrationIsWebsocketOnly() async throws {
@@ -688,10 +688,9 @@ struct PushPayloadTests {
         let userInfo: [AnyHashable: Any] = [
             "aps": ["alert": ["title": "Doorbell"]],
             "fenton": [
-                "v": 1, "tag": "doorbell", "group": "security",
+                "v": 2, "tag": "doorbell", "group": "security",
                 "url": "/sfenton-react-dash/home?path=security#camera-front-door",
-                "entity_id": "camera.demo_front_door", "image": "/api/image/x", "video": "https://v/clip.mp4",
-                "attachment": ["url": "https://a/file.pdf"],
+                "media": ["kind": "stream", "entityId": "camera.demo_front_door"],
                 "actions": [
                     ["action": "OPEN", "title": "Open", "uri": "/sfenton-react-dash/home?path=security", "icon": "sfsymbols:door.left.hand.open"],
                     ["action": "SILENCE", "title": "Silence", "authenticationRequired": true, "destructive": true,
@@ -708,10 +707,8 @@ struct PushPayloadTests {
         let payload = try #require(PushPayload(userInfo: userInfo))
         #expect(payload.tag == "doorbell")
         #expect(payload.group == "security")
-        #expect(payload.entityID == "camera.demo_front_door")
-        #expect(payload.image == "/api/image/x")
-        #expect(payload.video == "https://v/clip.mp4")
-        #expect(payload.attachmentURL == "https://a/file.pdf")
+        #expect(payload.media?.entityId == "camera.demo_front_door")
+        #expect(payload.media?.kind == .stream)
         #expect(payload.ext?["screen"]?.string == "security")
         #expect(payload.extra?["presentation_options"]?.array?.count == 2)
         #expect(payload.command == nil)
@@ -747,7 +744,7 @@ struct PushPayloadTests {
         #expect(PushPayload(userInfo: both)?.command == .clearNotification(tag: "a"))
         let fillIn: [AnyHashable: Any] = ["fenton": ["v": 1, "tag": "a"], "homeassistant": ["command": "request_location_update"]]
         #expect(PushPayload(userInfo: fillIn)?.command == .requestLocationUpdate)
-        #expect(PushPayload(userInfo: ["fenton": ["v": 2]]) == nil)
+        #expect(PushPayload(userInfo: ["fenton": ["v": 3]]) == nil)
     }
 
     @Test func commandsAndVersions() {
@@ -755,7 +752,7 @@ struct PushPayloadTests {
         #expect(PushPayload(json: .object(["command": "clear_notification"]))?.command == .unsupported("clear_notification"))
         #expect(PushPayload(json: .object(["command": "request_location_update"]))?.command == .requestLocationUpdate)
         #expect(PushPayload(json: .object(["command": "update_widgets"]))?.command == .unsupported("update_widgets"))
-        #expect(PushPayload(json: .object(["v": .number(2), "tag": "x"])) == nil)
+        #expect(PushPayload(json: .object(["v": .number(3), "tag": "x"])) == nil)
         #expect(PushPayload(json: .string("nope")) == nil)
         #expect(PushPayload(userInfo: ["aps": [:]]) == nil)
         #expect(PushPayload(json: .object(["tag": ""]))?.tag == nil)
@@ -772,19 +769,19 @@ struct PushLinkTests {
     }
 
     @Test func dashboardLinks() {
-        #expect(PushLink("/sfenton-react-dash/home?path=security#security-system") == dashboard("security", "security-system"))
-        #expect(PushLink("/sfenton-react-dash/home?path=overview&user=sam&tab=auto#daily-report") == dashboard("overview", "daily-report"))
-        #expect(PushLink("/sfenton-react-dash/home?route=%2Fsfenton-react-dash%2Fgarage%3Fx%3D1") == dashboard("garage"))
-        #expect(PushLink("/sfenton-react-dash/kitchen") == dashboard("kitchen"))
-        #expect(PushLink("https://HA.example.com/sfenton-react-dash/home?path=office", server: server) == dashboard("office"))
+        #expect(PushLink("/sfenton-react-dash/home?path=security#security-system", prefixes: ["sfenton-react-dash"]) == dashboard("security", "security-system"))
+        #expect(PushLink("/sfenton-react-dash/home?path=overview&user=sam&tab=auto#daily-report", prefixes: ["sfenton-react-dash"]) == dashboard("overview", "daily-report"))
+        #expect(PushLink("/sfenton-react-dash/home?route=%2Fsfenton-react-dash%2Fgarage%3Fx%3D1", prefixes: ["sfenton-react-dash"]) == dashboard("garage"))
+        #expect(PushLink("/sfenton-react-dash/kitchen", prefixes: ["sfenton-react-dash"]) == dashboard("kitchen"))
+        #expect(PushLink("https://HA.example.com/sfenton-react-dash/home?path=office", server: server, prefixes: ["sfenton-react-dash"]) == dashboard("office"))
     }
 
     @Test func aLinkWithNoPathNamesNoRoute() {
         // The publication's initial page opens; the link itself carries no default route.
-        #expect(PushLink("/sfenton-react-dash/home") == dashboard(nil))
-        #expect(PushLink("/sfenton-react-dash/home?path=") == dashboard(nil))
+        #expect(PushLink("/sfenton-react-dash/home", prefixes: ["sfenton-react-dash"]) == dashboard(nil))
+        #expect(PushLink("/sfenton-react-dash/home?path=", prefixes: ["sfenton-react-dash"]) == dashboard(nil))
         #expect(PushLink("/") == dashboard(nil))
-        #expect(PushLink("/sfenton-react-dash/home#robot-vacuum") == dashboard(nil, "robot-vacuum"))
+        #expect(PushLink("/sfenton-react-dash/home#robot-vacuum", prefixes: ["sfenton-react-dash"]) == dashboard(nil, "robot-vacuum"))
     }
 
     @Test func thePublicationNamesTheHostSlugs() {
@@ -794,10 +791,10 @@ struct PushLinkTests {
         #expect(PushLink("/sfenton-react-dash/home?path=kitchen", prefixes: prefixes)
                 == .homeAssistant(path: "/sfenton-react-dash/home"))
         // Without any, the three slugs the integration has always sent still work.
-        for slug in PushLink.migrationPrefixes {
-            #expect(PushLink("/\(slug)/home?path=kitchen") == dashboard("kitchen"), "\(slug)")
+        for slug in ["sfenton-react-dash", "ha-sfenton-react-dash", "at-a-glance"] {
+            #expect(PushLink("/\(slug)/home?path=kitchen", prefixes: [slug]) == dashboard("kitchen"), "\(slug)")
         }
-        #expect(PushLink.migrationPrefixes == ["sfenton-react-dash", "ha-sfenton-react-dash", "at-a-glance"])
+        #expect(PushLink("/sfenton-react-dash/home?path=kitchen") == .homeAssistant(path: "/sfenton-react-dash/home"))
     }
 
     @Test func otherLinks() {
@@ -825,13 +822,13 @@ struct PushLinkTests {
     func everyPathInUseReachesTheRouteRequestUnchanged(path: String, anchor: String?) {
         let fragment = anchor.map { "#\($0)" } ?? ""
         let expected = dashboard(path, anchor)
-        for slug in PushLink.migrationPrefixes {
-            #expect(PushLink("/\(slug)/home?path=\(path)\(fragment)") == expected, "\(slug) ?path")
+        for slug in ["sfenton-react-dash", "ha-sfenton-react-dash", "at-a-glance"] {
+            #expect(PushLink("/\(slug)/home?path=\(path)\(fragment)", prefixes: [slug]) == expected, "\(slug) ?path")
             // `/<slug>/home` is the dashboard's own page name, so a route called `home` is reached by `?path=` only.
-            if path != "home" { #expect(PushLink("/\(slug)/\(path)\(fragment)") == expected, "\(slug) segment") }
+            if path != "home" { #expect(PushLink("/\(slug)/\(path)\(fragment)", prefixes: [slug]) == expected, "\(slug) segment") }
         }
-        #expect(PushLink("/sfenton-react-dash/home?route=\(path)\(fragment)") == expected, "?route")
-        #expect(PushLink("/sfenton-react-dash/home?view=\(path)\(fragment)") == expected, "?view")
+        #expect(PushLink("/sfenton-react-dash/home?route=\(path)\(fragment)", prefixes: ["sfenton-react-dash"]) == expected, "?route")
+        #expect(PushLink("/sfenton-react-dash/home?view=\(path)\(fragment)", prefixes: ["sfenton-react-dash"]) == expected, "?view")
         #expect(RoutePath.isValid(path))
     }
 
@@ -862,7 +859,7 @@ struct PushCategoryTests {
         let many = (0..<6).map { PushAction(action: "A\($0)", title: "Button \($0)") }
         let category = try #require(PushCategory(actions: many))
         #expect(category.actions.map(\.action) == ["A0", "A1", "A2", "A3"])
-        #expect(PushCategory(cameraActions: many).actions.count == PushCategory.maxActions)
+        #expect(PushCategory(mediaActions: many).actions.count == PushCategory.maxActions)
         #if canImport(UserNotifications)
         #expect(category.notificationCategory.hiddenPreviewsBodyPlaceholder == PushCategory.hiddenPreviewsPlaceholder)
         #endif
@@ -896,16 +893,16 @@ struct PushCategoryTests {
     #endif
 
     @Test func attachmentSources() {
-        let camera = PushAttachmentSource.resolve(PushPayload(entityID: "camera.demo_front_door", image: "https://x/y.png"), server: server)
+        let camera = PushAttachmentSource.resolve(PushPayload(media: .init(kind: .stream, entityId: "camera.demo_front_door")), server: server)
         #expect(camera == PushAttachmentSource(url: URL(string: "https://ha.example.com/api/camera_proxy/camera.demo_front_door")!,
                                               kind: .image, needsAuthorization: true))
-        #expect(PushAttachmentSource.resolve(PushPayload(entityID: "lock.demo_front", image: "/local/a.jpg"), server: server)
+        #expect(PushAttachmentSource.resolve(PushPayload(media: .init(kind: .image, url: "/local/a.jpg")), server: server)
             == PushAttachmentSource(url: URL(string: "https://ha.example.com/local/a.jpg")!, kind: .image, needsAuthorization: true))
-        #expect(PushAttachmentSource.resolve(PushPayload(video: "https://cdn.example.org/c.mp4"), server: server)
+        #expect(PushAttachmentSource.resolve(PushPayload(media: .init(kind: .video, url: "https://cdn.example.org/c.mp4")), server: server)
             == PushAttachmentSource(url: URL(string: "https://cdn.example.org/c.mp4")!, kind: .video, needsAuthorization: false))
-        #expect(PushAttachmentSource.resolve(PushPayload(image: "ftp://nope", attachmentURL: "https://ha.example.com/f.pdf"), server: server)
+        #expect(PushAttachmentSource.resolve(PushPayload(media: .init(kind: .file, url: "https://ha.example.com/f.pdf")), server: server)
             == PushAttachmentSource(url: URL(string: "https://ha.example.com/f.pdf")!, kind: .file, needsAuthorization: true))
-        #expect(PushAttachmentSource.resolve(PushPayload(image: "  "), server: server) == nil)
+        #expect(PushAttachmentSource.resolve(PushPayload(media: .init(kind: .image, url: "  ")), server: server) == nil)
         #expect(PushAttachmentSource.resolve(PushPayload(), server: server) == nil)
     }
 
@@ -928,7 +925,7 @@ struct PushCategoryTests {
 @Suite("Push enrichment", .demoHouse)
 struct PushEnrichmentTests {
     @Test func plansCategoryThreadAndAttachment() {
-        let payload = PushPayload(group: "garage", actions: [PushAction(action: "CLOSE", title: "Close")], entityID: "camera.demo_front")
+        let payload = PushPayload(group: "garage", actions: [PushAction(action: "CLOSE", title: "Close")], media: .init(kind: .stream, entityId: "camera.demo_front"))
         let plan = PushEnrichment(payload: payload, categoryIdentifier: PushPayload.dynamicCategory, threadIdentifier: "", server: server)
         #expect(plan.category?.actions.map(\.action) == ["CLOSE"])
         #expect(!plan.clearsPlaceholderCategory)
@@ -946,15 +943,15 @@ struct PushEnrichmentTests {
 
     @Test func cameraNotificationsUseTheFixedCameraCategory() {
         let buttons = [PushAction(action: "VIEW", title: "View", uri: "/x")]
-        let camera = PushEnrichment(payload: PushPayload(actions: buttons, entityID: "camera.demo_front"),
+        let camera = PushEnrichment(payload: PushPayload(actions: buttons, media: .init(kind: .stream, entityId: "camera.demo_front")),
                                     categoryIdentifier: PushPayload.dynamicCategory, threadIdentifier: "", server: nil)
-        #expect(camera.category?.identifier == PushCategory.camera)
+        #expect(camera.category?.identifier == PushCategory.media)
         #expect(camera.category?.actions == buttons)
-        let silent = PushEnrichment(payload: PushPayload(entityID: "camera.demo_front"), categoryIdentifier: "", threadIdentifier: "", server: nil)
-        #expect(silent.category?.identifier == PushCategory.camera, "the live view needs the category even without buttons")
+        let silent = PushEnrichment(payload: PushPayload(media: .init(kind: .stream, entityId: "camera.demo_front")), categoryIdentifier: "", threadIdentifier: "", server: nil)
+        #expect(silent.category?.identifier == PushCategory.media, "the live view needs the category even without buttons")
         #expect(!silent.clearsPlaceholderCategory)
         // Registered once, next to the others.
-        #expect(PushCategory(cameraActions: buttons).identifiers(merging: ["calendar", PushCategory.camera]) == ["calendar", PushCategory.camera])
+        #expect(PushCategory(mediaActions: buttons).identifiers(merging: ["calendar", PushCategory.media]) == ["calendar", PushCategory.media])
     }
 
     #if canImport(UserNotifications)

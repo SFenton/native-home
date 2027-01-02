@@ -68,6 +68,7 @@
       "button.vs",
       "calendar.badge",
       "camera.apns",
+      "camera.demo",
       "camera.fill",
       "camera.viewer",
       "climate.columns",
@@ -102,6 +103,7 @@
       "fan.slash",
       "group.day",
       "group.room",
+      "image.apns",
       "image.changed",
       "image.failures",
       "image.fetches",
@@ -149,6 +151,7 @@
       "sun.sun",
       "switch.2",
       "switch.fan",
+      "text.apns",
       "text.bubble",
       "text.strip",
       "todo.append",
@@ -310,7 +313,7 @@
           "apple/Sources/": 225
         },
         "hot flash": {
-          "apple/Sources/": 211
+          "apple/Sources/": 172
         },
         "humidifier": {
           "apple/Sources/": 1
@@ -334,7 +337,7 @@
           "apple/Sources/": 503
         },
         "vacuum": {
-          "apple/Sources/": 147
+          "apple/Sources/": 87
         },
         "wake light": {
           "apple/Sources/": 292
@@ -350,14 +353,14 @@
           "tools/": 2
         },
         "bathroom fan": {
-          ".agents/": 25,
+          ".agents/": 4,
           ".agents/design/": 102,
           ".agents/patterns/": 11,
           "apple/Apps/": 12,
-          "apple/Sources/": 85,
-          "apple/Tests/": 95,
+          "apple/Sources/": 84,
+          "apple/Tests/": 93,
           "contracts/": 4,
-          "tools/": 16
+          "tools/": 14
         },
         "front yard": {
           ".agents/design/": 56,
@@ -388,7 +391,7 @@
           ".agents/": 1,
           ".agents/design/": 5,
           "apple/Apps/": 4,
-          "apple/Sources/": 2,
+          "apple/Sources/": 1,
           "apple/Tests/": 3
         },
         "office pc": {
@@ -426,10 +429,9 @@
           "apple/Tests/": 4
         },
         "done tick": {
-          ".agents/": 2,
           ".agents/design/": 14,
           ".agents/patterns/": 2,
-          "apple/Sources/": 4,
+          "apple/Sources/": 2,
           "apple/Tests/": 3,
           "tools/": 3
         },

@@ -211,6 +211,7 @@ struct PushCoordinatorTests {
         let probe = PlatformProbe()
         let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
         push.sessionStarted(server: server) { "token" }
+        push.updateLinkPrefixes(["sfenton-react-dash"])
         let info = userInfo([
             "tag": "door", "url": "/sfenton-react-dash/home?path=security#camera-front-door",
             "actions": [["action": "OPEN_GARAGE", "title": "Garage", "uri": "/sfenton-react-dash/home?path=garage"],
@@ -303,6 +304,7 @@ struct PushNavigationTests {
     private func coordinator() -> PushCoordinator {
         let push = PushCoordinator(platform: PlatformProbe().platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
         push.sessionStarted(server: server) { "token" }
+        push.updateLinkPrefixes(["sfenton-react-dash"])
         return push
     }
 
@@ -316,6 +318,49 @@ struct PushNavigationTests {
         let push = coordinator()
         push.open(link: "/sfenton-react-dash/home")
         #expect(push.pendingRequest?.route == RouteRequest(path: nil, anchor: nil))
+    }
+
+    @Test func anAbsoluteColdLaunchLinkWaitsForItsServerAndPublication() async throws {
+        let probe = PlatformProbe()
+        let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
+        let link = "https://HA.example.com/my-dash/home?path=kitchen#counter"
+        await push.handle(.open, userInfo: userInfo(["v": 2, "url": link]))
+        #expect(probe.opened.isEmpty)
+        #expect(push.pendingRequest == nil)
+
+        push.sessionStarted(server: server) { "token" }
+        #expect(probe.opened.isEmpty)
+        #expect(push.pendingRequest == nil)
+        push.updateLinkPrefixes(["my-dash"])
+        let request = try #require(push.pendingRequest)
+        #expect(request.route == RouteRequest(path: "kitchen", anchor: "counter"))
+        #expect(request.link == link)
+        #expect(probe.opened.isEmpty)
+    }
+
+    @Test func aHeldForeignLinkOpensWhenItsServerIsKnownAndSignOutDropsHeldLinks() {
+        let probe = PlatformProbe()
+        let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
+        push.open(link: "https://outside.example/page")
+        #expect(probe.opened.isEmpty)
+        push.sessionStarted(server: server) { "token" }
+        #expect(probe.opened.map(\.absoluteString) == ["https://outside.example/page"])
+        push.open(link: "https://ha.example.com/my-dash/home?path=kitchen")
+        #expect(push.pendingRequest == nil && probe.opened.count == 1)
+        push.invalidateSession()
+        push.updateLinkPrefixes(["my-dash"])
+        #expect(push.pendingRequest == nil && probe.opened.count == 1)
+    }
+
+    @Test func publicationCanSettleBeforeTheServerWithoutLosingTheHeldLink() {
+        let probe = PlatformProbe()
+        let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
+        push.open(link: "https://ha.example.com/my-dash/home?path=kitchen")
+        push.updateLinkPrefixes(nil)
+        #expect(probe.opened.isEmpty)
+        push.sessionStarted(server: server) { "token" }
+        #expect(probe.opened.map(\.path) == ["/my-dash/home"])
+        #expect(push.pendingRequest == nil)
     }
 
     @Test func aRouteFromASiriPhraseOrAShortcutIsStamped() throws {
@@ -332,17 +377,18 @@ struct PushNavigationTests {
         let probe = PlatformProbe()
         let push = PushCoordinator(platform: probe.platform, store: InMemoryMobileAppRegistrationStore(), transport: StubHTTPTransport([]))
         push.sessionStarted(server: server) { "token" }
-        // Before a publication: the migration slugs read.
+        // Before a publication, same-server links are held.
         push.open(link: "/my-dash/home?path=kitchen")
         #expect(push.pendingRequest == nil, "an unknown slug is a Home Assistant page, opened outside the app")
-        #expect(probe.opened.map(\.path) == ["/my-dash/home"])
+        #expect(probe.opened.isEmpty)
         push.open(link: "/sfenton-react-dash/home?path=kitchen")
+        push.updateLinkPrefixes(["sfenton-react-dash"])
         let request = try #require(push.pendingRequest)
         #expect(request.link == "/sfenton-react-dash/home?path=kitchen")
         // The accepted publication authors its own slugs: the pending link is read again, now as a Home Assistant page.
         push.updateLinkPrefixes(["my-dash"])
         #expect(push.pendingRequest == nil)
-        #expect(probe.opened.map(\.path) == ["/my-dash/home", "/sfenton-react-dash/home"])
+        #expect(probe.opened.map(\.path) == ["/sfenton-react-dash/home"])
         push.open(link: "/my-dash/home?path=kitchen")
         #expect(push.pendingRequest?.route == RouteRequest(path: "kitchen"))
         // A later publication that authors none returns to the migration default and keeps a link that still reads the same.

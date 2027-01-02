@@ -1,11 +1,11 @@
 import FentonActivityModel
 import Foundation
 
-/// Runs a card's button presses in the app process (`.agents/platforms/apple/live-activities-per-job.md` §7, step 1).
+/// Runs a card's button presses in the app process (`.agents/platforms/apple/live-activities.md` §7, step 1).
 ///
 /// A press:
 /// 1. finds the activity by tag and checks the card still offers the control;
-/// 2. writes the **pending** state, `{control, label, since_ts}` with a stale date 20 s out and a whole-second timestamp
+/// 2. writes the **pending** state, `{control, label, sinceAt}` with a stale date 20 s out and a whole-second timestamp
 ///    that is never in the future, so the card swaps its buttons for "Stopping…" and Home Assistant's confirmation is newer;
 /// 3. fires `fenton_live_activity_action {tag, job, control}` over the registration webhook, with a 10 s timeout;
 /// 4. on a failure writes the previous content back with no pending state and a notice, "Couldn't reach Home".
@@ -46,7 +46,7 @@ public struct HomeActivityActionHandler: LiveActivityIntentRuntime.Handler {
     }
 
     private func perform(_ control: String, in record: LiveActivityRecord) async -> Bool {
-        guard record.state.offers(control: control) else { return false }
+        guard ActivityControl.isSafeFromLockScreen(control), record.state.offers(control: control) else { return false }
         let stamp = ActivityClock.wholeSecond(now())
         await client.update(id: record.id, state: record.state.awaiting(control: control, now: stamp),
                             staleDate: ActivityClock.pendingStaleDate(from: stamp), relevanceScore: record.relevanceScore, timestamp: stamp)

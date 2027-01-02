@@ -119,7 +119,7 @@ Owner, 2026-10-18: "make sure background color changes are animated, and that ev
 
 | Component | Status | Why |
 |---|---|---|
-| `ActivityRing`, `SeverityCircle`, `ActivityButtons`, `JobCardView`, `ProblemCardView`, island and Lock Screen views | System | ActivityKit animates between content updates with its own default transitions; we can't drive animation inside a Live Activity (see [live-activities-per-job](../platforms/apple/live-activities-per-job.md)). We don't add any. The in-app Live Activity gallery shows the before and after states. |
+| `ActivityRing`, `SeverityCircle`, `ActivityButtons`, `JobCardView`, `ProblemCardView`, island and Lock Screen views | System | ActivityKit animates between content updates with its own default transitions; we can't drive animation inside a Live Activity (see [live-activities-per-job](../platforms/apple/live-activities.md)). We don't add any. The in-app Live Activity gallery shows the before and after states. |
 
 ## How it is validated
 1. **One helper.** `.stateColorTransition(value:)` (`HassDesign/Motion/StateColorTransition.swift`) is the only way a state colour animates. It applies `MotionTokens.state` (Reduce Motion aware) and records its use through `MotionAudit` in debug and test builds.

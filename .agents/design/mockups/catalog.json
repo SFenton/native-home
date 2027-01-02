@@ -5527,11 +5527,11 @@
       "weight": 2
     },
     {
-      "id": "camera-notification-content",
+      "id": "media-notification-content",
       "kind": "component",
       "area": "widgets",
-      "title": "Camera notification expanded view",
-      "path": "components/widgets/camera-notification-content",
+      "title": "Media notification expanded view",
+      "path": "components/widgets/media-notification-content",
       "sources": [
         "apple/Apps/NotificationContent/NotificationViewController.swift"
       ],
@@ -5557,7 +5557,7 @@
       ],
       "inFlight": null,
       "owner": "widgets-liveactivity",
-      "mockup": "components/widgets/camera-notification-content/camera-notification-content.html",
+      "mockup": "components/widgets/media-notification-content/media-notification-content.html",
       "status": "shipped",
       "note": "Notification content extension (`fenton.camera`); 16:9, black ground.",
       "weight": 1
@@ -5805,7 +5805,7 @@
         "apple/Sources/FentonActivityViews/CornerMark.swift",
         "apple/Sources/FentonActivityViews/CornerMarkPalette.swift",
         "apple/Sources/FentonActivityViews/ActivityHeaderGlyph.swift",
-        "apple/Sources/FentonActivityViews/ActivityGlyphImage.swift",
+        "apple/Sources/FentonActivityViews/ActivitySymbolImage.swift",
         "apple/Sources/FentonActivityViews/ActivityRing.swift",
         "apple/Sources/FentonActivityViews/ActivityButtons.swift",
         "apple/Sources/FentonActivityViews/SeverityCircle.swift",
@@ -5843,10 +5843,10 @@
       "title": "Live Activity problem card (critical red, warning amber)",
       "path": "components/live-activity/live-activity-problem-card",
       "sources": [
-        "apple/Sources/FentonActivityViews/ProblemCardView.swift",
+        "apple/Sources/FentonActivityViews/AttentionCardView.swift",
         "apple/Sources/FentonActivityViews/SeverityCircle.swift",
         "apple/Sources/FentonActivityViews/ActivityStyle.swift",
-        "apple/Sources/FentonActivityModel/ActivityProblem.swift"
+        "apple/Sources/FentonActivityModel/ActivityAttention.swift"
       ],
       "docs": [
         ".agents/platforms/apple/live-activities-per-job.md",
@@ -7103,7 +7103,7 @@
       "title": "Failure notice on the Live Activity problem card",
       "path": "proposals/live-activity-problem-notice",
       "sources": [
-        "apple/Sources/FentonActivityViews/ProblemCardView.swift",
+        "apple/Sources/FentonActivityViews/AttentionCardView.swift",
         "apple/Sources/FentonActivityViews/HomeActivityIslandViews.swift"
       ],
       "status": "decided",

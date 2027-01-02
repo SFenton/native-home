@@ -2,7 +2,7 @@ import FentonActivityModel
 import Foundation
 
 /// Tells Home Assistant how to reach this phone's job activities: the push-to-start token that lets it start one while
-/// the app is closed, and each activity's update token (`live-activities-per-job.md` §2; `live-activities.md` §6).
+/// the app is closed, and each activity's update token (`live-activities.md` §2; `live-activities.md` §6).
 ///
 /// - The start token rides in the registration's `app_data` (`start_live_activity_token`); a change asks the
 ///   registration to sync (`registerStartToken`). Turning Live Activities off in Settings removes it, and turning

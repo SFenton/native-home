@@ -330,6 +330,12 @@ struct ServerUICompositionCompiler {
             require("native-extensions")
             // A route's `visibleWhen` may ask about the viewer only: the catalog is built without entity state.
             var named: [String: String] = [:]
+            var mediaIDs: [String: String] = [:]
+            for media in try c.field("extensions").field("media").array() {
+                let id = try media.s("entityId"), pointer = media.path("entityId")
+                if let previous = mediaIDs[id] { throw Issue(.duplicateID, min(previous, pointer)) }
+                mediaIDs[id] = pointer
+            }
             for route in try c.field("extensions").field("routes").array() {
                 // A path or alias names one route only; the earlier pointer of a pair is the one reported.
                 var names = [(try route.s("path"), route.path("path"))]
