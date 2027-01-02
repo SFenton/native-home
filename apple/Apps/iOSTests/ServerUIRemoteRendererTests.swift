@@ -37,7 +37,7 @@ private enum RemoteRendererFixture {
         let publication = try ServerUIRendererFixture.publication(value ?? json())
         let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: store, caller: caller),
                                           backdrop: ServerUIRendererFixture.backdrop(), remoteProviders: ["demo-provider": session],
-                                          roomResidentId: { "demo-resident" })
+                                          viewerResidentId: { "demo-resident" })
         let window = HostedPage.show(host, size: exactWidth ? size : HostedPage.inScene(size))
         HostedPage.wait(0.1)
         let page = try XCTUnwrap(host.stacks[host.navigation.snapshot.selection]?.viewControllers.first as? UKServerUIPage)

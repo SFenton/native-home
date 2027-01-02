@@ -1,6 +1,6 @@
-# Tile swipe, words and ink
+# Tile swipe and ink
 
-> **What:** the three tile-contract capabilities the native app draws on a tile. **Read when:** touching a tile's swipe, state line or idle ink. Grid groups: [dynamic-grid](dynamic-grid.md).
+> **What:** the tile-contract capabilities the native app draws on a tile. **Read when:** touching a tile's swipe, state line or idle ink. Grid groups: [dynamic-grid](dynamic-grid.md).
 
 Code: `UKTileSwipeController`, `HassDesign/TileSwipe`, `TileInkDefault`.
 
@@ -19,10 +19,10 @@ Code: `UKTileSwipeController`, `HassDesign/TileSwipe`, `TileInkDefault`.
 - Not the swipe: a vertical start, a disc, a horizontal scroller above, the edge pans, another tile dragging.
 - HIG: Sliders, Gestures, Accessibility. Volume departure: [entity-tile](entity-tile.md).
 
-## State words (`sh.state-words@1`)
+## State words
 
-- A brightness tile and room overview tile say the document's `on`, `off`, `unavailable`, `count`, `level` as applicable.
-- `count` holds `{count}`, `level` holds `{value}`. The state line and the spoken value use them; production's text fills the rest.
+- The publication no longer negotiates authored state words. Generic state tiles draw their own production text and local UI controls use their own words.
+- Shared token checks still support the `count` token where the runtime formats a word; it is not a publication field.
 
 ## Tile ink (`sh.tile-ink-default@1`)
 

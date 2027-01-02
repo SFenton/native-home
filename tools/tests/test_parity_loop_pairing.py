@@ -114,7 +114,6 @@ class PairingTests(unittest.TestCase):
     def test_the_corrected_pairings(self) -> None:
         expected = {
             "room-master-bedroom": ("rooms", {"FENTON_GALLERY_ROOM": "bedroom-1", "FENTON_GALLERY_CLEAN": "1"}),
-            "room-page": ("rooms", {"FENTON_GALLERY_ROOM": "living-room"}),
             "household-guests": ("household-settings", {"FENTON_GALLERY_HOUSEHOLD": "guests"}),
             "vacation-chooser": ("vacation", None),
         }
@@ -124,6 +123,7 @@ class PairingTests(unittest.TestCase):
             self.assertTrue(BY_ID[sid]["landing_title"]["reference"], sid)
         self.assertEqual(BY_ID["room-master-bedroom"]["landing_title"], {"reference": "Bedroom 1", "candidate": "Master Bedroom"})
         self.assertEqual(BY_ID["room-master-bedroom"]["reach"]["candidate"][-1], {"press": "Master Bedroom"})
+        self.assertNotIn("room-page", BY_ID)
 
     def test_the_old_bedroom_page_is_its_own_surface_paired_by_identifier(self) -> None:
         tiles = BY_ID["bedroom-tiles"]

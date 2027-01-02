@@ -59,7 +59,8 @@ final class UKServerUIPreview: UIViewController {
                 deviceResponder: live?.responder ?? fixtures?.caller,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),
                 stagedAssetURL: { [assets] id in assets.assets.first { $0.id == id }?.fileURL },
-                roomResidentId: { live?.roomResidentId() ?? fixtures?.viewerKey }, cameraPool: cameraPool, weatherReader: weatherReader,
+                viewerResidentId: { live?.viewerResidentId() ?? fixtures?.viewerKey },
+                cameraPool: cameraPool, weatherReader: weatherReader,
                 accountProvider: live?.account ?? fixtures,
                 settingsProviders: live?.settings ?? fixtures?.settings ?? [:], shellHeader: live?.shellHeader ?? fixtures?.header)
             renderer.scopedCollection = { [weak renderer, weak fixtures] source, presentation, frame in
@@ -254,7 +255,7 @@ final class UKServerUIPreview: UIViewController {
             try Task.checkCancellation()
             guard let publication = store.current, let prepared = store.prepared else {
                 status.text = "Configuration unavailable: \(store.status)"
-                try writeReceipt(status: "\(store.status)")
+                try writeReceipt(status: "\(store.status)", diagnostic: store.rejection)
                 return
             }
             let host = prepared.renderer

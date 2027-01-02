@@ -19,7 +19,7 @@ struct ProfileBadgeTypeTests {
     }
 
     @Test func theCountStaysAnnouncedWhateverTheTextSize() {
-        let spoken = ProfileButton.accessibilityValue(name: "Alex Demo", attentionCount: 12)
+        let spoken = ProfileButton.accessibilityValue(name: "Alex Demo", badgeText: "12", badgeSpoken: "12 items need attention")
         #expect(spoken == "Alex Demo, 12 items need attention")
     }
 }

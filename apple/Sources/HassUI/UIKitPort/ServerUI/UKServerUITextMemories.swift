@@ -18,7 +18,7 @@ final class UKServerUITextMemories {
     ///   - value: The slot's authored value.
     ///   - slot: The slot's name on the node (for example `"subtitle"` or `"center.0"`); one memory per name.
     ///   - bindings: The reader of the house.
-    func string(_ value: ServerUICompositionDocument.StringValue, slot: String, bindings: UKServerUIBindings) -> UKServerUIValue<String> {
+    func string(_ value: ServerUICompositionDocument.StringValue, slot: String, bindings: UKServerUIBindings, reader: UKServerUIReader? = nil) -> UKServerUIValue<String> {
         var memory = slots[slot] ?? ServerUITextMemory()
         // A republish can point the slot at another source, and a repeat cell is keyed by position: forget text kept for something else.
         switch value {
@@ -27,7 +27,7 @@ final class UKServerUITextMemories {
             if case .object(let record)? = bindings.cell?.record { memory.attend(to: value, owner: record["id"]) } else { memory.attend(to: value, owner: nil) }
         default: break
         }
-        let result = bindings.string(value, memory: &memory)
+        let result = reader.map { bindings.string(value, memory: &memory, reader: $0) } ?? bindings.string(value, memory: &memory)
         slots[slot] = memory
         return result
     }

@@ -30,39 +30,11 @@ private let sun = D.Symbol(name: "sun.max", rendering: .canonical, unavailable: 
         #expect(ServerUIDynamicLook<D.TileFill>.bound(text("c")).sourceIds == ["c"])
     }
 
-    @Test func aStatusLookResolvesEverySlotByItsRule() {
-        let appearance = D.StatusAppearance(
-            icon: sun, fill: red, glyph: red,
-            iconRule: .conditional([.init(when: when("a", "on"), then: D.Symbol(name: "moon", rendering: .canonical, unavailable: .canonical))]),
-            fillRule: .conditional([.init(when: when("a", "on"), then: green)]),
-            glyphRule: .conditional([.init(when: when("a", "on"), then: green)]))
-        #expect(appearance.ruleSourceIds == ["a"])
-        let on = appearance.resolve(in: House(values: ["a": "on"]))
-        #expect(on.icon.name == "moon" && on.fill == green && on.glyph == green)
-        let off = appearance.resolve(in: House(values: ["a": "off"]))
-        #expect(off == ServerUIResolvedAppearance(icon: sun, fill: red, glyph: red))
-    }
 
-    @Test func aLoadingIconAndGlyphKeepWhatWasShownAndOtherwiseTheirOwnValue() {
-        let appearance = D.StatusAppearance(
-            icon: sun, fill: red, glyph: red,
-            iconRule: .bound(text("i")), fillRule: nil, glyphRule: .bound(text("g")))
-        let house = House(loading: ["i", "g"])
-        let shownIcon = D.Symbol(name: "moon", rendering: .canonical, unavailable: .canonical)
-        let shown = ServerUIResolvedAppearance(icon: shownIcon, fill: green, glyph: green)
-        let kept = appearance.resolve(in: house, keeping: shown)
-        #expect(kept.icon == shownIcon && kept.glyph == green && kept.fill == red)
-        let fresh = appearance.resolve(in: house)
-        #expect(fresh.icon == sun && fresh.glyph == red)
-        #expect(appearance.ruleSourceIds == ["i", "g"])
-    }
 
-    @Test func aGlyphRuleWithNoGlyphDrawsNone() {
-        let appearance = D.StatusAppearance(icon: sun, fill: red, glyph: nil, iconRule: nil, fillRule: nil,
-                                            glyphRule: .conditional([.init(when: when("a", "on"), then: green)]))
-        #expect(appearance.resolve(in: House(values: ["a": "on"])).glyph == nil)
-        #expect(appearance.isDynamic)
-    }
+
+
+
 
     @Test func aTileAndARoomStateResolveTheirFillByRuleAndKeepItWhileLoading() {
         let rule = ServerUIDynamicLook<D.TileFill>.conditional([.init(when: when("a", "on"), then: green)])
@@ -76,13 +48,7 @@ private let sun = D.Symbol(name: "sun.max", rendering: .canonical, unavailable: 
         #expect(tile.resolvedFill(in: House(loading: ["c"]), keeping: green) == green)
         #expect(tile.resolvedFill(in: House(loading: ["c"])) == red)
 
-        var room = D.RoomStateColor(state: "on", fill: red)
-        #expect(room.resolvedFill(in: House()) == red)
-        room.fillRule = rule
-        #expect(room.resolvedFill(in: House(values: ["a": "on"])) == green)
-        room.fillRule = bound
-        #expect(room.resolvedFill(in: House(loading: ["c"]), keeping: green) == green)
-        #expect(room.resolvedFill(in: House(loading: ["c"])) == red)
+
     }
 
     @Test func aPillToneFollowsItsRuleAndNamesTheSourcesItReads() {

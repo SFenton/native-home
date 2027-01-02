@@ -105,6 +105,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
         var maxColumns = 8
         var spacing: CGFloat = 12
         var aspect: CGFloat = 1
+        var authoredAspect: CGFloat?
         func columns(width: CGFloat, accessibility: Bool) -> Int {
             let minimum = accessibility ? minItemWidth * 2 : minItemWidth
             let count = Int(floor((width + spacing) / (minimum + spacing)))
@@ -298,7 +299,7 @@ final class UKRecordCollectionController: NSObject, UICollectionViewDelegate, UI
         let card = UICollectionView.CellRegistration<UKRecordCardCell, UKRecordCollectionItem> { [weak self] cell, _, item in
             guard let self, case .record(let key) = item else { return }
             cell.key = key
-            cell.configure(self.owner?.recordView(for: key, reusing: cell.hosted))
+            cell.configure(self.owner?.recordView(for: key, reusing: cell.hosted), aspect: self.gridGeometry.authoredAspect)
             self.configured?(key)
         }
         let auxiliary = UICollectionView.CellRegistration<UKRecordAuxiliaryCell, UKRecordCollectionItem> { [weak self] cell, _, item in
@@ -568,15 +569,21 @@ final class UKRecordCardCell: UICollectionViewCell {
     var key: String?
     /// The card the cell holds; it survives reuse.
     private(set) var hosted: UIView?
+    private var aspect: CGFloat?
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     override init(frame: CGRect) { super.init(frame: frame) }
 
-    func configure(_ view: UIView?) {
-        guard let view, hosted !== view else { return }
-        contentView.backgroundColor = .secondarySystemGroupedBackground
-        contentView.layer.cornerRadius = 12; contentView.layer.masksToBounds = true
+    func configure(_ view: UIView?, aspect: CGFloat? = nil) {
+        self.aspect = aspect
+        let own = view is UKGlassTileView || (view as? UKServerUICellHost)?.content is UKGlassTileView
+        contentView.backgroundColor = own ? .clear : .secondarySystemGroupedBackground
+        contentView.layer.cornerRadius = own ? 0 : 12
+        contentView.layer.masksToBounds = !own
+        if let host = view as? UKServerUICellHost { host.fillsHeight = own && aspect != nil }
+        guard let view else { hosted?.removeFromSuperview(); hosted = nil; return }
+        guard hosted !== view else { return }
         hosted?.removeFromSuperview()
         hosted = view
         view.frame = contentView.bounds
@@ -586,7 +593,10 @@ final class UKRecordCardCell: UICollectionViewCell {
 
     override func preferredLayoutAttributesFitting(_ layoutAttributes: UICollectionViewLayoutAttributes) -> UICollectionViewLayoutAttributes {
         let attributes = layoutAttributes.copy() as? UICollectionViewLayoutAttributes ?? layoutAttributes
-        if let card = hosted as? UKGridMeasuring { attributes.size.height = ceil(card.gridHeight(forWidth: layoutAttributes.size.width)) }
+        if let card = hosted as? UKGridMeasuring {
+            let content = ceil(card.gridHeight(forWidth: layoutAttributes.size.width))
+            attributes.size.height = aspect.map { max(content, layoutAttributes.size.width / $0) } ?? content
+        }
         return attributes
     }
 }

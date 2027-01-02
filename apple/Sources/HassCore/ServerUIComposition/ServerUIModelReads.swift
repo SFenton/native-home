@@ -7,10 +7,6 @@ import Foundation
 enum ServerUIModelReads {
     typealias D = ServerUICompositionDocument
 
-    /// The capability of the counts a `home-status@1` gives.
-    static let homeStatusCounts = "home-status-counts"
-    /// The count fields of `home-status@1`, which need `sh.home-status-counts@1`.
-    static let homeStatusCountFields = ["count", "total", "unavailableCount"]
     static let weatherCurrentReads = "weather-current-reads"
     static let weatherForecastReads = "weather-forecast-reads"
     static let weatherBriefingReads = "weather-briefing-reads"
@@ -48,9 +44,6 @@ enum ServerUIModelReads {
     static func fields(_ source: D.Source) -> [String: D.ScalarKind]? {
         switch source {
         case .inventorySummary, .todoCounts, .roomDevice: ["stateText": .string, "phase": .string]
-        case .homeStatus:
-            ["stateText": .string, "phase": .string, "state": .string, "isActive": .boolean,
-             "count": .number, "total": .number, "unavailableCount": .number]
         case .homeWeather:
             ["conditionText": .string, "degreeText": .string, "temperature": .number, "phase": .string]
                 .merging(forecastFields) { current, _ in current }
@@ -84,7 +77,6 @@ enum ServerUIModelReads {
         guard let fields = fields(source) else { return .notReadable }
         guard path.count == 1, let found = fields[path[0]] else { return .issue(.invalidReference, suffix: at) }
         if let kind, found != kind { return .issue(.bindingType, suffix: "/as") }
-        if case .homeStatus = source, homeStatusCountFields.contains(path[0]) { return .needs(homeStatusCounts) }
         if case .homeWeather = source {
             if summaryFields[path[0]] != nil { return .needs(weatherSummaryReads) }
             if briefingFields[path[0]] != nil { return .needs(weatherBriefingReads) }

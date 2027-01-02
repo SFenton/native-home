@@ -2889,8 +2889,8 @@
       "outcome": "reject",
       "note": "An optimistic value needs an ha-entity source, not a model source.",
       "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/action/optimistic/0/sourceId"
+        "code": "capability_manifest_mismatch",
+        "pointer": "/capabilities"
       }
     },
     {
@@ -3113,15 +3113,6 @@
       "file": "reject/grammar-visible-when-in-paged-row.json",
       "outcome": "reject",
       "note": "A paged row lets no child go.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/children/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/grammar-visible-when-in-room-section.json",
-      "outcome": "reject",
-      "note": "A room section lets no child go.",
       "issue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/children/0/visibleWhen"
@@ -4382,7 +4373,7 @@
       "note": "A conditional look has an otherwise.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/otherwise"
+        "pointer": "/document/pages/2/components/0/props/fill/otherwise"
       }
     },
     {
@@ -4391,7 +4382,7 @@
       "note": "A conditional fill case holds a literal fill: a read is refused.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/cases/0/then/type"
+        "pointer": "/document/pages/2/components/0/props/fill/cases/0/then/type"
       }
     },
     {
@@ -4400,7 +4391,7 @@
       "note": "A conditional look has at most 16 cases.",
       "issue": {
         "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/cases"
+        "pointer": "/document/pages/2/components/0/props/fill/cases"
       }
     },
     {
@@ -4571,7 +4562,7 @@
       "note": "A bound color always has a fallback: never an implicit look.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/fallback"
+        "pointer": "/document/pages/2/components/0/props/fill/fallback"
       }
     },
     {
@@ -4580,7 +4571,7 @@
       "note": "A color is text: a number read is refused.",
       "issue": {
         "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/value"
+        "pointer": "/document/pages/2/components/0/props/fill/value"
       }
     },
     {
@@ -4589,7 +4580,7 @@
       "note": "A glyph has no standard look: its fallback is an exact color.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/fallback/type"
+        "pointer": "/document/pages/2/components/0/props/glyph/fallback/type"
       }
     },
     {
@@ -4598,7 +4589,7 @@
       "note": "A conditional case holds an exact color, never a bound one.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/cases/0/then/type"
+        "pointer": "/document/pages/2/components/0/props/fill/cases/0/then/type"
       }
     },
     {
@@ -4607,7 +4598,7 @@
       "note": "The value reads a source the document has.",
       "issue": {
         "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/fill/value/from/sourceId"
+        "pointer": "/document/pages/2/components/0/props/fill/value/from/sourceId"
       }
     },
     {
@@ -4621,7 +4612,7 @@
       "note": "A bound symbol always has a fallback.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/icon/fallback"
+        "pointer": "/document/pages/2/components/0/icon/fallback"
       }
     },
     {
@@ -4630,7 +4621,7 @@
       "note": "A symbol name is text: a number read is refused.",
       "issue": {
         "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/icon/value"
+        "pointer": "/document/pages/2/components/0/icon/value"
       }
     },
     {
@@ -4639,7 +4630,7 @@
       "note": "A bound symbol stands only where a symbol does: not in a color slot.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/type"
+        "pointer": "/document/pages/2/components/0/props/glyph/type"
       }
     },
     {
@@ -4768,17 +4759,6 @@
       "file": "accept/badge-tab.json",
       "outcome": "accept",
       "note": "A tab of the shell with a badge from a format."
-    },
-    {
-      "file": "reject/pending-badge-chrome-button.json",
-      "outcome": "reject",
-      "note": "A header button whose badge is a value; the shipped none stays valid.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
     },
     {
       "file": "reject/badge-boolean-value.json",
@@ -5235,7 +5215,7 @@
       "note": "A pair has both colours: a missing dark is refused.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/dark"
+        "pointer": "/document/pages/2/components/0/props/glyph/dark"
       }
     },
     {
@@ -5244,7 +5224,7 @@
       "note": "A pair has both colours: a missing light is refused.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/light"
+        "pointer": "/document/pages/2/components/0/props/glyph/light"
       }
     },
     {
@@ -5253,7 +5233,7 @@
       "note": "A channel of either colour is 0 to 255.",
       "issue": {
         "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/dark/red"
+        "pointer": "/document/pages/2/components/0/props/glyph/dark/red"
       }
     },
     {
@@ -5262,7 +5242,7 @@
       "note": "A channel is a whole number.",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/light/red"
+        "pointer": "/document/pages/2/components/0/props/glyph/light/red"
       }
     },
     {
@@ -5271,7 +5251,7 @@
       "note": "A pair holds exact colours: the standard fill is not one of them.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/light/blue"
+        "pointer": "/document/pages/2/components/0/props/glyph/light/blue"
       }
     },
     {
@@ -5280,7 +5260,7 @@
       "note": "A pair does not nest.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/light/blue"
+        "pointer": "/document/pages/2/components/0/props/glyph/light/blue"
       }
     },
     {
@@ -5289,7 +5269,7 @@
       "note": "A pair has only light and dark: a family or an alpha is refused.",
       "issue": {
         "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/family"
+        "pointer": "/document/pages/2/components/0/props/glyph/family"
       }
     },
     {
@@ -5298,7 +5278,7 @@
       "note": "There is no named family: a pair names its colours as values.",
       "issue": {
         "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/dark"
+        "pointer": "/document/pages/2/components/0/props/glyph/dark"
       }
     },
     {
@@ -5307,7 +5287,7 @@
       "note": "A colour is the solid-rgb object, never a string.",
       "issue": {
         "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/glyph/dark"
+        "pointer": "/document/pages/2/components/0/props/glyph/dark"
       }
     },
     {
@@ -5316,7 +5296,7 @@
       "note": "A pair is a colour: a symbol slot does not take one.",
       "issue": {
         "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/props/states/0/appearance/icon/type"
+        "pointer": "/document/pages/2/components/0/icon/type"
       }
     },
     {
@@ -5395,24 +5375,6 @@
       "file": "reject/tile-ink-glyph-tint-standard.json",
       "outcome": "reject",
       "note": "A tint is an exact colour: the standard fill is not one.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/glyphTint/type"
-      }
-    },
-    {
-      "file": "reject/tile-ink-glyph-tint-conditional.json",
-      "outcome": "reject",
-      "note": "A tint is one colour or one for each appearance: a rule of colours is not a tint.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/2/components/0/glyphTint/type"
-      }
-    },
-    {
-      "file": "reject/tile-ink-glyph-tint-bound-color.json",
-      "outcome": "reject",
-      "note": "A tint is not an entity's colour: bound-color is refused.",
       "issue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/glyphTint/type"
@@ -10747,75 +10709,9 @@
       }
     },
     {
-      "file": "reject/pending-profile-badges-header-profile-photo.json",
-      "outcome": "reject",
-      "note": "The header's Profile button asks for the person's photo over the initials, the default written out.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-header-profile-initials.json",
-      "outcome": "reject",
-      "note": "The initials disc only: no picture is asked for.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-header-profile-symbol.json",
-      "outcome": "reject",
-      "note": "The person symbol on glass, the web dashboard's look; the symbol is the header's alone.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-header-profile-empty.json",
-      "outcome": "reject",
-      "note": "A profile block with nothing in it: the id is needed because the block is there.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-header-profile-badge.json",
-      "outcome": "reject",
-      "note": "The count the Profile button carries: the sum of two counts, \"9+\" above nine, and the words VoiceOver says for it.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
       "file": "accept/profile-badges-header-without-profile-needs-no-id.json",
       "outcome": "accept",
       "note": "A header with no profile block is the header it always was: none of the four ids is declared."
-    },
-    {
-      "file": "reject/pending-profile-badges-header-profile-badge-none.json",
-      "outcome": "reject",
-      "note": "The built-in count is switched off by a badge of none: a drawn badge, no value.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
     },
     {
       "file": "reject/pending-profile-badges-avatar-viewer.json",
@@ -10917,157 +10813,14 @@
       "pending": true
     },
     {
-      "file": "reject/pending-profile-badges-badge-action-tile.json",
-      "outcome": "reject",
-      "note": "A navigation tile with a count, \"9+\" above nine, and the words VoiceOver says; its historic filename remains stable.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-room-card.json",
-      "outcome": "reject",
-      "note": "A room card with a count.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-room-chip.json",
-      "outcome": "reject",
-      "note": "A room chip with a count.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-settings-link.json",
-      "outcome": "reject",
-      "note": "A settings row with a capsule before its chevron.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-text-four-characters.json",
-      "outcome": "reject",
-      "note": "A text badge of four characters, the most it draws.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-none-on-a-kind.json",
-      "outcome": "reject",
-      "note": "A badge of none on a kind that could not carry one: the field is there, so the id is declared.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-badge-chrome-button.json",
-      "outcome": "reject",
-      "note": "A header button whose badge is a value: drawn since this id, so the id is declared.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
       "file": "accept/profile-badges-badge-chrome-button-none-needs-no-id.json",
       "outcome": "accept",
       "note": "A header button whose badge is none is the button it always was: no new id."
     },
     {
-      "file": "reject/pending-profile-badges-spoken-tab.json",
-      "outcome": "reject",
-      "note": "A tab badge with its spoken words: the tab's name stays its label and the words are its value.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-spoken-navigation-tile.json",
-      "outcome": "reject",
-      "note": "The words VoiceOver says on a tile that already carried a badge.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-spoken-chip.json",
-      "outcome": "reject",
-      "note": "The words VoiceOver says on a chip that already carried a badge.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-spoken-chrome-button.json",
-      "outcome": "reject",
-      "note": "The words VoiceOver says on a header button.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/pending-profile-badges-cap-9-expanded.json",
-      "outcome": "reject",
-      "note": "Show at Most 9 as it is published: above nine the text \"9+\", otherwise the count as text; the spoken words say the whole number.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
-    },
-    {
       "file": "accept/profile-badges-cap-9-tab.json",
       "outcome": "accept",
       "note": "Show at Most 9 alone on a tab, with no spoken words: the form the first publication uses, and it needs only the ids already shipped."
-    },
-    {
-      "file": "reject/pending-profile-badges-spoken-for-one.json",
-      "outcome": "reject",
-      "note": "Spoken As with a line for 1: the first case of a choose on the count equal to 1.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true
     },
     {
       "file": "reject/profile-badges-avatar-look-symbol.json",
@@ -11224,12 +10977,6 @@
       "outcome": "reject",
       "note": "The header's Profile button has three looks.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/navigation/chrome/groups/1/items/0/profile/look"
       }
@@ -11239,12 +10986,6 @@
       "outcome": "reject",
       "note": "The profile block is closed.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/navigation/chrome/groups/1/items/0/profile/size"
       }
@@ -11254,12 +10995,6 @@
       "outcome": "reject",
       "note": "A badge is a number or text: a boolean is refused here too.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/navigation/chrome/groups/1/items/0/profile/badge/value"
       }
@@ -11269,12 +11004,6 @@
       "outcome": "reject",
       "note": "Only the header item has a profile block.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
-        "capability": "sh.shell-profile@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/navigation/chrome/groups/0/items/1/profile"
       }
@@ -11284,12 +11013,6 @@
       "outcome": "reject",
       "note": "The spoken words are text: a number is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/navigation/tabs/0/badge/spoken"
       }
@@ -11299,12 +11022,6 @@
       "outcome": "reject",
       "note": "A boolean read is not text either.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/navigation/tabs/0/badge/spoken"
       }
@@ -11314,12 +11031,6 @@
       "outcome": "reject",
       "note": "A badge of none says nothing else.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/navigation/tabs/0/badge/spoken"
       }
@@ -11329,12 +11040,6 @@
       "outcome": "reject",
       "note": "The spoken words read a source the document has.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_reference",
         "pointer": "/document/navigation/tabs/0/badge/spoken/from/sourceId"
       }
@@ -11344,12 +11049,6 @@
       "outcome": "reject",
       "note": "A badge draws at most four characters: five are refused on a kind that carries one since this id.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/badge/value"
       }
@@ -11359,12 +11058,6 @@
       "outcome": "reject",
       "note": "A text a rule can give is held to the same four characters.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/badge/value"
       }
@@ -11374,12 +11067,6 @@
       "outcome": "reject",
       "note": "A badge is a number or text on every kind.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "binding_type",
         "pointer": "/document/pages/2/components/0/badge/value"
       }
@@ -11389,12 +11076,6 @@
       "outcome": "reject",
       "note": "A text node has no badge.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-nodes@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/badge"
       }
@@ -11413,12 +11094,6 @@
       "outcome": "reject",
       "note": "Spoken As is the Studio's: a publication that leaves its lines in a badge is refused as an unknown field.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/3",
-        "capability": "sh.badge-spoken@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/navigation/tabs/0/badge/spokenOther"
       }
@@ -13465,7 +13140,7 @@
       "note": "A page hides the tab bar.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13480,7 +13155,7 @@
       "note": "A page hides two chrome buttons.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13495,7 +13170,7 @@
       "note": "A page hides the tab bar and a button.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13510,7 +13185,7 @@
       "note": "A hidden item must name a chrome item.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13525,7 +13200,7 @@
       "note": "The shell menu cannot be hidden.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13540,7 +13215,7 @@
       "note": "An item is named once.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13555,7 +13230,7 @@
       "note": "A page with its own toolbar may still hide the tab bar.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13570,7 +13245,7 @@
       "note": "A page with its own toolbar has no inherited items to hide.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13585,7 +13260,7 @@
       "note": "A sheet shows no global chrome, so it hides none.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13600,7 +13275,7 @@
       "note": "A level shows no global chrome, so it hides none.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13615,7 +13290,7 @@
       "note": "Hidden items are a list.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -13630,7 +13305,7 @@
       "note": "Each wide-window open: automatic, full and beside.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13645,7 +13320,7 @@
       "note": "A columns page may also say how it opens.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/11",
+        "pointer": "/capabilities/10",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13660,7 +13335,7 @@
       "note": "An unknown wide-window open.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13675,7 +13350,7 @@
       "note": "A sheet has no wide-window open.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13690,7 +13365,7 @@
       "note": "A level has no wide-window open.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-wide-open@1"
       },
       "pending": true,
@@ -13750,7 +13425,7 @@
       "note": "All four global-chrome capabilities in one document.",
       "issue": {
         "code": "unsupported_capability",
-        "pointer": "/capabilities/10",
+        "pointer": "/capabilities/9",
         "capability": "sh.page-chrome-hide@1"
       },
       "pending": true,
@@ -15184,120 +14859,6 @@
       }
     },
     {
-      "file": "accept/state-words-overview-lights-all-keys.json",
-      "outcome": "accept",
-      "note": "A lights room overview: on for a room with one light, count for more, off and unavailable."
-    },
-    {
-      "file": "accept/state-words-overview-entity-unavailable.json",
-      "outcome": "accept",
-      "note": "An overview that is not a lights room takes only the unavailable word: it draws its entity's own state."
-    },
-    {
-      "file": "accept/state-words-max-length-overview.json",
-      "outcome": "accept",
-      "note": "The longest overview words: 240 characters for on, off and unavailable, 80 for count."
-    },
-    {
-      "file": "reject/state-words-overview-lights-level.json",
-      "outcome": "reject",
-      "note": "A lights overview has no level: it counts its lights.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/words/level"
-      }
-    },
-    {
-      "file": "reject/state-words-overview-entity-on.json",
-      "outcome": "reject",
-      "note": "An entity overview draws the state itself: \"on\" is a key it cannot draw.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-overview-entity-off.json",
-      "outcome": "reject",
-      "note": "An entity overview has no \"off\" either.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/props/words/off"
-      }
-    },
-    {
-      "file": "reject/state-words-count-without-token.json",
-      "outcome": "reject",
-      "note": "Count Text must hold `{count}`, or every room would read the same.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-count-with-unknown-token.json",
-      "outcome": "reject",
-      "note": "No token but `{count}`.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/count"
-      }
-    },
-    {
-      "file": "reject/state-words-on-with-a-token.json",
-      "outcome": "reject",
-      "note": "On, off and unavailable hold no token.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-stray-brace.json",
-      "outcome": "reject",
-      "note": "A brace that is not a token is refused.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/off"
-      }
-    },
-    {
-      "file": "reject/state-words-on-too-long.json",
-      "outcome": "reject",
-      "note": "A word of 241 characters is over the 240 that `on` allows.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/props/words/on"
-      }
-    },
-    {
-      "file": "reject/state-words-blank-word.json",
-      "outcome": "reject",
-      "note": "A blank word is refused: an empty field stores nothing, so the key is absent.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/props/words/off"
-      }
-    },
-    {
-      "file": "reject/state-words-unknown-key.json",
-      "outcome": "reject",
-      "note": "A word the contract does not have is refused.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/2/components/0/props/words/loading"
-      }
-    },
-    {
-      "file": "reject/state-words-capability-not-declared.json",
-      "outcome": "reject",
-      "note": "A document with `words` whose manifest lacks `sh.state-words@1` does not match.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
       "file": "accept/tile-swipe-light-minimal.json",
       "outcome": "accept",
       "note": "A light group tile with the smallest swipe: the range is the light's own, 0 to 100 by 1, and the source owns the call."
@@ -15631,7 +15192,7 @@
     {
       "file": "accept/tile-ink-default-room-overview-tile.json",
       "outcome": "accept",
-      "note": "A room overview tile: the idle glyph and its count line draw the primary ink."
+      "note": "A generic overview tile: the idle glyph and its count line draw the primary ink."
     },
     {
       "file": "accept/tile-ink-default-action-tile.json",
@@ -15892,20 +15453,6 @@
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/swipe/rest"
-      }
-    },
-    {
-      "file": "accept/overview-glyph-tint-accept.json",
-      "outcome": "accept",
-      "note": "Accepts overview-glyph-tint."
-    },
-    {
-      "file": "reject/overview-glyph-tint-capability-missing.json",
-      "outcome": "reject",
-      "note": "Rejects capability-missing for overview-glyph-tint.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
       }
     },
     {
@@ -16616,7 +16163,7 @@
     {
       "file": "reject/tile-ground-on-a-room-face.json",
       "outcome": "reject",
-      "note": "A standalone room card rejects a generic ground.",
+      "note": "A standalone text node rejects a generic ground.",
       "issue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/offFill"
@@ -18190,6 +17737,178 @@
       "file": "accept/bound-v2-rgb-fill.json",
       "outcome": "accept",
       "note": "A bound color formats a joined RGB list with a fallback."
+    },
+    {
+      "file": "accept/badge-chrome-button.json",
+      "outcome": "accept",
+      "note": "A header button whose badge is a value; the shipped none stays valid."
+    },
+    {
+      "file": "accept/conditions-counts.json",
+      "outcome": "accept",
+      "note": "A flow gives its count, total and unavailable count; a text shows the count and a node hides at zero."
+    },
+    {
+      "file": "accept/profile-badges-badge-action-tile.json",
+      "outcome": "accept",
+      "note": "A navigation tile with a count, \"9+\" above nine, and the words VoiceOver says; its historic filename remains stable."
+    },
+    {
+      "file": "accept/profile-badges-badge-chrome-button.json",
+      "outcome": "accept",
+      "note": "A header button whose badge is a value: drawn since this id, so the id is declared."
+    },
+    {
+      "file": "accept/profile-badges-badge-none-on-a-kind.json",
+      "outcome": "accept",
+      "note": "A badge of none on a kind that could not carry one: the field is there, so the id is declared."
+    },
+    {
+      "file": "accept/profile-badges-badge-room-card.json",
+      "outcome": "accept",
+      "note": "A room card with a count."
+    },
+    {
+      "file": "accept/profile-badges-badge-room-chip.json",
+      "outcome": "accept",
+      "note": "A room chip with a count."
+    },
+    {
+      "file": "accept/profile-badges-badge-settings-link.json",
+      "outcome": "accept",
+      "note": "A settings row with a capsule before its chevron."
+    },
+    {
+      "file": "accept/profile-badges-badge-text-four-characters.json",
+      "outcome": "accept",
+      "note": "A text badge of four characters, the most it draws."
+    },
+    {
+      "file": "accept/profile-badges-cap-9-expanded.json",
+      "outcome": "accept",
+      "note": "Show at Most 9 as it is published: above nine the text \"9+\", otherwise the count as text; the spoken words say the whole number."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-badge-none.json",
+      "outcome": "accept",
+      "note": "The built-in count is switched off by a badge of none: a drawn badge, no value."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-badge.json",
+      "outcome": "accept",
+      "note": "The count the Profile button carries: the sum of two counts, \"9+\" above nine, and the words VoiceOver says for it."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-empty.json",
+      "outcome": "accept",
+      "note": "A profile block with nothing in it: the id is needed because the block is there."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-initials.json",
+      "outcome": "accept",
+      "note": "The initials disc only: no picture is asked for."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-photo.json",
+      "outcome": "accept",
+      "note": "The header's Profile button asks for the person's photo over the initials, the default written out."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-symbol.json",
+      "outcome": "accept",
+      "note": "The person symbol on glass, the web dashboard's look; the symbol is the header's alone."
+    },
+    {
+      "file": "accept/profile-badges-spoken-chip.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver says on a chip that already carried a badge."
+    },
+    {
+      "file": "accept/profile-badges-spoken-chrome-button.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver says on a header button."
+    },
+    {
+      "file": "accept/profile-badges-spoken-for-one.json",
+      "outcome": "accept",
+      "note": "Spoken As with a line for 1: the first case of a choose on the count equal to 1."
+    },
+    {
+      "file": "accept/profile-badges-spoken-navigation-tile.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver says on a tile that already carried a badge."
+    },
+    {
+      "file": "accept/profile-badges-spoken-tab.json",
+      "outcome": "accept",
+      "note": "A tab badge with its spoken words: the tab's name stays its label and the words are its value."
+    },
+    {
+      "file": "accept/tile-ink-glyph-tint-bound-color.json",
+      "outcome": "accept",
+      "note": "A tint can follow an entity color."
+    },
+    {
+      "file": "accept/tile-ink-glyph-tint-conditional.json",
+      "outcome": "accept",
+      "note": "A tint can follow a rule."
+    },
+    {
+      "file": "reject/conditions-counts-wrong-kind.json",
+      "outcome": "reject",
+      "note": "The count of a flow is a number.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/visibleWhen/left/as"
+      }
+    },
+    {
+      "file": "accept/shell-profile.json",
+      "outcome": "accept",
+      "note": "W12 contract case shell-profile"
+    },
+    {
+      "file": "accept/page-visits.json",
+      "outcome": "accept",
+      "note": "W12 contract case page-visits"
+    },
+    {
+      "file": "reject/page-visits-missing-key.json",
+      "outcome": "reject",
+      "note": "W12 contract case page-visits-missing-key",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/value/value/from/key"
+      }
+    },
+    {
+      "file": "accept/push-item.json",
+      "outcome": "accept",
+      "note": "W12 contract case push-item"
+    },
+    {
+      "file": "accept/navigation-tile-values.json",
+      "outcome": "accept",
+      "note": "W12 contract case navigation-tile-values"
+    },
+    {
+      "file": "reject/navigation-tile-values-contrast.json",
+      "outcome": "reject",
+      "note": "W12 contract case navigation-tile-values-contrast",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/children/0/props/presentation/fill/value"
+      }
+    },
+    {
+      "file": "accept/status-pill-parts.json",
+      "outcome": "accept",
+      "note": "W12 contract case status-pill-parts"
+    },
+    {
+      "file": "accept/tile-ink-rules.json",
+      "outcome": "accept",
+      "note": "W12 contract case tile-ink-rules"
     }
   ]
 }

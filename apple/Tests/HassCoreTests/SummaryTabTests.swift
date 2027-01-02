@@ -72,7 +72,7 @@ struct SummaryTabTests {
     @Test func countsReadTheViewersOverdueListAndTheLocalExpiredFood() {
         let counts = ProfileSummary.counts(viewer: .resident1, store: store(overdue: 3, expired: ["Milk", "Eggs"], vacation: false), now: now, calendar: calendar)
         #expect(counts == SummaryCounts(overdue: 3, expiredFood: 2))
-        #expect(counts.attention == 5)
+        #expect(counts.overdue + counts.expiredFood == 5)
         #expect(counts.badge(for: .overdue) == 3)
         #expect(counts.badge(for: .expiredFood) == 2)
         #expect(counts.badge(for: .upcoming) == 0)

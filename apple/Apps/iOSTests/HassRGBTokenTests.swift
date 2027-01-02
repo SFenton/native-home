@@ -85,7 +85,7 @@ final class HassRGBTokenTests: XCTestCase {
         check("lit ink", LitTile.ink, LitTile.inkToken)
         check("lit secondaryInk", LitTile.secondaryInk, LitTile.secondaryInkToken)
         check("lit powerTop", LitTile.powerTop, LitTile.powerTopToken)
-        check("room ink", RoomPalette.ink, RoomPalette.inkToken)
+        check("room ink", RoomPalette.ink, HassRGB.white)
         check("fab tint", FloatingActionBar.tint, FloatingActionBar.tintToken)
         check("fab activeTint", FloatingActionBar.activeTint, FloatingActionBar.activeTintToken)
         check("fab activeGlyph", FloatingActionBar.activeGlyph, FloatingActionBar.activeGlyphToken)

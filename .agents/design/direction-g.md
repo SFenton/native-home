@@ -91,8 +91,8 @@ Pages are always dark-styled because they sit on the dimmed photo, the way Apple
 **Status chips follow the web** (owner, 2026-10-16):
 - Lights on: amber, orange glyph.
 - Security: filled with the mode colour, white glyph.
-- **A reading chip follows the house's colour.** Temperature, air quality and the like are not chip kinds: the maker binds a `status-chip` to the entity that holds the text and its fill to the entity that holds the colour (`bound-color`). The app scales that colour to 73% and darkens it until white reads at 4.5:1, also under the top highlight (`ServerUIColorText`); text that is no colour gives the authored fallback fill.
-- **Presence** is not a chip kind: the maker authors its glyph, fill and words per state in the Studio (`status-chip` on an entity).
+- **A reading chip follows the house's colour.** Temperature, air quality and the like are not chip kinds: the maker binds a `status-pill` to the entity that holds the text and its fill to the entity that holds the colour (`bound-color`). The app scales that colour to 73% and darkens it until white reads at 4.5:1, also under the top highlight (`ServerUIColorText`); text that is no colour gives the authored fallback fill.
+- **Presence** is not a chip kind: the maker authors its glyph, fill and words per state in the Studio (`status-pill` on an entity).
 - **Doors and windows** are not a chip kind either: Home Assistant decides what an open door means (someone home, everyone away, alarm set) and says so in an entity; the maker gives each answer its fill, glyph and words.
 - **Colour changes animate.** A chip's fill and glyph cross-fade when the colour changes or the chip turns on or off (a warmer house, a door opening, the alarm arming): 0.6 s ease-in-out, scoped to colour so the chip's width and glyph never slide. Reduce Motion allows the cross-fade (no movement), shortened to 0.2 s (`StatusChipStyle.colorAnimation`).
 
@@ -101,7 +101,7 @@ Pages are always dark-styled because they sit on the dimmed photo, the way Apple
 People have no colour of their own. **Rooms do** (owner reversal, 2026-10-16: "room tiles don't have nice colours, and icons should be filled/white"):
 
 **Room tiles** (the Rooms grid in Quick Links and Climate's Advanced Controls rooms; `HassDesign/RoomPalette`):
-- A solid fill per room, a filled white glyph and white text, on or off, in every appearance. The palette names no room: it is sixteen fills in the document's room order, and a room takes the fill at its position in `rooms.grid.items` (`RoomNavigation.paletteIndex(forPath:)`, `RoomPalette.fill(at:)`), wrapping past sixteen.
+- A solid fill per room, a filled white glyph and white text, on or off, in every appearance. The palette names no room: it is sixteen fills in the document's room order, and a room takes the fill at its position in authored navigation records (`RoomPalette.fill(at:)` (retained only for Climate)), wrapping past sixteen.
 - The web colours rooms too (`ha-sfenton-react-dash@f5a7bf9:src/constants/atAGlance.ts:324-340`, `AREA_ITEMS`, drawn as `rgb(color / 0.6)` under white text by `src/components/core/Card.module.css`). Each room keeps its web hue.
 - Room colours now follow each room's position in the house document's room grid, so reordering rooms recolours the ones after it.
 - The raw web values are not usable as fills. Seven of the sixteen miss 4.5:1 with white once composited (North Hallway 2.9:1, Entryway 3.3:1, Living Room 3.6:1), and Media Room is `rgb(0 0 1)`, invisible on a dark tile.

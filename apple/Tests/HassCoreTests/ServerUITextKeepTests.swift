@@ -193,7 +193,7 @@ struct ServerUITextKeepTests {
 
     private static func corpus(_ file: String) throws -> String {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent(file)
-        return try String(contentsOf: url, encoding: .utf8)
+        return try String(decoding: Data(contentsOf: url), as: UTF8.self)
     }
 
     private static func decode(_ text: String) -> Result<ServerUICompositionPublication, any Error> {

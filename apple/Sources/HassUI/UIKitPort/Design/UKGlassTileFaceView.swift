@@ -379,7 +379,7 @@ final class UKGlassTileFaceView: UIView {
         switch style {
         case .lit: return (LitTile.inkToken, LitTile.secondaryInkToken, LitTile.glyphToken)
         case .filled(let family): return (family.inkToken, family.secondaryInkToken, family.inkToken)
-        case .colored: return (RoomPalette.inkToken, RoomPalette.inkToken, RoomPalette.inkToken)
+        case .colored: return (HassRGB.white, HassRGB.white, HassRGB.white)
         default: return neutralInks
         }
     }

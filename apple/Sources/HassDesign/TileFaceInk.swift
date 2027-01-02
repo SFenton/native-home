@@ -86,7 +86,7 @@ public enum TileFaceInk {
             return finish == .solid ? family.offGlyphToken : HassRGB(rgb: family.offGlyphRGB(appearance.scheme, under: finish))
         case .lit: return LitTile.glyphToken
         case let .filled(family): return family.inkToken
-        case .colored: return RoomPalette.inkToken
+        case .colored: return HassRGB.white
         case .tinted:
             if tintedPrimary { return primaryToken(style: style, appearance: appearance) }
             return isEnabled ? tintGlyph : mutedToken(appearance: appearance)
@@ -111,7 +111,7 @@ public enum TileFaceInk {
         switch style {
         case .lit: LitTile.inkToken
         case let .filled(family): family.inkToken
-        case .colored: RoomPalette.inkToken
+        case .colored: HassRGB.white
         default: appearance == .light ? HassTokens.RGB.Ink.primary : .white
         }
     }
@@ -136,7 +136,7 @@ public enum TileFaceInk {
         switch style {
         case .lit: LitTile.secondaryInkToken
         case let .filled(family): family.secondaryInkToken
-        case .colored: RoomPalette.inkToken
+        case .colored: HassRGB.white
         case .error: HassRGB(rgb: appearance.errorRGB)
         case .warning where inkDefault == .muted || !isEnabled: HassRGB(rgb: appearance.warningRGB)
         default:

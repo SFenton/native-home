@@ -189,11 +189,12 @@ public struct ServerUIChart: Equatable, Sendable {
     }
 
     /// A reading that is `base` with one record as `item` and its position as `index`.
-    private struct RecordReading<Base: ServerUIReading>: ServerUIReading {
+    struct RecordReading<Base: ServerUIReading>: ServerUIReading {
         let base: Base
         let item: JSONValue?
         let index: Int?
         func read(sourceId: String, path: [String]) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path) }
+        func read(sourceId: String, path: [String], key: String?) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path, key: key) }
         var viewer: ServerUIViewer? { base.viewer }
         func readRaw(sourceId: String) -> ServerUIReadResult { base.readRaw(sourceId: sourceId) }
         func readChanged(sourceId: String) -> ServerUIReadResult { base.readChanged(sourceId: sourceId) }

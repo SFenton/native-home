@@ -27,7 +27,6 @@ final class UKServerUIBindings {
     private(set) var weather: [String: UKServerUIWeatherSource] = [:]
     private(set) var climates: [String: ServerUIClimateAdapter]
     private var climateController: ClimateController?
-    let roomVisits: ServerUIRoomVisits?
     private(set) var devices: [String: ServerUIRoomDeviceSource]
     private(set) var bedroomProviders: [String: UKServerUIBedroomProvider]
     private(set) var bedroomRegistry: UKServerUIBedroomRegistry?
@@ -52,12 +51,10 @@ final class UKServerUIBindings {
         self.context = context
         let tally = LogicCost.Tally()
         logicTally = tally
-        sharedStatuses = SharedLogic(tally: tally)
         sharedTodoWords = SharedLogic(tally: tally)
         sharedOperands = SharedLogic(tally: tally)
         appState = context.appState ?? UKServerUIAppStateSource(push: context.push)
         self.weatherReader = weatherReader
-        roomVisits = context.caller.map { ServerUIRoomVisits(caller: $0) }
         self.bedroomProviders = bedroomProviders
         self.bedroomRegistry = bedroomRegistry
         self.remoteProviders = remoteProviders
@@ -99,9 +96,6 @@ final class UKServerUIBindings {
     func validateReplacement(_ sources: [D.Source]) throws {
         let next = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
         let changed = Set(definitions.keys).filter { definitions[$0] != next[$0] }
-        if !changed.isEmpty, roomVisits?.pendingCount ?? 0 > 0 {
-            throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
-        }
         if !changed.isEmpty, bedroomProviders.values.contains(where: \.protectsPublication) {
             throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
         }
@@ -170,25 +164,6 @@ final class UKServerUIBindings {
         })
     }
 
-
-    /// The projected status of a source; `words` are a room overview tile's own (`sh.state-words@1`).
-    ///
-    /// Without `words` the projection sums every member of the source, and every chip, tile and expression that reads the source would
-    /// run that sum alone, so once a second observation reads it it is one ``DerivedValue`` per source (``SharedKey``, ``SharedLogic``): it
-    /// runs once per change however many read it, and wakes them only when the projection differs.
-    func status(_ sourceId: String, words: ServerUIStateWords? = nil) -> ServerUIHomeStatus.Value? {
-        guard words == nil else { return projectStatus(sourceId, words: words) }
-        let key = SharedKey(sourceId: sourceId, generation: sourceGeneration, redacted: ScreenshotPrivacy.isRedacting)
-        return sharedStatuses.value(for: key) { [weak self] in self?.projectStatus(sourceId, words: nil) }
-    }
-
-    private func projectStatus(_ sourceId: String, words: ServerUIStateWords?) -> ServerUIHomeStatus.Value? {
-        guard case .homeStatus(_, let configuration) = definitions[sourceId] else { return nil }
-        return ServerUIHomeStatus.project(configuration, pending: context.valuesPending,
-                                          redacted: ScreenshotPrivacy.isRedacting && configuration.projection == .entity,
-                                          words: words, read: homeEntity)
-    }
-
     /// What names a shared model-source value: the source, the publication's sources it was built from (a changed source is a new
     /// value, so a rebuilt node never reads the old one) and whether screenshots redact (read outside Observation, so it is part of the name).
     private struct SharedKey: Hashable {
@@ -208,7 +183,6 @@ final class UKServerUIBindings {
     /// What this document's evaluations cost, counted apart from every other renderer's: its nodes' and tabs' observations and the shared
     /// values below (`LogicCost.Tally`). A hosted test reads it, so a stray observer in another scene is never in its number.
     let logicTally: LogicCost.Tally
-    private let sharedStatuses: SharedLogic<SharedKey, ServerUIHomeStatus.Value?>
     private let sharedTodoWords: SharedLogic<SharedKey, TodoWords>
     private let sharedOperands: SharedLogic<OperandKey, ServerUIReadResult>
 
@@ -272,10 +246,10 @@ final class UKServerUIBindings {
     ///
     /// The memory is a value the render site holds beside its view and passes in; it is written only for a `keep` slot, inside the
     /// observation that already runs, so nothing is shared and nothing grows with the house.
-    func string(_ value: D.StringValue, memory: inout ServerUITextMemory) -> UKServerUIValue<String> {
+    func string(_ value: D.StringValue, memory: inout ServerUITextMemory, reader: UKServerUIReader? = nil) -> UKServerUIValue<String> {
         let readValue: (D.Read) -> ServerUIReadResult = { self.textResult($0) }
         let outcome: ServerUIReadResult
-        if let environment = readerProvider?() {
+        if let environment = reader ?? readerProvider?() {
             if case .expression(let operand, let fallback, let policy) = value {
                 outcome = ServerUIStringResolver.text(of: self.result(of: operand, in: environment), fallback: fallback, policy: policy, memory: &memory)
             } else {
@@ -339,20 +313,7 @@ final class UKServerUIBindings {
 
     func read(_ read: D.Read) -> UKServerUIValue<JSONValue> {
         guard let source = definitions[read.sourceId] else { return .unavailable }
-        if case .homeStatus = source, let status = status(read.sourceId) {
-            switch read.path {
-            case ["stateText"]: return .ready(.string(status.text))
-            case ["state"]: return .ready(.string(status.state))
-            case ["phase"]: return .ready(.string(status.unavailable ? "unavailable" : status.state == "loading" ? "loading" : "ready"))
-            case ["isActive"]: return .ready(.bool(status.active))
-            case ["count"], ["total"], ["unavailableCount"]:
-                // The counts of `sh.home-status-counts@1`: a number once the members have answered, loading until then.
-                if status.state == "loading" { return .loading }
-                let number: Int? = read.path == ["count"] ? status.count : read.path == ["total"] ? status.total : status.unavailableCount
-                return status.state == "hidden" ? .unavailable : number.map { .ready(.number(Double($0))) } ?? .unavailable
-            default: return .unavailable
-            }
-        }
+
         if case .appState(_, let topic) = source, read.path.count == 1 {
             switch appState.read(topic, field: read.path[0]) {
             case .value(let value): return .ready(value)
@@ -518,28 +479,17 @@ final class UKServerUIBindings {
             case ["state"]: return .ready(.string(snapshot.state.rawValue))
             default: return .unavailable
             }
-        case .inventorySummary, .todoCounts, .roomNavigation, .roomDevice, .bedroom,
+        case .inventorySummary, .todoCounts, .roomDevice, .bedroom,
              .mediaRemote, .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .stream, .settingsProvider, .appState, .pipeline:
             return .unavailable
-        case .homeStatus, .homeWeather: return .unavailable
+        case .homeWeather: return .unavailable
         }
     }
 
     /// Reads only the explicit entity box; missing values retain unavailable semantics.
-    func roomEntity(_ sourceId: String) -> EntityState? {
-        guard !context.valuesPending, case .haEntity = definitions[sourceId],
-              let id = entityID(for: sourceId).value else { return nil }
-        return context.store.entity(id).state
-    }
 
-    func roomVisible(_ visibility: D.RoomVisibility?) -> Bool {
-        guard let visibility else { return true }
-        if case .homeStatus = definitions[visibility.sourceId], let status = status(visibility.sourceId) {
-            return visibility.states.contains(status.state)
-        }
-        guard let state = roomEntity(visibility.sourceId), !state.isUnavailable else { return false }
-        return visibility.states.contains(state.state)
-    }
+
+
 
     /// Missing and mismatched providers fail preparation, never render a plausible placeholder.
     func validateBedroomSources(_ sources: [D.Source], providers: [String: UKServerUIBedroomProvider]? = nil,
@@ -559,6 +509,12 @@ final class UKServerUIBindings {
     func bedroom(_ sourceId: String) -> UKServerUIBedroomProvider? {
         guard case .bedroom(_, let id, _) = definitions[sourceId] else { return nil }
         return bedroomProviders[id]
+    }
+
+    func roomHasPendingCommand(_ component: D.Component) -> Bool {
+        if component.ownActions.contains(where: { if case .domain(let action) = $0 { return hasPendingDomainIntent(action.sourceId) }; return false }) { return true }
+        if case .climate(let control) = component { return climates[control.props.sourceId]?.hasPendingIntent == true }
+        return component.childComponents.contains(where: roomHasPendingCommand)
     }
 
     func hasPendingDomainIntent(_ sourceId: String) -> Bool {

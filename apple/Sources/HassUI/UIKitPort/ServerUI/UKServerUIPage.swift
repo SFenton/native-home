@@ -36,6 +36,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     let weatherModeScope: UKServerUIWeatherModeScope?
     /// How many pages sit below this one in its stack.
     let depth: Int
+    var visitPending = false
     var frameWasModal = false
     var frameArguments: [String: JSONValue]?
     weak var renderer: UKServerUIRenderer?
@@ -491,6 +492,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if visitPending {
+            visitPending = false
+            renderer?.bindings.appState.visits.record(surfaceID)
+        }
         formAppearanceIsSettled = true
         renderer?.bindings.cameras.values.forEach { $0.appeared(ObjectIdentifier(self)) }
         formView?.requestInitialFocus()
@@ -617,7 +622,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         defer { cellScopes = retainedScopes }
         var containerChanges: [(clear: () -> Void, install: () -> Void)] = []
         var railChanges: [(UKChipRailView, [UIView])] = []
-        var sectionChanges: [UKRoomSectionContent] = []
         var layoutBindings: [() -> Void] = []
         // The repeat cell being built, if any: its nodes are keyed by cell and read the cell's record.
         var currentCell: UKServerUICellScope?
@@ -699,57 +703,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     view.followsFold = true
                     view.edgeInset = UKChipRailView.edgeInset(pagePadding: min(body.padding.left, body.padding.right))
                     let children = rail.children.map(node)
+                    for child in children { (child as? UKStatusPillView)?.placement = .rail }
                     if entry.childViews != children {
                         entry.childViews = children
                         railChanges.append((view, children))
-                    }
-                }
-            case .statusChip(let chip):
-                if let view = entry.view as? UKStatusChipView {
-                    var shown: ServerUIResolvedAppearance?
-                    entry.bag.observe { [weak self, weak view, weak renderer] in
-                        guard let self, let view, let renderer, let value = renderer.bindings.status(chip.sourceId) else { return }
-                        let action: (() -> Void)? = chip.action.map { intent in
-                            { [weak self, weak view] in
-                                guard let self else { return }
-                                self.renderer?.activate(intent, from: self, source: view)
-                            }
-                        }
-                        let (look, text) = UKServerUIHomeViews.appearance(chip, value: value, in: renderer.reader(), keeping: shown)
-                        shown = look
-                        UKServerUIHomeViews.configure(view, chip: chip, value: value, appearance: look, text: text, action: action)
-                    }
-                }
-            case .roomOverviewTile(let tile):
-                if let view = entry.view as? UKGlassTileView {
-                    var shown: ServerUIResolvedAppearance?
-                    entry.bag.observe { [weak self, weak view, weak renderer] in
-                        guard let self, let view, let renderer, let value = renderer.bindings.status(tile.chip.sourceId, words: tile.words) else { return }
-                        let (appearance, text) = UKServerUIHomeViews.appearance(tile.chip, value: value, in: renderer.reader(), keeping: shown)
-                        shown = appearance
-                        var family: ColorFamily = .neutral
-                        if case .homeStatus(_, let config) = renderer.bindings.definitions[tile.chip.sourceId], config.projection == .lights { family = .lights }
-                        let fillPair = UKServerUIHomeViews.pair(appearance.fill)
-                        let fill = fillPair?.light
-                        let previousLabel = view.accessibilityLabel
-                        let previousValue = view.accessibilityValue
-                        var model = UKGlassTileModel(title: tile.chip.node.title, subtitle: text,
-                                                     symbol: appearance.icon.drawn, family: family, fillRGB: fill,
-                                                     isActive: value.active || fill != nil,
-                                                     isUnavailable: value.unavailable, kind: tile.chip.action == nil ? .state : .navigate,
-                                                     identifier: tile.chip.node.id, spokenValue: value.spoken)
-                        model.glyphTint = value.unavailable ? nil : appearance.glyph.flatMap { UKServerUIHomeViews.pair($0) }
-                        if case .push? = tile.chip.action { model.navigationEnabled = true }
-                        if case .present? = tile.chip.action { model.navigationEnabled = true }
-                        model.fillDarkRGB = fillPair.flatMap { $0.isFixed ? nil : $0.dark }
-                        // An Automatic width follows the words: the grid gives the tile the tracks they need and they stay on one line.
-                        if tile.chip.node.hasAutomaticWidth { model.stateCandidates = [text] }
-                        view.configure(model, environment: UKTileEnvironment(context: self.context), action: { [weak self, weak view] in
-                            guard let self, let action = tile.chip.action else { return }
-                            self.renderer?.activate(action, from: self, source: view)
-                        })
-                        UKServerUIHomeViews.announce(view, policy: tile.chip.announcement, previousLabel: previousLabel, previousValue: previousValue)
-                        view.ukRemeasureContainers()
                     }
                 }
             case .weatherPanel(let panel):
@@ -772,30 +729,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     view.configure(control, adapter: adapter, context: context) { [weak self, weak view] action in
                         guard let self else { return }
                         self.renderer?.activate(action, from: self, source: view)
-                    }
-                }
-            case .roomCard(let card): UKServerUIRooms.bind(card, entry: entry, page: self, chip: false)
-            case .roomChip(let card): UKServerUIRooms.bind(card, entry: entry, page: self, chip: true)
-            case .roomNavigationGrid(let grid):
-                (entry.view as? UKServerUIRoomNavigationGrid)?.bind(grid, entry: entry, page: self)
-            case .roomSection(let section):
-                if let view = entry.view as? UKRoomSectionContent {
-                    let children = section.children.map { ($0, node($0)) }
-                    let items = children.filter { renderer.componentVisible($0.0) }.map { UKGridItem($0.1, span: $0.0.node.span, automaticWidth: $0.0.node.hasAutomaticWidth) }
-                    if view.itemViews != items.map(\.view) || view.itemSpans != items.map(\.span) { sectionChanges.append(view) }
-                    var last: [UIView]?
-                    layoutBindings.append { [weak view, weak renderer, weak self] in
-                        entry.bag.observe { [weak view, weak renderer, weak self] in
-                            guard let view, let renderer else { return }
-                            let items = children.filter { renderer.componentVisible($0.0) }
-                                .map { UKGridItem($0.1, span: $0.0.node.span, automaticWidth: $0.0.node.hasAutomaticWidth) }
-                            if last != items.map(\.view) {
-                                view.configure(title: section.node.title, arrangement: section.layout,
-                                               leadJoinsAtRegularWidth: section.leadJoinsAtRegularWidth, items: items)
-                                last = items.map(\.view)
-                                self?.body?.contentChanged(animated: false)
-                            }
-                        }
                     }
                 }
             case .roomDeviceControl(let control):
@@ -963,11 +896,14 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             case .statusPill(let value):
                 if let view = entry.view as? UKStatusPillView {
                     let memories = entry.textMemories
+                    var previousFill: D.TileFill?
+                    var previousGlyph: D.TileFill?
                     entry.bag.observe { [weak view, weak renderer] in
                         guard let renderer, let view else { return }
+                        let reader = renderer.reader()
                         let text: String
                         var pending = false
-                        var tone = value.resolvedTone(in: renderer.reader()).native
+                        var tone = value.resolvedTone(in: reader).native
                         switch memories.string(value.value, slot: "value", bindings: renderer.bindings) {
                         case .ready(let value): text = value
                         case .loading: text = ""; pending = true
@@ -978,6 +914,16 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         else { detail = nil }
                         view.valuesPending = pending
                         view.configure(label: value.node.title, value: text, detail: detail, symbol: value.icon.drawn, tone: tone)
+                        let symbol = value.iconRule.flatMap { if case .value(let symbol) = $0.resolve(base: value.icon, in: reader) { symbol } else { nil } } ?? value.icon
+                        let fill = value.fillRule.flatMap { if case .value(let fill) = $0.resolve(base: value.fill ?? .standard, role: .fill, in: reader) { fill } else { nil } } ?? previousFill ?? value.fill
+                        let glyph = value.glyphRule.flatMap { if case .value(let glyph) = $0.resolve(base: value.glyph ?? .standard, role: .glyph, in: reader) { glyph } else { nil } } ?? previousGlyph ?? value.glyph
+                        previousFill = fill; previousGlyph = glyph
+                        let tint = fill.flatMap { UKServerUIHomeViews.rgb($0) }.map { ChipTint(fill: $0, glyph: glyph.flatMap { UKServerUIHomeViews.rgb($0) } ?? 0xFFFFFF) }
+                        let idleGlyph = fill == nil ? glyph.flatMap { UKServerUIHomeViews.rgb($0) }.map { UIColor.ukRGB($0) } : nil
+                        view.configure(label: value.node.title, value: text, detail: detail, symbol: symbol.drawn, tone: tone)
+                        let previousLabel = view.accessibilityLabel, previousValue = view.accessibilityValue
+                        view.configureStatus(fill: tint, glyph: idleGlyph, action: value.action.map { action in { [weak self, weak view] in guard let self else { return }; self.renderer?.activate(action, from: self, source: view) } })
+                        UKServerUIHomeViews.announce(view, policy: value.announcement, previousLabel: previousLabel, previousValue: previousValue)
                     }
                 }
             case .pagedRow(let value):
@@ -1409,10 +1355,12 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                 if let view = entry.view as? UKGlassTileView {
                     let memories = entry.textMemories
                     var shownFill: D.TileFill?
+                    let cell = currentCell
                     entry.bag.observe { [weak self, weak view, weak renderer] in
                         guard let self, let view, let renderer else { return }
+                        let reader = renderer.reader(cell: cell)
                         let subtitle: String?
-                        switch memories.string(tile.subtitle, slot: "subtitle", bindings: renderer.bindings) {
+                        switch memories.string(tile.subtitle, slot: "subtitle", bindings: renderer.bindings, reader: reader) {
                         case .ready(let value): subtitle = value.isEmpty ? nil : value
                         case .loading: subtitle = nil
                         case .unavailable: subtitle = nil
@@ -1424,20 +1372,22 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             environment.layout = presentation.layout == .anchoredBottom ? .anchoredBottom : .standard
                             environment.titleLines = presentation.titleLines
                             // A fill that follows a rule or an entity's color is read here, inside this observation.
-                            let fill = presentation.resolvedFill(in: renderer.reader(), keeping: shownFill)
+                            let fill = presentation.resolvedFill(in: reader, keeping: shownFill)
                             shownFill = fill
                             if let pair = UKServerUIHomeViews.pair(fill) {
                                 fillRGB = pair.light
                                 fillDarkRGB = pair.isFixed ? nil : pair.dark
                             }
                         }
-                        let title = tile.titleProviderId.flatMap { renderer.recordCollection($0)?.navigationTitle }.flatMap { $0.isEmpty ? nil : $0 } ?? tile.node.title
-                        var model = UKGlassTileModel(title: title, subtitle: subtitle, symbol: tile.icon.drawn,
+                        let title = tile.titleValue.flatMap { if case .ready(let text) = memories.string($0, slot: "title", bindings: renderer.bindings, reader: reader) { text } else { nil } } ?? tile.titleProviderId.flatMap { renderer.recordCollection($0)?.navigationTitle }.flatMap { $0.isEmpty ? nil : $0 } ?? tile.node.title
+                        let icon: D.Symbol
+                        if let rule = tile.iconRule, case .value(let value) = rule.resolve(base: tile.icon, in: reader) { icon = value } else { icon = tile.icon }
+                        var model = UKGlassTileModel(title: title, subtitle: subtitle, symbol: icon.drawn,
                                                      family: .neutral, fillRGB: fillRGB,
-                                                     isActive: tile.selected == .navigationPath && renderer.isSelected(tile.action, from: self),
+                                                     isActive: tile.selected == .navigationPath && renderer.isSelected(tile.action.resolved(reader) ?? tile.action, from: self),
                                                      kind: .navigate, identifier: tile.node.id)
                         model.fillDarkRGB = fillDarkRGB
-                        model.bodyHint = tile.presentation?.bodyHint
+                        model.bodyHint = tile.presentation?.bodyHint.flatMap { if case .ready(let text) = memories.string($0, slot: "bodyHint", bindings: renderer.bindings, reader: reader) { text } else { nil } }
                         view.configure(model, environment: environment, animated: false,
                                        action: { [weak self, weak view] in
                             guard let self else { return }
@@ -1454,6 +1404,15 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     cell.kind = .link
                     cell.show(UKRowView.settingsLink(title: link.node.title, subtitle: link.subtitle,
                                                     symbol: link.icon.drawn, showsChevron: link.showsChevron))
+                    if let badge = link.node.badge {
+                        entry.bag.observe { [weak row, weak renderer] in
+                            guard let row, let renderer else { return }
+                            if case .face(let text, let spoken) = ServerUILooks.badgeFace(badge, in: renderer.reader()) {
+                                row.badgeText = text
+                                row.badgeSpoken = spoken
+                            }
+                        }
+                    }
                     row.makeButton(label: UKRowView.accessibilityLabel(title: link.node.title, subtitle: link.subtitle),
                                    hint: link.hint, enabled: renderer.isEnabled(link.action, from: self),
                                    identifier: link.node.id) { [weak self, weak cell] in
@@ -1470,7 +1429,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     }, navigate: { [weak self] action, source in
                         guard let self else { return }
                         self.renderer?.activate(action, from: self, source: source)
-                    }, residentId: renderer.roomResidentId, onError: { [weak renderer] in
+                    }, residentId: renderer.viewerResidentId, onError: { [weak renderer] in
                         renderer?.onError(.init(code: .unavailableSource, pointer: "/document/dataSources"))
                     })
                 }
@@ -1501,7 +1460,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         // Clear changed owners before reattaching: canonical setters remove their previous children,
         // including a keyed view another container might otherwise have already adopted.
         if rootChanged { clearRoots() }
-        sectionChanges.forEach { $0.releaseItems() }
         for change in containerChanges { change.clear() }
         for (rail, _) in railChanges { rail.setChips([]) }
         for change in containerChanges { change.install() }
@@ -1819,8 +1777,8 @@ final class UKServerUINode {
         case remoteImage
         case infoBox, statusPill, pagedRow
         case collection, form, recipePart, pinnedActions
-        case statusChip, statusRail, roomOverviewTile, weatherPanel
-        case stateTile, stateTileWithFeedback, climate, roomCard, roomChip, roomSection, roomNavigationGrid
+        case statusRail, weatherPanel
+        case stateTile, stateTileWithFeedback, climate
         case roomDeviceControl, deviceControl, bedroom, dialBedSideTarget, vacuum, video
         case bootstrapMessage, notificationBanner, overlay, stack, shape, symbol, repeatNode, chart, linearGauge, dial, dialControl, arcTrack
     }
@@ -1876,10 +1834,7 @@ final class UKServerUINode {
         case .remoteImage: view = UKServerUIRemoteImage()
         case .scheduleEditor: view = UKServerUIScheduleEditorView()
         case .settingsControl: view = UKServerUISettingsAtom()
-        case .statusChip: view = UKStatusChipView()
         case .statusRail: view = UKChipRailView()
-        case .roomOverviewTile(let tile):
-            view = UKGlassTileView(model: UKGlassTileModel(title: tile.chip.node.title, symbol: tile.chip.fallback.icon.drawn, isActive: false))
         case .weatherPanel(let panel): view = UKServerUIWeatherPanel(panel)
         case .stateTile(let tile):
             if case .wakeFace = tile.binding {
@@ -1889,12 +1844,6 @@ final class UKServerUINode {
                                                               isActive: false, isUnavailable: true, kind: .state, identifier: tile.node.id))
             }
         case .climate: view = UKServerUIClimateControl()
-        case .roomCard(let card):
-            view = UKGlassTileView(model: UKGlassTileModel(title: card.node.title, symbol: card.icon.drawn,
-                                                          isActive: false, kind: .state, identifier: card.node.id))
-        case .roomChip: view = UKRoomChipView()
-        case .roomSection: view = UKRoomSectionContent()
-        case .roomNavigationGrid: view = UKServerUIRoomNavigationGrid()
         case .roomDeviceControl: view = UKServerUIRoomDeviceAtom()
         case .deviceControl: view = UKServerUIDeviceAtom()
         case .bedroom, .dialBedSideTarget: view = UKServerUIBedroomControl()
@@ -2001,17 +1950,11 @@ final class UKServerUINode {
         case .form: .form
         case .recipePart: .recipePart
         case .pinnedActions: .pinnedActions
-        case .statusChip: .statusChip
         case .statusRail: .statusRail
-        case .roomOverviewTile: .roomOverviewTile
         case .weatherPanel: .weatherPanel
         case .stateTile(let tile):
             if case .wakeFace = tile.binding { .stateTileWithFeedback } else { .stateTile }
         case .settingsLink: .settingsLink
-        case .roomCard: .roomCard
-        case .roomChip: .roomChip
-        case .roomSection: .roomSection
-        case .roomNavigationGrid: .roomNavigationGrid
         case .remote: .remote
         case .accountHeader: .accountHeader
         case .video: .video
@@ -2030,11 +1973,20 @@ final class UKServerUISettingsLink: UKServerUIFittingView, UKSettingsKinded {
 
     /// The settings cell this link draws.
     let cell = UKSettingsStackCell(frame: .zero)
+    private let badge = UKSegmentBadge()
+    var badgeText: String? { didSet { badge.update(badgeText); badge.isHidden = badgeText == nil; accessibilityValue = badgeSpoken ?? badgeText } }
+    var badgeSpoken: String? { didSet { accessibilityValue = badgeSpoken ?? badgeText } }
 
     init() {
         super.init(frame: .zero)
         addSubview(cell)
         cell.ukPin(to: self)
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        badge.isUserInteractionEnabled = false
+        badge.isHidden = true
+        addSubview(badge)
+        NSLayoutConstraint.activate([badge.centerYAnchor.constraint(equalTo: centerYAnchor),
+                                     badge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -36)])
     }
 
     @available(*, unavailable)

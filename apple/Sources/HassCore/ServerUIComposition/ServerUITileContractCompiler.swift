@@ -1,11 +1,6 @@
 import Foundation
 
-// MARK: - Compiling swipe, words and groups
-
-/// The words of room overviews, held until the sources are known: their keys follow the source's projection.
-struct ServerUITileContractRefs {
-    var overviewWords: [(sourceId: String, words: ServerUIStateWords, pointer: String)] = []
-}
+// MARK: - Compiling swipe and groups
 
 extension ServerUICompositionCompiler {
     /// Decodes `props.swipe` of a tile, or `nil` when the document authors none.
@@ -65,22 +60,6 @@ extension ServerUICompositionCompiler {
         return swipe
     }
 
-    /// Decodes `props.words`, or `nil`. The keys the tile draws are `allowed`; a room overview's are checked once its source is known (pass `nil`).
-    mutating func stateWords(_ props: Cursor, allowed: Set<ServerUIStateWords.Key>?) throws -> ServerUIStateWords? {
-        guard props.value["words"] != nil else { return nil }
-        let c = try props.field("words")
-        require("state-words")
-        var words = ServerUIStateWords()
-        words.on = try c.optionalString("on")
-        words.off = try c.optionalString("off")
-        words.unavailable = try c.optionalString("unavailable")
-        words.count = try c.optionalString("count")
-        if let allowed {
-            for problem in words.problems(allowed: allowed) { add(problem.code, c.path(problem.key.rawValue)) }
-        }
-        return words
-    }
-
     /// Decodes a grid's `groups`, or `nil`.
     mutating func gridGroups(_ props: Cursor) throws -> ServerUIGridGroups? {
         guard props.value["groups"] != nil else { return nil }
@@ -94,14 +73,4 @@ extension ServerUICompositionCompiler {
         return .init(items: items)
     }
 
-    /// Checks each room overview's words against its source's projection, after every source is known.
-    mutating func checkOverviewWords(_ document: ServerUICompositionDocument) {
-        let sources = Dictionary(document.dataSources.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for ref in tileContract.overviewWords {
-            guard case .homeStatus(_, let status)? = sources[ref.sourceId] else { continue }
-            for problem in ref.words.problems(allowed: ServerUIStateWords.overviewKeys(projection: status.projection.rawValue)) {
-                add(problem.code, ServerUICompositionJSON.pointer(ref.pointer, problem.key.rawValue))
-            }
-        }
-    }
 }

@@ -46,16 +46,17 @@ enum UKServerUIBadgeViews {
     ///   - entry: The node's keyed view and its bag.
     ///   - renderer: The renderer whose reader the value is read through, so the observation tracks exactly the entities it names.
     static func bind(_ component: ServerUICompositionDocument.Component, entry: UKServerUINode, renderer: UKServerUIRenderer) {
-        guard let value = component.node.badgeValue else { return }
+        guard let value = component.node.badge else { return }
         var last: String?
         entry.bag.observe { [weak view = entry.view, weak renderer] in
             guard let view, let renderer else { return }
-            switch ServerUILayoutRules.badge(result: renderer.bindings.result(of: value, in: renderer.reader())) {
+            switch ServerUILooks.badgeFace(value, in: renderer.reader()) {
             case .loading: return
-            case .text(let text):
+            case .face(let text, let spoken):
                 guard text != last else { return LogicCost.skippedEqual() }
                 last = text
                 show(text, on: view)
+                if let badge = view.viewWithTag(tag) { badge.accessibilityLabel = (spoken ?? text).map { "Badge, \($0)" } }
             }
         }
     }

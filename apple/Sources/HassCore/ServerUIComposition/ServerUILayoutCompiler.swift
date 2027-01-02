@@ -18,23 +18,39 @@ extension ServerUICompositionCompiler {
 
     /// Reads the node's `badge` and sets it on `node`. A badge that is `none` still needs the capability, and draws nothing.
     mutating func badge(of c: Cursor, into node: inout D.Node) throws {
-        node.badgeValue = try badgeValue(in: c)
+        node.badge = try badge(in: c, added: ["settings-link", "avatar"].contains(c.s("type")))
     }
 
     /// The operand of a `badge` field at `c`, or `nil` for none or no badge.
     /// - Parameter noneNeedsCapability: Whether `{type: none}` requires the capability (a chrome button's shipped `none` does not).
-    mutating func badgeValue(in c: Cursor, noneNeedsCapability: Bool = true) throws -> ServerUIOperand? {
+    mutating func badge(in c: Cursor, noneNeedsCapability: Bool = true, added: Bool = false) throws -> D.Badge? {
         guard c.value["badge"] != nil else { return nil }
         let badge = try c.field("badge")
         guard try badge.s("type") == "value" else {
-            if noneNeedsCapability { require("badges") }
+            if noneNeedsCapability { require("badges"); if added { require("badge-nodes") } }
             return nil
         }
         require("badges")
+        if added { require("badge-nodes") }
         let value = try operand(badge.field("value"))
         // A badge is a number or text; a boolean or a structure is refused. An operand whose kind is not known here passes.
         if let kind = value.staticKind, kind != .string, kind != .number { add(.bindingType, badge.path("value")) }
-        return value
+        if added, literalTexts(value).contains(where: { $0.unicodeScalars.count > 4 }) { add(.limitExceeded, badge.path("value")) }
+        var spoken: ServerUIOperand?
+        if badge.value["spoken"] != nil {
+            require("badge-spoken")
+            spoken = try operand(badge.field("spoken"))
+            if let kind = spoken?.staticKind, kind != .string { add(.bindingType, badge.path("spoken")) }
+        }
+        return .init(value: value, spoken: spoken)
+    }
+
+    private func literalTexts(_ value: ServerUIOperand) -> [String] {
+        switch value {
+        case .literal(.string(let text)): [text]
+        case .choose(let cases, let otherwise): cases.flatMap { literalTexts($0.then) } + literalTexts(otherwise)
+        default: []
+        }
     }
 
     // MARK: Tab container (`sh.tab-blocks@1`, `sh.tab-bar@1`, `sh.tab-fallback@1`)
@@ -207,9 +223,17 @@ extension ServerUICompositionCompiler {
     // MARK: State tile ink (`sh.tile-ink@1`)
 
     /// Reads a state tile's `glyphTint`, `discGlyphTint` and `cellFit`; the shape check has already made each exact.
-    func tileInk(_ c: Cursor) -> ServerUITileInk {
+    mutating func tileInk(_ c: Cursor) throws -> ServerUITileInk {
         var ink = ServerUITileInk()
-        ink.glyphTint = tileTint("glyphTint", in: c)
+        if let json = c.value["glyphTint"] {
+            if ["conditional", "bound-color"].contains(json["type"]?.string ?? "") { require("tile-ink-rules") }
+            var rules = ServerUIRuleDecoder(scope: repeatScope)
+            if let slot = rules.fill(json, at: c.path("glyphTint")) {
+                ink.glyphTint = slot.0.appearances.map { .init(light: $0.light, dark: $0.dark) }
+                ink.glyphRule = slot.1
+            }
+            try absorb(rules)
+        }
         ink.discGlyphTint = tileTint("discGlyphTint", in: c)
         ink.cellFit = c.value["cellFit"]?.string.flatMap(ServerUITileInk.CellFit.init(rawValue:)) ?? .fill
         ink.isDeclared = ["glyphTint", "discGlyphTint", "cellFit"].contains { c.value[$0] != nil }

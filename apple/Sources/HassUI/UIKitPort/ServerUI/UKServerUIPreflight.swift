@@ -86,13 +86,7 @@ enum UKServerUIPreflight {
             if let degrade = facts.degradation(symbol: icon, at: "/document/extensions/routes/\(index)/icon") { found.append(degrade) }
         }
         try groups(document.navigation.chrome.groups, at: "/document/navigation/chrome/groups")
-        for (index, source) in document.dataSources.enumerated() {
-            if case .roomNavigation(_, let configuration) = source {
-                for (itemIndex, item) in configuration.items.enumerated() {
-                    try symbol(item.icon, at: "/document/dataSources/\(index)/items/\(itemIndex)/icon")
-                }
-            }
-        }
+
         for (index, tab) in document.navigation.tabs.enumerated() {
             try symbol(tab.icon, at: "/document/navigation/tabs/\(index)/icon")
         }
@@ -156,8 +150,6 @@ enum UKServerUIPreflight {
                     }
                 }
             case .statusRail(let rail): try self.components(rail.children, at: path + "/children", collections: collections)
-            case .statusChip(let chip): try status(chip, at: path + "/props")
-            case .roomOverviewTile(let tile): try status(tile.chip, at: path + "/props")
             case .weatherPanel, .deviceControl: break
             case .climate(let control):
                 let choices = (control.props.choices ?? []).enumerated().map { ($0.element.icon, path + "/props/choices/\($0.offset)/icon") }
@@ -219,7 +211,9 @@ enum UKServerUIPreflight {
             case .symbol(let part): try symbol(part.symbol, at: path + "/props/name")
             case .row(let row):
                 if let icon = row.icon { try symbol(icon, at: path + "/props/icon") }
-            case .statusPill(let pill): try symbol(pill.icon, at: path + "/icon")
+            case .statusPill(let pill):
+                try symbol(pill.icon, at: path + "/icon")
+                if case .conditional(let cases)? = pill.iconRule { for (index, item) in cases.enumerated() { try symbol(item.then, at: path + "/icon/cases/\(index)/then") } }
             case .button(let button):
                 if let icon = button.icon { try symbol(icon, at: path + "/icon") }
             case .boundControl(let control):
@@ -228,9 +222,6 @@ enum UKServerUIPreflight {
                 if collections[collection.providerId] == nil {
                     throw UKServerUIRendererError(code: .unavailableSource, pointer: path + "/props/providerId")
                 }
-            case .roomSection(let section): try self.components(section.children, at: path + "/children", collections: collections)
-            case .roomCard(let card), .roomChip(let card): try symbol(card.icon, at: path + "/icon")
-            case .roomNavigationGrid: break
             case .navigationTile(let tile):
                 try symbol(tile.icon, at: path + "/icon")
             case .inlineAlert(let alert):
@@ -257,15 +248,7 @@ enum UKServerUIPreflight {
         }
     }
 
-    private static func status(_ chip: D.StatusChip, at pointer: String) throws {
-        func appearance(_ value: D.StatusAppearance, _ path: String) throws {
-            try symbol(value.icon, at: path + "/icon")
-        }
-        try appearance(chip.fallback, pointer + "/fallback")
-        for (index, state) in chip.states.enumerated() {
-            try appearance(state.appearance, pointer + "/states/\(index)/appearance")
-        }
-    }
+
 
     // MARK: - Canonical values
 

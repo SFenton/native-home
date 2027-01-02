@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "page-visits-a-b-c",
+  "note": "A keyed visit resolves the current record page.",
+  "subject": {
+    "operand": {
+      "type": "read",
+      "from": {
+        "type": "source",
+        "sourceId": "visits",
+        "path": [
+          "lastVisitedAt"
+        ],
+        "key": {
+          "type": "item",
+          "path": [
+            "pageId"
+          ]
+        }
+      },
+      "as": "string",
+      "missing": "unavailable"
+    }
+  },
+  "env": {
+    "item": {
+      "pageId": "a"
+    }
+  },
+  "expected": {
+    "status": "unavailable"
+  }
+}

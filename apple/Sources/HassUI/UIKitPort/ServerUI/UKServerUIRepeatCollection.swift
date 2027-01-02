@@ -121,7 +121,7 @@ final class UKServerUIRepeatCollection: UIView, UKGridMeasuring, UKRecordCollect
         controller.rowInset = props.layout == .list ? 16 : 0
         controller.cards = props.listStyle == "cards"
         controller.separators = props.layout == .list && props.separators && props.listStyle == "inset-grouped"
-        controller.gridGeometry = .init(minItemWidth: CGFloat(props.minItemWidth), minColumns: props.minColumns, maxColumns: props.maxColumns, spacing: 12, aspect: CGFloat(props.itemAspectRatio ?? 1))
+        controller.gridGeometry = .init(minItemWidth: CGFloat(props.minItemWidth), minColumns: props.minColumns, maxColumns: props.maxColumns, spacing: 12, aspect: CGFloat(props.itemAspectRatio ?? 1), authoredAspect: props.itemAspectRatio.map { CGFloat($0) })
         controller.collectionView.refreshControl = props.pullToRefresh ? refresh : nil
     }
     func setTrigger(_ trigger: String) { self.trigger = trigger }

@@ -29,16 +29,15 @@
       "id": "home",
       "kind": "page",
       "area": "home",
-      "title": "Home",
+      "title": "Home — authored status and navigation",
       "path": "pages/home/home",
       "sources": [
         "apple/Sources/HassUI/Features/Home/HomeColumns.swift"
       ],
       "docs": [
-        ".agents/pages/home/spec.md",
-        ".agents/pages/home/ios.md",
-        ".agents/design/direction-g.md",
-        ".agents/design/apple/split-view.md"
+        ".agents/patterns/status-pill.md",
+        ".agents/patterns/status-rail.md",
+        ".agents/patterns/dynamic-grid.md"
       ],
       "patterns": [
         "status-rail",
@@ -49,8 +48,6 @@
       ],
       "presentedFrom": [],
       "presents": [
-        "room-overview-lights",
-        "room-overview-occupancy",
         "security-system-sheet",
         "video-player",
         "weather-sheet"
@@ -706,109 +703,6 @@
       "weight": 3
     },
     {
-      "id": "room-kitchen",
-      "kind": "page",
-      "area": "rooms",
-      "title": "Kitchen room page (Groceries section)",
-      "path": "pages/rooms/room-kitchen",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRooms.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift"
-      ],
-      "docs": [
-        ".agents/pages/rooms/ios.md",
-        ".agents/pages/chores/ios.md"
-      ],
-      "patterns": [
-        "status-rail"
-      ],
-      "presentedFrom": [],
-      "presents": [
-        "room-card-sheet"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page",
-      "statesHint": [
-        "groceries section + room sections",
-        "groceries only",
-        "count badge states",
-        "KitchenGroceriesSection",
-        "duo-part-fold (fold columns)"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "rooms",
-      "mockup": "pages/rooms/room-kitchen/room-kitchen.html",
-      "status": "shipped",
-      "note": "KitchenGroceriesSection links to Grocery List and Food & Recipes.",
-      "weight": 3,
-      "composition": "published"
-    },
-    {
-      "id": "room-page",
-      "kind": "page",
-      "area": "rooms",
-      "title": "Room page (config-driven, 16 rooms)",
-      "path": "pages/rooms/room-page",
-      "sources": [
-        "apple/Sources/HassUI/Features/Rooms/RoomSupport.swift"
-      ],
-      "docs": [
-        ".agents/pages/rooms/spec.md",
-        ".agents/pages/rooms/ios.md",
-        ".agents/design/apple/split-view.md"
-      ],
-      "patterns": [
-        "status-rail",
-        "entity-tile",
-        "dynamic-grid",
-        "room-device-sheets",
-        "room-overview-sheet"
-      ],
-      "presentedFrom": [],
-      "presents": [
-        "room-card-sheet",
-        "media-remote-sheet",
-        "quick-links",
-        "bathroom-fan-sheet",
-        "grill-sheet",
-        "vacuum-sheet",
-        "wake-light-sheet",
-        "bed-side-sheet"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page",
-      "statesHint": [
-        "with status rail",
-        "no rail",
-        "empty ('Nothing Here Yet!')",
-        "lead row + follow-ups grid",
-        "app launcher section (full width)",
-        "two section columns on wide windows",
-        "unavailable devices",
-        "ax5",
-        "no connection (placeholder)",
-        "duo-part-fold (fold columns)"
-      ],
-      "motionHint": [
-        "live values: numbers roll, tints cross-fade; card taps are optimistic"
-      ],
-      "inFlight": null,
-      "owner": "rooms",
-      "mockup": "pages/rooms/room-page/room-page.html",
-      "status": "shipped",
-      "note": "Rooms: living-room, guest-room, bedroom-1, bedroom-2, hallway, office, kitchen, dining-room, garage, entryway. Single page in every pose. Bedroom 1 and Kitchen have their own items.",
-      "weight": 3
-    },
-    {
       "id": "room-master-bedroom",
       "kind": "page",
       "area": "bedroom",
@@ -820,8 +714,7 @@
         "apple/Sources/HassUI/Features/Bedroom/WakeLightSheet.swift"
       ],
       "docs": [
-        ".agents/patterns/bedroom-devices.md",
-        ".agents/pages/rooms/ios.md"
+        ".agents/patterns/bedroom-devices.md"
       ],
       "patterns": [
         "bedroom-devices",
@@ -1433,147 +1326,6 @@
       "mockup": "pages/watch/watch-app/watch-app.html",
       "status": "placeholder",
       "note": "Stub only. Planned scope (security, open contacts, lights count, favourite toggles) is not built; do not invent screens.",
-      "weight": 3
-    },
-    {
-      "id": "room-group-detail",
-      "kind": "modal",
-      "area": "home",
-      "title": "Room group detail (pushed in an overview sheet)",
-      "path": "modals/home/room-group-detail",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift"
-      ],
-      "docs": [
-        ".agents/patterns/room-overview-sheet.md"
-      ],
-      "patterns": [
-        "room-overview-sheet",
-        "dynamic-grid"
-      ],
-      "presentedFrom": [
-        "room-overview-lights",
-        "room-overview-occupancy"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "lights: group slab then each light",
-        "climate: thermometers and vents",
-        "occupancy: sensors",
-        "contacts: doors and windows",
-        "unavailable"
-      ],
-      "motionHint": [
-        "brightness drag: tile lifts, bubble, haptic tick every 10%"
-      ],
-      "inFlight": null,
-      "owner": "room-overview",
-      "mockup": "modals/home/room-group-detail/room-group-detail.html",
-      "status": "shipped",
-      "presentation": "push inside sheet",
-      "weight": 1
-    },
-    {
-      "id": "room-overview-lights",
-      "kind": "modal",
-      "area": "home",
-      "title": "Lights overview",
-      "path": "modals/home/room-overview-lights",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift"
-      ],
-      "docs": [
-        ".agents/patterns/room-overview-sheet.md",
-        ".agents/pages/home/ios.md"
-      ],
-      "patterns": [
-        "room-overview-sheet",
-        "modal-sheet"
-      ],
-      "presentedFrom": [
-        "home"
-      ],
-      "presents": [
-        "room-group-detail"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "rooms with N on",
-        "group slider in detail",
-        "subtitle e.g. '3 of 12 On'",
-        "unavailable rooms",
-        "ax5"
-      ],
-      "motionHint": [
-        "room tiles push a detail page inside the sheet: plain push, no zoom (owner 2026-10-22)"
-      ],
-      "inFlight": null,
-      "owner": "room-overview",
-      "mockup": "modals/home/room-overview-lights/room-overview-lights.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large; chip sheet)",
-      "deviceNote": "Page sheet on iPad.",
-      "weight": 3
-    },
-    {
-      "id": "room-overview-occupancy",
-      "kind": "modal",
-      "area": "home",
-      "title": "Occupancy overview",
-      "path": "modals/home/room-overview-occupancy",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift",
-        "apple/Sources/HassCore/ServerUIComposition/ServerUIHomeStatus.swift",
-        "apple/Sources/HassCore/ServerUIComposition/ServerUIGridGroups.swift"
-      ],
-      "docs": [
-        ".agents/patterns/room-overview-sheet.md",
-        ".agents/pages/home/ios.md"
-      ],
-      "patterns": [
-        "room-overview-sheet",
-        "modal-sheet"
-      ],
-      "presentedFrom": [
-        "home"
-      ],
-      "presents": [
-        "room-group-detail"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "occupied rooms",
-        "redacted Hidden",
-        "subtitle e.g. '3 Rooms Occupied'",
-        "unavailable rooms",
-        "ax5"
-      ],
-      "motionHint": [
-        "room tiles push a detail page inside the sheet: plain push, no zoom (owner 2026-10-22)"
-      ],
-      "inFlight": null,
-      "owner": "room-overview",
-      "mockup": "modals/home/room-overview-occupancy/room-overview-occupancy.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large; chip sheet)",
-      "deviceNote": "Full-height System page sheet, with sender-stack room detail.",
       "weight": 3
     },
     {
@@ -2413,57 +2165,6 @@
       "weight": 3
     },
     {
-      "id": "room-card-sheet",
-      "kind": "modal",
-      "area": "rooms",
-      "title": "Room card sheet (groups, items, fallbacks)",
-      "path": "modals/rooms/room-card-sheet",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRooms.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/RoomDevices/UKRoomDeviceSheets.swift"
-      ],
-      "docs": [
-        ".agents/pages/rooms/ios.md",
-        ".agents/patterns/room-overview-sheet.md"
-      ],
-      "patterns": [
-        "modal-sheet",
-        "room-overview-sheet"
-      ],
-      "presentedFrom": [
-        "room-page",
-        "room-kitchen"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "lights group",
-        "climate group",
-        "occupancy group",
-        "contacts group",
-        "all contacts (Back Deck, Garage)",
-        "item grid (vents)",
-        "device fallback ('More controls ... coming')",
-        "no interactive controls (ContentUnavailable)"
-      ],
-      "motionHint": [
-        "push inside sheet is a plain push (no zoom)"
-      ],
-      "inFlight": null,
-      "owner": "rooms",
-      "mockup": "modals/rooms/room-card-sheet/room-card-sheet.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large)",
-      "deviceNote": "Page sheet on iPad. Wired device cards open their own sheets instead (see room-devices batch).",
-      "weight": 3,
-      "composition": "published"
-    },
-    {
       "id": "bathroom-fan-sheet",
       "kind": "modal",
       "area": "room-devices",
@@ -2482,7 +2183,7 @@
         "modal-sheet"
       ],
       "presentedFrom": [
-        "room-page"
+        "home"
       ],
       "presents": [],
       "devices": [
@@ -2524,7 +2225,7 @@
         "room-device-sheets"
       ],
       "presentedFrom": [
-        "room-page"
+        "home"
       ],
       "presents": [],
       "devices": [
@@ -2886,7 +2587,7 @@
       ],
       "presentedFrom": [
         "media",
-        "room-page",
+        "home",
         "room-master-bedroom"
       ],
       "presents": [],
@@ -3134,7 +2835,7 @@
       ],
       "presentedFrom": [
         "vacuums",
-        "room-page"
+        "home"
       ],
       "presents": [
         "vacuum-area-editor",
@@ -3712,7 +3413,6 @@
       ],
       "docs": [
         ".agents/patterns/video-player.md",
-        ".agents/pages/home/ios.md",
         ".agents/design/direction-g.md"
       ],
       "patterns": [
@@ -3810,7 +3510,6 @@
         "apple/Sources/HassUI/UIKitPort/App/Shell/UKShellHeaderItems.swift"
       ],
       "docs": [
-        ".agents/pages/rooms/ios.md",
         ".agents/design/direction-g.md",
         ".agents/patterns/modal-sheet.md"
       ],
@@ -3854,14 +3553,15 @@
       "id": "quick-links-rooms",
       "kind": "modal",
       "area": "shell",
-      "title": "Quick Links: Rooms grid",
+      "title": "Quick Links: generic navigation grid",
       "path": "modals/shell/quick-links-rooms",
       "sources": [
-        "apple/Sources/HassDesign/RoomPalette.swift"
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKGlassTileView.swift"
       ],
       "docs": [
-        ".agents/pages/rooms/ios.md",
-        ".agents/design/direction-g.md"
+        ".agents/patterns/dynamic-grid.md",
+        ".agents/patterns/entity-tile.md"
       ],
       "patterns": [],
       "presentedFrom": [
@@ -4060,8 +3760,7 @@
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIHouseholdProviders.swift"
       ],
       "docs": [
-        ".agents/pages/security/ios.md",
-        ".agents/pages/home/spec.md"
+        ".agents/pages/security/ios.md"
       ],
       "patterns": [],
       "presentedFrom": [],
@@ -4086,128 +3785,6 @@
       "note": "Appears only while a guest toggle is on; shared by Home and Security.",
       "weight": 1,
       "composition": "published"
-    },
-    {
-      "id": "light-group-tile",
-      "kind": "component",
-      "area": "home",
-      "title": "Light and light-group tile (brightness slab)",
-      "path": "components/rooms/light-group-tile",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
-        "apple/Sources/HassDesign/BrightnessTile.swift"
-      ],
-      "docs": [],
-      "patterns": [
-        "entity-tile"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "off",
-        "on 30%",
-        "dragging (bubble)",
-        "unavailable",
-        "state words",
-        "swipe to adjust (off when absent)",
-        "tile ink"
-      ],
-      "motionHint": [
-        "tap toggles; drag sets brightness; tile lifts; haptic every 10%"
-      ],
-      "inFlight": null,
-      "owner": "room-overview",
-      "mockup": "components/rooms/light-group-tile/light-group-tile.html",
-      "status": "shipped",
-      "weight": 1
-    },
-    {
-      "id": "room-overview-tile",
-      "kind": "component",
-      "area": "home",
-      "title": "Room overview tile (per room, per kind)",
-      "path": "components/rooms/room-overview-tile",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift"
-      ],
-      "docs": [],
-      "patterns": [
-        "room-overview-sheet",
-        "entity-tile"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "system-sheet",
-      "statesHint": [
-        "lights on count",
-        "climate temp",
-        "occupied",
-        "contacts open count",
-        "unavailable",
-        "air quality room tile (good|moderate|unhealthy|unavailable)"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "room-overview",
-      "mockup": "components/rooms/room-overview-tile/room-overview-tile.html",
-      "status": "shipped",
-      "weight": 1
-    },
-    {
-      "id": "status-chip",
-      "kind": "component",
-      "area": "home",
-      "title": "Status chip (capsule, filled by family)",
-      "path": "components/chips/status-chip",
-      "sources": [
-        "apple/Sources/HassUI/Features/Home/StatusRail.swift",
-        "apple/Sources/HassDesign/ChipTint.swift"
-      ],
-      "docs": [
-        ".agents/patterns/status-rail.md"
-      ],
-      "patterns": [
-        "status-rail",
-        "status-pill"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page",
-      "statesHint": [
-        "neutral (nothing active)",
-        "lights on",
-        "security armed-home|armed-away|triggered",
-        "climate temperature colour",
-        "occupancy",
-        "contacts open",
-        "air quality AQI colour",
-        "inert (no sheet)",
-        "redacted Hidden"
-      ],
-      "motionHint": [
-        "fill cross-fades `state` 0.6 s (Reduce Motion 0.2 s)"
-      ],
-      "inFlight": null,
-      "owner": "home-weather",
-      "mockup": "components/chips/status-chip/status-chip.html",
-      "status": "shipped",
-      "weight": 1
     },
     {
       "id": "status-rail",
@@ -4630,7 +4207,6 @@
       "title": "Overdue chores badge (tab, flyout, profile)",
       "path": "components/chores/overdue-chores-badge",
       "sources": [
-        "apple/Sources/HassUI/App/Shell/ShellAttention.swift",
         "apple/Sources/HassUI/UIKitPort/App/Shell/UKProfileButton.swift"
       ],
       "docs": [],
@@ -4912,123 +4488,6 @@
       "inFlight": null,
       "owner": "rooms",
       "mockup": "components/tiles/quick-link-tile/quick-link-tile.html",
-      "status": "shipped",
-      "weight": 1
-    },
-    {
-      "id": "room-card-tile",
-      "kind": "component",
-      "area": "rooms",
-      "title": "Room card tile and card view",
-      "path": "components/rooms/room-card-tile",
-      "sources": [
-        "apple/Sources/HassUI/Features/Rooms/RoomSupport.swift"
-      ],
-      "docs": [
-        ".agents/patterns/entity-tile.md"
-      ],
-      "patterns": [
-        "entity-tile",
-        "optimistic-actions"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page+system-sheet",
-      "statesHint": [
-        "light off|on (warm lit)",
-        "toggle",
-        "command",
-        "state-only",
-        "modal (chevron)",
-        "unavailable",
-        "Didn't respond (red)",
-        "garage tile",
-        "bathroom fan tile",
-        "ax5",
-        "app launch grid (Kitchen/Office app tiles)"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "rooms",
-      "mockup": "components/rooms/room-card-tile/room-card-tile.html",
-      "status": "shipped",
-      "weight": 1
-    },
-    {
-      "id": "room-chip",
-      "kind": "component",
-      "area": "rooms",
-      "title": "Room status rail and chip",
-      "path": "components/rooms/room-chip",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Rooms/UKRoomsParts.swift",
-        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRooms.swift"
-      ],
-      "docs": [
-        ".agents/patterns/status-rail.md"
-      ],
-      "patterns": [
-        "status-rail"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page",
-      "statesHint": [
-        "occupancy",
-        "contacts",
-        "air quality",
-        "climate",
-        "lights",
-        "inert chip"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "rooms",
-      "mockup": "components/rooms/room-chip/room-chip.html",
-      "status": "shipped",
-      "weight": 1,
-      "composition": "published"
-    },
-    {
-      "id": "room-section-header",
-      "kind": "component",
-      "area": "rooms",
-      "title": "Room section header",
-      "path": "components/rooms/room-section-header",
-      "sources": [
-        "apple/Sources/HassUI/Features/Rooms/RoomSupport.swift"
-      ],
-      "docs": [
-        ".agents/design/direction-g.md"
-      ],
-      "patterns": [],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page+system-sheet",
-      "statesHint": [
-        "on wallpaper",
-        "in sheet (inSheet)",
-        "grid header"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "rooms",
-      "mockup": "components/rooms/room-section-header/room-section-header.html",
       "status": "shipped",
       "weight": 1
     },
@@ -5912,12 +5371,11 @@
       "id": "profile-button",
       "kind": "component",
       "area": "shell",
-      "title": "Profile button (monogram, attention badge, offline badge)",
+      "title": "Profile button (authored badge and look)",
       "path": "components/navigation/profile-button",
       "sources": [
         "apple/Sources/HassUI/UIKitPort/App/Shell/UKProfileButton.swift",
-        "apple/Sources/HassUI/UIKitPort/App/Shell/UKShellHeaderItems.swift",
-        "apple/Sources/HassUI/App/Shell/ShellAttention.swift"
+        "apple/Sources/HassUI/UIKitPort/App/Shell/UKShellHeaderItems.swift"
       ],
       "docs": [
         ".agents/design/direction-g.md",
@@ -8052,7 +7510,6 @@
         "apple/Sources/HassUI/UIKitPort/App/Shell/UKShellHeaderItems.swift"
       ],
       "docs": [
-        ".agents/pages/rooms/ios.md",
         ".agents/design/direction-g.md"
       ],
       "patterns": [],
@@ -9079,8 +8536,6 @@
       "sources": [
         "apple/Sources/HassDesign/TileFaceInk.swift",
         "apple/Sources/HassDesign/ColorFamily.swift",
-        "apple/Sources/HassCore/Rooms/RoomOverview.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKLayoutViews.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKDynamicGrid.swift"
       ],

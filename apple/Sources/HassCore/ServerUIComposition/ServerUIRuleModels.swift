@@ -77,8 +77,16 @@ public struct ServerUIActionRule: Equatable, Sendable {
 extension ServerUICompositionDocument.Action {
     /// The plain action this slot runs now: itself, or what its rule picks (`nil` for a rule that runs nothing).
     public func resolved(_ environment: some ServerUIReading) -> ServerUICompositionDocument.Action? {
-        if case .conditional(let rule) = self { return rule.resolve(environment) }
-        return self
+        let action = if case .conditional(let rule) = self { rule.resolve(environment) } else { self }
+        switch action {
+        case .push(let push):
+            guard let id = push.pageId.resolve(environment) else { return nil }
+            return .push(.init(pageId: .page(id), arguments: push.arguments, origin: push.origin, duplicate: push.duplicate))
+        case .dismissThenPush(let push):
+            guard let id = push.pageId.resolve(environment) else { return nil }
+            return .dismissThenPush(.init(pageId: .page(id), arguments: push.arguments, origin: push.origin, duplicate: push.duplicate))
+        default: return action
+        }
     }
 
     /// The plain actions this slot can run: itself, or every action its rule holds.
@@ -145,60 +153,20 @@ extension ServerUICompositionDocument.Symbol {
 }
 
 /// What a status look draws: the three slots after their rules have answered.
-public struct ServerUIResolvedAppearance: Equatable, Sendable {
-    public var icon: ServerUICompositionDocument.Symbol
-    public var fill: ServerUICompositionDocument.TileFill
-    public var glyph: ServerUICompositionDocument.TileFill?
 
-    /// Creates a resolved look.
-    public init(icon: ServerUICompositionDocument.Symbol, fill: ServerUICompositionDocument.TileFill,
-                glyph: ServerUICompositionDocument.TileFill?) {
-        self.icon = icon
-        self.fill = fill
-        self.glyph = glyph
-    }
-}
 
-public extension ServerUICompositionDocument.StatusAppearance {
-    /// Whether any slot follows a rule or an entity.
-    var isDynamic: Bool { iconRule != nil || fillRule != nil || glyphRule != nil }
 
-    /// The source ids the slots' rules read.
-    var ruleSourceIds: Set<String> {
-        [iconRule?.sourceIds, fillRule?.sourceIds, glyphRule?.sourceIds].compactMap { $0 }.reduce(into: Set<String>()) { $0.formUnion($1) }
-    }
-
-    /// The look to draw now. A slot whose value is still loading keeps what `previous` showed for it (and its own value when nothing
-    /// was shown); a slot with no rule draws its own value.
-    func resolve(in environment: some ServerUIReading, keeping previous: ServerUIResolvedAppearance? = nil) -> ServerUIResolvedAppearance {
-        var out = ServerUIResolvedAppearance(icon: icon, fill: fill, glyph: glyph)
-        if let iconRule {
-            switch iconRule.resolve(base: icon, in: environment) {
-            case .value(let value): out.icon = value
-            case .loading: out.icon = previous?.icon ?? icon
-            }
-        }
-        if let fillRule {
-            switch fillRule.resolve(base: fill, role: .fill, in: environment) {
-            case .value(let value): out.fill = value
-            case .loading: out.fill = previous?.fill ?? fill
-            }
-        }
-        if let glyphRule, let base = glyph {
-            switch glyphRule.resolve(base: base, role: .glyph, in: environment) {
-            case .value(let value): out.glyph = value
-            case .loading: out.glyph = previous?.glyph ?? base
-            }
-        }
-        return out
-    }
-}
 
 public extension ServerUICompositionDocument.TilePresentation {
     /// The fill to draw now; `previous` is what the slot showed, kept while a bound color is loading.
     func resolvedFill(in environment: some ServerUIReading, keeping previous: ServerUICompositionDocument.TileFill? = nil)
         -> ServerUICompositionDocument.TileFill {
         guard let fillRule else { return fill }
+        if exact, case .bound(let operand) = fillRule,
+           case .value(.string(let text)) = operand.evaluate(environment),
+           let rgb = ServerUIColorText.parse(text) {
+            return .solidRGB(red: rgb.red, green: rgb.green, blue: rgb.blue)
+        }
         switch fillRule.resolve(base: fill, role: .fill, in: environment) {
         case .value(let value): return value
         case .loading: return previous ?? fill
@@ -206,17 +174,7 @@ public extension ServerUICompositionDocument.TilePresentation {
     }
 }
 
-public extension ServerUICompositionDocument.RoomStateColor {
-    /// The fill to draw now; `previous` is what the slot showed, kept while a bound color is loading.
-    func resolvedFill(in environment: some ServerUIReading, keeping previous: ServerUICompositionDocument.TileFill? = nil)
-        -> ServerUICompositionDocument.TileFill {
-        guard let fillRule else { return fill }
-        switch fillRule.resolve(base: fill, role: .fill, in: environment) {
-        case .value(let value): return value
-        case .loading: return previous ?? fill
-        }
-    }
-}
+
 
 public extension ServerUICompositionDocument.StatusPill {
     /// The tone to draw now: the first case of the rule that holds, else ``tone``. A rule that cannot answer yet shows ``tone``.

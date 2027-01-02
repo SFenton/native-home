@@ -7,6 +7,9 @@ import Foundation
 /// Every function is pure and total over ``ServerUIReading``. Loading and unavailable are different answers where the difference is
 /// visible: a badge that is loading keeps what it showed (AGENTS.md, "No reload"), one that is unavailable draws nothing.
 public enum ServerUILayoutRules {
+    public static func badgeFace(_ badge: ServerUICompositionDocument.Badge?, in environment: some ServerUIReading) -> ServerUILooks.BadgeFace {
+        ServerUILooks.badgeFace(badge, in: environment)
+    }
     // MARK: Badges (`sh.badges@1`)
 
     /// What a badge shows now.

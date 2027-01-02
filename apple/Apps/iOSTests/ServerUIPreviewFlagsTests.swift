@@ -102,7 +102,7 @@ final class ServerUIPreviewFlagsTests: DemoHouseTestCase {
     // MARK: Shell header
 
     func testTheConnectionFlagIsTheShellHeaderStateProductionReads() {
-        let base = UKShellHeaderItems.State(profileName: "Alex Demo", attentionCount: 2)
+        let base = UKShellHeaderItems.State(profileName: "Alex Demo", badgeText: "2")
         XCTAssertEqual(UKServerUIPreviewFlags().applying(to: base), base, "Live changes nothing")
         let offline = UKServerUIPreviewFlags(connection: .offline).applying(to: base)
         XCTAssertTrue(offline.isOffline)
@@ -112,7 +112,7 @@ final class ServerUIPreviewFlagsTests: DemoHouseTestCase {
         XCTAssertTrue(retrying.reconnectingLit)
         XCTAssertFalse(retrying.isOffline)
         XCTAssertEqual(retrying.profileName, "Alex Demo")
-        XCTAssertEqual(retrying.attentionCount, 2)
+        XCTAssertEqual(retrying.badgeText, "2")
     }
 
     // MARK: Process switches

@@ -5,7 +5,7 @@ import Foundation
 /// The ink of a state tile's state line on its style fill (`sh.tile-ink@1`, `fillInk`).
 ///
 /// The old family fill drew its supporting text in white at 92% (`ColorFamily.secondaryInkToken`, `ColorFamily.swift:195` at 2678f1d1); the
-/// authored fill drew white at 100% (`RoomPalette.inkToken`). The words are authored so a lowered tile can match either. It changes the state
+/// authored fill drew white at 100% (`HassRGB.white`). The words are authored so a lowered tile can match either. It changes the state
 /// line only, never the title.
 public enum StateFillInk: String, Equatable, Sendable, CaseIterable {
     /// White at 100%. The default, and what a tile without the field draws.

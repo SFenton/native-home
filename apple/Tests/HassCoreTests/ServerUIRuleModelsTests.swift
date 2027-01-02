@@ -91,14 +91,7 @@ private let green = D.TileFill.solidRGB(red: 0, green: 255, blue: 0)
         #expect(look.resolve(base: symbol, in: House()) == .value(symbol))
     }
 
-    @Test func aLoadingSlotKeepsWhatWasShown() {
-        let appearance = D.StatusAppearance(icon: symbol, fill: red, glyph: nil, iconRule: nil,
-                                            fillRule: .bound(.read(sourceId: "c", path: ["state"], as: .string)), glyphRule: nil)
-        let shown = ServerUIResolvedAppearance(icon: symbol, fill: green, glyph: nil)
-        #expect(appearance.resolve(in: House(loading: ["c"]), keeping: shown).fill == green)
-        #expect(appearance.resolve(in: House(loading: ["c"])).fill == red)
-        #expect(appearance.isDynamic)
-    }
+
 }
 
 @Suite struct ServerUIStringResolverTests {

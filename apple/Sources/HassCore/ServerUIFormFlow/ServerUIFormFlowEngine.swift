@@ -1102,7 +1102,7 @@ public final class ServerUIFormFlowEngine {
 
 // MARK: - Snapshot readers
 
-private struct FlowReading: ServerUIFormFlowReading, Sendable {
+struct FlowReading: ServerUIFormFlowReading, Sendable {
     let draft: [String: JSONValue]
     let touchedKeys: Set<String>
     let results: [String: JSONValue]
@@ -1140,13 +1140,14 @@ private struct FlowReading: ServerUIFormFlowReading, Sendable {
     func state(_ operation: String) -> ServerUIFormFlow.Operation.State? { states[operation] }
 }
 
-private struct EngineReading: ServerUIReading {
+struct EngineReading: ServerUIReading {
     let base: any ServerUIReading
     let flow: FlowReading
     var rowItem: JSONValue? = nil
     var rowIndex: Int? = nil
 
     func read(sourceId: String, path: [String]) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path) }
+    func read(sourceId: String, path: [String], key: String?) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path, key: key) }
     func readStateText(sourceId: String, path: [String]) -> ServerUIReadResult { base.readStateText(sourceId: sourceId, path: path) }
     func readRaw(sourceId: String) -> ServerUIReadResult { base.readRaw(sourceId: sourceId) }
     func readChanged(sourceId: String) -> ServerUIReadResult { base.readChanged(sourceId: sourceId) }

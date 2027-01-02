@@ -27,6 +27,7 @@ public extension ServerUIOperand {
             for value in args.values { add(value) }; if let condition { total += condition.readSites(upTo: cap - total) }; for value in lists ?? [] { add(value) }
         case .presentArg, .localState: return 0
         case .read, .rawState, .lastChanged, .listCount: return 1
+        case .keyedRead: return 1
         case .literal, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock,
              .draft, .result, .input, .step: return 0
         case .listIncludes(_, _, let value): return 1 + value.readSites(upTo: cap)
@@ -61,6 +62,7 @@ public extension ServerUIOperand {
             return args.allSatisfy { key, value in value.isScopeFree(boundItem: key == "of" ? boundItem : lambda || boundItem) }
                 && (condition?.isScopeFree(boundItem: lambda || boundItem) ?? true) && (lists ?? []).allSatisfy { $0.isScopeFree(boundItem: boundItem) }
         case .literal, .read, .viewer, .clock, .rawState, .lastChanged, .listCount: return true
+        case .keyedRead(_, _, _, let key): return key.isScopeFree(boundItem: boundItem)
         case .listIncludes(_, _, let value): return value.isScopeFree(boundItem: boundItem)
         case .count(let entries): return entries.allSatisfy { $0.test.isScopeFree(boundItem: boundItem) }
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): return from.isScopeFree(boundItem: boundItem) && to.isScopeFree(boundItem: boundItem)

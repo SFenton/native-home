@@ -100,7 +100,12 @@ struct ServerUIDraftCompileTests {
     private static func paintChips(_ value: inout Any, red: Int, green: Int, blue: Int) -> Int {
         var changed = 0
         if var object = value as? [String: Any] {
-            if object["type"] as? String == "status-chip", var props = object["props"] as? [String: Any],
+            if object["type"] as? String == "status-pill", var props = object["props"] as? [String: Any] {
+                props["fill"] = ["type": "solid-rgb", "red": red, "green": green, "blue": blue]
+                props.removeValue(forKey: "glyph")
+                object["props"] = props
+                changed += 1
+            } else if object["type"] as? String == "status-chip", var props = object["props"] as? [String: Any],
                var states = props["states"] as? [[String: Any]] {
                 for index in states.indices {
                     guard var appearance = states[index]["appearance"] as? [String: Any] else { continue }
@@ -109,8 +114,13 @@ struct ServerUIDraftCompileTests {
                     states[index]["appearance"] = appearance
                     changed += 1
                 }
-                props["states"] = states
-                object["props"] = props
+                object["type"] = "status-pill"
+                object["icon"] = (props["fallback"] as? [String: Any])?["icon"] ?? ["type": "sf-symbol", "name": "circle", "rendering": "canonical", "unavailable": "fallback"]
+                object["props"] = ["value": ["type": "literal", "value": "On"], "detail": ["type": "literal", "value": ""],
+                                   "tone": "neutral", "unavailableText": "Unavailable",
+                                   "fill": (states.first?["appearance"] as? [String: Any])?["fill"] ?? ["type": "standard"]]
+                object.removeValue(forKey: "action")
+                object.removeValue(forKey: "badge")
             }
             for key in object.keys {
                 var child = object[key] as Any
@@ -131,12 +141,18 @@ struct ServerUIDraftCompileTests {
         for (light, expected) in [((67, 160, 71), false), ((47, 111, 49), true)] {
             var value = try JSONSerialization.jsonObject(with: base)
             #expect(Self.paintChips(&value, red: light.0, green: light.1, blue: light.2) > 0)
+            if var root = value as? [String: Any], var capabilities = root["capabilities"] as? [String] {
+                capabilities = capabilities.filter { $0 != "sh.status-chip@1" }
+                capabilities += ["sh.status-pill@1", "sh.status-pill-parts@1"]
+                root["capabilities"] = Array(Set(capabilities)).sorted()
+                value = root
+            }
             let report = await Self.report(for: try JSONSerialization.data(withJSONObject: value))
             #expect(report["ok"] as? Bool == expected)
             if !expected {
-                #expect(report["stage"] as? String == "preflight")
-                #expect(report["code"] as? String == "unsupported_capability")
-                #expect((report["pointer"] as? String)?.hasSuffix("/appearance/fill") == true)
+                #expect(report["stage"] as? String == "decode")
+                #expect(report["code"] as? String == "invalid_value")
+                #expect((report["pointer"] as? String)?.hasSuffix("/props/fill") == true)
             }
         }
     }

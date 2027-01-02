@@ -87,7 +87,9 @@ extension ServerUICompositionCompiler {
 
         let collection = try repeatCollection(props, node: c.value, shape: shape)
         let outer = repeatScope
-        defer { repeatScope = outer }
+        let outerRecords = repeatLiteralRecords
+        repeatLiteralRecords = Self.literalRecords(rawSources[providerId])
+        defer { repeatScope = outer; repeatLiteralRecords = outerRecords }
         var children: [D.Component] = []
         for (index, child) in items.enumerated() {
             // With no usable flow the paths cannot be checked, but `item` and `index` still stand: any shape fits.

@@ -48,38 +48,60 @@
  "rules": [
   {
    "prefix": "apple/Sources/HassCore/Schedules/ScheduleEntriesDocument.swift",
-   "swift": ["ServerUIFormInputsTests", "GenericScheduleTests", "ServerUIScheduleEditorTests"],
+   "swift": [
+    "ServerUIFormInputsTests",
+    "GenericScheduleTests",
+    "ServerUIScheduleEditorTests"
+   ],
    "journeys": [],
-   "hosted": ["ServerUIScheduleEditorHostedTests"]
+   "hosted": [
+    "ServerUIScheduleEditorHostedTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKValueSliderRow.swift",
-   "swift": ["ServerUIFormInputsTests"],
+   "swift": [
+    "ServerUIFormInputsTests"
+   ],
    "journeys": [],
-   "hosted": ["UKHostedBoundSliderTests"]
+   "hosted": [
+    "UKHostedBoundSliderTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKRecordCollectionController",
    "swift": [],
-   "hosted": ["UKHostedRepeatCollectionTests", "UKHostedRepeatCollectionPerformanceTests"],
+   "hosted": [
+    "UKHostedRepeatCollectionTests",
+    "UKHostedRepeatCollectionPerformanceTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKCheckControl",
    "swift": [],
-   "hosted": ["UKHostedRepeatCollectionTests"],
+   "hosted": [
+    "UKHostedRepeatCollectionTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUINodeBuilder",
    "swift": [],
-   "hosted": ["UKHostedRepeatCollectionTests"],
+   "hosted": [
+    "UKHostedRepeatCollectionTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeat",
-   "swift": ["ServerUIRepeatCollectionTests"],
-   "hosted": ["UKHostedRepeatCollectionTests", "UKHostedRepeatCollectionPerformanceTests"],
+   "swift": [
+    "ServerUIRepeatCollectionTests"
+   ],
+   "hosted": [
+    "UKHostedRepeatCollectionTests",
+    "UKHostedRepeatCollectionPerformanceTests"
+   ],
    "journeys": []
   },
   {
@@ -1072,20 +1094,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Rooms",
-   "swift": [
-    "RoomOverview"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Rooms/RoomSupport",
-   "swift": [
-    "RoomOverview"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/Features/Settings",
    "swift": [],
    "journeys": [
@@ -1385,14 +1393,6 @@
   {
    "prefix": "apple/Sources/HassCore/RoomDevices",
    "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Rooms",
-   "swift": [
-    "Rooms",
-    "RoomOverview"
-   ],
    "journeys": []
   },
   {
@@ -2043,15 +2043,21 @@
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKActionToast",
-   "hosted": ["UKActionToastHostedTests"]
+   "hosted": [
+    "UKActionToastHostedTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKNoticeCard",
-   "hosted": ["UKActionToastHostedTests"]
+   "hosted": [
+    "UKActionToastHostedTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Gallery/UKActionEngineGallery",
-   "journeys": ["ActionEngineJourneyTests"]
+   "journeys": [
+    "ActionEngineJourneyTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKTile",
@@ -2199,12 +2205,6 @@
    ]
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStatusChipView",
-   "hosted": [
-    "UKHostedChipUndersizedTests"
-   ]
-  },
-  {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKStatusPillView",
    "hosted": [
     "UKHostedChipUndersizedTests"
@@ -2240,8 +2240,7 @@
     "FormCameraHostedTests",
     "ScrollCostDriverHostedTests",
     "LaunchCostProbeHostedTests",
-    "FramePacingHostedTests",
-    "CameraAudioHostedTests"
+    "FramePacingHostedTests"
    ]
   },
   {
@@ -2411,7 +2410,6 @@
     "ServerUIBoundaryHostedTests",
     "ServerUIFoldSidesHostedTests",
     "ServerUIRecordScrollerTests",
-    "ServerUIRoomsRendererTests",
     "UKHostedColumnsTests",
     "UKHostedDesignRowTests",
     "UKHostedGridTests",
@@ -2443,15 +2441,6 @@
    "prefix": "apple/Apps/iOSTests/ServerUIRecordScrollerTests",
    "hosted": [
     "ServerUIRecordScrollerTests"
-   ],
-   "hosted_families": [
-    "duo"
-   ]
-  },
-  {
-   "prefix": "apple/Apps/iOSTests/ServerUIRoomsRendererTests",
-   "hosted": [
-    "ServerUIRoomsRendererTests"
    ],
    "hosted_families": [
     "duo"
@@ -2513,7 +2502,6 @@
     "ServerUIRendererBindingsTests",
     "ServerUIRendererPreflightTests",
     "ServerUIHomeHostedTests",
-    "ServerUIRoomsRendererTests",
     "UKHostedShellTests",
     "UKHostedRootTests",
     "ServerUILogicCountersHostedTests",
@@ -2535,7 +2523,6 @@
     "ServerUIRendererBindingsTests",
     "ServerUIRendererPreflightTests",
     "ServerUIHomeHostedTests",
-    "ServerUIRoomsRendererTests",
     "UKHostedShellTests",
     "UKHostedRootTests",
     "ServerUILogicCountersHostedTests",
@@ -2556,7 +2543,6 @@
     "ServerUIRendererBindingsTests",
     "ServerUIRendererPreflightTests",
     "ServerUIHomeHostedTests",
-    "ServerUIRoomsRendererTests",
     "UKHostedShellTests",
     "UKHostedRootTests"
    ]
@@ -2575,7 +2561,6 @@
     "ServerUIRendererBindingsTests",
     "ServerUIRendererPreflightTests",
     "ServerUIHomeHostedTests",
-    "ServerUIRoomsRendererTests",
     "UKHostedShellTests",
     "UKHostedRootTests",
     "ServerUILogicCountersHostedTests"
@@ -2754,17 +2739,28 @@
   },
   {
    "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUIAction",
-   "swift": ["ServerUIActionEngineTests", "ServerUIActionEvaluationTests", "ServerUIContractCorpusTests"],
+   "swift": [
+    "ServerUIActionEngineTests",
+    "ServerUIActionEvaluationTests",
+    "ServerUIContractCorpusTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassCore/Optimism/GenericOptimisticStore",
-   "swift": ["GenericOptimisticStoreTests", "ServerUIActionEvaluationTests", "OptimisticActionsTests", "OptimisticFailureTests"],
+   "swift": [
+    "GenericOptimisticStoreTests",
+    "ServerUIActionEvaluationTests",
+    "OptimisticActionsTests",
+    "OptimisticFailureTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Tests/HassCoreTests/ContractCorpus/evaluation/action-engine-",
-   "swift": ["ServerUIActionEvaluationTests"],
+   "swift": [
+    "ServerUIActionEvaluationTests"
+   ],
    "journeys": []
   },
   {

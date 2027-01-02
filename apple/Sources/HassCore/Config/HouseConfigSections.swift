@@ -362,26 +362,11 @@ public extension HouseConfig {
         public var dishwasherProgramEntityId: String
     }
 
-    /// The Rooms grid (`RoomNavigation`).
-    struct RoomGridSection: Codable, Hashable, Sendable {
-        /// The script that counts a room visit.
-        public var accessIncrementScript: String
-        /// The grid tiles, in configured order.
-        public var items: [RoomNavigationItem]
-    }
 
-    /// Room groups, pages, the grid and Quick Links (`RoomGroups`, `RoomsConfig`, `RoomNavigation`, `RoomOverview`,
-    /// `QuickLinks`).
+
+    /// Shared room-page values still read by the device facades.
     struct RoomsSection: Codable, Hashable, Sendable {
-        /// Every room's lights.
-        public var lightGroups: [RoomGroup]
-        /// The room pages, in order.
-        public var pages: [RoomPage]
         /// Values shared between pages.
         public var shared: RoomShared
-        /// The Rooms grid.
-        public var grid: RoomGridSection
-        /// The Quick Links tiles.
-        public var quickLinks: [QuickLink]
     }
 }

@@ -640,11 +640,12 @@ private extension JSONValue {
     var object: [String: JSONValue]? { if case .object(let value) = self { value } else { nil } }
 }
 
-private struct ActionReading: ServerUIReading, @unchecked Sendable {
+struct ActionReading: ServerUIReading, @unchecked Sendable {
     let base: (any ServerUIReading)?
     let results: () -> [String: JSONValue]
     let states: () -> [String: ServerUIFormFlow.Operation.State]
     func read(sourceId: String, path: [String]) -> ServerUIReadResult { base?.read(sourceId: sourceId, path: path) ?? .unavailable }
+    func read(sourceId: String, path: [String], key: String?) -> ServerUIReadResult { base?.read(sourceId: sourceId, path: path, key: key) ?? .unavailable }
     var viewer: ServerUIViewer? { base?.viewer }
     func viewerPersonState() -> ServerUIReadResult { base?.viewerPersonState() ?? .unavailable }
     var controlValue: JSONValue? { base?.controlValue }

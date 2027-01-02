@@ -28,12 +28,12 @@ struct ServerUIGlobalChromeTests {
     }
 
     private static func publication(_ name: String) throws -> ServerUICompositionPublication {
-        try decode(String(contentsOf: file(name), encoding: .utf8))
+        try decode(String(decoding: Data(contentsOf: file(name)), as: UTF8.self))
     }
 
     /// The error a fixture's bytes raise, after `edit` changed the text.
     private static func refusal(_ name: String, edit: (String) -> String = { $0 }) throws -> ServerUICompositionError? {
-        let text = try String(contentsOf: file(name), encoding: .utf8)
+        let text = try String(decoding: Data(contentsOf: file(name)), as: UTF8.self)
         do { _ = try decode(edit(text)); return nil } catch { return error as? ServerUICompositionError }
     }
 
@@ -71,7 +71,7 @@ struct ServerUIGlobalChromeTests {
     /// The corpus holds each global-chrome case as a pending reject (a shipped build refuses it); here the rules run and must give the Studio's answer.
     @Test(arguments: held)
     func eachCaseGivesTheRecordedAnswerWithTheRulesOn(_ item: Held) throws {
-        let text = try String(contentsOf: Self.file(item.file), encoding: .utf8)
+        let text = try String(decoding: Data(contentsOf: Self.file(item.file)), as: UTF8.self)
         do {
             _ = try Self.decode(text)
             #expect(item.studioIssue == nil, "\(item.file) must be refused")
@@ -103,7 +103,7 @@ struct ServerUIGlobalChromeTests {
 
     @Test(arguments: ServerUIGlobalChrome.all)
     func aShippedBuildRefusesAPublicationThatUsesTheId(_ id: String) throws {
-        let text = try String(contentsOf: Self.file("global-chrome-all"), encoding: .utf8)
+        let text = try String(decoding: Data(contentsOf: Self.file("global-chrome-all")), as: UTF8.self)
         // Keep only `id` among the four, so the refusal names it whatever the document uses.
         var lines = text
         for other in ServerUIGlobalChrome.all where other != id { lines = lines.replacingOccurrences(of: "\"\(other)\",", with: "").replacingOccurrences(of: ",\n    \"\(other)\"", with: "") }
@@ -117,7 +117,7 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aDocumentThatUsesAFieldMustDeclareItsId() throws {
-        let text = try String(contentsOf: Self.file("global-chrome-all"), encoding: .utf8)
+        let text = try String(decoding: Data(contentsOf: Self.file("global-chrome-all")), as: UTF8.self)
         for id in ServerUIGlobalChrome.all + ServerUIIngestedCapabilities.sheetLevels + ServerUIIngestedCapabilities.pageChrome {
             let without = text.replacingOccurrences(of: "\"\(id)\",", with: "").replacingOccurrences(of: ",\n    \"\(id)\"", with: "")
             do {
@@ -140,7 +140,7 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aDocumentWithoutLevelsHasNone() throws {
-        #expect(try Self.decode(String(contentsOf: Self.file("accept/badge-chrome-button.json"), encoding: .utf8)).document.levels.isEmpty)
+        #expect(try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document.levels.isEmpty)
     }
 
     @Test func twoSheetsMayPushTheSameLevel() throws {
@@ -177,7 +177,7 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aDocumentWithoutALevelsListKeepsEveryPushInTheSheet() throws {
-        let document = try Self.decode(String(contentsOf: Self.file("accept/badge-chrome-button.json"), encoding: .utf8)).document
+        let document = try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document
         #expect(!document.declaresSheetLevels)
         #expect(!document.pushLeavesSheet(to: "page-echo"))
     }
@@ -203,21 +203,21 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func anEmptyHidesObjectIsStillAUseOfTheCapability() throws {
-        let text = try String(contentsOf: Self.file("global-chrome-hides-tabs"), encoding: .utf8)
-        let emptied = text.replacingOccurrences(of: "\"tabs\": true", with: "\"tabs\": false")
+        let text = try String(decoding: Data(contentsOf: Self.file("global-chrome-hides-tabs")), as: UTF8.self)
+        let emptied = text.replacingOccurrences(of: "\"tabs\"\\s*:\\s*true", with: "\"tabs\":false", options: .regularExpression)
         let publication = try Self.decode(emptied)
         #expect(publication.document.pages[0].hides == .init(tabs: false, items: []))
         #expect(publication.capabilities.contains(ServerUIGlobalChrome.pageChromeHide))
     }
 
     @Test func aPageThatHidesNothingIsUnchanged() throws {
-        let document = try Self.decode(String(contentsOf: Self.file("accept/badge-chrome-button.json"), encoding: .utf8)).document
+        let document = try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document
         #expect(document.pages.allSatisfy { $0.hides == nil && $0.wideOpen == nil })
     }
 
     @Test func theShellMenuIsNotAnItemAPageMayHide() throws {
         // Buttons are hideable and the menu is not; an id that names no item is a different error (the corpus holds it).
-        let error = try Self.refusal("global-chrome-hides-tabs") { $0.replacingOccurrences(of: "\"tabs\": true", with: "\"items\": [\"chrome-menu\"]") }
+        let error = try Self.refusal("global-chrome-hides-tabs") { $0.replacingOccurrences(of: "\"tabs\"\\s*:\\s*true", with: "\"items\":[\"chrome-menu\"]", options: .regularExpression) }
         #expect(error?.code == .invalidCombination)
         #expect(error?.pointer == "/document/pages/0/hides/items/0")
     }
@@ -232,14 +232,14 @@ struct ServerUIGlobalChromeTests {
     }
 
     @Test func aDocumentWithoutTheCapabilityKeepsTodaysRule() throws {
-        let document = try Self.decode(String(contentsOf: Self.file("accept/badge-chrome-button.json"), encoding: .utf8)).document
+        let document = try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document
         #expect(document.pages.allSatisfy { $0.wideOpen == nil })
     }
 
     // MARK: Tabs visibility
 
     @Test func absentTabsVisibilityIsAlways() throws {
-        let absent = try Self.decode(String(contentsOf: Self.file("accept/badge-chrome-button.json"), encoding: .utf8)).document.navigation
+        let absent = try Self.decode(String(decoding: Data(contentsOf: Self.file("accept/badge-chrome-button.json")), as: UTF8.self)).document.navigation
         #expect(absent.tabsVisibility == nil)
         #expect(absent.effectiveTabsVisibility == .always)
     }

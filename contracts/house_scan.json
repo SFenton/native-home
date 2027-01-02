@@ -298,7 +298,7 @@
     "baseline": {
       "domain": {
         "bed side": {
-          "apple/Sources/": 250
+          "apple/Sources/": 248
         },
         "bedroom config": {
           "apple/Sources/": 9
@@ -310,16 +310,16 @@
           "apple/Sources/": 80
         },
         "chore": {
-          "apple/Sources/": 332
+          "apple/Sources/": 328
         },
         "garage door": {
-          "apple/Sources/": 18
+          "apple/Sources/": 16
         },
         "grill": {
-          "apple/Sources/": 111
+          "apple/Sources/": 106
         },
         "grocery": {
-          "apple/Sources/": 257
+          "apple/Sources/": 244
         },
         "hot flash": {
           "apple/Sources/": 211
@@ -331,7 +331,7 @@
           "apple/Sources/": 677
         },
         "pantry": {
-          "apple/Sources/": 28
+          "apple/Sources/": 27
         },
         "recipe": {
           "apple/Sources/": 783
@@ -340,16 +340,16 @@
           "apple/Sources/": 329
         },
         "sprinkler": {
-          "apple/Sources/": 307
+          "apple/Sources/": 306
         },
         "vacation": {
-          "apple/Sources/": 555
+          "apple/Sources/": 553
         },
         "vacuum": {
-          "apple/Sources/": 1283
+          "apple/Sources/": 1274
         },
         "wake light": {
-          "apple/Sources/": 306
+          "apple/Sources/": 293
         }
       },
       "house": {
@@ -363,12 +363,11 @@
         },
         "bathroom fan": {
           ".agents/": 25,
-          ".agents/design/": 121,
-          ".agents/pages/": 1,
+          ".agents/design/": 102,
           ".agents/patterns/": 11,
           "apple/Apps/": 12,
-          "apple/Sources/": 89,
-          "apple/Tests/": 96,
+          "apple/Sources/": 85,
+          "apple/Tests/": 95,
           "contracts/": 4,
           "tools/": 16
         },
@@ -383,26 +382,26 @@
         },
         "guest room": {
           ".agents/": 1,
-          ".agents/design/": 144,
-          ".agents/pages/": 4,
+          ".agents/design/": 105,
+          ".agents/pages/": 2,
           "apple/Apps/": 6,
           "apple/Sources/": 45,
           "apple/Tests/": 3
         },
         "master bedroom": {
-          ".agents/design/": 50,
+          ".agents/design/": 38,
           "apple/Apps/": 30,
-          "apple/Sources/": 43,
+          "apple/Sources/": 41,
           "apple/Tests/": 105,
           "contracts/": 1,
-          "tools/": 71
+          "tools/": 69
         },
         "music room": {
           ".agents/": 1,
-          ".agents/design/": 31,
+          ".agents/design/": 25,
           ".agents/pages/": 1,
           "apple/Apps/": 4,
-          "apple/Sources/": 77,
+          "apple/Sources/": 75,
           "apple/Tests/": 46,
           "contracts/": 1,
           "tools/": 2
@@ -413,7 +412,7 @@
           "apple/Tests/": 4
         },
         "theater room": {
-          ".agents/design/": 13,
+          ".agents/design/": 7,
           ".agents/pages/": 1
         },
         "thermostat contact sensors": {
@@ -423,7 +422,7 @@
       },
       "vendor": {
         "apple tv": {
-          ".agents/design/": 11,
+          ".agents/design/": 10,
           "apple/Sources/": 5,
           "apple/Tests/": 2
         },
@@ -458,7 +457,6 @@
         },
         "eight sleep": {
           ".agents/design/": 1,
-          ".agents/pages/": 1,
           ".agents/patterns/": 1,
           "apple/Sources/": 19
         },
@@ -467,14 +465,14 @@
           ".agents/design/": 15,
           ".agents/pages/": 29,
           "apple/Apps/": 10,
-          "apple/Sources/": 118,
+          "apple/Sources/": 115,
           "apple/Tests/": 187,
           "contracts/": 2,
           "tools/": 13
         },
         "fortnite": {
           ".agents/design/": 4,
-          "apple/Sources/": 10,
+          "apple/Sources/": 9,
           "apple/Tests/": 13,
           "contracts/": 2
         },
@@ -497,7 +495,7 @@
           "apple/Sources/": 2
         },
         "nintendo": {
-          ".agents/design/": 4,
+          ".agents/design/": 3,
           "apple/Sources/": 1
         },
         "pantry hub": {
@@ -505,7 +503,7 @@
           ".agents/pages/": 5
         },
         "plex": {
-          ".agents/design/": 6,
+          ".agents/design/": 5,
           "apple/Sources/": 1
         },
         "sleepy pod": {

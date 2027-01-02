@@ -283,14 +283,14 @@ enum ServerUICompositionShape {
                 "id": id, "type": fixed("button"), "label": label, "menuLabel": label, "icon": symbol,
                 "visibility": .choice(["always", "root-only"]), "priority": .choice(["required", "normal", "low"]),
                 "rail": .choice(["eligible", "horizontal-only"]),
-                "badge": .variant("type", ["none": object(["type": fixed("none")]),
-                                          "count": .unsupported("sh.profile-count@1"),
-                                          "value": object(["type": fixed("value"), "value": operand])]),
+                "badge": .variant("type", ["none": object(["type": fixed("none")]), "count": .unsupported("sh.profile-count@1"),
+                                           "value": object(["type": fixed("value"), "value": operand, "spoken": .optional(operand)])]),
                 "action": ruledAction
             ]),
             "shell-header": object([
                 "id": id, "type": fixed("shell-header"), "visibility": .choice(["always", "root-only"]),
-                "quickLinksAction": action, "profileAction": action
+                "quickLinksAction": action, "profileAction": action,
+                "profile": .optional(object(["look": .optional(.choice(["photo", "initials", "symbol"])), "badge": .optional(badge)]))
             ]),
             "profile": .unsupported(nil), "connection-status": .unsupported(nil)
         ])
@@ -404,7 +404,6 @@ enum ServerUICompositionShape {
         .variant("kind", [
             "ha-entity": object(["id": id, "kind": fixed("ha-entity"), "entityId": value(literal: .text(160, blank: false))]),
             "model": .variant("model", [
-                "home-status@1": homeStatusSource,
                 "home-weather@1": homeWeatherSource,
                 "climate@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("climate@1"), "inputs": climateInputs
@@ -470,17 +469,6 @@ enum ServerUICompositionShape {
                         "zeroText": title, "loadingText": title, "unavailableText": title
                     ])
                 ]),
-                "room-navigation@1": object([
-                    "id": id, "kind": fixed("model"), "model": fixed("room-navigation@1"),
-                    "ranking": .choice(["configured", "visits-descending-configured-ties@1"]),
-                    "visitScriptEntityId": .optional(literalEntity),
-                    "items": array(object([
-                        "id": id, "title": title, "icon": symbol, "fill": solidFill,
-                        "counterEntityId": .optional(literalEntity), "visibility": .optional(roomVisibility),
-                        "visitKey": .optional(.text(80, blank: false)), "action": navigationAction,
-                        "bodyHint": title
-                    ]), 64)
-                ]),
                 "inventory-list@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("inventory-list@1"),
                     "inputs": object(["space": .choice(["all-food", "pantry", "fridge", "freezer", "spice-rack", "cabinet"])])
@@ -517,24 +505,6 @@ enum ServerUICompositionShape {
     static let literalEntity: Shape = {
         object(["type": fixed("literal"), "value": .text(160, blank: false)])
     }()
-    static let roomVisibility: Shape = {
-        object(["sourceId": id, "states": array(.text(160, blank: false), 32, minimum: 1)])
-    }()
-    static let roomCardProps: Shape = {
-        object([
-            "kind": .choice(RoomCardKind.allCases.map(\.rawValue)), "showState": .bool,
-            "subtitleSourceIds": array(id, 16),
-            "activeStates": array(.text(160, blank: false), 32),
-            "disabledStates": array(.text(160, blank: false), 32),
-            "stateLabels": array(object(["state": .text(160, blank: false), "label": title]), 64),
-            "visibility": .optional(roomVisibility),
-            "alternate": .optional(object(["when": roomVisibility, "sourceId": id, "showState": .bool,
-                                           "subtitleSourceIds": array(id, 16)])),
-            "personalization": .optional(object(["residentId": id, "ownTitle": title, "otherTitle": title])),
-            "stateColors": .optional(array(object(["state": .text(160, blank: false), "fill": solidSlot]), 32)),
-            "action": .optional(navigationAction)
-        ])
-    }()
     static let streamSource: Shape = {
         let path = Shape.text(240, blank: false), url = Shape.text(2_000, blank: false), name = Shape.pattern("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,159}$", 160)
         let camera = object(["type": fixed("literal"), "value": .text(160, blank: false)])
@@ -570,7 +540,7 @@ enum ServerUICompositionShape {
     }
     /// A color named by an entity's text; the fallback is required.
     static func boundColor(_ fallback: Shape) -> Shape {
-        object(["type": fixed("bound-color"), "value": operand, "fallback": fallback])
+        object(["type": fixed("bound-color"), "value": operand, "fallback": fallback, "exact": .optional(.bool)])
     }
     /// A fill that may follow a rule or an entity's color: standard or exact, a `conditional`, or a `bound-color`.
     static let fillSlot: Shape = {
@@ -598,7 +568,7 @@ enum ServerUICompositionShape {
         object(["condition": predicate, "whenUnknown": .choice(ServerUIEnabledUnknown.allCases.map(\.rawValue))])
     }()
     static let push: Shape = {
-        object(["type": fixed("push"), "pageId": id, "arguments": arguments,
+        object(["type": fixed("push"), "pageId": .either(text: id, object: object(["type": fixed("item"), "path": array(.text(160, blank: false), 8, minimum: 1)])), "arguments": arguments,
                 "origin": fixed("sender"), "duplicate": fixed("reuse-nearest")])
     }()
     static let confirmation: Shape = {
@@ -670,12 +640,7 @@ enum ServerUICompositionShape {
                 "action": .optional(ruledAction)]),
             "component-ref": componentRef,
             "schedule-editor": node("schedule-editor", ["props": .scheduleEditor]),
-            "status-chip": node("status-chip", ["props": object(statusProps), "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)]),
             "status-rail": node("status-rail", ["props": object([:]), "children": array(.component, 20)]),
-            "room-overview-tile": node("room-overview-tile", [
-                "props": object(statusProps.merging(["words": .optional(stateWords)])),
-                "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)
-            ]),
             "weather-panel": node("weather-panel", ["props": weatherProps, "action": .optional(homeNavigationAction)]),
             "climate-control": node("climate-control", ["props": climateProps, "action": .optional(homeNavigationAction)]),
             "dial-control": .dialControl(
@@ -722,7 +687,7 @@ enum ServerUICompositionShape {
                 ])
             ]),
             "settings-link": node("settings-link", [
-                "icon": symbol,
+                "icon": symbol, "badge": .optional(badge),
                 "props": object([
                     "subtitle": .text(2_000, blank: true),
                     "hint": .optional(.text(240, blank: false)),
@@ -731,7 +696,6 @@ enum ServerUICompositionShape {
                 "action": action
             ]),
             "tile-grid": node("tile-grid", [
-                "binding": .optional(object(["sourceId": id, "projection": fixed("navigation-items@1")])),
                 "props": object([
                     "minimum": .choice(["tile@1", "tile-dynamic-type@1", "section-wide@1"]), "maxColumns": .number(1, 4, integer: true),
                     "spacing": space, "equalRowHeights": .bool, "shortRow": .choice(["share", "leading"]),
@@ -744,25 +708,26 @@ enum ServerUICompositionShape {
                                  "unavailableText": label])
             ]),
             "status-pill": node("status-pill", [
-                "icon": symbol, "props": object([
-                    "value": textValue(.text(2_000, blank: true)), "detail": textValue(.text(2_000, blank: true)),
-                    "tone": toneSlot, "unavailableText": label
-                ])
+                "icon": symbolSlot, "props": object([
+                    "value": textValue(.text(2_000, blank: true)), "detail": .optional(textValue(.text(2_000, blank: true))),
+                    "tone": .optional(toneSlot), "unavailableText": label, "fill": .optional(fillSlot), "glyph": .optional(solidSlot),
+                    "announcement": .optional(.choice(["none", "value-change"]))
+                ]), "action": .optional(ruledHomeNavigationAction), "badge": .optional(badge)
             ]),
             "paged-row": node("paged-row", [
                 "props": object(["perPage": .number(1, 8, integer: true), "pageLabel": label, "showsIndicator": .bool]),
                 "children": array(.component, 100)
             ]),
             "navigation-tile": node("navigation-tile", [
-                "icon": symbol, "props": object([
+                "icon": symbolSlot, "props": object([
                     "selected": .choice(["navigation-path", "none"]), "titleProviderId": .optional(id),
+                    "title": .optional(textValue(.text(240, blank: false))),
                     "subtitle": textValue(.text(2_000, blank: true)),
-                    "roomVisibility": .optional(roomVisibility),
                     "presentation": .optional(object([
                         "layout": .choice(["standard", "anchored-bottom"]),
                         "titleLines": .number(0, 2, integer: true),
                         "fill": fillSlot,
-                        "bodyHint": .optional(.text(240, blank: false))
+                        "bodyHint": .optional(.either(text: .text(240, blank: false), object: textValue(.text(240, blank: false))))
                     ]))
                 ]),
                 "action": ruledNavigationAction, "badge": .optional(badge)
@@ -780,25 +745,6 @@ enum ServerUICompositionShape {
                     "icon": symbol, "binding": wakeFaceBinding, "action": navigationAction,
                     "props": object(["providerFeedback": object(["label": title, "unavailableText": title])])
                 ])),
-            "room-card": node("room-card", [
-                "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("room-state@1")]),
-                "props": roomCardProps
-            ]),
-            "room-chip": node("room-chip", [
-                "icon": symbol, "binding": object(["sourceId": id, "projection": fixed("room-state@1")]),
-                "props": roomCardProps
-            ]),
-            "room-navigation-grid": node("room-navigation-grid", [
-                "binding": object(["sourceId": id, "projection": fixed("room-navigation@1")]),
-                "props": object([:])
-            ]),
-            "room-section": node("room-section", [
-                "props": object([
-                    "arrangement": .choice(["grid", "lead-row", "two-column-fill"]),
-                    "leadJoinsAtRegularWidth": .bool, "visibility": .optional(roomVisibility)
-                ]),
-                "children": array(.component, 100)
-            ]),
             "room-app-launch": .unsupported("sh.room-app-launch@1"),
             "bedroom-control": node("bedroom-control", ["props": bedroomControl]),
             "sprinkler-control": deviceControlNode(base: base, domain: .sprinkler),

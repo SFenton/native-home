@@ -2,6 +2,10 @@
 import HassDesign
 import UIKit
 
+extension UKDynamicGridView {
+    func remeasure() { ukRemeasureContainers(includingSelf: true) }
+}
+
 // MARK: - Solver
 
 /// How a grid is laid out (the inputs of `DynamicGridLayout`).

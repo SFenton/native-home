@@ -21,6 +21,7 @@ enum UKServerUIStateTileViews {
         var discSpecs: [String: TileActionSpec] = [:]
         /// The screen hides its values and the style has a word for that, so the line the tile authors stays unread.
         var hidesAuthoredLine = false
+        var styleGlyph = false
     }
 
     /// The face for `tile` now.
@@ -104,7 +105,7 @@ enum UKServerUIStateTileViews {
         UKServerUITileInk.apply(tile.ground, to: &model)
         // The state's own icon colour (`sh.state-style-glyph-tint@1`) beats the tile's static tint; it draws on the same faces (`AuthoredTileInk`).
         if let tint = resolution.glyphTint { model.glyphTint = AppearanceFill(light: tint, dark: resolution.glyphTintDark ?? tint) }
-        return Face(model: model, spec: spec, hidesAuthoredLine: hidden && style.hiddenWords != nil)
+        return Face(model: model, spec: spec, hidesAuthoredLine: hidden && style.hiddenWords != nil, styleGlyph: resolution.glyphTint != nil)
     }
 
     static func bind(_ tile: D.StateTile, entry: UKServerUINode, page: UKServerUIPage, renderer: UKServerUIRenderer,
@@ -193,6 +194,7 @@ enum UKServerUIStateTileViews {
             let ground = tile.ground.resolved(in: renderer.reader(), keeping: shownGround)
             shownGround = ground
             UKServerUITileInk.apply(ground, to: &face.model)
+            if !face.styleGlyph { UKServerUITileInk.apply(tile.ink, fillInk: nil, to: &face.model, reader: renderer.reader()) }
             if let artwork = tile.artwork, !hidden {
                 let url: URL?
                 let local: Bool
@@ -220,7 +222,7 @@ enum UKServerUIStateTileViews {
                     fit: artwork.fit == .contain ? .contain : .cover, url: url, isLocal: local, background: background)
             }
             face.model.reapplyGeneration = page.context.store.reapplyGeneration
-            if let personal = tile.personalization, !hidden, let viewer = renderer.roomResidentId() {
+            if let personal = tile.personalization, !hidden, let viewer = renderer.viewerResidentId() {
                 face.model.title = viewer == personal.residentId ? personal.ownTitle : personal.otherTitle
             }
             face.model.isDisabled = !allowed

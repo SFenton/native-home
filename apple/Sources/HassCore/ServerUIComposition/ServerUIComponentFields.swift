@@ -94,6 +94,8 @@ extension ServerUIComponentExpansion.Builder {
         if last == "modalId" { return "modal-id" }
         if last == "stateId" { return "state-id" }
         if last == "entityId" || last.hasSuffix("EntityId") { return "entity-id" }
+        if last == "value", steps.count >= 4, steps[steps.count - 3] == "entityIds", Int(steps[steps.count - 2]) != nil { return "entity-id" }
+        if steps == ["props", "header"], node["type"]?.string == "section" { return "text" }
         if last == "value", parent?["type"]?.string == "literal", steps.count > 1, ["entityId", "entity_id"].contains(steps[steps.count - 2]) {
             return "entity-id"
         }

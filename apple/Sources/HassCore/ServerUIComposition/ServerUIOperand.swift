@@ -12,6 +12,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     case literal(JSONValue)
     /// The value at `path` of a declared source, as one kind.
     case read(sourceId: String, path: [String], as: ServerUICompositionDocument.ScalarKind)
+    case keyedRead(sourceId: String, path: [String], as: ServerUICompositionDocument.ScalarKind, key: ServerUIOperand)
     /// A scalar from the active form flow's draft.
     case draft(key: String, as: ServerUICompositionDocument.ScalarKind)
     /// A scalar at `path` in the last successful result of `operation`.
@@ -148,6 +149,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
         case .collection(_, let args, let condition, _, let lists):
             args.values.reduce(condition?.sourceIds ?? []) { $0.union($1.sourceIds) }.union((lists ?? []).reduce(into: Set<String>()) { $0.formUnion($1.sourceIds) })
         case .read(let id, _, _), .rawState(let id), .lastChanged(let id), .listCount(let id, _): [id]
+        case .keyedRead(let id, _, _, let key): key.sourceIds.union([id])
         case .listIncludes(let id, _, let value): value.sourceIds.union([id])
         case .count(let entries): entries.reduce(into: Set<String>()) { $0.formUnion($1.test.sourceIds) }
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.sourceIds.union(to.sourceIds)
@@ -165,7 +167,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var readsViewer: Bool {
         switch self {
         case .viewer: true
-        case .literal, .read, .control, .controlStopper, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .presentArg, .localState,
+        case .literal, .read, .keyedRead, .control, .controlStopper, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .presentArg, .localState,
              .draft, .result, .input, .step: false
         case .text(_, let of, let args), .calendar(_, let of, let args, _): of.readsViewer || args.values.contains { $0.readsViewer }
         case .collection(_, let args, let condition, _, let lists): args.values.contains { $0.readsViewer } || condition?.readsViewer == true || (lists ?? []).contains { $0.readsViewer }
@@ -185,7 +187,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var usesControl: Bool {
         switch self {
         case .control, .controlStopper: true
-        case .literal, .read, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .count, .presentArg, .localState,
+        case .literal, .read, .keyedRead, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .count, .presentArg, .localState,
              .draft, .result, .input, .step: false
         case .text(_, let of, let args), .calendar(_, let of, let args, _): of.usesControl || args.values.contains { $0.usesControl }
         case .collection(_, let args, _, _, let lists): args.values.contains { $0.usesControl } || (lists ?? []).contains { $0.usesControl }
@@ -203,7 +205,7 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
     public var readsClock: Bool {
         switch self {
         case .clock, .calendar: true
-        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .section, .param, .rawState, .lastChanged, .listCount, .presentArg, .localState,
+        case .literal, .read, .keyedRead, .control, .controlStopper, .viewer, .item, .index, .section, .param, .rawState, .lastChanged, .listCount, .presentArg, .localState,
              .draft, .result, .input, .step: false
         case .text(_, let of, let args): of.readsClock || args.values.contains { $0.readsClock }
         case .collection(_, let args, let condition, _, let lists): args.values.contains { $0.readsClock } || condition?.readsClock == true || (lists ?? []).contains { $0.readsClock }
@@ -256,6 +258,11 @@ public indirect enum ServerUIOperand: Hashable, Sendable {
             }
         case .read(let sourceId, let path, let kind):
             let result = environment.read(sourceId: sourceId, path: path)
+            guard case .value(let value) = result else { return result }
+            return Self.coerce(value, to: kind).map { .value($0) } ?? .unavailable
+        case .keyedRead(let sourceId, let path, let kind, let key):
+            guard case .value(.string(let key)) = key.evaluate(environment) else { return .unavailable }
+            let result = environment.read(sourceId: sourceId, path: path, key: key)
             guard case .value(let value) = result else { return result }
             return Self.coerce(value, to: kind).map { .value($0) } ?? .unavailable
         case .draft(let key, let kind):

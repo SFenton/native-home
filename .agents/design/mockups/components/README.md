@@ -71,14 +71,11 @@
 | [Ingredient row, fact list, chip flow](food/recipe-ingredient-row/recipe-ingredient-row.html) | `recipe-ingredient-row` | shipped | iphone, duo, ipad |  |
 | [Suggested recipes carousel (paged)](food/suggested-recipes-carousel/suggested-recipes-carousel.html) | `suggested-recipes-carousel` | shipped | iphone, duo, ipad |  |
 
-## home (8)
+## home (5)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Guests Staying Over section](rooms/guest-presence-section/guest-presence-section.html) | `guest-presence-section` | shipped | iphone, duo, ipad |  |
-| [Light and light-group tile (brightness slab)](rooms/light-group-tile/light-group-tile.html) | `light-group-tile` | shipped | iphone, duo, ipad |  |
-| [Room overview tile (per room, per kind)](rooms/room-overview-tile/room-overview-tile.html) | `room-overview-tile` | shipped | iphone, duo, ipad |  |
-| [Status chip (capsule, filled by family)](chips/status-chip/status-chip.html) | `status-chip` | shipped | iphone, duo, ipad |  |
 | [Status rail (chips)](chips/status-rail/status-rail.html) | `status-rail` | shipped | iphone, duo, ipad |  |
 | [Weather card (header, hourly carousel)](weather/weather-summary-card/weather-summary-card.html) | `weather-summary-card` | shipped | iphone, duo, ipad | opens `weather-sheet` |
 | [Weather sheet: highlight and metric tiles](weather/weather-highlights-tiles/weather-highlights-tiles.html) | `weather-highlights-tiles` | shipped | iphone, duo, ipad |  |
@@ -130,14 +127,11 @@
 | [Bathroom fan room tile and rail button](devices/bathroom-fan-room-tile/bathroom-fan-room-tile.html) | `bathroom-fan-room-tile` | shipped | iphone, duo, ipad |  |
 | [Fan timer controls (segments, length, progress)](devices/fan-timer-controls/fan-timer-controls.html) | `fan-timer-controls` | shipped | iphone, duo, ipad |  |
 
-## rooms (4)
+## rooms (1)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Quick link and room navigation tile](tiles/quick-link-tile/quick-link-tile.html) | `quick-link-tile` | shipped | iphone, duo, ipad |  |
-| [Room card tile and card view](rooms/room-card-tile/room-card-tile.html) | `room-card-tile` | shipped | iphone, duo, ipad |  |
-| [Room section header](rooms/room-section-header/room-section-header.html) | `room-section-header` | shipped | iphone, duo, ipad |  |
-| [Room status rail and chip](rooms/room-chip/room-chip.html) | `room-chip` | shipped | iphone, duo, ipad |  |
 
 ## security (2)
 
@@ -164,7 +158,7 @@
 | [Header: menu button, Quick Links and Profile](navigation/shell-header-items/shell-header-items.html) | `shell-header-items` | shipped | iphone, duo, ipad |  |
 | [House photo backdrop (wallpaper, blur, scrim)](navigation/house-backdrop/house-backdrop.html) | `house-backdrop` | shipped | iphone, duo, ipad |  |
 | [Navigation flyout drawer](navigation/navigation-flyout/navigation-flyout.html) | `navigation-flyout` | shipped | iphone, duo, ipad |  |
-| [Profile button (monogram, attention badge, offline badge)](navigation/profile-button/profile-button.html) | `profile-button` | shipped | iphone, duo, ipad |  |
+| [Profile button (authored badge and look)](navigation/profile-button/profile-button.html) | `profile-button` | shipped | iphone, duo, ipad |  |
 | [Reconnecting arc and offline chip](navigation/reconnecting-arc/reconnecting-arc.html) | `reconnecting-arc` | shipped | iphone, duo, ipad |  |
 | [Scroll fit (only when needed)](shell/scroll-fit/scroll-fit.html) | `scroll-fit` | shipped | iphone, duo, ipad |  |
 

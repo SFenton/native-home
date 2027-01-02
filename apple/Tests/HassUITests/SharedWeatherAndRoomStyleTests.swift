@@ -3,7 +3,7 @@ import HassDesign
 import Testing
 @testable import HassUI
 
-/// The symbols the weather sheet draws and the colour families the room cards take.
+/// The symbols the weather sheet draws.
 struct SharedWeatherAndRoomStyleTests {
     @Test func everyHomeAssistantConditionHasASymbolAndNightSwapsTheSkyOnes() {
         #expect(WeatherSymbols.condition("sunny") == "sun.max.fill")
@@ -45,31 +45,10 @@ struct SharedWeatherAndRoomStyleTests {
         #expect(WeatherSymbols.leadingInset(of: "nothing") == 0)
     }
 
-    @Test func eachRoomToneMapsToItsColourFamilyAndWarningAndNeutralHaveNone() {
-        let tones: [(RoomTone, ColorFamily?)] = [
-            (.light, .lights), (.air, .air), (.climate, .climate),
-            (.vacuum, .cleaning), (.media, .media), (.power, .power), (.warning, nil), (.neutral, nil),
-        ]
-        for (tone, family) in tones {
-            #expect(tone.family == family)
-            _ = tone.color
-        }
-    }
 
-    @Test func aRoomColourBecomesATokenWithItsOpacityAsAlpha() {
-        let token = RoomColor(51, 102, 153, opacity: 0.4).token
-        #expect(token == HassRGB(red: 0.2, green: 0.4, blue: 0.6, alpha: 0.4))
-    }
 
-    @Test func roomCardKindsPickTheirFamilyAndAHeatWaveIconIsPower() {
-        #expect(RoomTileFace.family(.light, icon: "mdi:lightbulb") == .lights)
-        #expect(RoomTileFace.family(.light, icon: "mdi:heat-wave") == .power)
-        #expect(RoomTileFace.family(.wakeLight, icon: "mdi:heat-wave") == .power)
-        let expected: [RoomCardKind: ColorFamily] = [
-            .air: .air, .fan: .air, .vent: .vents,
-            .vacuum: .cleaning, .appliance: .cleaning, .laundry: .cleaning, .media: .media, .power: .power, .grill: .cooking,
-        ]
-        for (kind, family) in expected { #expect(RoomTileFace.family(kind, icon: "mdi:x") == family) }
-    }
+
+
+
 
 }

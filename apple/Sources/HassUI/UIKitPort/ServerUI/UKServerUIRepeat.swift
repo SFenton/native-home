@@ -93,6 +93,9 @@ final class UKServerUICellHost: UIView, UKGridMeasuring {
     var minHeight: CGFloat? {
         didSet { if oldValue != minHeight { setNeedsLayout() } }
     }
+    var fillsHeight = false {
+        didSet { if oldValue != fillsHeight { setNeedsLayout() } }
+    }
     var centersDecorativeTemplate = false {
         didSet { if oldValue != centersDecorativeTemplate { setNeedsLayout() } }
     }
@@ -134,7 +137,7 @@ final class UKServerUICellHost: UIView, UKGridMeasuring {
     override func layoutSubviews() {
         super.layoutSubviews()
         let width = templateWidth(in: max(0, bounds.width - leadingInset))
-        let height = minHeight == nil ? bounds.height : contentHeight(forWidth: width)
+        let height = fillsHeight || minHeight == nil ? bounds.height : contentHeight(forWidth: width)
         content.frame = .init(x: leadingInset + (bounds.width - leadingInset - width) / 2, y: (bounds.height - height) / 2, width: width, height: height)
     }
 }

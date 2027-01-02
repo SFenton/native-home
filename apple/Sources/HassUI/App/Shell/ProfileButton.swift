@@ -20,8 +20,8 @@ enum ProfileButton {
     }
 
     /// "Alex Morgan, 3 items need attention": the person, then what is waiting (web `profile.openWithAttention`).
-    static func accessibilityValue(name: String?, attentionCount: Int, isOffline: Bool = false) -> String {
-        let attention = attentionCount > 0 ? "\(attentionCount) \(attentionCount == 1 ? "item needs" : "items need") attention" : nil
+    static func accessibilityValue(name: String?, badgeText: String?, badgeSpoken: String? = nil, isOffline: Bool = false) -> String {
+        let attention = badgeSpoken ?? badgeText
         return [name, attention, isOffline ? "Offline" : nil].compactMap { $0 }.joined(separator: ", ")
     }
 

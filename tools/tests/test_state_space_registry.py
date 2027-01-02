@@ -13,7 +13,7 @@ KINDS = json.loads((ROOT / "tools/state_space/kinds.json").read_text(encoding="u
 HA = json.loads((ROOT / "tools/state_space/ha-states-2026.11.0.json").read_text(encoding="utf-8"))
 SHAPE = ROOT / "apple/Sources/HassCore/ServerUIComposition/ServerUICompositionShape.swift"
 STYLES = ROOT / "apple/Tests/HassCoreTests/TileActions/StateStyleFixtures.swift"
-ROOM = ROOT / "apple/Sources/HassCore/Rooms/RoomModel.swift"
+ROOM = ROOT / "apple/Sources/HassCore/ServerUIComposition/ServerUIRemoteFamily.swift"
 GOLDEN = ROOT / "apple/Tests/HassCoreTests/StateGolden/state-golden.json"
 SPACE = ROOT / "apple/Tests/HassCoreTests/StateGolden/state-space.json"
 
@@ -43,9 +43,15 @@ class RegistryAgainstSchemaTests(unittest.TestCase):
 
     def test_room_card_kinds_match_the_native_enum(self):
         text = ROOM.read_text(encoding="utf-8")
-        enum = re.search(r"enum RoomCardKind.*?\n    case ([^\n]+)\n    case wakeLight = \"wake-light\"", text, re.S)
-        native = {c.strip() for c in enum.group(1).split(",")} - {"wakeLight"} | {"wake-light"}
-        registry = {k["room_kind"] for k in KINDS["kinds"] if k["family"] == "room-card"}
+        enum = re.search(r"enum ServerUIRemoteFamily[^{]*\{(.*?)\n\}", text, re.S)
+        self.assertIsNotNone(enum)
+        native = set()
+        for line in re.findall(r"^\s*case\s+(.+)$", enum.group(1), re.M):
+            for case in line.split(","):
+                match = re.fullmatch(r"\s*(\w+)(?:\s*=\s*\"([^\"]+)\")?\s*", case)
+                self.assertIsNotNone(match, case)
+                native.add(match.group(2) or match.group(1))
+        registry = {k["room_kind"] for k in KINDS["kinds"] if k.get("room_kind")}
         self.assertEqual(registry, native)
 
     def test_state_style_kinds_match_the_generic_style_fixtures(self):

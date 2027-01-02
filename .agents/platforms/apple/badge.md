@@ -1,16 +1,16 @@
 # App icon badge
 
-> **What:** the home-screen icon's badge shows the same number as the Profile button's attention badge. **Read when:** touching the badge, `ShellAttention`, or push payload `aps.badge`.
+> **What:** the home-screen icon's badge is separate from authored shell badges. **Read when:** touching the badge or push payload `aps.badge`.
 
 Owner request (2026-10-20).
 
 ## The number
 
-`ShellAttention.count(store:viewerUserId:)` (`HassUI/App/Push/AppIconBadgeSync.swift`): the viewer's overdue chores plus expired food (`ProfileSummary.counts(...).attention`); 0 until the viewer is a known resident. `ShellHeaderButtons` passes the same value to `ProfileButton`.
+`AppIconBadgeSync.update(count:)` has no production caller. The shell Profile badge is authored in the publication, not derived from house entities. `ProfileSummary.counts` remains for the Summary sheet tabs.
 
 ## While the app runs
 
-- `MainTabView` has a `.task(id:)` keyed on the count and the setting; it calls `AppIconBadgeSync.shared.update(count:)`, which calls `UNUserNotificationCenter.setBadgeCount(_:)` (iOS 16+) and skips repeats.
+- `AppIconBadgeSync.shared.update(count:)` calls `UNUserNotificationCenter.setBadgeCount(_:)` (iOS 16+) and skips repeats when invoked; it is currently unwired.
 - Authorization already includes `.badge` (`SystemPushPlatform`).
 - `AppSession.signOut` calls `AppIconBadgeSync.shared.clear()` (badge 0).
 - Settings -> Appearance -> "Show count on app icon" (`showAppIconBadge`, default on). Off sets the badge to 0.

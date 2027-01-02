@@ -79,6 +79,7 @@ public protocol ServerUIFormFlowReading: Sendable {
 public protocol ServerUIReading {
     /// The value at `path` of a declared source (`["state"]` or `["attributes", ...]` for a Home Assistant entity).
     func read(sourceId: String, path: [String]) -> ServerUIReadResult
+    func read(sourceId: String, path: [String], key: String?) -> ServerUIReadResult
     func readRecords(providerId: String) -> (state: String, records: [JSONValue])
     /// As ``read(sourceId:path:)``, but a Home Assistant entity whose state is `unavailable` reads as that text, as `unknown` does (`sh.count@1`: a
     /// `state` test over an entry may ask for the words `unavailable` and `unknown`). Only the entries of a count read this way; every other rule
@@ -127,6 +128,9 @@ public protocol ServerUIReading {
 }
 
 public extension ServerUIReading {
+    func read(sourceId: String, path: [String], key: String?) -> ServerUIReadResult {
+        key == nil ? read(sourceId: sourceId, path: path) : .unavailable
+    }
     func readRecords(providerId: String) -> (state: String, records: [JSONValue]) { ("unavailable", []) }
     func readStateText(sourceId: String, path: [String]) -> ServerUIReadResult { read(sourceId: sourceId, path: path) }
     func readRaw(sourceId: String) -> ServerUIReadResult { .unavailable }
@@ -164,6 +168,7 @@ struct ServerUIScopedReading: ServerUIReading {
     var controlValues: [String: JSONValue] { base.controlValues }
     var formFlow: (any ServerUIFormFlowReading)? { base.formFlow }
     func read(sourceId: String, path: [String]) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path) }
+    func read(sourceId: String, path: [String], key: String?) -> ServerUIReadResult { base.read(sourceId: sourceId, path: path, key: key) }
     func readStateText(sourceId: String, path: [String]) -> ServerUIReadResult { base.readStateText(sourceId: sourceId, path: path) }
     func readRaw(sourceId: String) -> ServerUIReadResult { base.readRaw(sourceId: sourceId) }
     func readChanged(sourceId: String) -> ServerUIReadResult { base.readChanged(sourceId: sourceId) }

@@ -4,10 +4,10 @@
  "kinds": [
   {
    "id": "room-air",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "air",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "sensor",
    "state_sets": [
@@ -23,14 +23,14 @@
    ],
    "free_text": null,
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-appliance",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "appliance",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "switch",
    "state_sets": [
@@ -44,14 +44,14 @@
    ],
    "free_text": null,
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-fan",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "fan",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "fan",
    "state_sets": [
@@ -65,14 +65,14 @@
    ],
    "free_text": null,
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-grill",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "grill",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "switch",
    "state_sets": [
@@ -86,14 +86,14 @@
    ],
    "free_text": null,
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-laundry",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "laundry",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "sensor",
    "state_sets": [],
@@ -105,14 +105,14 @@
    ],
    "free_text": "demo_cycle_status",
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-light",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "light",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "light",
    "state_sets": [
@@ -126,14 +126,14 @@
    ],
    "free_text": null,
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-media",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "media",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "media_player",
    "state_sets": [
@@ -147,14 +147,14 @@
    ],
    "free_text": null,
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-power",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "power",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "input_boolean",
    "state_sets": [
@@ -168,14 +168,14 @@
    ],
    "free_text": "demo_power_status",
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-vacuum",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "vacuum",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "vacuum",
    "state_sets": [
@@ -189,14 +189,14 @@
    ],
    "free_text": null,
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-vent",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "vent",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "cover",
    "state_sets": [
@@ -210,14 +210,14 @@
    ],
    "free_text": null,
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "room-wake-light",
-   "family": "room-card",
+   "family": "remote-family",
    "room_kind": "wake-light",
    "node_types": [
-    "room-card"
+    "state-tile"
    ],
    "domain": "sensor",
    "state_sets": [],
@@ -229,7 +229,7 @@
    ],
    "free_text": "demo_alarm_status",
    "evaluator": "room-text",
-   "old": "RoomFormat"
+   "old": "test-room-text"
   },
   {
    "id": "style-lock",
@@ -478,20 +478,14 @@
   "notification-permission-banner",
   "paged-row",
   "remote-image",
-  "room-chip",
-  "room-navigation-grid",
-  "room-overview-tile",
-  "room-section",
   "schedule-editor",
   "settings-control",
   "settings-link",
-  "status-chip",
   "status-pill",
   "status-rail",
   "text",
   "tile-grid",
   "vacuum-control",
-  "video",
   "video",
   "weather-panel"
  ],

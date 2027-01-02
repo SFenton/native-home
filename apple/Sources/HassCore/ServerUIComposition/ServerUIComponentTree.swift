@@ -17,7 +17,6 @@ extension ServerUICompositionDocument.Component {
         case .pagedRow(var item): item.children = all(item.children); value = .pagedRow(item)
         case .pinnedActions(var item): item.children = all(item.children); value = .pinnedActions(item)
         case .statusRail(var item): item.children = all(item.children); value = .statusRail(item)
-        case .roomSection(var item): item.children = all(item.children); value = .roomSection(item)
         case .overlay(var item): item.children = all(item.children); value = .overlay(item)
         case .stack(var item): item.children = all(item.children); value = .stack(item)
         case .repeatNode(var item): item.children = all(item.children); value = .repeatNode(item)

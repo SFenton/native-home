@@ -21,6 +21,7 @@ final class UKServerUIChrome {
     private var lastClose: D.Close?
     private var shellHeader: UKShellHeaderItems?
     private var headerDefinition: D.ShellHeader?
+    private var faces: [String: (text: String?, spoken: String?)] = [:]
 
     init(page: UKServerUIPage) { self.page = page }
 
@@ -65,6 +66,8 @@ final class UKServerUIChrome {
                         shellHeader = header
                     }
                     var state = source.state()
+                    state.profileLook = definition.profile?.look ?? .photo
+                    if let face = faces[definition.id] { state.badgeText = face.text; state.badgeSpoken = face.spoken }
                     state.inVerticalBar = rail
                     state.contentSize = page.traitCollection.preferredContentSizeCategory
                     changed = changed || shellHeader?.lastState != state
@@ -74,6 +77,11 @@ final class UKServerUIChrome {
                         var next = source.state()
                         next.inVerticalBar = page.context.shell?.inVerticalBar == true
                         next.contentSize = page.traitCollection.preferredContentSizeCategory
+                        next.profileLook = definition.profile?.look ?? .photo
+                        if case .face(let text, let spoken) = ServerUILooks.badgeFace(definition.profile?.badge, in: renderer.reader()) {
+                            self.faces[definition.id] = (text, spoken)
+                        }
+                        if let face = self.faces[definition.id] { next.badgeText = face.text; next.badgeSpoken = face.spoken }
                         if shellHeader?.lastState != next { page.refreshChrome() }
                     }
                     continue
@@ -141,6 +149,17 @@ final class UKServerUIChrome {
                 #endif
                 circles[id]?.accessibilityLabel = label
                 circles[id]?.accessibilityIdentifier = id
+                if case .button(let button) = definition, let badge = button.badgeFace {
+                    bag.observe { [weak self, weak item, weak page, weak renderer] in
+                        guard let self, let item, let page, let renderer else { return }
+                        if case .face(let text, let spoken) = ServerUILooks.badgeFace(badge, in: renderer.reader()) { self.faces[id] = (text, spoken) }
+                        let face = self.faces[id]
+                        if UKGlassEra.hasGlass, #available(iOS 26.0, *) { item.badge = UKShellHeaderItems.badge(face?.text, category: page.traitCollection.preferredContentSizeCategory) }
+                        else if let circle = self.circles[id] { UKServerUIBadgeViews.show(face?.text, on: circle) }
+                        item.accessibilityValue = face?.spoken ?? face?.text
+                        self.circles[id]?.accessibilityValue = face?.spoken ?? face?.text
+                    }
+                }
                 if let action {
                     bag.observe { [weak item, weak page, weak renderer, weak self] in
                         guard let page, let renderer else { return }

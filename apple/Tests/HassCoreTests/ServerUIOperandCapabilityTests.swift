@@ -4,7 +4,7 @@ import Testing
 
 // MARK: - The capabilities the grammar ships
 
-/// `sh.conditions@1`, `sh.app-state@1` and `sh.home-status-counts@1` are shipped, and a document declares exactly the ones it uses.
+/// `sh.conditions@1`, `sh.app-state@1` and `sh.app-state@2` are shipped, and a document declares exactly the ones it uses.
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct ServerUIOperandCapabilityTests {
@@ -41,8 +41,8 @@ struct ServerUIOperandCapabilityTests {
     }
 
     @Test func theGrammarCapabilitiesAreShipped() {
-        for id in ["sh.conditions@1", "sh.app-state@1", "sh.home-status-counts@1"] {
-            #expect(ServerUIIngestedCapabilities.grammar.contains(id))
+        for id in ["sh.conditions@1", "sh.app-state@1", "sh.app-state@2"] {
+            #expect(ServerUIIngestedCapabilities.all.contains(id))
             #expect(ServerUICompositionPublication.supportedCapabilities.contains(id))
         }
     }
@@ -68,13 +68,7 @@ struct ServerUIOperandCapabilityTests {
         }
     }
 
-    @Test func aReadOfAHomeStatusCountNeedsItsCapabilityAndAKindOfNumber() throws {
-        // The corpus case reads `count` as text: the Studio's first issue is a binding type at `/as`.
-        let wrong = try corpus("reject/home-status-counts-wrong-kind.json")
-        do { _ = try decode(wrong); Issue.record("must be refused") } catch let error as ServerUICompositionError {
-            #expect(error.code == .bindingType && error.pointer.hasSuffix("/left/as"))
-        }
-    }
+
 
     @Test func currentWeatherTextRequiresItsReadCapabilityAndAClosedField() throws {
         let json = try corpus("reject/pending-weather-current-text.json")

@@ -663,7 +663,7 @@ final class ServerUIConfiguredVacuumTests: XCTestCase {
             guard case let .report(action) = own.primitive, case let .push(route) = action else {
                 return XCTFail("Expected the decoded report route at \(fixture.sender).")
             }
-            XCTAssertEqual(route.pageId, fixture.destination)
+            XCTAssertEqual(route.pageId.literal, fixture.destination)
             XCTAssertEqual(route.origin, .sender)
             XCTAssertEqual(route.duplicate, .reuseNearest)
 
@@ -673,8 +673,8 @@ final class ServerUIConfiguredVacuumTests: XCTestCase {
                   case let .push(neighborRoute) = neighborAction else {
                 return XCTFail("Expected the neighboring decoded report route at \(fixture.sender).")
             }
-            XCTAssertEqual(neighborRoute.pageId, neighboring.destination)
-            XCTAssertNotEqual(neighborRoute.pageId, fixture.destination)
+            XCTAssertEqual(neighborRoute.pageId.literal, neighboring.destination)
+            XCTAssertNotEqual(neighborRoute.pageId.literal, fixture.destination)
 
             let outcome = try XCTUnwrap(publication.document.pages.first { $0.id == fixture.destination })
             let outcomeControl = try XCTUnwrap(outcome.surface.components.compactMap { component -> D.VacuumControl? in

@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: - Closed grammar of swipe, words and groups
+// MARK: - Closed grammar of swipe and groups
 
 extension ServerUICompositionShape {
     private static let finite = Shape.number(-Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude, integer: false)
@@ -15,12 +15,6 @@ extension ServerUICompositionShape {
         "rest": .optional(.choice(["none", "grabber"])), "zeroWord": .optional(.text(40, blank: false)),
         "zeroAction": .optional(callService), "enabledWhen": .optional(enabledWhen),
         "onDragChange": .optional(continuousAction), "onRelease": .optional(continuousAction)
-    ])
-
-    /// `props.words` of a room overview (`sh.state-words@1`).
-    static let stateWords: Shape = object([
-        "on": .optional(title), "off": .optional(title), "unavailable": .optional(title),
-        "count": .optional(.text(80, blank: false))
     ])
 
     /// `props.groups` of a `tile-grid` (`sh.grid-state-groups@1`).

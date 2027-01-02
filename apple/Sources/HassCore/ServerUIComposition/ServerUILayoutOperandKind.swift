@@ -19,7 +19,7 @@ extension ServerUIOperand {
             case .null: nil
             default: .structure
             }
-        case .read(_, _, let kind), .localState(_, let kind): kind == .number ? .number : kind == .boolean ? .boolean : kind == .list ? .structure : .string
+        case .read(_, _, let kind), .keyedRead(_, _, let kind, _), .localState(_, let kind): kind == .number ? .number : kind == .boolean ? .boolean : kind == .list ? .structure : .string
         case .viewer(let field): field == .isAdmin ? .boolean : .string
         case .format, .rawState, .lastChanged: .string
         case .listCount, .count: .number

@@ -73,6 +73,17 @@ enum UKServerUIRemoteProviders {
 @MainActor
 final class UKServerUIRemoteAtom: UIView, UKGridWrapping {
     typealias D = ServerUICompositionDocument
+    private static func family(_ kind: ServerUIRemoteFamily, icon: String) -> ColorFamily {
+        switch kind {
+        case .light, .scheduledLight: icon == "mdi:heat-wave" ? .power : .lights
+        case .air, .fan: .air
+        case .vent: .vents
+        case .cleaning, .appliance, .laundry: .cleaning
+        case .media: .media
+        case .power: .power
+        case .cooking: .cooking
+        }
+    }
     private let column = UKColumnView(spacing: HassTokens.Spacing.m)
     private let bag = UKObservationBag()
     private var definition: D.Remote?
@@ -248,7 +259,7 @@ final class UKServerUIRemoteAtom: UIView, UKGridWrapping {
                     let specs = device.action == nil ? [] : [spec]
                     let subtitle = display.isUnavailable ? unavailable : states.first { $0.value == display.state }?.label ?? device.stateLabels[display.state] ?? fallback
                     let model = UKGlassTileModel(title: self.title(remote), subtitle: subtitle, symbol: icon.drawn,
-                        family: RoomTileFace.family(remote.deviceFamily, icon: icon.drawn),
+                        family: Self.family(remote.deviceFamily, icon: icon.drawn),
                         isActive: display.isActive, isUnavailable: display.isUnavailable, isError: controller.lastCommandFailed,
                         behavior: specs.isEmpty ? .inert : .perform("device"), actions: specs.items, identifier: remote.node.id)
                     tile.configure(model, environment: UKTileEnvironment(context: context), animated: tile.window != nil,

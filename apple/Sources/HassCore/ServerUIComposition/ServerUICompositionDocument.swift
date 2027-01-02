@@ -212,7 +212,8 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         /// Shows or hides the tab by a rule; `nil` for a tab that is always there.
         public let visibleWhen: ServerUIVisibility?
         /// A count or text drawn on the tab (`sh.badges@1`); `nil` for none.
-        public var badgeValue: ServerUIOperand? = nil
+        public var badge: Badge? = nil
+        public var badgeValue: ServerUIOperand? { badge?.value }
     }
     /// The shell chrome: its bar button groups.
     public struct Chrome: Equatable, Sendable { public let groups: [ChromeGroup] }
@@ -232,7 +233,18 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case horizontalOnly = "horizontal-only"
     }
     /// A chrome item's badge; none is defined.
-    public enum Badge: String, Sendable { case none, value }
+    public struct Badge: Equatable, Sendable {
+        public var value: ServerUIOperand
+        public var spoken: ServerUIOperand?
+        public init(value: ServerUIOperand, spoken: ServerUIOperand? = nil) { self.value = value; self.spoken = spoken }
+    }
+    public enum BadgeMode: String, Sendable { case none, value }
+    public enum ProfileLook: String, Sendable { case photo, initials, symbol }
+    public struct ShellProfile: Equatable, Sendable {
+        public var look: ProfileLook?
+        public var badge: Badge?
+        public init(look: ProfileLook? = nil, badge: Badge? = nil) { self.look = look; self.badge = badge }
+    }
     /// A group of chrome items with one placement and a horizontal and a vertical grouping policy.
     public struct ChromeGroup: Equatable, Sendable {
         public let id: String
@@ -257,9 +269,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let visibility: Visibility
         public let priority: Priority
         public let rail: Rail
-        public let badge: Badge
-        /// The badge's value (`sh.badges@1`), when `badge` says `value` in the document; `nil` for none.
-        public var badgeValue: ServerUIOperand? = nil
+        public var badge: BadgeMode
+        public var badgeFace: Badge? = nil
+        public var badgeValue: ServerUIOperand? { badgeFace?.value }
         public let action: Action
     }
     /// The canonical Quick Links, Profile and connection-state group, with authored destinations.
@@ -268,6 +280,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let visibility: Visibility
         public let quickLinksAction: Action
         public let profileAction: Action
+        public var profile: ShellProfile? = nil
     }
     /// One item of a chrome group: the shell menu, a button or the shell header.
     public enum ChromeItem: Equatable, Sendable {
@@ -403,11 +416,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case haEntity(id: String, entityId: EntityValue)
         case householdAwayStatus(id: String, entityId: String)
         case inventorySummary(id: String, configuration: InventorySummary)
-        case homeStatus(id: String, configuration: HomeStatus)
         case homeWeather(id: String, configuration: HomeWeather)
         case climate(id: String, configuration: ServerUIClimateSource)
         case todoCounts(id: String, configuration: TodoCounts)
-        case roomNavigation(id: String, configuration: RoomNavigation)
         case roomDevice(id: String, descriptor: ServerUIRoomDeviceDescriptor)
         case deviceProvider(id: String, descriptor: ServerUIDeviceProviderDescriptor)
         case bedroom(id: String, providerId: String, kind: ServerUIBedroomControl.ProviderKind)
@@ -427,9 +438,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             switch self {
             case .haEntity(let id, _),
                  .inventorySummary(let id, _),
-                 .homeStatus(let id, _), .homeWeather(let id, _),
+                 .homeWeather(let id, _),
                  .climate(let id, _), .todoCounts(let id, _),
-                 .roomNavigation(let id, _), .roomDevice(let id, _), .deviceProvider(let id, _), .bedroom(let id, _, _),
+                 .roomDevice(let id, _), .deviceProvider(let id, _), .bedroom(let id, _, _),
                  .mediaRemote(let id, _), .sprinklerState(let id, _), .vacuum(let id, _),
                  .inventoryList(let id, _), .todoCollection(let id, _), .householdAwayStatus(let id, _),
                  .profileAccount(let id), .stream(let id, _), .settingsProvider(let id, _), .appState(let id, _), .pipeline(let id, _): id
@@ -439,9 +450,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             switch self {
             case .haEntity(_, let value): value
             case .householdAwayStatus(_, let value): .literal(value)
-            case .inventorySummary, .todoCounts, .roomNavigation, .roomDevice, .deviceProvider, .bedroom,
+            case .inventorySummary, .todoCounts, .roomDevice, .deviceProvider, .bedroom,
                  .mediaRemote, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .settingsProvider, .appState, .pipeline: nil
-            case .homeStatus, .homeWeather: nil
+            case .homeWeather: nil
             case .climate(_, let configuration): .literal(configuration.entityId)
             case .stream(_, let configuration): configuration.entityId.map { .literal($0) }
             }
@@ -482,12 +493,30 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     }
     /// A navigation push to a page, with its origin and duplicate handling.
     public struct Push: Equatable, Sendable {
-        public let pageId: String
+        public let pageId: PageTarget
         public let arguments: EmptyObject
         public let origin: Policy
         public let duplicate: Policy
-        public init(pageId: String, arguments: EmptyObject, origin: Policy, duplicate: Policy) {
+        public init(pageId: PageTarget, arguments: EmptyObject, origin: Policy, duplicate: Policy) {
             self.pageId = pageId; self.arguments = arguments; self.origin = origin; self.duplicate = duplicate
+        }
+        public init(pageId: String, arguments: EmptyObject, origin: Policy, duplicate: Policy) {
+            self.init(pageId: .page(pageId), arguments: arguments, origin: origin, duplicate: duplicate)
+        }
+    }
+    public enum PageTarget: Equatable, Sendable {
+        case page(String)
+        case item(path: [String], candidates: [String])
+        public var candidates: [String] { switch self { case .page(let id): [id]; case .item(_, let ids): ids } }
+        public var literal: String? { if case .page(let id) = self { id } else { nil } }
+        public static func == (lhs: Self, rhs: String) -> Bool { lhs.literal == rhs }
+        public func resolve(_ reader: (any ServerUIReading)?) -> String? {
+            switch self {
+            case .page(let id): return id
+            case .item(let path, let ids):
+                guard let value = reader?.item, case .string(let id) = ServerUIOperand.value(at: path, in: value), ids.contains(id) else { return nil }
+                return id
+            }
         }
     }
     /// A power toggle on a data source, with its feedback and confirmation.
@@ -545,7 +574,8 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         /// Enables the node's action only while a rule holds (`sh.enabled-when@1`); `nil` for a node that is always enabled.
         public let enabledWhen: ServerUIEnabledRule?
         /// A count or text drawn on the node's corner (`sh.badges@1`); `nil` for none. A value of 0 or empty draws nothing.
-        public var badgeValue: ServerUIOperand? = nil
+        public var badge: Badge? = nil
+        public var badgeValue: ServerUIOperand? { badge?.value }
         /// The side of the hinge a page's top-level component says it sits on while the Duo is partly folded (`sh.fold-sides@1`); `nil` leaves it to the rule.
         public var foldSide: ServerUIFoldSide? = nil
 
@@ -618,9 +648,10 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let layout: TileLayout
         public let titleLines: Int
         public let fill: TileFill
-        public let bodyHint: String?
+        public let bodyHint: StringValue?
         /// How the fill follows a rule or an entity's color (`sh.rules@1`); ``fill`` is then its `otherwise` or fallback.
         public var fillRule: ServerUIDynamicLook<TileFill>? = nil
+        public var exact = false
     }
     /// How a tile lays its text out.
     public enum TileLayout: String, Sendable {
@@ -655,8 +686,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let subtitle: StringValue
         public let presentation: TilePresentation?
         public let action: Action
-        public var roomVisibility: RoomVisibility? = nil
         public var titleProviderId: String? = nil
+        public var titleValue: StringValue? = nil
+        public var iconRule: ServerUIDynamicLook<Symbol>? = nil
     }
     /// Read-only native state copy; no auth, service, permission or feature-controller dispatch.
     public struct BootstrapMessage: Equatable, Sendable {
@@ -680,10 +712,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case infoBox(InfoBox), statusPill(StatusPill), pagedRow(PagedRow)
         case button(Button), rowCollection(RowCollection)
         case collection(Collection), form(Form), recipePart(RecipePart), pinnedActions(PinnedActions)
-        case statusChip(StatusChip), statusRail(StatusRail), roomOverviewTile(RoomOverviewTile)
+        case statusRail(StatusRail)
         case weatherPanel(WeatherPanel)
         case climate(ServerUIClimateControl)
-        case roomCard(RoomCard), roomChip(RoomCard), roomSection(RoomSection), roomNavigationGrid(RoomNavigationGrid)
         case roomDeviceControl(ServerUIRoomDeviceControl)
         case deviceControl(ServerUIDeviceControl)
         case bedroom(ServerUIBedroomControl)
@@ -723,16 +754,11 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .form(let value): value.node
             case .recipePart(let value): value.node
             case .pinnedActions(let value): value.node
-            case .statusChip(let value): value.node
             case .statusRail(let value): value.node
-            case .roomOverviewTile(let value): value.chip.node
             case .weatherPanel(let value): value.node
             case .climate(let value): value.node
             case .settingsLink(let value): value.node
             case .settingsControl(let value): value.node
-            case .roomCard(let value), .roomChip(let value): value.node
-            case .roomSection(let value): value.node
-            case .roomNavigationGrid(let value): value.node
             case .roomDeviceControl(let value): value.node
             case .deviceControl(let value): value.node
             case .bedroom(let value): value.node

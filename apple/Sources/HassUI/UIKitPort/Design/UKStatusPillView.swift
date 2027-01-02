@@ -9,7 +9,14 @@ import UIKit
 /// bag.observe { [weak pill] in pill?.configure(label: "Garage", value: store.entity(id).state, symbol: "door.garage.closed", tone: .ok) }
 /// ```
 @MainActor
-final class UKStatusPillView: UIView, UKGridMeasuring {
+final class UKStatusPillView: UIControl, UKGridMeasuring {
+    enum Placement { case rail, cell }
+    var placement: Placement = .cell { didSet { setNeedsLayout(); invalidateIntrinsicContentSize() } }
+    private let ground = CALayer()
+    private let highlight = CAGradientLayer()
+    private var fill: ChipTint?
+    private var glyph: UIColor?
+    private var action: (() -> Void)?
     private(set) var label: String
     private(set) var value: String
     private(set) var detail: String?
@@ -34,6 +41,12 @@ final class UKStatusPillView: UIView, UKGridMeasuring {
         self.tone = tone
         self.surface = surface
         super.init(frame: .zero)
+        layer.addSublayer(ground)
+        ground.masksToBounds = true
+        highlight.colors = [UIColor.white.withAlphaComponent(ChipTint.highlight).cgColor, UIColor.clear.cgColor]
+        highlight.startPoint = CGPoint(x: 0.5, y: 0); highlight.endPoint = CGPoint(x: 0.5, y: 0.5)
+        ground.addSublayer(highlight)
+        addTarget(self, action: #selector(tapped), for: .touchUpInside)
         layer.cornerRadius = HassTokens.Radius.chip
         layer.cornerCurve = .continuous
         layer.masksToBounds = true
@@ -65,12 +78,21 @@ final class UKStatusPillView: UIView, UKGridMeasuring {
         self.tone = tone
         refresh(animated: toneChanged)
     }
+    func configureStatus(fill: ChipTint?, glyph: UIColor?, action: (() -> Void)?) {
+        self.fill = fill; self.glyph = glyph; self.action = action
+        isUserInteractionEnabled = action != nil
+        accessibilityTraits = action == nil ? .staticText : .button
+        accessibilityHint = action == nil ? nil : "Opens its details"
+        refresh(animated: window != nil)
+    }
+    @objc private func tapped() { action?() }
+    override var isHighlighted: Bool { didSet { if isHighlighted != oldValue { alpha = isHighlighted ? 0.8 : 1 } } }
 
     /// The size the containers above were last told about (``UIView/ukRemeasureContainers(ifSizeChangedFrom:)``).
     private var measured = CGSize.zero
 
     private func refresh(animated: Bool) {
-        iconView.image = UKFont.symbol(symbol, style: .body, traits: traitCollection)
+        iconView.image = UKFont.symbol(symbol, style: .body, weight: .semibold, filled: fill != nil, traits: traitCollection)
         labelView.font = UKFont.preferred(.footnote, traits: traitCollection)
         valueView.font = UKFont.rowTitle(traitCollection, monospacedDigit: true)
         detailView.font = UKFont.preferred(.footnote, traits: traitCollection)
@@ -80,7 +102,14 @@ final class UKStatusPillView: UIView, UKGridMeasuring {
         pendingBar.isHidden = !valuesPending
         detailView.text = valuesPending ? nil : detail
         detailView.isHidden = valuesPending || detail == nil
-        let color = UIColor(StatusPill.colorToken(valuesPending ? .unavailable : tone))
+        let color = glyph ?? fill.map { UIColor(rgb: $0.glyph) } ?? UIColor(StatusPill.colorToken(valuesPending ? .unavailable : tone))
+        let ink = fill != nil ? UIColor.white : UKInk.primary
+        labelView.textColor = fill != nil ? .white : UKInk.secondary
+        valueView.textColor = ink
+        detailView.textColor = fill != nil ? .white : UKInk.secondary
+        ground.backgroundColor = fill.map { UIColor(rgb: $0.fill).cgColor }
+        highlight.opacity = fill == nil ? 0 : 1
+        blur.isHidden = fill != nil
         if animated, window != nil {
             MotionAudit.noteStateColor("StatusPill")
             UIView.animate(withDuration: UKMotion.stateDuration, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) { self.iconView.tintColor = color }
@@ -102,14 +131,15 @@ final class UKStatusPillView: UIView, UKGridMeasuring {
 
     private func frames(width: CGFloat) -> Frames {
         let pad = HassTokens.Spacing.m
+        let trailing = placement == .rail ? HassTokens.Spacing.l : pad
         let gap = HassTokens.Spacing.s
         let iconSize = iconView.image?.size ?? .zero
-        let textWidth = max(1, width - 2 * pad - iconSize.width - gap)
+        let textWidth = max(1, width - pad - trailing - iconSize.width - gap)
         func height(_ label: UILabel) -> CGFloat {
             ceil(label.sizeThatFits(CGSize(width: textWidth, height: CGFloat.greatestFiniteMagnitude)).height)
         }
         let labelHeight = height(labelView)
-        var y = pad
+        var y = placement == .rail ? HassTokens.Spacing.xs : pad
         let labelFrame = CGRect(x: pad + iconSize.width + gap, y: y, width: textWidth, height: labelHeight)
         y += labelHeight + 2
         var valueFrame = CGRect.zero, pendingFrame = CGRect.zero, detailFrame = CGRect.zero
@@ -127,12 +157,16 @@ final class UKStatusPillView: UIView, UKGridMeasuring {
                 y += 2 + detailHeight
             }
         }
-        let total = max(y + pad, HassTokens.minTarget)
+        let total = max(y + (placement == .rail ? HassTokens.Spacing.xs : pad), placement == .rail ? 48 : HassTokens.minTarget)
         // The icon sits on the first text baseline (`HStack(alignment: .firstTextBaseline)`).
         let baseline = labelFrame.minY + labelView.font.ascender
         let iconBaseline = iconView.image?.baselineOffsetFromBottom ?? 0
         let iconFrame = CGRect(x: pad, y: baseline - (iconSize.height - iconBaseline), width: iconSize.width, height: iconSize.height)
-        return Frames(size: CGSize(width: width, height: total), icon: iconFrame, label: labelFrame, value: valueFrame, detail: detailFrame, pending: pendingFrame)
+        let natural = max(labelView.sizeThatFits(.init(width: 10_000, height: CGFloat.greatestFiniteMagnitude)).width,
+                          valueView.sizeThatFits(.init(width: 10_000, height: CGFloat.greatestFiniteMagnitude)).width,
+                          detailView.isHidden ? 0 : detailView.sizeThatFits(.init(width: 10_000, height: CGFloat.greatestFiniteMagnitude)).width)
+        let usedWidth = placement == .rail ? min(width, ceil(pad + iconSize.width + gap + natural + trailing)) : width
+        return Frames(size: CGSize(width: usedWidth, height: total), icon: iconFrame, label: labelFrame, value: valueFrame, detail: detailFrame, pending: pendingFrame)
     }
 
     func gridHeight(forWidth width: CGFloat) -> CGFloat { frames(width: width).size.height }
@@ -151,16 +185,31 @@ final class UKStatusPillView: UIView, UKGridMeasuring {
         let width = size.width.isFinite && size.width > 0 ? min(size.width, natural) : natural
         return frames(width: max(1, width)).size
     }
+    override var intrinsicContentSize: CGSize { sizeThatFits(CGSize(width: 10_000, height: 0)) }
 
     override func layoutSubviews() {
         super.layoutSubviews()
         let frames = frames(width: bounds.width)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        ground.frame = bounds
+        ground.cornerRadius = placement == .rail ? UKChipShape.cornerRadius(height: bounds.height, title: labelView.font, summary: valueView.font) : HassTokens.Radius.chip
+        ground.cornerCurve = .continuous
+        highlight.frame = ground.bounds
+        CATransaction.commit()
         blur.frame = bounds
         iconView.frame = frames.icon
         labelView.frame = frames.label
         valueView.frame = frames.value
         detailView.frame = frames.detail
         pendingBar.frame = frames.pending
+    }
+}
+/// Corner geometry shared with the rail: wrapped text keeps the one-line radius.
+enum UKChipShape {
+    static func cornerRadius(height: CGFloat, title: UIFont?, summary: UIFont?) -> CGFloat {
+        let lines = ceil(title?.lineHeight ?? 0) + ceil(summary?.lineHeight ?? 0)
+        let oneLine = max(48, lines + 2 * HassTokens.Spacing.xs)
+        return min(height, oneLine) / 2
     }
 }
 #endif

@@ -72,30 +72,11 @@ public enum ServerUIAcceptance {
     /// - Parameters:
     ///   - value: The fallback or state appearance.
     ///   - pointer: Where it is, without a trailing slash.
-    public static func refusal(of value: ServerUICompositionDocument.StatusAppearance, at pointer: String) -> Refusal? {
-        guard let fill = value.fill.appearances else { return nil }
-        let white = ServerUIRGB(packed: 0xFFFFFF)
-        let glyphs = value.glyph.flatMap(\.appearances) ?? (light: white, dark: white)
-        for (rgb, glyph) in [(fill.light, glyphs.light), (fill.dark, glyphs.dark)] {
-            let lifted = ServerUIColorText.liftedFill(rgb.packed)
-            if ServerUIColorText.contrast(0xFFFFFF, lifted) < ServerUIColorText.textContrast {
-                return .init(code: code, pointer: pointer + "/fill")
-            }
-            if min(ServerUIColorText.contrast(glyph.packed, rgb.packed), ServerUIColorText.contrast(glyph.packed, lifted))
-                < ServerUIColorText.glyphContrast { return .init(code: code, pointer: pointer + "/glyph") }
-        }
-        return nil
-    }
+
 
     /// The first unreadable appearance of a chip, its fallback then its states.
     /// - Parameter pointer: The chip's `props` pointer.
-    public static func refusal(of chip: ServerUICompositionDocument.StatusChip, at pointer: String) -> Refusal? {
-        if let found = refusal(of: chip.fallback, at: pointer + "/fallback") { return found }
-        for (index, state) in chip.states.enumerated() {
-            if let found = refusal(of: state.appearance, at: pointer + "/states/\(index)/appearance") { return found }
-        }
-        return nil
-    }
+
 
     // MARK: Walk
 
@@ -121,10 +102,7 @@ public enum ServerUIAcceptance {
             let found: Refusal?
             switch component {
             case .statusRail(let rail): found = self.components(rail.children, at: path + "/children")
-            case .statusChip(let chip): found = refusal(of: chip, at: path + "/props")
-            case .roomOverviewTile(let tile): found = refusal(of: tile.chip, at: path + "/props")
             case .grid, .section, .pagedRow, .overlay: found = self.components(component.childComponents, at: path + "/children")
-            case .roomSection(let section): found = self.components(section.children, at: path + "/children")
             case .localTabs(let tabs):
                 found = tabs.tabs.enumerated().lazy.compactMap { self.components($0.element.children, at: path + "/tabs/\($0.offset)/children") }.first
                     ?? tabs.areas.enumerated().lazy.compactMap { self.components($0.element.children, at: path + "/blocks/\($0.offset)/children") }.first

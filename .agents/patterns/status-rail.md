@@ -2,13 +2,13 @@
 
 > **What:** the horizontal chip row under a page title. **Read when:** adding a summary chip.
 
-- Chips come from the document: a `status-chip` names its source, its looks and the sheet it opens.
+- Pills come from the document: `status-pill` names its value, optional detail, tone, icon, fill, glyph and navigation action. The rail accepts only status pills.
 - `ChipRail` lays the chips out: every width (iPhone, folded Duo, iPad, unfolded Duo) scrolls them sideways in one row across the whole page, over a hinge too; only an accessibility Dynamic Type size wraps them with `FlowLayout` (`ChipRailMode.resolve(isAccessibilitySize:)`).
   A wrapped rail on a window with a hinge stops 24 pt short of the fold (`ChipRailMetrics.trailingInset`, applied by `appliedInset(measured:hinge:mode:)` in `.wrap` only).
   Where the window is wide enough for every chip the row fits and does not scroll.
   On the unfolded Duo's two-column pages the rail sits above both columns, full page width, except at an accessibility size while partly folded: the wrapped rail is then the first block of the leading column ([section-sides](../design/section-sides.md) rule 11).
   Home, Security and the room pages' rails all use it. Chips keep their own widths so live values never shift neighbors.
-- The app knows no kind of Home chip but Lights, whose source counts its rooms' lights. Any other chip (temperature, presence, doors) is a `status-chip` the maker binds to an entity. Chips open a [room overview sheet](room-overview-sheet.md) or any other modal.
+- The rail is generic: a maker authors each `status-pill` value, icon, fill, glyph and optional navigation action. No device or room kind is hardcoded.
 - Each chip is a button with the label "<title>, <summary>" for VoiceOver and opens a sheet.
 - A chip narrower than its text wraps its title and state at word boundaries inside the capsule; it never truncates or shrinks its text (HIG Typography, Supporting Dynamic Type; section-sides verdict V1). A wrapped chip keeps the corner radius of a one-line chip at the current text size (`UKChipShape.cornerRadius`), in both chip views.
 - Chips are pills (`StatusChipButton`, `StatusChipStyle`): a capsule at least 48 pt tall (web `.headerPill`). Owner, 2026-10-13: "Page-level chips are not pills like they are in web or the Apple Home app, and need background colors." Direction G ([direction-g](../design/direction-g.md), "Status chips follow the web"): a filled chip draws its fill with a slight top highlight, a white title, state in full white, and its glyph in the tint's glyph colour; an idle chip is neutral on the thin `module`.
@@ -44,15 +44,9 @@
 
 ## Configured UIKit consumers
 
-Schema-2 compositions use `home-status@1` with explicit entity membership and the
-canonical `RoomOverview` and `RoomFormat` value helpers.
-`status-chip` authors its title, state-to-symbol/fill/glyph/text mapping, fallback,
-change-announcement policy and optional navigation destination. The source owns
-loading, empty, unavailable and privacy-redacted values; missing inactive members
-must not produce an all-clear summary. There is no house-config lookup in this path.
+Schema-2 compositions use generic `status-pill` nodes with authored text, tone, icon, fill and glyph slots. The compiler checks paired contrast for literal fills and glyphs.
 
-`status-rail` contains status or room chips and reuses `UKChipRailView`. In Studio,
-add a Status rail, then add a Status chip inside it and choose a Home Status model.
+`status-rail` contains only `status-pill` nodes, directly or through a component reference, and reuses `UKChipRailView`. In Studio, add a Status rail and then add status pills.
 The chip's source, appearances and optional navigation remain editable. Keyed updates
 retain the rail and its scroller; only a changed child identity/order calls
 `setChips`. Typography / Supporting Dynamic Type: "Make sure your layout adapts to

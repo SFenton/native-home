@@ -621,7 +621,7 @@ import Testing
         #expect(tile.presentation?.layout == .anchoredBottom)
         #expect(tile.presentation?.titleLines == 2)
         #expect(tile.presentation?.fill == .solidRGB(red: 42, green: 128, blue: 255))
-        #expect(tile.presentation?.bodyHint == "Opens the sample page")
+        #expect(tile.presentation?.bodyHint == .literal("Opens the sample page"))
     }
 
     @Test func tilePresentationRejectsInvalidOrIncompatibleInputs() throws {

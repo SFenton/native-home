@@ -48,7 +48,7 @@ final class UKBrightnessTileView: UIView, UKGridMeasuring {
     /// The swipe this tile takes. Today's callers (a room's lights, a custom light sheet, the gallery) swipe brightness by tens; a light group
     /// tile passes what its document authored, which is nil, and so no swipe, when `swipe` is absent (`sh.tile-swipe@1`).
     var swipe: UKTileSwipeConfig? = .brightness { didSet { if swipe != oldValue { installSwipe() } } }
-    /// The words the state line says (`sh.state-words@1`).
+    /// The local words the state line says.
     var words = UKLightWords() { didSet { if words != oldValue { refresh() } } }
 
     /// Every state line the tile can show, so the grid sizes it for the longest and a live change never re-spans it.

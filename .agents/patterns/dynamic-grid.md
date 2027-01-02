@@ -1,5 +1,7 @@
 # Dynamic grid
 
+An authored repeat grid's `itemAspectRatio` is a minimum height: content and AX5 text can grow past it. Navigation tiles draw their own rounded surface without a grey card clip.
+
 W06: the authored state tile is the generic action and artwork surface in a grid. The grid does not infer a device kind from its title or family.
 
 > **What:** the responsive tile grid. **Read when:** laying out tiles, cameras or quick links.

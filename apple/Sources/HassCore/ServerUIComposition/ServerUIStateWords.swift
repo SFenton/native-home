@@ -1,9 +1,8 @@
 import Foundation
 
-// MARK: - State words (`sh.state-words@1`)
+// MARK: - State words
 
-/// The words a tile says for its states (`sh.state-words@1`). An absent key draws the app's word, production's, so a document without `words` is
-/// byte-identical and draws production's text (`.agents/patterns/tile-swipe.md`, "State words").
+/// Shared token and word checks; tiles do not negotiate authored state words in a publication.
 public struct ServerUIStateWords: Equatable, Sendable {
     /// A word key.
     public enum Key: String, Sendable, CaseIterable {
@@ -27,15 +26,6 @@ public struct ServerUIStateWords: Equatable, Sendable {
         self.off = off
         self.unavailable = unavailable
         self.count = count
-    }
-
-    /// The keys each tile can draw; a key it cannot draw is refused, so no document holds a dead word.
-    /// The keys a room overview draws for a `home-status@1` projection: lights say `on` for one light and `count` for more.
-    public static func overviewKeys(projection: String) -> Set<Key> {
-        switch projection {
-        case "lights": [.on, .off, .unavailable, .count]
-        default: [.unavailable]
-        }
     }
 
     /// The word for `key`, if authored.

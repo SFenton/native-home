@@ -12,21 +12,6 @@ extension ServerUICompositionShape {
         ])
     }()
 
-    static let homeStatusSource: Shape = {
-        object([
-            "id": id, "kind": fixed("model"), "model": fixed("home-status@1"),
-            "inputs": object([
-                "projection": .choice(["lights", "entity"]),
-                "format": .choice(["summary", "room", "item", "detail"]),
-                "entityIds": array(literalEntity, 128),
-                "rangeEntityId": .optional(literalEntity)
-            ]),
-            "labels": object([
-                "idle": title, "active": title, "countSuffix": .text(80, blank: true),
-                "loading": title, "unavailable": title, "empty": title, "hidden": title
-            ])
-        ])
-    }()
     static let homeWeatherSource: Shape = {
         object([
             "id": id, "kind": fixed("model"), "model": fixed("home-weather@1"),
@@ -36,9 +21,6 @@ extension ServerUICompositionShape {
             ])
         ])
     }()
-    static let statusAppearance: Shape = {
-        object(["icon": symbolSlot, "glyph": .optional(solidSlot), "fill": fillSlot])
-    }()
     /// A home navigation action, or one chosen by rule (`sh.action-rules@1`).
     static let ruledHomeNavigationAction: Shape = {
         guard case .variant(let key, let variants) = homeNavigationAction else { return homeNavigationAction }
@@ -46,13 +28,6 @@ extension ServerUICompositionShape {
         return .variant(key, variants.merging(["conditional": object([
             "type": fixed("conditional"), "cases": array(object(["when": predicate, "then": homeNavigationAction]), 16, minimum: 1),
             "otherwise": choice])]) { $1 })
-    }()
-    static let statusProps: [String: Shape] = {
-        [
-            "sourceId": id, "states": array(object([
-                "state": .text(80, blank: false), "appearance": statusAppearance, "text": .optional(title)
-            ]), 32), "fallback": statusAppearance, "announcement": .choice(["none", "value-change"])
-        ]
     }()
     static let weatherProps: Shape = {
         object([

@@ -100,7 +100,7 @@ extension ServerUIOperand {
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.localStateReads.union(to.localStateReads)
         case .count(let entries): entries.reduce(into: Set<String>()) { $0.formUnion($1.test.localStateReads) }
         case .listIncludes(_, _, let value): value.localStateReads
-        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .draft, .result, .input, .step, .presentArg: []
+        case .literal, .read, .keyedRead, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .draft, .result, .input, .step, .presentArg: []
         }
     }
     var presentArgReads: Set<String> {
@@ -115,7 +115,7 @@ extension ServerUIOperand {
         case .date(let from, let to), .progress(let from, let to), .secondsBetween(let from, let to): from.presentArgReads.union(to.presentArgReads)
         case .count(let entries): entries.reduce(into: Set<String>()) { $0.formUnion($1.test.presentArgReads) }
         case .listIncludes(_, _, let value): value.presentArgReads
-        case .literal, .read, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .draft, .result, .input, .step, .localState: []
+        case .literal, .read, .keyedRead, .control, .controlStopper, .viewer, .item, .index, .section, .param, .clock, .rawState, .lastChanged, .listCount, .draft, .result, .input, .step, .localState: []
         }
     }
     /// The `(source, path)` reads a flow parameter makes. A flow reads only through a parameter (the typing refuses any other), so only
@@ -126,6 +126,7 @@ extension ServerUIOperand {
         case .collection(_, let args, let condition, _, let lists): args.values.flatMap(\.flowReads) + (condition?.flowReads ?? []) + (lists ?? []).flatMap(\.flowReads)
         case .presentArg, .localState: []
         case .read(let id, let path, _): [.init(sourceId: id, path: path)]
+        case .keyedRead(let id, let path, _, _): [.init(sourceId: id, path: path)]
         case .format(_, let args, _): args.values.flatMap(\.flowReads)
         case .map(let of, let cases, let otherwise): of.flowReads + cases.flatMap(\.then.flowReads) + otherwise.flowReads
         case .math(_, let args), .list(let args): args.flatMap(\.flowReads)

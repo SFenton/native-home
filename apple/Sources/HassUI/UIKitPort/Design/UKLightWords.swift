@@ -4,7 +4,7 @@ import Foundation
 
 // MARK: - The words a light tile says
 
-/// The words a light tile says for its states (`sh.state-words@1`), as plain text. An absent word is production's.
+/// The words a light tile says for its states, as plain text. An absent word is production's.
 struct UKLightWords: Equatable {
     var on: String?
     var off: String?

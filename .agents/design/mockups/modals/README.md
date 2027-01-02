@@ -47,13 +47,10 @@
 | [Recipe detail (General, Ingredients, Instructions)](food/recipe-detail-sheet/recipe-detail-sheet.html) | `recipe-detail-sheet` | shipped | iphone, duo, ipad | from `food-hub`, `recipes` |
 | [Sort Recipes (filter sheet)](food/recipe-sort-sheet/recipe-sort-sheet.html) | `recipe-sort-sheet` | shipped | iphone, duo, ipad | from `recipes` |
 
-## home (4)
+## home (1)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Lights overview](home/room-overview-lights/room-overview-lights.html) | `room-overview-lights` | shipped | iphone, duo, ipad | from `home`; opens `room-group-detail` |
-| [Occupancy overview](home/room-overview-occupancy/room-overview-occupancy.html) | `room-overview-occupancy` | shipped | iphone, duo, ipad | from `home`; opens `room-group-detail` |
-| [Room group detail (pushed in an overview sheet)](home/room-group-detail/room-group-detail.html) | `room-group-detail` | shipped | iphone, duo, ipad | from `room-overview-lights`, `room-overview-occupancy` |
 | [Weather sheet (forecast, always dark)](home/weather-sheet/weather-sheet.html) | `weather-sheet` | shipped | iphone, duo, ipad | from `home`, `weather-summary-card` |
 
 ## inventory (6)
@@ -77,20 +74,14 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Media remote sheet (Controls, Apps, Devices, Hue Sync)](media/media-remote-sheet/media-remote-sheet.html) | `media-remote-sheet` | shipped | iphone, duo, ipad | from `media`, `room-page`, `room-master-bedroom` |
+| [Media remote sheet (Controls, Apps, Devices, Hue Sync)](media/media-remote-sheet/media-remote-sheet.html) | `media-remote-sheet` | shipped | iphone, duo, ipad | from `media`, `home`, `room-master-bedroom` |
 
 ## room-devices (2)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Bathroom fan sheet](room-devices/bathroom-fan-sheet/bathroom-fan-sheet.html) | `bathroom-fan-sheet` | shipped | iphone, duo, ipad | from `room-page` |
-| [Grill (Grill Probe) sheet](room-devices/grill-sheet/grill-sheet.html) | `grill-sheet` | shipped | iphone, duo, ipad | from `room-page` |
-
-## rooms (1)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Room card sheet (groups, items, fallbacks)](rooms/room-card-sheet/room-card-sheet.html) | `room-card-sheet` | shipped | iphone, duo, ipad | from `room-page`, `room-kitchen` |
+| [Bathroom fan sheet](room-devices/bathroom-fan-sheet/bathroom-fan-sheet.html) | `bathroom-fan-sheet` | shipped | iphone, duo, ipad | from `home` |
+| [Grill (Grill Probe) sheet](room-devices/grill-sheet/grill-sheet.html) | `grill-sheet` | shipped | iphone, duo, ipad | from `home` |
 
 ## security (2)
 
@@ -118,7 +109,7 @@
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Quick Links sheet](shell/quick-links/quick-links.html) | `quick-links` | shipped | iphone, duo, ipad | from `shell-header-items`; opens `quick-links-rooms`, `quick-links-security-system` |
-| [Quick Links: Rooms grid](shell/quick-links-rooms/quick-links-rooms.html) | `quick-links-rooms` | shipped | iphone, duo, ipad | from `quick-links` |
+| [Quick Links: generic navigation grid](shell/quick-links-rooms/quick-links-rooms.html) | `quick-links-rooms` | shipped | iphone, duo, ipad | from `quick-links` |
 | [Quick Links: Security System detail](shell/quick-links-security-system/quick-links-security-system.html) | `quick-links-security-system` | shipped | iphone, duo, ipad | from `quick-links` |
 | [Sign Out couldn't complete (alert)](shell/sign-out-failed-alert/sign-out-failed-alert.html) | `sign-out-failed-alert` | shipped | iphone, duo, ipad | from `your-summary`, `ha-settings` |
 | [Sign Out of Home Assistant? (alert)](shell/sign-out-alert/sign-out-alert.html) | `sign-out-alert` | shipped | iphone, duo, ipad | from `your-summary` |
@@ -147,6 +138,6 @@
 | [Cleaning outcome report (pushed)](vacuums/vacuum-outcome-report/vacuum-outcome-report.html) | `vacuum-outcome-report` | shipped | iphone, duo, ipad | from `vacuum-sheet` |
 | [Use Area / Use Rooms (confirmation)](vacuums/vacuum-switch-dialog/vacuum-switch-dialog.html) | `vacuum-switch-dialog` | shipped | iphone, duo, ipad | from `vacuum-sheet` |
 | [Vacuum area editor (pushed)](vacuums/vacuum-area-editor/vacuum-area-editor.html) | `vacuum-area-editor` | shipped | iphone, duo, ipad | from `vacuum-sheet` |
-| [Vacuum sheet (Controls, Rooms, Auto-Clean, Dock, Info)](vacuums/vacuum-sheet/vacuum-sheet.html) | `vacuum-sheet` | shipped | iphone, duo, ipad | from `vacuums`, `room-page`; opens `vacuum-area-editor`, `vacuum-outcome-report`, `vacuum-switch-dialog` |
+| [Vacuum sheet (Controls, Rooms, Auto-Clean, Dock, Info)](vacuums/vacuum-sheet/vacuum-sheet.html) | `vacuum-sheet` | shipped | iphone, duo, ipad | from `vacuums`, `home`; opens `vacuum-area-editor`, `vacuum-outcome-report`, `vacuum-switch-dialog` |
 
 Open the local catalog with `npm run storybook` at `http://127.0.0.1:6006`. How to author or update one: [_kit/AUTHORING.md](../_kit/AUTHORING.md).

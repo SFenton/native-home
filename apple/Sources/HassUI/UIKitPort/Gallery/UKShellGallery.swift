@@ -80,7 +80,7 @@ final class UKShellHeaderGalleryPage: UKPageViewController {
         let rail = context.shell?.inVerticalBar == true
         let reconnecting = Self.environment["FENTON_GALLERY_RECONNECTING"] == "1"
         let items = header.items(for: .init(
-            profileName: name == "none" ? nil : name, attentionCount: Self.environment["FENTON_GALLERY_BADGE"].flatMap(Int.init) ?? 0,
+            profileName: name == "none" ? nil : name, badgeText: Self.environment["FENTON_GALLERY_BADGE"],
             isOffline: Self.environment["FENTON_GALLERY_OFFLINE"] == "1", reconnectingPresent: reconnecting, reconnectingLit: reconnecting,
             inVerticalBar: rail, contentSize: traitCollection.preferredContentSizeCategory))
         if rail {

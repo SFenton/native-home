@@ -2,9 +2,9 @@ import Foundation
 import Testing
 @testable import HassCore
 
-// MARK: - Swipe, words, ink and groups (`sh.tile-swipe@1`, `sh.state-words@1`, `sh.tile-ink-default@1`, `sh.grid-state-groups@1`)
+// MARK: - Swipe, word tokens, ink and groups (`sh.tile-swipe@1`, `sh.tile-ink-default@1`, `sh.grid-state-groups@1`)
 
-/// The decode rules and pure rules of the four tile-contract capabilities. The shared corpus (`ServerUIContractCorpusTests`) holds every accepted
+/// The decode rules and pure rules of the tile contracts. The shared corpus (`ServerUIContractCorpusTests`) holds every accepted
 /// and refused document; these hold what the documents decode to and the rules that have no document of their own.
 @MainActor
 struct ServerUITileContractTests {
@@ -134,18 +134,16 @@ struct ServerUITileContractTests {
 
     // MARK: Words
 
-    @Test func wordsDecodeOnTheRemainingTiles() throws {
-        let overview = try #require(components(publication("state-words-overview-lights-all-keys")).compactMap { c -> ServerUIStateWords? in
-            if case .roomOverviewTile(let tile) = c { tile.words } else { nil }
-        }.first)
-        #expect(overview.on == "Lit" && overview.off == "Dark" && overview.unavailable == "No Answer" && overview.count == "{count} Lit")
+    @Test func sharedWordTokensKeepTheirValues() {
+        let words = ServerUIStateWords(on: "Lit", off: "Dark", unavailable: "No Answer", count: "{count} Lit")
+        #expect(words[.on] == "Lit" && words[.off] == "Dark" && words[.unavailable] == "No Answer" && words[.count] == "{count} Lit")
     }
 
     @Test func eachTileTakesOnlyTheWordsItDraws() {
         let all = ServerUIStateWords(on: "A", off: "B", unavailable: "C", count: "{count}")
         func refused(_ keys: Set<ServerUIStateWords.Key>) -> [String] { all.problems(allowed: keys).map { "\($0.code.rawValue):\($0.key.rawValue)" } }
-        #expect(refused(ServerUIStateWords.overviewKeys(projection: "lights")).isEmpty)
-        #expect(refused(ServerUIStateWords.overviewKeys(projection: "entity")).count == 3)
+        #expect(refused(Set(ServerUIStateWords.Key.allCases)).isEmpty)
+        #expect(refused([.unavailable]) == ["invalid_combination:on", "invalid_combination:off", "invalid_combination:count"])
     }
 
     @Test func tokensAreRequiredWhereTheyBelong() {
@@ -164,24 +162,7 @@ struct ServerUITileContractTests {
         #expect(ServerUIStateWords(count: "{count} Lit").countText(3) == "3 Lit")
     }
 
-    @Test func aRoomOverviewSaysItsWordsAndProductionsOtherwise() {
-        let reads: [String: EntityState] = [
-            "light.demo_a": EntityState(entityId: "light.demo_a", state: "on", attributes: [:]),
-            "light.demo_b": EntityState(entityId: "light.demo_b", state: "on", attributes: [:]),
-            "light.demo_c": EntityState(entityId: "light.demo_c", state: "off", attributes: [:]),
-        ]
-        let read: RoomOverview.Read = { reads[$0] }
-        let many = RoomGroup("Den", [RoomGroupItem("A", "light.demo_a"), RoomGroupItem("B", "light.demo_b"), RoomGroupItem("C", "light.demo_c")])
-        let one = RoomGroup("Den", [RoomGroupItem("A", "light.demo_a")])
-        let none = RoomGroup("Den", [RoomGroupItem("C", "light.demo_c")])
-        #expect(RoomOverview.lightSubtitle(many, read: read) == "2 On")
-        #expect(RoomOverview.lightSubtitle(one, read: read) == "On")
-        #expect(RoomOverview.lightSubtitle(none, read: read) == "Off")
-        let words = ServerUIStateWords(on: "Lit", off: "Dark", count: "{count} Lit")
-        #expect(RoomOverview.lightSubtitle(many, read: read, words: words) == "2 Lit")
-        #expect(RoomOverview.lightSubtitle(one, read: read, words: words) == "Lit")
-        #expect(RoomOverview.lightSubtitle(none, read: read, words: words) == "Dark")
-    }
+
 
     // MARK: Ink
 

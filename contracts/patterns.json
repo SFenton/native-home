@@ -48,12 +48,31 @@
       "status": "current",
       "doc": ".agents/patterns/repeat-collection.md",
       "summary": "configured record lists, grids and strips with keyed cell reuse.",
-      "keywords": ["repeat", "collection", "keyed rows"],
+      "keywords": [
+        "repeat",
+        "collection",
+        "keyed rows"
+      ],
       "web": [],
-      "canonical": {"apple": [{"path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeatCollection.swift", "symbol": "UKServerUIRepeatCollection"}]},
-      "owns": ["apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeat*.swift"],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeatCollection.swift",
+            "symbol": "UKServerUIRepeatCollection"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeat*.swift"
+      ],
       "guards": [],
-      "related": {"patterns": ["list-row-removal", "check-row", "optimistic-actions"]},
+      "related": {
+        "patterns": [
+          "list-row-removal",
+          "check-row",
+          "optimistic-actions"
+        ]
+      },
       "supersedes": [],
       "supersededBy": null
     },
@@ -495,11 +514,11 @@
         "apple/Sources/HassDesign/ThermostatTileFace.swift",
         "apple/Sources/HassDesign/ColorFamily*.swift",
         "apple/Sources/HassDesign/FinishColor.swift",
-        "apple/Sources/HassDesign/RoomPalette.swift",
         "apple/Sources/HassDesign/LitTile.swift",
         "apple/Sources/HassDesign/BrightnessTile.swift",
         "apple/Sources/HassDesign/TileFaceInk.swift",
-        "apple/Sources/HassDesign/TileTextFit.swift"
+        "apple/Sources/HassDesign/TileTextFit.swift",
+        "apple/Sources/HassDesign/RoomPalette.swift"
       ],
       "guards": [
         {
@@ -1261,39 +1280,6 @@
       "supersededBy": null
     },
     {
-      "id": "room-overview-sheet",
-      "title": "Room overview sheet",
-      "status": "current",
-      "doc": ".agents/patterns/room-overview-sheet.md",
-      "summary": "the room-by-room sheets behind Home's Lights chip, and the room detail they push.",
-      "keywords": [
-        "room overview",
-        "lights sheet",
-        "room detail"
-      ],
-      "web": [
-        "src/pages/AtAGlancePage.tsx",
-        "LightsSheet"
-      ],
-      "canonical": {
-        "apple": [
-          {
-            "path": "apple/Sources/HassCore/Rooms/RoomOverview.swift",
-            "symbol": "RoomOverview"
-          }
-        ]
-      },
-      "owns": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKRoomOverview.swift"
-      ],
-      "guards": [],
-      "related": {
-        "patterns": []
-      },
-      "supersedes": [],
-      "supersededBy": null
-    },
-    {
       "id": "schedule-date-fields",
       "title": "Schedule date fields",
       "status": "current",
@@ -1462,7 +1448,7 @@
       "title": "Status pill",
       "status": "current",
       "doc": ".agents/patterns/status-pill.md",
-      "summary": "a read-only labeled value with a toned icon.",
+      "summary": "a labeled status value with a toned icon and optional authored navigation.",
       "keywords": [
         "status",
         "pill",
@@ -1480,6 +1466,10 @@
           {
             "path": "apple/Sources/HassDesign/StatusPill.swift",
             "symbol": "StatusPill"
+          },
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/Design/UKStatusPillView.swift",
+            "symbol": "UKStatusPillView"
           }
         ]
       },
@@ -1496,7 +1486,7 @@
       "title": "Status rail",
       "status": "current",
       "doc": ".agents/patterns/status-rail.md",
-      "summary": "the horizontal chip row under a page title.",
+      "summary": "the horizontal row of interactive status pills under a page title.",
       "keywords": [
         "chip",
         "status rail",
@@ -1524,9 +1514,7 @@
       ],
       "guards": [],
       "related": {
-        "patterns": [
-          "room-overview-sheet"
-        ]
+        "patterns": []
       },
       "supersedes": [],
       "supersededBy": null
@@ -2034,20 +2022,6 @@
               "windowsPC",
               "xbox",
               "xboxOff"
-            ],
-            "RoomGroups": [
-              "allLights"
-            ],
-            "RoomNavigation": [
-              "items",
-              "paletteIndex"
-            ],
-            "RoomOverview": [
-              "lightEntityIds"
-            ],
-            "RoomsConfig": [
-              "dishwasherProgramEntityId",
-              "pages"
             ],
             "ScriptPowerActions": [
               "all",
