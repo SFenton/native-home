@@ -21,6 +21,7 @@ struct UKMapControlItem: Equatable {
     var identifier: String
     /// A dimmed button keeps its place and does nothing.
     var isEnabled = true
+    public var selected: Bool = false
 }
 
 /// One corner's group as it draws now: a row or a column of the buttons that are visible.
@@ -190,6 +191,8 @@ extension UKMapControlsView {
             let isRow = group.axis == .row && states.count > 1
             let wanted: NSLayoutConstraint.Axis = isRow ? .horizontal : .vertical
             if states != applied || axis != wanted {
+                let same=axis == wanted && applied.count == states.count && zip(applied,states).allSatisfy { $0.0.identity == $0.1.identity }
+                if same { for (button,state) in zip(buttons.arrangedSubviews.compactMap { $0 as? Button },states) { button.update(state) }; applied=states; return }
                 applied = states
                 axis = wanted
                 icons.axis = wanted
@@ -231,10 +234,11 @@ extension UKMapControlsView {
         enum Kind: Equatable {
             case item(UKMapControlItem)
             case more([UKMapControlItem], corner: MapControlCorner)
+            var identity:String { switch self { case .item(let item): return "item:\(item.id)"; case .more(_,let corner): return "more:\(corner.rawValue)" } }
         }
 
         let iconView = UIImageView()
-        private let kind: Kind
+        private var kind: Kind
         private let onPress: (String) -> Void
 
         init(kind: Kind, onPress: @escaping (String) -> Void) {
@@ -262,6 +266,8 @@ extension UKMapControlsView {
             UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(font: .ukFont(.body, weight: .semibold)))
         }
 
+        func update(_ state:Kind) { kind=state; if case .item(let item)=state { iconView.image=Self.image(item.symbol) }; configureAccessibility(); if case .more=state { configureAction() } }
+
         private func configureAccessibility() {
             isAccessibilityElement = true
             accessibilityTraits = .button
@@ -275,9 +281,15 @@ extension UKMapControlsView {
                 largeContentTitle = item.label
                 largeContentImage = Self.image(item.symbol)
                 isEnabled = item.isEnabled
+                isSelected = item.selected
+                if item.selected { accessibilityTraits.insert(.selected) } else { accessibilityTraits.remove(.selected) }
+                iconView.tintColor = item.selected ? .systemBlue : UKDesignInk.primary
+                iconView.backgroundColor = item.selected ? UIColor.systemBlue.withAlphaComponent(0.18) : .clear
+                iconView.layer.cornerRadius = item.selected ? 12 : 0
                 if !item.isEnabled { accessibilityTraits.insert(.notEnabled) }
                 iconView.alpha = item.isEnabled ? 1 : 0.4
             case .more(_, let corner):
+                isSelected=false; accessibilityTraits.remove(.selected); iconView.tintColor=UKDesignInk.primary; iconView.backgroundColor = .clear
                 accessibilityLabel = "More Surface Controls"
                 accessibilityHint = "Shows the rest of the buttons in this corner."
                 accessibilityIdentifier = "map.controls.more.\(corner.rawValue)"
