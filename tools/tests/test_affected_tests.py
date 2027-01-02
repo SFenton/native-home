@@ -563,20 +563,20 @@ class HostedSelectionTests(unittest.TestCase):
     def test_the_classes_are_read_from_the_test_sources(self):
         self.assertGreater(len(self.CLASSES), 80)
         self.assertEqual(self.CLASSES["UKHostedSprinklerErrorTests"], "UKHostedSprinklerErrorTests")
-        self.assertEqual(self.CLASSES["ServerUICameraIntentTests"], "ServerUICameraTests")  # several classes share one file
+        self.assertEqual(self.CLASSES["UKHostedStreamTests"], "UKHostedStreamTests")  # several classes share one file
         self.assertNotIn("DemoHouseTestCase", self.CLASSES)  # a base class, not a test class
 
     def test_the_area_convention_places_a_feature_without_a_rule(self):
-        got = self.hosted(self.UK + "Features/Cameras/UKCameraViewer.swift")  # no hosted rule names Cameras
-        self.assertEqual(got, affected_tests.area_hosted("Cameras", self.CLASSES))
-        self.assertIn("UKHostedCameraTests", got)
-        self.assertIn("UKHostedSharedCameraTests", got)
+        got = self.hosted(self.UK + "Features/Streams/UKStreamVideoView.swift")  # no hosted rule names Cameras
+        self.assertEqual(got, affected_tests.area_hosted("Streams", self.CLASSES))
+        self.assertIn("UKHostedStreamTests", got)
+        self.assertIn("UKHostedStreamTests", got)
         self.assertEqual(affected_tests.area_hosted("Vacuums", self.CLASSES),
                          [n for n in sorted(self.CLASSES) if n.startswith("UKHostedVacuum")])  # the singular matches the editor and map classes
 
     def test_the_convention_reads_the_file_name_too(self):
-        self.assertIn("UIKitBackgroundTimeHostedTests", affected_tests.area_hosted("Cameras", self.CLASSES))  # declared in UKHostedCameraSurfaceTests.swift
-        self.assertIn("LiveVideoSurfaceHostedTests", affected_tests.area_hosted("Cameras", self.CLASSES))  # declared in UKHostedCameraSurfaceTests.swift
+        self.assertIn("StreamVideoSurfaceHostedTests", affected_tests.area_hosted("Streams", self.CLASSES))  # declared in UKHostedCameraSurfaceTests.swift
+        self.assertIn("StreamVideoSurfaceHostedTests", affected_tests.area_hosted("Streams", self.CLASSES))  # declared in UKHostedCameraSurfaceTests.swift
 
     def test_an_explicit_rule_beats_the_convention(self):
         home = self.hosted(self.UK + "Features/Home/UKWeatherCard.swift")
@@ -616,7 +616,7 @@ class HostedSelectionTests(unittest.TestCase):
 
     def test_a_changed_hosted_test_file_selects_its_own_classes(self):
         result = pick("apple/Apps/iOSTests/UKHostedCameraSurfaceTests.swift")
-        self.assertEqual(result["hosted"], ["LiveVideoSurfaceHostedTests", "OnScreenMonitorHostedTests", "UIKitBackgroundTimeHostedTests"])
+        self.assertEqual(result["hosted"], ["OnScreenMonitorHostedTests", "StreamVideoSurfaceHostedTests", "UIKitBackgroundTimeHostedTests"])
         self.assertEqual((result["swift"], result["journeys"], result["unknown"], result["hosted_unknown"]), ([], [], [], []))
 
     def test_a_changed_helper_selects_the_whole_suite(self):

@@ -40,7 +40,7 @@ extension ServerUICompositionShape {
     static let overlayFields: [String: Shape] = [
         "props": object(["anchors": array(object(["childId": id,
             "anchor": .choice(["top-leading", "top-trailing", "bottom-leading", "bottom-trailing", "center"]),
-            "inset": space]), ServerUIOverlay.maximumOnTop)]),
+            "inset": space, "width": .optional(.choice(["natural", "fill"]))]), ServerUIOverlay.maximumOnTop)]),
         "children": array(.component, ServerUIOverlay.maximumOnTop + 1)
     ]
 
@@ -50,9 +50,10 @@ extension ServerUICompositionShape {
                 "progress": .optional(operand), "swipe": .optional(tileSwipe),
                 "artwork": .optional(.variant("type", [
                     "asset": object(["type": fixed("asset"), "assetId": id, "placement": .optional(.choice(["icon", "fill"])),
-                                     "fit": .optional(.choice(["contain", "cover"])), "background": .optional(exactSolid)]),
-                    "entity-picture": object(["type": fixed("entity-picture"), "sourceId": id, "placement": .optional(.choice(["icon", "fill"])),
-                                              "fit": .optional(.choice(["contain", "cover"])), "background": .optional(exactSolid)])
+                                     "fit": .optional(.choice(["contain", "cover"])), "background": .optional(exactSolid), "refreshSeconds": .optional(.number(2, 3600, integer: true))]),
+                    "entity-picture": object(["type": fixed("entity-picture"), "sourceId": .optional(id), "entity": .optional(operand), "placement": .optional(.choice(["icon", "fill"])),
+                                              "fit": .optional(.choice(["contain", "cover"])), "background": .optional(exactSolid), "refreshSeconds": .optional(.number(2, 3600, integer: true))]),
+                    "http-request": object(["type": fixed("http-request"), "requestId": httpID, "params": httpParams, "placement": .optional(.choice(["icon", "fill"])), "fit": .optional(.choice(["contain", "cover"])), "background": .optional(exactSolid), "refreshSeconds": .optional(.number(2, 3600, integer: true))])
                 ])),
                 "glyphPlacement": .optional(.choice(["disc", "leading"])),
                 "bodyDiscId": .optional(id),

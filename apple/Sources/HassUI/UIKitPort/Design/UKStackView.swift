@@ -260,7 +260,7 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
         }
         let layout = ServerUIStackLayout.arrange(.init(
             axis: definition.axis, spacing: definition.spacing, groups: definition.groups, collapse: definition.collapse, children: measured.map(\.0),
-            width: Double(width), accessibilitySize: traitCollection.preferredContentSizeCategory.isAccessibilityCategory))
+            width: Double(width), accessibilitySize: traitCollection.preferredContentSizeCategory.isAccessibilityCategory, allowsSplit: SplitPolicy.allowsSplit(size: window?.bounds.size ?? bounds.size, isRegularWidth: traitCollection.horizontalSizeClass == .regular)))
         arrangement = layout
         let views = Dictionary(shown.map { ($0.id, $0.view) }, uniquingKeysWith: { first, _ in first })
         return ServerUIStackPlacement.place(layout, items: measured.map(\.1), align: definition.align, distribution: definition.distribution,

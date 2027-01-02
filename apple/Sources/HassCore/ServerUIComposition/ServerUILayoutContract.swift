@@ -80,6 +80,7 @@ public struct ServerUIOverlay: Equatable, Sendable {
         public let childId: String
         public let anchor: Anchor
         public let inset: ServerUICompositionDocument.Space
+        public var width: String = "natural"
     }
 
     public let node: ServerUICompositionDocument.Node

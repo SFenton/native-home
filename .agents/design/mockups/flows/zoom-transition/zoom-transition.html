@@ -43,7 +43,7 @@
   Mock.mount({
     kind: 'flow', id: 'zoom-transition', title: 'Zoom transition (designed, not wired)', area: 'shell', status: 'proposed',
     summary: 'The iOS 18 zoom navigation transition, designed in motion.md 4.3 for a tile that IS the thing it opens (a camera card, a recipe card, a room tile), with ZoomSource and ZoomDestination helpers in the code. No view calls them: today room tiles and cameras push or present sheets. Drawn as the design, only if the owner re-confirms.',
-    source: [ 'apple/Sources/HassUI/Features/Home/CameraGrid.swift', 'apple/Sources/HassUI/Features/Cameras/CameraViewer.swift', 'apple/Sources/HassUI/App/Motion/MotionPolicy.swift'],
+    source: [ 'apple/Sources/HassUI/UIKitPort/Features/Streams/UKStreamVideoView.swift', 'apple/Sources/HassUI/Features/Streams/StreamSnapshotSaver.swift', 'apple/Sources/HassUI/App/Motion/MotionPolicy.swift'],
     spec: ['.agents/design/motion.md', '.agents/patterns/motion.md'],
     patterns: ['motion', 'image-card'],
     hig: ['Motion', 'Navigation and search', 'Accessibility'],

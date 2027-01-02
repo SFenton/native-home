@@ -198,17 +198,19 @@ enum UKServerUIStateTileViews {
                 let local: Bool
                 switch artwork.source {
                 case .asset(let id): url = page.stagedAssetURL(id); local = true
+                case .request(let reference):
+                    let values = reference.params.mapValues { $0.evaluate(renderer.reader()).json }
+                    let params = values.compactMapValues { $0 }
+                    url = params.count == values.count ? page.context.connection.flatMap { $0.server } .flatMap { ServerUIHttpImageURL.make(server: $0, requestId: reference.requestId, params: params) } : nil
+                    local = false
+                case .entityPictureOperand(let operand):
+                    let id = operand.evaluate(renderer.reader()).json?.string
+                    let picture = id.flatMap { page.context.store.entity($0).state?.attributes["entity_picture"]?.string }
+                    url = id.flatMap { id in page.context.connection.flatMap { $0.server } .flatMap { ServerUIEntityPictureURL.make(server: $0, entity: id, attribute: picture) } }; local = false
                 case .entityPicture(let sourceID):
                     let id = renderer.bindings.entityID(for: sourceID).value
                     let picture = id.flatMap { page.context.store.entity($0).state?.attributes["entity_picture"]?.string }
-                    url = picture.flatMap { path in
-                        guard path.hasPrefix("/"), !path.hasPrefix("//"), let base = page.context.connection?.server.baseURL,
-                              let resolved = URL(string: path, relativeTo: base)?.absoluteURL,
-                              let origin = URLComponents(url: base, resolvingAgainstBaseURL: false),
-                              let target = URLComponents(url: resolved, resolvingAgainstBaseURL: false),
-                              origin.host == target.host, origin.scheme == target.scheme, origin.port == target.port else { return nil }
-                        return resolved
-                    }
+                    url = id.flatMap { id in page.context.connection.flatMap { $0.server } .flatMap { ServerUIEntityPictureURL.make(server: $0, entity: id, attribute: picture) } }
                     local = false
                 }
                 let background = artwork.background?.rgb(isDark: page.traitCollection.userInterfaceStyle == .dark).map {

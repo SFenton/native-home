@@ -25,6 +25,7 @@ public struct ServerUIRemoteImage: Equatable, Sendable {
     public let placeholderSymbol: String
     public let a11y: Accessibility
     public let action: ServerUICompositionDocument.Action?
+    public var refreshSeconds: Int? = nil
 }
 
 enum ServerUIHttpComposition {

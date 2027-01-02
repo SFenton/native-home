@@ -99,16 +99,6 @@ final class UKServerUIPreviewLiveData {
         })
     }
 
-    /// The reader and renderer lease the same canonical pool; recording still uses the rejecting caller.
-    func cameraReader(for document: ServerUICompositionDocument,
-                      pool: CameraStreamPool = .shared) -> UKCameraReadProvider {
-        let descriptors = document.dataSources.compactMap { source -> ServerUICameraDescriptor? in
-            guard case .camera(_, let configuration) = source else { return nil }
-            return configuration
-        }
-        return UKCameraReadProvider(descriptors: descriptors, connection: connection, store: connection.store, pool: pool)
-    }
-
     /// Only connection-wide changes are observed; entity deltas still update their individual boxes.
     var receipt: [String: Any] {
         ["connectionStatus": "\(connection.status)", "freshness": "\(connection.store.freshness)",

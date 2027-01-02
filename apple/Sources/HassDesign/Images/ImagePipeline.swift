@@ -227,6 +227,10 @@ public final class ImagePipeline: Sendable {
         }
     }
 
+    public func refresh(_ url: URL, maxPixel: Int) -> AsyncStream<CGImage> {
+        AsyncStream { continuation in let task = Task.detached { [self] in let (key, generation) = identity(for: url); if let data = await fetch(url, key: key, conditional: nil, generation: generation), let image = decode(data, maxPixel: Self.bucket(maxPixel)), remember(image, key: key, maxPixel: Self.bucket(maxPixel), generation: generation) { continuation.yield(image) }; continuation.finish() }; continuation.onTermination = { _ in task.cancel() } }
+    }
+
     private func load(_ url: URL, maxPixel: Int, yield: @Sendable (CGImage) -> Void) async {
         let (key, generation) = identity(for: url)
         let stored = authorization.withLock { state -> Metadata? in

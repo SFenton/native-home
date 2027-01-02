@@ -135,7 +135,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     let remoteArtwork: (String, String) -> URL?
     var stagedAssetURL: (String) -> URL?
     private let weatherReader: ServerUIWeatherReader?
-    private let cameraReader: UKCameraReadProvider?
     /// The id of the resident whose room the room nodes treat as current, if known.
     let roomResidentId: () -> String?
     private static let barHeight = UINavigationBar().sizeThatFits(CGSize(width: 1000, height: 1000)).height
@@ -320,9 +319,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          stagedAssetURL: @escaping (String) -> URL? = { _ in nil },
          roomResidentId: @escaping () -> String? = { nil },
          vacuums: UKServerUIVacuumEnvironment = .init(),
-         cameraPool: CameraStreamPool = .shared,
+         cameraPool: StreamPool = .shared,
          weatherReader: ServerUIWeatherReader? = nil,
-         cameraReader: UKCameraReadProvider? = nil,
          accountProvider: (any UKServerUIAccountProvider)? = nil,
          settingsProviders: [String: any UKServerUISettingsProvider] = [:],
          shellHeader: UKServerUIShellHeaderSource? = nil,
@@ -375,15 +373,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         self.remoteArtwork = remoteArtwork
         self.stagedAssetURL = stagedAssetURL
         self.weatherReader = weatherReader
-        self.cameraReader = cameraReader
         try Self.validateWeatherProvider(publication.document, context: context, reader: weatherReader)
-        try Self.validateCameraProvider(publication.document, context: context, reader: cameraReader)
         self.roomResidentId = roomResidentId
-        for source in publication.document.dataSources {
-            if case .camera(_, let configuration) = source, !cameraPool.accepts(configuration.camera(title: "")) {
-                throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
-            }
-        }
         self.publication = publication
         self.collections = prepared.collections
         self.records = records
@@ -403,8 +394,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         bindings = UKServerUIBindings(sources: publication.document.dataSources, context: pageContext,
                                       bedroomProviders: prepared.bedrooms, bedroomRegistry: prepared.bedroomRegistry,
                                       remoteProviders: prepared.remotes,
-                                      deviceProviders: prepared.domain,
-                                      vacuums: vacuums, cameraPool: cameraPool, weatherReader: weatherReader, cameraReader: cameraReader)
+                                      deviceProviders: prepared.domain, vacuums: vacuums, cameraPool: cameraPool, weatherReader: weatherReader)
         try bindings.validateBedroomSources(publication.document.dataSources)
         notificationSource = UKServerUINotificationSource(push: context.push)
         callRunner = UKServerUICallRunner(context: pageContext)
@@ -433,7 +423,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             guard let self, let page = self.allPages.first(where: { $0.view.window != nil }) as? UKServerUIPage,
                   let navigation = UKServerUIActionHost.navigation(action) else { return }
             try? self.perform(navigation, from: page)
-        })
+        }, player: { [weak self] id, command, owner in await self?.runPlayer(id, command: command, owner: owner) ?? .ignored })
         tabBag.logicTally = bindings.logicTally
         bindings.readerProvider = { [unowned self] in self.reader() }
         bindings.flowCollection = { [weak self] in self?.flowCollection($0) }
@@ -476,7 +466,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                         remoteProviders nextRemotes: [String: ServerUIRemoteSession]? = nil,
                         canEditBedroom nextCanEditBedroom: Bool? = nil) throws {
         try Self.validateWeatherProvider(candidate.document, context: pageContext, reader: weatherReader)
-        try Self.validateCameraProvider(candidate.document, context: pageContext, reader: cameraReader)
         let prepared = try prepareDeviceProviders(candidate, collections: nextCollections, bedrooms: nextBedrooms, remotes: nextRemotes,
                                                   canEditBedroom: nextCanEditBedroom)
         let replacementRecords = nextRecords ?? records
@@ -618,15 +607,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
     }
 
-    private static func validateCameraProvider(_ document: D, context: UKContext, reader: UKCameraReadProvider?) throws {
-        for (index, source) in document.dataSources.enumerated() {
-            guard case .camera(_, let configuration) = source else { continue }
-            guard reader?.accepts(configuration) ?? (context.connection != nil) else {
-                throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources/\(index)")
-            }
-        }
-    }
-
     private var hasFocusedBedroomInput: Bool {
         func focused(_ view: UIView) -> Bool { view.isFirstResponder || view.subviews.contains(where: focused) }
         return isViewLoaded && !bindings.bedroomProviders.isEmpty && focused(view)
@@ -760,10 +740,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 visit(component.childComponents, surfaceID: surfaceID, ancestry: ancestry + [component.node.id])
                 let source: String
                 switch component {
-                case .cameraTile(let value): source = value.sourceId
-                case .cameraVideo(let value): source = value.sourceId
-                case .cameraControls(let value): source = value.sourceId
-                case .cameraViewer(let value): source = value.sourceId
+                case .video(let value): source = value.sourceId
                 default: continue
                 }
                 result[component.node.id] = .init(surfaceID: surfaceID, sourceID: source, ancestry: ancestry, component: component)
@@ -1616,6 +1593,8 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                     self.releaseTouchesWhenSettled()
                 }
             case .domain(let action): try power(action, from: page, source: source, symbol: symbol)
+            case .player(let id, let command):
+                Task { let result = await self.runPlayer(id, command: command, owner: ObjectIdentifier(page)); completion?(result == .succeeded) }
             case .callService(let call):
                 try runCall(call, from: page, source: source, control: control, controlValues: controlValues,
                             site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
@@ -1658,7 +1637,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self) != nil
                     }, choose: { [weak self, weak page] step, message in
                         await UKServerUIActionHost.prompt(step, message: message, page: page, renderer: self)
-                    }, reader: reading) }
+                    }, reader: reading, surfaceOwner: ObjectIdentifier(page)) }
                     if outcome.state == .failed { self.callRunner.recordFailure(visual) }
                     completion?(outcome.state == .succeeded)
                 }
@@ -1743,7 +1722,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             var seen = Set<ObjectIdentifier>()
             return sequence.navigation.compactMap(UKServerUIActionHost.navigation).flatMap { exitForms($0, from: page) }
                 .filter { seen.insert(ObjectIdentifier($0)).inserted }
-        case .domain, .setLocal, .callService, .httpRequest, .conditional: pages = []
+        case .domain, .setLocal, .callService, .httpRequest, .conditional, .player: pages = []
         }
         var seen = Set<ObjectIdentifier>()
         return pages.compactMap(\.formView).filter { seen.insert(ObjectIdentifier($0)).inserted }
@@ -1770,6 +1749,17 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         }
     }
 
+    func runPlayer(_ id: String, command: String, owner: ObjectIdentifier?) async -> ServerUIActionState {
+        guard let stream = bindings.cameras[id], !stream.isPrivate else { return .ignored }
+        if command == "save-frame", !stream.canSave { return .ignored }
+        let result = await stream.command(command, owner: owner)
+        if command == "save-frame", stream.photosDenied {
+            let page = owner.flatMap { owner in allPages.compactMap { $0 as? UKServerUIPage }.first { ObjectIdentifier($0) == owner } } ?? allPages.compactMap { $0 as? UKServerUIPage }.first { $0.view.window != nil }
+            if let page { UKServerUIActionHost.photosDenied(from: page); stream.acknowledgePhotosDenied() }
+        }
+        return result
+    }
+
     /// Whether `action` can run now: not blocked by a busy command, an alert, a flight or an exit guard.
     /// - Parameters:
     ///   - action: The action to test.
@@ -1791,6 +1781,11 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         case .domain(let action):
             return bindings.bedroom(action.sourceId)?.powerSpec()?.phase == .ready
         case .push: return true
+        case .player(let id, let command):
+            guard let stream = bindings.cameras[id], !stream.isPrivate else { return false }
+            if command == "save-frame" { return stream.canSave }
+            if command == "start-pip" { stream.refreshPiP(); return stream.pip.available }
+            return true
         case .callService: return pageContext.caller != nil
         case .sequence(let sequence):
             return (!sequence.callsService || pageContext.caller != nil)

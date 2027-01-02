@@ -42,7 +42,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Home](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `room-overview-lights`, `room-overview-occupancy`, `security-system-sheet`, `camera-viewer`, `weather-sheet` |
+| [Home](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `room-overview-lights`, `room-overview-occupancy`, `security-system-sheet`, `video-player`, `weather-sheet` |
 
 ## inventory (1)
 
@@ -73,7 +73,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Security](security/security/security.html) | `security` | shipped | iphone, duo, ipad | opens `security-system-sheet`, `camera-viewer` |
+| [Security](security/security/security.html) | `security` | shipped | iphone, duo, ipad | opens `security-system-sheet`, `video-player` |
 
 ## settings (7)
 

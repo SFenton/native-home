@@ -41,7 +41,6 @@ public struct ComponentGallery {
         case backdrop
         case motion
         case shellHeader = "shell-header"
-        case cameraViewer = "camera-viewer"
         case home
         /// The state-styled tile through its states: a tile with a disc and one without (`FENTON_GALLERY=state-tile`).
         case stateTile = "state-tile"

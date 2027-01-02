@@ -47,10 +47,11 @@ public enum ServerUIStackLayout {
         public var width: Double
         /// Whether the person's text size is an accessibility size.
         public var accessibilitySize: Bool
+        public var allowsSplit = true
 
         /// Creates an input.
         public init(axis: ServerUIStack.Axis, spacing: ServerUICompositionDocument.Space, groups: [ServerUIStack.Group]? = nil, collapse: ServerUIStack.Collapse? = nil,
-                    children: [Measure], width: Double, accessibilitySize: Bool) {
+                    children: [Measure], width: Double, accessibilitySize: Bool, allowsSplit: Bool = true) {
             self.axis = axis
             self.spacing = spacing
             self.groups = groups
@@ -58,6 +59,7 @@ public enum ServerUIStackLayout {
             self.children = children
             self.width = width
             self.accessibilitySize = accessibilitySize
+            self.allowsSplit = allowsSplit
         }
     }
 
@@ -96,6 +98,7 @@ public enum ServerUIStackLayout {
         var reason: ServerUIStack.Trigger?
         if let collapse {
             if collapse.when.contains(.accessibilitySize), input.accessibilitySize { reason = .accessibilitySize }
+            else if collapse.when.contains(.singlePane), !input.allowsSplit || input.width < 608 { reason = .singlePane }
             else if collapse.when.contains(.overflow), overflows(input) { reason = .overflow }
         }
         guard let collapse, let reason else {

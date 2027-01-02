@@ -110,6 +110,7 @@ targets:
           - location
           - remote-notification
           - fetch
+          - audio
         BGTaskSchedulerPermittedIdentifiers:
           - com.sfenton.home.backgroundfetch
         UILaunchScreen:

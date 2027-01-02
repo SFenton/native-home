@@ -2,7 +2,7 @@
 > **What:** the Security tab: Security and Contact Sensors chips, the alarm card, Doors as tiles, guests, cameras (Car hidden). **Read when:** you change the door tiles or the alarm card on the page, or need the page's states on every device.
 - Mockup: [security.html](security.html) · status shipped (action and navigation tiles, #186) · reviewed 2026-10-23
 - Source: `apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStyleParts.swift`, `apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIStateTileViews.swift` (the publication authors the layout; the Studio's Security System template builds the card, see [state-styles](../../../../state-styles.md#cards-built-from-parts))
-- Spec: `.agents/pages/security/spec.md`, `ios.md`, `.agents/design/direction-g.md` · Patterns: status-rail, dynamic-grid, camera-streams, entity-tile, optimistic-actions, motion
+- Spec: `.agents/pages/security/spec.md`, `ios.md`, `.agents/design/direction-g.md` · Patterns: status-rail, dynamic-grid, video-player, entity-tile, optimistic-actions, motion
 - States covered: default, loading (pending bars on tiles, Unavailable card), refreshing, error, offline, reconnecting (and was), long-text (triggered, jam, moving doors), disarmed, armed away and night, triggered, doors open, garage sending and error, guests, car (gallery only), ax5
 - Motion: alarm mode and triggered wash (state 0.6 s), door tile fill and glyph swap, garage sequence (1 s, 2 s, 8 s timings), contact chip colour. Transitions: Security and Contact sheets, camera sheet, Disarm alert, tab cut
 - Devices: iPhone, Duo folded, Duo unfolded landscape and portrait, iPad portrait and landscape; one column; partly folded Duo: fold columns when the Studio sets Two Sides (alarm card, Doors, Guests lead; Cameras trail alone)

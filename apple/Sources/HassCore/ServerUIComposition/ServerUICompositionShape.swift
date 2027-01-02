@@ -36,6 +36,7 @@ enum ServerUICompositionShape {
         /// `cases`, which is a limit of its own. This is how the Studio reports a rule inside a union of plain and ruled forms.
         case collapsed(Shape)
         case component
+        case componentSource
         case stateTile(ordinary: Shape, wake: Shape)
         case dialControl(ordinary: Shape, bedSideTarget: Shape)
         case boundControl(
@@ -321,7 +322,7 @@ enum ServerUICompositionShape {
     /// A surface's shape: a page by default, a modal with `modal`, a level of a sheet with `level` (no route style, no presentation, no page-only fields).
     static func surface(modal: Bool = false, level: Bool = false) -> Shape {
         var fields: [String: Shape] = [
-            "id": id, "title": title, "icon": symbol, "parameters": modal ? modalParameters : arguments,
+            "id": id, "title": title, "icon": symbol, "parameters": modal ? .optional(modalParameters) : arguments,
             "layout": modal ? modalBody : level ? body : pageBody, "toolbar": toolbar, "components": array(.component, 100),
             "titleSourceId": .optional(id)
         ]
@@ -419,7 +420,7 @@ enum ServerUICompositionShape {
                 "vacuum@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("vacuum@1"), "inputs": vacuumDescriptor
                 ]),
-                "camera-stream@1": cameraSource,
+                "stream@1": streamSource,
                 "app-state@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("app-state@1"),
                     "inputs": object(["topic": .choice(ServerUIAppState.Topic.allCases.map(\.rawValue))])
@@ -535,29 +536,18 @@ enum ServerUICompositionShape {
             "action": .optional(navigationAction)
         ])
     }()
-    static let cameraSource: Shape = {
-        object([
-            "id": id, "kind": fixed("model"), "model": fixed("camera-stream@1"),
-            "inputs": object([
-                "entityId": literalEntity, "snapshotEntityId": literalEntity,
-                "rtcStreamId": .text(160, blank: false), "aspectRatio": .number(0.25, 8, integer: false),
-                "recording": .variant("type", [
-                    "disabled": object(["type": fixed("disabled")]),
-                    "script": object(["type": fixed("script"), "stateEntityId": literalEntity, "scriptEntityId": literalEntity])
-                ])
-            ]),
-            "labels": object(Dictionary(uniqueKeysWithValues: [
-                "loading", "unavailable", "hidden", "connecting", "live", "delayed", "snapshot", "retry",
-                "recordFailed", "photosTitle", "photosMessage", "settings", "cancel"
-            ].map { ($0, title) }))
-        ])
-    }()
-    static let cameraControl: Shape = {
-        object([
-            "intent": .choice(["snapshot", "sound", "record"]), "title": title, "activeTitle": title,
-            "busyTitle": title, "failureTitle": title, "icon": symbol, "activeIcon": symbol,
-            "failureIcon": symbol, "tint": .choice(["action", "danger"])
-        ])
+    static let streamSource: Shape = {
+        let path = Shape.text(240, blank: false), url = Shape.text(2_000, blank: false), name = Shape.pattern("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,159}$", 160)
+        let camera = object(["type": fixed("literal"), "value": .text(160, blank: false)])
+        return object(["id": id, "kind": fixed("model"), "model": fixed("stream@1"), "inputs": object([
+            "entityId": .optional(camera), "transports": array(.variant("type", [
+                "webrtc": object(["type": fixed("webrtc"), "signalling": .choice(["go2rtc", "whep"]), "path": .optional(path), "url": .optional(url), "stream": .optional(name)]),
+                "rtsp": object(["type": fixed("rtsp"), "url": url, "gateway": .optional(object(["path": .optional(path), "url": .optional(url)]))]),
+                "hls": object(["type": fixed("hls"), "url": .optional(url)]),
+                "mjpeg": object(["type": fixed("mjpeg"), "path": .optional(path), "url": .optional(url)])]), 4),
+            "aspectRatio": .optional(.number(0.25, 8, integer: false)), "poster": .optional(.variant("type", [
+                "entity-picture": object(["type": fixed("entity-picture"), "entityId": camera]), "http-request": httpRef])),
+            "snapshotRefreshSeconds": .optional(.number(2, 3600, integer: true))])])
     }()
     static let solidFill: Shape = {
         object(["type": fixed("solid-rgb"), "red": .number(0, 255, integer: true),
@@ -645,6 +635,7 @@ enum ServerUICompositionShape {
             "domain": domainAction,
             "set-local": object(["type": fixed("set-local"), "stateId": id, "value": localValue]),
             "call-service": .callService,
+            "player": object(["type": fixed("player"), "sourceId": id, "command": .choice(["mute", "unmute", "save-frame", "start-pip", "stop-pip", "retry"])]),
             "sequence": .json,
             "http-request": object(["type": fixed("http-request"), "requestId": httpID, "params": httpParams,
                 "body": .optional(.operand), "confirmation": .optional(confirmation), "feedback": .optional(fixed("policy")),
@@ -674,7 +665,7 @@ enum ServerUICompositionShape {
         return .variant("type", shellNodes(base: base).merging([
             "remote-image": node("remote-image", ["props": object([
                 "image": httpRef, "aspect": .choice(["1:1", "4:3", "3:2", "16:9", "card"]),
-                "fit": .choice(["cover", "contain"]), "corner": .choice(["none", "card"]), "placeholderSymbol": .text(80, blank: false)]),
+                "fit": .choice(["cover", "contain"]), "corner": .choice(["none", "card"]), "placeholderSymbol": .text(80, blank: false), "refreshSeconds": .optional(.number(2, 3600, integer: true))]),
                 "a11y": .variant("element", ["hidden": object(["element": fixed("hidden")]),
                     "image": object(["element": fixed("image"), "label": textValue(.text(240, blank: false))])]),
                 "action": .optional(ruledAction)]),
@@ -706,19 +697,9 @@ enum ServerUICompositionShape {
             "vacuum-control": node("vacuum-control", [
                 "props": object(["sourceId": id, "primitive": vacuumPrimitive])
             ]),
-            "camera-tile": node("camera-tile", [
-                "props": object(["sourceId": id, "openHint": title]), "action": action
-            ]),
-            "camera-video": node("camera-video", ["props": object(["sourceId": id])]),
-            "camera-controls": node("camera-controls", [
-                "props": object(["sourceId": id, "controls": array(cameraControl, 3, minimum: 1)])
-            ]),
-            "camera-viewer": node("camera-viewer", [
-                "props": object(["sourceId": id, "controls": array(cameraControl, 3, minimum: 1)])
-            ]),
             "video": node("video", [
-                "binding": object(["sourceId": id, "projection": fixed("camera-live@1")]),
-                "props": object(["controls": .optional(array(cameraControl, 3, minimum: 1))])
+                "props": object(["sourceId": id, "aspect": .optional(.choice(["source", "1:1", "4:3", "3:2", "16:9", "card"])), "fit": .optional(.choice(["cover", "contain"])), "corner": .optional(.choice(["none", "card"])), "placeholderSymbol": .optional(.text(80, blank: false))]),
+                "a11y": .optional(.variant("element", ["hidden": object(["element": fixed("hidden")]), "image": object(["element": fixed("image"), "label": textValue(.text(240, blank: false))])]))
             ]),
             "text": node("text", [
                 "props": object([
@@ -1014,6 +995,11 @@ enum ServerUICompositionShape {
             } else {
                 visit(value, object)
             }
+        case .componentSource:
+            if value["kind"]?.string == "model", value["model"]?.string != "stream@1" { issue(.unknownVariant); return }
+            if value["kind"]?.string == "ha-entity", value["entityId"]?["type"]?.string != "literal" { issue(.unknownVariant); return }
+            if value["kind"]?.string == "model" { visit(value, streamSource) }
+            else { visit(value, object(["id": id, "kind": fixed("ha-entity"), "entityId": object(["type": fixed("literal"), "value": .text(160, blank: false)])])) }
         case .component:
             visit(value, component)
         case .stateTile(let ordinary, let wake):

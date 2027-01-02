@@ -270,7 +270,7 @@ extension ServerUICompositionDocument.Component {
         case .stack(let value): return value.action.map { [$0] } ?? []
         case .climate(let value): return value.action.map { [$0] } ?? []
         case .button(let value): return [value.action]
-        case .boundControl(let value): return value.actions.map { .callService($0) }
+        case .boundControl(let value): return value.actions.map { .callService($0) } + [value.onAction, value.offAction, value.action].compactMap { $0?.action }.filter { if case .player = $0 { true } else { false } }
         case .dialControl(let value):
             return (value.action.map { [.callService($0)] } ?? [])
                 + value.stoppers.compactMap(\.action).map { .callService($0) }
@@ -302,7 +302,6 @@ extension ServerUICompositionDocument.Component {
             case .areaEditor(_, let use, _, let discard): return [use, discard]
             default: return []
             }
-        case .cameraTile(let value): return [value.action]
         case .stateTile(let value): return value.parts.discs.map(\.action) + (value.action.map { [$0] } ?? [])
         default: return []
         }

@@ -28,6 +28,13 @@ enum UKServerUIActionHost {
         }
     }
 
+    static func photosDenied(from page: UKServerUIPage) {
+        let alert = UIAlertController(title: "Allow Photos Access", message: "Allow access to save snapshots to Photos.", preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Open Settings", style: .default) { _ in if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } })
+        page.ukPresent(alert, identifiers: [:]) {}
+    }
+
     static func navigation(_ raw: JSONValue) -> ServerUICompositionDocument.Action? {
         typealias D = ServerUICompositionDocument
         switch raw["type"]?.string {

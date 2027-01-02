@@ -64,7 +64,7 @@ final class UKHostedGalleryVariantTests: DemoHouseTestCase {
     }
 
     func testTabletAndDuoLayouts() {
-        let variants = [Variant(.cameraViewer), Variant(.roomDevices)]
+        let variants = [Variant(.roomDevices)]
         run(variants, size: CGSize(width: 1180, height: 820))
         run(variants, size: CGSize(width: 820, height: 1180))
         run(variants, size: CGSize(width: 720, height: 540))

@@ -21,7 +21,6 @@
       "parallelizable": false,
       "selectedTests": [
         "AppIconJourneyTests",
-        "CameraViewerFitJourneyTests",
         "FeedbackJourneyTests/testBugFormPassesAudit()",
         "FeedbackJourneyTests/testBugReportDiscardConfirmKeepsEditing()",
         "FeedbackJourneyTests/testBugReportFilesTheReport()",

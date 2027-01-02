@@ -4315,8 +4315,8 @@
         "candidate": null,
         "reference": null
       },
-      "gallery_page": "camera-viewer",
-      "id": "camera-viewer",
+      "gallery_page": "video-player",
+      "id": "video-player",
       "in_scope": true,
       "kind": "modal",
       "masks": [

@@ -24,7 +24,7 @@ struct HouseConfigSourceTests {
         HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
             #expect(HomeConfig.weatherEntityId.isEmpty)
             #expect(HomeConfig.guestToggles.isEmpty)
-            #expect(HomeConfig.cameras.isEmpty)
+            #expect((HouseConfigSource.active.read { $0.home.cameras } ?? []).isEmpty)
             #expect(HouseholdSettingsConfig.Vehicle.lockEntityId.isEmpty)
             #expect(WeatherEntities.weather.isEmpty)
         }
@@ -38,7 +38,7 @@ struct HouseConfigSourceTests {
             #expect(HomeConfig.weatherEntityId == "weather.demo_demo")
             #expect(WeatherEntities.weather == "weather.demo_demo")
             #expect(HomeConfig.guestToggles == house.home.guestToggles)
-            #expect(HomeConfig.cameras == house.home.cameras)
+            #expect(HouseConfigSource.active.read { $0.home.cameras } == house.home.cameras)
             #expect(HouseholdSettingsConfig.Vehicle.lockEntityId == "lock.demo_car")
         }
     }
@@ -48,7 +48,7 @@ struct HouseConfigSourceTests {
         source.set(Self.changedHouse())
         source.set(nil)
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(HomeConfig.cameras.isEmpty)
+            #expect((HouseConfigSource.active.read { $0.home.cameras } ?? []).isEmpty)
         }
     }
 
@@ -67,7 +67,7 @@ struct HouseConfigSourceTests {
         let fired = FireCount()
         HouseConfigSource.$scoped.withValue(source) {
             withObservationTracking {
-                _ = HomeConfig.cameras
+                _ = HouseConfigSource.active.read { $0.home.cameras }
             } onChange: {
                 fired.bump()
             }
@@ -77,7 +77,7 @@ struct HouseConfigSourceTests {
         // An equal document is not a change.
         HouseConfigSource.$scoped.withValue(source) {
             withObservationTracking {
-                _ = HomeConfig.cameras
+                _ = HouseConfigSource.active.read { $0.home.cameras }
             } onChange: {
                 fired.bump()
             }

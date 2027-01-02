@@ -181,6 +181,7 @@ extension ServerUICompositionShape {
         func node(_ type: String, _ extra: [String: Shape]) -> Shape {
             object(base.merging(["type": fixed(type)]) { _, rhs in rhs }.merging(extra) { _, rhs in rhs })
         }
+        let controlAction = Shape.variant("type", ["call-service": callService, "player": object(["type": fixed("player"), "sourceId": id, "command": .choice(["mute", "unmute", "save-frame", "start-pip", "stop-pip", "retry"])])])
         let boundControl = node("bound-control", [
             "icon": .optional(symbol),
             "props": object([
@@ -209,7 +210,7 @@ extension ServerUICompositionShape {
                 "optionsFrom": .optional(optionsFrom),
                 "unavailableText": title
             ].merging(boundRowParts) { lhs, _ in lhs }),
-            "onAction": .optional(callService), "offAction": .optional(callService), "action": .optional(callService),
+            "onAction": .optional(controlAction), "offAction": .optional(controlAction), "action": .optional(controlAction),
             "onDragChange": .optional(continuousAction), "onRelease": .optional(continuousAction),
             "enabledWhen": .optional(enabledWhen)
         ])

@@ -69,7 +69,7 @@ let package = Package(
             ],
             exclude: [
                 "ContractCorpus", "GlobalChromeCorpus", "StateGolden", "ContractCorpusDepartures.txt",
-                "ServerUICameraFixture.json", "ServerUICompositionFixture.json", "ServerUIDeviceProvidersFixture.json",
+                "ServerUICompositionFixture.json", "ServerUIDeviceProvidersFixture.json",
                 "ServerUIHomeDomainsFixture.json", "ServerUIHomeFixture.json", "ServerUIPresentationFixture.json",
                 "ServerUIRecordsFixture.json", "ServerUIRemoteFixture.json", "ServerUIRoomsFixture.json",
                 "ServerUIShellAtomsFixture.json", "ServerUIShellFixture.json",

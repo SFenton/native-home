@@ -17,7 +17,6 @@ sh.app-launch-tile@1
 sh.bedside-tile-face@1
 sh.bound-climate-menus@1
 sh.bound-climate-toggle@1
-sh.camera-tile-face@1
 sh.dial-bed-side-target@1
 sh.grid-navigation-items@1
 sh.inline-alert-climate-away@1
@@ -32,7 +31,6 @@ sh.sheet-reveal@1
 sh.stack-background-action@1
 sh.tabs-visibility@1
 sh.text-ticker-wrap@1
-sh.video-camera-source@1
 sh.wake-tile-face@1
 sh.weather-briefing-reads@1
 sh.weather-current-reads@1

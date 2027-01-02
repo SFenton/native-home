@@ -92,7 +92,7 @@ final class CameraNotificationModel {
             do {
                 let path = try await connection.cameraStreamPath(entityId: entityID)
                 trace.record("content: hls path received")
-                guard let url = CameraStreamEndpoints.hlsURL(path: path, baseURL: server.baseURL) else { streamEnded(mjpeg: false); return }
+                guard let url = StreamEndpoints.hlsURL(path: path, baseURL: server.baseURL) else { streamEnded(mjpeg: false); return }
                 let item = AVPlayerItem(url: url)
                 let player = AVPlayer(playerItem: item)
                 player.isMuted = true

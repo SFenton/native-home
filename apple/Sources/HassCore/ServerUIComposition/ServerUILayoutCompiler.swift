@@ -124,7 +124,10 @@ extension ServerUICompositionCompiler {
                 add(.invalidReference, entry.path("childId"))
             } else if anchored.contains(childId) { add(.duplicateID, entry.path("childId")) }
             anchored.insert(childId)
-            try anchors.append(.init(childId: childId, anchor: entry.e("anchor"), inset: space(entry.field("inset"))))
+            var placement = try ServerUIOverlay.Placement(childId: childId, anchor: entry.e("anchor"), inset: space(entry.field("inset")))
+            placement.width = entry.value["width"]?.string ?? "natural"
+            if placement.width == "fill" { require("overlay-content") }
+            anchors.append(placement)
         }
         for (index, child) in children.enumerated() {
             let type = try child.s("type")
@@ -132,7 +135,8 @@ extension ServerUICompositionCompiler {
             guard index > 0 else { continue }
             if !anchored.contains(try child.s("id")) { add(.missingRequired, props.path("anchors")) }
             let isButton = type == "bound-control" && child.value["props"]?["kind"] == .string("button")
-            if !(isButton || ["primary-button", "status-pill", "text"].contains(type)) { add(.invalidCombination, child.path("type")) }
+            if ["stack", "symbol", "shape"].contains(type) { require("overlay-content") }
+            if !(isButton || ["primary-button", "status-pill", "text", "stack", "symbol", "shape"].contains(type)) { add(.invalidCombination, child.path("type")) }
         }
         return try .overlay(.init(node: node, anchors: anchors, children: components(c.field("children"), depth: depth + 1, gridChild: false)))
     }

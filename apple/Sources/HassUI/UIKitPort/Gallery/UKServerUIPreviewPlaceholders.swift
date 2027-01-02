@@ -26,17 +26,6 @@ enum UKServerUIPreviewPlaceholders {
         return configuration
     }
 
-    /// A camera reader that approves the document's camera sources and holds no connection: it reports offline, which the
-    /// camera face draws as its offline state. It leases nothing and has no snapshot.
-    static func cameraReader(for document: ServerUICompositionDocument) -> UKCameraReadProvider {
-        let descriptors = document.dataSources.compactMap { source -> ServerUICameraDescriptor? in
-            guard case .camera(_, let configuration) = source else { return nil }
-            return configuration
-        }
-        return UKCameraReadProvider(descriptors: descriptors, appear: { _ in }, disappear: { _ in }, retry: { _ in },
-                                    snapshotURL: { _ in nil }, offline: { true })
-    }
-
     /// A weather reader that approves the document's weather entities and reports no connection, so the panel draws its
     /// offline state over whatever the entity's own state holds. It never fetches a forecast.
     static func weatherReader(for document: ServerUICompositionDocument) -> ServerUIWeatherReader {

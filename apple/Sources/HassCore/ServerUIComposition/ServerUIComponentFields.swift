@@ -89,6 +89,7 @@ extension ServerUIComponentExpansion.Builder {
         let steps = steps(field)
         guard let last = steps.last, read(node, field: field)?.string != nil else { return nil }
         let parent = read(node, field: steps.dropLast().joined(separator: "/"))
+        if last == "value" && parent?["type"] == .string("literal") && (steps.contains("inputs") || node["kind"]?.string == "ha-entity") { return "entity-id" }
         if last == "pageId" { return "page-id" }
         if last == "modalId" { return "modal-id" }
         if last == "stateId" { return "state-id" }

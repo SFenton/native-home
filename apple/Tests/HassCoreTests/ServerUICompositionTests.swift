@@ -65,6 +65,15 @@ import Testing
         return try changing(root, "/assetManifestSha256", .string(digest))
     }
 
+    @Test func modalParametersMayBeOmittedButDeclaredValuesStayValidated() throws {
+        let original = try fixture()
+        let omitted = try changing(original, "/document/modals/0/parameters", nil)
+        let empty = try changing(original, "/document/modals/0/parameters", .object([:]))
+        #expect(try decode(omitted).document.modals[0].surface.parameters.isEmpty)
+        #expect(try decode(empty).document.modals[0].surface.parameters.isEmpty)
+        try expect(changing(original, "/document/modals/0/parameters", .string("invalid")), .invalidValue, "/document/modals/0/parameters")
+    }
+
     @Test func groupedSheetRevealRequiresAnExplicitCapability() throws {
         #expect(try decode(fixture()).document.modals.first?.presentation.groupedReveal == false)
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("accept/sheet-reveal-grouped.json")

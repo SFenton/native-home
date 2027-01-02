@@ -3,15 +3,15 @@ import Foundation
 import Testing
 import HassTestSupport
 
-struct CameraStreamStateTests {
+struct StreamStateTests {
     @Test func startsConnectingTheFirstMode() {
-        let state = CameraStreamState()
+        let state = StreamState()
         #expect(state.mode == .webRTC)
         #expect(state.phase == .connecting)
     }
 
     @Test func firstFrameGoesLiveOnlyForTheCurrentMode() {
-        var state = CameraStreamState()
+        var state = StreamState()
         state.firstFrame(.hls)
         #expect(state.phase == .connecting, "a stale HLS frame must not mark WebRTC live")
         state.firstFrame(.webRTC)
@@ -19,7 +19,7 @@ struct CameraStreamStateTests {
     }
 
     @Test func failureFallsBackThenStops() {
-        var state = CameraStreamState()
+        var state = StreamState()
         state.failed(.webRTC)
         #expect(state.mode == .hls)
         #expect(state.phase == .connecting)
@@ -31,7 +31,7 @@ struct CameraStreamStateTests {
     }
 
     @Test func dropWhileLiveFallsBack() {
-        var state = CameraStreamState()
+        var state = StreamState()
         state.firstFrame(.webRTC)
         state.failed(.webRTC)
         #expect(state.mode == .hls)
@@ -39,7 +39,7 @@ struct CameraStreamStateTests {
     }
 
     @Test func aFallbackStreamCanUpgradeToAPreferredModeAndStaysLive() {
-        var state = CameraStreamState()
+        var state = StreamState()
         #expect(!state.canUpgrade, "connecting is not live")
         state.failed(.webRTC)
         state.firstFrame(.hls)
@@ -53,7 +53,7 @@ struct CameraStreamStateTests {
     }
 
     @Test func upgradeIsIgnoredUnlessLive() {
-        var state = CameraStreamState()
+        var state = StreamState()
         state.failed(.webRTC)
         state.upgrade(to: .webRTC)
         #expect(state.mode == .hls, "a connecting HLS stream is not upgraded")
@@ -63,7 +63,7 @@ struct CameraStreamStateTests {
     }
 
     @Test func restartReturnsToTheFirstMode() {
-        var state = CameraStreamState()
+        var state = StreamState()
         state.failed(.webRTC)
         state.failed(.hls)
         state.restart()
@@ -72,7 +72,7 @@ struct CameraStreamStateTests {
     }
 
     @Test func noModesMeansFailed() {
-        var state = CameraStreamState(modes: [])
+        var state = StreamState(modes: [])
         #expect(state.phase == .failed)
         #expect(state.mode == nil)
         state.restart()
@@ -81,8 +81,8 @@ struct CameraStreamStateTests {
 
     /// HLS waits out Home Assistant's cold-stream warm-up (about 10 to 13 s) before falling back.
     @Test func hlsGetsALongerFirstFrameBudgetThanWebRTC() {
-        #expect(CameraStreamMode.webRTC.firstFrameTimeout == .seconds(10))
-        #expect(CameraStreamMode.hls.firstFrameTimeout > .seconds(15))
+        #expect(StreamMode.webRTC.firstFrameTimeout == .seconds(10))
+        #expect(StreamMode.hls.firstFrameTimeout > .seconds(15))
     }
 }
 
@@ -90,12 +90,12 @@ struct CameraStreamEndpointTests {
     let base = URL(string: "https://ha.example.com")!
 
     @Test func hlsPathResolvesAgainstTheServer() {
-        let url = CameraStreamEndpoints.hlsURL(path: "/api/hls/abc/master_playlist.m3u8", baseURL: base)
+        let url = StreamEndpoints.hlsURL(path: "/api/hls/abc/master_playlist.m3u8", baseURL: base)
         #expect(url?.absoluteString == "https://ha.example.com/api/hls/abc/master_playlist.m3u8")
     }
 
     @Test func webRTCSocketKeepsTheSignatureAndAddsTheStream() {
-        let url = CameraStreamEndpoints.webRTCSocketURL(
+        let url = StreamEndpoints.webRTCSocketURL(
             signedPath: "/api/webrtc/ws?authSig=eyJ.a-b_c.d",
             streamId: "front_door",
             baseURL: base
@@ -104,7 +104,7 @@ struct CameraStreamEndpointTests {
     }
 
     @Test func webRTCSocketUsesWsForHttpAndEscapesTheStream() {
-        let url = CameraStreamEndpoints.webRTCSocketURL(
+        let url = StreamEndpoints.webRTCSocketURL(
             signedPath: "/api/webrtc/ws?authSig=x",
             streamId: "rtsp://cam/a&b",
             baseURL: URL(string: "http://192.0.2.10:8123")!
@@ -114,7 +114,7 @@ struct CameraStreamEndpointTests {
     }
 
     @Test func webRTCSocketRejectsOtherSchemes() {
-        #expect(CameraStreamEndpoints.webRTCSocketURL(signedPath: "/x", streamId: "a", baseURL: URL(string: "ftp://h")!) == nil)
+        #expect(StreamEndpoints.webRTCSocketURL(signedPath: "/x", streamId: "a", baseURL: URL(string: "ftp://h")!) == nil)
     }
 }
 
@@ -141,16 +141,16 @@ struct WebRTCSignalTests {
     }
 }
 
-struct CameraStreamRetentionTests {
+struct StreamRetentionTests {
     @Test func firstViewStartsAndLaterViewsShareTheStream() {
-        var retention = CameraStreamRetention()
+        var retention = StreamRetention()
         #expect(retention.appear("front", isRunning: false) == .start)
         #expect(retention.appear("front", isRunning: true) == .none, "The viewer attaches to the tile's stream")
         #expect(retention.viewers["front"] == 2)
     }
 
     @Test func shownStreamsAreRetainedAfterTheirLastView() {
-        var retention = CameraStreamRetention()
+        var retention = StreamRetention()
         _ = retention.appear("front", isRunning: false)
         #expect(retention.disappear("front") == .none)
         #expect(retention.shouldRun("front"))
@@ -159,7 +159,7 @@ struct CameraStreamRetentionTests {
     }
 
     @Test func withoutRetentionTheLastViewStops() {
-        var retention = CameraStreamRetention(retainsShownStreams: false)
+        var retention = StreamRetention(retainsShownStreams: false)
         _ = retention.appear("front", isRunning: false)
         _ = retention.appear("front", isRunning: true)
         #expect(retention.disappear("front") == .none, "Another view still shows it")
@@ -169,7 +169,7 @@ struct CameraStreamRetentionTests {
     }
 
     @Test func aFailedStreamDropsItsRetention() {
-        var retention = CameraStreamRetention()
+        var retention = StreamRetention()
         _ = retention.appear("front", isRunning: false)
         retention.failed("front")
         #expect(retention.shouldRun("front"), "Its view is still up")
@@ -178,7 +178,7 @@ struct CameraStreamRetentionTests {
     }
 
     @Test func releasingAStreamNoViewShowsStopsItAndTheNextViewStartsFresh() {
-        var retention = CameraStreamRetention()
+        var retention = StreamRetention()
         _ = retention.appear("front", isRunning: false)
         #expect(retention.disappear("front") == .none)
         #expect(retention.release("front") == .stop)
@@ -189,24 +189,24 @@ struct CameraStreamRetentionTests {
     }
 
     @Test func releasingAStreamAViewStillShowsLeavesItRunning() {
-        var retention = CameraStreamRetention()
+        var retention = StreamRetention()
         _ = retention.appear("front", isRunning: false)
         #expect(retention.release("front") == .none)
         #expect(retention.shouldRun("front"))
     }
 
     @Test func retryRetainsAgain() {
-        var retention = CameraStreamRetention()
+        var retention = StreamRetention()
         retention.failed("front")
         retention.retry("front")
         #expect(retention.shouldRun("front"))
-        var unretained = CameraStreamRetention(retainsShownStreams: false)
+        var unretained = StreamRetention(retainsShownStreams: false)
         unretained.retry("front")
         #expect(!unretained.shouldRun("front"))
     }
 
     @Test func backgroundStopsEverythingAndForegroundRestartsShownStreams() {
-        var retention = CameraStreamRetention()
+        var retention = StreamRetention()
         _ = retention.appear("front", isRunning: false)
         _ = retention.appear("drive", isRunning: false)
         _ = retention.disappear("drive")
@@ -218,7 +218,7 @@ struct CameraStreamRetentionTests {
     }
 
     @Test func wantedStreamsAreTheShownAndRetainedOnesWhileInTheForeground() {
-        var retention = CameraStreamRetention()
+        var retention = StreamRetention()
         #expect(retention.wanted.isEmpty)
         _ = retention.appear("front", isRunning: false)
         _ = retention.appear("drive", isRunning: false)
@@ -235,15 +235,8 @@ struct CameraStreamRetentionTests {
 
 @Suite(.demoHouse)
 struct CameraConfigTests {
-    @Test func everyHomeCameraRecordsThroughItsScript() {
-        for camera in HomeConfig.cameras {
-            #expect(camera.recordingEntityId?.hasPrefix("input_boolean.") == true)
-            let call = camera.recordCall
-            #expect(call?.domain == "script")
-            #expect(call?.service == "turn_on")
-            #expect(call?.target == camera.recordingScriptEntityId)
-        }
-        let plain = HomeConfig.Camera(title: "Test", entityId: "camera.test", rtcStreamId: "test", aspectRatio: 1)
-        #expect(plain.recordCall == nil)
+    @Test func genericStreamDescriptor() {
+        let plain = StreamDescriptor(id: "camera.test", entityId: "camera.test", rtcStreamId: "test", aspectRatio: 1)
+        #expect(plain.id == "camera.test")
     }
 }

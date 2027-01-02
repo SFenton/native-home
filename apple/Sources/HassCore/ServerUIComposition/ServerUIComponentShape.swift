@@ -23,7 +23,7 @@ extension ServerUICompositionShape {
 
     /// A data source a component owns: a Home Assistant entity, as a literal.
     static let componentSource: Shape = {
-        object(["id": id, "kind": fixed("ha-entity"), "entityId": object(["type": fixed("literal"), "value": .text(160, blank: false)])])
+        .componentSource
     }()
 
     /// One saved component: its name, where it came from, the parameters it declares, the data sources it owns, which field of which body node or source each

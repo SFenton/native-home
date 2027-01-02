@@ -51,7 +51,7 @@ struct HouseLayoutColdLaunchTests {
         // And it is the whole layout: every facade a page reads answers the saved document, not an empty value.
         HouseConfigSource.$scoped.withValue(source) {
             let demo = DemoHouse.config
-            #expect(HomeConfig.cameras == demo.home.cameras)
+            #expect(HouseConfigSource.active.read { $0.home.cameras } == demo.home.cameras)
             #expect(ClimateConfig.rooms == demo.climate.rooms)
             #expect(RoomsConfig.pages == demo.rooms.pages && !RoomsConfig.pages.isEmpty)
             #expect(RoomNavigation.items == demo.rooms.grid.items)
@@ -83,7 +83,7 @@ struct HouseLayoutColdLaunchTests {
             #expect(expected(store.status), "the refusal reached the store: \(store.status)")
             #expect(store.current == DemoHouse.config, "the saved document is still the store's")
             #expect(state(source, store) == .content, "the page still draws the layout")
-            HouseConfigSource.$scoped.withValue(source) { #expect(HomeConfig.cameras == DemoHouse.config.home.cameras) }
+            HouseConfigSource.$scoped.withValue(source) { #expect(HouseConfigSource.active.read { $0.home.cameras } == DemoHouse.config.home.cameras) }
         }
     }
 

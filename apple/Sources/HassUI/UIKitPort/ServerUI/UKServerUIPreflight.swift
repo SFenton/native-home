@@ -180,13 +180,7 @@ enum UKServerUIPreflight {
                     try symbol(icon, at: path + "/props/primitive/icon")
                 default: break
                 }
-            case .cameraTile, .cameraVideo: break
-            case .cameraControls(let camera), .cameraViewer(let camera):
-                for (index, control) in camera.controls.enumerated() {
-                    try symbol(control.icon, at: path + "/props/controls/\(index)/icon")
-                    try symbol(control.activeIcon, at: path + "/props/controls/\(index)/activeIcon")
-                    try symbol(control.failureIcon, at: path + "/props/controls/\(index)/failureIcon")
-                }
+            case .video: break
             case .notificationBanner: break
             case .settingsControl(let control): try symbol(control.icon, at: path + "/icon")
             case .bootstrapMessage(let message): try symbol(message.icon, at: path + "/icon")

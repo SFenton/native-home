@@ -35,7 +35,7 @@
     "status-rail",
     "dynamic-grid",
     "weather",
-    "camera-streams",
+    "video-player",
     "page-backdrop"
    ],
    "status": "shipped",
@@ -82,7 +82,7 @@
     "status-rail",
     "dynamic-grid",
     "weather",
-    "camera-streams",
+    "video-player",
     "page-backdrop"
    ],
    "status": "shipped",
@@ -129,7 +129,7 @@
     "status-rail",
     "dynamic-grid",
     "weather",
-    "camera-streams",
+    "video-player",
     "page-backdrop"
    ],
    "status": "shipped",
@@ -178,7 +178,7 @@
    "patterns": [
     "status-rail",
     "dynamic-grid",
-    "camera-streams"
+    "video-player"
    ],
    "status": "shipped",
    "id": "security:tab-switch",
@@ -223,7 +223,7 @@
    "patterns": [
     "status-rail",
     "dynamic-grid",
-    "camera-streams"
+    "video-player"
    ],
    "status": "shipped",
    "id": "security:control-1",
@@ -6191,7 +6191,7 @@
    "presentation": "alert",
    "trigger": {
     "from": [
-     "camera-viewer"
+     "video-player"
     ],
     "reference": {
      "launch": "--gallery-fixture",
@@ -6223,7 +6223,7 @@
    "reduceMotion": "motion.md section 8"
   },
   {
-   "item": "camera-viewer",
+   "item": "video-player",
    "itemKind": "modal",
    "area": "cameras",
    "title": "Camera viewer (live video, always dark)",
@@ -6233,11 +6233,11 @@
     "ipad"
    ],
    "patterns": [
-    "camera-streams",
+    "video-player",
     "modal-sheet"
    ],
    "status": "shipped",
-   "id": "camera-viewer:sheet",
+   "id": "video-player:sheet",
    "kind": "sheet",
    "presentation": "sheet (page, dark; full on main, fitted in flight)",
    "trigger": {
@@ -6273,7 +6273,7 @@
    "reduceMotion": "motion.md section 8"
   },
   {
-   "item": "camera-viewer",
+   "item": "video-player",
    "itemKind": "modal",
    "area": "cameras",
    "title": "Camera viewer (live video, always dark)",
@@ -6283,11 +6283,11 @@
     "ipad"
    ],
    "patterns": [
-    "camera-streams",
+    "video-player",
     "modal-sheet"
    ],
    "status": "shipped",
-   "id": "camera-viewer:control-1",
+   "id": "video-player:control-1",
    "kind": "control",
    "trigger": {
     "from": [
@@ -6324,7 +6324,7 @@
    "reduceMotion": "motion.md section 8"
   },
   {
-   "item": "camera-viewer",
+   "item": "video-player",
    "itemKind": "modal",
    "area": "cameras",
    "title": "Camera viewer (live video, always dark)",
@@ -6334,11 +6334,11 @@
     "ipad"
    ],
    "patterns": [
-    "camera-streams",
+    "video-player",
     "modal-sheet"
    ],
    "status": "shipped",
-   "id": "camera-viewer:control-2",
+   "id": "video-player:control-2",
    "kind": "control",
    "trigger": {
     "from": [
@@ -7412,7 +7412,7 @@
     "ipad"
    ],
    "patterns": [
-    "camera-streams",
+    "video-player",
     "dynamic-grid",
     "image-cache"
    ],
@@ -7453,7 +7453,7 @@
     "ipad"
    ],
    "patterns": [
-    "camera-streams",
+    "video-player",
     "dynamic-grid",
     "image-cache"
    ],

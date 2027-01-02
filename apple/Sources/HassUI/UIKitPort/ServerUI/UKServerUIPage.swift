@@ -492,6 +492,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         formAppearanceIsSettled = true
+        renderer?.bindings.cameras.values.forEach { $0.appeared(ObjectIdentifier(self)) }
         formView?.requestInitialFocus()
     }
 
@@ -507,6 +508,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         weatherAtmosphere?.isHidden = true
         groundObservation?.pause()
         presence.isOnScreen = false
+        renderer?.bindings.cameras.values.forEach { $0.closed(ObjectIdentifier(self)) }
         syncForecastDemand()
         restNodes()
         nodes.values.compactMap { $0.view as? UKServerUILocalTabs }.forEach { $0.departed() }
@@ -650,12 +652,14 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             switch component {
             case .remoteImage(let remote):
                 if let view = entry.view as? UKServerUIRemoteImage {
-                    let reader = renderer.reader()
-                    view.configure(remote, server: renderer.pageContext.connection?.server, reader: reader,
-                        action: remote.action.map { action in { [weak renderer, weak self] in
-                            guard let renderer, let self else { return }
-                            try? renderer.activate(action, from: self, source: view)
-                        } })
+                    entry.bag.observe { [weak view, weak renderer, weak self] in
+                        guard let view, let renderer, let self else { return }
+                        view.configure(remote, server: renderer.pageContext.connection?.server, reader: renderer.reader(),
+                            action: remote.action.map { action in { [weak renderer, weak self] in
+                                guard let renderer, let self else { return }
+                                try? renderer.activate(action, from: self, source: view)
+                            } })
+                    }
                 }
             case .inlineAlert(let alert):
                 if let view = entry.view as? UKInlineAlertView {
@@ -887,14 +891,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         view.ukRemeasureContainers()
                     }
                 }
-            case .cameraTile(let camera):
-                configureCamera(component, sourceID: camera.sourceId, entry: entry)
-            case .cameraVideo(let camera):
-                configureCamera(component, sourceID: camera.sourceId, entry: entry)
-            case .cameraControls(let camera):
-                configureCamera(component, sourceID: camera.sourceId, entry: entry)
-            case .cameraViewer(let camera):
-                configureCamera(component, sourceID: camera.sourceId, entry: entry)
+            case .video(let video):
+                if let view = entry.view as? UKStreamVideoView, let source = renderer.bindings.cameras[video.sourceId] { view.configure(video, source: source) }
             case .notificationBanner(let banner):
                 if let view = entry.view as? UKNotificationPermissionPromptView {
                     entry.bag.observe { [weak view, weak renderer] in
@@ -1788,17 +1786,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         return session.isSignedIn && session.isCurrentConnection(connection)
     }
 
-    private func configureCamera(_ component: D.Component, sourceID: String, entry: UKServerUINode) {
-        guard let renderer, let view = entry.view as? UKServerUICameraView,
-              let source = renderer.bindings.cameras[sourceID] else {
-            renderer?.onError(.init(code: .unavailableSource, pointer: "/document/dataSources"))
-            return
-        }
-        view.apply(component, source: source, presenter: { [weak self] in self }, open: { [weak self] action, view in
-            guard let self else { return }
-            self.renderer?.activate(action, from: self, source: view)
-        }, error: { [weak renderer] in renderer?.onError($0) })
-    }
 
 }
 
@@ -1834,7 +1821,7 @@ final class UKServerUINode {
         case collection, form, recipePart, pinnedActions
         case statusChip, statusRail, roomOverviewTile, weatherPanel
         case stateTile, stateTileWithFeedback, climate, roomCard, roomChip, roomSection, roomNavigationGrid
-        case roomDeviceControl, deviceControl, bedroom, dialBedSideTarget, vacuum, cameraTile, cameraVideo, cameraControls, cameraViewer
+        case roomDeviceControl, deviceControl, bedroom, dialBedSideTarget, vacuum, video
         case bootstrapMessage, notificationBanner, overlay, stack, shape, symbol, repeatNode, chart, linearGauge, dial, dialControl, arcTrack
     }
 
@@ -1913,7 +1900,7 @@ final class UKServerUINode {
         case .bedroom, .dialBedSideTarget: view = UKServerUIBedroomControl()
         case .vacuum: view = UKServerUIVacuumView()
         case .accountHeader: view = UKAccountHeaderView()
-        case .cameraTile, .cameraVideo, .cameraControls, .cameraViewer: view = UKServerUICameraView()
+        case .video: view = UKStreamVideoView()
         case .notificationBanner(let banner):
             view = UKNotificationPermissionPromptView(
                 copy: .init(title: banner.node.title, message: banner.message, enable: banner.enableLabel, dismiss: banner.dismissLabel),
@@ -1941,6 +1928,7 @@ final class UKServerUINode {
         case .localControl: view = UKServerUILocalControl()
         case .boundControl(let control):
             switch (control.kind, control.surface) {
+            case (.button, .tile): view = UKGlassTileView(model: UKGlassTileModel(title: control.node.title, symbol: control.icon?.drawn ?? "play", isActive: false, identifier: control.node.id))
             case (.button, _): view = UKServerUIPrimaryButton()
             case (.toggle, .tile):
                 view = UKGlassTileView(model: UKGlassTileModel(title: control.node.title, symbol: control.icon?.drawn ?? "power",
@@ -2026,10 +2014,7 @@ final class UKServerUINode {
         case .roomNavigationGrid: .roomNavigationGrid
         case .remote: .remote
         case .accountHeader: .accountHeader
-        case .cameraTile: .cameraTile
-        case .cameraVideo: .cameraVideo
-        case .cameraControls: .cameraControls
-        case .cameraViewer: .cameraViewer
+        case .video: .video
         }
     }
 }

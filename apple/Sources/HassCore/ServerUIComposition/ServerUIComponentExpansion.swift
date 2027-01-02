@@ -67,6 +67,7 @@ struct ServerUIComponentExpansion {
     let ownSourceCount: Int
     /// Whether an entry owns a Data Flow, so the document needs `sh.repeat@1`.
     let ownsFlows: Bool
+    let ownsStreams: Bool
     private let regions: [Region]
     /// Argument pointers already refused for their value: what the compiler also finds there is the same fault, said twice.
     private let refusedArguments: Set<String>
@@ -94,6 +95,7 @@ struct ServerUIComponentExpansion {
         appendedSources = builder?.appended ?? []
         ownSourceCount = builder?.ownSourceCount ?? 0
         ownsFlows = builder?.ownsFlows ?? false
+        ownsStreams = builder?.ownsStreams ?? false
         refusedArguments = builder?.refusedArguments ?? []
     }
 
@@ -163,6 +165,11 @@ struct ServerUIComponentExpansion {
                 })
             }
         } else if let children = list(object["children"], at: "\(pointer)/children") {
+            if node["type"]?.string == "overlay", case .object(var props)? = object["props"], let anchors = props["anchors"]?.array {
+                let ids = Dictionary(zip(node["children"]?.array ?? [], children.array ?? []).compactMap { old, new in old["id"]?.string.flatMap { id in new["id"].map { (id, $0) } } }, uniquingKeysWith: { first, _ in first })
+                props["anchors"] = .array(anchors.map { anchor in guard case .object(var copy) = anchor, let id = copy["childId"]?.string, let next = ids[id] else { return anchor }; copy["childId"] = next; return .object(copy) })
+                object["props"] = .object(props)
+            }
             if node["type"]?.string == "stack", let props = object["props"] {
                 object["props"] = following(children, from: node["children"]?.array ?? [], in: props)
             }

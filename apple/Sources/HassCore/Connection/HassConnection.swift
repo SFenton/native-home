@@ -113,6 +113,8 @@ public final class HassConnection: Sendable {
     ///   - store: The store to feed.
     ///   - snapshotCache: Disk snapshot of entity states.
     ///   - route: Uses the home network address at home (``LocalServerRoute``); nil always uses the public URL.
+    public var streamToken: (@Sendable () async throws -> String)?
+
     public convenience init(server: HassServer, tokens: TokenManager, store: EntityStore, snapshotCache: EntitySnapshotCache = .init(),
                             route: LocalServerRoute? = nil, reachability: (any NetworkReachability)? = nil) {
         let socketURL = SocketURLRecord()
@@ -132,6 +134,7 @@ public final class HassConnection: Sendable {
             connection: socket,
             route: route, reachability: reachability, socketURL: socketURL
         )
+        streamToken = { try await tokens.validAccessToken() }
         authentication.socket = socket
         authentication.owner = self
     }

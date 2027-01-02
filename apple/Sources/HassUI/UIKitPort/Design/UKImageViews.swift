@@ -13,6 +13,10 @@ import UIKit
 /// Decorative: callers label the element that contains it.
 @MainActor
 final class UKCachedImageView: UIView {
+    var refreshInterval: TimeInterval? { didSet { if refreshInterval != oldValue { scheduleRefresh() } } }
+    private var refreshTask: Task<Void, Never>?
+    private var refreshKey: String?
+    private lazy var monitor = OnScreenMonitor(view: self) { [weak self] _ in self?.scheduleRefresh() }
     var url: URL? { didSet { if url != oldValue { urlChanged() } } }
     var pipeline: ImagePipeline = .shared
     override var contentMode: UIView.ContentMode { didSet { imageView.contentMode = contentMode } }
@@ -54,7 +58,7 @@ final class UKCachedImageView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    deinit { MainActor.assumeIsolated { loadTask?.cancel() } }
+    deinit { MainActor.assumeIsolated { loadTask?.cancel(); refreshTask?.cancel() } }
 
     private func showMemoryImage() {
         if let url, let cached = pipeline.memoryImage(for: url) {
@@ -77,6 +81,7 @@ final class UKCachedImageView: UIView {
         }
         updatePlaceholder()
         startLoading()
+        scheduleRefresh()
         updateReady()
     }
 
@@ -90,6 +95,7 @@ final class UKCachedImageView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        monitor.layoutDidRun()
         imageView.frame = bounds
         placeholder?.frame = bounds
         let scale = traitCollection.displayScale
@@ -97,12 +103,37 @@ final class UKCachedImageView: UIView {
         if bucket != pixelSize {
             pixelSize = bucket
             startLoading()
+            scheduleRefresh()
         }
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        monitor.windowDidChange()
         if window != nil { startLoading() } else { loadTask?.cancel(); loadTask = nil }
+        scheduleRefresh()
+    }
+
+    private func scheduleRefresh() {
+        let key = refreshInterval.flatMap { interval in url.map { "\($0.absoluteString)|\(interval)|\(pixelSize)" } }
+        guard let interval = refreshInterval, monitor.isOnScreen, window != nil, url != nil, pixelSize > 0 else {
+            refreshKey = nil; refreshTask?.cancel(); refreshTask = nil; return
+        }
+        guard key != refreshKey else { return }
+        refreshKey = key
+        refreshTask?.cancel(); refreshTask = nil
+        refreshTask = Task { [weak self, pipeline] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(interval))
+                guard !Task.isCancelled, let self, self.monitor.isOnScreen, self.window != nil,
+                      let url = self.url, self.pixelSize > 0 else { return }
+                let pixels = self.pixelSize
+                for await image in pipeline.refresh(url, maxPixel: pixels) {
+                    guard !Task.isCancelled, self.url == url else { break }
+                    self.show(UIImage(cgImage: image, scale: self.traitCollection.displayScale, orientation: .up), key: pipeline.cacheKey(for: url))
+                }
+            }
+        }
     }
 
     private func startLoading() {
@@ -152,6 +183,8 @@ final class UKRemoteImageView: UIView {
     private let cached = UKCachedImageView()
     private let placeholderView = UIImageView()
     private var useFallback = false
+    var refreshInterval: TimeInterval? { get { cached.refreshInterval } set { cached.refreshInterval = newValue } }
+    var hasImage: Bool { cached.hasImage }
     private(set) var url: URL?
     private(set) var fallbackURL: URL?
     private(set) var placeholderSymbol: String

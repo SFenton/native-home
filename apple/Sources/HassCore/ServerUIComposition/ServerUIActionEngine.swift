@@ -43,6 +43,7 @@ public struct ServerUIActionOutcome: Equatable, Sendable {
 @MainActor
 public struct ServerUIActionHost {
     public var call: @MainActor (ServerUINormalizedCall) async throws -> JSONValue
+    public var player: @MainActor (String, String, ObjectIdentifier?) async -> ServerUIActionState = { _, _, _ in .ignored }
     public var http: @MainActor (ServerUINormalizedCall) async throws -> JSONValue = { _ in throw ServerUIActionFailure.transport }
     public var sleep: @MainActor (Int) async -> Void = { try? await Task.sleep(for: .milliseconds($0)) }
     public var later: @MainActor (Int, @escaping @MainActor () -> Void) -> any ScheduledWork = { ms, work in
@@ -412,7 +413,8 @@ public final class ServerUIActionEngine {
                          choose: (@MainActor (JSONValue, String) async -> String?)? = nil,
                          results priorResults: [String: JSONValue] = [:],
                          states priorStates: [String: ServerUIFormFlow.Operation.State] = [:],
-                         reader: (any ServerUIReading)? = nil) async -> ServerUIActionOutcome {
+                         reader: (any ServerUIReading)? = nil,
+                         surfaceOwner: ObjectIdentifier? = nil) async -> ServerUIActionOutcome {
         let site = visualSite ?? controlKey
         if isSending(controlKey) { return .init(.ignored) }
         let generation = (generations[controlKey] ?? 0) + 1
@@ -489,6 +491,8 @@ public final class ServerUIActionEngine {
                         try? await refresh(.object(["sourceId": target]), timeout: 10000)
                     }
                     if let branch = step["onSuccess"]?.array { let next = await run(branch, depth: depth + 1); if next.state != .succeeded { return next } }
+                case "player":
+                    if let source = step["sourceId"]?.string, let command = step["command"]?.string { let result = await host.player(source, command, surfaceOwner); if result == .failed || result == .cancelled { return .init(result) } }
                 case "call-service":
                     operationStates[id] = .running
                     guard let domain = step["domain"]?.string, let service = step["service"]?.string else { return failure(step) }

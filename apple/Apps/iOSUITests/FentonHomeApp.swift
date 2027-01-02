@@ -102,7 +102,6 @@ enum FentonHomeApp {
     /// - Parameter passwordOnly: Ignore the token and go through the real login flow. Both paths need `FENTON_HASS_SERVER`
     ///     (``requireServer(_:)``); with only a token and `passwordOnly` set, the journey skips as it has no password.
     ///   - arguments: Extra launch arguments (e.g. ``ax5``).
-    ///   - environment: Extra launch environment (e.g. `FENTON_CAMERA_MODE`).
     ///   - readyIdentifier: What shows once signed in, when not Home (e.g. `inventory.pantry` with
     ///     `FENTON_OPEN_INVENTORY`, which pushes the page over Home).
     static func launchSignedIn(passwordOnly: Bool = false, arguments: [String] = [], environment extra: [String: String] = [:],
@@ -759,7 +758,7 @@ enum FentonHomeApp {
         // next page, whose cards still sit inside the window) and is sampled against whatever covers it.
         func walk(_ node: XCUIElementSnapshot, clips: [CGRect]) {
             // System bars (the tab bar, the folded Duo's rail) are not the app's text. A frame taller than a text line
-            // holds a photo (a recipe card, a camera tile): its median surface says nothing about the caption on it,
+            // holds a photo (a recipe card, a video tile): its median surface says nothing about the caption on it,
             // so only text-sized frames are measured.
             if node.elementType == .tabBar || node.elementType == .toolbar { return }
             // A disabled control is exempt from contrast (WCAG 1.4.3, inactive components): a tile's disc that does not apply dims

@@ -112,7 +112,7 @@ extension ServerUIComponentExpansion.Builder {
                 let first = entry.sources.firstIndex { $0["id"]?.string == id } ?? index
                 issues.append(ServerUICompositionError(.duplicateID, written(first) + "/id"))
             }
-            if let entity = source["entityId"]?["value"]?.string,
+            if source["kind"]?.string == "ha-entity", let entity = source["entityId"]?["value"]?.string,
                !ServerUICompositionShape.matches(entity, "^[a-z][a-z0-9_]*\\.[a-z0-9_]+$") {
                 issues.append(ServerUICompositionError(.invalidValue, at + "/entityId/value"))
             }
@@ -125,7 +125,7 @@ extension ServerUIComponentExpansion.Builder {
             guard case .object(var object) = source else { continue }
             object["id"] = .string(name)
             appended.append(.init(source: .object(object), reference: nil, bound: [:],
-                                  libraryPointer: index < entry.entityCount ? nil : "\(pointer)/flows/\(index - entry.entityCount)"))
+                                  libraryPointer: index < entry.entityCount ? (source["model"]?.string == "stream@1" ? "\(pointer)/sources/\(index)" : nil) : "\(pointer)/flows/\(index - entry.entityCount)"))
         }
     }
 

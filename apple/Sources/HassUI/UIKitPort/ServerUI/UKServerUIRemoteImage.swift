@@ -20,9 +20,12 @@ final class UKServerUIRemoteImage: UIControl, UKGridMeasuring {
         ratio = value.aspect.ratio
         layer.cornerRadius = value.corner.radius
         layer.cornerCurve = .continuous
-        let params = value.image.params.compactMapValues { $0.evaluate(reader).json }
+        let evaluated = value.image.params.mapValues { $0.evaluate(reader).json }
+        let params = evaluated.compactMapValues { $0 }
+        guard params.count == evaluated.count else { image.configure(url: nil, placeholderSymbol: value.placeholderSymbol); return }
         let url = server.flatMap { ServerUIHttpImageURL.make(server: $0, requestId: value.image.requestId, params: params) }
         image.configure(url: url, placeholderSymbol: value.placeholderSymbol)
+        image.refreshInterval = value.refreshSeconds.map(TimeInterval.init)
         image.contentMode = value.fit == .cover ? .scaleAspectFill : .scaleAspectFit
         if case .image(let label) = value.a11y {
             isAccessibilityElement = true

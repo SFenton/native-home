@@ -418,7 +418,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case todoCollection(id: String, configuration: TodoCollection)
         case profileAccount(id: String)
         case settingsProvider(id: String, configuration: ServerUISettingsSource)
-        case camera(id: String, configuration: ServerUICameraDescriptor)
+        case stream(id: String, configuration: ServerUIStream)
         /// Facts about the app and its window that no entity holds (`sh.app-state@1`), one source per topic.
         case appState(id: String, topic: ServerUIAppState.Topic)
         /// A Data Flow: a request, a closed list of steps and what it gives (`sh.pipeline@1`).
@@ -432,7 +432,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
                  .roomNavigation(let id, _), .roomDevice(let id, _), .deviceProvider(let id, _), .bedroom(let id, _, _),
                  .mediaRemote(let id, _), .sprinklerState(let id, _), .vacuum(let id, _),
                  .inventoryList(let id, _), .todoCollection(let id, _), .householdAwayStatus(let id, _),
-                 .profileAccount(let id), .camera(let id, _), .settingsProvider(let id, _), .appState(let id, _), .pipeline(let id, _): id
+                 .profileAccount(let id), .stream(let id, _), .settingsProvider(let id, _), .appState(let id, _), .pipeline(let id, _): id
             }
         }
         public var entityId: EntityValue? {
@@ -443,7 +443,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
                  .mediaRemote, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .settingsProvider, .appState, .pipeline: nil
             case .homeStatus, .homeWeather: nil
             case .climate(_, let configuration): .literal(configuration.entityId)
-            case .camera(_, let configuration): .literal(configuration.entityId)
+            case .stream(_, let configuration): configuration.entityId.map { .literal($0) }
             }
         }
     }
@@ -523,6 +523,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case setLocal(stateId: String, value: LocalValue)
         /// Calls any Home Assistant service on a user gesture (`sh.call-service@1`).
         case callService(ServerUICallService)
+        case player(sourceId: String, command: String)
         case sequence(ServerUIActionSequence)
         case httpRequest(ServerUIHttpAction)
         /// An action chosen by rule: the first case whose condition holds, else `otherwise` or nothing (`sh.action-rules@1`).
@@ -687,7 +688,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case deviceControl(ServerUIDeviceControl)
         case bedroom(ServerUIBedroomControl)
         case vacuum(VacuumControl)
-        case cameraTile(CameraTile), cameraVideo(CameraVideo), cameraControls(CameraControls), cameraViewer(CameraControls)
+        case video(ServerUIVideo)
         case bootstrapMessage(BootstrapMessage)
         case notificationBanner(NotificationBanner)
         case overlay(ServerUIOverlay)
@@ -738,10 +739,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .remote(let value): value.node
             case .vacuum(let value): value.node
             case .accountHeader(let value): value.node
-            case .cameraTile(let value): value.node
-            case .cameraVideo(let value): value.node
-            case .cameraControls(let value): value.node
-            case .cameraViewer(let value): value.node
+            case .video(let value): value.node
             case .bootstrapMessage(let value): value.node
             case .notificationBanner(let value): value.node
             case .overlay(let value): value.node

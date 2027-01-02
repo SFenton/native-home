@@ -7,7 +7,7 @@ import Testing
 /// 170 KB each) left allocated per background and foreground, one per camera.
 @MainActor
 @Suite(.serialized) // The live count is process-wide.
-struct SignallingSocketTests {
+struct StreamSignallingSocketTests {
     /// A port nothing listens on: the socket connects, fails and reports it, like a camera that is unreachable.
     private let url = URL(string: "ws://127.0.0.1:1/api/webrtc/ws")!
 
@@ -16,47 +16,47 @@ struct SignallingSocketTests {
     }
 
     @Test func cancelledSocketsAreReleasedAndTheCountStaysFlatOverResumes() async {
-        let baseline = SignallingSocket.liveCount
+        let baseline = StreamSignallingSocket.liveCount
         for _ in 0..<6 { // Six resumes of four cameras.
-            var sockets: [SignallingSocket] = []
+            var sockets: [StreamSignallingSocket] = []
             for _ in 0..<4 {
-                let socket = SignallingSocket(url: url)
+                let socket = StreamSignallingSocket(url: url)
                 socket.resume()
                 socket.receive { _ in }
                 sockets.append(socket)
             }
-            #expect(SignallingSocket.liveCount == baseline + 4)
+            #expect(StreamSignallingSocket.liveCount == baseline + 4)
             for socket in sockets { socket.cancel() }
             sockets.removeAll()
-            await waitUntil { SignallingSocket.liveCount == baseline }
-            #expect(SignallingSocket.liveCount == baseline, "Every socket's session ended with it")
+            await waitUntil { StreamSignallingSocket.liveCount == baseline }
+            #expect(StreamSignallingSocket.liveCount == baseline, "Every socket's session ended with it")
         }
     }
 
     @Test func cancellingTwiceIsHarmless() async {
-        let baseline = SignallingSocket.liveCount
-        let socket = SignallingSocket(url: url)
+        let baseline = StreamSignallingSocket.liveCount
+        let socket = StreamSignallingSocket(url: url)
         socket.resume()
         socket.cancel()
         socket.cancel()
-        await waitUntil { SignallingSocket.liveCount == baseline }
-        #expect(SignallingSocket.liveCount == baseline)
+        await waitUntil { StreamSignallingSocket.liveCount == baseline }
+        #expect(StreamSignallingSocket.liveCount == baseline)
     }
 
     @Test func aSocketDroppedWithoutCancellingStillEndsItsSession() async {
-        let baseline = SignallingSocket.liveCount
+        let baseline = StreamSignallingSocket.liveCount
         do {
-            let socket = SignallingSocket(url: url)
+            let socket = StreamSignallingSocket(url: url)
             socket.resume()
             socket.receive { _ in }
         }
-        await waitUntil { SignallingSocket.liveCount == baseline }
-        #expect(SignallingSocket.liveCount == baseline)
+        await waitUntil { StreamSignallingSocket.liveCount == baseline }
+        #expect(StreamSignallingSocket.liveCount == baseline)
     }
 
     @Test func theCensusReportsTheLiveSockets() {
-        let socket = SignallingSocket(url: url)
-        #expect(ResourceCensus.shared.counts()["Camera.signallingSockets"] == SignallingSocket.liveCount)
+        let socket = StreamSignallingSocket(url: url)
+        #expect(ResourceCensus.shared.counts()["Camera.signallingSockets"] == StreamSignallingSocket.liveCount)
         socket.cancel()
     }
 }

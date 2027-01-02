@@ -36,10 +36,9 @@ final class UKServerUIBindings {
     private var remoteProviders: [String: ServerUIRemoteSession]
     private(set) var vacuums: [String: UKServerUIVacuumSource]
     private let vacuumEnvironment: UKServerUIVacuumEnvironment
-    private(set) var cameras: [String: UKServerUICameraSource]
-    let cameraPool: CameraStreamPool
+    private(set) var cameras: [String: UKServerUIStreamSource]
+    let cameraPool: StreamPool
     private let weatherReader: ServerUIWeatherReader?
-    private let cameraReader: UKCameraReadProvider?
     /// The `app-state@1` values: window, clock, system, notifications and preferences (``UKServerUIAppStateSource``).
     let appState: UKServerUIAppStateSource
 
@@ -49,8 +48,7 @@ final class UKServerUIBindings {
          remoteProviders: [String: ServerUIRemoteSession] = [:],
          deviceProviders: ServerUIDeviceProviders? = nil,
          vacuums: UKServerUIVacuumEnvironment = .init(),
-         cameraPool: CameraStreamPool = .shared,
-         weatherReader: ServerUIWeatherReader? = nil, cameraReader: UKCameraReadProvider? = nil) {
+         cameraPool: StreamPool = .shared, weatherReader: ServerUIWeatherReader? = nil) {
         self.context = context
         let tally = LogicCost.Tally()
         logicTally = tally
@@ -59,7 +57,6 @@ final class UKServerUIBindings {
         sharedOperands = SharedLogic(tally: tally)
         appState = context.appState ?? UKServerUIAppStateSource(push: context.push)
         self.weatherReader = weatherReader
-        self.cameraReader = cameraReader
         roomVisits = context.caller.map { ServerUIRoomVisits(caller: $0) }
         self.bedroomProviders = bedroomProviders
         self.bedroomRegistry = bedroomRegistry
@@ -92,8 +89,8 @@ final class UKServerUIBindings {
             return nil
         })
         cameras = Dictionary(uniqueKeysWithValues: sources.compactMap {
-            guard case .camera(_, let configuration) = $0 else { return nil }
-            return ($0.id, UKServerUICameraSource(configuration: configuration, context: context, pool: cameraPool, reader: cameraReader))
+            guard case .stream(_, let configuration) = $0 else { return nil }
+            return ($0.id, UKServerUIStreamSource(configuration: configuration, sourceId: $0.id, context: context, pool: cameraPool))
         })
         applyHomeSources(sources)
     }
@@ -116,9 +113,7 @@ final class UKServerUIBindings {
             throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
         }
         for source in sources {
-            if case .camera(_, let configuration) = source, !cameraPool.accepts(configuration.camera(title: "")) {
-                throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
-            }
+
         }
         for id in changed where remotes[id]?.hasInteraction == true {
             throw UKServerUIRendererError(code: .interactionBlocked, pointer: "/document/dataSources")
@@ -147,9 +142,9 @@ final class UKServerUIBindings {
             return (source.id, retained ?? UKServerUIVacuumSource(descriptor: descriptor, context: context, environment: vacuumEnvironment))
         })
         cameras = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
-            guard case .camera(_, let configuration) = source else { return nil }
+            guard case .stream(_, let configuration) = source else { return nil }
             let retained = definitions[source.id] == source ? cameras[source.id] : nil
-            return (source.id, retained ?? UKServerUICameraSource(configuration: configuration, context: context, pool: cameraPool, reader: cameraReader))
+            return (source.id, retained ?? UKServerUIStreamSource(configuration: configuration, sourceId: source.id, context: context, pool: cameraPool))
         })
         applyHomeSources(sources)
         let targetsChanged = Self.climateTargets(sources) != Self.climateTargets(Array(definitions.values))
@@ -453,11 +448,7 @@ final class UKServerUIBindings {
             default: return .unavailable
             }
         }
-        if case .camera = source {
-            guard read.path == ["phase"], let camera = cameras[read.sourceId] else { return .unavailable }
-            return .ready(.string(camera.isPrivate ? "hidden" : context.valuesPending ? "loading"
-                                  : camera.isAvailable ? camera.hasPendingIntent ? "inFlight" : "ready" : "unavailable"))
-        }
+        if case .stream = source { return cameras[read.sourceId]?.read(read.path.first ?? "").map { .ready($0) } ?? .unavailable }
         if case .inventorySummary(_, let configuration) = source {
             let text: String
             let phase: String
@@ -528,7 +519,7 @@ final class UKServerUIBindings {
             default: return .unavailable
             }
         case .inventorySummary, .todoCounts, .roomNavigation, .roomDevice, .bedroom,
-             .mediaRemote, .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .camera, .settingsProvider, .appState, .pipeline:
+             .mediaRemote, .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .stream, .settingsProvider, .appState, .pipeline:
             return .unavailable
         case .homeStatus, .homeWeather: return .unavailable
         }

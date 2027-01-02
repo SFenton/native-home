@@ -110,7 +110,6 @@ final class UKHostedVacationTests: DemoHouseTestCase {
             publication: publication, context: UKContext(store: store, caller: recorder),
             backdrop: ServerUIRendererFixture.backdrop(),
             weatherReader: UKServerUIPreviewPlaceholders.weatherReader(for: publication.document),
-            cameraReader: UKServerUIPreviewPlaceholders.cameraReader(for: publication.document),
             settingsProviders: ["away": provider])
         renderer.onError = { error in
             if error.code == .interactionBlocked { session.refusals += 1 }

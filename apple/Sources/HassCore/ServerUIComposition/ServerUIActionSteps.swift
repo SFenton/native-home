@@ -49,7 +49,7 @@ public struct ServerUIActionSequence: Equatable, Sendable {
         raw["steps"] == nil ? .missingRequired : .limitExceeded
     }
     private struct Counts { var total = 0; var calls = 0; var prompts = 0 }
-    private static let stepFields = ["id", "when", "type", "domain", "service", "requestId", "params", "body", "refresh", "target", "data", "optimistic", "confirmation", "feedback", "returnResponse", "timeoutSeconds", "idempotencyKey", "retrySafe", "retry", "okWhen", "failWhen", "failureText", "assign", "onSuccess", "onError", "stateId", "value", "action", "required", "title", "message", "confirmLabel", "cancelLabel", "destructive", "exemptUserIds", "options", "style", "steps"]
+    private static let stepFields = ["id", "when", "type", "sourceId", "command", "domain", "service", "requestId", "params", "body", "refresh", "target", "data", "optimistic", "confirmation", "feedback", "returnResponse", "timeoutSeconds", "idempotencyKey", "retrySafe", "retry", "okWhen", "failWhen", "failureText", "assign", "onSuccess", "onError", "stateId", "value", "action", "required", "title", "message", "confirmLabel", "cancelLabel", "destructive", "exemptUserIds", "options", "style", "steps"]
 
     private static func walk(_ steps: [JSONValue], _ pointer: String, depth: Int, undo: Bool, seen: inout Set<String>, producers: inout Set<String>, counts: inout Counts, compiler: inout ServerUICompositionCompiler) throws {
         if depth > (undo ? 2 : 3) { throw ServerUICompositionError(.limitExceeded, pointer) }
@@ -64,7 +64,14 @@ public struct ServerUIActionSequence: Equatable, Sendable {
             }
             if let condition = step["when"] { _ = try compiler.actionPredicate(condition, at: at + "/when", capability: type == "http-request" ? "http-request" : "call-service") }
             if undo && !["call-service", "http-request", "set-local", "refresh", "show", "confirm"].contains(type) { throw ServerUICompositionError(.invalidCombination, at + "/type") }
+            if type == "player" {
+                for key in object.keys where !["type", "id", "when", "sourceId", "command"].contains(key) { throw ServerUICompositionError(.unknownField, at + "/" + key) }
+                guard let source = step["sourceId"]?.string else { throw ServerUICompositionError(.missingRequired, at + "/sourceId") }
+                guard let command = step["command"]?.string, ["mute", "unmute", "save-frame", "start-pip", "stop-pip", "retry"].contains(command) else { throw ServerUICompositionError(.invalidValue, at + "/command") }
+                compiler.require("player-action"); compiler.streamReference(source, at: at + "/sourceId")
+            }
             switch type {
+            case "player": break
             case "http-request":
                 compiler.require("http-request")
                 counts.calls += 1

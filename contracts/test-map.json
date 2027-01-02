@@ -747,13 +747,11 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Cameras",
+   "prefix": "apple/Sources/HassUI/Features/Streams",
    "swift": [
     "CameraUpgrade"
    ],
-   "journeys": [
-    "CameraViewerFitJourneyTests"
-   ]
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/Features/Chores",
@@ -1250,7 +1248,7 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassCore/Cameras",
+   "prefix": "apple/Sources/HassCore/Streams",
    "swift": [
     "CameraStream"
    ],
@@ -1763,13 +1761,11 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Cameras/",
+   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Streams/",
    "swift": [
     "CameraUpgrade"
    ],
-   "journeys": [
-    "CameraViewerFitJourneyTests"
-   ]
+   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Setup/",
@@ -2258,11 +2254,12 @@
     "LayerCensusHostedTests",
     "SystemDeviceStatusSourceHostedTests",
     "CameraAudioHostedTests",
-    "WebRTCCameraPeerHostedTests",
+    "WebRTCStreamPeerHostedTests",
     "FormCameraHostedTests",
     "ScrollCostDriverHostedTests",
     "LaunchCostProbeHostedTests",
-    "FramePacingHostedTests"
+    "FramePacingHostedTests",
+    "CameraAudioHostedTests"
    ]
   },
   {
@@ -2413,7 +2410,7 @@
     "LayerCensusHostedTests",
     "SystemDeviceStatusSourceHostedTests",
     "CameraAudioHostedTests",
-    "WebRTCCameraPeerHostedTests",
+    "WebRTCStreamPeerHostedTests",
     "FormCameraHostedTests",
     "ScrollCostDriverHostedTests",
     "LaunchCostProbeHostedTests",

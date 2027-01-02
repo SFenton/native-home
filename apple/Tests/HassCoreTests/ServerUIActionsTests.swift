@@ -369,7 +369,7 @@ import Testing
         try reject("[\(Self.control("{\"kind\":\"toggle\",\"unavailableText\":\"Unavailable\"}", ",\"onAction\":\(Self.call("a")),\"offAction\":\(Self.call("b"))"))]",
                    extra: c, .missingRequired, at + "/props/isOn")
         try reject("[\(Self.control("{\"kind\":\"button\",\"surface\":\"tile\",\"unavailableText\":\"U\"}", ",\"action\":\(Self.call("x"))"))]",
-                   extra: c, .invalidCombination, at + "/props/surface")
+                   extra: c, .capabilityManifestMismatch, "/capabilities")
         try reject("[\(Self.control("{\"kind\":\"stepper\",\"value\":{\"type\":\"literal\",\"value\":1},\"range\":{\"min\":0,\"max\":10,\"step\":3},\"unavailableText\":\"U\"}", ",\"action\":\(Self.call("x"))"))]",
                    extra: c, .invalidValue, at + "/props/range")
         try reject("[\(Self.control("{\"kind\":\"stepper\",\"value\":{\"type\":\"literal\",\"value\":1},\"range\":{\"min\":0,\"max\":10,\"step\":1},\"format\":\"no hole\",\"unavailableText\":\"U\"}", ",\"action\":\(Self.call("x"))"))]",
