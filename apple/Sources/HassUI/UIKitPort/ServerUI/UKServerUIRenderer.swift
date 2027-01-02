@@ -387,7 +387,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         bindings = UKServerUIBindings(sources: publication.document.dataSources, context: pageContext,
                                       bedroomProviders: prepared.bedrooms, bedroomRegistry: prepared.bedroomRegistry,
                                       remoteProviders: prepared.remotes,
-                                      deviceProviders: prepared.domain, cameraPool: cameraPool, weatherReader: weatherReader)
+                                      deviceProviders: prepared.domain, vacuums: vacuums, cameraPool: cameraPool, weatherReader: weatherReader)
         try bindings.validateBedroomSources(publication.document.dataSources)
         notificationSource = UKServerUINotificationSource(push: context.push)
         callRunner = UKServerUICallRunner(context: pageContext)

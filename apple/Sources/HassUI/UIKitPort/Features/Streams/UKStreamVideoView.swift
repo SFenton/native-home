@@ -29,7 +29,12 @@ final class UKStreamVideoView: UIView, UKGridMeasuring {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
     func configure(_ value: ServerUIVideo, source: UKServerUIStreamSource) {
         self.value = value; self.source = source; owner = ObjectIdentifier(self)
-        poster.onReadyChange = { [weak self, weak source] _ in guard let self, let source else { return }; source.drawn(self.poster.hasImage); self.placeholder.isHidden = self.poster.hasImage || self.still.image != nil || source.model.state.phase == .live }
+        poster.onReadyChange = { [weak self, weak source] _ in
+            guard let self, let source else { return }
+            source.drawn(self.poster.hasImage)
+            self.poster.isHidden = !self.poster.hasImage || self.still.image != nil || source.model.state.phase == .live
+            self.placeholder.isHidden = self.poster.hasImage || self.still.image != nil || source.model.state.phase == .live
+        }
         source.drawn(poster.hasImage)
         layer.cornerRadius = value.corner == "card" ? 22 : 0; layer.cornerCurve = .continuous
         placeholder.image = UIImage(systemName: value.placeholderSymbol)
@@ -50,7 +55,7 @@ final class UKStreamVideoView: UIView, UKGridMeasuring {
             self.player.isHidden = model.state.phase != .live || model.state.mode != .hls
             self.still.image = model.mjpegFrame.map { UIImage(cgImage: $0) } ?? model.pausedFrame.map { UIImage(cgImage: $0) }
             self.still.isHidden = self.still.image == nil || model.state.mode == .hls && model.state.phase == .live
-            self.poster.isHidden = model.state.phase == .live || self.still.image != nil
+            self.poster.isHidden = !self.poster.hasImage || model.state.phase == .live || self.still.image != nil
             self.placeholder.isHidden = self.poster.hasImage || self.still.image != nil || model.state.phase == .live
         }
     }

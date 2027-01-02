@@ -38,6 +38,17 @@ final class UKHostedStreamTests: XCTestCase {
         source.drawn(true); XCTAssertEqual(source.read("phase"), .string("snapshot")); XCTAssertTrue(source.canSave)
         source.drawn(false); XCTAssertEqual(source.read("phase"), .string("unavailable"))
     }
+    func testUnavailableVideoShowsOnlyItsOwnPlaceholder() {
+        let source = source(), view = UKStreamVideoView()
+        let node = ServerUICompositionDocument.Node(id: "video", title: "Video", span: 1)
+        view.configure(.init(node: node, sourceId: "stream", aspect: "source", fit: "contain", corner: "none", placeholderSymbol: "video", a11y: .hidden), source: source)
+        let poster = view.subviews.compactMap { $0 as? UKRemoteImageView }.first
+        let own = view.subviews.compactMap { $0 as? UIImageView }.first { $0.contentMode == .center }
+        XCTAssertEqual(poster?.hasImage, false)
+        XCTAssertEqual(poster?.isHidden, true)
+        XCTAssertNotNil(own?.image)
+        XCTAssertEqual(own?.isHidden, false)
+    }
     func testCoverFitClipsLiveMJPEGAndPausedFrames() {
         let source = source(), view = UKStreamVideoView()
         let node = ServerUICompositionDocument.Node(id: "video", title: "Video", span: 1)
