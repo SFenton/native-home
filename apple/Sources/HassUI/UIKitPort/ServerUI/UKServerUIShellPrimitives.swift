@@ -420,6 +420,11 @@ final class UKServerUILocalControl: UKServerUIFittingView {
     /// The control currently drawn, for hosted tests and accessibility checks.
     var drawnControl: UIView? { control }
 
+    override func gridHeight(forWidth width: CGFloat) -> CGFloat {
+        if let picker = control as? UKColorPickerControl { return picker.gridHeight(forWidth: width) }
+        return super.gridHeight(forWidth: width)
+    }
+
     /// A scene-local control: the field's value, written through `send`.
     func apply(_ definition: D.LocalControl, field: D.LocalField, value: D.LocalValue,
                surface: TileSurface, send: @escaping (D.LocalValue) -> Void) {

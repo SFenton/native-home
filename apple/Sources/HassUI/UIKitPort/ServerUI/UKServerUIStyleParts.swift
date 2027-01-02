@@ -74,6 +74,7 @@ extension UKServerUIFittingView: UKStackMeasuring {
         if let control = (self as? UKServerUILocalControl)?.drawnControl as? UKColorPickerControl {
             return max(320, control.intrinsicContentSize.width)
         }
+        if (self as? UKServerUILocalControl)?.drawnControl is UKValueSliderRow { return 320 }
         return ceil(systemLayoutSizeFitting(CGSize(width: UIView.layoutFittingCompressedSize.width, height: UIView.layoutFittingCompressedSize.height),
                                      withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .fittingSizeLevel).width)
     }

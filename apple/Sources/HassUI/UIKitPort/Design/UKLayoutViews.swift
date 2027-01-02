@@ -87,7 +87,11 @@ final class UKFlowView: UIView, UKGridMeasuring {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        if lastWidth != bounds.width { lastWidth = bounds.width; invalidateIntrinsicContentSize() }
+        if lastWidth != bounds.width {
+            lastWidth = bounds.width
+            invalidateIntrinsicContentSize()
+            ukRemeasureContainers()
+        }
         for (view, frame) in zip(children, solve(width: bounds.width).frames) { view.frame = frame }
     }
 }

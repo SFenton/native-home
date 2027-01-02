@@ -4,7 +4,7 @@ import HassDesign
 import UIKit
 
 @MainActor
-final class UKColorPickerControl: UIStackView, UIColorPickerViewControllerDelegate {
+final class UKColorPickerControl: UIStackView, UIColorPickerViewControllerDelegate, UKGridMeasuring {
     private let well = UIColorWell()
     private let kelvin = UISlider()
     private let send: (String, JSONValue) -> Void
@@ -53,6 +53,16 @@ final class UKColorPickerControl: UIStackView, UIColorPickerViewControllerDelega
     required init(coder: NSCoder) { fatalError() }
     override var intrinsicContentSize: CGSize {
         CGSize(width: 320, height: super.intrinsicContentSize.height)
+    }
+    func gridHeight(forWidth width: CGFloat) -> CGFloat {
+        let visible = arrangedSubviews.filter { !$0.isHidden }
+        let heights = visible.map { view -> CGFloat in
+            if let flow = view as? UKFlowView { return flow.gridHeight(forWidth: width) }
+            if let label = view as? UILabel { return ceil(label.font.lineHeight) }
+            if view is UIColorWell { return 28 }
+            return ceil(view.sizeThatFits(CGSize(width: width, height: UIView.layoutFittingCompressedSize.height)).height)
+        }
+        return heights.reduce(0, +) + spacing * CGFloat(max(0, visible.count - 1))
     }
     func quiet(_ milliseconds: Int) { quietMs = milliseconds }
     func active(_ mode: String) { self.mode = mode }

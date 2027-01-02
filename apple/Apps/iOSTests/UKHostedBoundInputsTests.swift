@@ -224,14 +224,30 @@ import XCTest
     }
     func testColorPickerFillsANestedStackWithoutCollapsingToItsPresetIntrinsicWidth() {
         let presets = (0..<6).map { ServerUICompositionDocument.BoundControl.Color.Preset(id: "p\($0)", label: "Preset \($0)", mode: "rgb", value: .array([.number(1), .number(2), .number(3)])) }
-        let picker = UKColorPickerControl(title: "Color", presets: presets, identifier: "color") { _, _ in }
-        let host = UKServerUIFittingView.wrapping(picker)
+        let control = colorControl([rgbChannel()], presets: presets)
+        let host = UKServerUILocalControl()
+        host.apply(colorBinding(control, store: EntityStore()), surface: .sheet)
+        let picker = host.drawnControl as! UKColorPickerControl
         host.frame = CGRect(x: 0, y: 0, width: 320, height: 300)
         host.layoutIfNeeded()
         XCTAssertGreaterThanOrEqual(host.stackNaturalWidth, 320)
         let flow = picker.arrangedSubviews.compactMap { $0 as? UKFlowView }.first!
         XCTAssertEqual(flow.bounds.width, 320, accuracy: 1)
         XCTAssertGreaterThan(Set(flow.children.map { $0.frame.minY }).count, 1)
+    }
+    func testColorPickerNestedHeightUsesItsWrappedRowsNotItsUnplacedIntrinsicHeight() {
+        let presets = (0..<6).map { ServerUICompositionDocument.BoundControl.Color.Preset(id: "p\($0)", label: "P\($0)", mode: "rgb", value: .array([.number(1), .number(2), .number(3)])) }
+        let control = colorControl([rgbChannel()], presets: presets)
+        let host = UKServerUILocalControl()
+        host.apply(colorBinding(control, store: EntityStore()), surface: .sheet)
+        let picker = host.drawnControl as! UKColorPickerControl
+        host.frame = CGRect(x: 0, y: 0, width: 320, height: 400)
+        host.layoutIfNeeded()
+        let height = picker.gridHeight(forWidth: 320)
+        let flow = picker.arrangedSubviews.compactMap { $0 as? UKFlowView }.first!
+        XCTAssertEqual(flow.gridHeight(forWidth: 320), 96, accuracy: 1)
+        XCTAssertLessThan(height, 200)
+        XCTAssertEqual(host.gridHeight(forWidth: 320), height, accuracy: 1)
     }
     func testColorPresetCancelsPendingDragSettleAndWins() async {
         let preset = ServerUICompositionDocument.BoundControl.Color.Preset(id: "blue", label: "Blue", mode: "rgb", value: .array([.number(0), .number(0), .number(255)]))
