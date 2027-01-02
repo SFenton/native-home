@@ -234,12 +234,12 @@ extension ServerUICompositionShape {
                 "action": .optional(ruledAction), "enabledWhen": .optional(enabledWhen)
             ]),
             "local-tabs": node("local-tabs", [
-                "props": object(["stateId": id, "transition": fixed("canonical-swap@1"), "resetOnPresentation": .optional(.bool), "pinned": .optional(.bool),
-                                 "scopeProviderId": .optional(id), "showsSelector": .optional(.bool), "retainsAutomaticSelection": .optional(.bool),
+                "props": object(["stateId": id, "scopeProviderId": .optional(id), "transition": fixed("canonical-swap@1"), "resetOnPresentation": .optional(.bool), "pinned": .optional(.bool),
+                                 "showsSelector": .optional(.bool), "retainsAutomaticSelection": .optional(.bool),
                                  "automatic": .optional(array(object(["tabId": id, "selectedWhen": predicate]), 5)),
                                  "fallbackTabId": .optional(id), "tabBar": .optional(tabBar)]),
                 "tabs": array(object(["id": id, "label": label, "children": array(.component, 100),
-                                     "icon": .optional(symbol), "centerWhenFits": .optional(.bool)].merging(tabRule) { _, rhs in rhs }), 5, minimum: 2),
+                                     "icon": .optional(symbol), "badge": .optional(badge), "centerWhenFits": .optional(.bool)].merging(tabRule) { _, rhs in rhs }), 5, minimum: 2),
                 "blocks": .optional(array(tabBlock, 40))
             ]),
             "overlay": node("overlay", overlayFields),
@@ -261,7 +261,7 @@ extension ServerUICompositionShape {
                                  "emptyMessage": .optional(textValue(.text(2_000, blank: true)))])
             ]),
             "collection": node("collection", [
-                "props": object(["providerId": id, "template": .choice(["rows", "todo", "inventory", "recipes", "carousel"]),
+                "props": object(["providerId": id, "template": .choice(["rows", "inventory", "recipes", "carousel"]),
                                  "loadingText": title, "emptyText": title, "pullToRefresh": .optional(.bool),
                                  "listAppearance": .optional(.choice(["inset-grouped"])),
                                  "bedroomLinks": .optional(array(object(["side": .choice(["left", "right"]), "label": title,

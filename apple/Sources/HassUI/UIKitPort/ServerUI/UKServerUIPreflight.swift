@@ -173,7 +173,7 @@ enum UKServerUIPreflight {
             case .bootstrapMessage(let message): try symbol(message.icon, at: path + "/icon")
             case .bedroom(let value):
                 if let icon = value.icon { try symbol(icon, at: path + "/props/icon") }
-            case .text, .localControl, .accountHeader, .collection, .form, .recipePart: break
+            case .text, .localControl, .avatar, .collection, .form, .recipePart: break
             case .pinnedActions(let value):
                 for (index, item) in value.items.enumerated() {
                     try symbol(item.icon, at: path + "/props/items/\(index)/icon")

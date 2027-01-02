@@ -94,11 +94,11 @@ final class UKRepeatingRowsView: UIStackView {
             if field.control == "segmented" && options.count <= 4 {
                 return UKSegmentedChoice(label: field.label, options: options.map(\.value), title: { value in options.first { $0.value == value }?.label ?? value }, selection: nil, identifier: accessibility) { edit(id, field.key, .string($0)) }
             }
-            let picker = UKTodoPickerRow(title: field.label, identifier: accessibility)
-            picker.update(options: options.map { .init($0.label, $0.value) }, selected: "") { edit(id, field.key, .string($0)) }
+            let picker = UKFormPickerRow(title: field.label, identifier: accessibility)
+            picker.update(options: options.map { .init(id: $0.value, label: $0.label) }, selected: "") { edit(id, field.key, .string($0)) }
             return picker
         case "multiline":
-            let text = UKTodoTextView(placeholder: field.placeholder ?? field.label, identifier: accessibility, lines: 2...6)
+            let text = UKFormTextView(placeholder: field.placeholder ?? field.label, identifier: accessibility, lines: 2...6)
             text.onChange = { edit(id, field.key, .string($0)) }; return text
         case "number":
             let bounds = definitions[field.key]?.bounds
@@ -125,13 +125,13 @@ final class UKRepeatingRowsView: UIStackView {
         case let picker as UIDatePicker:
             let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = definition.control == "date" ? "yyyy-MM-dd" : "HH:mm"
             if let text = value?.string, let date = formatter.date(from: text) { picker.date = date }
-        case let picker as UKTodoPickerRow:
+        case let picker as UKFormPickerRow:
             let options = definitions[definition.key]?.options ?? []
-            picker.update(options: options.map { .init($0.label, $0.value) }, selected: value?.string ?? "") { edit(id, definition.key, .string($0)) }
+            picker.update(options: options.map { .init(id: $0.value, label: $0.label) }, selected: value?.string ?? "") { edit(id, definition.key, .string($0)) }
         case let picker as UKSegmentedChoice<String>: picker.selection = value?.string
         case let stepper as UKControllerStepper: if let number = value?.finiteNumber { stepper.show(number) }
         case let slider as UKValueSliderRow: if let number = value?.finiteNumber { slider.value = number }
-        case let text as UKTodoTextView: if !text.textView.isFirstResponder { text.text = value?.string ?? "" }
+        case let text as UKFormTextView: if !text.textView.isFirstResponder { text.text = value?.string ?? "" }
         case let text as UITextField:
             if !text.isFirstResponder { text.text = value?.string ?? value?.finiteNumber.map { String($0) } ?? "" }
         default: break

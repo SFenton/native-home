@@ -132,7 +132,7 @@ import Testing
     }
 
     @Test func optionalChoiceMayStartUnselectedButRejectsUnknownOptions() throws {
-        let choice = ServerUIFormValue.choice("quick", "Quick Dates", "", [.init("Tomorrow", "tomorrow")], control: .options)
+        let choice = ServerUIFormValue.choice("quick", "Quick Dates", "", [.init(id: "tomorrow", label: "Tomorrow")], control: .options)
         let form = try ServerUIValueForm(identity: identity, fields: [choice]) { _ in }
         try form.set(.string("tomorrow"), group: "record", field: "quick")
         #expect(form.canSave)

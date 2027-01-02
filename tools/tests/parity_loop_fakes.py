@@ -32,6 +32,9 @@ def solid(path: Path, colour=(20, 20, 20), paint=(), size=(W, H)) -> Path:
 
 NODES = [{"type": "StaticText", "label": "9:41", "rect": {"x": 10, "y": 5, "width": 30, "height": 10}},
          {"type": "Button", "label": "Chores", "rect": {"x": 10, "y": 80, "width": 40, "height": 20}, "enabled": True},
+         {"type": "Button", "label": "Home", "rect": {"x": 10, "y": 80, "width": 40, "height": 20}, "enabled": True},
+         {"type": "Button", "label": "Settings", "rect": {"x": 10, "y": 80, "width": 40, "height": 20}, "enabled": True},
+         {"type": "Button", "label": "Vacation", "rect": {"x": 10, "y": 80, "width": 40, "height": 20}, "enabled": True},
          {"type": "StaticText", "label": "Updated 5 min ago", "rect": {"x": 10, "y": 120, "width": 60, "height": 10}}]
 
 

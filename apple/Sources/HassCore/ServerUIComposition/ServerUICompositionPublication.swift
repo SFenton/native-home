@@ -88,8 +88,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.navigation-columns@1",
         "sh.adaptive-presentation@1",
         "sh.pinned-tabs@1",
-        "sh.shell-header@1",
-        "sh.collection-navigation@1",
+        "sh.shell-header@2", "sh.viewer-name@1", "sh.avatar@1", "sh.tab-badges@1",
         "sh.info-box@1", "sh.status-pill@1", "sh.carousel@1",
         "sh.schedule-date-fields@1",
         "sh.presentation-providers@1", "sh.pinned-form-actions@1", "sh.section-grid@1", "sh.full-screen-modal@1", "sh.module-settings-rows@1",
@@ -98,9 +97,10 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.climate-toggle@1", "sh.climate-check@1", "sh.climate-mode@1", "sh.climate-link@1", "sh.climate-room-tile@1",
         "sh.climate-fan@1", "sh.climate-preset@1", "sh.climate-options@1",
         "sh.climate-status@1", "sh.climate-hub@1",
-        "sh.todo-counts@1", "sh.settings-link@1", "sh.room-power-icon@1",
-        "sh.bathroom-fan@1", "sh.grill@1", "sh.sprinkler-state@1", "sh.inventory-list@1",
-        "sh.household-away-status@1", "sh.profile-account@1", "sh.settings-controls@1",
+        "sh.settings-link@1", "sh.room-power-icon@1",
+        "sh.bathroom-fan@1",
+        "sh.grill@1", "sh.sprinkler-state@1", "sh.inventory-list@1",
+        "sh.household-away-status@1", "sh.settings-controls@1",
 
         "sh.bootstrap-policy@1", "sh.bootstrap-message@1",
         "sh.bootstrap-notifications@1", "sh.activity-presentation@1", "sh.native-extensions@1", "sh.route-links@1",
@@ -108,7 +108,6 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         // Generic actions, bound controls and per-node rules: a document requires them only when it uses them.
         "sh.call-service@1", "sh.bound-control@1", "sh.visible-when@1", "sh.selected-when@1", "sh.operands@1",
         // The record pages house configuration used to define; a document requires it only when it declares one.
-        "sh.todo-collection@1",
         // Authored state styles: a document-level library and the `state-tile` node; required only when a document uses them.
         serverUIBedSidePowerDiscCapability, serverUIBedSideTileFaceCapability, serverUIWakeTileFaceCapability,
     ] + ServerUIBedroomControl.capabilities + ServerUIIngestedCapabilities.all

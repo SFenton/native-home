@@ -13,8 +13,6 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
     let definition: ServerUISettingsSource
     private let current: () -> Bool
     private let location: LocationCoordinator?
-    private let people: [String: () -> (ProfileSummary.Person, AvatarBox?)?]
-    private let allPeople: (() -> [(ProfileSummary.Person, AvatarBox?)])?
     private let supportsLocation: Bool
     private let signOut: () async throws -> Void
     private let homeAssistant: (UIViewController) -> Void
@@ -26,16 +24,13 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
     var protectsPublication: Bool { signingOut || confirming }
 
     init(id: String, location: LocationCoordinator?,
-         people: [String: () -> (ProfileSummary.Person, AvatarBox?)?],
-         allPeople: (() -> [(ProfileSummary.Person, AvatarBox?)])? = nil, supportsLocation: Bool = true,
+         supportsLocation: Bool = true,
          isCurrentSession: @escaping () -> Bool, signOut: @escaping () async throws -> Void,
          homeAssistant: @escaping (UIViewController) -> Void,
          homeAssistantSnapshot: (() -> UKServerUIHomeAssistantSnapshot)? = nil,
          openHomeAssistantWeb: ((HomeAssistantSettingsView.WebPage, ServerUISettingsControl, UKServerUIPage) throws -> Void)? = nil) {
         definition = .init(providerId: id, domain: .profile)
         self.location = location
-        self.people = people
-        self.allPeople = allPeople
         self.supportsLocation = supportsLocation
         current = isCurrentSession
         self.signOut = signOut
@@ -48,8 +43,6 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
         guard control.kind.domain == .profile else { return false }
         switch control.kind {
         case .locationAccount, .locationStatus, .locationAction: return !supportsLocation || location != nil
-        case .profilePerson: return people[control.item] != nil
-        case .profilePeople: return allPeople != nil
         case .homeAssistantValue: return homeAssistantSnapshot != nil
         case .homeAssistantWeb: return homeAssistantSnapshot != nil && openHomeAssistantWeb != nil
         default: return true
@@ -111,32 +104,6 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
             view.isHidden = true
             host.isHidden = true
             return view
-        }
-        if control.kind == .profilePeople, let allPeople {
-            let slot = UIStackView.ukColumn(spacing: 0)
-            var previous: [ProfileSummary.Person]?
-            host.bag.observe { [weak self, weak slot, weak host] in
-                guard let self, let slot, let host else { return }
-                let values = self.isCurrentSession ? allPeople() : []
-                Self.showPeople(values, in: slot, host: host, controlID: control.node.id, previous: &previous)
-            }
-            return slot
-        }
-        if control.kind == .profilePerson {
-            let slot = UIStackView.ukColumn(spacing: 0)
-            var previous: ProfileSummary.Person?
-            host.bag.observe { [weak self, weak slot, weak host] in
-                guard let self, let slot else { return }
-                let value = self.isCurrentSession ? self.people[control.item]?() : nil
-                guard previous != value?.0 || slot.arrangedSubviews.isEmpty else { return }
-                previous = value?.0
-                slot.arrangedSubviews.forEach { $0.removeFromSuperview() }
-                if let (person, avatar) = value {
-                    slot.addArrangedSubview(UKPersonRow(person: person, avatar: avatar))
-                }
-                host?.ukRemeasureContainers(includingSelf: true)
-            }
-            return slot
         }
         if control.kind == .locationAccount, let location {
             let section = UKLocationAccountSection(title: control.node.title, rowTitle: control.subtitle,
@@ -201,19 +168,6 @@ final class UKServerUIProfileProvider: UKServerUISettingsProvider {
             }
         }
         return button
-    }
-
-    /// Updates the existing rows and their section footer from one ordered, already-scoped projection.
-    static func showPeople(_ values: [(ProfileSummary.Person, AvatarBox?)], in slot: UIStackView,
-                           host: UKServerUISettingsAtom, controlID: String, previous: inout [ProfileSummary.Person]?) {
-        let people = values.map(\.0)
-        guard previous != people else { return }
-        previous = people
-        host.setSectionFooterContribution(.init(text: ProfileSummary.homeSummary(people),
-                                                accessibilityIdentifier: controlID + ".footer", showsSection: !people.isEmpty))
-        slot.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (person, avatar) in values { slot.addArrangedSubview(UKPersonRow(person: person, avatar: avatar)) }
-        host.ukRemeasureContainers(includingSelf: true)
     }
 
     private func confirmSignOut(from page: UKServerUIPage) {

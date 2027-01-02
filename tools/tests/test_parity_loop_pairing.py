@@ -284,7 +284,7 @@ class PublicationSidecarTests(Base):
 
 class IPadReachTests(unittest.TestCase):
     def test_a_tab_is_reached_through_the_flyout_on_ipad(self) -> None:
-        for sid, tab in (("chores", "Chores"), ("settings", "Settings"), ("household-guests", "Settings"), ("vacation-chooser", "Settings")):
+        for sid, tab in (("home", "Home"), ("settings", "Settings"), ("household-guests", "Settings"), ("vacation-chooser", "Settings")):
             plan = capture.plan_reach(BY_ID[sid], "candidate", "gallery", frozenset(), "ipad")
             self.assertEqual(plan.method, "steps", sid)
             self.assertEqual(plan.steps[:2], ["Sections", tab], sid)
@@ -293,8 +293,8 @@ class IPadReachTests(unittest.TestCase):
 
     def test_other_families_and_the_reference_press_the_tab_directly(self) -> None:
         for device in ("duo", "iphone", None):
-            self.assertEqual(capture.plan_reach(BY_ID["chores"], "candidate", "gallery", frozenset(), device).steps, ["Chores"])
-        self.assertEqual(capture.plan_reach(BY_ID["chores"], "reference", "live", frozenset(), "ipad").steps, ["Chores"])
+            self.assertEqual(capture.plan_reach(BY_ID["home"], "candidate", "gallery", frozenset(), device).steps, ["Home"])
+        self.assertEqual(capture.plan_reach(BY_ID["home"], "reference", "live", frozenset(), "ipad").steps, ["Home"])
 
     def test_quick_links_surfaces_start_from_home_through_the_flyout(self) -> None:
         plan = capture.plan_reach(BY_ID["media"], "candidate", "live", frozenset(), "ipad")
@@ -304,8 +304,8 @@ class IPadReachTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             world = FakeWorld(Path(tmp))
             agent = capture.Agent("fake-agent candidate", world)
-            plan = capture.plan_reach(BY_ID["chores"], "candidate", "gallery", frozenset(), "ipad")
-            capture.perform_reach(agent, plan, BY_ID["chores"])
+            plan = capture.plan_reach(BY_ID["home"], "candidate", "gallery", frozenset(), "ipad")
+            capture.perform_reach(agent, plan, BY_ID["home"])
             self.assertEqual(world.pressed("candidate")[:1], ['label="Sections"'])
 
     def test_run_surface_plans_with_the_context_device(self) -> None:
@@ -313,7 +313,7 @@ class IPadReachTests(unittest.TestCase):
             world = FakeWorld(Path(tmp))
             halves = {s: plrun.Half(s, world.udid[s], capture.Agent(f"fake-agent {s}", world)) for s in ("reference", "candidate")}
             ctx = plrun.Context(Path(tmp) / "run", "gallery", "ipad", halves, runner=world)
-            plrun.run_surface({**BY_ID["chores"]}, ctx)
+            plrun.run_surface({**BY_ID["home"]}, ctx)
             pressed = world.pressed("candidate")
             self.assertEqual(pressed[0], 'label="Sections"')
             self.assertGreaterEqual(len(pressed), 2)

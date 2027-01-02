@@ -125,7 +125,7 @@ public final class ServerUIValueForm: ServerUIDeletableFormSession {
     /// Fixed copy for what the form may show. Only the typed record and todo failures carry curated text; any other
     /// error (a transport or service description, say) is replaced so server text never reaches the screen.
     static func presentable(_ error: any Error) -> String {
-        if error is ServerUIRecordFailure || error is ServerUITodoProvider.Failure,
+        if error is ServerUIRecordFailure,
            let message = (error as? any LocalizedError)?.errorDescription, !message.isEmpty { return message }
         return "The change could not be saved. Try again."
     }

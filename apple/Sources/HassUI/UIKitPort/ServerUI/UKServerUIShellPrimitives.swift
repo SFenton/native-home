@@ -881,7 +881,7 @@ final class UKServerUILocalTabs: UIView, UKGridMeasuring {
     }
 
     func apply(_ value: D.LocalTabs, children: [[UIView]], areaChildren: [[UIView]] = [], shownAreas: [String] = [],
-               selection: String, page: UKServerUIPage, badges: [String: Int] = [:], send: @escaping (String) -> Void) {
+               selection: String, page: UKServerUIPage, badges: [String: (text: String?, spoken: String?)] = [:], send: @escaping (String) -> Void) {
         self.page = page
         centerWhenFits = value.tabs.first(where: { $0.id == selection })?.centerWhenFits == true
         for (tab, views) in zip(value.tabs, children) {
@@ -918,7 +918,7 @@ final class UKServerUILocalTabs: UIView, UKGridMeasuring {
             func makeBar() -> UKModalTabBar<TabID> {
                 UKModalTabBar(tabs: value.tabs.map { TabID(id: $0.id) }, label: value.node.title,
                     title: { names[$0.id] ?? $0.id }, symbol: { icons[$0.id] ?? "circle" },
-                    badge: value.scopeProviderId == nil ? nil : { badges[$0.id] ?? 0 }, labels: value.tabBar?.labels ?? .bySize,
+                    badge: { badges[$0.id] ?? (nil, nil) }, labels: value.tabBar?.labels ?? .bySize,
                     selection: TabID(id: selection), identifier: value.node.id + ".tabs", onSelect: { send($0.id) })
             }
             if value.pinned {
@@ -943,8 +943,13 @@ final class UKServerUILocalTabs: UIView, UKGridMeasuring {
             definition = value
         }
         choice?.selection = selection
+        choice?.isHidden = value.tabs.count <= 1
+        choice?.superview?.isHidden = value.tabs.count <= 1
+        tabBar?.isHidden = value.tabs.count <= 1
+        tabBar?.superview?.isHidden = value.tabs.count <= 1
+        barHost?.isHidden = value.tabs.count <= 1
         tabBar?.selection = TabID(id: selection)
-        if value.scopeProviderId != nil { tabBar?.updateBadges { badges[$0.id] ?? 0 } }
+        tabBar?.updateBadgeFaces { badges[$0.id] ?? (nil, nil) }
         swap?.show(selection)
         layoutChanged()
     }

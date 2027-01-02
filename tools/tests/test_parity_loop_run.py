@@ -32,7 +32,7 @@ class SurfacesTests(unittest.TestCase):
     def test_file_is_generic_and_complete(self) -> None:
         text = json.dumps(SURFACES)
         self.assertEqual(SURFACES["schema"], build_surfaces.SCHEMA)
-        self.assertEqual(len(SURFACES["surfaces"]), 103)
+        self.assertEqual(len(SURFACES["surfaces"]), 91)
         self.assertEqual(build_surfaces.ENTITY_ID.findall(text), [])
         self.assertNotIn("required_state", text)
         self.assertNotIn("notes", text)
@@ -50,8 +50,8 @@ class SurfacesTests(unittest.TestCase):
             build_surfaces.convert(source)
 
     def test_reach_step_parsing(self) -> None:
-        self.assertEqual(build_surfaces.reach_step("Tab bar: Chores"), {"press": "Chores"})
-        self.assertEqual(build_surfaces.reach_step("Tile: <resident> chores"), {"manual": "Tile: <resident> chores"})
+        self.assertEqual(build_surfaces.reach_step("Tab bar: Home"), {"press": "Home"})
+        self.assertEqual(build_surfaces.reach_step("Tile: <resident> home"), {"manual": "Tile: <resident> home"})
         self.assertIn("manual", build_surfaces.reach_step("Header trailing group: Quick Links button (opens the sheet)"))
 
 
@@ -78,10 +78,10 @@ class ReachTests(unittest.TestCase):
         self.assertTrue(opens[-1][1].startswith("fentonhome://"))
 
     def test_plain_surfaces_press_steps_or_open_the_gallery(self) -> None:
-        self.assertEqual(capture.plan_reach(BY_ID["chores"], "candidate", "gallery").steps, ["Chores"])
-        gallery = capture.plan_reach(BY_ID["chores"], "reference", "gallery")
-        self.assertEqual((gallery.method, gallery.page), ("gallery", "chores"))
-        self.assertEqual(capture.plan_reach(BY_ID["chores"], "reference", "live").method, "steps")
+        self.assertEqual(capture.plan_reach(BY_ID["home"], "candidate", "gallery").steps, ["Home"])
+        gallery = capture.plan_reach(BY_ID["home"], "reference", "gallery")
+        self.assertEqual((gallery.method, gallery.page), ("gallery", "home"))
+        self.assertEqual(capture.plan_reach(BY_ID["home"], "reference", "live").method, "steps")
 
     def test_live_quick_links_surfaces_press_from_home_not_by_deep_link(self) -> None:
         plan = capture.plan_reach(BY_ID["media"], "reference", "live")
@@ -109,31 +109,31 @@ class ReachTests(unittest.TestCase):
     def test_a_badged_room_tile_is_never_matched_but_a_badged_tab_is(self) -> None:
         def button(label, x):
             return {"type": "Button", "label": label, "rect": {"x": x, "y": 10, "width": 20, "height": 10}}
-        nodes = [button("Demo Room, 3 on", 0), button("Chores, 6 overdue", 100)]
+        nodes = [button("Demo Room, 3 on", 0), button("Home, 6 overdue", 100)]
         world = FakeWorld(Path(tempfile.mkdtemp()))
         agent = capture.Agent("fake-agent candidate", world)
         world.nodes["candidate"] = nodes
         agent.press("Demo Room")
         self.assertEqual(world.pressed("candidate"), ['label="Demo Room"'])  # the bare selector, never the badged tile's centre
-        agent.press("Chores")
-        self.assertIn("Chores", capture.NAV_LABELS)
+        agent.press("Home")
+        self.assertIn("Home", capture.NAV_LABELS)
         self.assertEqual(world.pressed("candidate")[-1], "110")  # the badged tab's centre
 
     def test_several_badged_buttons_fail_instead_of_taking_the_first(self) -> None:
         def button(label, x):
             return {"type": "Button", "label": label, "rect": {"x": x, "y": 10, "width": 20, "height": 10}}
-        nodes = [button("Chores, 6 overdue", 0), button("Chores, 2 due", 100)]
+        nodes = [button("Home, 6 overdue", 0), button("Home, 2 due", 100)]
         with self.assertRaises(capture.AmbiguousLabel):
-            capture.button_centre(nodes, "Chores", badged=True)
-        self.assertIsNone(capture.button_centre(nodes, "Chores"))
+            capture.button_centre(nodes, "Home", badged=True)
+        self.assertIsNone(capture.button_centre(nodes, "Home"))
 
     def test_button_centre_prefers_exact_labels_then_badged_ones(self) -> None:
         def button(label, x):
             return {"type": "Button", "label": label, "rect": {"x": x, "y": 10, "width": 20, "height": 10}}
-        nodes = [button("Security, Armed Home", 0), button("Security", 100), button("Chores, 6 overdue", 200)]
+        nodes = [button("Security, Armed Home", 0), button("Security", 100), button("Home, 6 overdue", 200)]
         self.assertEqual(capture.button_centre(nodes, "Security"), (110.0, 15.0))
-        self.assertEqual(capture.button_centre(nodes, "Chores", badged=True), (210.0, 15.0))
-        self.assertIsNone(capture.button_centre(nodes, "Chores"))
+        self.assertEqual(capture.button_centre(nodes, "Home", badged=True), (210.0, 15.0))
+        self.assertIsNone(capture.button_centre(nodes, "Home"))
         self.assertIsNone(capture.button_centre(nodes, "Climate"))
 
     def test_ax_normalisation_drops_status_bar_and_masks_dynamic_text(self) -> None:
@@ -141,8 +141,8 @@ class ReachTests(unittest.TestCase):
         rows = capture.normalize_ax([
             {"type": "StaticText", "label": "9:41", "rect": {"x": 1, "y": 5, "width": 20, "height": 10}},
             {"type": "StaticText", "label": "Updated 5 min ago", "value": "12%"},
-            {"type": "Button", "label": "Chores", "enabled": False, "selected": True}], rules)
-        self.assertEqual([r["label"] for r in rows], [capture.DYNAMIC_TOKEN, "Chores"])
+            {"type": "Button", "label": "Home", "enabled": False, "selected": True}], rules)
+        self.assertEqual([r["label"] for r in rows], [capture.DYNAMIC_TOKEN, "Home"])
         self.assertEqual((rows[0]["value"], rows[1]["enabled"], rows[1]["selected"]), ("num", False, True))
         regions = capture.resolve_masks([{"label": "9:41", "rect": {"x": 1, "y": 5, "width": 20, "height": 10}}], [build_surfaces.CLOCK_MASK])
         self.assertEqual(regions[0]["label"], "clock")
@@ -179,13 +179,13 @@ class RunTests(unittest.TestCase):
         self.assertIn(tile, ctx.guarded)
 
     def test_selecting_a_single_safe_page_presses_as_before(self) -> None:
-        ctx, _ = self.run_surfaces(["chores"], mode="fixture")
+        ctx, _ = self.run_surfaces(["home"], mode="fixture")
         self.assertEqual(self.world.pressed("candidate"), ["30"])
         self.assertNotIn("30", ctx.guarded)
 
     def test_a_gallery_pair_is_captured_ref_cand_ref_and_passes(self) -> None:
-        ctx, status = self.run_surfaces(["chores"])
-        folder = ctx.run_dir / "chores"
+        ctx, status = self.run_surfaces(["home"])
+        folder = ctx.run_dir / "home"
         for stem in ("reference", "candidate", "reference2"):
             for suffix in (".png", ".ax.json", ".sidecar.json", ".masks.json"):
                 self.assertTrue((folder / f"{stem}{suffix}").is_file(), stem + suffix)
@@ -196,11 +196,11 @@ class RunTests(unittest.TestCase):
         opens = [c for c in self.world.calls["reference"] if c[0] == "open"]
         self.assertEqual(len(opens), 2)
         self.assertIn("--launch-args=--gallery-fixture", opens[0])
-        self.assertEqual(self.world.pressed("candidate"), ["30"])  # the centre of the Chores button in the fake tree
+        self.assertEqual(self.world.pressed("candidate"), ["30"])  # the centre of the Home button in the fake tree
         bootstrap = json.loads((self.world.root / "reference" / "data" / "Library" / "Application Support" / "GalleryFixture" / "bootstrap.json").read_text())
-        self.assertEqual(bootstrap["variables"]["FENTON_GALLERY"], "chores")
+        self.assertEqual(bootstrap["variables"]["FENTON_GALLERY"], "home")
         car = read_json(folder / "candidate.sidecar.json")
-        self.assertEqual((car["side"], car["surface"], car["scale"], car["source"]), ("candidate", "chores", 1, "fixture"))
+        self.assertEqual((car["side"], car["surface"], car["scale"], car["source"]), ("candidate", "home", 1, "fixture"))
 
     def test_status_bar_rects_reach_the_compare(self) -> None:
         rects = self.dir / "rects.json"
@@ -208,31 +208,31 @@ class RunTests(unittest.TestCase):
         ctx = self.context()
         ctx.status_bar_rects = rects
         with mock.patch.object(plrun.expo_pair_compare, "main", return_value=0) as compare:
-            plrun.run_all(ctx, plrun.select(SURFACES, ["chores"]), self.pin, pin_path=self.pin_path, env=HOLD)
+            plrun.run_all(ctx, plrun.select(SURFACES, ["home"]), self.pin, pin_path=self.pin_path, env=HOLD)
         flags = compare.call_args[0][0]
         self.assertEqual(flags[flags.index("--status-bar-rects") + 1], str(rects))
 
     def test_reference_drift_is_reported_as_drift(self) -> None:
         self.world.reference2_paint = (BIG,)
-        ctx, status = self.run_surfaces(["chores"])
+        ctx, status = self.run_surfaces(["home"])
         rows = json.loads((ctx.run_dir / "results.json").read_text())
         self.assertEqual((rows[0]["verdict"], status), ("drift", 1))
 
     def test_a_candidate_that_differs_fails_the_pair(self) -> None:
         self.world.shot_paint["candidate"] = (BIG,)
-        _, status = self.run_surfaces(["chores"])
+        _, status = self.run_surfaces(["home"])
         self.assertEqual(status, 1)
 
     def test_a_missing_ax_tree_fails_the_pair(self) -> None:
         self.world.nodes["candidate"] = []
-        ctx, status = self.run_surfaces(["chores"])
+        ctx, status = self.run_surfaces(["home"])
         row = json.loads((ctx.run_dir / "results.json").read_text())[0]
         self.assertEqual((row["verdict"], status), ("fail", 1))
         self.assertTrue(any("empty AX snapshot" in f for f in row["failures"]))
 
     def test_ax_difference_fails_the_pair(self) -> None:
         self.world.nodes["candidate"] = self.world.nodes["candidate"] + [{"type": "Button", "label": "Extra"}]
-        ctx, status = self.run_surfaces(["chores"])
+        ctx, status = self.run_surfaces(["home"])
         row = json.loads((ctx.run_dir / "results.json").read_text())[0]
         self.assertEqual(row["verdict"], "fail")
         self.assertIs(row["allAXNodesEqual"], False)
@@ -246,7 +246,7 @@ class RunTests(unittest.TestCase):
                 car["runtimeBuild"] = "OTHER"
             return car
         with mock.patch.object(sidecar, "collect", tilted):
-            ctx, status = self.run_surfaces(["chores"])
+            ctx, status = self.run_surfaces(["home"])
         row = json.loads((ctx.run_dir / "results.json").read_text())[0]
         self.assertEqual((row["verdict"], status), ("refused", 2))
         self.assertTrue(any("runtimeBuild" in f for f in row["failures"]))
@@ -268,27 +268,27 @@ class RunTests(unittest.TestCase):
 
     def test_the_reference_must_match_its_pin(self) -> None:
         with self.assertRaises(launch.Refused):
-            plrun.run_all(self.context(), plrun.select(SURFACES, ["chores"]), "0" * 64, env=HOLD)
+            plrun.run_all(self.context(), plrun.select(SURFACES, ["home"]), "0" * 64, env=HOLD)
 
     def test_the_sidecar_measures_the_appearance_so_a_light_half_is_refused(self) -> None:
         self.world.appearance["candidate"] = "light"
-        ctx, status = self.run_surfaces(["chores"])
+        ctx, status = self.run_surfaces(["home"])
         row = json.loads((ctx.run_dir / "results.json").read_text())[0]
         self.assertEqual((row["verdict"], status), ("refused", 2))
         self.assertTrue(any("appearance differs: 'dark' vs 'light'" in f for f in row["failures"]))
-        self.assertEqual(read_json(ctx.run_dir / "chores" / "candidate.sidecar.json")["appearance"], "light")
+        self.assertEqual(read_json(ctx.run_dir / "home" / "candidate.sidecar.json")["appearance"], "light")
 
     def test_a_failed_appearance_change_stops_the_run(self) -> None:
         self.world.appearance_works = False
         with self.assertRaises(launch.Refused) as caught:
-            self.run_surfaces(["chores"])
+            self.run_surfaces(["home"])
         self.assertIn("appearance", str(caught.exception))
-        self.assertFalse((self.dir / "run" / "chores").exists())
+        self.assertFalse((self.dir / "run" / "home").exists())
 
     def test_sidecars_record_launch_arguments_and_env_names_for_each_mode_and_side(self) -> None:
-        ctx, _ = self.run_surfaces(["chores"])
-        reference = read_json(ctx.run_dir / "chores" / "reference.sidecar.json")
-        candidate = read_json(ctx.run_dir / "chores" / "candidate.sidecar.json")
+        ctx, _ = self.run_surfaces(["home"])
+        reference = read_json(ctx.run_dir / "home" / "reference.sidecar.json")
+        candidate = read_json(ctx.run_dir / "home" / "candidate.sidecar.json")
         self.assertEqual((reference["launchArguments"], reference["launchEnvNames"]), (["--gallery-fixture"], []))
         self.assertEqual((candidate["launchArguments"], candidate["launchEnvNames"]), (["--server-ui-preview"], []))
         self.assertTrue(reference["statusBarNormalized"])
@@ -309,9 +309,9 @@ class RunTests(unittest.TestCase):
 
     def test_runs_and_launches_need_a_devcap_simulator_hold(self) -> None:
         with self.assertRaises(launch.Refused):
-            plrun.run_all(self.context(), plrun.select(SURFACES, ["chores"]), self.pin, pin_path=self.pin_path, env={})
+            plrun.run_all(self.context(), plrun.select(SURFACES, ["home"]), self.pin, pin_path=self.pin_path, env={})
         with self.assertRaises(launch.Refused):
-            plrun.run_all(self.context(), plrun.select(SURFACES, ["chores"]), self.pin, pin_path=self.pin_path, env={"DEVCAP_HELD": "build"})
+            plrun.run_all(self.context(), plrun.select(SURFACES, ["home"]), self.pin, pin_path=self.pin_path, env={"DEVCAP_HELD": "build"})
         self.assertEqual(self.world.calls, {"reference": [], "candidate": []})
         runner = lambda argv, env=None, timeout=0: Result(0, "/sim/data\n")  # noqa: E731
         for side in ("reference", "candidate"):

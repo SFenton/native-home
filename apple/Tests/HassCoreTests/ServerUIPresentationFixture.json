@@ -28,7 +28,7 @@
           {"id":"profile-caption","title":"Profile","type":"text","layout":{"span":1},"props":{"value":{"type":"literal","value":"Public Profile"},"style":"body","unavailableText":"No Profile"}}
         ]},
         {"id":"personal","label":"Personal","children":[
-          {"id":"personal-items","title":"Personal Tasks","type":"collection","layout":{"span":1},"props":{"providerId":"personal-items","template":"todo","loadingText":"Loading Tasks","emptyText":"No Tasks"}}
+          {"id":"personal-items","title":"Personal Tasks","type":"collection","layout":{"span":1},"props":{"providerId":"personal-items","template":"rows","loadingText":"Loading Tasks","emptyText":"No Tasks"}}
         ]}
       ]
     },

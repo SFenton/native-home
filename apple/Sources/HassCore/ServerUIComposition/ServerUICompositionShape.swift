@@ -274,7 +274,8 @@ enum ServerUICompositionShape {
         ]), 3)
     }()
     static let chromeItem: Shape = {
-        .variant("type", [
+        let headerAction = object(["id": id, "label": label, "menuLabel": label, "icon": symbol, "badge": .optional(badge), "action": action])
+        return .variant("type", [
             "shell-menu": object([
                 "id": id, "type": fixed("shell-menu"), "label": label, "icon": symbol,
                 "visibility": fixed("root-when-menu-available")
@@ -289,8 +290,8 @@ enum ServerUICompositionShape {
             ]),
             "shell-header": object([
                 "id": id, "type": fixed("shell-header"), "visibility": .choice(["always", "root-only"]),
-                "quickLinksAction": action, "profileAction": action,
-                "profile": .optional(object(["look": .optional(.choice(["photo", "initials", "symbol"])), "badge": .optional(badge)]))
+                "leading": array(headerAction, 3), "trailing": array(headerAction, 3),
+                "profile": .optional(object(["label": label, "menuLabel": label, "look": .optional(.choice(["photo", "initials", "symbol"])), "badge": .optional(badge), "action": action]))
             ]),
             "profile": .unsupported(nil), "connection-status": .unsupported(nil)
         ])
@@ -434,9 +435,6 @@ enum ServerUICompositionShape {
                         ]), 32, minimum: 1)
                     ])
                 ]),
-                "profile-account@1": object([
-                    "id": id, "kind": fixed("model"), "model": fixed("profile-account@1")
-                ]),
                 "settings-provider@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("settings-provider@1"),
                     "inputs": object(["providerId": id,
@@ -454,44 +452,11 @@ enum ServerUICompositionShape {
                         "separator": .text(80, blank: true), "loadingText": title, "unavailableText": title
                     ])
                 ]),
-                "todo-counts@1": object([
-                    "id": id, "kind": fixed("model"), "model": fixed("todo-counts@1"),
-                    "inputs": object(["lists": array(object(["entityId": literalEntity, "overdue": .bool]), 64, minimum: 1)]),
-                    "labels": object([
-                        "openSuffix": label, "overdueSuffix": label, "separator": .text(80, blank: true),
-                        "zeroText": title, "loadingText": title, "unavailableText": title
-                    ])
-                ]),
                 "inventory-list@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("inventory-list@1"),
                     "inputs": object(["space": .choice(["all-food", "pantry", "fridge", "freezer", "spice-rack", "cabinet"])])
                 ]),
-                "todo-collection@1": todoCollectionSource,
                 "pipeline@1": pipelineSource
-            ])
-        ])
-    }()
-    static let todoCollectionSource: Shape = {
-        object([
-            "id": id, "kind": fixed("model"), "model": fixed("todo-collection@1"),
-            "inputs": object([
-                "title": title,
-                "lists": array(object([
-                    "title": label, "entityId": literalEntity, "completionScript": .optional(literalEntity),
-                    "hideCompleted": .bool, "hideWhenNoOpenItems": .bool,
-                    "visibleWhen": .optional(predicate), "whenUnknown": .optional(whenUnknown)
-                ]), 32, minimum: 1),
-                "addAction": .variant("type", [
-                    "task": object(["type": fixed("task"), "defaultAssignee": .text(160, blank: true)]),
-                    "grocery": object(["type": fixed("grocery"), "entityId": literalEntity]),
-                    "admin": object(["type": fixed("admin"), "entityId": literalEntity])
-                ]),
-                "hideListHeaders": .bool, "hiddenByVacation": .bool,
-                "empty": object(["title": title, "description": .text(2000, blank: true)]),
-                "personalization": .optional(object([
-                    "residentId": id, "ownTitle": title, "otherTitle": title,
-                    "ownEmptyDescription": .optional(.text(2000, blank: true))
-                ]))
             ])
         ])
     }()
@@ -659,12 +624,7 @@ enum ServerUICompositionShape {
                     "unavailableText": .text(16_384, blank: false)
                 ].merging(textLookFields(adaptiveTicker: true, ruled: true)) { _, rhs in rhs })
             ]),
-            "account-header": node("account-header", [
-                "binding": object(["sourceId": id, "projection": fixed("profile-account@1")]),
-                "props": object([
-                    "fallbackName": title, "loadingText": title, "unavailableText": title
-                ])
-            ]),
+            "avatar": object(["id": id, "title": .text(240, blank: true), "type": fixed("avatar"), "layout": layoutSpan, "visibleWhen": .optional(predicate), "whenUnknown": .optional(whenUnknown), "props": object(["person": .variant("type", ["viewer": object(["type": fixed("viewer")]), "person": object(["type": fixed("person"), "entityId": .text(255, blank: false)])]), "size": .optional(.choice(["row", "large"])), "look": .optional(.choice(["photo", "initials"])), "fill": .optional(.variant("type", ["standard": standardFill, "solid-rgb": solidFill]))]), "action": .optional(navigationAction), "badge": .optional(badge)]),
             "settings-control": node("settings-control", [
                 "icon": symbol,
                 "props": object([
@@ -707,7 +667,7 @@ enum ServerUICompositionShape {
             ]),
             "navigation-tile": node("navigation-tile", [
                 "icon": symbolSlot, "props": object([
-                    "selected": .choice(["navigation-path", "none"]), "titleProviderId": .optional(id),
+                    "selected": .choice(["navigation-path", "none"]),
                     "title": .optional(textValue(.text(240, blank: false))),
                     "subtitle": textValue(.text(2_000, blank: true)),
                     "presentation": .optional(object([

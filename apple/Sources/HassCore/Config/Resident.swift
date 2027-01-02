@@ -3,7 +3,7 @@ import Foundation
 /// A household member, named by a neutral key (`resident_1`) that the document, the pages and the tests share.
 ///
 /// Who a key stands for (display name, Home Assistant user, assignee, entity ids) is data in the document's
-/// `chores.people` (``ChoresConfig/people``); this type holds only the key, so no house name is built into a
+/// `chores.people` (``HouseConfig/people``); this type holds only the key, so no house name is built into a
 /// type. One type serves the Chores pages, the bed sides and Solo Trip, which used to keep a separate enum each.
 public struct Resident: Hashable, Codable, Sendable, Identifiable, CustomStringConvertible {
     /// The neutral key, `resident_1` and so on.
@@ -48,11 +48,11 @@ public struct Resident: Hashable, Codable, Sendable, Identifiable, CustomStringC
     public static let resident2 = Resident(key: "resident_2")
 
     /// Every resident in the document's order: the server's people (none without a document).
-    public static var allCases: [Resident] { ChoresConfig.people.map { Resident(key: $0.key) } }
+    public static var allCases: [Resident] { HouseConfig.people.map { Resident(key: $0.key) } }
 
     /// This resident's record in the document, or a bare one named by its key when the document lacks it.
     public var person: HouseConfig.Person {
-        pinnedPerson ?? ChoresConfig.people.first { $0.key == key } ?? HouseConfig.Person(
+        pinnedPerson ?? HouseConfig.people.first { $0.key == key } ?? HouseConfig.Person(
             key: key, name: key, haUserId: "", personEntityId: "", taskAssignee: "", soloTripId: key,
             seesAdminTodo: true, summaryLists: .init(overdue: "", dueToday: "", noDueDate: "")
         )
@@ -78,15 +78,27 @@ public struct Resident: Hashable, Codable, Sendable, Identifiable, CustomStringC
         return allCases.first { $0.haUserId.lowercased() == id }
     }
 
+    /// Why an authenticated identity cannot be resolved.
+    public enum IdentityFailure: Error, Equatable { case missingIdentity, ambiguousIdentity }
+
+    /// Matches the authenticated user, preserving a nil viewer for non-residents.
+    public static func matching(authenticatedUserID: String, people: [HouseConfig.Person]) throws -> HouseConfig.Person? {
+        let identity = authenticatedUserID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !identity.isEmpty else { throw IdentityFailure.missingIdentity }
+        let matches = people.filter { $0.haUserId.lowercased() == identity }
+        guard matches.count <= 1 else { throw IdentityFailure.ambiguousIdentity }
+        return matches.first
+    }
+
     /// The resident a gallery or test names by resident key (`resident_1`), if the document has one.
     public init?(viewerName: String) {
-        guard let match = ChoresConfig.people.first(where: { $0.key == viewerName }) else { return nil }
+        guard let match = HouseConfig.people.first(where: { $0.key == viewerName }) else { return nil }
         self.init(key: match.key)
     }
 
     /// The resident Home Assistant calls `soloTripId` in the Solo Trip sensor, if any.
     public init?(soloTripId: String) {
-        guard let match = ChoresConfig.people.first(where: { $0.soloTripId == soloTripId }) else { return nil }
+        guard let match = HouseConfig.people.first(where: { $0.soloTripId == soloTripId }) else { return nil }
         self.init(key: match.key)
     }
 }

@@ -513,7 +513,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
         for width in [402.0, 466.0, 834.0] {
             for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
                 let provider = UKServerUIProfileProvider(
-                    id: "private-settings", location: nil, people: [:], isCurrentSession: { true },
+                    id: "private-settings", location: nil, isCurrentSession: { true },
                     signOut: {}, homeAssistant: { _ in }, homeAssistantSnapshot: {
                         .init(address: address, connection: "Connected", version: nil,
                               houseLayout: .init(hasDocument: true, status: .ready, missing: []),
@@ -564,8 +564,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
             for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
                 let state = HomeAssistantAccountState()
                 let provider = UKServerUIProfileProvider(
-                    id: "private-settings", location: nil, people: [:],
-                    isCurrentSession: { state.isCurrent }, signOut: {}, homeAssistant: { _ in },
+                    id: "private-settings", location: nil, isCurrentSession: { state.isCurrent }, signOut: {}, homeAssistant: { _ in },
                     homeAssistantSnapshot: { state.snapshot })
                 let renderer = try UKServerUIRenderer(
                     publication: publication, context: UKContext(store: EntityStore()),
@@ -650,7 +649,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
         for width in [402.0, 466.0, 834.0] {
             for category in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
                 let provider = UKServerUIProfileProvider(
-                    id: "private-settings", location: nil, people: [:], isCurrentSession: { true },
+                    id: "private-settings", location: nil, isCurrentSession: { true },
                     signOut: {}, homeAssistant: { _ in }, homeAssistantSnapshot: {
                         .init(address: "replay.example", connection: "Connected", version: nil,
                               houseLayout: .init(hasDocument: true, status: .ready, missing: []),
@@ -729,7 +728,7 @@ final class ServerUISettingsRendererTests: XCTestCase {
                                     homeAssistant: "Fixture", accessibility: "Default", locale: "en")
             }
             let profile = UKServerUIProfileProvider(
-                id: "web-profile", location: nil, people: [:], isCurrentSession: { true },
+                id: "web-profile", location: nil, isCurrentSession: { true },
                 signOut: {}, homeAssistant: { _ in }, homeAssistantSnapshot: {
                     .init(address: "replay.example", connection: "Connected", version: nil,
                           houseLayout: .init(hasDocument: true, status: .ready, missing: []),

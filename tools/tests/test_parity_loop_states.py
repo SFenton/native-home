@@ -62,10 +62,10 @@ class CoverageTests(unittest.TestCase):
 
     def test_reach_text_names_gallery_page_press_path_and_link(self) -> None:
         """Fails if: reach text names gallery page press path and link no longer holds."""
-        row = surface("c", gallery_page="chores", reach={"reference": [{"press": "Chores"}], "candidate": [{"press": "A"}, {"press": "B"}]},
+        row = surface("c", gallery_page="vacation", reach={"reference": [{"press": "Vacation"}], "candidate": [{"press": "A"}, {"press": "B"}]},
                       deep_link={"candidate": "x://y"})
         reach = states.reach_text(row, {"id": "c"})
-        self.assertEqual(reach["reference"], "gallery page chores; press Chores")
+        self.assertEqual(reach["reference"], "gallery page vacation; press Vacation")
         self.assertEqual(reach["candidate"], "press A > B; deep link")
 
     def test_state_classes_come_from_hint_words(self) -> None:
@@ -130,7 +130,7 @@ class FaultTableTests(unittest.TestCase):
         """Fails if: matrix pairs only where the reference has a mechanism no longer holds."""
         rows = faults.matrix(SURFACES["surfaces"])
         got = {(r["surface"], r["fault"]) for r in rows if r["status"] == "paired"}
-        self.assertIn(("chores", "empty"), got)
+        self.assertIn(("vacation-chooser", "empty"), got)
         self.assertIn(("security", "unavailable"), got)
         self.assertIn(("performance-screen", "loading"), got)
         self.assertNotIn(("home", "empty"), got)
@@ -167,9 +167,9 @@ class StagingTests(unittest.TestCase):
     def test_reference_gets_page_and_variables_and_keeps_unrelated_ones(self) -> None:
         """Fails if: reference gets page and variables and keeps unrelated ones no longer holds."""
         (self.data / launch.FIXTURE_SUBPATH / "receipt.json").write_text("{}")
-        faults.stage_reference(self.data, "chores", faults.FAULTS["empty"])
+        faults.stage_reference(self.data, "vacation-chooser", faults.FAULTS["empty"])
         config = json.loads(self.ref.read_text())
-        self.assertEqual(config["variables"], {"FENTON_GALLERY": "chores", "FENTON_GALLERY_SCHEME": "light", "FENTON_GALLERY_EMPTY": "1"})
+        self.assertEqual(config["variables"], {"FENTON_GALLERY": "vacation-chooser", "FENTON_GALLERY_SCHEME": "light", "FENTON_GALLERY_EMPTY": "1"})
         self.assertFalse((self.data / launch.FIXTURE_SUBPATH / "receipt.json").exists())
 
     def test_the_next_fault_replaces_the_last_and_clean_removes_it(self) -> None:
@@ -229,6 +229,8 @@ class PairingTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
         self.world = FakeWorld(self.dir / "world")
+        for side in ("reference", "candidate"):
+            self.world.nodes[side] = [{"type": "StaticText", "label": "Vacation", "rect": {"x": 10, "y": 120, "width": 60, "height": 10}}] + self.world.nodes[side]
         preview = self.dir / "world" / "candidate" / "data" / launch.PREVIEW_SUBPATH
         preview.mkdir(parents=True)
         (preview / "bootstrap.json").write_text(json.dumps({"entities": {}}))
@@ -251,58 +253,58 @@ class PairingTests(unittest.TestCase):
         original = faults.stage_reference
         faults.stage_reference = lambda d, p, f: (seen.append((p, f and f.id)), original(d, p, f))[1]
         try:
-            status = faults.run_faults(ctx, plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
+            status = faults.run_faults(ctx, plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
         finally:
             faults.stage_reference = original
         self.assertEqual(status, 0)
-        self.assertEqual(seen, [("chores", "empty"), ("chores", "empty"), ("chores", None)])  # reference, reference again, then the clean restore
+        self.assertEqual(seen, [("vacation", "empty"), ("vacation", "empty"), ("vacation", None)])  # reference, reference again, then the clean restore
         for stem in ("reference", "candidate", "reference2"):
-            self.assertTrue((ctx.run_dir / "chores.empty" / f"{stem}.png").is_file())
+            self.assertTrue((ctx.run_dir / "vacation-chooser.empty" / f"{stem}.png").is_file())
         rows = json.loads((ctx.run_dir / "results.json").read_text())
-        self.assertEqual((rows[0]["id"], rows[0]["verdict"]), ("chores.empty", "pass"))
+        self.assertEqual((rows[0]["id"], rows[0]["verdict"]), ("vacation-chooser.empty", "pass"))
         manifest = read_json(ctx.run_dir / "manifest.json")
         self.assertIn("fault:empty", manifest["pairs"][0]["state"])
 
     def test_a_page_region_run_masks_both_halves_and_lifts_the_cap(self) -> None:
         """Fails if: a page region run masks both halves and lifts the cap no longer holds."""
         ctx = self.context()
-        faults.run_faults(ctx, plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
+        faults.run_faults(ctx, plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
         self.assertEqual(ctx.max_mask_percent, faults.PAGE_REGION_MASK_PERCENT)
         self.assertFalse(ctx.status_bar_equal)
         manifest = read_json(ctx.run_dir / "manifest.json")
-        self.assertIn("chores.empty/candidate.masks.json", manifest["pairs"][0]["mask_files"])
+        self.assertIn("vacation-chooser.empty/candidate.masks.json", manifest["pairs"][0]["mask_files"])
 
     def test_a_full_frame_run_keeps_the_default_cap(self) -> None:
         """Fails if: a full frame run keeps the default cap no longer holds."""
         ctx = self.context()
-        faults.run_faults(ctx, plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, page_region=False)
+        faults.run_faults(ctx, plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, page_region=False)
         self.assertIsNone(ctx.max_mask_percent)
         self.assertTrue(ctx.status_bar_equal)
-        self.assertNotIn("chores.empty/candidate.masks.json", read_json(ctx.run_dir / "manifest.json")["pairs"][0]["mask_files"])
+        self.assertNotIn("vacation-chooser.empty/candidate.masks.json", read_json(ctx.run_dir / "manifest.json")["pairs"][0]["mask_files"])
 
     def test_a_text_size_is_set_on_both_halves_tagged_and_restored(self) -> None:
         """Fails if: a text size is set on both halves tagged and restored no longer holds."""
         self.world.content_size = {"reference": "medium", "candidate": "extra-large"}
         ctx = self.context()
-        faults.run_faults(ctx, plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, text_size="accessibility-large")
+        faults.run_faults(ctx, plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, text_size="accessibility-large")
         sets = [c[5] for c in self.world.simctl_calls if len(c) > 5 and c[4] == "content_size"]
         self.assertEqual(sets, ["accessibility-large", "accessibility-large", "medium", "extra-large"])
         self.assertEqual(self.world.content_size, {"reference": "medium", "candidate": "extra-large"})
         pair = read_json(ctx.run_dir / "manifest.json")["pairs"][0]
-        self.assertEqual(pair["id"], "chores.empty.accessibility-large")
+        self.assertEqual(pair["id"], "vacation-chooser.empty.accessibility-large")
         self.assertIn("text:accessibility-large", pair["state"])
 
     def test_default_text_size_touches_no_setting(self) -> None:
         """Fails if: default text size touches no setting no longer holds."""
-        faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
+        faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
         self.assertFalse([c for c in self.world.simctl_calls if "content_size" in c])
 
     def test_a_text_size_needs_a_hold_and_a_known_name(self) -> None:
         """Fails if: a text size needs a hold and a known name no longer holds."""
         with self.assertRaises(simguard.Refused):
-            faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], env={}, text_size="accessibility-large")
+            faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], env={}, text_size="accessibility-large")
         with self.assertRaises(faults.Refused):
-            faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], env=HOLD, text_size="huge")
+            faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], env=HOLD, text_size="huge")
         self.assertEqual(self.world.content_size, {"reference": "large", "candidate": "large"})
 
     def test_a_setting_that_does_not_take_is_refused_and_nothing_runs(self) -> None:
@@ -315,21 +317,21 @@ class PairingTests(unittest.TestCase):
                 return original(argv, env, timeout)
         self.world.__class__ = Stuck
         with self.assertRaises(faults.Refused):
-            faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, text_size="accessibility-large")
+            faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, text_size="accessibility-large")
         self.assertEqual(self.world.calls["reference"], [])
 
     def test_an_end_stop_scrolls_both_halves_before_each_capture_and_reports_floating(self) -> None:
         """Fails if: an end stop scrolls both halves before each capture and reports floating no longer holds."""
         self.world.nodes["candidate"] = tree(690)
         ctx = self.context()
-        faults.run_faults(ctx, plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, stops=["end"])
+        faults.run_faults(ctx, plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, stops=["end"])
         for side in ("reference", "candidate"):
             verbs = [c[0] for c in self.world.calls[side]]
             self.assertIn("scroll", verbs)
             self.assertEqual([c[1] for c in self.world.calls[side] if c[0] == "scroll"], ["bottom"] * verbs.count("scroll"))
             self.assertLess(verbs.index("scroll"), verbs.index("screenshot"))
         pair = read_json(ctx.run_dir / "manifest.json")["pairs"][0]
-        self.assertEqual(pair["id"], "chores.empty.stop-end")
+        self.assertEqual(pair["id"], "vacation-chooser.empty.stop-end")
         self.assertIn("stop:end", pair["state"])
         self.assertEqual(sorted(pair["floating"]), ["candidate", "reference"])
         results = read_json(ctx.run_dir / "results.json")[0]
@@ -339,10 +341,10 @@ class PairingTests(unittest.TestCase):
     def test_rest_and_end_make_two_pairs_and_an_unknown_stop_is_refused(self) -> None:
         """Fails if: rest and end make two pairs and an unknown stop is refused no longer holds."""
         ctx = self.context()
-        faults.run_faults(ctx, plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, stops=["rest", "end"])
-        self.assertEqual([p["id"] for p in read_json(ctx.run_dir / "manifest.json")["pairs"]], ["chores.empty", "chores.empty.stop-end"])
+        faults.run_faults(ctx, plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, stops=["rest", "end"])
+        self.assertEqual([p["id"] for p in read_json(ctx.run_dir / "manifest.json")["pairs"]], ["vacation-chooser.empty", "vacation-chooser.empty.stop-end"])
         with self.assertRaises(faults.Refused):
-            faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], env=HOLD, stops=["middle"])
+            faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], env=HOLD, stops=["middle"])
 
     def test_a_page_that_ignores_scroll_is_dragged_with_swipe_until_it_stops_moving(self) -> None:
         """Fails if: a page that ignores scroll is dragged with swipe until it stops moving no longer holds."""
@@ -364,12 +366,12 @@ class PairingTests(unittest.TestCase):
 
     def test_a_rest_run_never_scrolls(self) -> None:
         """Fails if: a rest run never scrolls no longer holds."""
-        faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
+        faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
         self.assertFalse([c for c in self.world.calls["reference"] if c[0] == "scroll"])
 
     def test_both_simulators_are_left_clean(self) -> None:
         """Fails if: both simulators are left clean no longer holds."""
-        faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
+        faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
         self.assertNotIn("FENTON_GALLERY_EMPTY", self.reference_bootstrap()["variables"])
         cand = json.loads((self.world.root / "candidate" / "data" / launch.PREVIEW_SUBPATH / "bootstrap.json").read_text())
         self.assertNotIn("flags", cand)
@@ -380,7 +382,7 @@ class PairingTests(unittest.TestCase):
         original = faults.stage_candidate
         faults.stage_candidate = lambda d, f, r=None: (launches.append(f and f.id), original(d, f, r))[1]
         try:
-            faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
+            faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path)
         finally:
             faults.stage_candidate = original
         self.assertEqual(launches[0], "empty")
@@ -388,7 +390,7 @@ class PairingTests(unittest.TestCase):
     def test_live_mode_is_refused_before_anything_runs(self) -> None:
         """Fails if: live mode is refused before anything runs no longer holds."""
         with self.assertRaises(faults.Refused):
-            faults.run_faults(self.context("live"), plrun.select(SURFACES, ["chores"]), ["empty"], env={**HOLD, "PARITY_LIVE_GO": "1"})
+            faults.run_faults(self.context("live"), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], env={**HOLD, "PARITY_LIVE_GO": "1"})
         self.assertEqual(self.world.calls["reference"], [])
 
     def test_an_unpaired_surface_and_fault_is_refused(self) -> None:
@@ -399,7 +401,7 @@ class PairingTests(unittest.TestCase):
     def test_an_unknown_fault_is_refused(self) -> None:
         """Fails if: an unknown fault is refused no longer holds."""
         with self.assertRaises(faults.Refused):
-            faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["melt"], env=HOLD)
+            faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["melt"], env=HOLD)
 
     def test_the_launcher_itself_refuses_live(self) -> None:
         """Fails if: the launcher itself refuses live no longer holds."""
@@ -411,7 +413,7 @@ class PairingTests(unittest.TestCase):
         """Fails if: a run that raises after the text size was set leaves either simulator at the large size."""
         self.world.content_size = {"reference": "medium", "candidate": "extra-large"}
         with self.assertRaises(launch.Refused):  # a changed pin makes run_all refuse after the size was set
-            faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], "0" * 64, env=HOLD, pin_path=self.pin_path,
+            faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], "0" * 64, env=HOLD, pin_path=self.pin_path,
                               text_size="accessibility-large")
         self.assertEqual(self.world.content_size, {"reference": "medium", "candidate": "extra-large"})
         self.assertEqual([c[5] for c in self.world.simctl_calls if len(c) > 5 and c[4] == "content_size"][:2], ["accessibility-large"] * 2)
@@ -427,7 +429,7 @@ class PairingTests(unittest.TestCase):
                 return original(argv, env, timeout)
         self.world.__class__ = Unreadable
         with self.assertRaises(faults.Refused):
-            faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path,
+            faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path,
                               text_size="accessibility-large")
         self.assertEqual(self.world.simctl_calls, [])
         self.assertEqual(self.world.calls["reference"], [])
@@ -436,7 +438,7 @@ class PairingTests(unittest.TestCase):
         """Fails if: the run ends quietly while a simulator is still at the large size."""
         self.world.content_size_set_budget = 2  # the two sets take; the two restores are ignored
         with self.assertRaises(faults.Refused) as caught:
-            faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path,
+            faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path,
                               text_size="accessibility-large")
         self.assertIn("restore did not take", str(caught.exception))
         self.assertIn("reference", str(caught.exception))
@@ -448,7 +450,7 @@ class PairingTests(unittest.TestCase):
             self.world.udid["reference"] = udid
             env = {"DEVCAP_HELD": f"simulator,device-{udid},device-UDID-CAND"}  # even a hold on it does not make it usable
             with self.assertRaises(simguard.Refused):
-                faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=env, pin_path=self.pin_path,
+                faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=env, pin_path=self.pin_path,
                                   text_size="accessibility-large")
             self.assertEqual(self.world.calls["reference"], [])
             self.assertEqual(self.world.simctl_calls, [])
@@ -457,13 +459,13 @@ class PairingTests(unittest.TestCase):
         """Fails if: a run proceeds with a hold on only one of its simulators, or on the simulator pool alone."""
         for held in ("simulator", "simulator,device-UDID-REF", "simulator,device-UDID-CAND", "device-UDID-REF,device-UDID-CAND"):
             with self.assertRaises(simguard.Refused, msg=held):
-                faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env={"DEVCAP_HELD": held},
+                faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env={"DEVCAP_HELD": held},
                                   pin_path=self.pin_path)
         self.assertEqual(self.world.calls["reference"], [])
 
     def test_the_cli_refuses_a_protected_simulator_before_reading_a_container(self) -> None:
         """Fails if: the command line touches a container of a protected simulator."""
-        status = faults.main(["run", "--surfaces", "chores", "--faults", "empty", "--reference-udid", "366D4D0F-8AE1-44F1-988B-E4D2DBDD1672",
+        status = faults.main(["run", "--surfaces", "vacation-chooser", "--faults", "empty", "--reference-udid", "366D4D0F-8AE1-44F1-988B-E4D2DBDD1672",
                               "--reference-agent", "x", "--candidate-udid", "B", "--candidate-agent", "y", "--out", str(self.dir / "o")])
         self.assertEqual(status, 2)
 
@@ -471,7 +473,7 @@ class PairingTests(unittest.TestCase):
         """Fails if: a run leaves the candidate's publication with the aligned names."""
         folder = self.world.root / "candidate" / "data" / launch.PREVIEW_SUBPATH
         (folder / "publication.json").write_text(json.dumps({"title": "Old Name"}))
-        faults.run_faults(self.context(), plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path,
+        faults.run_faults(self.context(), plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path,
                           renames={"Old Name": "New Name"})
         self.assertEqual(json.loads((folder / "publication.json").read_text()), {"title": "Old Name"})
         self.assertFalse((folder / faults.PRISTINE_PUBLICATION).exists())
@@ -481,7 +483,7 @@ class PairingTests(unittest.TestCase):
         self.world.scroll_works = False
         self.world.swipe_works = False
         ctx = self.context()
-        faults.run_faults(ctx, plrun.select(SURFACES, ["chores"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, stops=["end"])
+        faults.run_faults(ctx, plrun.select(SURFACES, ["vacation-chooser"]), ["empty"], self.pin, env=HOLD, pin_path=self.pin_path, stops=["end"])
         record = read_json(ctx.run_dir / "results.json")[0]
         self.assertEqual({v["endStop"] for v in record["floatingOverlap"].values()}, {"failed"})
         self.assertIsNone(record["floatingOverlap"]["candidate"]["intersects"])
@@ -492,14 +494,14 @@ class PairingTests(unittest.TestCase):
 
     def test_the_cli_refuses_without_a_hold(self) -> None:
         """Fails if: the cli refuses without a hold no longer holds."""
-        self.assertEqual(faults.main(["run", "--surfaces", "chores", "--faults", "empty", "--reference-udid", "A", "--reference-agent", "x",
+        self.assertEqual(faults.main(["run", "--surfaces", "vacation-chooser", "--faults", "empty", "--reference-udid", "A", "--reference-agent", "x",
                                       "--candidate-udid", "B", "--candidate-agent", "y", "--reference-pin", "none", "--out", str(self.dir / "o")]), 2)
 
 
 NODES = [
     {"type": "NavigationBar", "label": None, "rect": {"x": 0, "y": 62, "width": 402, "height": 106}},
     {"type": "Button", "label": "Menu", "rect": {"x": 20, "y": 66, "width": 36, "height": 36}},
-    {"type": "StaticText", "label": "Chores", "rect": {"x": 16, "y": 120, "width": 114, "height": 40}},
+    {"type": "StaticText", "label": "Vacation", "rect": {"x": 16, "y": 120, "width": 114, "height": 40}},
     {"type": "StaticText", "label": "Quick Links", "rect": {"x": 16, "y": 184, "width": 370, "height": 24}},
     {"type": "Button", "label": "Add Task", "rect": {"x": 252, "y": 731, "width": 133, "height": 52}},
     {"type": "TabBar", "label": "Tab Bar", "rect": {"x": 0, "y": 791, "width": 402, "height": 83}},
@@ -518,7 +520,7 @@ class PageRegionTests(unittest.TestCase):
 
     def test_without_the_rules_the_chrome_stays(self) -> None:
         """Fails if: without the rules the chrome stays no longer holds."""
-        self.assertEqual(self.labels([]), ["Menu", "Chores", "Quick Links", "Add Task", "Tab Bar", "Home", "Close Navigation"])
+        self.assertEqual(self.labels([]), ["Menu", "Vacation", "Quick Links", "Add Task", "Tab Bar", "Home", "Close Navigation"])
 
     def test_page_content_is_never_dropped_with_the_chrome(self) -> None:
         """Fails if: page content is never dropped with the chrome no longer holds."""
@@ -531,7 +533,7 @@ class PageRegionTests(unittest.TestCase):
 
     def test_derive_adds_the_chrome_rules_only_on_request(self) -> None:
         """Fails if: derive adds the chrome rules only on request no longer holds."""
-        row = {"id": "chores", "masks": [{"label": "clock", "ax_match": "x"}]}
+        row = {"id": "vacation-chooser", "masks": [{"label": "clock", "ax_match": "x"}]}
         plain = faults.derive(row, faults.FAULTS["empty"])
         paged = faults.derive(row, faults.FAULTS["empty"], page_region=True)
         self.assertNotIn("mask_both_sides", plain)
@@ -608,10 +610,10 @@ class FloatingTests(unittest.TestCase):
 class EndStopTests(unittest.TestCase):
     def test_derive_tags_and_ids_the_stop(self) -> None:
         """Fails if: derive tags and ids the stop no longer holds."""
-        row = faults.derive({"id": "chores"}, faults.FAULTS["empty"], stop="end", text_size="accessibility-large")
-        self.assertEqual((row["id"], row["stop"]), ("chores.empty.accessibility-large.stop-end", "end"))
+        row = faults.derive({"id": "vacation-chooser"}, faults.FAULTS["empty"], stop="end", text_size="accessibility-large")
+        self.assertEqual((row["id"], row["stop"]), ("vacation-chooser.empty.accessibility-large.stop-end", "end"))
         self.assertIn("stop:end", row["state_tags"])
-        rest = faults.derive({"id": "chores"}, faults.FAULTS["empty"])
+        rest = faults.derive({"id": "vacation-chooser"}, faults.FAULTS["empty"])
         self.assertNotIn("stop-", rest["id"])
 
     def test_annotate_puts_the_result_on_the_record_and_markdown_lists_it(self) -> None:
@@ -683,16 +685,16 @@ class EvidenceTests(unittest.TestCase):
         """Fails if: publish writes one image per state and an index no longer holds."""
         with tempfile.TemporaryDirectory() as tmp:
             run_dir, out = Path(tmp) / "run", Path(tmp) / "out"
-            solid(run_dir / "chores.empty" / "reference.png")
-            solid(run_dir / "chores.empty" / "candidate.png")
+            solid(run_dir / "vacation-chooser.empty" / "reference.png")
+            solid(run_dir / "vacation-chooser.empty" / "candidate.png")
             (run_dir / "manifest.json").write_text(json.dumps({"pairs": [
-                {"id": "chores.empty", "reference_png": "chores.empty/reference.png", "candidate_png": "chores.empty/candidate.png"},
+                {"id": "vacation-chooser.empty", "reference_png": "vacation-chooser.empty/reference.png", "candidate_png": "vacation-chooser.empty/candidate.png"},
                 {"id": "x.y", "skipped": "no link", "reference_png": ""}]}))
-            (run_dir / "results.json").write_text(json.dumps([{"id": "chores.empty", "verdict": "fail"}]))
+            (run_dir / "results.json").write_text(json.dumps([{"id": "vacation-chooser.empty", "verdict": "fail"}]))
             rows = faults.publish(run_dir, out, "iphone", "abc1234")
             self.assertEqual([r["verdict"] for r in rows], ["fail", "skipped"])
-            self.assertTrue((out / "chores.empty-iphone.png").is_file())
-            self.assertIn("| chores.empty | fail |", (out / "index.md").read_text())
+            self.assertTrue((out / "vacation-chooser.empty-iphone.png").is_file())
+            self.assertIn("| vacation-chooser.empty | fail |", (out / "index.md").read_text())
 
 
 if __name__ == "__main__":

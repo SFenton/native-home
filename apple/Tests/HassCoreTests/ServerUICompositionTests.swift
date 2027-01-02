@@ -273,47 +273,6 @@ import Testing
         try expect(gridChild, .invalidCombination, "/document/pages/0/components/0/children/1")
     }
 
-    private func profileFixture() throws -> JSONValue {
-        var root = try fixture()
-        var sources = try #require(root["document"]?["dataSources"]?.array)
-        sources.append(try value(#"{"id":"private-account","kind":"model","model":"profile-account@1"}"#))
-        root = try changing(root, "/document/dataSources", .array(sources))
-        let header = try value("""
-            {"id":"account-card","title":"Account","type":"account-header","layout":{"span":1},
-             "binding":{"sourceId":"private-account","projection":"profile-account@1"},
-             "props":{"fallbackName":"Signed In","loadingText":"Loading account","unavailableText":"Account unavailable"}}
-            """)
-        var nodes = try #require(root["document"]?["pages"]?.array?[2]["components"]?.array)
-        nodes.append(header)
-        root = try changing(root, "/document/pages/2/components", .array(nodes))
-        return try changing(root, "/capabilities",
-                            .array((P.firstSliceCapabilities + ["sh.profile-account@1"]).sorted().map(JSONValue.string)))
-    }
-
-    @Test func profileAccountCompilesWithoutPublishingPersonalSnapshots() throws {
-        let root = try profileFixture()
-        let plan = try decode(root).document
-        guard case .profileAccount(let id) = plan.dataSources.last,
-              case .accountHeader(let header) = plan.pages[2].surface.components.last else {
-            Issue.record("Expected private account source and header"); return
-        }
-        #expect(id == "private-account")
-        #expect(header.sourceId == id)
-        #expect(header.fallbackName == "Signed In")
-        try expect(changing(root, "/capabilities", .array(P.firstSliceCapabilities.map(JSONValue.string))),
-                   .capabilityManifestMismatch, "/capabilities")
-        try expect(changing(root, "/document/dataSources/2/token", .string("not-a-token")),
-                   .unknownField, "/document/dataSources/2/token")
-        try expect(changing(root, "/document/dataSources/2/name", .string("Synthetic")),
-                   .unknownField, "/document/dataSources/2/name")
-        try expect(changing(root, "/document/pages/2/components/1/binding/sourceId", .string("source-power")),
-                   .bindingType, "/document/pages/2/components/1/binding/sourceId")
-        try expect(changing(root, "/document/pages/2/components/1/binding/sourceId", .string("missing")),
-                   .invalidReference, "/document/pages/2/components/1/binding/sourceId")
-        try expect(changing(root, "/document/pages/2/components/0/props/value/from/sourceId", .string("private-account")),
-                   .invalidReference, "/document/pages/2/components/0/props/value/from/path")
-    }
-
     private func liveFixture() throws -> JSONValue {
         var root = try fixture()
         var sources = try #require(root["document"]?["dataSources"]?.array)
@@ -331,32 +290,6 @@ import Testing
             """))
         return try changing(root, "/capabilities", .array((P.firstSliceCapabilities
             + ["sh.inventory-summary@1"]).sorted().map(JSONValue.string)))
-    }
-
-    @Test func todoCountsHaveClosedShapeAndExactCapability() throws {
-        var root = try fixture()
-        var sources = try #require(root["document"]?["dataSources"]?.array)
-        sources.append(try value("""
-            {"id":"source-chores","kind":"model","model":"todo-counts@1",
-             "inputs":{"lists":[{"entityId":{"type":"literal","value":"todo.demo_unit"},"overdue":true}]},
-             "labels":{"openSuffix":"open","overdueSuffix":"late","separator":" / ","zeroText":"All clear",
-                       "loadingText":"Loading","unavailableText":"Unavailable"}}
-            """))
-        root = try changing(root, "/document/dataSources", .array(sources))
-        root = try changing(root, text, value("""
-            {"type":"read","from":{"type":"source","sourceId":"source-chores","path":["stateText"]},"as":"string","missing":"unavailable"}
-            """))
-        try expect(root, .capabilityManifestMismatch, "/capabilities")
-        root = try changing(root, "/capabilities", .array((P.firstSliceCapabilities + ["sh.todo-counts@1"]).sorted().map(JSONValue.string)))
-        guard case .some(.todoCounts(_, let config)) = try decode(root).document.dataSources.last else {
-            Issue.record("Expected configured counts"); return
-        }
-        #expect(config.lists.first?.entityId == "todo.demo_unit")
-        let list = "/document/dataSources/2/inputs/lists"
-        try expect(changing(root, list + "/0/entityId/value", .string("sensor.demo_unit")), .invalidCombination, list + "/0/entityId/value")
-        let entry = try #require(root["document"]?["dataSources"]?.array?[2]["inputs"]?["lists"]?.array?.first)
-        try expect(changing(root, list, .array([entry, entry])), .invalidCombination, list + "/1/entityId/value")
-        try expect(changing(root, text + "/from/path", .array([.string("count")])), .invalidReference, text + "/from/path")
     }
 
     @Test func configuredInventoryCompilesWithoutFeatureIdentityDispatch() throws {

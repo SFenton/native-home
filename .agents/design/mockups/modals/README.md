@@ -21,16 +21,6 @@
 |---|---|---|---|---|
 | [Video player](cameras/video-player/video-player.html) | `video-player` | shipped | iphone, duo, ipad | from `home`, `security` |
 
-## chores (5)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Add admin to-do sheet (with images)](chores/add-admin-todo-sheet/add-admin-todo-sheet.html) | `add-admin-todo-sheet` | shipped | iphone, duo, ipad | from `admin-todo` |
-| [Add grocery item sheet](chores/add-grocery-item-sheet/add-grocery-item-sheet.html) | `add-grocery-item-sheet` | shipped | iphone, duo, ipad | from `groceries` |
-| [Delete task? (confirmation dialog)](chores/todo-delete-dialog/todo-delete-dialog.html) | `todo-delete-dialog` | shipped | iphone, duo, ipad | from `chores`, `groceries`, `resident-chores`, `admin-todo`, `your-summary` |
-| [Rename to-do item sheet](chores/rename-todo-item-sheet/rename-todo-item-sheet.html) | `rename-todo-item-sheet` | shipped | iphone, duo, ipad | from `admin-todo` |
-| [Task sheet (create and edit)](chores/donetick-task-sheet/donetick-task-sheet.html) | `donetick-task-sheet` | shipped | iphone, duo, ipad | from `chores`, `resident-chores`, `unassigned-chores`, `home-improvement-chores`, `your-summary`; opens `todo-delete-dialog` |
-
 ## climate (3)
 
 | Mockup | Id | Status | Surfaces | Relations |
@@ -98,7 +88,7 @@
 | [Room presence override detail (four modes)](settings/presence-override-detail/presence-override-detail.html) | `presence-override-detail` | shipped | iphone, duo, ipad | from `presence-overrides-sheet` |
 | [Sign out of Home Assistant? (confirmation dialog)](settings/ha-sign-out-dialog/ha-sign-out-dialog.html) | `ha-sign-out-dialog` | shipped | iphone, duo, ipad | from `ha-settings` |
 
-## shell (6)
+## shell (5)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
@@ -107,7 +97,6 @@
 | [Quick Links: Security System detail](shell/quick-links-security-system/quick-links-security-system.html) | `quick-links-security-system` | shipped | iphone, duo, ipad | from `quick-links` |
 | [Sign Out couldn't complete (alert)](shell/sign-out-failed-alert/sign-out-failed-alert.html) | `sign-out-failed-alert` | shipped | iphone, duo, ipad | from `your-summary`, `ha-settings` |
 | [Sign Out of Home Assistant? (alert)](shell/sign-out-alert/sign-out-alert.html) | `sign-out-alert` | shipped | iphone, duo, ipad | from `your-summary` |
-| [Your Summary (Account sheet, four tabs)](shell/your-summary/your-summary.html) | `your-summary` | shipped | iphone, duo, ipad | from `shell-header-items`; opens `sign-out-alert`, `sign-out-failed-alert`, `location-permission-sheet`, `donetick-task-sheet`, `todo-delete-dialog` |
 
 ## sprinklers (3)
 

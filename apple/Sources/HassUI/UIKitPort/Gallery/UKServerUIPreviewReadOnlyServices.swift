@@ -13,7 +13,7 @@ import HassCore
 /// ``UKServerUIPreviewLiveData/ReadOnlyCaller/reject()``, which counts the attempt and throws. A response-bearing service call is
 /// refused too, because the connection cannot tell a read from a write by its name.
 @MainActor
-final class UKServerUIPreviewReadOnlyServices: HassServiceResponding, TodoServicing {
+final class UKServerUIPreviewReadOnlyServices: HassServiceResponding, EverShelfCalling {
     private let connection: HassConnection
     private let caller: UKServerUIPreviewLiveData.ReadOnlyCaller
 
@@ -42,16 +42,6 @@ final class UKServerUIPreviewReadOnlyServices: HassServiceResponding, TodoServic
     /// A Data Flow's service call: the flow's only way to act, so the preview's flows read and never call.
     func rejectFlowCall() throws -> JSONValue {
         try caller.reject()
-    }
-
-    func uploadAdminTodo(_ upload: AdminTodoUpload, accessToken: String) async throws {
-        try caller.reject()
-    }
-
-    // MARK: Reads
-
-    func todoItems(entityId: String) async throws -> [TodoItem] {
-        try await connection.todoItems(entityId: entityId)
     }
 
     /// The record providers ask for a bearer to upload with; the preview never has one to give.

@@ -167,7 +167,6 @@
   }
  ],
  "node_types_unregistered": [
-  "account-header",
   "bedroom-control",
   "bootstrap-message",
   "carousel",

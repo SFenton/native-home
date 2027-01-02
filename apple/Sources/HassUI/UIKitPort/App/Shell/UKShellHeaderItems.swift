@@ -13,6 +13,8 @@ import UIKit
 final class UKShellHeaderItems {
     /// Quick Links, then Profile; the arc before them while present.
     private(set) var quickLinks: UIBarButtonItem
+    private var actions: [String: UIBarButtonItem] = [:]
+    var definition: ServerUICompositionDocument.ShellHeader?
     /// The bar item's count badge: caption1 bold at the person's text size, capped at xLarge
     /// (``ProfileButton/badgeTypeRange``), the rule the drawn badge of the earlier bars follows (`UKProfileButtonView`).
     @available(iOS 26.0, *)
@@ -79,6 +81,7 @@ final class UKShellHeaderItems {
         railProfileItem.accessibilityIdentifier = "nav.profile"
         railProfileItem.largeContentSizeImage = UIImage(systemName: "person.crop.circle")
         // A custom view has no title of its own for the bar's "…" menu: these stand in for it there.
+        profileItem.accessibilityIdentifier = "nav.profile"
         profileItem.title = Self.profileMenuTitle
         profileItem.menuRepresentation = UIAction(title: Self.profileMenuTitle, image: UIImage(systemName: "person.crop.circle")) { _ in openAccount() }
         arcItem.title = ReconnectingArc.label
@@ -141,6 +144,20 @@ final class UKShellHeaderItems {
         }
     }
 
+    private func makeAction(_ slot: ServerUICompositionDocument.ShellHeader.HeaderAction) -> UIBarButtonItem {
+        if let existing = actions[slot.id] { return existing }
+        let image = UIImage(systemName: slot.icon.drawn, withConfiguration: UIImage.SymbolConfiguration(font: UKShellFont.preferred(.body, weight: .medium)))
+        let item = UIBarButtonItem(primaryAction: UIAction(title: slot.menuLabel, image: image) { [weak self] _ in self?.runSlot?(slot.id) })
+        item.title = slot.menuLabel; item.accessibilityLabel = slot.label; item.accessibilityIdentifier = slot.id
+        if #available(iOS 26.0, *) { item.identifier = slot.id }
+        actions[slot.id] = item; return item
+    }
+    var runSlot: ((String) -> Void)?
+    func setBadge(_ id: String, text: String?, spoken: String?) {
+        guard let item = actions[id] else { return }; item.accessibilityValue = spoken ?? text
+        if #available(iOS 26.0, *) { item.badge = Self.badge(text, category: last?.contentSize ?? .large) }
+    }
+
     /// The rail's Profile image: the person's photo or monogram as a template-free image, since the bar tints a template image to
     /// one colour and draws a custom view through its foreground treatment. The person symbol stays until a name or photo is known.
     private func refreshRailImage(name: String?) {
@@ -184,6 +201,25 @@ final class UKShellHeaderItems {
 
     /// The items for `state`, trailing-most first (`UINavigationItem.rightBarButtonItems`' order).
     func items(for state: State) -> [UIBarButtonItem] {
+        if let definition {
+            let leading = definition.leading.map { makeAction($0) }
+            let trailing = definition.trailing.map { makeAction($0) }
+            let profile = definition.profile == nil ? [] : [state.inVerticalBar ? railProfileItem : profileItem]
+            if let profile = definition.profile {
+                profileItem.title = profile.menuLabel; railProfileItem.title = profile.menuLabel
+                railProfileItem.accessibilityLabel = profile.label; profileItem.accessibilityLabel = profile.label
+                railProfileItem.accessibilityIdentifier = "nav.profile"; profileItem.accessibilityIdentifier = "nav.profile"
+            }
+            let animated = last != nil; last = state
+            profileView.configure(name: state.profileName, badgeText: state.badgeText, badgeSpoken: state.badgeSpoken, profileLook: state.profileLook, isOffline: state.isOffline, grouped: state.inVerticalBar, animated: animated)
+            arcView.configure(lit: state.reconnectingLit, isFirstConnect: state.isFirstConnect, besideQuickLinks: !state.inVerticalBar, animated: animated)
+            if state.inVerticalBar {
+                refreshRailImage(name: state.profileName)
+                if #available(iOS 26.0, *) { railProfileItem.badge = Self.badge(state.badgeText, category: state.contentSize) }
+                return trailing.reversed() + profile + leading.reversed() + (state.reconnectingPresent ? [arcItem] : [])
+            }
+            return trailing.reversed() + profile + leading.reversed() + (state.reconnectingPresent ? [arcItem] : [])
+        }
         let animated = last != nil
         last = state
         let oneGroup = ShellHeaderGrouping.resolve(inVerticalBar: state.inVerticalBar) == .oneGroup

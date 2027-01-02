@@ -8,6 +8,8 @@ struct ModalTabSegment<Item: Hashable & Identifiable>: Identifiable {
     let title: String
     let symbol: String?
     let badge: Int
+    var badgeFace: String? = nil
+    var spoken: String? = nil
     var id: Item.ID { item.id }
 }
 
@@ -58,7 +60,7 @@ enum ModalTabBarStyle {
     }
 
     /// A badge as drawn: capped at "9+" like the header's Profile badge; nil for none.
-    static func badgeText(_ count: Int) -> String? { ProfileSummary.badgeText(count) }
+    static func badgeText(_ count: Int) -> String? { count > 0 ? (count > 9 ? "9+" : "\(count)") : nil }
 
     /// What VoiceOver says for a section: its title, then the count ("Overdue Chores, 3 items").
     static func accessibilityTitle(_ title: String, badge: Int) -> String {

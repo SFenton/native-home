@@ -52,13 +52,13 @@ struct ServerUICompositionCompiler {
     private var providerControlRefs: [(ServerUIDeviceControl, String)] = []
     private var bedroomRefs: [(String, [ServerUIBedroomControl.ProviderKind], String)] = []
     private var titleSourceRefs: [(String, String)] = []
-    private var profileRefs: [(String, String)] = []
     private var settingsRefs: [(ServerUISettingsControl, String)] = []
     private var streamRefs: [(String, String)] = []
     var dependencies: [(String, String, String)] = []
     /// The Data Flows compiled so far, and the nodes that name a flow (or any source) as the provider of their rows (`sh.pipeline@1`).
     var flowCount = 0
     var providerRefs: [ServerUIFlowProviderRef] = []
+    var formFlowRecordRefs: [(id: String, pointer: String)] = []
     /// Form-flow refresh targets, checked once every collection and pipeline is known.
     var formFlowRefreshRefs: [(id: String, pointer: String, isSource: Bool)] = []
     /// Tolerates evaluation-corpus subjects that Studio's runner never validates.
@@ -535,17 +535,24 @@ struct ServerUICompositionCompiler {
         let id = try c.s("id")
         register(id, catalog: "item", at: c.path("id"))
         if try c.s("type") == "shell-header" {
-            require("shell-header")
-            for key in ["quickLinksAction", "profileAction"] where c.value[key]?["type"]?.string != "present" {
-                add(.invalidCombination, c.path(key))
+            requirements.insert("sh.shell-header@2")
+            func slots(_ key: String) throws -> [D.ShellHeader.HeaderAction] {
+                try c.field(key).array().map { slot in
+                    let slotID = try slot.s("id"); register(slotID, catalog: "item", at: slot.path("id"))
+                    if slot.value["action"]?["type"]?.string != "present" { add(.invalidCombination, slot.path("action")) }
+                    return try .init(id: slotID, label: slot.s("label"), menuLabel: slot.s("menuLabel"), icon: symbol(slot.field("icon")), badge: badge(in: slot, added: true), action: action(slot.field("action")))
+                }
             }
-            var header = try D.ShellHeader(id: id, visibility: c.e("visibility"),
-                quickLinksAction: action(c.field("quickLinksAction")), profileAction: action(c.field("profileAction")))
+            let leading = try slots("leading"), trailing = try slots("trailing")
+            if leading.isEmpty && trailing.isEmpty && c.value["profile"] == nil { add(.missingRequired, c.pointer) }
+            var header = try D.ShellHeader(id: id, visibility: c.e("visibility"), leading: leading, trailing: trailing)
             if c.value["profile"] != nil {
                 require("shell-profile")
                 let p = try c.field("profile")
                 let look = p.value["look"]?.string.flatMap(D.ProfileLook.init(rawValue:))
+                if p.value["action"]?["type"]?.string != "present" { add(.invalidCombination, p.path("action")) }
                 header.profile = try .init(look: look, badge: badge(in: p, added: true))
+                header.profile?.label = try p.s("label"); header.profile?.menuLabel = try p.s("menuLabel"); header.profile?.action = try action(p.field("action"))
             }
             return .shellHeader(header)
         }
@@ -716,10 +723,6 @@ struct ServerUICompositionCompiler {
             let inputs = try c.field("inputs")
             return try .bedroom(id: id, providerId: inputs.s("providerId"), kind: inputs.e("kind"))
         }
-        if model == "profile-account@1" {
-            require("profile-account")
-            return .profileAccount(id: id)
-        }
         if model == "settings-provider@1" {
             require("settings-controls")
             let inputs = try c.field("inputs")
@@ -834,72 +837,15 @@ struct ServerUICompositionCompiler {
                 expiringLocation: inputs.value["expiringLocation"]?.string
             ))
         }
-        if model == "todo-counts@1" {
-            require("todo-counts")
-            let inputs = try c.field("inputs"), labels = try c.field("labels")
-            var seen: Set<String> = []
-            let lists = try inputs.field("lists").array().map { entry -> D.TodoCounts.List in
-                let entity = try literalEntity(entry.field("entityId"), domain: "todo")
-                if !seen.insert(entity).inserted { add(.invalidCombination, entry.path("entityId") + "/value") }
-                return try .init(entityId: entity, overdue: entry.b("overdue"))
-            }
-            return try .todoCounts(id: id, configuration: .init(
-                lists: lists, openSuffix: labels.s("openSuffix"), overdueSuffix: labels.s("overdueSuffix"),
-                separator: labels.s("separator"), zeroText: labels.s("zeroText"),
-                loadingText: labels.s("loadingText"), unavailableText: labels.s("unavailableText")))
-        }
         if model == "inventory-list@1" {
             require("inventory-list")
             return try .inventoryList(id: id, space: c.field("inputs").e("space"))
         }
         if model == "pipeline@1" { return try flowSource(id: id, c) }
-        if model == "todo-collection@1" {
-            require("todo-collection")
-            return try .todoCollection(id: id, configuration: todoCollection(c.field("inputs")))
-        }
         let value = try c.field("entityId")
         let entity = try entityValue(value, power: false)
         if case .read(let read) = entity { dependencies.append((id, read.sourceId, value.path("from") + "/sourceId")) }
         return .haEntity(id: id, entityId: entity)
-    }
-    /// The inputs of a `todo-collection@1` source: lists in order, each unique and a `todo` entity, an Add action over one of
-    /// them, and a list rule that may name only user ids (a list is read where only the user id is known).
-    private mutating func todoCollection(_ c: Cursor) throws -> D.TodoCollection {
-        var seen: Set<String> = []
-        let lists = try c.field("lists").array().map { entry -> D.TodoCollection.List in
-            let entity = try literalEntity(entry.field("entityId"), domain: "todo")
-            if !seen.insert(entity).inserted { add(.invalidCombination, entry.path("entityId") + "/value") }
-            var script: String?
-            if entry.value["completionScript"] != nil { script = try literalEntity(entry.field("completionScript"), domain: "script") }
-            let rule = try visibility(entry)
-            if let rule {
-                if case .viewer(nil, let ids?) = rule.predicate, !ids.isEmpty {} else { add(.invalidCombination, entry.path("visibleWhen")) }
-                // A restricted list stays hidden until the user is known, as it always did.
-                if rule.whenUnknown != .hide { add(.invalidCombination, entry.path("whenUnknown")) }
-            }
-            return try .init(title: entry.s("title"), entityId: entity, completionScript: script,
-                             hideCompleted: entry.b("hideCompleted"), hideWhenNoOpenItems: entry.b("hideWhenNoOpenItems"), visibility: rule)
-        }
-        let action = try c.field("addAction")
-        let kind: String = try action.s("type")
-        let addAction: D.TodoCollection.AddAction
-        switch kind {
-        case "task": addAction = .task(defaultAssignee: try action.s("defaultAssignee"))
-        case "grocery", "admin":
-            let entity = try literalEntity(action.field("entityId"), domain: "todo")
-            if !seen.contains(entity) { add(.invalidReference, action.path("entityId") + "/value") }
-            addAction = kind == "grocery" ? .grocery(entityId: entity) : .admin(entityId: entity)
-        default: throw Issue(.unknownVariant, action.path("type"))
-        }
-        var personalization: D.TodoCollection.Personalization?
-        if c.value["personalization"] != nil {
-            let p = try c.field("personalization")
-            personalization = try .init(residentId: p.s("residentId"), ownTitle: p.s("ownTitle"), otherTitle: p.s("otherTitle"),
-                                        ownEmptyDescription: p.value["ownEmptyDescription"] == nil ? nil : p.s("ownEmptyDescription"))
-        }
-        return try .init(title: c.s("title"), lists: lists, addAction: addAction, hideListHeaders: c.b("hideListHeaders"),
-                         hiddenByVacation: c.b("hiddenByVacation"), emptyTitle: c.field("empty").s("title"),
-                         emptyDescription: c.field("empty").s("description"), personalization: personalization)
     }
     private mutating func literalEntity(_ c: Cursor, domain: String) throws -> String {
         let value = try c.s("value")
@@ -1590,8 +1536,6 @@ struct ServerUICompositionCompiler {
             catch let issue as Issue { issues.append(issue) }
         }
         if depth == 1 {
-            let scopedTabs = result.filter { if case .localTabs(let tabs) = $0 { tabs.scopeProviderId != nil } else { false } }.count
-            if scopedTabs > 1 { add(.invalidCombination, c.pointer) }
             let pinnedTabs = result.filter { if case .localTabs(let tabs) = $0 { tabs.pinned } else { false } }.count
             if pinnedTabs > 1 || (pinnedTabs > 0 && result.contains(where: {
                 if case .pinnedActions = $0 { return true }
@@ -1686,7 +1630,7 @@ struct ServerUICompositionCompiler {
                     case .settingsControl(let control):
                         switch control.kind {
                         case .householdRecovery, .presenceChoice, .vacationCheck, .vacationConfirm, .soloConfirm, .awayRestore,
-                             .blur, .resetBlur, .badge, .iconChoice, .version, .profilePerson, .signOut, .homeAssistantValue,
+                             .blur, .resetBlur, .badge, .iconChoice, .version, .signOut, .homeAssistantValue,
                              .homeAssistantWeb, .performanceRecording: require("module-settings-rows")
                         default: add(.invalidCombination, c.path("children") + "/\(index)/type")
                         }
@@ -1721,7 +1665,7 @@ struct ServerUICompositionCompiler {
                 try D.LocalTabs.TabContent(id: tab.s("id"), label: tab.s("label"),
                     children: components(tab.field("children"), depth: depth + 1, gridChild: false),
                     icon: tab.value["icon"] == nil ? nil : symbol(tab.field("icon")),
-                    centerWhenFits: tab.value["centerWhenFits"]?.bool ?? false, visibility: tabRule(tab))
+                    centerWhenFits: tab.value["centerWhenFits"]?.bool ?? false, visibility: tabRule(tab), badge: tab.value["badge"] == nil ? nil : { require("tab-badges"); return try badge(in: tab, added: true) }())
             }
             if pinned && props.value["tabBar"] == nil && tabs.contains(where: { $0.icon == nil }) { add(.invalidCombination, c.path("tabs")) }
             if Set(tabs.map(\.id)).count != tabs.count { add(.duplicateID, c.path("tabs")) }
@@ -1787,7 +1731,7 @@ struct ServerUICompositionCompiler {
             if props.value["listAppearance"] != nil {
                 require("collection-list-appearance")
                 listAppearance = try props.e("listAppearance")
-                if template != .todo, template != .inventory { add(.invalidCombination, props.path("listAppearance")) }
+                if template != .inventory { add(.invalidCombination, props.path("listAppearance")) }
             } else {
                 listAppearance = nil
             }
@@ -2126,15 +2070,21 @@ struct ServerUICompositionCompiler {
                                                        icon: symbol(c.field("icon")), destination: destination)
             settingsRefs.append((control, props.path("sourceId")))
             return .settingsControl(control)
-        case "account-header":
-            require("profile-account"); require("bindings")
-            if gridChild { add(.invalidCombination, c.path("type")) }
-            let binding = try c.field("binding")
-            let sourceId = try binding.s("sourceId")
-            profileRefs.append((sourceId, binding.path("sourceId")))
-            return try .accountHeader(.init(node: node, sourceId: sourceId,
-                                             fallbackName: props.s("fallbackName"), loadingText: props.s("loadingText"),
-                                             unavailableText: props.s("unavailableText")))
+        case "avatar":
+            require("avatar")
+            let action = try c.value["action"].map { _ in try self.action(c.field("action")) }
+            if action != nil && node.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { add(.missingRequired, c.path("title")) }
+            if let fill = props.value["fill"], fill["type"]?.string == "solid-rgb" {
+                if let red = fill["red"]?.number, let green = fill["green"]?.number, let blue = fill["blue"]?.number, contrast(0xFFFFFF, (UInt32(red) << 16) | (UInt32(green) << 8) | UInt32(blue)) < 4.5 { add(.invalidValue, props.path("fill")) }
+            }
+            let person = try props.field("person")
+            let who: D.Avatar.Person = try person.s("type") == "viewer" ? .viewer : .person(person.s("entityId"))
+            if case .person(let id) = who, id.range(of: "^person\\.[a-z0-9_]+$", options: .regularExpression) == nil { add(.invalidValue, person.path("entityId")) }
+            let size = props.value["size"]?.string.flatMap(D.Avatar.Size.init(rawValue:)) ?? .row
+            var avatar = D.Avatar(node: node, person: who, size: size, action: action)
+            avatar.look = props.value["look"]?.string
+            if let fill = props.value["fill"], fill["type"]?.string == "solid-rgb", let red = fill["red"]?.number, let green = fill["green"]?.number, let blue = fill["blue"]?.number { avatar.fill = (UInt32(red) << 16) | (UInt32(green) << 8) | UInt32(blue) }
+            return .avatar(avatar)
         case "video":
             require("video"); require("bindings")
             let source = try props.s("sourceId")
@@ -2174,11 +2124,7 @@ struct ServerUICompositionCompiler {
         case "navigation-tile":
             require("tiles")
             if props.value["title"] != nil {
-                if props.value["titleProviderId"] != nil { add(.invalidCombination, props.path("title")) }
                 require("navigation-tile-values")
-            }
-            if props.value["titleProviderId"] != nil {
-                require("collection-navigation")
             }
             let intent = try action(c.field("action"))
             check(intent, at: c.path("action")) { Self.navigates($0) }
@@ -2221,8 +2167,7 @@ struct ServerUICompositionCompiler {
             }
             var tile = try D.NavigationTile(
                 node: node, icon: icon.0, selected: selected,
-                subtitle: stringValue(props.field("subtitle")), presentation: presentation, action: intent,
-                titleProviderId: props.optionalString("titleProviderId"))
+                subtitle: stringValue(props.field("subtitle")), presentation: presentation, action: intent)
             tile.iconRule = icon.1
             tile.titleValue = try props.value["title"] == nil ? nil : stringValue(props.field("title"))
             return .navigationTile(tile)
@@ -2796,10 +2741,6 @@ struct ServerUICompositionCompiler {
             guard case .deviceProvider(_, .sprinkler(let configuration)) = source else { add(.bindingType, path + "/sourceId"); continue }
             if let zone = control.zone, !configuration.controller.zones.indices.contains(zone) { add(.invalidReference, path + "/zone") }
         }
-        for (id, pointer) in profileRefs {
-            guard let source = sources[id] else { add(.invalidReference, pointer); continue }
-            if case .profileAccount = source {} else { add(.bindingType, pointer) }
-        }
         for (control, pointer) in settingsRefs {
             guard let source = sources[control.sourceId] else { add(.invalidReference, pointer); continue }
             guard case .settingsProvider(_, let configuration) = source,
@@ -2879,10 +2820,9 @@ struct ServerUICompositionCompiler {
                 } else if fields[read.path[0]] != read.kind {
                     add(.bindingType, pointer + "/as")
                 }
-            case .inventoryList, .todoCollection:
+            case .inventoryList:
                 add(.invalidReference, pointer + "/from/path")
-            case .inventorySummary, .todoCounts,
-                 .householdAwayStatus:
+            case .inventorySummary, .householdAwayStatus:
                 let fields: [String]
                 switch source {
                 case .householdAwayStatus: fields = ["phase", "mode", "state"]
@@ -2899,9 +2839,13 @@ struct ServerUICompositionCompiler {
                 case .needs(let capability)?: require(capability)
                 default: break
                 }
-            case .profileAccount, .settingsProvider:
+            case .settingsProvider:
                 add(.invalidReference, pointer + "/from/path")
             }
+        }
+        for ref in formFlowRecordRefs {
+            guard let source = sources[ref.id] else { add(.invalidReference, ref.pointer); continue }
+            guard case .pipeline(_, let flow) = source, flow.givesRecords else { add(.bindingType, ref.pointer); continue }
         }
         let collectionProviderIDs = Set(providerRefs.map(\.id))
         let pipelineSourceIDs = Set(sources.compactMap { id, source -> String? in
@@ -2980,7 +2924,7 @@ struct ServerUICompositionCompiler {
             groups.flatMap(\.items).flatMap { item -> [D.Action] in
                 switch item {
                 case .button(let button) where root || button.visibility == .always: button.action.plainActions
-                case .shellHeader(let header) where root || header.visibility == .always: [header.quickLinksAction, header.profileAction]
+                case .shellHeader(let header) where root || header.visibility == .always: header.leading.map(\.action) + (header.profile?.action.map { [$0] } ?? []) + header.trailing.map(\.action)
                 default: []
                 }
             }
@@ -2992,7 +2936,7 @@ struct ServerUICompositionCompiler {
                 case .button(let button): root || button.visibility == .always
                 case .shellHeader(let header): root || header.visibility == .always
                 }
-            }.count
+            }.reduce(0) { total, item in if case .shellHeader(let h) = item { return total + h.leading.count + h.trailing.count + (h.profile == nil ? 0 : 1) }; return total + 1 }
         }
         for (index, page) in document.pages.enumerated() {
             if case .replace(let groups) = page.surface.toolbar, count(groups, root: true, shell: true) > 12 {
@@ -3003,7 +2947,7 @@ struct ServerUICompositionCompiler {
         for id in shellRoots.sorted() {
             guard let surface = pageMap[id], let index = pageIndices[id] else { continue }
             let items = effective(surface.toolbar, inherited: document.navigation.chrome.groups).flatMap(\.items)
-            if items.count > 12 { add(.limitExceeded, "/document/pages/\(index)/toolbar") }
+            if items.reduce(0, { total, item in if case .shellHeader(let h) = item { return total + h.leading.count + h.trailing.count + (h.profile == nil ? 0 : 1) }; return total + 1 }) > 12 { add(.limitExceeded, "/document/pages/\(index)/toolbar") }
             if items.filter({ if case .shellMenu = $0 { true } else { false } }).count != 1 {
                 add(.invalidCombination, "/document/pages/\(index)/toolbar")
             }

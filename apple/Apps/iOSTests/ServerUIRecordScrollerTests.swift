@@ -78,16 +78,7 @@ final class ServerUIRecordScrollerTests: XCTestCase {
         return (renderer, page, collection, window)
     }
 
-    private func todoSource(count: Int, initiallyLoaded: Bool = true) async throws -> (UKServerUITodoCollection, ScrollerTodoService) {
-        let service = ScrollerTodoService()
-        service.items = (0..<count).map { TodoItem(uid: "task-\($0)", summary: "Task \($0)") }
-        let configuration = try ServerUITodoProvider.Configuration(entityId: "todo.demo_scroller", completionScript: nil, canRename: true,
-            canDelete: true, canAdd: true, canCreateTask: false, canEditTask: false, allowsAttachments: false)
-        let provider = ServerUITodoProvider(configuration: configuration, store: TodoStore(service: service), service: service)
-        let source = UKServerUITodoCollection(provider)
-        if initiallyLoaded { try await source.load() }
-        return (source, service)
-    }
+
 
     /// The page base's content column inside a scroller: leading edge and width (padding, then centred up to the measure).
     private func column(of page: UKServerUIPage) throws -> (leading: CGFloat, width: CGFloat, padding: UIEdgeInsets) {
@@ -134,70 +125,9 @@ final class ServerUIRecordScrollerTests: XCTestCase {
 
     // MARK: Hosting
 
-    func testPreparingATodoTabForWideColumnsDoesNotReadBeforeItsFirstVisit() async throws {
-        let (source, service) = try await todoSource(count: 3, initiallyLoaded: false)
-        var fixture = try ServerUIRendererFixture.json()
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/1/components",
-            to: .array([collectionComponent(template: "todo")]))
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/document/pages/1/navigation", to: .object([
-            "type": "navigation-columns", "placeholder": "Select an Item", "standalone": .bool(false),
-        ]))
-        let capabilities = ServerUICompositionPublication.firstSliceCapabilities + ["sh.collection@1", "sh.navigation-columns@1"]
-        fixture = try ServerUIRendererFixture.changing(fixture, path: "/capabilities",
-            to: .array(capabilities.sorted().map(JSONValue.string)))
-        let renderer = try UKServerUIRenderer(publication: ServerUIRendererFixture.publication(fixture),
-            context: UKContext(store: EntityStore()), backdrop: ServerUIRendererFixture.backdrop(),
-            records: UKServerUIRecords(collections: ["demo-items": source]))
-        let window = HostedPage.show(renderer, size: HostedPage.splitSize)
-        defer { window.isHidden = true }
-        let stack = try XCTUnwrap(renderer.stacks[.tab("tab-beta")])
-        stack.traitOverrides.horizontalSizeClass = .regular
-        stack.view.frame.size = HostedPage.splitSize
-        renderer.columnGeometryChanged()
-        await HostedPage.pump(passes: 10)
-        XCTAssertEqual(service.reads, [], "Preparing an unselected tab must not fetch its Todo list.")
 
-        let home = try ServerUIRendererFixture.root(renderer)
-        try renderer.perform(.selectTab(tabId: "tab-beta"), from: home)
-        let lists = try ServerUIRendererFixture.root(renderer, "tab-beta")
-        let collection = try XCTUnwrap(lists.nodes["record-list"]?.view as? UKServerUICollectionView)
-        let loaded = await HostedPage.settle { collection.recordController?.visibleKeys.count == 3 }
-        XCTAssertTrue(loaded, "The first visit loads and displays the Todo rows.")
-        XCTAssertEqual(service.reads, ["todo.demo_scroller"])
 
-        try renderer.perform(.selectTab(tabId: "tab-alpha"), from: lists)
-        try renderer.perform(.selectTab(tabId: "tab-beta"), from: home)
-        await HostedPage.pump(passes: 10)
-        XCTAssertTrue(lists.nodes["record-list"]?.view === collection)
-        XCTAssertEqual(service.reads, ["todo.demo_scroller"], "The same retained binding needs no request on revisit.")
-    }
 
-    func testASingleRecordCollectionIsThePageScrollerAndAMixedPageKeepsTheColumn() async throws {
-        let (todo, _) = try await todoSource(count: 3)
-        for template in ["todo", "recipes"] {
-            for size in Self.sizes {
-                let source: any UKServerUICollectionSource = template == "todo" ? todo : ServerUIRecordFixtureSource(recipes: true)
-                let (_, page, collection, window) = try host(source, template: template, size: size)
-                defer { window.isHidden = true }
-                XCTAssertTrue(page.pageScroll is UICollectionView, "\(template) at \(size.width): the page's scroller is the collection")
-                XCTAssertTrue(page.pageScroll === collection.scrollerView)
-                XCTAssertTrue(page.sheetFitScrollView === page.pageScroll)
-                XCTAssertNil(page.body?.superview, "The column body is not in the page while the collection scrolls")
-                XCTAssertNil(collection.superview, "The collection owner is not a view in a column")
-                HostedPage.hideTracked()
-            }
-        }
-        let (_, mixed, collection, window) = try host(ServerUIRecordFixtureSource(recipes: true), template: "recipes",
-                                                     size: Self.sizes[0], mixed: true)
-        defer { window.isHidden = true }
-        XCTAssertTrue(mixed.pageScroll === mixed.body, "A body that mixes other content stays a column")
-        XCTAssertNil(collection.scrollerView)
-        XCTAssertNotNil(collection.superview)
-        XCTAssertTrue(UKServerUICollectionView.hostsScroller(.todo) && UKServerUICollectionView.hostsScroller(.inventory)
-                      && UKServerUICollectionView.hostsScroller(.recipes))
-        XCTAssertFalse(UKServerUICollectionView.hostsScroller(.rows) || UKServerUICollectionView.hostsScroller(.carousel),
-                       "Row collections and carousels keep the column")
-    }
 
     func testAPageMovesBetweenOneCollectionAndAMixedBodyWithoutLosingItsScroller() throws {
         let source = ServerUIRecordFixtureSource(recipes: true)
@@ -309,30 +239,7 @@ final class ServerUIRecordScrollerTests: XCTestCase {
         }
     }
 
-    func testTodoRowsFillTheColumnAtFourWidths() async throws {
-        let (source, _) = try await todoSource(count: 5)
-        for size in Self.sizes {
-            let (_, page, collection, window) = try host(source, template: "todo", size: size)
-            defer { window.isHidden = true }
-            let controller = try XCTUnwrap(collection.recordController)
-            let settled = await HostedPage.settle { controller.visibleKeys.count == 5 }
-            XCTAssertTrue(settled)
-            await HostedPage.pump(passes: 10)
-            let place = try column(of: page)
-            let scroll = try XCTUnwrap(page.pageScroll as? UICollectionView)
-            let rows = scroll.visibleCells.compactMap { $0 as? UKRecordRowCell }.sorted { $0.frame.minY < $1.frame.minY }
-            XCTAssertEqual(rows.count, 5)
-            for row in rows {
-                XCTAssertEqual(row.frame.minX, place.leading, accuracy: 0.5, "Rows start at the column's leading edge at \(size.width)")
-                XCTAssertEqual(row.frame.width, place.width, accuracy: 0.5, "Rows are the column's width at \(size.width)")
-            }
-            XCTAssertEqual(rows.first?.frame.minY ?? -1, place.padding.top, accuracy: 0.5)
-            for (above, below) in zip(rows, rows.dropFirst()) {
-                XCTAssertEqual(below.frame.minY, above.frame.maxY, accuracy: 0.5, "Rows of one module touch")
-            }
-            HostedPage.hideTracked()
-        }
-    }
+
 
     // MARK: Reuse, prefetch and paging
 
@@ -406,41 +313,7 @@ final class ServerUIRecordScrollerTests: XCTestCase {
 
     // MARK: Only changed rows
 
-    func testALiveChangeReconfiguresOnlyTheChangedRecordAndTheCornerItMoves() async throws {
-        let (source, service) = try await todoSource(count: 60)
-        let (_, page, collection, window) = try host(source, template: "todo", size: Self.sizes[0])
-        defer { window.isHidden = true }
-        let controller = try XCTUnwrap(collection.recordController)
-        let settled = await HostedPage.settle { !controller.visibleKeys.isEmpty }
-        XCTAssertTrue(settled)
-        let scroll = try XCTUnwrap(page.pageScroll as? UICollectionView)
-        XCTAssertLessThan(scroll.visibleCells.count, 60, "A long list draws only the visible rows")
-        await HostedPage.pump(passes: 15)
-        var configured: [String] = []
-        controller.configured = { configured.append($0) }
-        let order = source.records.map(\.id)
-        let renamed = order[2]
-        let renamedUID = String(renamed.drop { $0 != ":" }.dropFirst())
-        service.items = service.items.map { $0.uid == renamedUID ? TodoItem(uid: renamedUID, summary: "Renamed") : $0 }
-        try await source.load()
-        let seen = await HostedPage.settle { configured.contains(renamed) }
-        XCTAssertTrue(seen)
-        // Nothing else may happen: a fixed number of suspended passes, then the neighbours are checked untouched.
-        await HostedPage.pump(passes: 20)
-        XCTAssertEqual(Set(configured), [renamed], "Only the changed row reconfigures; its neighbours are not touched")
-        XCTAssertNotNil(Self.find(in: scroll) { ($0 as? UILabel)?.text == "Renamed" })
-        configured.removeAll()
-        try await source.load()
-        await HostedPage.pump(passes: 20)
-        XCTAssertTrue(configured.isEmpty, "An identical load touches no row")
-        let last = try XCTUnwrap(source.records.last?.id)
-        let previous = try XCTUnwrap(source.records.dropLast().last?.id)
-        let lastUID = String(last.drop { $0 != ":" }.dropFirst())
-        service.items.removeAll { $0.uid == lastUID }
-        try await source.load()
-        await HostedPage.pump(passes: 30)
-        XCTAssertTrue(Set(configured).isSubset(of: [previous]), "Dropping the last row moves the module's corner to its neighbour only")
-    }
+
 
     // MARK: Helpers
 
@@ -456,18 +329,4 @@ final class ServerUIRecordScrollerTests: XCTestCase {
             return true
         }
     }
-}
-
-/// A todo service over canned items; a load returns whatever `items` holds now.
-@MainActor
-private final class ScrollerTodoService: TodoServicing {
-    var items: [TodoItem] = []
-    private(set) var reads: [String] = []
-    func todoItems(entityId: String) async throws -> [TodoItem] {
-        reads.append(entityId)
-        return items
-    }
-    func uploadAdminTodo(_ upload: AdminTodoUpload, accessToken: String) async throws {}
-    func callServiceForResponse(_ domain: String, _ service: String, data: [String: any Sendable]) async throws -> JSONValue { .null }
-    func callService(_ domain: String, _ service: String, data: [String: any Sendable]) async throws {}
 }

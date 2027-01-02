@@ -818,109 +818,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Chores",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/ChoresModel",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoListSection.swift",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageLayout.swift",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoItemRow",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoCheckUndo",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoListSection+Swipe",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoListSection+Delete",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/DonetickTask",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageView+List",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoPageSheets",
-   "swift": [],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Chores/TodoDraftStore",
-   "swift": [],
-   "journeys": [],
-   "layout_sensitive": true
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/DonetickTaskForm",
-   "swift": [
-    "DonetickTaskForm"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/TodoItem.swift",
-   "swift": [
-    "TodoItem"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/TodoListController",
-   "swift": [
-    "TodoList"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/TodoRowActions",
-   "swift": [
-    "TodoItem"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo/TodoServicing",
-   "swift": [
-    "TodoServicing"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Config/ChoresConfig",
-   "swift": [
-    "ChoresConfig"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/Features/Climate",
    "swift": [],
    "journeys": []
@@ -1179,13 +1076,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/Features/Settings/Profile/",
-   "swift": [],
-   "journeys": [
-    "LightAppearanceAccountSheetJourneyTests"
-   ]
-  },
-  {
    "prefix": "apple/Sources/HassUI/Features/Setup",
    "swift": [
     "SetupFlow"
@@ -1251,7 +1141,6 @@
   {
    "prefix": "apple/Sources/HassCore/Config",
    "swift": [
-    "ChoresConfig",
     "FoodConfig",
     "VacationConfig",
     "ClimateLogic",
@@ -1345,9 +1234,7 @@
   },
   {
    "prefix": "apple/Sources/HassCore/Profile",
-   "swift": [
-    "ProfileSummary"
-   ],
+   "swift": [],
    "journeys": []
   },
   {
@@ -1407,15 +1294,6 @@
    "prefix": "apple/Sources/HassCore/TileActions",
    "swift": [
     "TileAction"
-   ],
-   "journeys": []
-  },
-  {
-   "prefix": "apple/Sources/HassCore/Todo",
-   "swift": [
-    "TodoList",
-    "TodoItem",
-    "TodoServicing"
    ],
    "journeys": []
   },
@@ -1642,11 +1520,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/",
-   "swift": [],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/",
    "swift": [],
    "journeys": []
@@ -1722,11 +1595,6 @@
    "journeys": [
     "SetupJourneyTests"
    ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/UKTodoItemRow",
-   "swift": [],
-   "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/UKClimateSheet",
@@ -1818,14 +1686,6 @@
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Climate/",
    "hosted": [
     "UKHostedServerUIClimateTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/UIKitPort/Features/Chores/",
-   "hosted": [
-    "ServerUITodoCollectionHostedTests",
-    "ServerUIRecordCollectionTests",
-    "ServerUIRecordScrollerTests"
    ]
   },
   {

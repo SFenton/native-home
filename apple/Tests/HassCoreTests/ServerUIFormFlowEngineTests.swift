@@ -83,6 +83,100 @@ private struct ServerUIFormFlowRichReading: ServerUIReading {
 struct ServerUIFormFlowEngineTests {
     private static let literalTitle = ServerUIOperand.literal(.string("Item"))
 
+    private final class ChoiceReading: ServerUIReading {
+        var state = "loading"
+        var records: [JSONValue] = []
+        var initial: ServerUIReadResult = .loading
+        func read(sourceId: String, path: [String]) -> ServerUIReadResult { sourceId == "initial" ? initial : .unavailable }
+        func viewerPersonState() -> ServerUIReadResult { .unavailable }
+        var viewer: ServerUIViewer? { nil }
+        func readRecords(providerId: String) -> (state: String, records: [JSONValue]) { (state, records) }
+    }
+
+    @Test func dynamicChoicesBufferNumbersAndUserEditsWhileLoading() {
+        let reader = ChoiceReading(); let host = ServerUIFormFlowManualHost()
+        let dynamic = ServerUIFormFlow.OptionsFrom(from: .records("choices"), valuePath: ["id"])
+        let key = ServerUIFormFlow.DraftKey(key: "choice", kind: .choice, initial: .literal(.number(3)), optionsFrom: dynamic)
+        let engine = ServerUIFormFlowEngine(flow: flow(operations: [operation("op0")], draft: [key]), reader: reader, host: host)
+        engine.set("choice", .number(4))
+        #expect(engine.snapshot().touched.contains("choice"))
+        reader.state = "ready"; reader.records = [.object(["id": .number(3)]), .object(["id": .number(4)])]
+        engine.reconcile()
+        #expect(engine.draft["choice"] == .string("4"))
+        #expect(!engine.choiceInvalid("choice"))
+        engine.clear("choice")
+        #expect(engine.draft["choice"] == nil)
+    }
+
+    @Test func sourceBackedInitialBuffersUntilChoicesResolveAndMarksUnlisted() {
+        let reader = ChoiceReading(); let host = ServerUIFormFlowManualHost()
+        let dynamic = ServerUIFormFlow.OptionsFrom(from: .records("choices"), valuePath: ["id"])
+        let key = ServerUIFormFlow.DraftKey(key: "choice", kind: .choice, optionsFrom: dynamic)
+        var definition = flow(operations: [operation("op0")], draft: [key])
+        definition.initialValues["choice"] = .operand(.read(sourceId: "initial", path: ["value"], as: .string))
+        let engine = ServerUIFormFlowEngine(flow: definition, reader: reader, host: host)
+        reader.initial = .value(.string("a")); engine.reconcile()
+        #expect(engine.draft["choice"] == nil)
+        reader.state = "ready"; reader.records = [.object(["id": .string("a")])]; engine.reconcile()
+        #expect(engine.draft["choice"] == .string("a"))
+        let missing = ChoiceReading(); missing.initial = .value(.string("missing")); missing.state = "ready"; missing.records = [.object(["id": .string("a")])]
+        let invalid = ServerUIFormFlowEngine(flow: definition, reader: missing, host: host)
+        #expect(invalid.choiceInvalid("choice"))
+        #expect(invalid.draft["choice"] == nil)
+    }
+
+    @Test func dynamicInitialBuffersEvenWhenStaticOptionsAreVisible() {
+        let reader = ChoiceReading(); let host = ServerUIFormFlowManualHost()
+        let dynamic = ServerUIFormFlow.OptionsFrom(from: .records("choices"), valuePath: ["id"])
+        let key = ServerUIFormFlow.DraftKey(key: "choice", kind: .choice, options: [.init(value: "s1", label: "Static")], optionsFrom: dynamic)
+        var definition = flow(operations: [operation("op0")], draft: [key])
+        definition.initialValues["choice"] = .operand(.read(sourceId: "initial", path: ["value"], as: .string))
+        let engine = ServerUIFormFlowEngine(flow: definition, reader: reader, host: host)
+        #expect(engine.options("choice").map(\.value) == ["s1"])
+        reader.initial = .value(.string("d1")); engine.reconcile()
+        #expect(engine.draft["choice"] == nil)
+        #expect(!engine.choiceInvalid("choice"))
+        reader.state = "ready"; reader.records = [.object(["id": .string("d1")])]; engine.reconcile()
+        #expect(engine.draft["choice"] == .string("d1"))
+        #expect(!engine.choiceInvalid("choice"))
+        #expect(engine.options("choice").map(\.value) == ["d1"])
+        engine.set("choice", .string("s1"))
+        #expect(engine.choiceInvalid("choice"))
+        engine.clear("choice")
+        engine.set("choice", .string("missing"))
+        #expect(engine.choiceInvalid("choice"))
+    }
+
+    @Test func resolvedEmptyChoicesRemoveStaleDraftAndBlockSubmit() async {
+        let reader = ChoiceReading(); let host = ServerUIFormFlowManualHost()
+        let dynamic = ServerUIFormFlow.OptionsFrom(from: .records("choices"), valuePath: ["id"])
+        let key = ServerUIFormFlow.DraftKey(key: "choice", kind: .choice, options: [.init(value: "s1", label: "Static")], optionsFrom: dynamic)
+        let definition = flow(operations: [operation("op0")], draft: [key], primaryActions: [.submit])
+        reader.state = "ready"; reader.records = [.object(["id": .string("d1")])]
+        let engine = ServerUIFormFlowEngine(flow: definition, reader: reader, host: host)
+        engine.set("choice", .string("d1"))
+        #expect(engine.draft["choice"] == .string("d1"))
+        #expect(engine.canSubmit)
+        reader.records = []; engine.reconcile()
+        #expect(engine.choiceState("choice") == "empty")
+        #expect(engine.options("choice").isEmpty)
+        #expect(engine.draft["choice"] == nil)
+        #expect(engine.choiceInvalid("choice"))
+        #expect(!engine.canSubmit)
+        #expect(!engine.snapshot().canSubmit)
+        await engine.press("primary")
+        #expect(host.requests.isEmpty)
+        #expect(!engine.snapshot().done)
+        #expect(engine.error == "This choice is no longer available. Choose again.")
+        reader.records = [.object(["id": .string("d1")])]; engine.reconcile()
+        engine.set("choice", .string("d1"))
+        #expect(engine.canSubmit)
+        await engine.press("primary")
+        #expect(host.requests.count == 1)
+        #expect(host.requests.first?.id == "op0")
+        #expect(engine.snapshot().done)
+    }
+
     @Test func uploadPathExtractsResponseAndRejectsMissing() throws {
         let op = operation("save", data: [.uploads(key: "files", field: "files", path: ["id"], when: nil)])
         let reading = UploadReading(value: .array([.object(["id": .string("one")])]))

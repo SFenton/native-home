@@ -26,7 +26,7 @@ enum ServerUIModelReads {
     /// The read fields of a model source and what each reads as; `nil` when the model is not read by name.
     static func fields(_ source: D.Source) -> [String: D.ScalarKind]? {
         switch source {
-        case .inventorySummary, .todoCounts, .roomDevice: ["stateText": .string, "phase": .string]
+        case .inventorySummary, .roomDevice: ["stateText": .string, "phase": .string]
         case .climate(_, let configuration):
             (configuration.tracking == nil ? ["phase": .string] : [
                 "phase": .string, "selectedCount": .number, "criticalCount": .number, "occupiedOnlyCount": .number,

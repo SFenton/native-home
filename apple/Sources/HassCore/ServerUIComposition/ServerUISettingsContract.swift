@@ -57,8 +57,7 @@ public struct ServerUISettingsControl: Equatable, Sendable {
         case locationAccount = "location-account"
         case locationStatus = "location-status"
         case locationAction = "location-action"
-        case profilePerson = "profile-person"
-        case profilePeople = "profile-people"
+
         case signOut = "sign-out"
         case homeAssistant = "ha-settings"
         case homeAssistantValue = "ha-value"
@@ -73,7 +72,7 @@ public struct ServerUISettingsControl: Equatable, Sendable {
                  .awayStatus, .soloTraveler, .soloToggle, .soloDates, .soloReturn, .soloConfirm, .awayRestore: .away
             case .blur, .resetBlur, .badge, .iconChoice, .version: .preferences
             case .feedbackField, .feedbackMedia, .feedbackSubmit, .feedbackStatus, .feedbackStop: .feedback
-            case .locationAccount, .locationStatus, .locationAction, .profilePerson, .profilePeople, .signOut,
+            case .locationAccount, .locationStatus, .locationAction, .signOut,
                  .homeAssistant, .homeAssistantValue, .homeAssistantWeb: .profile
             case .performanceRecording, .performanceAction: .performance
             }
@@ -85,7 +84,7 @@ public struct ServerUISettingsControl: Equatable, Sendable {
 
         public var allowsItem: Bool {
             [.householdToggle, .householdRecovery, .householdReadOnly, .presenceRoom, .presenceChoice,
-             .vacationCheck, .soloTraveler, .iconChoice, .awayRestore, .feedbackField, .profilePerson, .performanceAction,
+             .vacationCheck, .soloTraveler, .iconChoice, .awayRestore, .feedbackField, .performanceAction,
              .homeAssistantValue, .homeAssistantWeb].contains(self)
         }
 

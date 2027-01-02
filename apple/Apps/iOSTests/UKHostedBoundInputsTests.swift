@@ -28,7 +28,7 @@ import XCTest
         let row = JSONValue.object(["id": .string("r1"), "values": .object(["number": .number(3), "time": .string("07:00")])])
         view.show([row], edit: { _, _, _ in }, move: { _, _ in }, remove: { _ in })
         XCTAssertTrue(HostedPage.descendants(of: view).contains { $0 is UIDatePicker })
-        XCTAssertTrue(HostedPage.descendants(of: view).contains { $0 is UKTodoPickerRow })
+        XCTAssertTrue(HostedPage.descendants(of: view).contains { $0 is UKFormPickerRow })
         XCTAssertFalse(HostedPage.descendants(of: view).contains { $0.accessibilityIdentifier == "rows.r1.hidden" })
     }
     func testHighPrecisionSliderUsesIntegerIndexes() {
@@ -267,14 +267,7 @@ import XCTest
         hold.begin(); await FeatureHost.settleAsync(0.08)
         XCTAssertEqual(calls, 1)
     }
-    func testAdminAttachmentIDsSurviveRemovingFirstImage() {
-        let a = AdminTodoUpload.Image(data: Data([1]), filename: "a.png", mimeType: "image/png")
-        let b = AdminTodoUpload.Image(data: Data([2]), filename: "b.png", mimeType: "image/png")
-        let ids = UKAdminTodoAttachments.identifiers([a,b], previous: [], ids: [])
-        let next = UKAdminTodoAttachments.identifiers([b], previous: [a,b], ids: ids)
-        XCTAssertEqual(next, [ids[1]])
-        XCTAssertNotEqual(ids[0], ids[1])
-    }
+
     func testDetachedAttachmentIDsPurgeRawDataImmediately() {
         let a = ServerUIUploadPayload(id: "a", identity: "", data: Data([1]), contentType: "image/png", filename: "a.png")
         let b = ServerUIUploadPayload(id: "b", identity: "", data: Data([2]), contentType: "image/png", filename: "b.png")

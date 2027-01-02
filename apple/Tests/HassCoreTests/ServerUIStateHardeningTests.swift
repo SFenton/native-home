@@ -117,10 +117,5 @@ private final class ChangeFlag: @unchecked Sendable {
         #expect(form.hasChanges && form.canSave && !form.isBusy)
     }
 
-    @Test func todoServiceFailureDescriptionNeverRepeatsServerText() {
-        let failure = ServerUITodoProvider.Failure.service("Internal: token abc123 rejected")
-        #expect(failure.errorDescription == "The task service could not complete this action")
-        #expect(failure.localizedDescription.contains("abc123") == false)
-        #expect(ServerUITodoProvider.Failure.forbidden.errorDescription == "This action is not available")
-    }
+
 }

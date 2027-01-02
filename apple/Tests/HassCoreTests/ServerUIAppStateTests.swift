@@ -104,7 +104,8 @@ import Testing
     }
 
     @Test func aSourceWithNoReadFieldsCannotBeReadByAnOperand() {
-        #expect(ServerUIModelReads.check(.profileAccount(id: "a"), path: ["state"], kind: .string) == .notReadable)
+        #expect(ServerUIModelReads.check(.settingsProvider(id: "s", configuration: .init(providerId: "p", domain: .profile)),
+                                         path: ["state"], kind: nil) == .notReadable)
     }
 }
 

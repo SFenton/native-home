@@ -63,7 +63,7 @@ enum UKServerUIHouseholdProviders {
             modeEntityId: vacation.modeEntityId, invalidDatesPendingEntityId: vacation.invalidDatesPendingEntityId,
             startEntityId: vacation.startEntityId, endEntityId: vacation.endEntityId, checklist: vacation.checklist))
         let solo = SoloTripController(household: household)
-        solo.viewer = try ServerUISummaryScope(authenticatedUserID: authenticatedUserID, people: configuration.chores.people).viewer
+        solo.viewer = try Resident.matching(authenticatedUserID: authenticatedUserID, people: configuration.chores.people).map { Resident(person: $0) }
         let residents = Dictionary(uniqueKeysWithValues: configuration.chores.people.map { ($0.key, Resident(person: $0)) })
         return try UKServerUIAwayProvider(id: id, vacation: mode, solo: solo, residents: residents, isCurrentSession: current)
     }

@@ -78,6 +78,12 @@ public struct HouseConfig: Codable, Equatable, Sendable {
         self.rooms = rooms
     }
 
+    /// The household people supplied by the document.
+    public static var people: [Person] { HouseConfigSource.active.read { $0.chores.people } ?? [] }
+
+    /// Away-mode switch, shared by stock and household controls.
+    public static var vacationModeEntityId: String { Vacation.modeEntityId }
+
     // MARK: - Errors
 
     /// Why a document could not be used.

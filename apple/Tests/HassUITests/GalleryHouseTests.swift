@@ -17,18 +17,6 @@ struct GalleryHouseTests {
         #expect(source.current == nil)
     }
 
-    @Test func choresFixturesFillTheDemoResidentsFirstListAndPadItOnRequest() throws {
-        try HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            let page = try #require(ChoresConfig.page(ChoresFixtures.firstResidentPageId), "the demo house has the first resident's page")
-            let first = try #require(page.lists.first).entityId
-            let plain = ChoresFixtures.lists()
-            #expect(plain[first]?.isEmpty == false, "the page's first list has chores to show")
-            let padded = ChoresFixtures.lists(extra: 5)
-            #expect((padded[first]?.count ?? 0) == (plain[first]?.count ?? 0) + 5, "extra chores pad the resident's lists")
-            #expect(padded[ChoresConfig.groceryEntityId]?.count == plain[ChoresConfig.groceryEntityId]?.count, "other lists are not padded")
-        }
-    }
-
     @Test func galleryFixturesNeverIndexAShortHouseList() {
         // A document with no fans or rooms must not trap a gallery fixture.
         var bare = DemoHouse.config

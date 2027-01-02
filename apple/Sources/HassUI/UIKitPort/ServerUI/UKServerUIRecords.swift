@@ -65,14 +65,12 @@ extension UKServerUICollectionSource {
 enum UKServerUIRecord {
     case row(ServerUIRowItem)
     case bedroom(ServerUIBedroomAlarms.Row, UKServerUIBedroomSource)
-    case todo(TodoItem, ServerUITodoProvider)
     case inventory(InventoryDisplayItem, InventoryCompositionProvider)
     case recipe(RecipeCard)
     var id: String {
         switch self {
         case .row(let item): item.id
         case .bedroom(let item, _): item.id
-        case .todo(let item, let source): source.configuration.entityId + ":" + item.identity
         case .inventory(let item, _): item.id
         case .recipe(let item): item.dedupeKey
         }
@@ -84,7 +82,6 @@ enum UKServerUIRecord {
     func isUnchanged(from other: UKServerUIRecord) -> Bool {
         switch (self, other) {
         case (.row(let new), .row(let old)): new == old
-        case (.todo(let new, let newSource), .todo(let old, let oldSource)): new == old && newSource === oldSource
         case (.inventory(let new, let newSource), .inventory(let old, let oldSource)): new == old && newSource === oldSource
         case (.recipe(let new), .recipe(let old)): new == old
         default: false
@@ -93,7 +90,7 @@ enum UKServerUIRecord {
 
     func matches(_ template: ServerUICompositionDocument.Collection.Template) -> Bool {
         switch (self, template) {
-        case (.row, .rows), (.bedroom, .rows), (.todo, .todo), (.inventory, .inventory), (.recipe, .recipes), (.recipe, .carousel): true
+        case (.row, .rows), (.bedroom, .rows), (.inventory, .inventory), (.recipe, .recipes), (.recipe, .carousel): true
         default: false
         }
     }
@@ -153,10 +150,7 @@ struct UKServerUIRecords {
                         }
                         continue
                     }
-                case .navigationTile(let value):
-                    if let id = value.titleProviderId, collections[id]?.navigationTitle == nil {
-                        try unavailable(path + "/props/titleProviderId")
-                    }
+                case .navigationTile(let value): break
                 case .collection(let value):
                     guard let provider = collections[value.providerId], provider.template == value.template else {
                         try unavailable(path + "/props/providerId")
@@ -224,92 +218,6 @@ extension ServerUICompositionDocument.Action {
     }
 }
 
-// MARK: - Todo collection
-
-@MainActor @Observable
-final class UKServerUITodoCollection: UKServerUICollectionSource {
-    static let taskFields: [String: ServerUICompositionDocument.Form.Control] = [
-        "name": .text, "assignee": .choice, "description": .multiline,
-        "hasDueDate": .toggle, "dueDate": .date, "hasDueTime": .toggle, "dueTime": .time,
-        "hideOnVacation": .toggle, "priority": .choice, "recurrence": .choice,
-        "recurrenceInterval": .number, "recurrenceUnit": .choice, "recurrenceDays": .weekdays,
-    ]
-    let provider: ServerUITodoProvider
-    let template = ServerUICompositionDocument.Collection.Template.todo
-    var searchText = ""
-    private(set) var selected: TodoItem?
-    init(_ provider: ServerUITodoProvider) { self.provider = provider }
-    var records: [UKServerUIRecord] {
-        (provider.items ?? []).filter { searchText.isEmpty || $0.displayTitle.localizedCaseInsensitiveContains(searchText) }
-            .map { .todo($0, provider) }
-    }
-    var loading: Bool { provider.items == nil }
-    var error: String? { provider.error }
-    var hasPendingIntent: Bool { provider.hasPendingIntent }
-    var isPinned: Bool { provider.isPinned }
-    var hasMore: Bool { false }
-    func load() async throws { try await provider.load() }
-    func loadMore() async throws { throw ServerUIRecordFailure.invalidValue }
-    func select(_ record: UKServerUIRecord) throws {
-        guard case .todo(let item, let source) = record, source === provider else { throw ServerUIRecordFailure.staleSelection }
-        try provider.validate(expected: item)
-        selected = item
-    }
-
-    func textFactory(editing: Bool,
-                     admission: @escaping @Sendable @MainActor () throws -> Void = {}) -> UKServerUIFormFactory {
-        .init(fields: ["name": .text], selectionOnly: false) { [self] in
-            if editing {
-                guard let selected else { throw ServerUIRecordFailure.staleSelection }
-                try provider.validate(expected: selected)
-                return try provider.textForm(identity: selected.identity, admission: admission)
-            }
-
-            return try provider.textForm(admission: admission)
-        }
-    }
-
-    func adminFactory(accessToken: @escaping @MainActor () async throws -> String,
-                      admission: @escaping @Sendable @MainActor () throws -> Void = {}) -> UKServerUIFormFactory {
-        .init(fields: ["name": .multiline, "images": .attachment], selectionOnly: false) { [provider] in
-            try ServerUIAdminTodoForm(provider: provider, accessToken: accessToken, admission: admission)
-        }
-    }
-
-    func taskFactory(editing: Bool, people: ServerUITodoPeople,
-                     viewerUserId: String? = nil, defaultAssignee: String = "",
-                     admission: @escaping @Sendable @MainActor () throws -> Void = {}) -> UKServerUIFormFactory {
-        .init(fields: Self.taskFields,
-              selectionOnly: false) { [self] in
-            let identity: String?
-            if editing {
-                guard let selected else { throw ServerUIRecordFailure.staleSelection }
-                try provider.validate(expected: selected)
-                identity = selected.identity
-            } else { identity = nil }
-            return try await provider.taskForm(identity: identity, people: people, viewerUserId: viewerUserId,
-                                               defaultAssignee: defaultAssignee, grouping: Self.taskGroups,
-                                               admission: admission)
-        }
-    }
-
-    private static func taskGroups(_ fields: [ServerUIFormValue]) -> [ServerUIFormGroup] {
-        func group(_ id: String, _ keys: [String], title: String = "", footer: String = "") -> ServerUIFormGroup {
-            .init(id: id, title: title, footer: footer, fields: keys.compactMap { key in fields.first { $0.key == key } })
-        }
-        return [
-            group("name", ["name"], title: "Task Name", footer: DonetickTaskFormFields.nameFooter),
-            group("description", ["description"], title: "Description", footer: DonetickTaskFormFields.descriptionFooter),
-            group("who", ["assignee", "priority"]),
-            group("when", ["hasDueDate", "dueDate", "hasDueTime", "dueTime", "recurrence"]),
-            group("interval", ["recurrenceInterval", "recurrenceUnit"],
-                  footer: "How often to repeat: every 1 to 365 days, weeks, months, or years."),
-            group("days", ["recurrenceDays"], title: "Days of Week"),
-            group("vacation", ["hideOnVacation"], footer: "This task will not show up in your chores lists while Vacation Mode is on."),
-        ].filter { $0.fields.contains(where: \.visible) }
-    }
-}
-
 // MARK: - Inventory collection
 
 @MainActor @Observable
@@ -326,12 +234,12 @@ final class UKServerUIInventoryCollection: UKServerUICollectionSource {
     init(_ provider: InventoryCompositionProvider, summaryStore: EntityStore? = nil) {
         self.provider = provider; self.summaryStore = summaryStore
     }
-    private var summaryEmpty: ProfileSummary.EmptyCopy? {
+    private var summaryEmpty: ExpiredFoodSummary.EmptyCopy? {
         guard provider.query == .expiredFoodSummary, let summaryStore else { return nil }
-        return ProfileSummary.expiredFoodEmpty(
-            count: ProfileSummary.expiredFoodCount(summaryStore.entity(ProfileSummary.expiredFoodEntityId).state,
+        return ExpiredFoodSummary.expiredFoodEmpty(
+            count: ExpiredFoodSummary.expiredFoodCount(summaryStore.entity(FoodConfig.expiredItemsEntityId).state,
                 now: provider.model.calendar.now(), calendar: provider.model.calendar.calendar),
-            vacationMode: summaryStore.entity(ChoresConfig.vacationModeEntityId).state?.state == "on")
+            vacationMode: summaryStore.entity(HouseConfig.vacationModeEntityId).state?.state == "on")
     }
     var searchText: String {
         get { provider.model.searchQuery }
@@ -340,15 +248,15 @@ final class UKServerUIInventoryCollection: UKServerUICollectionSource {
     var listQuestion: String { "\(provider.model.sortMode)|\(provider.model.sortDirection)|\(provider.model.filterMode)|\(provider.model.phase)" }
     var records: [UKServerUIRecord] { summaryEmpty == nil ? provider.items.map { .inventory($0, provider) } : [] }
     var sections: [UKServerUIRecordSection] {
-        if provider.query == .expiredFoodSummary { return [.init(id: "expired-food", title: SummaryTab.expiredFood.title, records: records)] }
+        if provider.query == .expiredFoodSummary { return [.init(id: "expired-food", title: "Expired Food", records: records)] }
         return InventorySections.make(provider.items, sort: provider.model.sortMode, calendar: provider.model.calendar).map {
             .init(id: $0.id, title: $0.title, records: $0.items.map { .inventory($0, provider) })
         }
     }
     var emptyState: (title: String, message: String, symbol: String)? {
         if provider.query == .expiredFoodSummary {
-            let copy = summaryEmpty ?? ProfileSummary.noExpiredFood
-            let vacation = summaryStore?.entity(ChoresConfig.vacationModeEntityId).state?.state == "on"
+            let copy = summaryEmpty ?? ExpiredFoodSummary.noExpiredFood
+            let vacation = summaryStore?.entity(HouseConfig.vacationModeEntityId).state?.state == "on"
             return (copy.title, copy.description, vacation ? "airplane" : "checkmark.circle")
         }
         return provider.model.emptyState.map { ($0.title, $0.description, provider.model.loadError == nil ? "basket" : "exclamationmark.triangle") }
@@ -370,8 +278,8 @@ final class UKServerUIInventoryCollection: UKServerUICollectionSource {
     func load() async throws {
         if provider.query == .expiredFoodSummary, let summaryStore, !observingSummary {
             observingSummary = true
-            lastSummarySensor = summaryStore.entity(ProfileSummary.expiredFoodEntityId).state
-            lastSummaryVacation = summaryStore.entity(ChoresConfig.vacationModeEntityId).state?.state == "on"
+            lastSummarySensor = summaryStore.entity(FoodConfig.expiredItemsEntityId).state
+            lastSummaryVacation = summaryStore.entity(HouseConfig.vacationModeEntityId).state?.state == "on"
             summaryBag.observe { [weak self] in self?.refreshSummary() }
         }
         guard summaryEmpty == nil else { return }
@@ -381,8 +289,8 @@ final class UKServerUIInventoryCollection: UKServerUICollectionSource {
     }
     private func refreshSummary() {
         guard let summaryStore else { return }
-        let sensor = summaryStore.entity(ProfileSummary.expiredFoodEntityId).state
-        let vacation = summaryStore.entity(ChoresConfig.vacationModeEntityId).state?.state == "on"
+        let sensor = summaryStore.entity(FoodConfig.expiredItemsEntityId).state
+        let vacation = summaryStore.entity(HouseConfig.vacationModeEntityId).state?.state == "on"
         guard sensor != lastSummarySensor || vacation != lastSummaryVacation else { return }
         lastSummarySensor = sensor
         lastSummaryVacation = vacation
@@ -470,11 +378,11 @@ final class UKServerUIRecipeCollection: UKServerUICollectionSource {
             "minimumCoverage": .percent, "availabilityWeight": .percent, "expiryWeight": .percent], selectionOnly: true) { [source] in
             let model = source.collection, filters = model.filters
             let fields: [ServerUIFormValue] = sort ? [
-                .choice("sort", "Sort By", model.sort.rawValue, RecipeSort.allCases.map { .init($0.title, $0.rawValue) }, control: .options),
+                .choice("sort", "Sort By", model.sort.rawValue, RecipeSort.allCases.map { .init(id: $0.rawValue, label: $0.title) }, control: .options),
             ] : [
                 .toggle("expiringOnly", "Expiring Ingredients Only", filters.expiringOnly),
                 .choice("horizon", "Expiring Within", String(filters.expiringWithinDays),
-                        RecipeFilters.horizons.map { .init(RecipeFilters.horizon($0).title, String($0)) }, control: .segmented),
+                        RecipeFilters.horizons.map { .init(id: String($0), label: RecipeFilters.horizon($0).title) }, control: .segmented),
                 .number("minimumCoverage", "Minimum Ingredients Available", filters.minimumCoverage, maximum: 100, step: 5, control: .percent),
                 .number("availabilityWeight", "Availability Weight", filters.availabilityWeight, maximum: 100, step: 5, control: .percent),
                 .number("expiryWeight", "Expiry Weight", filters.expiryWeight, maximum: 100, step: 5, control: .percent),

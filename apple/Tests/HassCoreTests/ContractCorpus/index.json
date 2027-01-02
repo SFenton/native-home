@@ -169,17 +169,7 @@
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
     {
-      "file": "accept/family-profile-account.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
       "file": "accept/family-inventory-list.json",
-      "outcome": "accept",
-      "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
-    },
-    {
-      "file": "accept/family-todo-counts.json",
       "outcome": "accept",
       "note": "Captured from a document the Studio test suite compiles; the app compiler accepts it."
     },
@@ -3384,193 +3374,6 @@
       "issue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/tone"
-      }
-    },
-    {
-      "file": "accept/todo-collection-task-page.json",
-      "outcome": "accept",
-      "note": "A task page with a resident variant and a list only some users see, shown by a todo collection node."
-    },
-    {
-      "file": "accept/todo-collection-grocery-page.json",
-      "outcome": "accept",
-      "note": "A grocery page: Add creates an item on one of its own lists."
-    },
-    {
-      "file": "accept/todo-collection-admin-page.json",
-      "outcome": "accept",
-      "note": "An admin to-do page whose Add action is the admin form; hidden while Vacation Mode is on."
-    },
-    {
-      "file": "accept/todo-collection-source-without-collection.json",
-      "outcome": "accept",
-      "note": "A defined todo collection no node uses is accepted; it costs nothing."
-    },
-    {
-      "file": "accept/todo-collection-collection-without-source.json",
-      "outcome": "accept",
-      "note": "A todo collection node whose provider no source defines still compiles: the app shows nothing for it and reads no house configuration."
-    },
-    {
-      "file": "reject/todo-collection-duplicate-list.json",
-      "outcome": "reject",
-      "note": "A page lists each entity once.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/1/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-not-a-todo.json",
-      "outcome": "reject",
-      "note": "A list is a todo entity.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-bad-entity.json",
-      "outcome": "reject",
-      "note": "An entity id has the form domain.object.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/2/inputs/lists/0/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-no-lists.json",
-      "outcome": "reject",
-      "note": "A page has at least one list.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/dataSources/2/inputs/lists"
-      }
-    },
-    {
-      "file": "reject/todo-collection-script-not-a-script.json",
-      "outcome": "reject",
-      "note": "A completion script is a script entity.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/completionScript/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-grocery-entity-not-listed.json",
-      "outcome": "reject",
-      "note": "The grocery Add action names one of the page's own lists.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/dataSources/2/inputs/addAction/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-admin-entity-not-listed.json",
-      "outcome": "reject",
-      "note": "The admin Add action names one of the page's own lists.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/dataSources/2/inputs/addAction/entityId/value"
-      }
-    },
-    {
-      "file": "reject/todo-collection-add-action-unknown-type.json",
-      "outcome": "reject",
-      "note": "Add creates a task, a grocery item or an admin to-do.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/dataSources/2/inputs/addAction/type"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-rule-admin.json",
-      "outcome": "reject",
-      "note": "A list rule names user ids; an administrator rule is not accepted there.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-rule-admin-and-users.json",
-      "outcome": "reject",
-      "note": "A list rule that also asks for an administrator is not accepted.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-rule-reads-an-entity.json",
-      "outcome": "reject",
-      "note": "A list rule cannot read an entity: a list is read where only the user id is known.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/3/inputs/lists/0/visibleWhen"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-rule-unknown-policy.json",
-      "outcome": "reject",
-      "note": "A restricted list stays hidden until the user is known; show and keep are refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/whenUnknown"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-policy-without-rule.json",
-      "outcome": "reject",
-      "note": "whenUnknown means nothing without a visibleWhen.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/2/inputs/lists/0/whenUnknown"
-      }
-    },
-    {
-      "file": "reject/todo-collection-list-missing-flag.json",
-      "outcome": "reject",
-      "note": "A list says whether completed items are hidden.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/dataSources/2/inputs/lists/0/hideCompleted"
-      }
-    },
-    {
-      "file": "reject/todo-collection-personalization-unknown-field.json",
-      "outcome": "reject",
-      "note": "The resident variant has a title for the resident and one for everyone else, and nothing more.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/dataSources/2/inputs/personalization/tint"
-      }
-    },
-    {
-      "file": "reject/todo-collection-unknown-input.json",
-      "outcome": "reject",
-      "note": "A todo collection takes the fields of its schema and no others.",
-      "issue": {
-        "code": "unknown_field",
-        "pointer": "/document/dataSources/2/inputs/colour"
-      }
-    },
-    {
-      "file": "reject/todo-collection-read-from-collection.json",
-      "outcome": "reject",
-      "note": "A todo collection has no values to bind; a text cannot read from it.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/value/from/path"
-      }
-    },
-    {
-      "file": "reject/todo-collection-capability-missing-from-manifest.json",
-      "outcome": "reject",
-      "note": "A document that declares a todo collection must list its capability.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
       }
     },
     {
@@ -10138,103 +9941,49 @@
       "note": "A header with no profile block is the header it always was: none of the four ids is declared."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-viewer.json",
-      "outcome": "reject",
-      "note": "The signed-in person as a row-sized disc: the smallest Profile Icon.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-viewer.json",
+      "outcome": "accept",
+      "note": "The signed-in person as a row-sized disc: the smallest Profile Icon."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-person-large.json",
-      "outcome": "reject",
-      "note": "One named person as the large disc, with its title under it.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-person-large.json",
+      "outcome": "accept",
+      "note": "One named person as the large disc, with its title under it."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-look-photo.json",
-      "outcome": "reject",
-      "note": "The photo over the initials, written out.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-look-photo.json",
+      "outcome": "accept",
+      "note": "The photo over the initials, written out."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-look-initials.json",
-      "outcome": "reject",
-      "note": "The initials only, for a wall tablet that shows no photos.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-look-initials.json",
+      "outcome": "accept",
+      "note": "The initials only, for a wall tablet that shows no photos."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-fill-standard.json",
-      "outcome": "reject",
-      "note": "The standard fill, the action blue.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-fill-standard.json",
+      "outcome": "accept",
+      "note": "The standard fill, the action blue."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-fill-colour.json",
-      "outcome": "reject",
-      "note": "An exact colour that keeps white initials at 4.5 to 1.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-fill-colour.json",
+      "outcome": "accept",
+      "note": "An exact colour that keeps white initials at 4.5 to 1."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-action.json",
-      "outcome": "reject",
-      "note": "A disc that opens a page: a button, so it needs a title for VoiceOver.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-action.json",
+      "outcome": "accept",
+      "note": "A disc that opens a page: a button, so it needs a title for VoiceOver."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-decoration.json",
-      "outcome": "reject",
-      "note": "No title and no action: the disc is decoration and VoiceOver skips it.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-decoration.json",
+      "outcome": "accept",
+      "note": "No title and no action: the disc is decoration and VoiceOver skips it."
     },
     {
-      "file": "reject/pending-profile-badges-avatar-badge.json",
-      "outcome": "reject",
-      "note": "A Profile Icon with a count and the words VoiceOver says for it.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true
+      "file": "accept/profile-badges-avatar-badge.json",
+      "outcome": "accept",
+      "note": "A Profile Icon with a count and the words VoiceOver says for it."
     },
     {
       "file": "accept/profile-badges-badge-chrome-button-none-needs-no-id.json",
@@ -10251,12 +10000,6 @@
       "outcome": "reject",
       "note": "The person symbol is the header's alone: a node refuses it.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/look"
       }
@@ -10266,12 +10009,6 @@
       "outcome": "reject",
       "note": "A Profile Icon has two sizes, row and large: no free size.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/size"
       }
@@ -10281,12 +10018,6 @@
       "outcome": "reject",
       "note": "A named person is a `person.*` entity.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/person/entityId"
       }
@@ -10296,12 +10027,6 @@
       "outcome": "reject",
       "note": "An entity id is at most 255 characters.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/person/entityId"
       }
@@ -10311,12 +10036,6 @@
       "outcome": "reject",
       "note": "The viewer is whoever is signed in: it names no entity.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/person/entityId"
       }
@@ -10326,12 +10045,6 @@
       "outcome": "reject",
       "note": "White initials are not readable on a pale yellow: the fill must reach 4.5 to 1.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/fill"
       }
@@ -10341,12 +10054,6 @@
       "outcome": "reject",
       "note": "The fill is one colour: a light and dark pair is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/props/fill/type"
       }
@@ -10356,12 +10063,6 @@
       "outcome": "reject",
       "note": "A disc that is a button needs a title for VoiceOver.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "missing_required",
         "pointer": "/document/pages/2/components/0/title"
       }
@@ -10371,12 +10072,6 @@
       "outcome": "reject",
       "note": "The props are closed.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/shape"
       }
@@ -10386,12 +10081,6 @@
       "outcome": "reject",
       "note": "A Profile Icon opens a page: a service call is refused.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/2",
-        "capability": "sh.avatar@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/2/components/0/action/type"
       }
@@ -12813,15 +12502,9 @@
       }
     },
     {
-      "file": "reject/pending-pinned-create-actions-only.json",
-      "outcome": "reject",
-      "note": "A pinned bar with only create actions needs no Search provider.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/9",
-        "capability": "sh.pinned-create-actions@1"
-      },
-      "pending": true
+      "file": "accept/pinned-create-actions-only.json",
+      "outcome": "accept",
+      "note": "A pinned bar with only create actions needs no Search provider."
     },
     {
       "file": "accept/dialctl-caption-context.json",
@@ -15902,11 +15585,6 @@
       }
     },
     {
-      "file": "accept/navigation-title-provider.json",
-      "outcome": "accept",
-      "note": "A generic navigation tile can use a collection title provider."
-    },
-    {
       "file": "accept/inline-alert-info.json",
       "outcome": "accept",
       "note": "W06 generic inline alert info."
@@ -16134,6 +15812,513 @@
       "file": "accept/bound-v2-inputs.json",
       "outcome": "accept",
       "note": "Hold, text, time, date and decimal slider in one page."
+    },
+    {
+      "file": "accept/overlay-five-anchors.json",
+      "outcome": "accept",
+      "note": "One base and four controls on top, at four of the five anchors; the fifth is the center."
+    },
+    {
+      "file": "accept/overlay-center.json",
+      "outcome": "accept",
+      "note": "A control at the center, with no inset."
+    },
+    {
+      "file": "accept/overlay-two-on-top.json",
+      "outcome": "accept",
+      "note": "Two controls on top."
+    },
+    {
+      "file": "accept/overlay-command-child.json",
+      "outcome": "accept",
+      "note": "A command (a bound control button) on top of the base."
+    },
+    {
+      "file": "accept/overlay-button-child.json",
+      "outcome": "accept",
+      "note": "A primary button on top of the base."
+    },
+    {
+      "file": "accept/overlay-state-tile-base.json",
+      "outcome": "accept",
+      "note": "A state tile as the base."
+    },
+    {
+      "file": "reject/overlay-anchor-for-base.json",
+      "outcome": "reject",
+      "note": "An anchor names a child on top, never the base.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/anchors/0/childId"
+      }
+    },
+    {
+      "file": "reject/overlay-anchor-unknown-child.json",
+      "outcome": "reject",
+      "note": "An anchor names a child the overlay has.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/2/components/0/props/anchors/0/childId"
+      }
+    },
+    {
+      "file": "reject/overlay-child-without-anchor.json",
+      "outcome": "reject",
+      "note": "Every control on top has a position.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/anchors"
+      }
+    },
+    {
+      "file": "reject/overlay-child-not-allowed.json",
+      "outcome": "reject",
+      "note": "On top there are commands, buttons, readouts and text: a row is refused.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/pages/2/components/0/children/1/type"
+      }
+    },
+    {
+      "file": "reject/overlay-five-on-top.json",
+      "outcome": "reject",
+      "note": "At most four controls sit on top.",
+      "issue": {
+        "code": "limit_exceeded",
+        "pointer": "/document/pages/2/components/0/children"
+      }
+    },
+    {
+      "file": "accept/stream-basic.json",
+      "outcome": "accept",
+      "note": "Generic W10 stream-basic contract case."
+    },
+    {
+      "file": "accept/stream-transports.json",
+      "outcome": "accept",
+      "note": "Generic W10 stream-transports contract case."
+    },
+    {
+      "file": "reject/stream-empty.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-empty contract case.",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/dataSources/0/inputs/transports"
+      }
+    },
+    {
+      "file": "reject/stream-url-0.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-0 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-1.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-1 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-2.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-2 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-3.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-3 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-4.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-4 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-url-5.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-url-5 contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/url"
+      }
+    },
+    {
+      "file": "reject/stream-command.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-command contract case.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/dataSources/0/inputs/transports/0/path"
+      }
+    },
+    {
+      "file": "reject/stream-duplicate.json",
+      "outcome": "reject",
+      "note": "Generic W10 stream-duplicate contract case.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/dataSources/0/inputs/transports/1"
+      }
+    },
+    {
+      "file": "accept/video.json",
+      "outcome": "accept",
+      "note": "Generic W10 video contract case."
+    },
+    {
+      "file": "reject/video-bad-source.json",
+      "outcome": "reject",
+      "note": "Generic W10 video-bad-source contract case.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/props/sourceId"
+      }
+    },
+    {
+      "file": "accept/player.json",
+      "outcome": "accept",
+      "note": "Generic W10 player contract case."
+    },
+    {
+      "file": "reject/player-bad-source.json",
+      "outcome": "reject",
+      "note": "Generic W10 player-bad-source contract case.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/pages/0/components/0/action/sourceId"
+      }
+    },
+    {
+      "file": "accept/overlay.json",
+      "outcome": "accept",
+      "note": "Generic W10 overlay contract case."
+    },
+    {
+      "file": "accept/overlay-component.json",
+      "outcome": "accept",
+      "note": "Generic W10 overlay-component contract case."
+    },
+    {
+      "file": "accept/bound-control-tile.json",
+      "outcome": "accept",
+      "note": "Generic W10 bound-control-tile contract case."
+    },
+    {
+      "file": "accept/tile-artwork-http.json",
+      "outcome": "accept",
+      "note": "Generic W10 tile-artwork-http contract case."
+    },
+    {
+      "file": "accept/tile-artwork-operand.json",
+      "outcome": "accept",
+      "note": "Generic W10 tile-artwork-operand contract case."
+    },
+    {
+      "file": "accept/component-stream-owned.json",
+      "outcome": "accept",
+      "note": "Generic W10 component-stream-owned contract case."
+    },
+    {
+      "file": "reject/component-stream-owned-invalid.json",
+      "outcome": "reject",
+      "note": "Generic W10 component-stream-owned-invalid contract case.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/componentLibrary/0/bindings/0/field"
+      }
+    },
+    {
+      "file": "accept/bound-v2-rgb-list.json",
+      "outcome": "accept",
+      "note": "An RGB attribute may be read as a list."
+    },
+    {
+      "file": "accept/bound-v2-rgb-fill.json",
+      "outcome": "accept",
+      "note": "A bound color formats a joined RGB list with a fallback."
+    },
+    {
+      "file": "accept/badge-chrome-button.json",
+      "outcome": "accept",
+      "note": "A header button whose badge is a value; the shipped none stays valid."
+    },
+    {
+      "file": "accept/conditions-counts.json",
+      "outcome": "accept",
+      "note": "A flow gives its count, total and unavailable count; a text shows the count and a node hides at zero."
+    },
+    {
+      "file": "accept/profile-badges-badge-action-tile.json",
+      "outcome": "accept",
+      "note": "A navigation tile with a count, \"9+\" above nine, and the words VoiceOver says; its historic filename remains stable."
+    },
+    {
+      "file": "accept/profile-badges-badge-chrome-button.json",
+      "outcome": "accept",
+      "note": "A header button whose badge is a value: drawn since this id, so the id is declared."
+    },
+    {
+      "file": "accept/profile-badges-badge-none-on-a-kind.json",
+      "outcome": "accept",
+      "note": "A badge of none on a kind that could not carry one: the field is there, so the id is declared."
+    },
+    {
+      "file": "accept/profile-badges-badge-room-card.json",
+      "outcome": "accept",
+      "note": "A room card with a count."
+    },
+    {
+      "file": "accept/profile-badges-badge-room-chip.json",
+      "outcome": "accept",
+      "note": "A room chip with a count."
+    },
+    {
+      "file": "accept/profile-badges-badge-settings-link.json",
+      "outcome": "accept",
+      "note": "A settings row with a capsule before its chevron."
+    },
+    {
+      "file": "accept/profile-badges-badge-text-four-characters.json",
+      "outcome": "accept",
+      "note": "A text badge of four characters, the most it draws."
+    },
+    {
+      "file": "accept/profile-badges-cap-9-expanded.json",
+      "outcome": "accept",
+      "note": "Show at Most 9 as it is published: above nine the text \"9+\", otherwise the count as text; the spoken words say the whole number."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-badge-none.json",
+      "outcome": "accept",
+      "note": "The built-in count is switched off by a badge of none: a drawn badge, no value."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-badge.json",
+      "outcome": "accept",
+      "note": "The count the Profile button carries: the sum of two counts, \"9+\" above nine, and the words VoiceOver says for it."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-empty.json",
+      "outcome": "accept",
+      "note": "A profile block with nothing in it: the id is needed because the block is there."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-initials.json",
+      "outcome": "accept",
+      "note": "The initials disc only: no picture is asked for."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-photo.json",
+      "outcome": "accept",
+      "note": "The header's Profile button asks for the person's photo over the initials, the default written out."
+    },
+    {
+      "file": "accept/profile-badges-header-profile-symbol.json",
+      "outcome": "accept",
+      "note": "The person symbol on glass, the web dashboard's look; the symbol is the header's alone."
+    },
+    {
+      "file": "accept/profile-badges-spoken-chip.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver says on a chip that already carried a badge."
+    },
+    {
+      "file": "accept/profile-badges-spoken-chrome-button.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver says on a header button."
+    },
+    {
+      "file": "accept/profile-badges-spoken-for-one.json",
+      "outcome": "accept",
+      "note": "Spoken As with a line for 1: the first case of a choose on the count equal to 1."
+    },
+    {
+      "file": "accept/profile-badges-spoken-navigation-tile.json",
+      "outcome": "accept",
+      "note": "The words VoiceOver says on a tile that already carried a badge."
+    },
+    {
+      "file": "accept/profile-badges-spoken-tab.json",
+      "outcome": "accept",
+      "note": "A tab badge with its spoken words: the tab's name stays its label and the words are its value."
+    },
+    {
+      "file": "accept/tile-ink-glyph-tint-bound-color.json",
+      "outcome": "accept",
+      "note": "A tint can follow an entity color."
+    },
+    {
+      "file": "accept/tile-ink-glyph-tint-conditional.json",
+      "outcome": "accept",
+      "note": "A tint can follow a rule."
+    },
+    {
+      "file": "reject/conditions-counts-wrong-kind.json",
+      "outcome": "reject",
+      "note": "The count of a flow is a number.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/pages/2/components/0/visibleWhen/left/as"
+      }
+    },
+    {
+      "file": "accept/grammar-visible-when-in-carousel.json",
+      "outcome": "accept",
+      "note": "A carousel allows visibility rules on direct children."
+    },
+    {
+      "file": "accept/w18-weather-forecast.json",
+      "outcome": "accept",
+      "note": "Generic forecast sheet with operand ground, gauge, chart, dial and waveform."
+    },
+    {
+      "file": "accept/surface-ground-literal.json",
+      "outcome": "accept",
+      "note": "A modal-root Weather atmosphere binds to the existing generic operand and requires the surface-ground target capability."
+    },
+    {
+      "file": "reject/surface-ground-appearance.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-adaptive.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-fullscreen.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-missing.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses a missing source binding.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/modals/0/layout/ground/preset/from/sourceId"
+      }
+    },
+    {
+      "file": "accept/surface-ground-operand.json",
+      "outcome": "accept",
+      "note": "A generic source operand may drive a scene."
+    },
+    {
+      "file": "reject/surface-ground-on-page.json",
+      "outcome": "reject",
+      "note": "An ordinary page cannot author a Weather scene as its ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-on-level.json",
+      "outcome": "reject",
+      "note": "A sheet level cannot author a Weather scene as its ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/levels/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-unknown-preset.json",
+      "outcome": "reject",
+      "note": "A literal scene preset must be in the closed list.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/modals/0/layout/ground/preset/value"
+      }
+    },
+    {
+      "file": "reject/surface-ground-number-operand.json",
+      "outcome": "reject",
+      "note": "A scene preset must be text.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/modals/0/layout/ground/preset"
+      }
+    },
+    {
+      "file": "accept/shell-profile.json",
+      "outcome": "accept",
+      "note": "W12 contract case shell-profile"
+    },
+    {
+      "file": "accept/page-visits.json",
+      "outcome": "accept",
+      "note": "W12 contract case page-visits"
+    },
+    {
+      "file": "reject/page-visits-missing-key.json",
+      "outcome": "reject",
+      "note": "W12 contract case page-visits-missing-key",
+      "issue": {
+        "code": "missing_required",
+        "pointer": "/document/pages/2/components/0/props/value/value/from/key"
+      }
+    },
+    {
+      "file": "accept/push-item.json",
+      "outcome": "accept",
+      "note": "W12 contract case push-item"
+    },
+    {
+      "file": "accept/navigation-tile-values.json",
+      "outcome": "accept",
+      "note": "W12 contract case navigation-tile-values"
+    },
+    {
+      "file": "reject/navigation-tile-values-contrast.json",
+      "outcome": "reject",
+      "note": "W12 contract case navigation-tile-values-contrast",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/pages/2/components/0/children/0/props/presentation/fill/value"
+      }
+    },
+    {
+      "file": "accept/status-pill-parts.json",
+      "outcome": "accept",
+      "note": "W12 contract case status-pill-parts"
+    },
+    {
+      "file": "accept/tile-ink-rules.json",
+      "outcome": "accept",
+      "note": "W12 contract case tile-ink-rules"
     },
     {
       "file": "accept/repeat-collection-list.json",
@@ -16591,515 +16776,32 @@
       "note": "Generic repeat collection boolean-pipeline-key."
     },
     {
-      "file": "accept/overlay-five-anchors.json",
-      "outcome": "accept",
-      "note": "One base and four controls on top, at four of the five anchors; the fifth is the center."
-    },
-    {
-      "file": "accept/overlay-center.json",
-      "outcome": "accept",
-      "note": "A control at the center, with no inset."
-    },
-    {
-      "file": "accept/overlay-two-on-top.json",
-      "outcome": "accept",
-      "note": "Two controls on top."
-    },
-    {
-      "file": "accept/overlay-command-child.json",
-      "outcome": "accept",
-      "note": "A command (a bound control button) on top of the base."
-    },
-    {
-      "file": "accept/overlay-button-child.json",
-      "outcome": "accept",
-      "note": "A primary button on top of the base."
-    },
-    {
-      "file": "accept/overlay-state-tile-base.json",
-      "outcome": "accept",
-      "note": "A state tile as the base."
-    },
-    {
-      "file": "reject/overlay-anchor-for-base.json",
-      "outcome": "reject",
-      "note": "An anchor names a child on top, never the base.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/anchors/0/childId"
-      }
-    },
-    {
-      "file": "reject/overlay-anchor-unknown-child.json",
-      "outcome": "reject",
-      "note": "An anchor names a child the overlay has.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/anchors/0/childId"
-      }
-    },
-    {
-      "file": "reject/overlay-child-without-anchor.json",
-      "outcome": "reject",
-      "note": "Every control on top has a position.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/anchors"
-      }
-    },
-    {
-      "file": "reject/overlay-child-not-allowed.json",
-      "outcome": "reject",
-      "note": "On top there are commands, buttons, readouts and text: a row is refused.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/pages/2/components/0/children/1/type"
-      }
-    },
-    {
-      "file": "reject/overlay-five-on-top.json",
-      "outcome": "reject",
-      "note": "At most four controls sit on top.",
-      "issue": {
-        "code": "limit_exceeded",
-        "pointer": "/document/pages/2/components/0/children"
-      }
-    },
-    {
-      "file": "accept/stream-basic.json",
-      "outcome": "accept",
-      "note": "Generic W10 stream-basic contract case."
-    },
-    {
-      "file": "accept/stream-transports.json",
-      "outcome": "accept",
-      "note": "Generic W10 stream-transports contract case."
-    },
-    {
-      "file": "reject/stream-empty.json",
-      "outcome": "reject",
-      "note": "Generic W10 stream-empty contract case.",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/dataSources/0/inputs/transports"
-      }
-    },
-    {
-      "file": "reject/stream-url-0.json",
-      "outcome": "reject",
-      "note": "Generic W10 stream-url-0 contract case.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/0/inputs/transports/0/url"
-      }
-    },
-    {
-      "file": "reject/stream-url-1.json",
-      "outcome": "reject",
-      "note": "Generic W10 stream-url-1 contract case.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/0/inputs/transports/0/url"
-      }
-    },
-    {
-      "file": "reject/stream-url-2.json",
-      "outcome": "reject",
-      "note": "Generic W10 stream-url-2 contract case.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/0/inputs/transports/0/url"
-      }
-    },
-    {
-      "file": "reject/stream-url-3.json",
-      "outcome": "reject",
-      "note": "Generic W10 stream-url-3 contract case.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/0/inputs/transports/0/url"
-      }
-    },
-    {
-      "file": "reject/stream-url-4.json",
-      "outcome": "reject",
-      "note": "Generic W10 stream-url-4 contract case.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/0/inputs/transports/0/url"
-      }
-    },
-    {
-      "file": "reject/stream-url-5.json",
-      "outcome": "reject",
-      "note": "Generic W10 stream-url-5 contract case.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/0/inputs/transports/0/url"
-      }
-    },
-    {
-      "file": "reject/stream-command.json",
-      "outcome": "reject",
-      "note": "Generic W10 stream-command contract case.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/dataSources/0/inputs/transports/0/path"
-      }
-    },
-    {
-      "file": "reject/stream-duplicate.json",
-      "outcome": "reject",
-      "note": "Generic W10 stream-duplicate contract case.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/dataSources/0/inputs/transports/1"
-      }
-    },
-    {
-      "file": "accept/video.json",
-      "outcome": "accept",
-      "note": "Generic W10 video contract case."
-    },
-    {
-      "file": "reject/video-bad-source.json",
-      "outcome": "reject",
-      "note": "Generic W10 video-bad-source contract case.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/0/components/0/props/sourceId"
-      }
-    },
-    {
-      "file": "accept/player.json",
-      "outcome": "accept",
-      "note": "Generic W10 player contract case."
-    },
-    {
-      "file": "reject/player-bad-source.json",
-      "outcome": "reject",
-      "note": "Generic W10 player-bad-source contract case.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/0/components/0/action/sourceId"
-      }
-    },
-    {
-      "file": "accept/overlay.json",
-      "outcome": "accept",
-      "note": "Generic W10 overlay contract case."
-    },
-    {
-      "file": "accept/overlay-component.json",
-      "outcome": "accept",
-      "note": "Generic W10 overlay-component contract case."
-    },
-    {
       "file": "accept/stack-single-pane.json",
       "outcome": "accept",
       "note": "Generic W10 stack-single-pane contract case."
     },
     {
-      "file": "accept/bound-control-tile.json",
+      "file": "accept/viewer-name.json",
       "outcome": "accept",
-      "note": "Generic W10 bound-control-tile contract case."
+      "note": "W19 generic contract case viewer-name"
     },
     {
-      "file": "accept/tile-artwork-http.json",
+      "file": "accept/tab-badges.json",
       "outcome": "accept",
-      "note": "Generic W10 tile-artwork-http contract case."
+      "note": "W19 generic contract case tab-badges"
     },
     {
-      "file": "accept/tile-artwork-operand.json",
+      "file": "accept/form-flow-options-from-pipeline-records.json",
       "outcome": "accept",
-      "note": "Generic W10 tile-artwork-operand contract case."
+      "note": "W19 generic contract case form-flow-options-from-pipeline-records"
     },
     {
-      "file": "accept/component-stream-owned.json",
-      "outcome": "accept",
-      "note": "Generic W10 component-stream-owned contract case."
-    },
-    {
-      "file": "reject/component-stream-owned-invalid.json",
+      "file": "reject/form-flow-options-from-pipeline-value.json",
       "outcome": "reject",
-      "note": "Generic W10 component-stream-owned-invalid contract case.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/componentLibrary/0/bindings/0/field"
-      }
-    },
-    {
-      "file": "accept/bound-v2-rgb-list.json",
-      "outcome": "accept",
-      "note": "An RGB attribute may be read as a list."
-    },
-    {
-      "file": "accept/bound-v2-rgb-fill.json",
-      "outcome": "accept",
-      "note": "A bound color formats a joined RGB list with a fallback."
-    },
-    {
-      "file": "accept/badge-chrome-button.json",
-      "outcome": "accept",
-      "note": "A header button whose badge is a value; the shipped none stays valid."
-    },
-    {
-      "file": "accept/conditions-counts.json",
-      "outcome": "accept",
-      "note": "A flow gives its count, total and unavailable count; a text shows the count and a node hides at zero."
-    },
-    {
-      "file": "accept/profile-badges-badge-action-tile.json",
-      "outcome": "accept",
-      "note": "A navigation tile with a count, \"9+\" above nine, and the words VoiceOver says; its historic filename remains stable."
-    },
-    {
-      "file": "accept/profile-badges-badge-chrome-button.json",
-      "outcome": "accept",
-      "note": "A header button whose badge is a value: drawn since this id, so the id is declared."
-    },
-    {
-      "file": "accept/profile-badges-badge-none-on-a-kind.json",
-      "outcome": "accept",
-      "note": "A badge of none on a kind that could not carry one: the field is there, so the id is declared."
-    },
-    {
-      "file": "accept/profile-badges-badge-room-card.json",
-      "outcome": "accept",
-      "note": "A room card with a count."
-    },
-    {
-      "file": "accept/profile-badges-badge-room-chip.json",
-      "outcome": "accept",
-      "note": "A room chip with a count."
-    },
-    {
-      "file": "accept/profile-badges-badge-settings-link.json",
-      "outcome": "accept",
-      "note": "A settings row with a capsule before its chevron."
-    },
-    {
-      "file": "accept/profile-badges-badge-text-four-characters.json",
-      "outcome": "accept",
-      "note": "A text badge of four characters, the most it draws."
-    },
-    {
-      "file": "accept/profile-badges-cap-9-expanded.json",
-      "outcome": "accept",
-      "note": "Show at Most 9 as it is published: above nine the text \"9+\", otherwise the count as text; the spoken words say the whole number."
-    },
-    {
-      "file": "accept/profile-badges-header-profile-badge-none.json",
-      "outcome": "accept",
-      "note": "The built-in count is switched off by a badge of none: a drawn badge, no value."
-    },
-    {
-      "file": "accept/profile-badges-header-profile-badge.json",
-      "outcome": "accept",
-      "note": "The count the Profile button carries: the sum of two counts, \"9+\" above nine, and the words VoiceOver says for it."
-    },
-    {
-      "file": "accept/profile-badges-header-profile-empty.json",
-      "outcome": "accept",
-      "note": "A profile block with nothing in it: the id is needed because the block is there."
-    },
-    {
-      "file": "accept/profile-badges-header-profile-initials.json",
-      "outcome": "accept",
-      "note": "The initials disc only: no picture is asked for."
-    },
-    {
-      "file": "accept/profile-badges-header-profile-photo.json",
-      "outcome": "accept",
-      "note": "The header's Profile button asks for the person's photo over the initials, the default written out."
-    },
-    {
-      "file": "accept/profile-badges-header-profile-symbol.json",
-      "outcome": "accept",
-      "note": "The person symbol on glass, the web dashboard's look; the symbol is the header's alone."
-    },
-    {
-      "file": "accept/profile-badges-spoken-chip.json",
-      "outcome": "accept",
-      "note": "The words VoiceOver says on a chip that already carried a badge."
-    },
-    {
-      "file": "accept/profile-badges-spoken-chrome-button.json",
-      "outcome": "accept",
-      "note": "The words VoiceOver says on a header button."
-    },
-    {
-      "file": "accept/profile-badges-spoken-for-one.json",
-      "outcome": "accept",
-      "note": "Spoken As with a line for 1: the first case of a choose on the count equal to 1."
-    },
-    {
-      "file": "accept/profile-badges-spoken-navigation-tile.json",
-      "outcome": "accept",
-      "note": "The words VoiceOver says on a tile that already carried a badge."
-    },
-    {
-      "file": "accept/profile-badges-spoken-tab.json",
-      "outcome": "accept",
-      "note": "A tab badge with its spoken words: the tab's name stays its label and the words are its value."
-    },
-    {
-      "file": "accept/tile-ink-glyph-tint-bound-color.json",
-      "outcome": "accept",
-      "note": "A tint can follow an entity color."
-    },
-    {
-      "file": "accept/tile-ink-glyph-tint-conditional.json",
-      "outcome": "accept",
-      "note": "A tint can follow a rule."
-    },
-    {
-      "file": "reject/conditions-counts-wrong-kind.json",
-      "outcome": "reject",
-      "note": "The count of a flow is a number.",
+      "note": "W19 generic contract case form-flow-options-from-pipeline-value",
       "issue": {
         "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/visibleWhen/left/as"
-      }
-    },
-    {
-      "file": "accept/shell-profile.json",
-      "outcome": "accept",
-      "note": "W12 contract case shell-profile"
-    },
-    {
-      "file": "accept/page-visits.json",
-      "outcome": "accept",
-      "note": "W12 contract case page-visits"
-    },
-    {
-      "file": "reject/page-visits-missing-key.json",
-      "outcome": "reject",
-      "note": "W12 contract case page-visits-missing-key",
-      "issue": {
-        "code": "missing_required",
-        "pointer": "/document/pages/2/components/0/props/value/value/from/key"
-      }
-    },
-    {
-      "file": "accept/push-item.json",
-      "outcome": "accept",
-      "note": "W12 contract case push-item"
-    },
-    {
-      "file": "accept/navigation-tile-values.json",
-      "outcome": "accept",
-      "note": "W12 contract case navigation-tile-values"
-    },
-    {
-      "file": "reject/navigation-tile-values-contrast.json",
-      "outcome": "reject",
-      "note": "W12 contract case navigation-tile-values-contrast",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/pages/2/components/0/children/0/props/presentation/fill/value"
-      }
-    },
-    {
-      "file": "accept/status-pill-parts.json",
-      "outcome": "accept",
-      "note": "W12 contract case status-pill-parts"
-    },
-    {
-      "file": "accept/tile-ink-rules.json",
-      "outcome": "accept",
-      "note": "W12 contract case tile-ink-rules"
-    },
-    {
-      "file": "accept/grammar-visible-when-in-carousel.json",
-      "outcome": "accept",
-      "note": "A carousel allows visibility rules on direct children."
-    },
-    {
-      "file": "accept/w18-weather-forecast.json",
-      "outcome": "accept",
-      "note": "Generic forecast sheet with operand ground, gauge, chart, dial and waveform."
-    },
-    {
-      "file": "accept/surface-ground-literal.json",
-      "outcome": "accept",
-      "note": "A modal-root Weather atmosphere binds to the existing generic operand and requires the surface-ground target capability."
-    },
-    {
-      "file": "reject/surface-ground-appearance.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/modals/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-adaptive.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/modals/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-fullscreen.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
-      "issue": {
-        "code": "invalid_combination",
-        "pointer": "/document/modals/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-missing.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses a missing source binding.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/modals/0/layout/ground/preset/from/sourceId"
-      }
-    },
-    {
-      "file": "accept/surface-ground-operand.json",
-      "outcome": "accept",
-      "note": "A generic source operand may drive a scene."
-    },
-    {
-      "file": "reject/surface-ground-on-page.json",
-      "outcome": "reject",
-      "note": "An ordinary page cannot author a Weather scene as its ground.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-on-level.json",
-      "outcome": "reject",
-      "note": "A sheet level cannot author a Weather scene as its ground.",
-      "issue": {
-        "code": "unknown_variant",
-        "pointer": "/document/levels/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-unknown-preset.json",
-      "outcome": "reject",
-      "note": "A literal scene preset must be in the closed list.",
-      "issue": {
-        "code": "invalid_value",
-        "pointer": "/document/modals/0/layout/ground/preset/value"
-      }
-    },
-    {
-      "file": "reject/surface-ground-number-operand.json",
-      "outcome": "reject",
-      "note": "A scene preset must be text.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/modals/0/layout/ground/preset"
+        "pointer": "/document/pages/2/components/0/props/flow/draft/0/optionsFrom/from/providerId"
       }
     },
     {

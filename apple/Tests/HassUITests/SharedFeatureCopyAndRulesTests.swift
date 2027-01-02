@@ -8,48 +8,6 @@ import Testing
 /// The words and small rules the UIKit pages read from `HassUI/Features` and `HassUI/Controls`: what a person is told, and which
 /// actions VoiceOver offers.
 struct SharedFeatureCopyAndRulesTests {
-    // MARK: Todo rows
-
-    @Test func voiceOverOffersUndoToggleEditAndDeleteInThatOrder() {
-        let item = TodoItem(uid: "1", summary: "Milk")
-        let exposed = TodoRowActions(item: item, canEdit: true, canDelete: true)
-        let actions = TodoItemRow.voiceOverActions(hasUndo: true, exposed: exposed, hasEdit: true, hasDelete: true)
-        #expect(actions.map(\.kind) == [.undo, .toggle, .edit, .delete])
-        #expect(actions.map(\.title) == ["Undo", "Complete", "Edit", "Delete"])
-    }
-
-    @Test func aCompletedItemOffersMarkNotDoneAndEditNeedsAHandler() {
-        let done = TodoItem(uid: "1", summary: "Milk", status: .completed)
-        let exposed = TodoRowActions(item: done, canEdit: true, canDelete: false)
-        let actions = TodoItemRow.voiceOverActions(hasUndo: false, exposed: exposed, hasEdit: false, hasDelete: false)
-        #expect(actions.map(\.title) == ["Mark Not Done"], "no edit handler: no Edit action")
-        #expect(TodoItemRow.voiceOverActions(hasUndo: false, exposed: nil, hasEdit: true, hasDelete: false).isEmpty)
-    }
-
-    @Test func performingAnActionCallsTheMatchingHandler() {
-        var calls: [String] = []
-        let row = TodoItemRow(item: TodoItem(uid: "1", summary: "Milk"), onToggle: { calls.append("toggle") },
-                              onEdit: { calls.append("edit") }, onUndo: { calls.append("undo") }, onDelete: { calls.append("delete") },
-                              exposedActions: TodoRowActions(item: TodoItem(uid: "1", summary: "Milk"), canEdit: true, canDelete: true))
-        for kind in [TodoItemRow.VoiceOverAction.Kind.undo, .toggle, .edit, .delete] { row.perform(kind) }
-        #expect(calls == ["undo", "toggle", "edit", "delete"])
-        #expect(row.voiceOverActions.count == 4)
-        let bare = TodoItemRow(item: TodoItem(uid: "2", summary: "Eggs"), onToggle: {})
-        bare.perform(.edit)
-        bare.perform(.undo)
-        bare.perform(.delete)
-        #expect(bare.voiceOverActions.isEmpty)
-    }
-
-    @Test func rowSymbolsAndSpokenValue() {
-        #expect(TodoItemRow.checkSymbol(done: true) == "checkmark.circle.fill")
-        #expect(TodoItemRow.checkSymbol(done: false) == "circle")
-        #expect(TodoItemRow.accessibilityValue(completed: true, due: "Today") == "Done")
-        #expect(TodoItemRow.accessibilityValue(completed: false, due: "Today") == "Not done, Today")
-        #expect(TodoItemRow.accessibilityValue(completed: false, due: nil) == "Not done")
-        #expect(TodoItemRow.completionAnnouncement("Milk") == "Milk completed. Undo available")
-    }
-
     // MARK: Time Sensitive copy
 
     @Test func timeSensitiveOnOnlyAcknowledges() {

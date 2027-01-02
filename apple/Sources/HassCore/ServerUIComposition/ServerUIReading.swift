@@ -46,11 +46,15 @@ public struct ServerUIViewer: Equatable, Sendable {
     /// The `person.*` entity whose `user_id` is ``userId``, when one is known.
     public var personEntityId: String?
 
+    /// The signed-in display name; nil when unavailable or redacted.
+    public var name: String? = nil
+
     /// Creates a viewer.
-    public init(userId: String? = nil, isAdmin: Bool? = nil, personEntityId: String? = nil) {
+    public init(userId: String? = nil, isAdmin: Bool? = nil, personEntityId: String? = nil, name: String? = nil) {
         self.userId = userId
         self.isAdmin = isAdmin
         self.personEntityId = personEntityId
+        self.name = name
     }
 }
 

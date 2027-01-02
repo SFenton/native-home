@@ -9,14 +9,6 @@
 | [Bed side and wake light tiles](bedroom/bed-side-tile/bed-side-tile.html) | `bed-side-tile` | shipped | iphone, duo, ipad |  |
 | [Bedroom rows, choice grid, weekday picker, clock field, notice](bedroom/bedroom-controls/bedroom-controls.html) | `bedroom-controls` | shipped | iphone, duo, ipad |  |
 
-## chores (3)
-
-| Mockup | Id | Status | Surfaces | Relations |
-|---|---|---|---|---|
-| [Chore quick links (counts)](chores/chore-quick-links/chore-quick-links.html) | `chore-quick-links` | shipped | iphone, duo, ipad |  |
-| [Overdue chores badge (tab, flyout, profile)](chores/overdue-chores-badge/overdue-chores-badge.html) | `overdue-chores-badge` | shipped | iphone, duo, ipad |  |
-| [Todo list section and item row](chores/todo-list-section/todo-list-section.html) | `todo-list-section` | shipped | iphone, duo, ipad |  |
-
 ## climate (2)
 
 | Mockup | Id | Status | Surfaces | Relations |

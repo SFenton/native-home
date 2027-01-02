@@ -30,9 +30,8 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     private let validationSceneID = UUID()
     private let emptyRecords = UKServerUIRecords()
     private var recordWindows: [UUID: UKServerUIRecordProviders] = [:]
-    private var recordStore: TodoStore?
     private var recordUserID: String?
-    private var recordCacheFile: URL?
+    static func acceptsRecordIdentity(_ current: String?, _ next: String) -> Bool { current == nil || current == next }
     private let preferencesDefaults: UserDefaults
     private var settingsWindows: [UUID: [String: any UKServerUISettingsProvider]] = [:]
     private var settingsConfigurations: [UUID: HouseConfig] = [:]
@@ -101,7 +100,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         do {
             let user = try await connection.currentUser()
             guard let session, session.isCurrentConnection(connection) else { return }
-            guard recordUserID == nil || recordUserID == user.id else { session.sessionExpired(); return }
+            guard Self.acceptsRecordIdentity(recordUserID, user.id) else { session.sessionExpired(); return }
             session.rememberVerifiedDisplayName(user.name, connection: connection)
             if self.user?.isAdmin != user.isAdmin { generation += 1 }
             self.user = user
@@ -173,7 +172,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             records: preflightRecords,
             store: connection.store,
             formFlowHost: formFlowHost(records: preflightRecords, window: validationSceneID),
-            accountProvider: self, settingsProviders: settings,
+            settingsProviders: settings,
             shellHeader: shellHeader)
     }
 
@@ -314,14 +313,6 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     }
 
     private func profile(id: String, session: AppSession, current: @escaping () -> Bool) -> UKServerUIProfileProvider {
-        let project: (String) -> (ProfileSummary.Person, AvatarBox?)? = { [weak session, connection] id in
-            guard current(), let state = connection.store.entity(id).state,
-                  let person = ProfileSummary.people([state]).first else { return nil }
-            return (person, ScreenshotPrivacy.isRedacting ? nil : session?.avatars.box(for: id))
-        }
-        let people = Dictionary(uniqueKeysWithValues: (session.houseConfig?.current?.chores.people ?? []).map { person in
-            (person.personEntityId, { project(person.personEntityId) })
-        })
         let openStandalone: (HomeAssistantSettingsView.WebPage, AppSession, UIViewController) -> Void = { [connection] destination, session, presenter in
             let page = UKHomeAssistantWebPageViewController(page: destination, session: session, connection: connection) { [weak presenter] in
                 presenter?.dismiss(animated: true)
@@ -331,19 +322,9 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             options.closeIdentifier = "haSettings.done"
             UKHassModalController(root: page, options: options).present(from: presenter)
         }
-        var peopleRevision = -1
-        var personIDs: [String] = []
         // A launch with no location coordinator (a debug journey, the gallery) has no location to show, so the location rows hide
         // instead of failing acceptance of the whole layout.
-        return UKServerUIProfileProvider(id: id, location: session.location, people: people, allPeople: { [connection] in
-            if peopleRevision != connection.store.peopleRevision {
-                peopleRevision = connection.store.peopleRevision
-                personIDs = connection.store.allValues.keys.filter { $0.hasPrefix("person.") }.sorted()
-            }
-            return personIDs.compactMap(project).sorted {
-                ($0.0.isHome ? 0 : 1, $0.0.name) < ($1.0.isHome ? 0 : 1, $1.0.name)
-            }
-        }, supportsLocation: session.location != nil, isCurrentSession: current, signOut: { [weak session] in
+        return UKServerUIProfileProvider(id: id, location: session.location, supportsLocation: session.location != nil, isCurrentSession: current, signOut: { [weak session] in
             guard let session, current() else { throw CancellationError() }
             try await session.confirmedSignOut()
         }, homeAssistant: { [weak session] presenter in
@@ -482,15 +463,17 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
     /// The viewer a flow sees. The person entity is looked up in the house once for a user and again only when the person list changes
     /// (`peopleRevision`), not on every run.
     @MainActor private final class FlowViewer {
-        private var cached: (userId: String, revision: Int, viewer: ServerUIViewer)?
+        private var cached: (userId: String, name: String?, redacting: Bool, revision: Int, viewer: ServerUIViewer)?
 
         func viewer(of user: HassUser?, in store: EntityStore) -> ServerUIViewer? {
             guard let user else { return nil }
             let revision = store.peopleRevision
-            if let cached, cached.userId == user.id, cached.revision == revision, cached.viewer.isAdmin == user.isAdmin { return cached.viewer }
-            let viewer = ServerUIViewer(userId: user.id, isAdmin: user.isAdmin,
-                                        personEntityId: AvatarSyncPlan.personID(forUser: user.id, in: store.allValues.values))
-            cached = (user.id, revision, viewer)
+            let person = AvatarSyncPlan.personID(forUser: user.id, in: store.allValues.values)
+            let name = ScreenshotPrivacy.isRedacting ? nil : (user.name.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } ?? person.flatMap { store.entity($0).state?.friendlyName })
+            let redacting = ScreenshotPrivacy.isRedacting
+            if let cached, cached.userId == user.id, cached.name == name, cached.redacting == redacting, cached.revision == revision, cached.viewer.isAdmin == user.isAdmin { return cached.viewer }
+            let viewer = ServerUIViewer(userId: user.id, isAdmin: user.isAdmin, personEntityId: person, name: name)
+            cached = (user.id, name, redacting, revision, viewer)
             return viewer
         }
     }
@@ -518,26 +501,18 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         }
         guard let identity = user?.id ?? session.cachedPublicationUserID(for: connection),
               let people = session.houseConfig?.current?.chores.people else { throw Self.pending }
+        if !Self.acceptsRecordIdentity(recordUserID, identity) { throw CancellationError() }
         let definition = UKServerUIRecordProviders.Definition(people: people, document: publication.document)
         if let existing = recordWindows[key], recordUserID == identity, existing.definition == definition {
             return existing.records
         }
-        if let recordUserID, recordUserID != identity { throw CancellationError() }
-        if recordStore == nil {
-            let identityBytes = try JSONEncoder().encode([connection.server.baseURL.absoluteString, identity])
-            let digest = SHA256.hash(data: identityBytes).map { String(format: "%02x", $0) }.joined()
-            let file = recordCacheRoot.appendingPathComponent(digest).appendingPathComponent("todo.json")
-            recordStore = TodoStore(service: caller, cache: TodoItemsCache(server: connection.server, fileURL: file))
-            recordCacheFile = file
-            recordUserID = identity
-        }
-        guard let recordStore else { throw CancellationError() }
         let registry = try UKServerUIRecordProviders(definition: definition, authenticatedUserID: identity,
-            service: caller, recipes: EverShelfRecipeService(caller: caller), todos: recordStore,             store: connection.store,
+            service: caller, recipes: EverShelfRecipeService(caller: caller), store: connection.store,
             accessToken: { [caller] in try await caller.accessToken() },
             isCurrentSession: { [weak session, connection] in session?.isCurrentConnection(connection) == true },
             retaining: recordWindows[key])
         recordWindows[key] = registry
+        recordUserID = identity
         return registry.records
     }
 
@@ -559,12 +534,6 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
         settingsHouseholdControls.removeAll()
         presentationRecords.removeAll()
         visiblePreferenceWindows.removeAll()
-        recordStore = nil
-        if let recordCacheFile, FileManager.default.fileExists(atPath: recordCacheFile.path) {
-            do { try FileManager.default.removeItem(at: recordCacheFile) }
-            catch { NSLog("ServerUI account record cache cleanup failed.") }
-        }
-        recordCacheFile = nil
         recordUserID = nil
     }
 
@@ -585,7 +554,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
 
 /// A delayed command from an ended account cannot use a later session's authority.
 @MainActor
-final class UKServerUISessionCaller: HassServiceResponding, TodoServicing, HassScheduleStoring {
+final class UKServerUISessionCaller: HassServiceResponding, EverShelfCalling, HassScheduleStoring {
     private weak var session: AppSession?
     private let connection: HassConnection
     private let configuration: HouseConfig?
@@ -649,17 +618,5 @@ final class UKServerUISessionCaller: HassServiceResponding, TodoServicing, HassS
         return response
     }
 
-    func todoItems(entityId: String) async throws -> [TodoItem] {
-        try validate()
-        let items = try await connection.todoItems(entityId: entityId)
-        try validate()
-        return items
-    }
-
-    func uploadAdminTodo(_ upload: AdminTodoUpload, accessToken: String) async throws {
-        try validate()
-        try await connection.uploadAdminTodo(upload, accessToken: accessToken)
-        try validate()
-    }
 }
 #endif

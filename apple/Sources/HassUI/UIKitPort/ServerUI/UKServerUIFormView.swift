@@ -158,7 +158,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
                               (sessionViews?.isValidDescriptor(field) ?? field.isValidDescriptor)
                                   && (factory.fields[field.key] == field.control || sessionViews?.canRender(field) == true)
                           },
-                          (!factory.fields.values.contains(.attachment) || session is any ServerUIAttachmentFormSession) else {
+                          (!factory.fields.values.contains(.attachment)) else {
                         try session.discard()
                         throw ServerUIRecordFailure.invalidField
                     }
@@ -425,7 +425,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
             })]))
         }
         if opening {
-            sections.append(.init(id: "loading", rows: [.init(id: "loading", .custom { UKTodoSpinnerRow(label: "Loading") })]))
+            sections.append(.init(id: "loading", rows: [.init(id: "loading", .custom { UKFormSpinnerRow(label: "Loading") })]))
         }
         if let session {
             if let inventory = session as? ServerUIInventoryForm { page?.title = inventory.model.title }
@@ -561,7 +561,7 @@ final class UKServerUIFormView: UIView, UKGridMeasuring, UITextFieldDelegate {
             }
             if !finishedNavigation, let deletable = session as? any ServerUIDeletableFormSession, let deletion = deletable.deletion {
                 sections.append(.init(id: "delete-record", rows: [.init(id: "delete-record", .custom { [weak self] in
-                    let row = UKTodoButtonRow(title: deletion.title, ink: UKDesignInk.danger, identifier: definition.node.id + ".delete") {
+                    let row = UKFormButtonRow(title: deletion.title, ink: UKDesignInk.danger, identifier: definition.node.id + ".delete") {
                         self?.delete(deletable, deletion: deletion)
                     }
                     row.isEnabled = !session.isBusy && self?.commandPrompt != true
@@ -758,7 +758,7 @@ final class UKServerUIFormControl {
                 catch { report(error) }
             }
         case .text:
-            let control = UKTodoTextField(placeholder: field.label, identifier: identifier)
+            let control = UKFormTextField(placeholder: field.label, identifier: identifier)
             textField = control
             control.addAction(UIAction { _ in change(.string(control.text ?? "")) }, for: .editingChanged)
             view = control.rowView
@@ -767,7 +767,7 @@ final class UKServerUIFormControl {
                 control.isEnabled = enabled
             }
         case .multiline:
-            let control = UKTodoTextView(placeholder: field.label, identifier: identifier, lines: 3...8)
+            let control = UKFormTextView(placeholder: field.label, identifier: identifier, lines: 3...8)
             control.onChange = { change(.string($0)) }
             control.onHeightChange = { [weak control] in control?.ukRemeasureContainers() }
             view = control
@@ -794,11 +794,11 @@ final class UKServerUIFormControl {
                 }
             }
         case .choice, .options:
-            let control = UKTodoPickerRow(title: field.label, identifier: identifier)
+            let control = UKFormPickerRow(title: field.label, identifier: identifier)
             view = control
             applyUpdate = { field, enabled in
                 if case .string(let value) = field.value, case .choice(let options) = field.rule {
-                    control.update(options: options.map { .init($0.label, $0.id) }, selected: value) { change(.string($0)) }
+                    control.update(options: options.map { .init(id: $0.id, label: $0.label) }, selected: value) { change(.string($0)) }
                 }
                 control.isUserInteractionEnabled = enabled
             }
@@ -832,7 +832,7 @@ final class UKServerUIFormControl {
             control.preferredDatePickerStyle = .compact
             control.accessibilityLabel = field.label; control.accessibilityIdentifier = identifier
             control.addAction(UIAction { _ in change(.string(formatter.string(from: control.date))) }, for: .valueChanged)
-            view = UKTodoLabeledRow(title: field.label, trailing: control)
+            view = UKFormLabeledRow(title: field.label, trailing: control)
             applyUpdate = { field, enabled in
                 if case .string(let value) = field.value, let date = formatter.date(from: value), control.date != date { control.date = date }
                 control.isEnabled = enabled
@@ -841,15 +841,8 @@ final class UKServerUIFormControl {
             view = UKServerUIRejected.view("weekdays control")
             applyUpdate = { _, _ in }
         case .attachment:
-            if let session = session as? any ServerUIAttachmentFormSession, let page {
-                let control = UKAdminTodoAttachments(session: session, page: page, report: report)
-                view = control
-                applyUpdate = { _, _ in control.update() }
-            } else {
-                view = UKServerUIRejected.view("attachment session")
-                applyUpdate = { _, _ in }
-                report(UKServerUIRendererError(code: .unavailableSource, pointer: "/document/forms"))
-            }
+            view = UKServerUIRejected.view("attachment session")
+            applyUpdate = { _, _ in }
         case .camera:
             view = UKServerUIRejected.view("camera session")
             applyUpdate = { _, _ in }

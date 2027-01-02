@@ -130,7 +130,7 @@ import Testing
                   case .array(let modals)? = document["modals"], let modalID = modals.first?["id"] else { throw E(.invalidValue, "") }
             let action = JSONValue.object(["type": .string("present"), "modalId": modalID, "arguments": .object([:]), "ifPresented": .string("reject")])
             group["items"] = .array([.object(["id": .string("native-header"), "type": .string("shell-header"),
-                "visibility": .string("always"), "quickLinksAction": action, "profileAction": action])])
+                "visibility": .string("always"), "leading": .array([.object(["id": .string("quickLinks.open"), "label": .string("Quick Links"), "menuLabel": .string("Quick Links"), "icon": .object(["type": .string("sf-symbol"), "name": .string("square.grid.2x2"), "rendering": .string("canonical"), "unavailable": .string("fallback")]), "action": action])]), "trailing": .array([]), "profile": .object(["label": .string("Profile"), "menuLabel": .string("Your Summary"), "action": action])])])
             groups[1] = .object(group); chrome["groups"] = .array(groups); navigation["chrome"] = .object(chrome)
             document["navigation"] = .object(navigation)
         }
@@ -138,7 +138,7 @@ import Testing
         root["capabilities"] = .array((P.firstSliceCapabilities + [
             "sh.section@1", "sh.rows@1", "sh.local-tabs@1", "sh.local-state@1",
             "sh.local-controls@1", "sh.primary-button@1", "sh.row-collection@1"
-        ] + (pinned ? ["sh.pinned-tabs@1"] : []) + (header ? ["sh.shell-header@1"] : [])
+        ] + (pinned ? ["sh.pinned-tabs@1"] : []) + (header ? ["sh.shell-header@2", "sh.shell-profile@1"] : [])
           + (atoms ? ["sh.info-box@1", "sh.status-pill@1", "sh.carousel@1"] : [])
           + (coordinated ? ["sh.presentation-providers@1", "sh.section-grid@1", "sh.pinned-form-actions@1",
                              "sh.pinned-actions@1", "sh.collection@1", "sh.full-screen-modal@1",
@@ -168,7 +168,7 @@ import Testing
         let plan = try publication(header: true)
         guard case .shellHeader(let header) = plan.document.navigation.chrome.groups[1].items[0] else { Issue.record("Expected header"); return }
         #expect(header.visibility == .always)
-        #expect(header.quickLinksAction == header.profileAction)
+        #expect(header.leading.first?.action == header.profile?.action)
     }
 
     @Test func pagingTraversesEveryStatusAndNoticeWithoutLosingTheirTypes() throws {
@@ -329,7 +329,7 @@ import Testing
 
     @Test func collectionListAppearanceNegotiatesWithoutChangingTheDefaultContract() throws {
         let capability = "sh.collection-list-appearance@1"
-        func compile(template: String = "todo", appearance: String? = "inset-grouped", declared: Bool = true)
+        func compile(template: String = "inventory", appearance: String? = "inset-grouped", declared: Bool = true)
             throws -> ServerUICompositionPublication {
             try publication(capabilities: declared ? [capability] : []) { nodes in
                 var collection = try object(nodes[0]), props = try object(collection["props"])
@@ -349,7 +349,7 @@ import Testing
             Issue.record("Expected the authored collection"); return
         }
         #expect(authored.listAppearance == .insetGrouped)
-        #expect(authored.template == .todo)
+        #expect(authored.template == .inventory)
 
         let path = "/document/pages/2/components/0/props/listAppearance"
         #expect(throws: ServerUICompositionError(.capabilityManifestMismatch, "/capabilities")) {

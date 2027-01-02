@@ -191,6 +191,7 @@ extension ServerUICompositionDocument {
             public var centerWhenFits = false
             /// Shows or hides the tab by a rule (`sh.tab-blocks@1`); `nil` for a tab that is always there.
             public var visibility: ServerUIVisibility? = nil
+            public var badge: Badge? = nil
         }
     }
 
@@ -257,6 +258,7 @@ extension ServerUICompositionDocument.Component {
     private var declaredActions: [ServerUICompositionDocument.Action] {
         switch self {
         case .navigationTile(let value): return [value.action]
+        case .avatar(let value): return value.action.map { [$0] } ?? []
         case .remoteImage(let value): return value.action.map { [$0] } ?? []
         case .inlineAlert(let value): return value.action.map { [$0] } ?? []
         case .row(let value): return value.action.map { [$0] } ?? []

@@ -151,7 +151,6 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
     private func publication() throws -> ServerUICompositionPublication {
         let check = try XCTUnwrap(house.vacation.checklist.first).entityId
         var json = try ServerUIPreviewPlaceholderTests.json(checkItem: check)
-        json = try ServerUITodoPublicationFixture.adding(house.chores.pages, to: json)
         let component: JSONValue = .object([
             "id": "account-records", "title": "Groceries", "type": "collection", "layout": .object(["span": .number(1)]),
             "props": .object(["providerId": "records-groceries", "template": "todo", "loadingText": "Loading", "emptyText": "Empty"]),
@@ -199,7 +198,6 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         let away = try XCTUnwrap(supply.settings["away"] as? UKServerUIAwayProvider)
         XCTAssertEqual(away.solo.viewer?.key, viewer.key, "The away provider is scoped to the signed-in person")
 
-        XCTAssertTrue(supply.records.collections["records-groceries"] is UKServerUIChoresCollection, "To-do")
         XCTAssertTrue(supply.records.collections.keys.contains { $0.hasPrefix("records-inventory-") }, "Inventory")
         XCTAssertNotNil(supply.records.collections["records-recipes"], "Recipes")
         XCTAssertTrue(supply.collections.keys.contains { $0.hasPrefix("performance-") }, "Performance rows")
@@ -216,8 +214,7 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
 
         let again = try providers.supply(for: publication, blur: backdrop.blur)
         XCTAssertTrue(again.settings["away"] === supply.settings["away"], "Providers are retained across a second supply")
-        XCTAssertTrue((again.records.collections["records-groceries"] as? UKServerUIChoresCollection)
-                      === (supply.records.collections["records-groceries"] as? UKServerUIChoresCollection))
+
     }
 
     func testARowFlowGetsItsCollectionAndItsServiceCallIsRefused() async throws {
@@ -314,7 +311,6 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
     /// Each control is placed in the document, drawn by the renderer from the preview's own providers and driven the way a tap does.
     private func writingPublication(includingAccount: Bool = false) throws -> ServerUICompositionPublication {
         var json = try ServerUIPreviewPlaceholderTests.json(checkItem: XCTUnwrap(house.vacation.checklist.first).entityId)
-        json = try ServerUITodoPublicationFixture.adding(house.chores.pages, to: json)
         let icon: JSONValue = .object(["type": "sf-symbol", "name": "gearshape", "rendering": "canonical", "unavailable": "reject"])
         func settings(_ id: String, domain: String) -> JSONValue {
             .object(["id": .string("settings-" + id), "kind": "model", "model": "settings-provider@1",
@@ -415,8 +411,7 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
 
     /// The admin to-do page the publication itself defines, so the fixture's viewer and list states satisfy that page's own rules.
     private func publishedAdminPage(_ publication: ServerUICompositionPublication) throws -> ChoresConfig.Page {
-        let definition = UKServerUIRecordProviders.Definition(people: house.chores.people, document: publication.document)
-        return try XCTUnwrap(definition.collections.map { $0.page.page(id: $0.id) }.first { $0.editsAdminTodo }, "admin to-do page")
+        return try XCTUnwrap(house.chores.pages.first { $0.editsAdminTodo }, "admin to-do page")
     }
 
     /// Draws the writes fixture at each family's size and runs `body` on it, as a person who sees the admin to-do.
@@ -574,60 +569,14 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         }
     }
 
-    func testTheAdminTodoUploadFromTheSuppliedProviderIsRefusedCountedAndSendsNothing() async throws {
-        try await drive { rig in
-            let page = try XCTUnwrap(rig.supply.records.collections.values.compactMap { $0 as? UKServerUIChoresCollection }
-                .first { $0.configuration.editsAdminTodo }, "\(rig.family): the admin to-do page among \(rig.supply.records.collections.keys.sorted())")
-            let loading = Task { try? await page.load() }
-            // The list reads the load sent are answered on the mock, so the supplied provider holds rows and can be driven.
-            let asked = await FeatureHost.settleAsync(until: {
-                rig.mock.pendingRequests.contains { $0.request.type.command == "todo/item/list" }
-            })
-            XCTAssertTrue(asked, "\(rig.family): the load read the lists")
-            let items = HAData(value: ["items": [["uid": "synthetic-1", "summary": "Synthetic", "status": "needs_action"]]])
-            for pending in rig.mock.pendingRequests where pending.request.type.command == "todo/item/list" {
-                pending.completion(.success(items))
-            }
-            await loading.value
-            let shown = await FeatureHost.settleAsync(until: { !page.records.isEmpty }, timeout: 5)
-            let diagnosis = Self.diagnosis(of: page, viewer: rig.providers.user?.id)
-            XCTAssertTrue(shown, "\(rig.family): the page shows rows. \(diagnosis)")
-            let provider = try XCTUnwrap(page.records.compactMap { record -> ServerUITodoProvider? in
-                if case .todo(_, let provider) = record { provider } else { nil }
-            }.first, "\(rig.family): the supplied admin to-do provider. \(diagnosis)")
-            XCTAssertTrue(provider.configuration.allowsAttachments, "\(rig.family): it is the admin list, which takes attachments")
-            let image = AdminTodoUpload.Image(data: Data([1, 2, 3]), filename: "a.png", mimeType: "image/png")
-            do { try await provider.add(name: "Synthetic", images: [image], accessToken: { "synthetic" }); XCTFail("\(rig.family): an upload went out") }
-            catch { XCTAssertEqual(error as? UKServerUIPreviewLiveData.Failure, .commandsDisabled, rig.family) }
-            await rig.assertRefused(1, "admin to-do upload")
-            XCTAssertFalse(provider.hasPendingIntent, "\(rig.family): the pending flag clears")
-        }
-    }
+
 
     /// What the admin page held when it was read: the facts that decide whether a row shows.
-    @MainActor private static func diagnosis(of page: UKServerUIChoresCollection, viewer: String?) -> String {
-        let lists = page.configuration.lists.map { list in
-            "\(list.entityId) userIds=\(list.userIds) state=\(page.store.entity(list.entityId).state?.state ?? "nil") "
-                + "items=\(page.model.todos.controller(for: list.entityId).items?.count.description ?? "nil")"
-        }
-        return "viewer=\(viewer ?? "nil") sections=\(page.sections.count) records=\(page.records.count) lists=\(lists)"
-    }
+
 
     /// The same write, driven through the todo provider the preview's own record registry built over the preview's own services,
     /// without relying on rows showing.
-    func testTheAdminTodoUploadFromTheRegistrysProviderIsRefusedCountedAndSendsNothing() async throws {
-        try await drive { rig in
-            let page = try XCTUnwrap(rig.supply.records.collections.values.compactMap { $0 as? UKServerUIChoresCollection }
-                .first { $0.configuration.editsAdminTodo }, rig.family)
-            XCTAssertTrue((page.model.service as AnyObject) === rig.providers.services,
-                          "\(rig.family): the registry's to-do service is the preview's read-only services")
-            let provider = try XCTUnwrap(page.sources.values.first { $0.provider.configuration.allowsAttachments }?.provider, rig.family)
-            let image = AdminTodoUpload.Image(data: Data([1, 2, 3]), filename: "a.png", mimeType: "image/png")
-            do { try await provider.add(name: "Synthetic", images: [image], accessToken: { "synthetic" }); XCTFail("\(rig.family): an upload went out") }
-            catch { XCTAssertEqual(error as? UKServerUIPreviewLiveData.Failure, .commandsDisabled, rig.family) }
-            await rig.assertRefused(1, "admin to-do upload through the registry")
-        }
-    }
+
 
     func testADataFlowCallFromTheSuppliedFlowIsRefusedCountedAndSendsNothing() async throws {
         let (live, providers, _) = try make()

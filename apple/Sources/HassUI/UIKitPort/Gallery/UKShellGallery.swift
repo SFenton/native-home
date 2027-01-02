@@ -70,8 +70,13 @@ final class UKShellHeaderGalleryPage: UKPageViewController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    private lazy var header = UKShellHeaderItems(openQuickLinks: { [weak self] in self?.lastAction.record("quick-links") },
-                                                 openAccount: { [weak self] in self?.lastAction.record("profile") })
+    private lazy var header: UKShellHeaderItems = {
+        let items = UKShellHeaderItems(openQuickLinks: { [weak self] in self?.lastAction.record("quick-links") },
+                                        openAccount: { [weak self] in self?.lastAction.record("profile") })
+        var definition = ServerUICompositionDocument.ShellHeader(id: "header", visibility: .always, leading: [.init(id: "quickLinks.open", label: "Quick Links", menuLabel: "Quick Links", icon: .init(name: "square.grid.2x2", rendering: .canonical, unavailable: .fallback), badge: nil, action: .back)])
+        definition.profile = .init(look: .photo, badge: nil); definition.profile?.action = .back
+        items.definition = definition; items.runSlot = { [weak self] _ in self?.lastAction.record("quick-links") }; return items
+    }()
 
     /// Draws the header the launch switches name, placed as ``UKServerUIChrome`` places it: rail groups in the Duo's vertical bar, separate
     /// circles elsewhere.

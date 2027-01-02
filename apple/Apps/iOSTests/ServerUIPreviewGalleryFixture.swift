@@ -37,16 +37,15 @@ enum ServerUIPreviewGalleryFixture {
         json = try ServerUIRendererFixture.changing(json, path: "/document/pages/0/components",
             to: .array(try XCTUnwrap(json["document"]?["pages"]?.array?.first?["components"]?.array) + [collection]))
         let capabilities = ServerUICompositionPublication.firstSliceCapabilities.filter { $0 != "sh.assets.publisher@1" }
-            + ["sh.collection@1", "sh.settings-controls@1"] + (header ? ["sh.shell-header@1"] : [])
+            + ["sh.collection@1", "sh.settings-controls@1"] + (header ? ["sh.shell-header@2", "sh.shell-profile@1"] : [])
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
-        json = try ServerUITodoPublicationFixture.adding(DemoHouse.config.chores.pages.filter { $0.id == "groceries" }, to: json)
         if header {
             let modalID = try XCTUnwrap(json["document"]?["modals"]?.array?.first?["id"])
             let action = JSONValue.object(["type": .string("present"), "modalId": modalID, "arguments": .object([:]),
                                            "ifPresented": .string("reject")])
             json = try ServerUIRendererFixture.changing(json, path: "/document/navigation/chrome/groups/1/items",
                 to: .array([.object(["id": .string("native-header"), "type": .string("shell-header"), "visibility": .string("always"),
-                                    "quickLinksAction": action, "profileAction": action])]))
+                                    "leading": .array([]), "trailing": .array([]), "profile": .object(["label": .string("Profile"), "menuLabel": .string("Your Summary"), "action": action])])]))
         }
         return try ServerUIRendererFixture.publication(json)
     }

@@ -158,43 +158,11 @@ final class ServerUIPreviewFlagsTests: DemoHouseTestCase {
                        "Home Assistant could not complete the call.", "The user sees the fault's own words")
     }
 
-    func testTheFlaggedFixturesFailEveryCallAndTheUnflaggedOnesDoNot() async throws {
-        let viewer = try XCTUnwrap(DemoHouse.config.chores.people.first)
-        let configuration = UKServerUIPreviewFixtures.Configuration(viewerUserID: viewer.haUserId, administrator: true)
-        let working = try UKServerUIPreviewFixtures(configuration: configuration, store: EntityStore())
-        try await working.caller.callService("input_boolean", "turn_on", data: ["entity_id": "input_boolean.demo_unit"])
-        try await working.recordService.callService("todo", "add_item", data: ["entity_id": "todo.demo_todo_2", "item": "Fine"])
 
-        let failing = try UKServerUIPreviewFixtures(configuration: configuration, store: EntityStore(), flags: .init(failCalls: true))
-        func assertFault(_ body: () async throws -> Void, _ what: String) async {
-            do { try await body(); XCTFail("\(what) succeeded under failCalls") }
-            catch { XCTAssertEqual(error as? UKServerUIPreviewFault, .callFailed, what) }
-        }
-        await assertFault({ try await failing.caller.callService("input_boolean", "turn_on", data: ["entity_id": "input_boolean.demo_unit"]) }, "a device call")
-        await assertFault({ _ = try await failing.caller.callServiceWithResponse("wake_light", "command", data: [:]) }, "a response call")
-        await assertFault({ try await failing.recordService.callService("todo", "add_item", data: ["entity_id": "todo.demo_todo_2", "item": "No"]) }, "a todo call")
-        await assertFault({ _ = try await failing.recordService.callServiceForResponse("donetick", "get_task", data: [:]) }, "a record response call")
-        await assertFault({ try await failing.recordService.callService("evershelf", "list_inventory", data: [:]) }, "an inventory call")
-        XCTAssertTrue(failing.recordService.inventory.calls.isEmpty, "The inventory fixture never saw a call")
-        let todo = try await failing.recordService.todoItems(entityId: "todo.demo_todo_2")
-        XCTAssertFalse(todo.isEmpty, "Reads still work: the fault is a failed call, not a missing list")
-    }
 
     // MARK: Empty fixtures
 
-    func testTheEmptyFlagEmptiesEveryListAndTheInventoryButKeepsTheListIds() async throws {
-        let full = UKServerUIPreviewFixtureRecords(store: EntityStore())
-        let empty = UKServerUIPreviewFixtureRecords(store: EntityStore(), empty: true)
-        let fullItems = try await full.todoItems(entityId: "todo.demo_todo_2")
-        XCTAssertFalse(fullItems.isEmpty)
-        let emptyItems = try await empty.todoItems(entityId: "todo.demo_todo_2")
-        XCTAssertTrue(emptyItems.isEmpty, "An empty list, not an unsupported one")
-        XCTAssertFalse(full.inventory.rows.isEmpty)
-        XCTAssertTrue(empty.inventory.rows.isEmpty)
-        try await empty.callService("todo", "add_item", data: ["entity_id": "todo.demo_todo_2", "item": "First"])
-        let added = try await empty.todoItems(entityId: "todo.demo_todo_2")
-        XCTAssertEqual(added.map(\.summary), ["First"], "An empty list still takes an item")
-    }
+
 
     // MARK: The preview itself
 

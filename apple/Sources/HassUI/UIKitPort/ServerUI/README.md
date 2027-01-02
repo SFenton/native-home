@@ -286,7 +286,7 @@ No credential is authored into a document.
 ## Shell, navigation and layout
 
 `shell-header` must be the sole item in the sole trailing chrome group. It has
-authored present-only `quickLinksAction` and `profileAction` destinations and
+authored leading and trailing action slots plus an optional profile action and
 `always`/`root-only` visibility. Inject:
 
 ```swift
@@ -298,8 +298,7 @@ UKServerUIShellHeaderSource(
 
 The closures read the existing observed name, attention count, avatar and
 offline/reconnect projection. The renderer reuses `UKShellHeaderItems`; it owns no
-connection lifecycle. `navigation-tile.props.titleProviderId` binds personalized
-Chores quick-link labels to a collection's `navigationTitle`.
+connection lifecycle. Navigation tile titles are authored expressions.
 
 Pages may declare `navigation-columns` with `placeholder`, `standalone`, and
 optional `onDemand`. Modals may declare `presentation.adaptive`. The stack's
@@ -611,7 +610,7 @@ VoiceOver/motion inspection and unfolded Duo evidence remain separate gates; sou
 
 ## Authority
 
-This extends existing controls, not their product design: see `UKTodoForms`, `UKScheduleDateFields`,
+This extends existing controls, not their product design: see `UKFormFieldRows`, `UKScheduleDateFields`,
 `UKColumnsViewController` and `UKShellHeaderItems`. Owning patterns are `modal-sheet`, `floating-actions`, `motion` and
 `content-gate`, and the split-view design. Platform authority remains Apple HIG
 [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets),

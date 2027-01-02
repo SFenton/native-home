@@ -213,7 +213,7 @@ final class UKBadgedTabSegment: UIControl {
     private let badgeView = UKSegmentBadge()
     private(set) var isChosen = false
 
-    init(title: String, symbol: String?, badge: Int, showsTitle: Bool, position: String, identifier: String) {
+    init(title: String, symbol: String?, badge: Int, badgeFace: String? = nil, spoken: String? = nil, showsTitle: Bool, position: String, identifier: String) {
         self.title = title
         self.symbol = symbol
         self.badge = badge
@@ -234,7 +234,7 @@ final class UKBadgedTabSegment: UIControl {
                 badgeView.trailingAnchor.constraint(equalTo: image.trailingAnchor, constant: 10),
                 badgeView.topAnchor.constraint(equalTo: image.topAnchor, constant: -8),
             ])
-            badgeView.update(ModalTabBarStyle.badgeText(badge))
+            badgeView.update(badgeFace ?? ModalTabBarStyle.badgeText(badge))
             column.addArrangedSubview(image)
         }
         if showsTitle {
@@ -255,7 +255,7 @@ final class UKBadgedTabSegment: UIControl {
             heightAnchor.constraint(greaterThanOrEqualToConstant: showsTitle && symbol != nil ? ModalTabBarStyle.titledSegmentHeight : ModalTabBarStyle.iconSegmentHeight),
         ])
         isAccessibilityElement = true
-        accessibilityLabel = ModalTabBarStyle.accessibilityTitle(title, badge: badge)
+        accessibilityLabel = spoken ?? (badgeFace.map { "\(title), \($0)" } ?? ModalTabBarStyle.accessibilityTitle(title, badge: badge))
         accessibilityValue = position
         accessibilityIdentifier = identifier
         setChosen(false, animated: false)
@@ -339,7 +339,7 @@ final class UKBadgedTabSegments<Item: Hashable & Identifiable>: UIView {
         row.ukPin(to: self)
         for (index, segment) in segments.enumerated() {
             let view = UKBadgedTabSegment(
-                title: segment.title, symbol: segment.symbol, badge: segment.badge, showsTitle: showsTitles || segment.symbol == nil,
+                title: segment.title, symbol: segment.symbol, badge: segment.badge, badgeFace: segment.badgeFace, spoken: segment.spoken, showsTitle: showsTitles || segment.symbol == nil,
                 position: ModalTabBarStyle.positionValue(index: index, count: segments.count), identifier: "\(identifier).\(segment.id)")
             view.addAction(UIAction { [weak self] _ in self?.choose(segment.item) }, for: .touchUpInside)
             views.append(view)
@@ -416,7 +416,7 @@ public final class UKModalTabBar<Item: Hashable & Identifiable>: UIView {
     public let label: String
     public let identifier: String
     private let hasSymbols: Bool
-    private let hasBadges: Bool
+    private var hasBadges: Bool
     private let labels: ServerUITabBar.Labels
     private let onSelect: (Item) -> Void
     private var badged: UKBadgedTabSegments<Item>?
@@ -457,6 +457,14 @@ public final class UKModalTabBar<Item: Hashable & Identifiable>: UIView {
     }
 
     /// Refreshes counts without replacing the selected content panel.
+    public convenience init(tabs: [Item], label: String, title: (Item) -> String, symbol: ((Item) -> String)? = nil, badge: ((Item) -> (text: String?, spoken: String?))?, labels: ServerUITabBar.Labels = .bySize, selection: Item, identifier: String, onSelect: @escaping (Item) -> Void) {
+        self.init(tabs: tabs, label: label, title: title, symbol: symbol, badge: nil as ((Item) -> Int)?, labels: labels, selection: selection, identifier: identifier, onSelect: onSelect)
+        if let badge { updateBadgeFaces(badge) }
+    }
+    public func updateBadgeFaces(_ badge: (Item) -> (text: String?, spoken: String?)) {
+        segments = segments.map { var next = $0; next.badgeFace = badge($0.item).text; next.spoken = badge($0.item).spoken; return next }; hasBadges = segments.contains { $0.badgeFace != nil }; rebuild()
+    }
+
     public func updateBadges(_ badge: (Item) -> Int) {
         guard segments.contains(where: { $0.badge != badge($0.item) }) else { return }
         segments = segments.map { .init(item: $0.item, title: $0.title, symbol: $0.symbol, badge: badge($0.item)) }
@@ -500,7 +508,7 @@ public final class UKModalTabBar<Item: Hashable & Identifiable>: UIView {
         case .badged, .badgedWithTitles:
             // A system segmented control draws a title or an image, never a badge: draw our own segments on the same capsule.
             // Titles alone: the segments drop their icons, and keep their counts in the spoken name.
-            let drawn = labels == .titles ? segments.map { ModalTabSegment(item: $0.item, title: $0.title, symbol: nil, badge: $0.badge) } : segments
+            let drawn = labels == .titles ? segments.map { var next = $0; next = .init(item: $0.item, title: $0.title, symbol: nil, badge: $0.badge); next.badgeFace = $0.badgeFace; next.spoken = $0.spoken; return next } : segments
             let segmentsView = UKBadgedTabSegments(segments: drawn, showsTitles: form == .badgedWithTitles, selection: selection, identifier: identifier, label: label)
             segmentsView.onSelect = { [weak self] item in self?.choose(item) }
             badged = segmentsView
@@ -539,7 +547,7 @@ public final class UKModalTabBar<Item: Hashable & Identifiable>: UIView {
             button.configuration?.title = title
             button.accessibilityValue = title
             button.menu = UIMenu(children: segments.map { segment in
-                UIAction(title: ModalTabBarStyle.accessibilityTitle(segment.title, badge: segment.badge),
+                UIAction(title: segment.spoken ?? (segment.badgeFace.map { "\(segment.title), \($0)" } ?? ModalTabBarStyle.accessibilityTitle(segment.title, badge: segment.badge)),
                          state: segment.item == selection ? .on : .off) { [weak self] _ in self?.choose(segment.item) }
             })
         }

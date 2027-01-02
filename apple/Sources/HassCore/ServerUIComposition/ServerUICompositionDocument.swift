@@ -117,7 +117,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         /// ``ServerUIDeviceFacts/fallbackSymbol``. Nothing rejects the document for a device gap.
         public let unavailable: Policy
 
-        init(name: String, rendering: Policy, unavailable: Policy) {
+        public init(name: String, rendering: Policy, unavailable: Policy) {
             self.name = name
             self.rendering = rendering
             self.unavailable = unavailable
@@ -239,6 +239,9 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public enum BadgeMode: String, Sendable { case none, value }
     public enum ProfileLook: String, Sendable { case photo, initials, symbol }
     public struct ShellProfile: Equatable, Sendable {
+        public var label: String = "Profile"
+        public var menuLabel: String = "Your Summary"
+        public var action: Action? = nil
         public var look: ProfileLook?
         public var badge: Badge?
         public init(look: ProfileLook? = nil, badge: Badge? = nil) { self.look = look; self.badge = badge }
@@ -276,9 +279,19 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public struct ShellHeader: Equatable, Sendable {
         public let id: String
         public let visibility: Visibility
-        public let quickLinksAction: Action
-        public let profileAction: Action
+        public init(id: String, visibility: Visibility, leading: [HeaderAction] = [], trailing: [HeaderAction] = [], profile: ShellProfile? = nil) { self.id = id; self.visibility = visibility; self.leading = leading; self.trailing = trailing; self.profile = profile }
+        public var leading: [HeaderAction] = []
+        public var trailing: [HeaderAction] = []
         public var profile: ShellProfile? = nil
+        public struct HeaderAction: Equatable, Sendable {
+            public let id: String
+            public let label: String
+            public let menuLabel: String
+            public let icon: Symbol
+            public var badge: Badge?
+            public let action: Action
+            public init(id: String, label: String, menuLabel: String, icon: Symbol, badge: Badge? = nil, action: Action) { self.id = id; self.label = label; self.menuLabel = menuLabel; self.icon = icon; self.badge = badge; self.action = action }
+        }
     }
     /// One item of a chrome group: the shell menu, a button or the shell header.
     public enum ChromeItem: Equatable, Sendable {
@@ -414,14 +427,11 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case householdAwayStatus(id: String, entityId: String)
         case inventorySummary(id: String, configuration: InventorySummary)
         case climate(id: String, configuration: ServerUIClimateSource)
-        case todoCounts(id: String, configuration: TodoCounts)
         case roomDevice(id: String, descriptor: ServerUIRoomDeviceDescriptor)
         case deviceProvider(id: String, descriptor: ServerUIDeviceProviderDescriptor)
         case bedroom(id: String, providerId: String, kind: ServerUIBedroomControl.ProviderKind)
         case sprinklerState(id: String, configuration: SprinklerState)
         case inventoryList(id: String, space: InventorySpace)
-        case todoCollection(id: String, configuration: TodoCollection)
-        case profileAccount(id: String)
         case settingsProvider(id: String, configuration: ServerUISettingsSource)
         case stream(id: String, configuration: ServerUIStream)
         /// Facts about the app and its window that no entity holds (`sh.app-state@1`), one source per topic.
@@ -432,19 +442,19 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             switch self {
             case .haEntity(let id, _),
                  .inventorySummary(let id, _),
-                 .climate(let id, _), .todoCounts(let id, _),
+                 .climate(let id, _),
                  .roomDevice(let id, _), .deviceProvider(let id, _), .bedroom(let id, _, _),
                  .sprinklerState(let id, _),
-                 .inventoryList(let id, _), .todoCollection(let id, _), .householdAwayStatus(let id, _),
-                 .profileAccount(let id), .stream(let id, _), .settingsProvider(let id, _), .appState(let id, _), .pipeline(let id, _): id
+                 .inventoryList(let id, _), .householdAwayStatus(let id, _),
+                 .stream(let id, _), .settingsProvider(let id, _), .appState(let id, _), .pipeline(let id, _): id
             }
         }
         public var entityId: EntityValue? {
             switch self {
             case .haEntity(_, let value): value
             case .householdAwayStatus(_, let value): .literal(value)
-            case .inventorySummary, .todoCounts, .roomDevice, .deviceProvider, .bedroom,
-                 .sprinklerState, .inventoryList, .todoCollection, .profileAccount, .settingsProvider, .appState, .pipeline: nil
+            case .inventorySummary, .roomDevice, .deviceProvider, .bedroom,
+                 .sprinklerState, .inventoryList, .settingsProvider, .appState, .pipeline: nil
             case .climate(_, let configuration): .literal(configuration.entityId)
             case .stream(_, let configuration): configuration.entityId.map { .literal($0) }
             }
@@ -462,21 +472,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let loadingText: String
         public let unavailableText: String
         public var expiringLocation: String? = nil
-    }
-    /// Explicit list counters and authored copy for a chores quick-link subtitle.
-    public struct TodoCounts: Equatable, Sendable {
-        /// A todo list a counter reads, and whether its open items count as overdue.
-        public struct List: Equatable, Sendable {
-            public let entityId: String
-            public let overdue: Bool
-        }
-        public let lists: [List]
-        public let openSuffix: String
-        public let overdueSuffix: String
-        public let separator: String
-        public let zeroText: String
-        public let loadingText: String
-        public let unavailableText: String
     }
     /// A read-only sprinkler model with explicit entities and battery threshold.
     public struct SprinklerState: Equatable, Sendable {
@@ -599,12 +594,17 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public var look = ServerUITextLook()
     }
     /// An account header resolves its identity and avatar exclusively from a native provider.
-    public struct AccountHeader: Equatable, Sendable {
-        public let node: Node
-        public let sourceId: String
-        public let fallbackName: String
-        public let loadingText: String
-        public let unavailableText: String
+    public struct Avatar: Equatable, Sendable {
+        public var node: Node
+        public let person: Person
+        public let size: Size
+        public var look: String? = nil
+        public var fill: UInt32? = nil
+        public var action: Action? = nil
+        public var badge: Badge? { get { node.badge } set { var node = self.node; node.badge = newValue; self.node = node } }
+        public enum Size: String, Sendable { case row, large }
+        public init(node: Node, person: Person, size: Size, action: Action? = nil, badge: Badge? = nil) { var node = node; if let badge { node.badge = badge }; self.node = node; self.person = person; self.size = size; self.action = action }
+        public enum Person: Equatable, Sendable { case viewer, person(String) }
     }
     /// An authored settings link using the canonical grouped row and navigation intent.
     public struct SettingsLink: Equatable, Sendable {
@@ -678,7 +678,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         public let subtitle: StringValue
         public let presentation: TilePresentation?
         public let action: Action
-        public var titleProviderId: String? = nil
         public var titleValue: StringValue? = nil
         public var iconRule: ServerUIDynamicLook<Symbol>? = nil
     }
@@ -698,7 +697,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     /// The authored component choices.
     public indirect enum Component: Equatable, Sendable {
         case text(Text), grid(Grid), navigationTile(NavigationTile), stateTile(StateTile), inlineAlert(ServerUIInlineAlert)
-        case settingsLink(SettingsLink), accountHeader(AccountHeader)
+        case settingsLink(SettingsLink), avatar(Avatar)
         case settingsControl(ServerUISettingsControl)
         case section(Section), row(Row), localTabs(LocalTabs), localControl(LocalControl), boundControl(BoundControl)
         case infoBox(InfoBox), statusPill(StatusPill), carousel(ServerUICarousel)
@@ -753,7 +752,7 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .deviceControl(let value): value.node
             case .bedroom(let value): value.node
             case .pictureSurface(let value): value.node
-            case .accountHeader(let value): value.node
+            case .avatar(let value): value.node
             case .video(let value): value.node
             case .bootstrapMessage(let value): value.node
             case .notificationBanner(let value): value.node

@@ -46,6 +46,7 @@ enum UKServerUIBadgeViews {
     ///   - entry: The node's keyed view and its bag.
     ///   - renderer: The renderer whose reader the value is read through, so the observation tracks exactly the entities it names.
     static func bind(_ component: ServerUICompositionDocument.Component, entry: UKServerUINode, renderer: UKServerUIRenderer) {
+        if case .avatar = component { return } // The avatar owns its disc-corner badge and accessibility.
         guard let value = component.node.badge else { return }
         var last: String?
         entry.bag.observe { [weak view = entry.view, weak renderer] in

@@ -111,7 +111,7 @@ A full `swift test` runs every `@MainActor` suite in one process, interleaved on
 
 - **No wall-clock budgets for work to happen.** Wait for the condition (`settle(until:)`, or a bounded poll of the state), and count settle passes rather than seconds (`HostedWindow.settle`). A fixed sleep is fine only for asserting that nothing happens.
 - **Production timeouts race the main actor too.** A `Task.sleep` whose timer already fired returns normally even if the task is cancelled before its continuation runs, so check `Task.checkCancellation()` after a timeout sleep. Cover the race by blocking the main actor past a shortened timeout (`CameraLiveViewTests.aFirstFrameBeatsATimeoutThatHasNotRunYet`).
-- **Compare renders with a tolerance.** The first `ImageRenderer` render in a process is a level or two off on a few antialiased pixels, so byte-equal `Data` depends on which test rendered first. Compare channels with a small threshold (`ValetudoMapDrawingTests.differs`).
+- **Compare renders with a tolerance.** The first `ImageRenderer` render in a process is a level or two off on a few antialiased pixels, so byte-equal `Data` depends on which test rendered first. Compare channels with a small threshold in the map drawing tests.
 - **Only expect a difference the view draws.** A "this changes the pixels" check on a configuration that draws nothing new passes only by render noise; assert the no-op instead (a vacuum without room selection hatches nothing).
 
 ## Driving hosted windows

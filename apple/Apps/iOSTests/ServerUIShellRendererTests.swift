@@ -83,17 +83,29 @@ final class ServerUIShellRendererTests: XCTestCase {
             let action = JSONValue.object(["type": .string("present"), "modalId": modalID, "arguments": .object([:]), "ifPresented": .string("reject")])
             root = try ServerUIRendererFixture.changing(root, path: "/document/navigation/chrome/groups/1/items",
                 to: .array([.object(["id": .string("native-header"), "type": .string("shell-header"), "visibility": .string("always"),
-                                    "quickLinksAction": action, "profileAction": action])]))
+                                    "leading": .array([.object(["id": .string("quickLinks.open"), "label": .string("Quick Links"), "menuLabel": .string("Quick Links"), "icon": .object(["type": .string("sf-symbol"), "name": .string("square.grid.2x2"), "rendering": .string("canonical"), "unavailable": .string("fallback")]), "action": action])]), "trailing": .array([]), "profile": .object(["label": .string("Profile"), "menuLabel": .string("Your Summary"), "action": action])])]))
         }
         let capabilities = ServerUICompositionPublication.firstSliceCapabilities + [
             "sh.section@1", "sh.rows@1", "sh.local-tabs@1", "sh.local-state@1",
             "sh.local-controls@1", "sh.primary-button@1", "sh.row-collection@1"
-        ] + (pinned ? ["sh.pinned-tabs@1"] : []) + (header ? ["sh.shell-header@1"] : [])
+        ] + (pinned ? ["sh.pinned-tabs@1"] : []) + (header ? ["sh.shell-header@2", "sh.shell-profile@1"] : [])
           + (atoms ? ["sh.info-box@1", "sh.status-pill@1", "sh.carousel@1"] : [])
           + (coordinated ? ["sh.presentation-providers@1", "sh.section-grid@1", "sh.pinned-form-actions@1",
                              "sh.pinned-actions@1", "sh.collection@1", "sh.full-screen-modal@1",
                              "sh.settings-link@1", "sh.module-settings-rows@1"] : [])
         return try ServerUIRendererFixture.changing(root, path: "/capabilities", to: .array(capabilities.sorted().map(JSONValue.string)))
+    }
+
+    func testReconnectPrecedesLeadingProfileAndTrailingInHorizontalOrder() {
+        let header = UKShellHeaderItems(openQuickLinks: {}, openAccount: {})
+        let icon = ServerUICompositionDocument.Symbol(name: "circle", rendering: .canonical, unavailable: .fallback)
+        func slot(_ id: String) -> ServerUICompositionDocument.ShellHeader.HeaderAction { .init(id: id, label: id, menuLabel: id, icon: icon, action: .back) }
+        var definition = ServerUICompositionDocument.ShellHeader(id: "header", visibility: .always, leading: [slot("leading")], trailing: [slot("trailing")])
+        definition.profile = .init(look: .photo); definition.profile?.action = .back
+        header.definition = definition
+        let state = UKShellHeaderItems.State(profileName: "Viewer", reconnectingPresent: true, inVerticalBar: false)
+        let ids = header.items(for: state).reversed().map { $0.accessibilityIdentifier ?? ($0.customView is UKReconnectingArcView ? "arc" : "unknown") }
+        XCTAssertEqual(ids, ["arc", "leading", "nav.profile", "trailing"])
     }
 
     func testNativeBackAndAncestorMenuWaitForSingleUseApproval() {
