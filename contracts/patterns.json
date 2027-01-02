@@ -1181,12 +1181,39 @@
       "status": "current",
       "doc": ".agents/patterns/carousel.md",
       "summary": "static heterogeneous pages and keyed repeating tracks with shared geometry, chrome and accessibility.",
-      "keywords": ["carousel", "pages", "peek", "snap"],
+      "keywords": [
+        "carousel",
+        "pages",
+        "peek",
+        "snap"
+      ],
       "web": [],
-      "canonical": {"apple": [{"path": "apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift", "symbol": "UKCarouselView"}, {"path": "apple/Sources/HassCore/ServerUIComposition/ServerUICarouselLayout.swift", "symbol": "ServerUICarouselLayout"}]},
-      "owns": ["apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift", "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICarousel.swift", "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeatCarousel.swift", "apple/Sources/HassCore/ServerUIComposition/ServerUICarousel*.swift"],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift",
+            "symbol": "UKCarouselView"
+          },
+          {
+            "path": "apple/Sources/HassCore/ServerUIComposition/ServerUICarouselLayout.swift",
+            "symbol": "ServerUICarouselLayout"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICarousel.swift",
+        "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeatCarousel.swift",
+        "apple/Sources/HassCore/ServerUIComposition/ServerUICarousel*.swift"
+      ],
       "guards": [],
-      "related": {"patterns": ["page-indicator", "repeat-collection", "tile-swipe"]},
+      "related": {
+        "patterns": [
+          "page-indicator",
+          "repeat-collection",
+          "tile-swipe"
+        ]
+      },
       "supersedes": [],
       "supersededBy": null
     },
@@ -1195,7 +1222,7 @@
       "title": "Page indicator",
       "status": "current",
       "doc": ".agents/patterns/page-indicator.md",
-      "summary": "the one page indicator for every paging row and carousel (Food suggestions, the Weather sheet, generic tracks).",
+      "summary": "the one page indicator for every paging row and carousel (Food suggestions and generic tracks).",
       "keywords": [
         "page indicator",
         "dots",
@@ -1213,7 +1240,10 @@
           }
         ]
       },
-      "owns": [],
+      "owns": [
+        "apple/Sources/HassDesign/PagedRowMetrics.swift",
+        "apple/Sources/HassUI/UIKitPort/Design/UKPaging.swift"
+      ],
       "guards": [],
       "related": {
         "patterns": []
@@ -1831,41 +1861,27 @@
       "supersededBy": null
     },
     {
-      "id": "weather",
-      "title": "Weather card and sheet",
+      "id": "house-config-facade",
+      "title": "House configuration facades",
       "status": "current",
-      "doc": ".agents/patterns/weather.md",
-      "summary": "the W18 Weather sheet and forecast driver; the Home Summary is generic Studio composition.",
+      "doc": ".agents/patterns/house-config-facade.md",
+      "summary": "live house configuration facades and their static-read guards.",
       "keywords": [
-        "weather",
-        "forecast",
-        "hourly",
-        "wind",
-        "rain",
-        "precipitation",
-        "temperature",
-        "briefing",
-        "aqi"
+        "house",
+        "facade",
+        "configuration"
       ],
-      "web": [
-        "src/components/hass/WeatherSummary.tsx",
-        "useWeatherForecasts.ts",
-        "weatherPresentation.ts",
-        "weatherDayBriefing.ts"
-      ],
+      "web": [],
       "canonical": {
         "apple": [
           {
-            "path": "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherCarousel.swift",
-            "symbol": "UKWeatherCarouselView"
+            "path": "apple/Sources/HassCore/Config/HouseConfig.swift",
+            "symbol": "HouseConfig"
           }
         ]
       },
       "owns": [
-        "apple/Sources/HassUI/Features/Home/Weather/**",
-        "apple/Sources/HassCore/Weather/**",
-        "apple/Sources/HassUI/UIKitPort/Design/UKPaging.swift",
-        "apple/Sources/HassDesign/PagedRowMetrics.swift"
+        "apple/Sources/HassCore/Config/HouseConfig*.swift"
       ],
       "guards": [
         {
@@ -1954,13 +1970,6 @@
             ],
             "Groceries": [
               "listEntityId"
-            ],
-            "HomeConfig": [
-              "cameras",
-              "guestToggleRules",
-              "guestToggles",
-              "lightGroups",
-              "weatherEntityId"
             ],
             "HouseholdAway": [
               "commandService",
@@ -2077,10 +2086,11 @@
               "sheet",
               "title"
             ],
-            "WeatherEntities": [
-              "airQuality",
-              "sun",
-              "weather"
+            "HomeConfig": [
+              "cameras",
+              "guestToggleRules",
+              "guestToggles",
+              "lightGroups"
             ]
           },
           "allow": [],
@@ -2099,10 +2109,7 @@
         }
       ],
       "related": {
-        "patterns": [
-          "page-indicator",
-          "ticker"
-        ]
+        "patterns": []
       },
       "supersedes": [],
       "supersededBy": null
@@ -2405,10 +2412,6 @@
       ],
       "canonical": {
         "apple": [
-          {
-            "path": "apple/Sources/HassCore/Weather/WeatherCopy.swift",
-            "symbol": "WeatherCopy"
-          },
           {
             "path": "apple/Sources/HassCore/Text/PluralCopy.swift",
             "symbol": "PluralCopy"
@@ -2853,7 +2856,6 @@
       "guards": [],
       "related": {
         "patterns": [
-          "weather",
           "server-ui-data-flow"
         ]
       },
@@ -2899,7 +2901,6 @@
       "owns": [
         "apple/Sources/HassCore/ServerUIComposition/ServerUIDial*.swift",
         "apple/Sources/HassCore/ServerUIComposition/ServerUIArc*.swift",
-        "apple/Sources/HassCore/Weather/WeatherDialSpecs.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKDial*.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKArcTrackView.swift",
         "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIDialControl.swift"
@@ -2907,7 +2908,6 @@
       "guards": [],
       "related": {
         "patterns": [
-          "weather",
           "server-ui-chart-gauge",
           "thermostat-dial"
         ]
@@ -3023,6 +3023,39 @@
       "guards": [],
       "related": {
         "patterns": []
+      },
+      "supersedes": [],
+      "supersededBy": null
+    },
+    {
+      "id": "scene-ground",
+      "title": "Scene ground",
+      "status": "current",
+      "doc": ".agents/patterns/scene-ground.md",
+      "summary": "generic atmospheric sheet backdrop and timing.",
+      "keywords": [
+        "scene",
+        "metal",
+        "ground"
+      ],
+      "web": [],
+      "canonical": {
+        "apple": [
+          {
+            "path": "apple/Sources/HassUI/UIKitPort/Design/UKSceneGroundView.swift",
+            "symbol": "UKSceneGroundView"
+          }
+        ]
+      },
+      "owns": [
+        "apple/Sources/HassDesign/Scene/**",
+        "apple/Sources/HassUI/UIKitPort/Design/UKScene*.swift"
+      ],
+      "guards": [],
+      "related": {
+        "patterns": [
+          "modal-sheet"
+        ]
       },
       "supersedes": [],
       "supersededBy": null

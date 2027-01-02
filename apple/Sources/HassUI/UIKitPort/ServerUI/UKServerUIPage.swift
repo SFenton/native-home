@@ -33,7 +33,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     let root: ServerUINavigationState.Root
     /// The modal instance this page belongs to, or `nil` when it sits in a tab stack.
     let presentationID: UUID?
-    let weatherModeScope: UKServerUIWeatherModeScope?
     /// How many pages sit below this one in its stack.
     let depth: Int
     var visitPending = false
@@ -85,12 +84,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     private var navigationSubtitleOverrides: [NavigationSubtitleOwner: NavigationSubtitleValue] = [:]
     private let subtitleBag = UKObservationBag()
     private let layoutBag = UKObservationBag()
-    private var groundSource: UKServerUIWeatherSource?
     private var groundObservation: UKObservation?
-    private let forecastOwner = UUID()
-    private let forecastBag = UKObservationBag()
-    private var forecastSources: [String: UKServerUIWeatherSource] = [:]
-    private(set) var weatherAtmosphere: UKWeatherAtmosphereView?
+    private var contentSurface: TileSurface { if case .scene = definition.layout.ground { return .page }; return context.surface }
+    private(set) var sceneGroundView: UKSceneGroundView?
+    private var groundOperand: ServerUIOperand?
     /// Text shown in the empty detail column when the page lays out in columns, or `nil` for a single page.
     let columnPlaceholder: String?
     private(set) var columns: UKColumnsViewController?
@@ -107,8 +104,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         let owners = bedroomOwners
         let owned = bedroomDrafts.compactMap { key, draft in owners[key].map { ($0, draft) } }
         Task { @MainActor in owned.forEach { owner, draft in owner.retire(draft) } }
-        let forecasts = forecastSources.values, owner = forecastOwner
-        if !forecasts.isEmpty { Task { @MainActor in forecasts.forEach { $0.setVisible(owner, false) } } }
     }
 
     /// Logical removal releases ownership even while UIKit retains a departed page for its transition.
@@ -181,13 +176,12 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
 
     init(surface: D.Surface, context: UKContext, root: ServerUINavigationState.Root,
          presentationID: UUID?, depth: Int, inheritedGroups: [D.ChromeGroup], close: D.Close?,
-         renderer: UKServerUIRenderer, columnPlaceholder: String? = nil, weatherModeScope: UKServerUIWeatherModeScope? = nil,
+         renderer: UKServerUIRenderer, columnPlaceholder: String? = nil,
          authoredSheetSubtitle: D.StringValue? = nil) {
         surfaceID = surface.id
         definition = surface
         self.root = root
         self.presentationID = presentationID
-        self.weatherModeScope = weatherModeScope
         self.depth = depth
         self.inheritedGroups = inheritedGroups
         closePolicy = close
@@ -275,7 +269,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         configureAuthoredSheetSubtitle(authoredSheetSubtitle)
         title = surface.title
         context.inkDefault = renderer.map { TileInkDefault($0.publication.inkDefault) } ?? .muted
-        if isViewLoaded { syncSurfaceGround(); syncForecastDemand(); render(); refreshTitle() }
     }
 
     private static func containsRecipePart(_ components: [D.Component]) -> Bool {
@@ -288,56 +281,27 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     private func syncSurfaceGround() {
         switch definition.layout.ground {
         case .host:
-            guard let weatherAtmosphere else { return }
-            groundObservation?.cancel()
-            groundObservation = nil
-            groundSource = nil
-            weatherAtmosphere.removeFromSuperview()
-            self.weatherAtmosphere = nil
+            guard let sceneGroundView else { return }
+            groundObservation?.cancel(); groundObservation = nil; groundOperand = nil
+            sceneGroundView.removeFromSuperview(); self.sceneGroundView = nil
             view.backgroundColor = .systemGroupedBackground
-        case .weatherAtmosphere(let sourceId):
+        case .scene(let operand):
             guard let renderer else { return }
-            guard let source = renderer.bindings.weather[sourceId] else {
-                renderer.onError(.init(code: .unavailableSource, pointer: "/document/dataSources"))
-                return
-            }
-
-            guard groundSource !== source else { return }
-            groundSource = source
+            if groundOperand == operand { return }; groundOperand = operand
             groundObservation?.cancel()
-            let atmosphere: UKWeatherAtmosphereView
-            if let weatherAtmosphere {
-                atmosphere = weatherAtmosphere
-            } else {
-                atmosphere = UKWeatherAtmosphereView(scene: source.scene) { [weak self] color in
-                    self?.view.backgroundColor = color
-                }
-                setSheetBackdrop(atmosphere, ground: atmosphere.baseColor)
-                atmosphere.setPageScrolling(pageScroll.map { $0.isDragging || $0.isDecelerating || $0.isTracking } == true)
-                weatherAtmosphere = atmosphere
-            }
-            var scene = atmosphere.scene
-            groundObservation = UKObservation(track: { [weak source] in
-                if let source { scene = source.scene }
-            }, apply: { [weak atmosphere] in
-                atmosphere?.configure(scene: scene)
-            })
-            if atmosphere.isHidden { groundObservation?.pause() }
+            let ground = sceneGroundView ?? UKSceneGroundView()
+            if sceneGroundView == nil { sceneGroundView = ground; setSheetBackdrop(ground, ground: ground.baseColor) }
+            var preset = ServerUIScenePreset.neutral
+            groundObservation = UKObservation(track: { [weak renderer] in
+                guard let renderer else { return }
+                preset = ServerUIScenePreset.resolve(operand.evaluate(renderer.reader()), previous: preset)
+            }, apply: { [weak ground] in ground?.show(preset) })
+            ground.setPageScrolling(pageScroll.map { $0.isDragging || $0.isDecelerating || $0.isTracking } == true)
+            if !presence.isOnScreen { groundObservation?.pause() }
         }
     }
 
-    /// Keeps one lease per source for the visible surface, independent of how many of its nodes read forecasts.
-    private func syncForecastDemand() {
-        let bindings = renderer?.bindings
-        let ids = presence.isOnScreen ? renderer?.publication.document.forecastSourcesBySurface[surfaceID] ?? [] : []
-        let next = Dictionary(uniqueKeysWithValues: ids.compactMap { id in bindings?.weather[id].map { (id, $0) } })
-        guard next.count != forecastSources.count || next.contains(where: { forecastSources[$0.key] !== $0.value }) else { return }
-        for (id, source) in next where forecastSources[id] !== source { source.setVisible(forecastOwner, true) }
-        for (id, source) in forecastSources where next[id] !== source { source.setVisible(forecastOwner, false) }
-        forecastSources = next
-        forecastBag.removeAll()
-        for source in next.values { forecastBag.observe { [weak source] in source?.driver.refresh() } }
-    }
+    func setSceneCovered(_ covered: Bool) { sceneGroundView?.setCovered(covered) }
 
     private func refreshTitle() {
         guard let id = definition.titleSourceId else { return }
@@ -431,32 +395,33 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     }
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        weatherAtmosphere?.setPageScrolling(true)
+        sceneGroundView?.setPageScrolling(true)
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if !decelerate { weatherAtmosphere?.setPageScrolling(false) }
+        if !decelerate { sceneGroundView?.setPageScrolling(false) }
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        weatherAtmosphere?.setPageScrolling(false)
+        sceneGroundView?.setPageScrolling(false)
     }
 
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) {
-        weatherAtmosphere?.setPageScrolling(false)
+        sceneGroundView?.setPageScrolling(false)
     }
 
     override func scrollToTop(animated: Bool = true) {
         let moving = animated && pageScroll.map {
             $0.contentOffset.y > -$0.adjustedContentInset.top + 0.5
         } == true
-        if moving { weatherAtmosphere?.setPageScrolling(true) }
+        if moving { sceneGroundView?.setPageScrolling(true) }
         super.scrollToTop(animated: animated)
     }
 
     // A presented alert or sheet is part of the renderer's busy state; announce both edges.
     /// Presents a view controller and tells the renderer, so `isEnabled(_:from:)` sees the presentation begin and end.
     override func present(_ viewControllerToPresent: UIViewController, animated flag: Bool, completion: (() -> Void)? = nil) {
+        if !(viewControllerToPresent is UIAlertController) { setSceneCovered(true) }
         super.present(viewControllerToPresent, animated: flag) { [weak self] in
             completion?()
             self?.renderer?.busyState.changed()
@@ -466,6 +431,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
 
     /// Dismisses a presented view controller and tells the renderer, so `isEnabled(_:from:)` sees the dismissal begin and end.
     override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        setSceneCovered(false)
         super.dismiss(animated: flag) { [weak self] in
             completion?()
             self?.renderer?.busyState.changed()
@@ -479,12 +445,11 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         groundObservation?.resume()
-        weatherAtmosphere?.isHidden = false
-        weatherAtmosphere?.setPageScrolling(pageScroll.map {
+        sceneGroundView?.setOffscreen(false)
+        sceneGroundView?.setPageScrolling(pageScroll.map {
             $0.isDragging || $0.isDecelerating || $0.isTracking
         } == true)
         presence.isOnScreen = true
-        syncForecastDemand()
         wakeNodes()
         _ = subtitleBag.resume()
         formView?.reopenIfNeeded()
@@ -510,11 +475,10 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
     /// Tells local tabs the page departed, so a reset-on-presentation tab can reset.
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        weatherAtmosphere?.isHidden = true
+        sceneGroundView?.setOffscreen(true)
         groundObservation?.pause()
         presence.isOnScreen = false
         renderer?.bindings.cameras.values.forEach { $0.closed(ObjectIdentifier(self)) }
-        syncForecastDemand()
         restNodes()
         nodes.values.compactMap { $0.view as? UKServerUILocalTabs }.forEach { $0.departed() }
     }
@@ -637,7 +601,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         }
         func node(_ component: D.Component) -> UIView {
             let id = cellKey.isEmpty ? component.node.id : component.node.id + "#" + cellKey
-            let entry = nodes[id].flatMap { $0.matches(component) ? $0 : nil } ?? UKServerUINode(component, surface: context.surface)
+            let entry = nodes[id].flatMap { $0.matches(component) ? $0 : nil } ?? UKServerUINode(component, surface: contentSurface)
             retained[id] = entry
             entry.bag.removeAll()
             entry.bag.logicTally = renderer.bindings.logicTally
@@ -688,7 +652,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             self.renderer?.activate(action, from: self, source: view)
                         } }
                         view.update(message ?? "", title: title, symbolName: alert.icon?.drawn, severity: mapped,
-                                    surface: self.context.surface == .sheet ? .sheet : .wallpaper, actionLabel: alert.actionLabel, action: action)
+                                    surface: self.contentSurface == .sheet ? .sheet : .wallpaper, actionLabel: alert.actionLabel, action: action)
                         view.messageHidden = message == nil
                         let hidden = view.messageHidden || alert.node.visibleWhen?.isShown(renderer.reader(), previous: entry?.shown) == false
                         if view.isHidden != hidden { view.isHidden = hidden; view.ukRemeasureContainers() }
@@ -714,17 +678,6 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         entry.childViews = children
                         railChanges.append((view, children))
                     }
-                }
-            case .weatherPanel(let panel):
-                if let view = entry.view as? UKServerUIWeatherPanel, let source = renderer.bindings.weather[panel.sourceId] {
-                    let action: (() -> Void)? = panel.action.map { intent in
-                        { [weak self, weak view] in
-                            guard let self else { return }
-                            self.renderer?.activate(intent, from: self, source: view)
-                        }
-                    }
-                    let selection = weatherModeScope?.selection(for: panel.sourceId) ?? source.modeSelection
-                    view.bind(panel, source: source, modeSelection: selection, action: action)
                 }
             case .stateTile(let tile):
                 UKServerUIStateTileViews.bind(tile, entry: entry, page: self, renderer: renderer,
@@ -867,7 +820,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     // A grid grouped by state arranges its tiles under headings and moves one when its state changes (`sh.grid-state-groups@1`).
                     if grid.groups != entry.grouping?.groups {
                         entry.grouping?.detach()
-                        entry.grouping = grid.groups.map { UKServerUIGridGrouping($0, gridID: grid.node.id, grid: view, surface: context.surface) }
+                        entry.grouping = grid.groups.map { UKServerUIGridGrouping($0, gridID: grid.node.id, grid: view, surface: contentSurface) }
                     }
                     entry.grouping?.reapplyGeneration = { [weak self] in self?.context.store.reapplyGeneration ?? 0 }
                     entry.grouping?.relayout = { [weak self] animated in self?.body?.contentChanged(animated: animated) }
@@ -954,7 +907,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             guard let view, let renderer, let self else { return }
                             let state = section.presentationProviderId.flatMap { renderer.records.sections[$0]?() } ?? .init()
                             view.apply(section, children: children.filter { renderer.componentVisible($0.0) }.map(\.1),
-                                       surface: self.context.surface, state: state)
+                                       surface: self.contentSurface, state: state)
                             self.body?.contentChanged(animated: false)
                         }
                     })
@@ -963,7 +916,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                 if let view = entry.view as? UKServerUIRow {
                     entry.bag.observe { [weak self, weak view, weak renderer] in
                         guard let self, let renderer, let view else { return }
-                        view.apply(row, bindings: renderer.bindings, surface: self.context.surface,
+                        view.apply(row, bindings: renderer.bindings, surface: self.contentSurface,
                                    enabled: row.action.map { renderer.isEnabled($0, from: self) && renderer.isEnabled(node: row.node) } ?? false) { [weak self, weak view] in
                             guard let self, let action = row.action else { return }
                             self.renderer?.activate(action, from: self, source: view, symbol: row.icon?.drawn ?? "")
@@ -1033,7 +986,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             }
                         }
                         if let host {
-                            host.setSurface(context.surface)
+                            host.setSurface(contentSurface)
                             host.setState(words: value.words, truncated: value.truncatedText, limit: value.limit)
                             if let header = value.sectionHeader {
                                 host.header = { section in
@@ -1296,7 +1249,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         guard let self, let view, let renderer,
                               let field = renderer.publication.document.localState.first(where: { $0.id == control.stateId }),
                               let value = renderer.callRunner.local(control.stateId) else { return }
-                        view.apply(control, field: field, value: value, surface: self.context.surface) { [weak self, weak view, weak renderer] value in
+                        view.apply(control, field: field, value: value, surface: self.contentSurface) { [weak self, weak view, weak renderer] value in
                             guard let self, let renderer else { return }
                             self.renderer?.activate(.setLocal(stateId: control.stateId, value: value), from: self)
                             if let accepted = renderer.callRunner.local(control.stateId) { view?.showAccepted(accepted) }
@@ -1361,7 +1314,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                     self.renderer?.activate(action, from: self, source: view)
                                 }
                             }
-                            view?.apply(collection, model: model, surface: self.context.surface, emptyDetail: emptyDetail(), onSelect: select)
+                            view?.apply(collection, model: model, surface: self.contentSurface, emptyDetail: emptyDetail(), onSelect: select)
                         }
                     }
                 }
@@ -1676,7 +1629,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         if pageScroll !== scroll {
             pageScroll = scroll
             setPageScrollView(scroll)
-            weatherAtmosphere?.setPageScrolling(scroll.isDragging || scroll.isDecelerating || scroll.isTracking)
+            sceneGroundView?.setPageScrolling(scroll.isDragging || scroll.isDecelerating || scroll.isTracking)
         }
         if let collection {
             collection.applyPageLayout(padding: scrollerPadding(body.padding), maxWidth: body.maxWidth)
@@ -1791,7 +1744,7 @@ final class UKServerUINode {
         case remoteImage
         case infoBox, statusPill, carousel
         case collection, form, recipePart, pinnedActions
-        case statusRail, weatherPanel
+        case statusRail
         case stateTile, stateTileWithFeedback, climate
         case roomDeviceControl, deviceControl, bedroom, dialBedSideTarget, vacuum, video
         case bootstrapMessage, notificationBanner, overlay, stack, shape, symbol, repeatNode, chart, linearGauge, dial, dialControl, arcTrack
@@ -1821,7 +1774,6 @@ final class UKServerUINode {
     /// What each of the node's `keep` text slots last answered, so kept text survives the node being drawn again (`sh.text-keep@1`).
     let textMemories = UKServerUITextMemories()
     private let kind: Kind
-    private let weatherKind: ServerUICompositionDocument.WeatherPanel.Panel?
     private var boundCallbackInstallation: UKServerUIBoundCallbackInstallation?
 
     /// The callback installation for this exact authored owner, retaining it through value-only updates.
@@ -1843,13 +1795,11 @@ final class UKServerUINode {
 
     init(_ component: ServerUICompositionDocument.Component, surface: TileSurface = .page) {
         kind = Self.kind(component)
-        if case .weatherPanel(let panel) = component { weatherKind = panel.panel } else { weatherKind = nil }
         switch component {
         case .remoteImage: view = UKServerUIRemoteImage()
         case .scheduleEditor: view = UKServerUIScheduleEditorView()
         case .settingsControl: view = UKServerUISettingsAtom()
         case .statusRail: view = UKChipRailView()
-        case .weatherPanel(let panel): view = UKServerUIWeatherPanel(panel)
         case .stateTile(let tile):
             if case .wakeFace = tile.binding {
                 view = UKServerUIStateTileWithFeedback(tile)
@@ -1919,7 +1869,6 @@ final class UKServerUINode {
     /// - Parameter component: The candidate component.
     func matches(_ component: ServerUICompositionDocument.Component) -> Bool {
         guard kind == Self.kind(component) else { return false }
-        if case .weatherPanel(let panel) = component { return panel.panel == weatherKind }
         return true
     }
 
@@ -1965,7 +1914,6 @@ final class UKServerUINode {
         case .recipePart: .recipePart
         case .pinnedActions: .pinnedActions
         case .statusRail: .statusRail
-        case .weatherPanel: .weatherPanel
         case .stateTile(let tile):
             if case .wakeFace = tile.binding { .stateTileWithFeedback } else { .stateTile }
         case .settingsLink: .settingsLink

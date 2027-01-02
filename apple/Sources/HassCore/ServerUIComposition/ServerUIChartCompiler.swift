@@ -15,6 +15,19 @@ extension ServerUICompositionCompiler {
         return value
     }
 
+    mutating func valueDomain(_ c: Cursor) throws -> ServerUIValueDomain {
+        let min = try numberOperand(c.field("min")), max = try numberOperand(c.field("max"))
+        if case .literal(.number(let low)) = min, case .literal(.number(let high)) = max, low >= high { add(.invalidValue, c.path("max")) }
+        return .init(min: min, max: max)
+    }
+
+    private mutating func pattern(_ pattern: String, at pointer: String) {
+        if let hole = pattern.range(of: "{value}") {
+            let rest = pattern.replacingCharacters(in: hole, with: "")
+            if rest.contains("{") || rest.contains("}") { add(.invalidValue, pointer) }
+        } else { add(.invalidValue, pointer) }
+    }
+
     // MARK: Chart
 
     /// A `chart`: one series as bars, a line or an area.
@@ -39,6 +52,17 @@ extension ServerUICompositionCompiler {
             let (lowest, highest) = try (domainCursor.n("min"), domainCursor.n("max"))
             if lowest >= highest { add(.invalidValue, domainCursor.path("max")) }
             domain = .fixed(min: lowest, max: highest)
+        case "auto":
+            require("chart-scale")
+            let min = try domainCursor.value["min"] == nil ? nil : numberOperand(domainCursor.field("min"))
+            let max = try domainCursor.value["max"] == nil ? nil : numberOperand(domainCursor.field("max"))
+            if case .literal(.number(let low))? = min, case .literal(.number(let high))? = max {
+                if low >= high { add(.invalidValue, domainCursor.path("max")) }
+                for field in ["padding", "step", "includeZero"] where domainCursor.value[field] != nil { add(.invalidCombination, domainCursor.path(field)) }
+            }
+            domain = try .auto(min: min, max: max, padding: domainCursor.value["padding"] == nil ? 0.1 : domainCursor.n("padding"),
+                               step: domainCursor.value["step"] == nil ? nil : domainCursor.n("step"),
+                               includeZero: domainCursor.value["includeZero"] == nil ? false : domainCursor.b("includeZero"))
         default:
             let step = try numberOperand(domainCursor.field("minimumStep"))
             if case .literal(.number(let literal)) = step, literal <= 0 { add(.invalidValue, domainCursor.path("minimumStep")) }
@@ -59,14 +83,12 @@ extension ServerUICompositionCompiler {
         if props.value["axis"] != nil {
             let item = try props.field("axis")
             var value = try ServerUIChart.Axis(levels: item.i("levels"))
+            if item.value["side"] != nil { require("chart-scale"); value.side = try item.e("side") }
             if item.value["label"] != nil {
                 let label = try item.field("label")
                 let pattern = try label.s("pattern")
                 // `{value}` exactly once and no other brace.
-                if let hole = pattern.range(of: "{value}") {
-                    let rest = pattern.replacingCharacters(in: hole, with: "")
-                    if rest.contains("{") || rest.contains("}") { add(.invalidValue, label.path("pattern")) }
-                } else { add(.invalidValue, label.path("pattern")) }
+                self.pattern(pattern, at: label.path("pattern"))
                 value.pattern = pattern
                 value.digits = try label.value["digits"] == nil ? nil : label.i("digits")
             }
@@ -85,13 +107,46 @@ extension ServerUICompositionCompiler {
         if props.value["line"] != nil {
             let item = try props.field("line")
             line = try .init(width: item.value["width"] == nil ? nil : item.n("width"), dots: item.value["dots"] == nil ? nil : item.b("dots"))
+            if item.value["interpolation"] != nil { require("chart-scale"); line?.interpolation = try item.e("interpolation") }
+        }
+        var zero: ServerUIChart.ZeroLine?
+        if props.value["zeroLine"] != nil {
+            require("chart-scale")
+            if case .ceiling = domain { add(.invalidCombination, props.path("zeroLine")) }
+            if case .twoStep = domain { add(.invalidCombination, props.path("zeroLine")) }
+            let item = try props.field("zeroLine")
+            zero = try .init(ink: ink(item.field("ink")), width: item.value["width"] == nil ? 1 : item.n("width"),
+                             dash: dash(item))
+        }
+        var thresholds: [ServerUIChart.Threshold] = []
+        if props.value["thresholds"] != nil {
+            require("chart-scale")
+            for item in try props.field("thresholds").array() {
+                thresholds.append(try .init(value: numberOperand(item.field("value")), ink: ink(item.field("ink")),
+                    width: item.value["width"] == nil ? 1 : item.n("width"), dash: dash(item),
+                    label: item.value["label"] == nil ? nil : stringValue(item.field("label"))))
+            }
+        }
+        var readout: ServerUIChart.Readout?
+        if props.value["readout"] != nil {
+            require("chart-scale")
+            let item = try props.field("readout"), value = try item.s("pattern")
+            pattern(value, at: item.path("pattern"))
+            readout = try .init(pattern: value, digits: item.value["digits"] == nil ? nil : item.i("digits"))
         }
         let a11y = try c.field("a11y")
-        return try .chart(ServerUIChart(
+        var chart = try ServerUIChart(
             node: node, mark: mark, series: chartSeries(props.field("series")), domain: domain, tint: ink(props.field("tint")), axis: axis, bar: bar,
             line: line, height: props.value["height"] == nil ? ServerUIChart.defaultHeight : props.n("height"),
             labels: props.value["labels"] == nil ? .fit : props.e("labels"), emptyText: props.s("emptyText"),
-            label: stringValue(a11y.field("label")), readsSeries: a11y.value["value"] != nil))
+            label: stringValue(a11y.field("label")), readsSeries: a11y.value["value"] != nil)
+        chart.zeroLine = zero; chart.thresholds = thresholds; chart.readout = readout
+        return .chart(chart)
+    }
+
+    private func dash(_ c: Cursor) throws -> [Double]? {
+        guard c.value["dash"] != nil else { return nil }
+        return try c.field("dash").array().map { $0.value.number ?? 0 }
     }
 
     /// The series of a chart. A literal one is the points as written. A `source` one reads the records of a flow (or of the repeat the chart sits in);
@@ -152,6 +207,10 @@ extension ServerUICompositionCompiler {
     mutating func linearGaugeComponent(_ c: Cursor, node: D.Node, props: Cursor) throws -> D.Component {
         require("linear-gauge")
         let fill: ServerUILinearGauge.Fill = try props.e("fill")
+        if props.value["domain"] != nil || props.value["gradient"] != nil { require("gauge-domain") }
+        if props.value["domain"] != nil, props.value["scale"] != nil { add(.invalidCombination, props.path("scale")) }
+        if props.value["gradient"] != nil, fill != .span { add(.invalidCombination, props.path("gradient")) }
+        let domain = try props.value["domain"] == nil ? nil : valueDomain(props.field("domain"))
         let hasSpan = props.value["span"] != nil, hasMarker = props.value["marker"] != nil, hasValue = props.value["value"] != nil
         if fill == .span, !hasSpan { add(.missingRequired, props.path("span")) }
         if fill == .scale, hasSpan { add(.invalidCombination, props.path("span")) }
@@ -190,6 +249,7 @@ extension ServerUICompositionCompiler {
         return try .linearGauge(ServerUILinearGauge(
             node: node, value: value, scale: props.value["scale"] == nil ? .unit : props.e("scale"), span: span, fill: fill, stops: stops,
             track: ink(props.field("track")), marker: marker, height: props.value["height"] == nil ? ServerUILinearGauge.defaultHeight : props.n("height"),
-            animates: props.value["animates"] == nil ? true : props.b("animates"), accessibility: spoken))
+            animates: props.value["animates"] == nil ? true : props.b("animates"), accessibility: spoken,
+            domain: domain, gradient: props.value["gradient"] == nil ? .span : props.e("gradient")))
     }
 }

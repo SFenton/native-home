@@ -48,7 +48,7 @@ public enum ServerUIZonedTime {
               suffix[4] >= 48, suffix[4] <= 57, suffix[5] >= 48, suffix[5] <= 57 else { return nil }
         return (suffix[0] == 45 ? -1 : 1) * ((Int(suffix[1] - 48) * 10 + Int(suffix[2] - 48)) * 60 + Int(suffix[4] - 48) * 10 + Int(suffix[5] - 48))
     }
-    static func resolved(_ text: String, clock: ServerUIClock) -> Int? {
+    public static func resolved(_ text: String, clock: ServerUIClock) -> Int? {
         guard let local = localDate(text, clock: clock) else { return nil }
         if let own = local.offset, let raw = ServerUIDates.parse(text, utcOffsetMinutes: nil) { return raw.instant - own * 60 }
         return resolve(local.wall.instant, clock.timeZone)

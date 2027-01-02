@@ -17,7 +17,7 @@ enum HomeFixtures {
         var byId: [String: EntityState] = [:]
         func add(_ states: [EntityState]) { for state in states { byId[state.entityId] = state } }
         add(MediaRemoteFixtures.states)
-        add(WeatherFixtures.states(
+        add(UKPreviewForecastFixture.states(
             condition: environment["FENTON_GALLERY_WEATHER_CONDITION"] ?? "rainy", night: environment["FENTON_GALLERY_WEATHER_NIGHT"] == "1",
             airQuality: environment["FENTON_GALLERY_WEATHER_NOAQI"] != "1"))
         // Every third light on, so the overview has rooms in both sections.

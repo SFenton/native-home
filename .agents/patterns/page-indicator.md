@@ -19,3 +19,5 @@
 - Reduce Motion is read through `UKMotion.reduceMotion`, so a test can set it. The indicator, the buttons and the adjustable value then follow `page` after Next, a tap on a half, or a VoiceOver swipe.
 - Consumers: `SuggestedRecipesCarousel` (Food), `WeatherPagedCarousel` (W18 Weather sheet), and `UKCarouselView`. A new carousel uses this component; never draw dots by hand.
 - Tests: `PageIndicatorTests` (rules), `PageIndicatorTapTests` (hosted: one named 44 pt element; the macOS tree does not expose the adjustable value or take a click on it), `WeatherJourneyTests.testSheetCarouselScrolls` (device).
+
+Owned files: `PagedRowMetrics.swift`, `UKPaging.swift`.

@@ -153,7 +153,9 @@ enum ServerUIDialCorpusAnswers {
         let body: [String: JSONValue]
         switch op {
         case "layout":
-            let parts = dialParts(ServerUIDialLayout.layoutDial(dialInput(subject["input"])))
+            var parts = dialParts(ServerUIDialLayout.layoutDial(dialInput(subject["input"])))
+            let input = subject["input"], height = (input?["width"]?.number ?? 0) / (input?["aspect"]?.number ?? 1)
+            let place = input?["textAt"]; parts["textCenterY"] = .number(ServerUIDialLayout.round4(height * (place?["share"]?.number ?? input?["centerY"]?.number ?? 0.5) + (place?["offset"]?.number ?? 0)))
             body = pick(subject["pick"], from: parts)
         case "share":
             body = ["share": json(ServerUIDialLayout.dialShare(subject["value"]?.number, scale: scale(subject["scale"]), sweep: sweep(subject["sweep"])))]
@@ -202,6 +204,14 @@ enum ServerUIDialCorpusAnswers {
                 "marker": layout.marker.map { .object(["x": .number($0.x), "y": .number($0.y), "t": .number($0.t)]) } ?? .null
             ]
             body = pick(subject["pick"], from: parts)
+        case "waveform":
+            let input = subject["input"], box = input?["box"]?.array?.compactMap(\.number) ?? [100, 48]
+            let width = box.first ?? 100, height = box.dropFirst().first ?? 48
+            func moment(_ key: String) -> Int? { guard let text = input?[key]?.string else { return nil }; return ServerUIDates.parse(text, utcOffsetMinutes: 0).map(\.instant) }
+            let up = moment("up"), down = moment("down"), now = input?["now"]?.number.map(Int.init)
+            let result = ServerUIArcLayout.waveform(up: up, down: down, now: now, period: 86400, width: width, height: height, horizon: input?["horizon"]?.number ?? height / 2)
+            let d = up != nil && down != nil ? ((down! - up! + 86400) % 86400) : 0
+            body = ["day": .number(d > 0 ? min(0.98, max(0.02, Double(d) / 86400)) : 0.5), "samples": .number(Double(result.points.count - 1)), "marker": .bool(result.marker != nil)]
         case "progress":
             body = ["t": json(ServerUIArcLayout.progress(subject["value"]?.number, scale: ServerUIArcLayout.Scale(rawValue: subject["scale"]?.string ?? "") ?? .unit))]
         case "point":

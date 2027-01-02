@@ -12,7 +12,7 @@ final class UKServerUIPreviewFlowFeed: ServerUIFlowFeed {
             if flags.failCalls { handler(.failure(UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery"))) }
             else if !flags.isConnected { handler(.failure(UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery"))) }
             else {
-                let forecast = flags.empty ? [] : (kind == .daily ? WeatherFixtures.daily() : kind == .hourly ? WeatherFixtures.hourly() : [])
+                let forecast = flags.empty ? [] : (kind == .daily ? UKPreviewForecastFixture.daily() : kind == .hourly ? UKPreviewForecastFixture.hourly() : [])
                 handler(.success(.object(["type": .string(kind.rawValue), "forecast": .array(forecast)])))
             }
         } else { handler(.failure(UKServerUIRendererError(code: .unavailableSource, pointer: "/preview/gallery"))) }

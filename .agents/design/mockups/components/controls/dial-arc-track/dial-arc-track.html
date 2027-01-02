@@ -53,9 +53,9 @@
   Mock.mount({
     kind: 'component', id: 'dial-arc-track', title: 'Dial and arc track', area: 'design', status: 'shipped', frame: false,
     summary: 'The one circular gauge and the one arc with a marker (sh.dial@1, sh.arc-track@1). An author sets a sweep, ticks, letters, a flag, a pointer and up to three centre lines; the weather panel\'s compass, barometer and sun arc are written as these and draw through them. Always dark in the weather panel.',
-    source: ['apple/Sources/HassUI/UIKitPort/Design/UKDialView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKDialFaceView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKDialNeedleView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKArcTrackView.swift', 'apple/Sources/HassCore/ServerUIComposition/ServerUIDialLayout.swift', 'apple/Sources/HassCore/ServerUIComposition/ServerUIArcLayout.swift', 'apple/Sources/HassCore/Weather/WeatherDialSpecs.swift'],
-    spec: ['.agents/patterns/dial.md', '.agents/patterns/weather.md'],
-    patterns: ['dial', 'weather', 'motion'],
+    source: ['apple/Sources/HassUI/UIKitPort/Design/UKDialView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKDialFaceView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKDialNeedleView.swift', 'apple/Sources/HassUI/UIKitPort/Design/UKArcTrackView.swift', 'apple/Sources/HassCore/ServerUIComposition/ServerUIDialLayout.swift', 'apple/Sources/HassCore/ServerUIComposition/ServerUIArcLayout.swift', 'apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPage.swift'],
+    spec: ['.agents/patterns/dial.md', '.agents/patterns/scene-ground.md'],
+    patterns: ['dial', 'scene-ground', 'motion'],
     hig: ['Gauges', 'Accessibility: VoiceOver', 'Motion'],
     entities: [],
     kitComponents: [],

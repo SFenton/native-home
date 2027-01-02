@@ -51,7 +51,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Weather sheet (forecast, always dark)](home/weather-sheet/weather-sheet.html) | `weather-sheet` | shipped | iphone, duo, ipad | from `home`, `weather-summary-card` |
+| [Atmospheric scene sheet](home/scene-ground/scene-ground.html) | `scene-ground` | shipped | iphone, duo, ipad |  |
 
 ## inventory (6)
 

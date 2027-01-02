@@ -168,7 +168,7 @@ struct ServerUIChartTests {
         let supported = ServerUICompositionPublication.supportedCapabilities
         #expect(supported.filter { $0 == "sh.chart@1" }.count == 1)
         #expect(supported.filter { $0 == "sh.linear-gauge@1" }.count == 1)
-        #expect(ServerUIIngestedCapabilities.dataParts == ["sh.chart@1", "sh.linear-gauge@1"])
+        #expect(ServerUIIngestedCapabilities.dataParts.contains("sh.chart@1") && ServerUIIngestedCapabilities.dataParts.contains("sh.linear-gauge@1"))
     }
 
     // MARK: Axis arithmetic

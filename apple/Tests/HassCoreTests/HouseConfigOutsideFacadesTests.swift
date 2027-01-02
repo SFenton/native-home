@@ -19,24 +19,24 @@ struct HouseConfigOutsideFacadesTests {
     @Test func weatherIdsComeFromTheDocument() {
         let source = Self.source { $0.home.airQualityEntityId = "sensor.demo_aqi_x"; $0.home.sunEntityId = "sun.demo_x" }
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(WeatherEntities.airQuality == "sensor.demo_aqi_x")
-            #expect(WeatherEntities.sun == "sun.demo_x")
+            #expect((HouseConfigSource.active.read { $0.home.airQualityEntityId } ?? nil) == "sensor.demo_aqi_x")
+            #expect((HouseConfigSource.active.read { $0.home.sunEntityId } ?? nil) == "sun.demo_x")
         }
     }
 
     @Test func missingWeatherIdsAnswerEmpty() {
         let source = Self.source { $0.home.airQualityEntityId = nil; $0.home.sunEntityId = nil }
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(WeatherEntities.airQuality.isEmpty)
-            #expect(WeatherEntities.sun.isEmpty)
+            #expect((HouseConfigSource.active.read { $0.home.airQualityEntityId } ?? nil)?.isEmpty ?? true)
+            #expect((HouseConfigSource.active.read { $0.home.sunEntityId } ?? nil)?.isEmpty ?? true)
         }
     }
 
     @Test func theDemoHouseResolvesWeatherIds() {
         HouseConfigSource.$scoped.withValue(DemoHouse.source) {
-            #expect(WeatherEntities.airQuality == DemoHouse.config.home.airQualityEntityId)
-            #expect(WeatherEntities.airQuality.contains("demo_"))
-            #expect(WeatherEntities.sun.contains("demo_"))
+            #expect((HouseConfigSource.active.read { $0.home.airQualityEntityId } ?? nil) == DemoHouse.config.home.airQualityEntityId)
+            #expect((HouseConfigSource.active.read { $0.home.airQualityEntityId } ?? nil)?.contains("demo_") == true)
+            #expect((HouseConfigSource.active.read { $0.home.sunEntityId } ?? nil)?.contains("demo_") == true)
         }
     }
 

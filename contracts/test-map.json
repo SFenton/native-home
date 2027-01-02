@@ -48,26 +48,44 @@
  "rules": [
   {
    "prefix": "apple/Sources/HassCore/ServerUIComposition/ServerUICarousel",
-   "swift": ["ServerUICarouselTests", "ServerUIContractCorpusTests"],
-   "hosted": ["UKHostedCarouselAndWeatherSymbolTests"],
+   "swift": [
+    "ServerUICarouselTests",
+    "ServerUIContractCorpusTests"
+   ],
+   "hosted": [
+    "UKHostedCarouselTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift",
-   "swift": ["ServerUICarouselTests"],
-   "hosted": ["UKHostedCarouselAndWeatherSymbolTests"],
+   "swift": [
+    "ServerUICarouselTests"
+   ],
+   "hosted": [
+    "UKHostedCarouselTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUICarousel.swift",
-   "swift": ["ServerUICarouselTests"],
-   "hosted": ["UKHostedCarouselAndWeatherSymbolTests"],
+   "swift": [
+    "ServerUICarouselTests"
+   ],
+   "hosted": [
+    "UKHostedCarouselTests"
+   ],
    "journeys": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIRepeatCarousel.swift",
-   "swift": ["ServerUICarouselTests"],
-   "hosted": ["UKHostedCarouselAndWeatherSymbolTests", "UKHostedRepeatCollectionTests"],
+   "swift": [
+    "ServerUICarouselTests"
+   ],
+   "hosted": [
+    "UKHostedCarouselTests",
+    "UKHostedRepeatCollectionTests"
+   ],
    "journeys": []
   },
   {
@@ -1475,13 +1493,6 @@
    "journeys": []
   },
   {
-   "prefix": "apple/Sources/HassCore/Weather",
-   "swift": [
-    "Weather"
-   ],
-   "journeys": []
-  },
-  {
    "prefix": "apple/Sources/HassCore/Auth",
    "swift": [
     "HassLoginFlow",
@@ -1723,7 +1734,11 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Home/",
    "swift": [],
-   "journeys": []
+   "journeys": [],
+   "hosted": [
+    "UKHostedGateAndOverviewTests",
+    "UKHostedSceneGroundTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Inventory/",
@@ -1742,9 +1757,7 @@
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
-   "swift": [
-    "RoomOverview"
-   ],
+   "swift": [],
    "journeys": []
   },
   {
@@ -1938,8 +1951,8 @@
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Home/",
    "hosted": [
-    "UKHostedSharedWeatherViewsTests",
-    "UKHostedGateAndOverviewTests"
+    "UKHostedGateAndOverviewTests",
+    "UKHostedSceneGroundTests"
    ]
   },
   {
@@ -1971,7 +1984,8 @@
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/",
    "hosted": [
     "UKHostedCustomRowTests"
-   ]
+   ],
+   "swift": []
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/Features/Rooms/MediaRemote/",
@@ -2646,17 +2660,6 @@
    "hosted": [
     "ServerUIBedroomControlTests",
     "ServerUIBedroomTilesHostedTests"
-   ]
-  },
-  {
-   "prefix": "apple/Sources/HassUI/Features/Home/Weather/WeatherAtmosphereStyle",
-   "swift": [
-    "WeatherAtmosphereStyleTests"
-   ],
-   "journeys": [],
-   "hosted": [
-    "ServerUIHomeHostedTests",
-    "UKHostedSharedWeatherViewsTests"
    ]
   },
   {

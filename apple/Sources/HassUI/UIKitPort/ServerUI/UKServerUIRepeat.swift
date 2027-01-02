@@ -150,7 +150,7 @@ final class UKRepeatView: UIView, UKGridMeasuring {
     /// The width from which a window counts as regular for paging (the Studio's value: an iPad, or a wide landscape window).
     static let regularWidth: CGFloat = 600
     private static let footer: CGFloat = 44
-    /// A disabled previous or next button fades once, to 55%, and keeps 3:1 against the ground (`weather-chevron-contrast.md`, as the weather
+    /// A disabled previous or next button fades once, to 55%, and keeps 3:1 against the ground (`carousel.md`, as the weather
     /// carousel does). The Studio's 0.3 (`repeat.css`) would be about 1.4:1 here; the departure is recorded in `weather-gen.md` (HIG, Accessibility,
     /// Color and contrast).
     static let disabledAlpha: CGFloat = 0.55
@@ -197,7 +197,7 @@ final class UKRepeatView: UIView, UKGridMeasuring {
         return element
     }()
     private var decorativeLoading = false
-    // A custom button draws its image as it is when disabled, so the one fade below is the only one (`weather-chevron-contrast.md`).
+    // A custom button draws its image as it is when disabled, so the one fade below is the only one (`carousel.md`).
     private let loadMore = UIButton(type: .system)
     private var loadAction: (() -> Void)?
     private var nearEnd = false

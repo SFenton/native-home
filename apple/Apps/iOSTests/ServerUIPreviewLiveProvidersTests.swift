@@ -686,41 +686,7 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
 
     // MARK: Hosted UX and accessibility
 
-    func testCameraWeatherAndVacationCheckAreAcceptedAtIPhoneDuoAndIPadWidths() async throws {
-        let publication = try publication()
-        let assets = try await stagedAssets(publication)
-        XCTAssertThrowsError(try UKServerUIRenderer(publication: publication, context: UKContext(store: EntityStore()),
-            backdrop: ServerUIRendererFixture.backdrop()), "With no providers the layout is refused whole, as it was")
-        for (family, size) in [("iPhone", CGSize(width: 390, height: 844)), ("Duo", CGSize(width: 466, height: 678)),
-                               ("iPad", CGSize(width: 820, height: 1180))] {
-            let (live, providers, _) = try make()
-            let backdrop = try ServerUIRendererFixture.backdrop()
-            let supply = try providers.supply(for: publication, blur: backdrop.blur)
-            let cameraPool = StreamPool(modes: [], observesApp: false)
-            let prepared = try UKServerUIPreview.Prepared(publication: publication, context: live.context, assets: assets,
-                backdrop: backdrop, renderDirectory: directory, cameraPool: cameraPool,
-                weatherReader: live.weatherReader(for: publication.document),
-                live: supply)
-            let renderer = prepared.renderer
-            XCTAssertTrue(renderer.bindings.cameraPool === cameraPool, family)
-            let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
-            defer { window.isHidden = true }
-            HostedPage.layoutTracked()
-            let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage, family)
 
-            XCTAssertNotNil(renderer.bindings.cameras["demo-camera-source"], "\(family): camera source")
-            XCTAssertNotNil(page.nodes["demo-camera-tile"]?.view, "\(family): camera tile")
-            XCTAssertNotNil(renderer.bindings.weather["fixture-weather"], "\(family): weather source")
-            let row = try XCTUnwrap(page.nodes["fixture-vacation-check"]?.view, "\(family): vacation check")
-            let check = try XCTUnwrap(HostedPage.descendants(of: row).compactMap { $0 as? UKVacationChecklistRow }.first
-                                      ?? row as? UKVacationChecklistRow, family)
-            let toggle = try XCTUnwrap(check.accessibilityElements?.first as? UIView, family)
-            XCTAssertEqual(toggle.accessibilityLabel, "Placeholder task", family)
-            XCTAssertNotNil(toggle.accessibilityValue, family)
-            XCTAssertTrue(check.bounds.width > 0 && check.bounds.width <= size.width, family)
-            XCTAssertEqual(live.caller.blockedCommands, 0, "\(family): drawing writes nothing")
-        }
-    }
 
     func testPreparedLeasesTheSameExplicitPoolForReaderAndRenderer() async throws {
         let publication = try publication()
@@ -736,27 +702,7 @@ final class ServerUIPreviewLiveProvidersTests: XCTestCase {
         XCTAssertTrue(prepared.renderer.bindings.cameraPool === cameraPool)
     }
 
-    func testFixturesModeKeepsTheDemoHouseProviders() async throws {
-        let source = HouseConfigSource.active
-        let original = source.current
-        GalleryHouse.install(into: source)
-        defer { source.set(original) }
-        let publication = try publication()
-        let assets = try await stagedAssets(publication)
-        let store = EntityStore()
-        let fixtures = try UKServerUIPreviewFixtures(
-            configuration: .init(viewerUserID: viewer.haUserId, administrator: false), store: store)
-        let prepared = try UKServerUIPreview.Prepared(publication: publication, context: fixtures.context, assets: assets,
-            backdrop: ServerUIRendererFixture.backdrop(), renderDirectory: directory,
-            weatherReader: fixtures.weatherReader(for: publication.document),
-            fixtures: fixtures)
-        XCTAssertEqual(Set(fixtures.settings.keys), ["household", "away", "profile", "preferences", "performance",
-                                                    "feedback-bug", "feedback-feature"])
-        XCTAssertTrue(fixtures.records.collections["records-groceries"] is UKServerUIChoresCollection)
-        XCTAssertNil(fixtures.context.connection)
-        XCTAssertNotNil(prepared.renderer.view, "The fixtures renderer is built without a live supply")
-        XCTAssertEqual((fixtures.settings["performance"] as? UKServerUIPerformanceProvider)?.diagnosticsScope, .preview)
-    }
+
 
     func testFixtureAndLivePerformanceIntentsUseSyntheticDependencies() async throws {
         let publication = try publication()

@@ -13,6 +13,7 @@ public struct ServerUILinearGauge: Equatable, Sendable {
 
     /// What the gradient colours.
     public enum Fill: String, CaseIterable, Sendable { case scale, span }
+    public enum Gradient: String, Sendable { case span, track }
 
     /// One colour of the gradient, at a share of the rail from 0 to 1.
     public struct Stop: Equatable, Sendable {
@@ -90,6 +91,8 @@ public struct ServerUILinearGauge: Equatable, Sendable {
     public var value: ServerUIOperand?
     /// How values are read.
     public var scale: Scale
+    public var domain: ServerUIValueDomain?
+    public var gradient: Gradient
     /// The span, for a `span` fill.
     public var span: Span?
     /// What the gradient colours.
@@ -110,10 +113,12 @@ public struct ServerUILinearGauge: Equatable, Sendable {
     /// Creates a gauge.
     public init(node: ServerUICompositionDocument.Node, value: ServerUIOperand? = nil, scale: Scale = .unit, span: Span? = nil, fill: Fill,
                 stops: [Stop], track: ServerUIInk, marker: Marker? = nil, height: Double = defaultHeight, animates: Bool = true,
-                accessibility: Accessibility = .hidden) {
+                accessibility: Accessibility = .hidden, domain: ServerUIValueDomain? = nil, gradient: Gradient = .span) {
         self.node = node
         self.value = value
         self.scale = scale
+        self.domain = domain
+        self.gradient = gradient
         self.span = span
         self.fill = fill
         self.stops = stops
@@ -128,6 +133,7 @@ public struct ServerUILinearGauge: Equatable, Sendable {
     public var sourceIds: Set<String> {
         var ids = Set<String>()
         for operand in [value, span?.start, span?.size].compactMap({ $0 }) { ids.formUnion(operand.sourceIds) }
+        if let domain { ids.formUnion(domain.sourceIds) }
         if case .value(let label, let spoken) = accessibility {
             ids.formUnion(ServerUIStringResolver.sourceIds(label))
             if let spoken { ids.formUnion(ServerUIStringResolver.sourceIds(spoken)) }

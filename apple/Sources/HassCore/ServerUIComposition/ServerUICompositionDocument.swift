@@ -26,8 +26,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     public var stateStyles: ServerUIStateStyleLibrary? = nil
     /// The surfaces a sheet's `push` reaches inside the sheet (`sh.sheet-levels@1`); empty when the document carries none.
     public internal(set) var levels: [Level] = []
-    /// Forecast sources demanded by authored reads on each surface, derived after saved components expand.
-    public internal(set) var forecastSourcesBySurface: [String: Set<String>] = [:]
     public internal(set) var scopedSourceIds: Set<String> = []
     /// Whether the document wrote a `levels` list, even an empty one, and so requires `sh.sheet-levels@1`.
     ///
@@ -161,10 +159,10 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
     }
     /// A body's widest extent: unbounded, or a number of points.
     public enum Width: Equatable, Sendable { case unbounded, points(Double) }
-    /// The host ground, or a dark sheet's atmosphere projected from an authored weather source.
+    /// The host ground, or a dark sheet's atmospheric scene selected by an operand.
     public enum SurfaceGround: Equatable, Sendable {
         case host
-        case weatherAtmosphere(sourceId: String)
+        case scene(preset: ServerUIOperand)
     }
     /// How a surface's body is laid out: padding, spacing, width, scroll, chrome and ground.
     public struct BodyLayout: Equatable, Sendable {
@@ -342,7 +340,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         /// Reveal the root content together after the system presents the sheet.
         public var groupedReveal = false
         /// Give each presentation its own forecast mode per source instead of sharing the source's selection across visits.
-        public var scopesWeatherMode = false
         /// A root-only system navigation subtitle, authored as a literal, typed read or expression.
         public var subtitle: StringValue? = nil
     }
@@ -416,7 +413,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case haEntity(id: String, entityId: EntityValue)
         case householdAwayStatus(id: String, entityId: String)
         case inventorySummary(id: String, configuration: InventorySummary)
-        case homeWeather(id: String, configuration: HomeWeather)
         case climate(id: String, configuration: ServerUIClimateSource)
         case todoCounts(id: String, configuration: TodoCounts)
         case roomDevice(id: String, descriptor: ServerUIRoomDeviceDescriptor)
@@ -438,7 +434,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             switch self {
             case .haEntity(let id, _),
                  .inventorySummary(let id, _),
-                 .homeWeather(let id, _),
                  .climate(let id, _), .todoCounts(let id, _),
                  .roomDevice(let id, _), .deviceProvider(let id, _), .bedroom(let id, _, _),
                  .mediaRemote(let id, _), .sprinklerState(let id, _), .vacuum(let id, _),
@@ -452,7 +447,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .householdAwayStatus(_, let value): .literal(value)
             case .inventorySummary, .todoCounts, .roomDevice, .deviceProvider, .bedroom,
                  .mediaRemote, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .settingsProvider, .appState, .pipeline: nil
-            case .homeWeather: nil
             case .climate(_, let configuration): .literal(configuration.entityId)
             case .stream(_, let configuration): configuration.entityId.map { .literal($0) }
             }
@@ -713,7 +707,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
         case button(Button), rowCollection(RowCollection)
         case collection(Collection), form(Form), recipePart(RecipePart), pinnedActions(PinnedActions)
         case statusRail(StatusRail)
-        case weatherPanel(WeatherPanel)
         case climate(ServerUIClimateControl)
         case roomDeviceControl(ServerUIRoomDeviceControl)
         case deviceControl(ServerUIDeviceControl)
@@ -755,7 +748,6 @@ public struct ServerUICompositionDocument: Equatable, Sendable {
             case .recipePart(let value): value.node
             case .pinnedActions(let value): value.node
             case .statusRail(let value): value.node
-            case .weatherPanel(let value): value.node
             case .climate(let value): value.node
             case .settingsLink(let value): value.node
             case .settingsControl(let value): value.node

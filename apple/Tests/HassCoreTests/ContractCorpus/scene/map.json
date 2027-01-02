@@ -1,0 +1,17 @@
+{
+  "clear-night": "night",
+  "sunny": "sunny",
+  "partlycloudy": "clouds",
+  "cloudy": "clouds",
+  "fog": "fog",
+  "rainy": "rain",
+  "pouring": "rain",
+  "lightning": "storm",
+  "lightning-rainy": "storm",
+  "hail": "storm",
+  "snowy": "snow",
+  "snowy-rainy": "snow",
+  "windy": "wind",
+  "windy-variant": "wind",
+  "exceptional": "exceptional"
+}

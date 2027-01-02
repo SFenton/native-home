@@ -49,7 +49,6 @@ struct ServerUIExpressionCorpusTests {
     /// The dial control and the dial text place are subjects the app does not evaluate yet. The spoken badge adds a `spoken` answer.
     nonisolated static let pendingIds: [(capability: String, picks: @Sendable (String) -> Bool)] = [
         ("sh.dial-control@1", { $0.hasPrefix("dialctl-") }),
-        ("sh.dial-text-place@1", { $0.hasPrefix("dial-text-place-") }),
         ("sh.fold-sides@1", { $0.hasPrefix("fold-sides-") }),
         ("sh.badge-spoken@1", { $0.hasPrefix("badge-spoken-") }),
     ]

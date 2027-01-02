@@ -7,6 +7,7 @@ import UIKit
 /// The closed needle of a dial, drawn at 0 turn: the head points down (the wind blows toward 180) and the dot sits on top (the source). The dial turns it
 /// with a transform about its centre. The shape is ``ServerUIDialLayout/Needle``, the one the Studio draws.
 final class UKDialNeedleView: UIView {
+    var arrow = false { didSet { setNeedsDisplay() } }
     /// The colours of the head, the tail and the dot.
     var inks: (head: UIColor, tail: UIColor, dot: UIColor) = (.white, .white, .white) {
         didSet { setNeedsDisplay() }
@@ -34,6 +35,11 @@ final class UKDialNeedleView: UIView {
             return path
         }
         inks.head.setFill()
+        if arrow {
+            shape(ServerUIDialLayout.Arrow.head).fill()
+            shape(ServerUIDialLayout.Arrow.shaft).fill()
+            return
+        }
         shape(ServerUIDialLayout.Needle.head).fill()
         inks.tail.setFill()
         shape(ServerUIDialLayout.Needle.tail).fill()

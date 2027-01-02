@@ -28,13 +28,5 @@ enum UKServerUIPreviewPlaceholders {
 
     /// A weather reader that approves the document's weather entities and reports no connection, so the panel draws its
     /// offline state over whatever the entity's own state holds. It never fetches a forecast.
-    static func weatherReader(for document: ServerUICompositionDocument) -> ServerUIWeatherReader {
-        let ids = document.dataSources.compactMap { source -> String? in
-            guard case .homeWeather(_, let configuration) = source else { return nil }
-            return configuration.weatherEntityId
-        }
-        return ServerUIWeatherReader(entityIds: Set(ids), connected: { false },
-                                     fetch: { _, _ in throw ServerUIWeatherReader.Failure.unapprovedEntity })
-    }
 }
 #endif

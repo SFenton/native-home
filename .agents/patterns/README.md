@@ -105,3 +105,6 @@ Standing rules from the duplication audit (evidence: [archive/audit](../archive/
 - Warnings and errors use `InlineAlert`; Form section headers and footers use `FormHeader`/`FormFooter` (the system secondary label is about 3.3:1 on the sheet background).
 
 See [repeat collection](repeat-collection.md) for keyed rows, section scope and retained actions, and [carousel](carousel.md) for static and repeating tracks.
+
+- [House configuration facades](house-config-facade.md)
+- [Scene ground](scene-ground.md)

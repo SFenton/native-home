@@ -79,7 +79,7 @@
     return Promise.all(anims).then(function () { el.textContent = next; });
   };
   /** The tick of a weather condition label that overflows: 30 pt/s, 1.5 s holds, soft fade at both edges, three passes then it rests.
-   *  Exception to motion.md sections 9.6 and 9.10, recorded in design/weather-card-header.md. No ticker under Reduce Motion. */
+   *  Exception to motion.md sections 9.6 and 9.10, recorded in design/ticker.md. No ticker under Reduce Motion. */
   A.ticker = function (box) {
     var tk = box.firstElementChild, over = tk.offsetWidth - (box.clientWidth - 16);
     tk.getAnimations().forEach(function (a) { a.cancel(); });

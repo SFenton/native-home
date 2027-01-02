@@ -35,6 +35,7 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
     private let areaLayer = CAShapeLayer()
     private let lineLayer = CAShapeLayer()
     private let dotsLayer = CAShapeLayer()
+    private var referenceLayers: [CAShapeLayer] = []
     private let emptyLabel = UILabel.uk(.body, ink: UKDesignInk.secondary, lines: 0, alignment: .natural)
     private var levelLabels: [UILabel] = []
     private var pointLabels: [UILabel] = []
@@ -216,8 +217,8 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
         let lineHeight = labelHeight()
         // The axis column: as wide as its widest label, with a gap before the plot.
         let axisWidth = ceil(levelLabels.map { $0.sizeThatFits(CGSize(width: 1000, height: lineHeight)).width }.max() ?? 0)
-        let plotX = axisWidth > 0 ? axisWidth + spacing : 0
-        let plotWidth = max(0, width - plotX)
+        let plotX = content.axisSide == .leading && axisWidth > 0 ? axisWidth + spacing : 0
+        let plotWidth = max(0, width - plotX - (content.axisSide == .trailing && axisWidth > 0 ? axisWidth + spacing : 0))
         let plotSize = CGSize(width: plotWidth, height: content.height)
         func frame(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect {
             CGRect(x: rtl ? width - x - w : x, y: y, width: w, height: h)
@@ -225,7 +226,7 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
         plot.frame = frame(plotX, 0, plotWidth, content.height)
         for (index, label) in levelLabels.enumerated() {
             let count = max(levelLabels.count - 1, 1)
-            label.frame = frame(0, CGFloat(index) * (content.height - lineHeight) / CGFloat(count), axisWidth, lineHeight)
+            label.frame = frame(content.axisSide == .trailing ? width - axisWidth : 0, CGFloat(index) * (content.height - lineHeight) / CGFloat(count), axisWidth, lineHeight)
             label.textAlignment = rtl ? .left : .right
         }
         draw(content, in: plotSize, rtl: rtl)
@@ -260,10 +261,25 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
 
         let grid = UIBezierPath()
         for index in 0..<max(content.gridLines, 0) {
-            grid.append(UIBezierPath(rect: CGRect(x: 0, y: size.height * CGFloat(index) / CGFloat(content.gridLines), width: size.width, height: 1)))
+            grid.append(UIBezierPath(rect: CGRect(x: 0, y: size.height * CGFloat(index) / CGFloat(max(1, content.gridLines - 1)), width: size.width, height: 1)))
         }
         gridLayer.path = grid.cgPath
         gridLayer.fillColor = cg(content.gridInk ?? UKDesignSurface.separator)
+        referenceLayers.forEach { $0.removeFromSuperlayer() }
+        referenceLayers = []
+        func reference(_ value: Double, ink: ServerUIInk, width: Double, dash: [Double]?) {
+            guard value >= content.base, value <= content.top, content.top > content.base else { return }
+            let y = size.height * CGFloat(1 - (value - content.base) / (content.top - content.base))
+            let path = UIBezierPath(); path.move(to: CGPoint(x: 0, y: y)); path.addLine(to: CGPoint(x: size.width, y: y))
+            let layer = CAShapeLayer(); layer.frame = CGRect(origin: .zero, size: size); layer.path = path.cgPath
+            layer.strokeColor = cg(UKStyledText.color(ink)); layer.fillColor = nil; layer.lineWidth = CGFloat(width)
+            if let dash { layer.lineDashPattern = dash.map { NSNumber(value: $0) } }
+            plot.layer.addSublayer(layer); referenceLayers.append(layer)
+        }
+        if let zero = content.zeroLine { reference(0, ink: zero.ink, width: zero.width, dash: zero.dash) }
+        for (threshold, value) in zip(content.thresholds, content.thresholdValues) {
+            if let value { reference(value, ink: threshold.ink, width: threshold.width, dash: threshold.dash) }
+        }
 
         let values = content.points.map(\.value)
         let tint = cg(content.tint)
@@ -272,7 +288,9 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
                                                    gap: Double(content.gap), minimum: Double(content.minimum))
             let known = UIBezierPath(), unknown = UIBezierPath()
             for mark in marks {
-                let rect = CGRect(x: mirrored(CGFloat(mark.x), CGFloat(mark.width)), y: size.height - CGFloat(mark.height),
+                let baseline = size.height - CGFloat(ServerUIChartMath.scaledPercent(0, top: content.top, base: content.base)) * size.height / 100
+                let negative = values[mark.index].map { $0 < 0 } ?? false
+                let rect = CGRect(x: mirrored(CGFloat(mark.x), CGFloat(mark.width)), y: negative ? baseline : baseline - CGFloat(mark.height),
                                   width: CGFloat(mark.width), height: CGFloat(mark.height))
                 guard rect.width > 0, rect.height > 0 else { continue }
                 let rounded = UIBezierPath(roundedRect: rect, cornerRadius: min(content.radius, rect.width / 2, rect.height / 2))
@@ -298,11 +316,19 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
             let line = UIBezierPath(), area = UIBezierPath(), dots = UIBezierPath()
             for run in drawn {
                 line.move(to: run[0])
-                run.dropFirst().forEach(line.addLine(to:))
+                if content.interpolation == .monotone, run.count > 2 {
+                    let slopes = ServerUIChartMath.tangents(run.map { Double($0.y) })
+                    for index in 1..<run.count {
+                        let dx = (run[index].x - run[index - 1].x) / 3
+                        line.addCurve(to: run[index], controlPoint1: CGPoint(x: run[index - 1].x + dx, y: run[index - 1].y + CGFloat(slopes[index - 1]) / 3),
+                                      controlPoint2: CGPoint(x: run[index].x - dx, y: run[index].y - CGFloat(slopes[index]) / 3))
+                    }
+                } else { run.dropFirst().forEach(line.addLine(to:)) }
                 area.move(to: run[0])
                 run.dropFirst().forEach(area.addLine(to:))
-                area.addLine(to: CGPoint(x: run[run.count - 1].x, y: size.height))
-                area.addLine(to: CGPoint(x: run[0].x, y: size.height))
+                let baseline = size.height - CGFloat(ServerUIChartMath.scaledPercent(0, top: content.top, base: content.base)) * size.height / 100
+                area.addLine(to: CGPoint(x: run[run.count - 1].x, y: baseline))
+                area.addLine(to: CGPoint(x: run[0].x, y: baseline))
                 area.close()
                 if content.dots {
                     let radius = max(2, content.lineWidth * 1.25)

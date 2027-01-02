@@ -33,6 +33,18 @@ extension ServerUICompositionCompiler {
         let sweep = try ServerUIDialLayout.Sweep(start: sweepCursor.n("start"), length: sweepCursor.n("length"))
         let scale: ServerUIDialLayout.Scale = try props.value["scale"] == nil ? .unit : props.e("scale")
         if scale == .degrees, sweep.length != 360 { add(.invalidCombination, props.path("scale")) }
+        if props.value["domain"] != nil, props.value["scale"] != nil { add(.invalidCombination, props.path("scale")) }
+        let domain = try props.value["domain"] == nil ? nil : valueDomain(props.field("domain"))
+        var marks: [ServerUIDial.Mark] = []
+        if props.value["marks"] != nil || domain != nil { require("dial-marks") }
+        if props.value["marks"] != nil {
+            for (index, item) in try props.field("marks").array().enumerated() {
+                let inner = try item.n("inner"), outer = try item.n("outer")
+                if outer <= inner { add(.invalidValue, item.path("outer")) }
+                marks.append(try .init(value: numberOperand(item.field("value")), inner: inner, outer: outer,
+                    width: item.n("width"), ink: ink(item.field("ink"))))
+            }
+        }
 
         var size: ServerUIDial.Size?
         if props.value["size"] != nil {
@@ -74,9 +86,15 @@ extension ServerUICompositionCompiler {
                 let (inner, outer) = try (item.n("inner"), item.n("outer"))
                 if outer <= inner { add(.invalidValue, item.path("outer")) }
                 pointer = try .tick(value: value, inner: inner, outer: outer, width: item.n("width"), ink: ink(item.field("ink")))
-            } else {
+            } else if try item.s("kind") == "needle" {
+                require("dial-pointer")
+                let direction: ServerUIDial.Pointer.Direction = try item.e("direction")
                 pointer = try .needle(value: value, ink: ink(item.field("ink")), tailInk: ink(item.field("tailInk")), dotInk: ink(item.field("dotInk")),
-                                      animates: item.value["animates"] == nil ? true : item.b("animates"))
+                                      animates: item.value["animates"] == nil ? true : item.b("animates"), direction: direction)
+            } else {
+                require("dial-pointer")
+                pointer = try .arrow(value: value, ink: ink(item.field("ink")),
+                                     animates: item.value["animates"] == nil ? true : item.b("animates"), direction: item.e("direction"))
             }
         }
 
@@ -102,14 +120,24 @@ extension ServerUICompositionCompiler {
         if props.value["center"] != nil {
             for line in try props.field("center").array() { center.append(try centerLine(line)) }
         }
+        var textPlace: ServerUIDial.TextPlace?
+        if props.value["textAt"] != nil {
+            require("dial-text-place")
+            let item = try props.field("textAt")
+            if item.value["share"] == nil && item.value["offset"] == nil { add(.invalidValue, item.pointer) }
+            if center.isEmpty { add(.invalidCombination, item.pointer) }
+            textPlace = try .init(share: item.value["share"] == nil ? nil : item.n("share"), offset: item.value["offset"] == nil ? 0 : item.n("offset"))
+        }
 
         let words = try spoken(c)
-        return try .dial(ServerUIDial(
+        var dial = try ServerUIDial(
             node: node, sweep: sweep, scale: scale, aspect: props.value["aspect"] == nil ? 1 : props.n("aspect"),
             centerY: props.value["centerY"] == nil ? 0.5 : props.n("centerY"), size: size,
             maxWidth: props.value["maxWidth"] == nil ? nil : props.n("maxWidth"), ticks: ticks, pointer: pointer, labels: labels, flag: flag,
-            center: center, mirrors: props.value["mirrors"] == nil ? false : props.b("mirrors"),
-            accessibility: words.map { .value(label: $0.label, value: $0.value) } ?? .hidden))
+            center: center, textPlace: textPlace, mirrors: props.value["mirrors"] == nil ? false : props.b("mirrors"),
+            accessibility: words.map { .value(label: $0.label, value: $0.value) } ?? .hidden)
+        dial.domain = domain; dial.marks = marks
+        return .dial(dial)
     }
 
     /// One line of the middle: the props of a `text`, with a text's rules and the ids it needs.
@@ -133,15 +161,31 @@ extension ServerUICompositionCompiler {
             return value
         }
         let box = ServerUIArcLayout.Box(width: boxNumbers[0], height: boxNumbers[1])
-        let curveCursor = try props.field("curve")
-        let curve = try ServerUIArcLayout.Curve(from: arcPoint(curveCursor.field("from"), inside: box),
-                                                control: arcPoint(curveCursor.field("control"), inside: box),
-                                                to: arcPoint(curveCursor.field("to"), inside: box))
+        if props.value["curve"] == nil && props.value["waveform"] == nil { add(.missingRequired, props.path("curve")) }
+        if props.value["curve"] != nil && props.value["waveform"] != nil { add(.invalidCombination, props.path("waveform")) }
+        let curveCursor = props.value["curve"] == nil ? nil : try props.field("curve")
+        let curve = try curveCursor.map { try ServerUIArcLayout.Curve(from: arcPoint($0.field("from"), inside: box),
+                                                control: arcPoint($0.field("control"), inside: box),
+                                                to: arcPoint($0.field("to"), inside: box)) } ?? .init(from: .init(0, box.height / 2), control: .init(box.width / 2, box.height / 2), to: .init(box.width, box.height / 2))
+        var waveform: ServerUIArcTrack.Waveform?
+        if props.value["waveform"] != nil {
+            require("arc-waveform")
+            let item = try props.field("waveform"), crossings = try item.field("crossings")
+            func band(_ key: String) throws -> ServerUIArcTrack.Waveform.Ink {
+                let part = try item.field(key)
+                return try .init(ink: ink(part.field("ink")), fill: part.value["fill"] == nil ? nil : ink(part.field("fill")))
+            }
+            waveform = try .init(up: operand(crossings.field("up")), down: operand(crossings.field("down")),
+                periodMinutes: crossings.value["periodMinutes"] == nil ? 1440 : crossings.i("periodMinutes"), above: band("above"), below: band("below"))
+            for key in ["progress", "scale", "ink", "dash"] where props.value[key] != nil { add(.invalidCombination, props.path(key)) }
+            if props.value["horizon"] == nil { add(.missingRequired, props.path("horizon")) }
+        } else if props.value["ink"] == nil { add(.missingRequired, props.path("ink")) }
         var horizon: ServerUIArcTrack.Horizon?
         if props.value["horizon"] != nil {
             let item = try props.field("horizon")
             horizon = try .init(line: .init(from: arcPoint(item.field("from"), inside: box), to: arcPoint(item.field("to"), inside: box)),
                                 ink: ink(item.field("ink")), width: item.n("width"))
+            if waveform != nil, horizon?.line.from.y != horizon?.line.to.y { add(.invalidValue, item.path("to")) }
         }
         var dash: ServerUIArcTrack.Dash?
         if props.value["dash"] != nil {
@@ -152,20 +196,38 @@ extension ServerUICompositionCompiler {
             dash = .init(stroke: numbers[0], gap: numbers[1])
         }
         let hasMarker = props.value["marker"] != nil, hasProgress = props.value["progress"] != nil
-        if hasMarker, !hasProgress { add(.missingRequired, props.path("progress")) }
+        if waveform == nil && hasMarker && !hasProgress { add(.missingRequired, props.path("progress")) }
         if hasProgress, !hasMarker { add(.invalidCombination, props.path("progress")) }
         let progress = try hasProgress ? numberOperand(props.field("progress")) : nil
         var marker: ServerUIArcTrack.Marker?
         if hasMarker {
             let item = try props.field("marker")
-            marker = try .init(size: item.n("size"), ink: ink(item.field("ink")))
+            var glow: ServerUIArcTrack.Glow?
+            if item.value["glow"] != nil {
+                require("arc-waveform")
+                let part = try item.field("glow")
+                glow = try .init(ink: ink(part.field("ink")), radius: part.n("radius"), pulses: part.value["pulses"] == nil ? true : part.b("pulses"))
+            }
+            marker = try .init(size: item.n("size"), ink: ink(item.field("ink")), glow: glow)
+        }
+        var labels: ServerUIArcTrack.Labels?
+        if props.value["labels"] != nil {
+            require("arc-waveform")
+            if waveform == nil { add(.invalidCombination, props.path("labels")) }
+            let item = try props.field("labels")
+            labels = try .init(up: stringValue(item.field("up")), down: stringValue(item.field("down")),
+                               ink: item.value["ink"] == nil ? nil : ink(item.field("ink")))
         }
         let words = try spoken(c)
-        return try .arcTrack(ServerUIArcTrack(
-            node: node, curve: curve, box: box, maxWidth: props.value["maxWidth"] == nil ? nil : props.n("maxWidth"), ink: ink(props.field("ink")),
+        var arc = try ServerUIArcTrack(
+            node: node, curve: curve, box: box, maxWidth: props.value["maxWidth"] == nil ? nil : props.n("maxWidth"),
+            ink: props.value["ink"] == nil ? .init(.init(rgb: .init(red: 0, green: 0, blue: 0))) : ink(props.field("ink")),
             width: props.n("width"), dash: dash, horizon: horizon, progress: progress,
             scale: props.value["scale"] == nil ? .unit : props.e("scale"), marker: marker,
             mirrors: props.value["mirrors"] == nil ? true : props.b("mirrors"),
-            accessibility: words.map { .value(label: $0.label, value: $0.value) } ?? .hidden))
+            accessibility: words.map { .value(label: $0.label, value: $0.value) } ?? .hidden)
+        if let waveform { arc.shape = .waveform(waveform) }
+        arc.labels = labels
+        return .arcTrack(arc)
     }
 }

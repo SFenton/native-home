@@ -22,11 +22,11 @@ struct HouseConfigSourceTests {
 
     @Test func withoutADocumentEveryFlippedValueIsEmpty() {
         HouseConfigSource.$scoped.withValue(HouseConfigSource()) {
-            #expect(HomeConfig.weatherEntityId.isEmpty)
+            #expect((HouseConfigSource.active.read { $0.home.weatherEntityId } ?? "").isEmpty)
             #expect(HomeConfig.guestToggles.isEmpty)
             #expect((HouseConfigSource.active.read { $0.home.cameras } ?? []).isEmpty)
             #expect(HouseholdSettingsConfig.Vehicle.lockEntityId.isEmpty)
-            #expect(WeatherEntities.weather.isEmpty)
+            #expect((HouseConfigSource.active.read { $0.home.weatherEntityId } ?? "").isEmpty)
         }
     }
 
@@ -35,8 +35,8 @@ struct HouseConfigSourceTests {
         let house = Self.changedHouse()
         source.set(house)
         HouseConfigSource.$scoped.withValue(source) {
-            #expect(HomeConfig.weatherEntityId == "weather.demo_demo")
-            #expect(WeatherEntities.weather == "weather.demo_demo")
+            #expect((HouseConfigSource.active.read { $0.home.weatherEntityId } ?? "") == "weather.demo_demo")
+            #expect((HouseConfigSource.active.read { $0.home.weatherEntityId } ?? "") == "weather.demo_demo")
             #expect(HomeConfig.guestToggles == house.home.guestToggles)
             #expect(HouseConfigSource.active.read { $0.home.cameras } == house.home.cameras)
             #expect(HouseholdSettingsConfig.Vehicle.lockEntityId == "lock.demo_car")

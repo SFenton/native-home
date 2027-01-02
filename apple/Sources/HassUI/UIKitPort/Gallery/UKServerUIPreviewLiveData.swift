@@ -87,17 +87,6 @@ final class UKServerUIPreviewLiveData {
     }
 
     /// Only accepted weather sources can request forecasts through the existing websocket.
-    func weatherReader(for document: ServerUICompositionDocument) -> ServerUIWeatherReader {
-        let ids = document.dataSources.compactMap { source -> String? in
-            guard case .homeWeather(_, let configuration) = source else { return nil }
-            return configuration.weatherEntityId
-        }
-        let connection = connection
-        return ServerUIWeatherReader(entityIds: Set(ids), caller: connection, connected: {
-            if case .connected = connection.status { return true }
-            return false
-        })
-    }
 
     /// Only connection-wide changes are observed; entity deltas still update their individual boxes.
     var receipt: [String: Any] {

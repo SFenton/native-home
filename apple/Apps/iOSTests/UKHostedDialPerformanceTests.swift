@@ -98,8 +98,14 @@ final class UKHostedDialPerformanceTests: XCTestCase {
         let controller = UIViewController()
         let window = HostedPage.show(controller, size: CGSize(width: 393, height: 1200))
         defer { window.isHidden = true }
-        let compasses = (0..<Self.dialCount).map { index -> UKWeatherCompassView in
-            let compass = UKWeatherCompassView(sourceDegrees: 350)
+        let fixture = try! JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: ServerUIRendererFixture.corpus("accept/dial-needle.json")))
+        let publication = try! ServerUIRendererFixture.publication(fixture)
+        var dial: ServerUIDial?
+        for page in publication.document.pages { for component in page.surface.components { if case .dial(let value) = component { dial = value } } }
+        let definition = dial!
+        let compasses = (0..<Self.dialCount).map { index -> UKDialView in
+            let compass = UKDialView()
+            compass.apply(definition, reading: UKDialReading(value: 350), speech: .hidden)
             compass.frame = CGRect(x: 20, y: 4 + CGFloat(index) * 58, width: 52, height: 52)
             controller.view.addSubview(compass)
             return compass
@@ -109,7 +115,7 @@ final class UKHostedDialPerformanceTests: XCTestCase {
 
         func turn() {
             east.toggle()
-            for compass in compasses { compass.update(sourceDegrees: east ? 10 : 350) }
+            for compass in compasses { compass.apply(definition, reading: UKDialReading(value: east ? 10 : 350), speech: .hidden) }
             // The 0.3 s glide and the interval's end land within this wait.
             RunLoop.main.run(until: Date().addingTimeInterval(reduceMotion ? 0.1 : 0.5))
         }
@@ -121,6 +127,6 @@ final class UKHostedDialPerformanceTests: XCTestCase {
         measure(metrics: [XCTCPUMetric(), signpost], options: options) {
             for _ in 0..<Self.turnsPerIteration { turn() }
         }
-        XCTAssertTrue(compasses.allSatisfy { $0.face.isNeedleShown }, "every compass still shows a needle")
+        XCTAssertTrue(compasses.allSatisfy { $0.isNeedleShown }, "every compass still shows a needle")
     }
 }

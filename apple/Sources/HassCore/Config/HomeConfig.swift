@@ -5,11 +5,6 @@ import Foundation
 /// Source: `ha-sfenton-react-dash@9ac2a46:src/constants/atAGlance.ts` and `src/constants/portedDashboard.ts`; the status
 /// rail and its summaries follow `ha-sfenton-react-dash@f5a7bf9`.
 public enum HomeConfig {
-    // MARK: - Weather
-
-    /// Weather entity used by the web `WeatherSummary`: the server's document.
-    public static var weatherEntityId: String { HouseConfigSource.active.read { $0.home.weatherEntityId } ?? "" }
-
     // MARK: - Guests
 
     /// One guest-stay toggle (`GUEST_CONTROL_ITEMS`, portedDashboard.ts:391).

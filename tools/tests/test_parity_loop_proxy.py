@@ -703,7 +703,7 @@ class WidenedReadTests(unittest.TestCase):
     def test_every_write_in_the_inventory_is_still_refused(self) -> None:
         sourced = source_services()
         self.assertGreaterEqual(len(sourced), 10, "the source scan found no service calls: the inventory would be empty")
-        self.assertIn(("weather", "get_forecasts"), sourced)
+        self.assertNotIn(("weather", "get_forecasts"), sourced)
         writes = sorted(set(sourced) | set(NAMED_WRITES))
         refused = 0
         for domain, service in writes:

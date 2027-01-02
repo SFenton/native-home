@@ -18,7 +18,6 @@ extension ServerUICompositionCompiler {
         }
         value.readsIndex = node["children"]?.array?.first.map(readsIndex) ?? false
         value.host = .resolve(raw, node: node, siblings: repeatSiblings)
-        if raw["recordSet"] != nil { add(.invalidCombination, props.path("recordSet")) }
         if (layout == .horizontalCarousel) != (raw["axis"] == .string("horizontal")) { add(.invalidCombination, props.path("axis")) }
         for (key, matches) in [("list", layout == .list), ("grid", layout == .grid), ("carousel", layout == .horizontalCarousel)] {
             if raw[key] != nil && !matches { add(.invalidCombination, props.path(key)) }

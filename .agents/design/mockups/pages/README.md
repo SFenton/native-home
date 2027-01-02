@@ -36,7 +36,7 @@
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
-| [Home — authored status and navigation](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `security-system-sheet`, `video-player`, `weather-sheet` |
+| [Home — authored status and navigation](home/home/home.html) | `home` | shipped | iphone, duo, ipad | opens `security-system-sheet`, `video-player` |
 
 ## inventory (1)
 

@@ -150,7 +150,7 @@ enum UKServerUIPreflight {
                     }
                 }
             case .statusRail(let rail): try self.components(rail.children, at: path + "/children", collections: collections)
-            case .weatherPanel, .deviceControl: break
+            case .deviceControl: break
             case .climate(let control):
                 let choices = (control.props.choices ?? []).enumerated().map { ($0.element.icon, path + "/props/choices/\($0.offset)/icon") }
                 let modes = (control.props.hub?.modes ?? []).enumerated().map { ($0.element.icon, path + "/props/hub/modes/\($0.offset)/icon") }
@@ -198,7 +198,7 @@ enum UKServerUIPreflight {
                 try self.components(overlay.children, at: path + "/children", collections: collections)
             case .stack(let stack): try self.components(stack.children, at: path + "/children", collections: collections)
             case .repeatNode(let value):
-                if value.recordSet == nil, collections[value.providerId] == nil {
+                if collections[value.providerId] == nil {
                     throw UKServerUIRendererError(code: .unavailableSource, pointer: path + "/props/providerId")
                 }
                 try self.components(value.children, at: path + "/children", collections: collections)

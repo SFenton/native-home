@@ -375,16 +375,6 @@ enum UKMotionGallery {
                 NSLayoutConstraint.activate([toggle.topAnchor.constraint(equalTo: host.topAnchor), toggle.bottomAnchor.constraint(equalTo: host.bottomAnchor), toggle.leadingAnchor.constraint(equalTo: host.leadingAnchor)])
                 return host
             }, apply: { view, on in (view.subviews.first as? UKControllerToggle)?.show(on) }),
-            UKMotionCase(id: "pagedRow", title: "PagedRow", make: {
-                UKPagedRowView(itemCount: 12, perPage: 4) { index in
-                    let label = UILabel()
-                    label.text = "\(index + 1)"
-                    label.textAlignment = .center
-                    label.font = UKFont.preferred(.title3)
-                    label.textColor = UIColor(HassTokens.RGB.Ink.primary)
-                    return label
-                }
-            }, apply: { view, on in (view as? UKPagedRowView)?.firstVisible = on ? 8 : 0 }),
             UKMotionCase(id: "scheduleFields", title: "ScheduleDateFields", make: {
                 UKScheduleDateFields(fields: [
                     ScheduleDateField(label: "Starts", part: .dateAndTime, value: Date(timeIntervalSince1970: 1_800_000_000), identifier: "motion.start") { _ in },

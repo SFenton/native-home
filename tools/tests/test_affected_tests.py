@@ -584,9 +584,9 @@ class HostedSelectionTests(unittest.TestCase):
         self.assertIn("StreamVideoSurfaceHostedTests", affected_tests.area_hosted("Streams", self.CLASSES))  # declared in UKHostedCameraSurfaceTests.swift
 
     def test_an_explicit_rule_beats_the_convention(self):
-        home = self.hosted(self.UK + "Features/Home/UKWeatherForecastDriver.swift")
+        home = self.hosted(self.UK + "Features/Home/UKHomeSupport.swift")
         self.assertNotIn("UKHostedHomeAssistantTests", home)  # the convention would take it for Home; it tests Settings
-        self.assertEqual(home, ["UKHostedGateAndOverviewTests", "UKHostedSharedWeatherViewsTests"])
+        self.assertEqual(home, ["UKHostedGateAndOverviewTests", "UKHostedSceneGroundTests"])
         self.assertEqual(self.hosted(self.UK + "Features/Climate/UKClimateSheet.swift"), ["UKHostedServerUIClimateTests"])  # the convention finds none
 
     def test_the_longest_hosted_prefix_narrows_a_file(self):

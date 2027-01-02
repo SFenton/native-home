@@ -8,6 +8,41 @@ import Foundation
 /// It is as wide as the room allows up to ``maxWidth``. Line widths, dashes and the marker are points and do not scale. No progress hides the
 /// marker. ``ServerUIArcLayout`` places the parts; `UKArcTrackView` draws them from values only.
 public struct ServerUIArcTrack: Equatable, Sendable {
+    public enum Shape: Equatable, Sendable {
+        case curve(ServerUIArcLayout.Curve, ink: ServerUIInk)
+        case waveform(Waveform)
+    }
+    public struct Waveform: Equatable, Sendable {
+        public var up: ServerUIOperand
+        public var down: ServerUIOperand
+        public var periodMinutes: Int
+        public var above: Ink
+        public var below: Ink
+        public struct Ink: Equatable, Sendable {
+            public var ink: ServerUIInk
+            public var fill: ServerUIInk?
+            public init(ink: ServerUIInk, fill: ServerUIInk? = nil) { self.ink = ink; self.fill = fill }
+        }
+        public init(up: ServerUIOperand, down: ServerUIOperand, periodMinutes: Int = 1440, above: Ink, below: Ink) {
+            self.up = up; self.down = down; self.periodMinutes = periodMinutes; self.above = above; self.below = below
+        }
+    }
+    public struct Glow: Equatable, Sendable {
+        public var ink: ServerUIInk
+        public var radius: Double
+        public var pulses: Bool
+        public init(ink: ServerUIInk, radius: Double, pulses: Bool = true) { self.ink = ink; self.radius = radius; self.pulses = pulses }
+    }
+    public struct Labels: Equatable, Sendable {
+        public var up: ServerUICompositionDocument.StringValue
+        public var down: ServerUICompositionDocument.StringValue
+        public var ink: ServerUIInk?
+        public init(up: ServerUICompositionDocument.StringValue, down: ServerUICompositionDocument.StringValue, ink: ServerUIInk? = nil) {
+            self.up = up; self.down = down; self.ink = ink
+        }
+    }
+    public var shape: Shape
+    public var labels: Labels?
     /// A dashed stroke: the line and the gap, in points.
     public struct Dash: Equatable, Sendable {
         /// The drawn length.
@@ -41,15 +76,17 @@ public struct ServerUIArcTrack: Equatable, Sendable {
 
     /// The marker: a filled circle.
     public struct Marker: Equatable, Sendable {
+        public var glow: Glow?
         /// The diameter in points.
         public var size: Double
         /// The colour.
         public var ink: ServerUIInk
 
         /// Creates a marker.
-        public init(size: Double, ink: ServerUIInk) {
+        public init(size: Double, ink: ServerUIInk, glow: Glow? = nil) {
             self.size = size
             self.ink = ink
+            self.glow = glow
         }
     }
 
@@ -94,6 +131,7 @@ public struct ServerUIArcTrack: Equatable, Sendable {
                 scale: ServerUIArcLayout.Scale = .unit, marker: Marker? = nil, mirrors: Bool = true, accessibility: Accessibility = .hidden) {
         self.node = node
         self.curve = curve
+        self.shape = .curve(curve, ink: ink)
         self.box = box
         self.maxWidth = maxWidth
         self.ink = ink
@@ -110,6 +148,8 @@ public struct ServerUIArcTrack: Equatable, Sendable {
     /// The source ids the arc reads.
     public var sourceIds: Set<String> {
         var ids = progress?.sourceIds ?? []
+        if case .waveform(let value) = shape { ids.formUnion(value.up.sourceIds); ids.formUnion(value.down.sourceIds) }
+        if let labels { ids.formUnion(ServerUIStringResolver.sourceIds(labels.up)); ids.formUnion(ServerUIStringResolver.sourceIds(labels.down)) }
         if case .value(let label, let spoken) = accessibility {
             ids.formUnion(ServerUIStringResolver.sourceIds(label))
             if let spoken { ids.formUnion(ServerUIStringResolver.sourceIds(spoken)) }

@@ -179,21 +179,8 @@
       "vacuum.tabs",
       "vacuum.target",
       "vacuum.task_resume_pending",
-      "weather.daily",
-      "weather.day",
-      "weather.gallery",
       "weather.get_forecasts",
-      "weather.hero",
-      "weather.highlight",
-      "weather.highlights",
-      "weather.hour",
-      "weather.hourly",
-      "weather.hw",
-      "weather.js",
       "weather.md",
-      "weather.mode",
-      "weather.sheet",
-      "weather.today",
       "zone.home",
       "zone.work",
       "number\u002eset_value",
@@ -328,7 +315,7 @@
           "apple/Sources/": 1
         },
         "inventory": {
-          "apple/Sources/": 677
+          "apple/Sources/": 676
         },
         "pantry": {
           "apple/Sources/": 27

@@ -12,7 +12,7 @@
           "length": 250
         },
         "pointer": {
-          "kind": "needle",
+          "kind": "needle", "direction": "toward",
           "value": 1.5
         }
       },

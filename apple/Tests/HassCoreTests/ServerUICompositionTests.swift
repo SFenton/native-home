@@ -128,53 +128,6 @@ import Testing
         #expect(try decode(fixture()).capabilities == P.firstSliceCapabilities)
     }
 
-    @Test func onlyCompatibleModalRootsCanBindAWeatherAtmosphere() throws {
-        let ground = "/document/modals/0/layout/ground"
-        let scene = try value(#"{"type":"scene","preset":"weather-atmosphere@1","sourceId":"source-weather"}"#)
-        let weather = try value("""
-            {"id":"source-weather","kind":"model","model":"home-weather@1",
-             "inputs":{"weatherEntityId":{"type":"literal","value":"weather.demo_home"},"units":"source@1"}}
-            """)
-        let original = try fixture()
-        #expect(try decode(original).document.modals[0].surface.layout.ground == .host)
-        var root = try changing(original, ground, scene)
-        root = try changing(root, presentation + "/appearance", .string("dark"))
-        let sources = try #require(root["document"]?["dataSources"]?.array)
-        root = try changing(root, "/document/dataSources", .array(sources + [weather]))
-        let withoutGround = P.firstSliceCapabilities + ["sh.home-weather@1"]
-        root = try changing(root, "/capabilities", .array(withoutGround.sorted().map(JSONValue.string)))
-        try expect(root, .capabilityManifestMismatch, "/capabilities")
-        let capabilities = withoutGround + ["sh.surface-ground@1"]
-        root = try changing(root, "/capabilities", .array(capabilities.sorted().map(JSONValue.string)))
-        #expect(try decode(root).document.modals[0].surface.layout.ground == .weatherAtmosphere(sourceId: "source-weather"))
-
-        try expect(changing(root, ground + "/sourceId", .string("missing")), .invalidReference, ground + "/sourceId")
-        try expect(changing(root, ground + "/sourceId", .string("source-entity")), .bindingType, ground + "/sourceId")
-        try expect(changing(root, ground + "/preset", .string("unknown@1")), .unknownVariant, ground + "/preset")
-        let incompatible: [(String, JSONValue)] = [("appearance", .string("system")), ("adaptive", .bool(true)), ("fullScreen", .bool(true))]
-        for (field, value) in incompatible {
-            try expect(changing(root, presentation + "/" + field, value), .invalidCombination, ground)
-        }
-        let pageGround = "/document/pages/0/layout/ground"
-        try expect(changing(original, pageGround, scene), .unknownVariant, pageGround)
-        let modal = try #require(root["document"]?["modals"]?.array?.first)
-        let level = try changing(changing(modal, "/presentation", nil), "/id", .string("level-test"))
-        try expect(changing(original, "/document/levels", .array([level])), .unknownVariant, "/document/levels/0/layout/ground")
-    }
-
-    @Test func weatherModeOwnershipIsOptInAndNegotiated() throws {
-        let original = try fixture()
-        let field = presentation + "/weatherModeScope"
-        #expect(try !decode(original).document.modals[0].presentation.scopesWeatherMode)
-        let scoped = try changing(original, field, .string("presentation"))
-        try expect(scoped, .capabilityManifestMismatch, "/capabilities")
-        let capabilities = (P.firstSliceCapabilities + ["sh.weather-mode-scope@1"]).sorted().map(JSONValue.string)
-        let negotiated = try changing(scoped, "/capabilities", .array(capabilities))
-        #expect(try decode(negotiated).document.modals[0].presentation.scopesWeatherMode)
-        try expect(changing(negotiated, field, .string("source")), .unknownVariant, field)
-        try mutation("/document/pages/0/layout/weatherModeScope", .string("presentation"), .unknownField)
-    }
-
     @Test func sheetSubtitleIsAnOptionalTypedRootSlotWithExactCapabilities() throws {
         var root = try fixture()
         var sources = try #require(root["document"]?["dataSources"]?.array)

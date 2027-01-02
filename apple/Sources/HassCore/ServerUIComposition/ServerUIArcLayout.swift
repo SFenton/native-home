@@ -13,6 +13,38 @@ import Foundation
 /// - Progress runs from the curve's `from` end to its `to` end, the reading direction: a right-to-left layout mirrors it, unless the document says
 ///   `mirrors: false`.
 public enum ServerUIArcLayout {
+    public struct WavePoint: Equatable, Sendable {
+        public var x: Double
+        public var y: Double
+        public init(_ x: Double, _ y: Double) { self.x = x; self.y = y }
+    }
+
+    public static func waveform(up: Int?, down: Int?, now: Int?, period: Int, width: Double, height: Double, horizon: Double) -> (points: [WavePoint], marker: WavePoint?) {
+        let p = Double(period), d: Double
+        if let up, let down { d = mod(Double(down - up), p) } else { d = 0 }
+        let valid = up != nil && down != nil && d > 0 && d < p
+        let day = valid ? min(0.98, max(0.02, d / p)) : 0.5
+        let night = 1 - day, pad = 0.1 * height
+        let u = max(0, min(horizon, horizon - pad)), l = max(0, min(height - horizon, height - horizon - pad))
+        let slope = min(u / day, l / night), a = slope * day, b = slope * night
+        func point(_ phase: Double) -> WavePoint {
+            if phase <= 1 { return WavePoint(width * (night / 2 + phase * day), horizon - a * sin(.pi * phase)) }
+            if phase <= 1.5 { return WavePoint(width * (night / 2 + day + (phase - 1) * night), horizon + b * sin(.pi * (phase - 1))) }
+            return WavePoint(width * (phase - 1.5) * night, horizon + b * sin(.pi * (phase - 1)))
+        }
+        var points: [WavePoint] = []
+        for index in 0...64 {
+            let share = Double(index) / 64
+            let phase = share <= night / 2 ? 1.5 + share / night : share <= night / 2 + day ? (share - night / 2) / day : 1 + (share - night / 2 - day) / night
+            points.append(point(phase))
+        }
+        guard valid, let up, let now else { return (points, nil) }
+        let t = mod(Double(now - up), p)
+        let phase = t <= d ? t / d : 1 + (t - d) / (p - d)
+        return (points, point(phase))
+    }
+
+    private static func mod(_ x: Double, _ y: Double) -> Double { let r = x.truncatingRemainder(dividingBy: y); return r < 0 ? r + y : r }
     /// How progress is read.
     public enum Scale: String, CaseIterable, Sendable {
         /// A share from 0 to 1.

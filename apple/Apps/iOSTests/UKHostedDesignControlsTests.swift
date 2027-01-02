@@ -213,33 +213,7 @@ final class UKHostedDesignControlsTests: DemoHouseTestCase {
         XCTAssertTrue(HostedPage.labels(in: dots).contains("3 of 20"), "many pages read as a count")
     }
 
-    func testPagedRowPagesByThreeFingerSwipeAndReportsTheFirstVisibleCell() {
-        let row = UKPagedRowView(itemCount: 10, perPage: 4, animatesPaging: false) { index in
-            let label = UILabel()
-            label.text = "Cell \(index)"
-            return label
-        }
-        var reported = 0
-        row.onFirstVisibleChange = { reported += 1 }
-        let window = host(row, size: CGSize(width: 400, height: 300))
-        defer { window.isHidden = true }
-        row.heightAnchor.constraint(equalToConstant: 60).isActive = true
-        window.rootViewController?.view.layoutIfNeeded()
-        XCTAssertEqual(row.pageCount, 3)
-        XCTAssertEqual(row.firstIndex(ofPage: 1), 4)
-        XCTAssertGreaterThan(row.intrinsicContentSize.height, 0)
-        XCTAssertEqual(row.currentPage, 0)
-        XCTAssertFalse(row.accessibilityScroll(.right), "no page before the first")
-        XCTAssertTrue(row.accessibilityScroll(.left), "left moves forward one page")
-        HostedPage.until { row.currentPage == 1 }
-        XCTAssertEqual(row.currentPage, 1)
-        HostedPage.until { row.firstVisible == 4 }
-        XCTAssertEqual(row.firstVisible, 4, "the page the row settles on is reported as its first cell")
-        XCTAssertGreaterThan(reported, 0)
-        XCTAssertTrue(row.accessibilityScroll(.right), "right moves back")
-        row.accessibilityElements = nil
-        _ = row.accessibilityElements
-    }
+
 
     // MARK: Schedule date fields
 

@@ -12,15 +12,6 @@ extension ServerUICompositionShape {
         ])
     }()
 
-    static let homeWeatherSource: Shape = {
-        object([
-            "id": id, "kind": fixed("model"), "model": fixed("home-weather@1"),
-            "inputs": object([
-                "weatherEntityId": literalEntity, "sunEntityId": .optional(literalEntity),
-                "airQualityEntityId": .optional(literalEntity), "units": fixed("source@1")
-            ])
-        ])
-    }()
     /// A home navigation action, or one chosen by rule (`sh.action-rules@1`).
     static let ruledHomeNavigationAction: Shape = {
         guard case .variant(let key, let variants) = homeNavigationAction else { return homeNavigationAction }
@@ -28,16 +19,5 @@ extension ServerUICompositionShape {
         return .variant(key, variants.merging(["conditional": object([
             "type": fixed("conditional"), "cases": array(object(["when": predicate, "then": homeNavigationAction]), 16, minimum: 1),
             "otherwise": choice])]) { $1 })
-    }()
-    static let weatherProps: Shape = {
-        object([
-            "sourceId": id, "panel": .choice(["hero", "briefing", "hourly", "daily", "highlights"]),
-            "modes": array(.choice(["condition", "precipitation", "wind"]), 3, minimum: 1),
-            "initialMode": .choice(["condition", "precipitation", "wind"]),
-            "highlights": array(.choice(["aqi", "precipitation", "accumulation", "humidity", "cloud",
-                                         "feels", "uv", "wind", "sun", "visibility", "pressure"]), 11),
-            "compactHours": .number(1, 12, integer: true), "regularHours": .number(1, 12, integer: true),
-            "labels": object(["loading": title, "empty": title, "stale": title, "error": title, "open": title])
-        ])
     }()
 }

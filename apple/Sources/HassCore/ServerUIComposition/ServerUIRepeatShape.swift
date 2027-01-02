@@ -7,7 +7,6 @@ import Foundation
 extension ServerUICompositionShape {
     private static let repeatProps: Shape = object([
         "providerId": id, "axis": .choice(ServerUIRepeat.Axis.allCases.map(\.rawValue)), "spacing": space,
-        "recordSet": .optional(.choice(ServerUIRepeat.RecordSet.allCases.map(\.rawValue))),
         "limit": .optional(.number(1, 500, integer: true)),
         "loadMore": .optional(object(["label": .optional(title), "loadingLabel": .optional(title), "retryLabel": .optional(title),
                                       "trigger": .choice(["button", "near-end"])])),

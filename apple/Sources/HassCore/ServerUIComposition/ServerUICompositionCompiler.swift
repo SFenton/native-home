@@ -43,11 +43,7 @@ struct ServerUICompositionCompiler {
     /// Every `push`: its target, pointer, surface kind and originating surface ID.
     private var pushRefs: [(String, String, SurfaceKind, String?)] = []
     private var reads: [(D.Read, String)] = []
-    private var forecastSurfaceIDs: [String: String] = [:]
-    private var forecastSourcesBySurface: [String: Set<String>] = [:]
-    var weatherRecordRefs: [(recordSet: ServerUIRepeat.RecordSet, sourceID: String, pointer: String)] = []
     private var powerRefs: [(String, String, Issue.Code, Bool)] = []
-    private var homeRefs: [(String, String, String)] = []
     private var artworkAssets: [(String, String)] = []
     private var artworkSources: [(String, String)] = []
     private var climateRefs: [(control: ServerUIClimateControl, propsAt: String, sourceAt: String, menusAt: String?)] = []
@@ -189,15 +185,7 @@ struct ServerUICompositionCompiler {
         let updated = timestamp(updatedAt, at: "/updatedAt")
         let published = timestamp(publishedAt, at: "/publishedAt")
         if let updated, let published, updated > published { add(.invalidValue, "/updatedAt") }
-        for (kind, ids) in [("pages", document.pages.map(\.id)), ("modals", document.modals.map(\.id)),
-                            ("levels", document.levels.map(\.id))] {
-            for (index, id) in ids.enumerated() { forecastSurfaceIDs["\(kind)/\(index)"] = id }
-        }
-        for ref in weatherRecordRefs {
-            requireRead(ref.recordSet.capability, sourceID: ref.sourceID, at: ref.pointer)
-        }
         validateReferences(document)
-        document.forecastSourcesBySurface = forecastSourcesBySurface
         validateRouteArguments(try root.field("document").value, document: &document)
         validateChromeContexts(document)
         validateHides(document)
@@ -309,7 +297,7 @@ struct ServerUICompositionCompiler {
             register(surface.id, catalog: "modal", at: m.path("id"))
             if case .inherit = surface.toolbar { add(.invalidCombination, m.path("toolbar")) }
             let presentation = try sheet(m.field("presentation"))
-            if case .weatherAtmosphere = surface.layout.ground,
+            if case .scene = surface.layout.ground,
                presentation.appearance != .dark || presentation.adaptive || presentation.fullScreen {
                 add(.invalidCombination, m.path("layout") + "/ground")
             }
@@ -457,9 +445,30 @@ struct ServerUICompositionCompiler {
             groundPolicy = .host
         } else {
             require("surface-ground")
-            let source = try ground.s("sourceId")
-            homeRefs.append((source, "home-weather@1", ground.path("sourceId")))
-            groundPolicy = .weatherAtmosphere(sourceId: source)
+            let cursor = try ground.field("preset")
+            let preset = try operand(cursor)
+            if let kind = preset.staticKind, kind != .string { add(.bindingType, cursor.pointer) }
+            func validate(_ raw: JSONValue, _ path: String) {
+                if raw["type"]?.string == "literal" {
+                    if let value = raw["value"]?.string, ServerUIScenePreset(rawValue: value) == nil {
+                        add(.invalidValue, path + "/value")
+                    }
+                } else if raw["type"]?.string == "choose" || raw["type"]?.string == "map" {
+                    if let cases = raw["cases"]?.array {
+                        for (index, item) in cases.enumerated() {
+                            if let then = item["then"] { validate(then, path + "/cases/\(index)/then") }
+                        }
+                    }
+                    if let fallback = raw["otherwise"] { validate(fallback, path + "/otherwise") }
+                }
+            }
+            validate(cursor.value, cursor.pointer)
+            if case .item = preset { add(.invalidCombination, cursor.pointer) }
+            if case .index = preset { add(.invalidCombination, cursor.pointer) }
+            if case .section = preset { add(.invalidCombination, cursor.pointer) }
+            if case .control = preset { add(.invalidCombination, cursor.pointer) }
+            if case .param = preset { add(.invalidCombination, cursor.pointer) }
+            groundPolicy = .scene(preset: preset)
         }
         var layout = try D.BodyLayout(padding: insets(c.field("padding")), spacing: space(c.field("spacing")),
                                       maxWidth: width(c.field("maxWidth")), scroll: c.e("scroll"),
@@ -610,8 +619,6 @@ struct ServerUICompositionCompiler {
         if fullScreen { require("full-screen-modal") }
         let groupedReveal = c.value["reveal"] != nil
         if groupedReveal { require("sheet-reveal") }
-        let scopesWeatherMode = c.value["weatherModeScope"] != nil
-        if scopesWeatherMode { require("weather-mode-scope") }
         let subtitle: D.StringValue?
         if c.value["subtitle"] != nil {
             require("sheet-subtitle")
@@ -633,7 +640,7 @@ struct ServerUICompositionCompiler {
             placement: c.e("placement"), grabber: c.e("grabber"), navigation: c.e("navigation"),
             close: .init(visibility: close.e("visibility"), placement: close.e("placement"),
                          rail: close.e("rail"), guardPolicy: close.field("guard").e("type")), adaptive: adaptive, fullScreen: fullScreen,
-            groupedReveal: groupedReveal, scopesWeatherMode: scopesWeatherMode, subtitle: subtitle
+            groupedReveal: groupedReveal, subtitle: subtitle
         )
     }
 
@@ -691,15 +698,6 @@ struct ServerUICompositionCompiler {
             return .deviceProvider(id: id, descriptor: descriptor)
         }
 
-        if model == "home-weather@1" {
-            require("home-weather")
-            let inputs = try c.field("inputs")
-            return try .homeWeather(id: id, configuration: .init(
-                weatherEntityId: homeEntity(inputs.field("weatherEntityId"), domains: ["weather"]),
-                sunEntityId: optionalHomeEntity(inputs, "sunEntityId", domains: ["sun"]),
-                airQualityEntityId: optionalHomeEntity(inputs, "airQualityEntityId", domains: ["sensor"])
-            ))
-        }
         if model == "climate@1" {
             require("climate-source")
             let inputs = try c.field("inputs")
@@ -1162,26 +1160,6 @@ struct ServerUICompositionCompiler {
             }
             forbidRules(in: children, at: c.path("children"))
             return .statusRail(.init(node: node, children: children))
-        case "weather-panel":
-            require("weather-panel"); require("home-weather"); require("bindings")
-            let source = try props.s("sourceId")
-            homeRefs.append((source, "home-weather@1", props.path("sourceId")))
-            let modes: [D.WeatherPanel.Mode] = try props.field("modes").array().map { try $0.enumeration() }
-            let initial: D.WeatherPanel.Mode = try props.e("initialMode")
-            if Set(modes).count != modes.count { add(.invalidCombination, props.path("modes")) }
-            if !modes.contains(initial) { add(.invalidCombination, props.path("initialMode")) }
-            let highlights: [D.WeatherPanel.Highlight] = try props.field("highlights").array().map { try $0.enumeration() }
-            if Set(highlights).count != highlights.count { add(.invalidCombination, props.path("highlights")) }
-            let labels = try props.field("labels")
-            let panel: D.WeatherPanel.Panel = try props.e("panel")
-            let intent = try optionalHomeAction(c)
-            if intent != nil { add(.invalidCombination, c.path("action")) }
-            return try .weatherPanel(.init(
-                node: node, sourceId: source, panel: panel, modes: modes, initialMode: initial, highlights: highlights,
-                compactHours: props.i("compactHours"), regularHours: props.i("regularHours"),
-                labels: .init(loading: labels.s("loading"), empty: labels.s("empty"), stale: labels.s("stale"),
-                              error: labels.s("error"), open: labels.s("open")), action: intent
-            ))
         default: return nil
         }
     }
@@ -2926,10 +2904,6 @@ struct ServerUICompositionCompiler {
                 continue
             }
         }
-        for (id, model, pointer) in homeRefs {
-            guard let source = sources[id] else { add(.invalidReference, pointer); continue }
-            if case .homeWeather = source, model == "home-weather@1" {} else { add(.bindingType, pointer) }
-        }
         for (id, pointer, code, scopedDisc) in powerRefs {
             guard let source = sources[id] else { add(.invalidReference, pointer); continue }
             if scopedDisc {
@@ -3033,7 +3007,7 @@ struct ServerUICompositionCompiler {
                 switch ServerUIModelReads.check(source, path: ref.path, kind: ref.kind) {
                 case .notReadable?: add(.bindingType, sourcePointer)
                 case .issue(let code, let suffix)?: add(code, ref.pointer + suffix)
-                case .needs(let capability)?: requireRead(capability, sourceID: ref.sourceId, at: ref.pointer, path: ref.path)
+                case .needs(let capability)?: require(capability)
                 case nil:
                     if case .roomDevice = source { require("room-device-expressions") }
                 }
@@ -3091,10 +3065,10 @@ struct ServerUICompositionCompiler {
                 } else if read.kind != .string {
                     add(.bindingType, pointer + "/as")
                 }
-            case .climate, .homeWeather, .appState, .pipeline, .roomDevice, .stream:
+            case .climate, .appState, .pipeline, .roomDevice, .stream:
                 switch ServerUIModelReads.check(source, path: read.path, kind: read.kind) {
                 case .issue(let code, let suffix)?: add(code, pointer + suffix)
-                case .needs(let capability)?: requireRead(capability, sourceID: read.sourceId, at: pointer, path: read.path)
+                case .needs(let capability)?: require(capability)
                 default: break
                 }
             case .mediaRemote:
@@ -3143,23 +3117,6 @@ struct ServerUICompositionCompiler {
             add(.invalidReference, "/document/assets/\(index)")
         }
     }
-    /// A forecast needs a surface lifetime. A saved component is inert until its expansion belongs to one.
-    private mutating func requireRead(_ capability: String, sourceID: String, at pointer: String, path: [String] = []) {
-        require(capability)
-        guard ServerUIModelReads.readsForecast(capability, path: path) else { return }
-        let segments = pointer.split(separator: "/", maxSplits: 4)
-        guard segments.count >= 2, segments[0] == "document" else {
-            add(.invalidCombination, pointer)
-            return
-        }
-        if segments[1] == "componentLibrary" { return }
-        guard segments.count >= 3, let id = forecastSurfaceIDs["\(segments[1])/\(segments[2])"] else {
-            add(.invalidCombination, pointer)
-            return
-        }
-        forecastSourcesBySurface[id, default: []].insert(sourceID)
-    }
-
     private mutating func validateSourceCycles() {
         let edges = Dictionary(grouping: dependencies, by: { $0.0 })
         func reaches(_ start: String, _ destination: String) -> Bool {

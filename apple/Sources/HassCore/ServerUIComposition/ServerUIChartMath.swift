@@ -8,6 +8,36 @@ import Foundation
 /// panel made generic (``WeatherPrecipitationTimeline``). The shared evaluation corpus (`ContractCorpus/evaluation/chart-*.json`) pins every
 /// function here with the Studio's numbers, so a published chart draws what the Studio showed. It holds values only: no view, no state.
 public enum ServerUIChartMath {
+    public static func autoDomain(_ values: [Double?], min explicitMin: Double? = nil, max explicitMax: Double? = nil,
+                                  padding: Double = 0.1, step: Double? = nil, includeZero: Bool = false) -> (min: Double, max: Double)? {
+        var known = values.compactMap { $0 }.filter(\.isFinite)
+        if includeZero { known.append(0) }
+        if known.isEmpty { return explicitMin != nil && explicitMax != nil && explicitMin! < explicitMax! ? (explicitMin!, explicitMax!) : nil }
+        var low = known.min()!, high = known.max()!
+        if low == high { let width = step ?? 1; low -= width; high += width }
+        let pad = (high - low) * padding
+        low -= pad; high += pad
+        if let step, step > 0 { low = (low / step).rounded(.down) * step; high = (high / step).rounded(.up) * step }
+        if let explicitMin { low = explicitMin }
+        if let explicitMax { high = explicitMax }
+        guard low.isFinite, high.isFinite, low < high else { return nil }
+        return (low, high)
+    }
+
+    public static func baseline(base: Double, top: Double) -> Double { min(top, max(base, 0)) }
+
+    public struct Tangent: Equatable, Sendable { public let first: Double; public let second: Double }
+    public static func tangents(_ values: [Double]) -> [Double] {
+        guard values.count > 1 else { return values.map { _ in 0 } }
+        let slopes = zip(values, values.dropFirst()).map { $1 - $0 }
+        var result = [Double](repeating: 0, count: values.count)
+        result[0] = slopes[0]; result[values.count - 1] = slopes.last!
+        for index in 1..<(values.count - 1) {
+            let left = slopes[index - 1], right = slopes[index]
+            if left * right <= 0 { result[index] = 0 } else { result[index] = 2 / (1 / left + 1 / right) }
+        }
+        return result
+    }
     /// The factors a two-step axis tries at each power of ten, in order.
     public static let axisFactors: [Double] = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 10]
     private static let epsilon = 1e-9
@@ -103,7 +133,14 @@ public enum ServerUIChartMath {
 
     /// A number with up to `digits` fraction digits and `en-US` grouping, a tie going away from zero.
     public static func axisNumber(_ value: Double, digits: Int) -> String {
-        WeatherFormat.number(value, digits: digits) ?? ""
+        guard value.isFinite else { return "" }
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = digits
+        formatter.minimumFractionDigits = 0
+        formatter.roundingMode = .halfUp
+        return formatter.string(from: NSNumber(value: value == 0 ? 0 : value)) ?? ""
     }
 
     /// An axis label or a spoken value: `pattern` with `{value}` replaced by the number.
@@ -143,7 +180,7 @@ public enum ServerUIChartMath {
             let unknown = value.map { !$0.isFinite } ?? true
             let percent = scaledPercent(value, top: top, base: base)
             return BarMark(index: index, x: Double(index) * (column + gap), width: column,
-                           height: unknown ? minimum : max(percent > 0 ? minimum : 0, height * percent / 100), unknown: unknown)
+                           height: unknown ? minimum : (value.map { $0 == 0 } == true ? 0 : max(minimum, height * abs(scaledPercent(value, top: top, base: base) - scaledPercent(0, top: top, base: base)) / 100)), unknown: unknown)
         }
     }
 

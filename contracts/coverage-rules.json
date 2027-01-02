@@ -28,7 +28,6 @@
       "apple/Sources/HassUI/App/Shell/PageChromeTitle.swift",
       "apple/Sources/HassUI/App/Shell/ProfileButton.swift",
       "apple/Sources/HassUI/App/Shell/ShellHeaderGrouping.swift",
-      "apple/Sources/HassUI/Features/Home/Weather/WeatherAtmosphereStyle.swift",
       "apple/Sources/HassUI/Features/Login/SignInLayoutPlan.swift"
     ],
     "unmeasured": [
@@ -65,14 +64,7 @@
       "apple/Sources/HassUI/Features/Gallery/GalleryAvatarPhotos.swift",
       "apple/Sources/HassUI/Features/Gallery/GalleryHouse.swift",
       "apple/Sources/HassUI/Features/Gallery/GalleryReset.swift",
-      "apple/Sources/HassUI/Features/Gallery/WeatherFixtureCaller.swift",
-      "apple/Sources/HassUI/Features/Gallery/WeatherFixtures.swift",
       "apple/Sources/HassUI/Features/Home/HomeColumns.swift",
-      "apple/Sources/HassUI/Features/Home/Weather/WeatherCardContent.swift",
-      "apple/Sources/HassUI/Features/Home/Weather/WeatherCarouselPaging.swift",
-      "apple/Sources/HassUI/Features/Home/Weather/WeatherChartText.swift",
-      "apple/Sources/HassUI/Features/Home/Weather/WeatherHourlyMode.swift",
-      "apple/Sources/HassUI/Features/Home/Weather/WeatherSymbols.swift",
       "apple/Sources/HassUI/Features/HouseConfig/HouseConfigCopy.swift",
       "apple/Sources/HassUI/Features/HouseConfig/HouseLayoutState.swift",
       "apple/Sources/HassUI/Features/HouseConfig/HouseLayoutSummary.swift",

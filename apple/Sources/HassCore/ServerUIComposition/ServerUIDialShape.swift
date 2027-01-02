@@ -18,7 +18,11 @@ extension ServerUICompositionShape {
             "kind": fixed("tick"), "value": operand, "inner": dialShare, "outer": dialShare, "width": .number(0.5, 8, integer: false), "ink": inkSlot
         ]),
         "needle": object([
-            "kind": fixed("needle"), "value": operand, "ink": inkSlot, "tailInk": inkSlot, "dotInk": inkSlot, "animates": .optional(.bool)
+            "kind": fixed("needle"), "value": operand, "ink": inkSlot, "tailInk": inkSlot, "dotInk": inkSlot, "animates": .optional(.bool),
+            "direction": .choice(["toward", "from"])
+        ]),
+        "arrow": object([
+            "kind": fixed("arrow"), "value": operand, "ink": inkSlot, "animates": .optional(.bool), "direction": .choice(["toward", "from"])
         ])
     ])
 
@@ -45,6 +49,9 @@ extension ServerUICompositionShape {
                 "props": object([
                     "sweep": object(["start": .number(-360, 360, integer: false), "length": .number(1, 360, integer: false)]),
                     "scale": .optional(.choice(ServerUIDialLayout.Scale.allCases.map(\.rawValue))),
+                    "domain": .optional(object(["min": operand, "max": operand])),
+                    "marks": .optional(array(object(["value": operand, "inner": dialShare, "outer": dialShare,
+                        "width": .number(0.5, 8, integer: false), "ink": inkSlot]), 8, minimum: 1)),
                     "aspect": .optional(.number(0.5, 2, integer: false)), "centerY": .optional(dialShare),
                     "size": .optional(object([
                         "points": .number(16, 512, integer: false),
@@ -59,21 +66,29 @@ extension ServerUICompositionShape {
                     ])),
                     "flag": .optional(object(["at": dialShare, "ink": inkSlot])),
                     "center": .optional(array(dialLine, 3, minimum: 1)),
+                    "textAt": .optional(object(["share": .optional(dialShare), "offset": .optional(.number(-64, 64, integer: false))])),
                     "mirrors": .optional(.bool)
                 ]),
                 "a11y": meterAccessibility
             ]),
             "arc-track": node("arc-track", [
                 "props": object([
-                    "curve": object(["from": arcPoint, "control": arcPoint, "to": arcPoint]),
+                    "curve": .optional(object(["from": arcPoint, "control": arcPoint, "to": arcPoint])),
+                    "waveform": .optional(object([
+                        "crossings": object(["up": operand, "down": operand, "periodMinutes": .optional(.number(1, 10080, integer: true))]),
+                        "above": object(["ink": inkSlot, "fill": .optional(inkSlot)]),
+                        "below": object(["ink": inkSlot, "fill": .optional(inkSlot)])
+                    ])),
                     "box": array(.number(1, 1_000, integer: false), 2, minimum: 2),
                     "maxWidth": .optional(.number(16, 1_024, integer: false)),
-                    "ink": inkSlot, "width": .number(0.5, 8, integer: false),
+                    "ink": .optional(inkSlot), "width": .number(0.5, 8, integer: false),
                     "dash": .optional(array(.number(0.5, 32, integer: false), 2, minimum: 2)),
                     "horizon": .optional(object(["from": arcPoint, "to": arcPoint, "ink": inkSlot, "width": .number(0.5, 8, integer: false)])),
                     "progress": .optional(operand),
                     "scale": .optional(.choice(ServerUIArcLayout.Scale.allCases.map(\.rawValue))),
-                    "marker": .optional(object(["size": .number(6, 32, integer: false), "ink": inkSlot])),
+                    "marker": .optional(object(["size": .number(6, 32, integer: false), "ink": inkSlot,
+                        "glow": .optional(object(["ink": inkSlot, "radius": .number(1, 32, integer: false), "pulses": .optional(.bool)]))])),
+                    "labels": .optional(object(["up": textValue(.text(40, blank: false)), "down": textValue(.text(40, blank: false)), "ink": .optional(inkSlot)])),
                     "mirrors": .optional(.bool)
                 ]),
                 "a11y": meterAccessibility

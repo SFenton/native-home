@@ -86,63 +86,9 @@ final class ServerUIPreviewPlaceholderTests: XCTestCase {
                        "Items already present are not added twice.")
     }
 
-    func testPlaceholderReadersApproveOnlyTheDocumentsSourcesAndStayOffline() async throws {
-        let document = try Self.publication().document
-        let weather = UKServerUIPreviewPlaceholders.weatherReader(for: document)
-        XCTAssertEqual(weather.entityIds, ["weather.demo_forecast"])
-        XCTAssertFalse(weather.isConnected)
-        do {
-            _ = try await weather.forecast(entityId: "weather.demo_forecast", kind: .hourly)
-            XCTFail("A placeholder never answers a forecast")
-        } catch { XCTAssertEqual(error as? ServerUIWeatherReader.Failure, .unapprovedEntity) }
 
-    }
 
     // MARK: Hosted UX and accessibility
 
-    func testPlaceholderStatesDrawAtIPhoneDuoAndIPadWidths() async throws {
-        let source = HouseConfigSource.active
-        let original = source.current
-        GalleryHouse.install(into: source)
-        defer { source.set(original) }
-        let publication = try Self.publication()
-        let partition = try ServerUIPublicationPartition(server: HassServer(baseURL: URL(string: "https://preview.invalid")!))
-        let stager = try ServerUIAssetStager(partition: partition, partitionDirectory: partition.storageDirectory(in: directory),
-            transport: ServerUIAssetTransport(server: HassServer(baseURL: URL(string: "https://preview.invalid")!),
-                                              tokenProvider: { throw URLError(.notConnectedToInternet) }))
-        let assets = try await stager.stage(publication, documentDigest: publication.documentSha256)
-        let viewer = try XCTUnwrap(DemoHouse.config.chores.people.first)
-        for (family, size) in [("iPhone", CGSize(width: 390, height: 844)), ("Duo", CGSize(width: 466, height: 678)),
-                               ("iPad", CGSize(width: 820, height: 1180))] {
-            let store = EntityStore()
-            store.replaceAll([
-                EntityState(entityId: "weather.demo_forecast", state: "rainy",
-                            attributes: ["temperature": .number(18), "temperature_unit": .string("°C")]),
-            ])
-            let fixtures = try UKServerUIPreviewFixtures(configuration: .init(viewerUserID: viewer.haUserId, administrator: false), store: store)
-            let prepared = try UKServerUIPreview.Prepared(publication: publication, context: fixtures.context, assets: assets,
-                backdrop: ServerUIRendererFixture.backdrop(), renderDirectory: directory,
-                weatherReader: UKServerUIPreviewPlaceholders.weatherReader(for: publication.document),
-                fixtures: fixtures)
-            let renderer = prepared.renderer
-            let window = HostedPage.show(renderer, size: HostedPage.inScene(size))
-            defer { window.isHidden = true }
-            HostedPage.layoutTracked()
-            let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage, family)
-            XCTAssertNil(fixtures.context.connection, family)
 
-            let weather = try XCTUnwrap(renderer.bindings.weather["fixture-weather"], family)
-            XCTAssertTrue(weather.offline, family)
-            XCTAssertNotNil(page.nodes["fixture-summary"]?.view, family)
-
-            let row = try XCTUnwrap(page.nodes["fixture-vacation-check"]?.view, family)
-            let check = try XCTUnwrap(HostedPage.descendants(of: row).compactMap { $0 as? UKVacationChecklistRow }.first
-                                      ?? row as? UKVacationChecklistRow, family)
-            let toggle = try XCTUnwrap(check.accessibilityElements?.first as? UIView, family)
-            XCTAssertEqual(toggle.accessibilityLabel, "Placeholder task", family)
-            XCTAssertEqual(toggle.accessibilityValue, "Unavailable", family)
-            XCTAssertTrue(toggle.accessibilityTraits.contains(.notEnabled), family)
-            XCTAssertTrue(check.bounds.width > 0 && check.bounds.width <= size.width, family)
-        }
-    }
 }

@@ -27,6 +27,11 @@ struct UKChartContent: Equatable {
     /// The width of a line and whether each known point gets a dot.
     var lineWidth: CGFloat
     var dots: Bool
+    var interpolation: ServerUIChart.Line.Interpolation = .linear
+    var axisSide: ServerUIChart.Axis.Side = .leading
+    var zeroLine: ServerUIChart.ZeroLine?
+    var thresholds: [ServerUIChart.Threshold] = []
+    var thresholdValues: [Double?] = []
     /// Which labels under the plot show.
     var labels: ServerUIChart.Labels
     /// The colour of the marks, and the optional inks of the grid, the labels and an unknown bar's stub.

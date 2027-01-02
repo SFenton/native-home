@@ -56,8 +56,8 @@ enum UKServerUIDataParts {
                 points = ServerUIChart.sourcePoints(limit: limit, label: label, value: value, records: records(of: providerId, in: renderer), in: reader)
             }
             let content = content(chart, points: points, reader: reader)
-            let pattern = chart.axis?.pattern ?? "{value}"
-            let digits = chart.axis?.digits ?? content.digits
+            let pattern = chart.readout?.pattern ?? chart.axis?.pattern ?? "{value}"
+            let digits = chart.readout?.digits ?? chart.axis?.digits ?? content.digits
             let speech = UKChartSpeech(
                 label: words(chart.label, name: "label", memories: memories, in: renderer, fallback: chart.node.title) ?? chart.node.title,
                 series: ServerUIChartMath.seriesText(points, pattern: pattern, digits: digits, unknownText: chart.emptyText),
@@ -73,6 +73,8 @@ enum UKServerUIDataParts {
         switch chart.domain {
         case .ceiling(let step, let lowest, let highest): top = ServerUIChartMath.ceilingDomain(peak: peak, step: step, min: lowest, max: highest)
         case .fixed(let lowest, let highest): (base, top) = (lowest, highest)
+        case .auto(let min, let max, let padding, let step, let includeZero):
+            if let range = ServerUIChartMath.autoDomain(points.map(\.value), min: number(min, in: reader), max: number(max, in: reader), padding: padding, step: step, includeZero: includeZero) { (base, top) = (range.min, range.max) }
         case .twoStep(let minimumStep, let maximumDigits, let factors):
             let axis = ServerUIChartMath.twoStepDomain(total: peak, minimumStep: number(minimumStep, in: reader) ?? 0.01, maximumFractionDigits: maximumDigits,
                                                        factors: factors ?? ServerUIChartMath.axisFactors)
@@ -83,12 +85,18 @@ enum UKServerUIDataParts {
         if let axis = chart.axis, let pattern = axis.pattern {
             levelTexts = ServerUIChartMath.axisLevels(axis.levels, top: top, base: base).map { ServerUIChartMath.axisText(pattern: pattern, value: $0, digits: digits) }
         }
-        let value = UKChartContent(
+        var value = UKChartContent(
             mark: chart.mark, points: points, top: top, base: base, levelTexts: levelTexts, gridLines: chart.axis?.levels ?? 0, height: CGFloat(chart.height),
             gap: CGFloat(chart.bar?.gap ?? 2), radius: CGFloat(chart.bar?.radius ?? 2), minimum: CGFloat(chart.bar?.minimum ?? 2),
             lineWidth: CGFloat(chart.line?.width ?? 2), dots: chart.line?.dots ?? false, labels: chart.labels,
             tint: UKStyledText.color(chart.tint), gridInk: chart.axis?.gridInk.map(UKStyledText.color), labelInk: chart.axis?.labelInk.map(UKStyledText.color),
             unknownInk: chart.bar?.unknownInk.map(UKStyledText.color), emptyText: chart.emptyText)
+        value.interpolation = chart.line?.interpolation ?? .linear
+        value.axisSide = chart.axis?.side ?? .leading
+        value.zeroLine = chart.zeroLine
+        value.thresholds = chart.thresholds
+        value.thresholdValues = chart.thresholds.map { number($0.value, in: reader) }
+        if case .auto = chart.domain, top <= base { value.points = [] }
         return (value, digits)
     }
 
@@ -100,8 +108,14 @@ enum UKServerUIDataParts {
         entry.bag.observe { [weak view, weak renderer] in
             guard let view, let renderer else { return }
             let reader = renderer.reader()
-            let reading = UKGaugeReading(value: number(gauge.value, in: reader), spanStart: number(gauge.span?.start, in: reader),
-                                         spanSize: number(gauge.span?.size, in: reader))
+            var value = number(gauge.value, in: reader), start = number(gauge.span?.start, in: reader), size = number(gauge.span?.size, in: reader)
+            if let domain = gauge.domain {
+                guard let ends = ServerUIValueDomain.ends(domain, in: reader) else { view.apply(gauge, reading: UKGaugeReading(), speech: .hidden); return }
+                value = ServerUIValueDomain.share(value, min: ends.min, max: ends.max)
+                if let startValue = start { let share = ServerUIValueDomain.share(startValue, min: ends.min, max: ends.max); if let share { start = share } }
+                if let sizeValue = size { size = sizeValue / (ends.max - ends.min) }
+            }
+            let reading = UKGaugeReading(value: value, spanStart: start, spanSize: size)
             let speech: UKGaugeSpeech
             switch gauge.accessibility {
             case .hidden: speech = .hidden
@@ -137,7 +151,14 @@ enum UKServerUIDataParts {
             }
             var spoken: (label: D.StringValue, value: D.StringValue?)?
             if case .value(let label, let value) = dial.accessibility { spoken = (label, value) }
-            view.apply(dial, reading: UKDialReading(value: number(dial.pointer?.value, in: reader), lines: lines),
+            var value = number(dial.pointer?.value, in: reader)
+            if let domain = dial.domain { if let ends = ServerUIValueDomain.ends(domain, in: reader) { value = ServerUIValueDomain.share(value, min: ends.min, max: ends.max) } else { value = nil } }
+            let marks = dial.marks.map { mark -> Double? in
+                let value = number(mark.value, in: reader)
+                guard let domain = dial.domain, let ends = ServerUIValueDomain.ends(domain, in: reader) else { return dial.domain == nil ? value : nil }
+                return ServerUIValueDomain.share(value, min: ends.min, max: ends.max)
+            }
+            view.apply(dial, reading: UKDialReading(value: value, lines: lines, marks: marks),
                        speech: speech(spoken, title: dial.node.title, memories: memories, in: renderer))
         }
     }
@@ -337,7 +358,18 @@ enum UKServerUIDataParts {
             guard let view, let renderer else { return }
             var spoken: (label: D.StringValue, value: D.StringValue?)?
             if case .value(let label, let value) = arc.accessibility { spoken = (label, value) }
-            view.apply(arc, progress: number(arc.progress, in: renderer.reader()), speech: speech(spoken, title: arc.node.title, memories: memories, in: renderer))
+            let reader = renderer.reader()
+            if case .waveform(let value) = arc.shape {
+                if let labels = arc.labels {
+                    view.labelTexts = (words(labels.up, name: "up", memories: memories, in: renderer, fallback: "") ?? "",
+                                       words(labels.down, name: "down", memories: memories, in: renderer, fallback: "") ?? "")
+                }
+                let clock = reader.clock
+                func moment(_ operand: ServerUIOperand) -> Int? { guard case .string(let text)? = operand.evaluate(reader).json, let clock else { return nil }; return ServerUIZonedTime.resolved(text, clock: clock) }
+                let now = clock.flatMap { ServerUIZonedTime.resolved($0.now, clock: $0) }
+                view.waveform = ServerUIArcLayout.waveform(up: moment(value.up), down: moment(value.down), now: now, period: value.periodMinutes * 60, width: arc.box.width, height: arc.box.height, horizon: arc.horizon?.line.from.y ?? arc.box.height / 2)
+            }
+            view.apply(arc, progress: number(arc.progress, in: reader), speech: speech(spoken, title: arc.node.title, memories: memories, in: renderer))
         }
     }
 }

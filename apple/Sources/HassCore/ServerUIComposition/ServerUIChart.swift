@@ -43,6 +43,7 @@ public struct ServerUIChart: Equatable, Sendable {
         case ceiling(step: Double, min: Double, max: Double)
         /// From `min` to `max`.
         case fixed(min: Double, max: Double)
+        case auto(min: ServerUIOperand?, max: ServerUIOperand?, padding: Double, step: Double?, includeZero: Bool)
         /// Two equal "nice" steps (a factor times a power of ten) up to a top at least the highest value; no step below `minimumStep`, no label with more
         /// than `maximumFractionDigits` places.
         case twoStep(minimumStep: ServerUIOperand, maximumFractionDigits: Int, factors: [Double]?)
@@ -50,6 +51,8 @@ public struct ServerUIChart: Equatable, Sendable {
 
     /// The labels beside the plot and the lines across it.
     public struct Axis: Equatable, Sendable {
+        public enum Side: String, Sendable { case leading, trailing }
+        public var side: Side = .leading
         /// How many levels the axis has, from its top to its base.
         public var levels: Int
         /// The pattern of a label, holding `{value}` once; `nil` draws lines and no labels.
@@ -93,6 +96,8 @@ public struct ServerUIChart: Equatable, Sendable {
 
     /// What a line, or the edge of an area, looks like.
     public struct Line: Equatable, Sendable {
+        public enum Interpolation: String, Sendable { case linear, monotone }
+        public var interpolation: Interpolation = .linear
         /// The width in points.
         public var width: Double?
         /// Whether each known value gets a dot.
@@ -124,6 +129,30 @@ public struct ServerUIChart: Equatable, Sendable {
     public var bar: Bar?
     /// The look of a line (a line or an area).
     public var line: Line?
+    public struct ZeroLine: Equatable, Sendable {
+        public var ink: ServerUIInk
+        public var width: Double
+        public var dash: [Double]?
+        public init(ink: ServerUIInk, width: Double = 1, dash: [Double]? = nil) { self.ink = ink; self.width = width; self.dash = dash }
+    }
+    public struct Threshold: Equatable, Sendable {
+        public var value: ServerUIOperand
+        public var ink: ServerUIInk
+        public var width: Double
+        public var dash: [Double]?
+        public var label: ServerUICompositionDocument.StringValue?
+        public init(value: ServerUIOperand, ink: ServerUIInk, width: Double = 1, dash: [Double]? = nil, label: ServerUICompositionDocument.StringValue? = nil) {
+            self.value = value; self.ink = ink; self.width = width; self.dash = dash; self.label = label
+        }
+    }
+    public struct Readout: Equatable, Sendable {
+        public var pattern: String
+        public var digits: Int?
+        public init(pattern: String, digits: Int? = nil) { self.pattern = pattern; self.digits = digits }
+    }
+    public var zeroLine: ZeroLine?
+    public var thresholds: [Threshold] = []
+    public var readout: Readout?
     /// The plot's height in points.
     public var height: Double
     /// Which labels under the plot show.
@@ -215,6 +244,8 @@ public struct ServerUIChart: Equatable, Sendable {
     public var sourceIds: Set<String> {
         var ids = Set<String>()
         if case .twoStep(let step, _, _) = domain { ids.formUnion(step.sourceIds) }
+        if case .auto(let min, let max, _, _, _) = domain { for operand in [min, max].compactMap({ $0 }) { ids.formUnion(operand.sourceIds) } }
+        for threshold in thresholds { ids.formUnion(threshold.value.sourceIds); if let label = threshold.label { ids.formUnion(ServerUIStringResolver.sourceIds(label)) } }
         if case .source(_, _, let label, let value) = series { ids.formUnion(label.sourceIds); ids.formUnion(value.sourceIds) }
         ids.formUnion(ServerUIStringResolver.sourceIds(self.label))
         return ids

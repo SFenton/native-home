@@ -425,7 +425,7 @@ public final class AppSession {
         // Nothing of the signed-out person's face stays on the device: every cached photo, file and in-memory image.
         avatars.removeAll()
         TodoItemsCache().clear()
-        WeatherForecastDiskCache().clear()
+        if let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first { try? FileManager.default.removeItem(at: cache.appending(path: "WeatherForecasts.json")) }
         UserDefaults.standard.removeObject(forKey: ChoresModel.viewerDefaultsKey)
         // Remembered sheet heights and chrome go too (owner, 2026-10-26: "we clear everything on sign-out").
         SheetMemory.clearAll()

@@ -15,6 +15,9 @@ final class UKDialFaceView: UIView {
         var ticks: ServerUIDial.Ticks?
         var pointer: ServerUIDial.Pointer?
         var flag: ServerUIDial.Flag?
+        var marks: [ServerUIDial.Mark] = []
+        var markValues: [Double?] = []
+        var sweep: ServerUIDialLayout.Sweep = .init(start: 0, length: 360)
         /// Where the dial's top left stands in the face, which is as big as the room the dial is in.
         var origin = CGPoint.zero
     }
@@ -56,6 +59,17 @@ final class UKDialFaceView: UIView {
             ring.lineWidth = CGFloat(ticks.width)
             UKStyledText.color(ticks.ink).resolvedColor(with: traits).setStroke()
             ring.stroke()
+        }
+        for (mark, value) in zip(content.marks, content.markValues) {
+            guard let value else { continue }
+            let share = min(1, max(0, value))
+            let radius = content.layout.radius
+            let angle = (content.sweep.start + share * content.sweep.length) * .pi / 180
+            let x = content.layout.cx, y = content.layout.cy
+            let path = UIBezierPath()
+            path.move(to: CGPoint(x: content.origin.x + x + cos(angle) * radius * mark.inner, y: content.origin.y + y + sin(angle) * radius * mark.inner))
+            path.addLine(to: CGPoint(x: content.origin.x + x + cos(angle) * radius * mark.outer, y: content.origin.y + y + sin(angle) * radius * mark.outer))
+            path.lineWidth = CGFloat(mark.width); UKStyledText.color(mark.ink).resolvedColor(with: traits).setStroke(); path.stroke()
         }
         if case .tick(_, _, _, let width, let ink)? = content.pointer, let lit = content.layout.lit {
             let tick = path([lit])

@@ -60,28 +60,6 @@ public struct ServerUIRepeat: Equatable, Sendable {
     /// The direction the cells run.
     public enum Axis: String, CaseIterable, Sendable { case horizontal, vertical }
 
-    /// A closed, typed list from a model that already owns its state.
-    public enum RecordSet: String, CaseIterable, Sendable {
-        /// The ordered sentences of the frozen local-day briefing from `home-weather@1`.
-        case weatherBriefing = "weather-briefing"
-        /// The hourly condition readings from the same forecast store.
-        case weatherHourly = "weather-hourly"
-
-        var capability: String {
-            switch self {
-            case .weatherBriefing: ServerUIModelReads.weatherBriefingReads
-            case .weatherHourly: ServerUIModelReads.weatherHourlyRecords
-            }
-        }
-
-        var itemShape: ServerUIFlowShape {
-            switch self {
-            case .weatherBriefing: .record(["text": .text])
-            case .weatherHourly: .record(["time": .text, "symbol": .text, "temperature": .text, "spoken": .text])
-            }
-        }
-    }
-
     /// Optional presentation choices for an authored Repeat, independent of its record source.
     public struct Presentation: Equatable, Sendable {
         /// Present the loading templates as decoration, with one spoken loading label.
@@ -154,10 +132,8 @@ public struct ServerUIRepeat: Equatable, Sendable {
 
     /// The node's id, title and layout.
     public let node: ServerUICompositionDocument.Node
-    /// The source: a records pipeline, or the model named by `recordSet`.
+    /// The source: a records pipeline.
     public var providerId: String
-    /// The model record set, or `nil` for a records pipeline.
-    public var recordSet: RecordSet?
     /// The direction the cells run.
     public var axis: Axis
     /// The points between cells.
@@ -193,10 +169,9 @@ public struct ServerUIRepeat: Equatable, Sendable {
     /// Creates a repeat.
     public init(node: ServerUICompositionDocument.Node, providerId: String, axis: Axis, spacing: ServerUICompositionDocument.Space, limit: Int = maximumCells,
                 placeholderCount: Int? = nil, words: Words, children: [ServerUICompositionDocument.Component],
-                recordSet: RecordSet? = nil, presentation: Presentation = .init()) {
+                presentation: Presentation = .init()) {
         self.node = node
         self.providerId = providerId
-        self.recordSet = recordSet
         self.axis = axis
         self.spacing = spacing
         self.limit = limit

@@ -12,16 +12,18 @@ import Foundation
 public struct ServerUIDial: Equatable, Sendable {
     /// What points at the value.
     public enum Pointer: Equatable, Sendable {
+        public enum Direction: String, Sendable { case toward, from }
         /// One lit tick across the ring, between `inner` and `outer` (shares of the radius).
         case tick(value: ServerUIOperand, inner: Double, outer: Double, width: Double, ink: ServerUIInk)
         /// The one closed needle style: a head, a tail and a dot, in three inks. It turns to the value and, on a full turn, the short way round
         /// unless Reduce Motion is on or `animates` is false.
-        case needle(value: ServerUIOperand, ink: ServerUIInk, tailInk: ServerUIInk, dotInk: ServerUIInk, animates: Bool)
+        case needle(value: ServerUIOperand, ink: ServerUIInk, tailInk: ServerUIInk, dotInk: ServerUIInk, animates: Bool, direction: Direction)
+        case arrow(value: ServerUIOperand, ink: ServerUIInk, animates: Bool, direction: Direction)
 
         /// The operand the pointer reads.
         public var value: ServerUIOperand {
             switch self {
-            case .tick(let value, _, _, _, _), .needle(let value, _, _, _, _): value
+            case .tick(let value, _, _, _, _), .needle(let value, _, _, _, _, _), .arrow(let value, _, _, _): value
             }
         }
     }
@@ -137,6 +139,18 @@ public struct ServerUIDial: Equatable, Sendable {
     public var sweep: ServerUIDialLayout.Sweep
     /// How the pointer's value is read.
     public var scale: ServerUIDialLayout.Scale
+    public var domain: ServerUIValueDomain?
+    public struct Mark: Equatable, Sendable {
+        public var value: ServerUIOperand
+        public var inner: Double
+        public var outer: Double
+        public var width: Double
+        public var ink: ServerUIInk
+        public init(value: ServerUIOperand, inner: Double, outer: Double, width: Double, ink: ServerUIInk) {
+            self.value = value; self.inner = inner; self.outer = outer; self.width = width; self.ink = ink
+        }
+    }
+    public var marks: [Mark] = []
     /// Width over height, 0.5 to 2.
     public var aspect: Double
     /// How far down the height the centre sits, 0 to 1.
@@ -186,6 +200,8 @@ public struct ServerUIDial: Equatable, Sendable {
     /// The source ids the dial reads.
     public var sourceIds: Set<String> {
         var ids = pointer?.value.sourceIds ?? []
+        if let domain { ids.formUnion(domain.sourceIds) }
+        for mark in marks { ids.formUnion(mark.value.sourceIds) }
         for line in center { ids.formUnion(ServerUIStringResolver.sourceIds(line.value)) }
         if case .value(let label, let spoken) = accessibility {
             ids.formUnion(ServerUIStringResolver.sourceIds(label))
@@ -207,7 +223,8 @@ public struct ServerUIDial: Equatable, Sendable {
     public func layoutInput(width: Double, value: Double?, rtl: Bool) -> ServerUIDialLayout.Input {
         let placed: ServerUIDialLayout.Pointer? = switch pointer {
         case .tick(_, let inner, let outer, _, _)?: .init(kind: .tick, value: value, inner: inner, outer: outer)
-        case .needle?: .init(kind: .needle, value: value)
+        case .needle(_, _, _, _, _, let direction)?: .init(kind: .needle, value: value, from: direction == .from)
+        case .arrow(_, _, _, let direction)?: .init(kind: .arrow, value: value, from: direction == .from)
         case nil: nil
         }
         return ServerUIDialLayout.Input(width: width, aspect: aspect, centerY: centerY, sweep: sweep, scale: scale, ring: ticks?.ring, pointer: placed,

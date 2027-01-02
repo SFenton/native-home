@@ -200,7 +200,7 @@ final class UKServerUIProductionProviders: UKServerUIAccountProvider {
             model: FeedbackFormModel(kind: kind, services: FeedbackServices(filer: filer)), platform: platform,
             isCurrentSession: current) { [connection] traits in
                 FeedbackDiagnosticsCollector(platform: platform, traits: .init(
-                    dynamicTypeSize: WeatherCarouselPaging.dynamicTypeSize(traits.preferredContentSizeCategory),
+                    dynamicTypeSize: traits.preferredContentSizeCategory.ukDynamicTypeSize,
                     colorScheme: traits.userInterfaceStyle == .dark ? .dark : .light,
                     regularWidth: traits.horizontalSizeClass == .regular,
                     voiceOver: UIAccessibility.isVoiceOverRunning,

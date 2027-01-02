@@ -25,7 +25,7 @@
     'NavigationGlass', 'ArcSpinner', 'GlassTile', 'StateTile', 'TileGrid', 'ChipRail', 'ModuleList', 'SettingsSection', 'PageSectionHeader',
     'HassModal', 'SheetCloseItem', 'FloatingActionBar', 'FilterSheet', 'OptionPickerSheet', 'StatusPill', 'InfoBox',
     'PrimaryButton', 'SegmentedChoice', 'Toggle', 'Slider', 'BrightnessTile', 'ThermostatDial', 'ContentGate', 'ImageCard',
-    'ModalTabBar', 'TabBar', 'AlarmPanel', 'NavigationFlyout', 'ReconnectingArc', 'ScheduleDateFields', 'FormField', 'Alert', 'WeatherCard',
+    'ModalTabBar', 'TabBar', 'AlarmPanel', 'NavigationFlyout', 'ReconnectingArc', 'ScheduleDateFields', 'FormField', 'Alert', 'HomeCard',
     'ConfirmationDialog', 'ContentUnavailableView', 'SettingsLinkRow', 'TextToolbarButtons', 'FullScreenCover',
   ];
 

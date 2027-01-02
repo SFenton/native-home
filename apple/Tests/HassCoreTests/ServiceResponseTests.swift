@@ -19,6 +19,6 @@ final class ServiceResponseTests: XCTestCase {
         let envelope: JSONValue = .object(["response": .object(["service_response": direct])])
         XCTAssertEqual(RecipeParsing.payload(envelope), direct)
         let forecasts: JSONValue = .object(["demo_weather": .object(["forecast": .array([])])])
-        XCTAssertEqual(try WeatherForecast.extract(from: .object(["service_response": forecasts]), entityId: "demo_weather", kind: .daily), [])
+        XCTAssertEqual(forecasts.peelingServiceResponse(), forecasts)
     }
 }

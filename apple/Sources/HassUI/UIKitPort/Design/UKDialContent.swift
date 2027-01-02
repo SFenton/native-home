@@ -16,5 +16,6 @@ enum UKDialLineValue: Equatable {
 struct UKDialReading: Equatable {
     var value: Double?
     var lines: [UKDialLineValue] = []
+    var marks: [Double?] = []
 }
 #endif

@@ -71,15 +71,12 @@
 | [Ingredient row, fact list, chip flow](food/recipe-ingredient-row/recipe-ingredient-row.html) | `recipe-ingredient-row` | shipped | iphone, duo, ipad |  |
 | [Suggested recipes carousel (paged)](food/suggested-recipes-carousel/suggested-recipes-carousel.html) | `suggested-recipes-carousel` | shipped | iphone, duo, ipad |  |
 
-## home (5)
+## home (2)
 
 | Mockup | Id | Status | Surfaces | Relations |
 |---|---|---|---|---|
 | [Guests Staying Over section](rooms/guest-presence-section/guest-presence-section.html) | `guest-presence-section` | shipped | iphone, duo, ipad |  |
 | [Status rail (chips)](chips/status-rail/status-rail.html) | `status-rail` | shipped | iphone, duo, ipad |  |
-| [Weather card (header, hourly carousel)](weather/weather-summary-card/weather-summary-card.html) | `weather-summary-card` | shipped | iphone, duo, ipad | opens `weather-sheet` |
-| [Weather sheet: highlight and metric tiles](weather/weather-highlights-tiles/weather-highlights-tiles.html) | `weather-highlights-tiles` | shipped | iphone, duo, ipad |  |
-| [Weather sheet: hourly panel (Conditions, Precipitation, Wind)](weather/weather-hourly-panel/weather-hourly-panel.html) | `weather-hourly-panel` | shipped | iphone, duo, ipad |  |
 
 ## inventory (2)
 

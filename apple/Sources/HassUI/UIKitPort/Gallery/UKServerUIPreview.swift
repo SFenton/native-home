@@ -49,20 +49,23 @@ final class UKServerUIPreview: UIViewController {
 
         init(publication: ServerUICompositionPublication, context: UKContext,
              assets: ServerUIStagedAssets, backdrop: HouseBackdropStore, renderDirectory: URL,
-             cameraPool: StreamPool = .shared, weatherReader: ServerUIWeatherReader? = nil,
-             fixtures: UKServerUIPreviewFixtures? = nil, live: UKServerUIPreviewLiveProviders.Supply? = nil) throws {
+             cameraPool: StreamPool = .shared, fixtures: UKServerUIPreviewFixtures? = nil, live: UKServerUIPreviewLiveProviders.Supply? = nil) throws {
             try fixtures?.prepare(publication, backdrop: backdrop)
+             let collections = try live?.collections ?? fixtures?.collections(for: publication.document) ?? [:]
+             let records = live?.records ?? fixtures?.records ?? .init()
+             let localState = try fixtures?.localState(for: publication.document)
+             let settings = live?.settings ?? fixtures?.settings ?? [:]
+             let shellHeader = live?.shellHeader ?? fixtures?.header
+             let account: (any UKServerUIAccountProvider)? = live?.account ?? fixtures
+             let responder = live?.responder ?? fixtures?.caller
             renderer = try UKServerUIRenderer(publication: publication, context: context, backdrop: backdrop,
-                collections: live?.collections ?? fixtures?.collections(for: publication.document) ?? [:],
-                records: live?.records ?? fixtures?.records ?? .init(), localState: fixtures?.localState(for: publication.document),
+                 collections: collections, records: records, localState: localState,
                 bedroomProviders: live?.bedrooms ?? [:], remoteProviders: live?.remotes ?? [:],
-                deviceResponder: live?.responder ?? fixtures?.caller,
+                 deviceResponder: responder,
                 canEditBedroom: live?.canEditBedroom ?? (fixtures?.configuration.administrator == true),
                 stagedAssetURL: { [assets] id in assets.assets.first { $0.id == id }?.fileURL },
                 viewerResidentId: { live?.viewerResidentId() ?? fixtures?.viewerKey },
-                cameraPool: cameraPool, weatherReader: weatherReader,
-                accountProvider: live?.account ?? fixtures,
-                settingsProviders: live?.settings ?? fixtures?.settings ?? [:], shellHeader: live?.shellHeader ?? fixtures?.header)
+                 cameraPool: cameraPool, accountProvider: account, settingsProviders: settings, shellHeader: shellHeader)
             renderer.scopedCollection = { [weak renderer, weak fixtures] source, presentation, frame in
                 guard let renderer, let fixtures, let value = renderer.navigation.snapshot.presentations.first(where: { $0.id == presentation }) else { return nil }
                 return fixtures.scopedCollection(source, document: renderer.publication.document, presentation: presentation, frame: frame,
@@ -369,8 +372,6 @@ final class UKServerUIPreview: UIViewController {
             return try Prepared(publication: publication,
                 context: live?.context ?? fixtures?.context ?? UKContext(store: entities, caller: stateCaller),
                 assets: assets, backdrop: backdrop, renderDirectory: directory,
-                weatherReader: live?.weatherReader(for: publication.document) ?? fixtures?.weatherReader(for: publication.document)
-                    ?? UKServerUIPreviewPlaceholders.weatherReader(for: publication.document),
                 fixtures: fixtures,
                 live: liveProviders?.supply(for: publication, blur: backdrop.blur))
         } catch {

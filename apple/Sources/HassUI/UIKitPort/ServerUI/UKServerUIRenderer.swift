@@ -135,7 +135,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     /// Resolves an app's artwork URL from its provider id and app id; never an authored URL.
     let remoteArtwork: (String, String) -> URL?
     var stagedAssetURL: (String) -> URL?
-    private let weatherReader: ServerUIWeatherReader?
     /// The id of the resident whose room the room nodes treat as current, if known.
     let viewerResidentId: () -> String?
     private static let barHeight = UINavigationBar().sizeThatFits(CGSize(width: 1000, height: 1000)).height
@@ -212,8 +211,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
 
     /// The compiler-admitted source identity for records shown by `repeatNode`, or `nil` for an unsupported declaration.
     func repeatRecordIdentity(_ repeatNode: ServerUIRepeat) -> ServerUIRepeatRecordIdentity? {
-        guard repeatNode.recordSet == nil,
-              case .pipeline(_, let flow)? = publication.document.dataSources.first(where: { $0.id == repeatNode.providerId }) else {
+        guard case .pipeline(_, let flow)? = publication.document.dataSources.first(where: { $0.id == repeatNode.providerId }) else {
             return nil
         }
 
@@ -244,16 +242,9 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     private func repeatRows(_ repeatNode: ServerUIRepeat, page: UKServerUIPage?) -> (ServerUIRowCollection.Phase?, [JSONValue]) {
-        switch repeatNode.recordSet {
-        case .some(let recordSet):
-            guard let weather = bindings.weather[repeatNode.providerId] else { return (.unavailable, []) }
-            let (phase, values) = weather.records(recordSet, limit: repeatNode.limit)
-            return (phase, values)
-        case nil:
-            guard let collection = flowCollection(repeatNode.providerId, page: page) else { return (nil, []) }
-            let projected = callRunner.engine.store.project(pipelineKey(repeatNode.providerId, page: page), collection.records)
-            return (collection.phase, projected)
-        }
+        guard let collection = flowCollection(repeatNode.providerId, page: page) else { return (nil, []) }
+        let projected = callRunner.engine.store.project(pipelineKey(repeatNode.providerId, page: page), collection.records)
+        return (collection.phase, projected)
     }
 
     /// Runs before UIKit mutates a stack, including the custom interactive edge pop.
@@ -322,7 +313,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
          viewerResidentId: @escaping () -> String? = { nil },
          vacuums: UKServerUIVacuumEnvironment = .init(),
          cameraPool: StreamPool = .shared,
-         weatherReader: ServerUIWeatherReader? = nil,
          accountProvider: (any UKServerUIAccountProvider)? = nil,
          settingsProviders: [String: any UKServerUISettingsProvider] = [:],
          shellHeader: UKServerUIShellHeaderSource? = nil,
@@ -335,6 +325,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                            store: context.store, formFlowHost: formFlowHost,
                            accountProvider: accountProvider, settingsProviders: settingsProviders,
                            shellHeader: shellHeader)
+        if publication.document.modals.contains(where: { if case .scene = $0.surface.layout.ground { true } else { false } }) { Task { _ = await UKSceneShaderCache.shared.outcome() } }
         self.settingsProviders = settingsProviders
         if let scheduleStore { self.scheduleStore = scheduleStore }
         else if let store = context.caller as? any HassScheduleStoring { self.scheduleStore = store }
@@ -374,8 +365,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         self.remoteProviders = remoteProviders
         self.remoteArtwork = remoteArtwork
         self.stagedAssetURL = stagedAssetURL
-        self.weatherReader = weatherReader
-        try Self.validateWeatherProvider(publication.document, context: context, reader: weatherReader)
         self.viewerResidentId = viewerResidentId
         self.publication = publication
         self.collections = prepared.collections
@@ -396,7 +385,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         bindings = UKServerUIBindings(sources: publication.document.dataSources, context: pageContext,
                                       bedroomProviders: prepared.bedrooms, bedroomRegistry: prepared.bedroomRegistry,
                                       remoteProviders: prepared.remotes,
-                                      deviceProviders: prepared.domain, vacuums: vacuums, cameraPool: cameraPool, weatherReader: weatherReader)
+                                      deviceProviders: prepared.domain, vacuums: vacuums, cameraPool: cameraPool)
         try bindings.validateBedroomSources(publication.document.dataSources)
         notificationSource = UKServerUINotificationSource(push: context.push)
         callRunner = UKServerUICallRunner(context: pageContext)
@@ -467,7 +456,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                         bedroomProviders nextBedrooms: [String: UKServerUIBedroomProvider]? = nil,
                         remoteProviders nextRemotes: [String: ServerUIRemoteSession]? = nil,
                         canEditBedroom nextCanEditBedroom: Bool? = nil) throws {
-        try Self.validateWeatherProvider(candidate.document, context: pageContext, reader: weatherReader)
         let prepared = try prepareDeviceProviders(candidate, collections: nextCollections, bedrooms: nextBedrooms, remotes: nextRemotes,
                                                   canEditBedroom: nextCanEditBedroom)
         let replacementRecords = nextRecords ?? records
@@ -568,7 +556,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
             }
         }
         try validateActionRebindings(candidate.document)
-        try validateHomeRebindings(candidate.document)
         // A map gesture, draft, report route or pending command keeps its exact attachment and ancestors.
         // Rejecting the affected surface edit is deliberately stricter than silently losing its interaction state.
         for surface in publication.document.surfaces {
@@ -596,15 +583,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
     }
 
     /// Runs before adoption, including replacement publications; missing reads cannot replace a last-good page.
-    private static func validateWeatherProvider(_ document: D, context: UKContext, reader: ServerUIWeatherReader?) throws {
-        for (index, source) in document.dataSources.enumerated() {
-            guard case .homeWeather(_, let configuration) = source else { continue }
-            let available = reader.map { $0.entityIds.contains(configuration.weatherEntityId) } ?? (context.connection != nil)
-            guard available else {
-                throw UKServerUIRendererError(code: .unavailableSource, pointer: "/document/dataSources/\(index)")
-            }
-        }
-    }
 
     private var hasFocusedBedroomInput: Bool {
         func focused(_ view: UIView) -> Bool { view.isFirstResponder || view.subviews.contains(where: focused) }
@@ -751,56 +729,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         return result
     }
 
-    private struct HomeAttachment: Equatable {
-        let surfaceID: String
-        let path: [String]
-        let component: D.Component
-        var sourceID: String {
-            switch component {
-            case .weatherPanel(let panel): panel.sourceId
-            default: ""
-            }
-        }
-    }
 
-    private func validateHomeRebindings(_ candidate: D) throws {
-        func attachments(_ document: D) -> [String: HomeAttachment] {
-            var result: [String: HomeAttachment] = [:]
-            func visit(_ components: [D.Component], surfaceID: String, path: [String] = []) {
-                for (index, component) in components.enumerated() {
-                    let path = path + ["\(component.node.id):\(index)"]
-                    switch component {
-                    case .weatherPanel:
-                        result[component.node.id] = .init(surfaceID: surfaceID, path: path, component: component)
-                    default: break
-                    }
-                    visit(component.childComponents, surfaceID: surfaceID, path: path)
-                }
-            }
-            for surface in document.surfaces {
-                visit(surface.components, surfaceID: surface.id)
-            }
-            return result
-        }
-        let controllers = stacks.values.flatMap(\.viewControllers) + (modal?.viewControllers ?? [])
-        let interacting = Set(controllers.compactMap { $0 as? UKServerUIPage }.flatMap { page in
-            page.nodes.values.compactMap { entry -> String? in
-                // Visible weather policies are immutable until Shell can migrate paging/focus state.
-                if let panel = entry.view as? UKServerUIWeatherPanel, panel.window != nil { return panel.definition.sourceId }
-                return nil
-            }
-        })
-        let nextSources = Dictionary(uniqueKeysWithValues: candidate.dataSources.map { ($0.id, $0) })
-        for id in interacting where bindings.definitions[id] != nextSources[id] {
-            throw blocked("/document/dataSources")
-        }
-        let next = attachments(candidate)
-        for (id, current) in attachments(publication.document) where current != next[id] {
-            if interacting.contains(current.sourceID) {
-                throw blocked("/document/dataSources")
-            }
-        }
-    }
 
     /// Reconciles only a durably accepted candidate. Unchanged page/node/action-model identities are retained.
     func apply(publication candidate: ServerUICompositionPublication, backdrop: HouseBackdropStore,
@@ -992,6 +921,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let previous = allPages.compactMap { $0 as? UKServerUIPage }
         defer { retireRemovedBedroomDrafts(previous) }
         let snapshot = navigation.snapshot
+        for page in previous { page.setSceneCovered(page.presentationID.map { $0 != snapshot.presentations.last?.id } ?? false) }
         let roots: [ServerUINavigationState.Root] = publication.document.navigation.tabs.isEmpty
             ? [.initial] : publication.document.navigation.tabs.map { .tab($0.id) }
         for root in roots {
@@ -1070,8 +1000,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 }
             }
         }
-        let weatherModeScope = (existing.first as? UKServerUIPage)?.weatherModeScope
-            ?? (modalDefinition?.presentation.scopesWeatherMode == true ? UKServerUIWeatherModeScope() : nil)
         var desired: [UIViewController] = []
         for (depth, id) in path.enumerated() {
             let surface = presentation != nil && depth == 0 ? modalDefinition?.surface
@@ -1101,7 +1029,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 let page = UKServerUIPage(surface: surface, context: context, root: root, presentationID: presentation,
                     depth: depth, inheritedGroups: inherited, close: close, renderer: self,
                     columnPlaceholder: presentation == nil ? publication.document.pages.first { $0.id == id }?.columnPlaceholder : nil,
-                    weatherModeScope: weatherModeScope,
                     authoredSheetSubtitle: subtitle)
                 page.frameWasModal = publication.document.modals.contains { $0.id == id }
                 page.visitPending = depth == path.count - 1 && publication.document.pages.contains { $0.id == id }
@@ -2096,7 +2023,6 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         let root = UKServerUIPage(surface: definition.surface, context: pageContext.with { $0.surface = .sheet },
                                   root: navigation.snapshot.selection, presentationID: instance, depth: 0,
                                   inheritedGroups: inherited, close: definition.presentation.close, renderer: self,
-                                  weatherModeScope: definition.presentation.scopesWeatherMode ? UKServerUIWeatherModeScope() : nil,
                                   authoredSheetSubtitle: definition.presentation.subtitle)
         if definition.presentation.adaptive {
             adaptive = .init(id: instance, owner: page, pages: [root])

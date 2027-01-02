@@ -27,7 +27,7 @@ struct ServerUILayoutCorpusTests {
         let url = ServerUIContractCorpusTests.directory.appendingPathComponent("index.json")
         guard let data = try? Data(contentsOf: url), let index = try? JSONDecoder().decode(Index.self, from: data) else { return [] }
         let families = ["tab-blocks-", "tab-bar-", "tab-fallback-", "overlay-", "tile-parts-", "tile-look-", "badge-",
-                        "surface-ground-", "weather-mode-scope-", "form-presentation-"]
+                        "surface-ground-", "form-presentation-"]
         return index.cases.filter { item in
             let stem = item.file.split(separator: "/").last.map(String.init)?.replacingOccurrences(of: "pending-", with: "") ?? ""
             return families.contains { stem.hasPrefix($0) }

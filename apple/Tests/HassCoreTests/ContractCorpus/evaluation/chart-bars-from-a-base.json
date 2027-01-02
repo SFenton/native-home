@@ -1,7 +1,7 @@
 {
   "format": 1,
   "name": "chart-bars-from-a-base",
-  "note": "On an axis from -20 to 40, 10 stands at half the plot.",
+  "note": "On an axis from -20 to 40, 10 stands at half the plot and spans one sixth from zero.",
   "subject": {
     "chart": {
       "op": "bars",
@@ -23,7 +23,7 @@
         {
           "x": 0,
           "width": 80,
-          "height": 38,
+          "height": 12.666666919999997,
           "unknown": false
         }
       ]

@@ -314,7 +314,7 @@ enum ServerUICompositionShape {
         if page { fields["foldSides"] = .optional(.choice(["auto"])) }
         if modal {
             fields["ground"] = .either(text: fixed("host"), object: .variant("type", [
-                "scene": object(["type": fixed("scene"), "preset": fixed("weather-atmosphere@1"), "sourceId": id])
+                "scene": object(["type": fixed("scene"), "preset": operand])
             ]))
         }
         return object(fields)
@@ -344,7 +344,6 @@ enum ServerUICompositionShape {
                 "type": fixed("sheet"), "width": .choice(["form", "page"]),
                 "adaptive": .optional(.bool), "fullScreen": .optional(.bool),
                 "reveal": .optional(.choice(["grouped"])),
-                "weatherModeScope": .optional(.choice(["presentation"])),
                 "subtitle": .optional(textValue(.text(240, blank: true))),
                 "height": .variant("type", [
                     "full": object(["type": fixed("full")]),
@@ -404,7 +403,6 @@ enum ServerUICompositionShape {
         .variant("kind", [
             "ha-entity": object(["id": id, "kind": fixed("ha-entity"), "entityId": value(literal: .text(160, blank: false))]),
             "model": .variant("model", [
-                "home-weather@1": homeWeatherSource,
                 "climate@1": object([
                     "id": id, "kind": fixed("model"), "model": fixed("climate@1"), "inputs": climateInputs
                 ]),
@@ -641,7 +639,6 @@ enum ServerUICompositionShape {
             "component-ref": componentRef,
             "schedule-editor": node("schedule-editor", ["props": .scheduleEditor]),
             "status-rail": node("status-rail", ["props": object([:]), "children": array(.component, 20)]),
-            "weather-panel": node("weather-panel", ["props": weatherProps, "action": .optional(homeNavigationAction)]),
             "climate-control": node("climate-control", ["props": climateProps, "action": .optional(homeNavigationAction)]),
             "dial-control": .dialControl(
                 ordinary: dialControlNode(base, title: "dial-control"),

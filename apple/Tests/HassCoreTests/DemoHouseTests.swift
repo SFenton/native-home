@@ -149,9 +149,9 @@ struct DemoHouseTests {
 
     @Test func scopesFacadesToTheDemoHouse() {
         let demoWeather = DemoHouse.config.home.weatherEntityId
-        let seen = HouseConfigSource.$scoped.withValue(DemoHouse.source) { HomeConfig.weatherEntityId }
+        let seen = HouseConfigSource.$scoped.withValue(DemoHouse.source) { (HouseConfigSource.active.read { $0.home.weatherEntityId } ?? "") }
         #expect(seen == demoWeather)
-        let unscoped = HouseConfigSource.$scoped.withValue(HouseConfigSource()) { HomeConfig.weatherEntityId }
+        let unscoped = HouseConfigSource.$scoped.withValue(HouseConfigSource()) { (HouseConfigSource.active.read { $0.home.weatherEntityId } ?? "") }
         #expect(unscoped.isEmpty, "Without a document the facade answers empty, never house data")
     }
 

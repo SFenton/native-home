@@ -936,7 +936,7 @@
    "name": "PagedRowMetrics",
    "kind": "enum",
    "file": "apple/Sources/HassDesign/PagedRowMetrics.swift",
-   "pattern": "weather",
+   "pattern": "page-indicator",
    "tests": {
     "swift": [
      "PagedRow"
@@ -1000,6 +1000,66 @@
    "tests": {
     "swift": [
      "RoomPalette"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "SceneClock",
+   "kind": "struct",
+   "file": "apple/Sources/HassDesign/Scene/SceneClock.swift",
+   "pattern": "scene-ground",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "ScenePalette",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/Scene/ScenePalette.swift",
+   "pattern": "scene-ground",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "SceneShaderSource",
+   "kind": "enum",
+   "file": "apple/Sources/HassDesign/Scene/SceneShaderSource.swift",
+   "pattern": "scene-ground",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "SceneUniforms",
+   "kind": "struct",
+   "file": "apple/Sources/HassDesign/Scene/SceneShaderSource.swift",
+   "pattern": "scene-ground",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
+    ],
+    "journeys": []
+   }
+  },
+  {
+   "name": "SceneVertex",
+   "kind": "struct",
+   "file": "apple/Sources/HassDesign/Scene/SceneShaderSource.swift",
+   "pattern": "scene-ground",
+   "tests": {
+    "swift": [
+     "HassDesignTests"
     ],
     "journeys": []
    }

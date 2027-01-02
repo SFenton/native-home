@@ -42,15 +42,13 @@
       "patterns": [
         "status-rail",
         "dynamic-grid",
-        "weather",
         "video-player",
         "page-backdrop"
       ],
       "presentedFrom": [],
       "presents": [
         "security-system-sheet",
-        "video-player",
-        "weather-sheet"
+        "video-player"
       ],
       "devices": [
         "iphone",
@@ -1326,59 +1324,6 @@
       "mockup": "pages/watch/watch-app/watch-app.html",
       "status": "placeholder",
       "note": "Stub only. Planned scope (security, open contacts, lights count, favourite toggles) is not built; do not invent screens.",
-      "weight": 3
-    },
-    {
-      "id": "weather-sheet",
-      "kind": "modal",
-      "area": "home",
-      "title": "Weather sheet (forecast, always dark)",
-      "path": "modals/home/weather-sheet",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherSheet.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherViews.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherAtmosphereView.swift"
-      ],
-      "docs": [
-        ".agents/patterns/weather.md",
-        ".agents/design/direction-g.md"
-      ],
-      "patterns": [
-        "weather",
-        "modal-sheet"
-      ],
-      "presentedFrom": [
-        "home",
-        "weather-summary-card"
-      ],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "always-dark",
-      "statesHint": [
-        "loading",
-        "loaded",
-        "error",
-        "empty",
-        "condition gradients (clear, cloudy, rain, snow, storm, fog, night)",
-        "no AQI",
-        "ax5 (one column)",
-        "Today briefing panel (severity|none|hazard)",
-        "seven-day panel (range rails, precipitation chance)"
-      ],
-      "motionHint": [
-        "rain and snow decoration: slow streaks, still frame under Reduce Motion; none with Reduce Transparency",
-        "compass needle and chart bars: no animation under Reduce Motion"
-      ],
-      "inFlight": null,
-      "owner": "home-weather",
-      "mockup": "modals/home/weather-sheet/weather-sheet.html",
-      "status": "shipped",
-      "presentation": "sheet (page, large, dark)",
-      "deviceNote": "Page sheet on iPad; dark in either system appearance (condition gradient is the ground).",
       "weight": 3
     },
     {
@@ -3830,51 +3775,6 @@
       "weight": 1
     },
     {
-      "id": "weather-highlights-tiles",
-      "kind": "component",
-      "area": "home",
-      "title": "Weather sheet: highlight and metric tiles",
-      "path": "components/weather/weather-highlights-tiles",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherSheet.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherViews.swift",
-        "apple/Sources/HassCore/Weather/WeatherDialSpecs.swift"
-      ],
-      "docs": [
-        ".agents/patterns/weather.md",
-        ".agents/patterns/dial.md"
-      ],
-      "patterns": [
-        "weather",
-        "dynamic-grid",
-        "dial"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "always-dark",
-      "statesHint": [
-        "wind (compass)",
-        "pressure gauge",
-        "sun arc",
-        "AQI",
-        "chance",
-        "accumulation",
-        "wide tiles span 2",
-        "one column at AX5"
-      ],
-      "motionHint": [],
-      "inFlight": null,
-      "owner": "home-weather",
-      "mockup": "components/weather/weather-highlights-tiles/weather-highlights-tiles.html",
-      "status": "shipped",
-      "weight": 1
-    },
-    {
       "id": "dial-arc-track",
       "kind": "component",
       "area": "design",
@@ -3883,15 +3783,13 @@
       "sources": [
         "apple/Sources/HassUI/UIKitPort/Design/UKDialView.swift",
         "apple/Sources/HassUI/UIKitPort/Design/UKArcTrackView.swift",
-        "apple/Sources/HassCore/ServerUIComposition/ServerUIDialLayout.swift",
-        "apple/Sources/HassCore/Weather/WeatherDialSpecs.swift"
+        "apple/Sources/HassCore/ServerUIComposition/ServerUIDialLayout.swift"
       ],
       "docs": [
         ".agents/patterns/dial.md"
       ],
       "patterns": [
         "dial",
-        "weather",
         "motion"
       ],
       "presentedFrom": [],
@@ -3917,98 +3815,6 @@
       "mockup": "components/controls/dial-arc-track/dial-arc-track.html",
       "status": "shipped",
       "weight": 1
-    },
-    {
-      "id": "weather-hourly-panel",
-      "kind": "component",
-      "area": "home",
-      "title": "Weather sheet: hourly panel (Conditions, Precipitation, Wind)",
-      "path": "components/weather/weather-hourly-panel",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherSheet.swift",
-        "apple/Sources/HassUI/Features/Home/Weather/WeatherHourlyMode.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherViews.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherCarousel.swift"
-      ],
-      "docs": [
-        ".agents/patterns/weather.md"
-      ],
-      "patterns": [
-        "weather"
-      ],
-      "presentedFrom": [],
-      "presents": [],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "always-dark",
-      "statesHint": [
-        "conditions",
-        "precipitation",
-        "wind",
-        "placeholder hours",
-        "ax5"
-      ],
-      "motionHint": [
-        "mode switch is a content change; bar chart static"
-      ],
-      "inFlight": null,
-      "owner": "home-weather",
-      "mockup": "components/weather/weather-hourly-panel/weather-hourly-panel.html",
-      "status": "shipped",
-      "weight": 1
-    },
-    {
-      "id": "weather-summary-card",
-      "kind": "component",
-      "area": "home",
-      "title": "Weather card (header, hourly carousel)",
-      "path": "components/weather/weather-summary-card",
-      "sources": [
-        "apple/Sources/HassUI/UIKitPort/Design/UKCarouselView.swift",
-        "apple/Sources/HassUI/Features/Home/Weather/WeatherCardContent.swift",
-        "apple/Sources/HassUI/UIKitPort/Features/Home/UKWeatherCarousel.swift",
-        "apple/Sources/HassUI/Features/Home/Weather/WeatherSymbols.swift"
-      ],
-      "docs": [
-        ".agents/patterns/weather.md",
-        ".agents/design/weather-card-header.md"
-      ],
-      "patterns": [
-        "weather"
-      ],
-      "presentedFrom": [],
-      "presents": [
-        "weather-sheet"
-      ],
-      "devices": [
-        "iphone",
-        "duo",
-        "ipad"
-      ],
-      "appearance": "dark-page",
-      "statesHint": [
-        "loading (placeholders)",
-        "loaded",
-        "error",
-        "empty",
-        "night variant",
-        "long condition (ticker, option D)",
-        "narrow (Duo half)",
-        "ax5 (stacked header)",
-        "reduce-motion"
-      ],
-      "motionHint": [
-        "page-by-page hourly carousel (`scrollTargetBehavior(.paging)`)",
-        "option D: condition ticker 30 pt/s, 1.5 s holds, three passes then rests; pauses on scroll and off screen"
-      ],
-      "inFlight": null,
-      "owner": "home-weather",
-      "mockup": "components/weather/weather-summary-card/weather-summary-card.html",
-      "status": "shipped",
-      "weight": 2
     },
     {
       "id": "alarm-panel",
@@ -8312,32 +8118,6 @@
       "shippedIn": "#164"
     },
     {
-      "id": "weather-card-header",
-      "kind": "proposal",
-      "area": "proposals",
-      "title": "Weather Card Header",
-      "path": "proposals/weather-card-header",
-      "sources": [],
-      "status": "decided",
-      "decision": ".agents/design/weather-card-header.md",
-      "mockup": "proposals/weather-card-header/weather-card-header.html",
-      "note": "Option D (2026-10-22).",
-      "shippedIn": "#143"
-    },
-    {
-      "id": "weather-chevron-contrast",
-      "kind": "proposal",
-      "area": "proposals",
-      "title": "Weather chevron contrast",
-      "path": "proposals/weather-chevron-contrast",
-      "sources": [],
-      "status": "decided",
-      "decision": ".agents/design/weather-chevron-contrast.md",
-      "mockup": "proposals/weather-chevron-contrast/weather-chevron-contrast.html",
-      "note": "Option A (2026-10-27).",
-      "shippedIn": "#183"
-    },
-    {
       "id": "widgets-push-siri-watch",
       "kind": "proposal",
       "area": "proposals",
@@ -8590,6 +8370,30 @@
       "status": "decided",
       "mockup": "proposals/bed-tile-glyph-tint/bed-tile-glyph-tint.html",
       "note": "Task bed-tile-span. Parked by the app-UI gate (route=session); the owner picked C (colour by state) on 2026-11-19 over A (grey) and B (one fixed colour per bed). A state style rule gains an optional glyphTint (sh.state-style-glyph-tint@1): Studio schema plus a small generic native change. Rule: .agents/design/state-glyph-tint.md. Built: lane claude/state-glyph-tint."
+    },
+    {
+      "id": "scene-ground",
+      "kind": "modal",
+      "area": "home",
+      "title": "Atmospheric scene sheet",
+      "path": "modals/home/scene-ground",
+      "sources": [
+        "apple/Sources/HassUI/UIKitPort/Design/UKSceneGroundView.swift"
+      ],
+      "docs": [
+        ".agents/patterns/scene-ground.md"
+      ],
+      "patterns": [
+        "scene-ground"
+      ],
+      "devices": [
+        "iphone",
+        "duo",
+        "ipad"
+      ],
+      "appearance": "dark-sheet",
+      "mockup": "modals/home/scene-ground/scene-ground.html",
+      "status": "shipped"
     }
   ]
 }

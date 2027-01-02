@@ -11599,60 +11599,30 @@
       }
     },
     {
-      "file": "reject/pending-dial-text-place-share-and-offset.json",
-      "outcome": "reject",
-      "note": "The barometer's place: the block's centre half way down the height, then 4 points lower.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true
+      "file": "accept/dial-text-place-share-and-offset.json",
+      "outcome": "accept",
+      "note": "The barometer's place: the block's centre half way down the height, then 4 points lower."
     },
     {
-      "file": "reject/pending-dial-text-place-offset-only.json",
-      "outcome": "reject",
-      "note": "An offset alone: the ring's centre, then 4 points lower.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true
+      "file": "accept/dial-text-place-offset-only.json",
+      "outcome": "accept",
+      "note": "An offset alone: the ring's centre, then 4 points lower."
     },
     {
-      "file": "reject/pending-dial-text-place-share-only.json",
-      "outcome": "reject",
-      "note": "A share alone: half way down, no offset.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true
+      "file": "accept/dial-text-place-share-only.json",
+      "outcome": "accept",
+      "note": "A share alone: half way down, no offset."
     },
     {
-      "file": "reject/pending-dial-text-place-negative-offset.json",
-      "outcome": "reject",
-      "note": "An offset may go up.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true
+      "file": "accept/dial-text-place-negative-offset.json",
+      "outcome": "accept",
+      "note": "An offset may go up."
     },
     {
       "file": "reject/dial-text-place-states-neither.json",
       "outcome": "reject",
       "note": "A place states a share or an offset: an empty one says nothing.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/textAt"
       }
@@ -11662,12 +11632,6 @@
       "outcome": "reject",
       "note": "A share of the height is 0 to 1.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/textAt/share"
       }
@@ -11677,12 +11641,6 @@
       "outcome": "reject",
       "note": "An offset is at most 64 points either way.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "limit_exceeded",
         "pointer": "/document/pages/2/components/0/props/textAt/offset"
       }
@@ -11692,12 +11650,6 @@
       "outcome": "reject",
       "note": "A place needs lines to place.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_combination",
         "pointer": "/document/pages/2/components/0/props/textAt"
       }
@@ -11707,12 +11659,6 @@
       "outcome": "reject",
       "note": "A place has its own fields only.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/textAt/align"
       }
@@ -11722,12 +11668,6 @@
       "outcome": "reject",
       "note": "An offset is a number.",
       "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/6",
-        "capability": "sh.dial-text-place@1"
-      },
-      "pending": true,
-      "studioIssue": {
         "code": "invalid_value",
         "pointer": "/document/pages/2/components/0/props/textAt/offset"
       }
@@ -13288,122 +13228,6 @@
       }
     },
     {
-      "file": "reject/pending-surface-ground-weather-atmosphere.json",
-      "outcome": "reject",
-      "note": "A modal-root Weather atmosphere binds to the existing home-weather model and requires the surface-ground target capability.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/surface-ground-weather-appearance.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "invalid_combination",
-        "pointer": "/document/modals/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-adaptive.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "invalid_combination",
-        "pointer": "/document/modals/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-fullscreen.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "invalid_combination",
-        "pointer": "/document/modals/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-missing.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses a missing source binding.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "invalid_reference",
-        "pointer": "/document/modals/0/layout/ground/sourceId"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-wrong-model.json",
-      "outcome": "reject",
-      "note": "The sheet atmosphere refuses a wrong-model source binding.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "binding_type",
-        "pointer": "/document/modals/0/layout/ground/sourceId"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-on-page.json",
-      "outcome": "reject",
-      "note": "An ordinary page cannot author a Weather scene as its ground.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "unknown_variant",
-        "pointer": "/document/pages/0/layout/ground"
-      }
-    },
-    {
-      "file": "reject/surface-ground-weather-on-level.json",
-      "outcome": "reject",
-      "note": "A sheet level cannot author a Weather scene as its ground.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/13",
-        "capability": "sh.surface-ground@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "unknown_variant",
-        "pointer": "/document/levels/0/layout/ground"
-      }
-    },
-    {
       "file": "reject/pending-pinned-create-actions-only.json",
       "outcome": "reject",
       "note": "A pinned bar with only create actions needs no Search provider.",
@@ -13621,47 +13445,6 @@
       "studioIssue": {
         "code": "unknown_field",
         "pointer": "/document/pages/2/components/0/props/presentation/headerStyle"
-      }
-    },
-    {
-      "file": "reject/pending-weather-mode-scope-presentation.json",
-      "outcome": "reject",
-      "note": "A modal opts into one Weather mode selection per source for each sheet presentation.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
-        "capability": "sh.weather-mode-scope@1"
-      },
-      "pending": true
-    },
-    {
-      "file": "reject/weather-mode-scope-other-value.json",
-      "outcome": "reject",
-      "note": "The presentation scope accepts only the literal presentation.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
-        "capability": "sh.weather-mode-scope@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "unknown_variant",
-        "pointer": "/document/modals/0/presentation/weatherModeScope"
-      }
-    },
-    {
-      "file": "reject/weather-mode-scope-on-page.json",
-      "outcome": "reject",
-      "note": "Weather mode scope belongs to a modal presentation, never a page.",
-      "issue": {
-        "code": "unsupported_capability",
-        "pointer": "/capabilities/15",
-        "capability": "sh.weather-mode-scope@1"
-      },
-      "pending": true,
-      "studioIssue": {
-        "code": "unknown_field",
-        "pointer": "/document/pages/0/weatherModeScope"
       }
     },
     {
@@ -13892,62 +13675,6 @@
       "file": "accept/grid-navigation-items-room-collection.json",
       "outcome": "accept",
       "note": "Tile Grid populates navigation items from the same typed room collection as the legacy picker."
-    },
-    {
-      "file": "accept/weather-current-text.json",
-      "outcome": "accept",
-      "note": "Ordinary Text draws the current weather from a typed source without adding a weather panel."
-    },
-    {
-      "file": "accept/weather-forecast-hero.json",
-      "outcome": "accept",
-      "note": "An authored Section and a centered Stack hold generic Text for the Weather Hero, today’s range and the forecast status notice."
-    },
-    {
-      "file": "accept/weather-briefing-repeat.json",
-      "outcome": "accept",
-      "note": "A generic Repeat reads ordered frozen Weather Briefing sentences. Text and Symbol read the same source without a new pipeline."
-    },
-    {
-      "file": "reject/weather-briefing-wrong-provider.json",
-      "outcome": "reject",
-      "note": "A Weather Briefing Repeat cannot read a non-weather provider.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/children/0/children/1/props/providerId"
-      }
-    },
-    {
-      "file": "reject/weather-briefing-unknown-item.json",
-      "outcome": "reject",
-      "note": "Briefing sentences expose only the text field, not the underlying weather data.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/children/0/children/1/children/0/children/1/props/value/value/path"
-      }
-    },
-    {
-      "file": "accept/weather-hourly-repeat.json",
-      "outcome": "accept",
-      "note": "A standalone horizontal Repeat renders the condition hours over the Weather source using an authored cell, paging, and placeholder."
-    },
-    {
-      "file": "reject/weather-hourly-wrong-provider.json",
-      "outcome": "reject",
-      "note": "Hourly Weather cannot read a raw entity or an arbitrary records provider.",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/2/components/0/props/providerId"
-      }
-    },
-    {
-      "file": "reject/weather-hourly-unknown-item.json",
-      "outcome": "reject",
-      "note": "The condition hour has no field for wind speed.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/children/0/children/0/props/value/value/path"
-      }
     },
     {
       "file": "accept/stack-background-action-independent-children.json",
@@ -17045,15 +16772,6 @@
       "note": "Generic repeat collection legacy-layout-prop."
     },
     {
-      "file": "reject/repeat-collection-record-set.json",
-      "outcome": "reject",
-      "issue": {
-        "code": "binding_type",
-        "pointer": "/document/pages/0/components/0/props/providerId"
-      },
-      "note": "Generic repeat collection record-set."
-    },
-    {
       "file": "reject/repeat-collection-grid-axis.json",
       "outcome": "reject",
       "issue": {
@@ -17708,37 +17426,96 @@
       "note": "W12 contract case tile-ink-rules"
     },
     {
-      "file": "accept/weather-summary-current.json",
-      "outcome": "accept",
-      "note": "Night-aware current glyph and unit-bearing current reading do not request forecasts."
-    },
-    {
-      "file": "accept/weather-summary-forecast.json",
-      "outcome": "accept",
-      "note": "Generic Text reads the compact range, the spoken range and the first frozen briefing sentence from one source."
-    },
-    {
-      "file": "reject/weather-summary-unknown-field.json",
-      "outcome": "reject",
-      "note": "The Weather source exposes only the named Summary fields.",
-      "issue": {
-        "code": "invalid_reference",
-        "pointer": "/document/pages/2/components/0/props/value/from/path"
-      }
-    },
-    {
-      "file": "reject/weather-summary-undeclared.json",
-      "outcome": "reject",
-      "note": "Summary fields must declare their capability even when they do not acquire forecasts.",
-      "issue": {
-        "code": "capability_manifest_mismatch",
-        "pointer": "/capabilities"
-      }
-    },
-    {
       "file": "accept/grammar-visible-when-in-carousel.json",
       "outcome": "accept",
       "note": "A carousel allows visibility rules on direct children."
+    },
+    {
+      "file": "accept/w18-weather-forecast.json",
+      "outcome": "accept",
+      "note": "Generic forecast sheet with operand ground, gauge, chart, dial and waveform."
+    },
+    {
+      "file": "accept/surface-ground-literal.json",
+      "outcome": "accept",
+      "note": "A modal-root Weather atmosphere binds to the existing generic operand and requires the surface-ground target capability."
+    },
+    {
+      "file": "reject/surface-ground-appearance.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field appearance.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-adaptive.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field adaptive.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-fullscreen.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses the incompatible presentation field fullScreen.",
+      "issue": {
+        "code": "invalid_combination",
+        "pointer": "/document/modals/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-missing.json",
+      "outcome": "reject",
+      "note": "The sheet atmosphere refuses a missing source binding.",
+      "issue": {
+        "code": "invalid_reference",
+        "pointer": "/document/modals/0/layout/ground/preset/from/sourceId"
+      }
+    },
+    {
+      "file": "accept/surface-ground-operand.json",
+      "outcome": "accept",
+      "note": "A generic source operand may drive a scene."
+    },
+    {
+      "file": "reject/surface-ground-on-page.json",
+      "outcome": "reject",
+      "note": "An ordinary page cannot author a Weather scene as its ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/pages/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-on-level.json",
+      "outcome": "reject",
+      "note": "A sheet level cannot author a Weather scene as its ground.",
+      "issue": {
+        "code": "unknown_variant",
+        "pointer": "/document/levels/0/layout/ground"
+      }
+    },
+    {
+      "file": "reject/surface-ground-unknown-preset.json",
+      "outcome": "reject",
+      "note": "A literal scene preset must be in the closed list.",
+      "issue": {
+        "code": "invalid_value",
+        "pointer": "/document/modals/0/layout/ground/preset/value"
+      }
+    },
+    {
+      "file": "reject/surface-ground-number-operand.json",
+      "outcome": "reject",
+      "note": "A scene preset must be text.",
+      "issue": {
+        "code": "binding_type",
+        "pointer": "/document/modals/0/layout/ground/preset"
+      }
     }
   ]
 }

@@ -126,9 +126,11 @@ final class UKDialView: UIView, UKGridMeasuring, UKStackMeasuring {
             insertSubview(text, belowSubview: needle)
             return text
         }
-        if case .needle(_, let head, let tail, let dot, _)? = dial.pointer {
+        if case .needle(_, let head, let tail, let dot, _, _)? = dial.pointer {
             needle.inks = (UKStyledText.color(head), UKStyledText.color(tail), UKStyledText.color(dot))
         }
+        if case .arrow(_, let ink, _, _)? = dial.pointer { needle.inks = (UKStyledText.color(ink), UKStyledText.color(ink), UKStyledText.color(ink)) }
+        needle.arrow = dial.pointer.map { if case .arrow = $0 { true } else { false } } ?? false
     }
 
     private func applyLines(_ reading: UKDialReading) {
@@ -202,7 +204,7 @@ final class UKDialView: UIView, UKGridMeasuring, UKStackMeasuring {
         dialFrame = frame
         placed = layout
         face.frame = bounds
-        face.content = .init(layout: layout, ticks: dial.ticks, pointer: dial.pointer, flag: dial.flag, origin: frame.origin)
+        face.content = .init(layout: layout, ticks: dial.ticks, pointer: dial.pointer, flag: dial.flag, marks: dial.marks, markValues: reading.marks, sweep: dial.sweep, origin: frame.origin)
         placeLetters(layout, in: frame)
         placeLines(layout, dial: dial, in: frame)
         placeNeedle(layout, dial: dial, in: frame, animated: animated)
@@ -238,7 +240,12 @@ final class UKDialView: UIView, UKGridMeasuring, UKStackMeasuring {
     }
 
     private func placeNeedle(_ layout: ServerUIDialLayout.Layout, dial: ServerUIDial, in frame: CGRect, animated: Bool) {
-        guard case .needle(_, _, _, _, let animates)? = dial.pointer, let turn = layout.needle else {
+        let animates: Bool
+        switch dial.pointer {
+        case .needle(_, _, _, _, let value, _), .arrow(_, _, let value, _): animates = value
+        default: needle.isHidden = true; turned = nil; return
+        }
+        guard let turn = layout.needle else {
             needle.isHidden = true
             turned = nil
             return

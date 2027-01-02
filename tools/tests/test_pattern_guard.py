@@ -392,7 +392,7 @@ class HouseFacadeGuardTests(unittest.TestCase):
 
     def entry(self):
         data = guard.load(REPO)
-        pattern = next(p for p in data["patterns"] if p["id"] == "weather")
+        pattern = next(p for p in data["patterns"] if p["id"] == "house-config-facade")
         return next(g for g in pattern["guards"] if g["id"] == "static-let-reads-house-facade")
 
     def flagged(self, source):
@@ -404,9 +404,7 @@ class HouseFacadeGuardTests(unittest.TestCase):
     def test_flags_one_line_static_lets_across_every_batch(self):
         for line in (
             "    static let chips = HomeConfig.cameras.filter { $0.isWide }",
-            "    public static let weather = HomeConfig.weatherEntityId",
             "    public static let items = QuickLinks.items",
-            "    static let weather = WeatherEntities.weather",
             "    static let hub = ClimateConfig.hubEntityId",
             "    static let beds = MasterBedroom.beds",
             "    static let mode = Vacation.modeEntityId",
@@ -492,7 +490,7 @@ class HouseFacadeGuardTests(unittest.TestCase):
 
     def test_the_unique_keys_guard_only_scans_files_that_read_a_facade(self):
         registry = guard.load(REPO)
-        pattern = next(p for p in registry["patterns"] if p["id"] == "weather")
+        pattern = next(p for p in registry["patterns"] if p["id"] == "house-config-facade")
         rule = next(g for g in pattern["guards"] if g["id"] == "unique-keys-in-facade-files")
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -500,7 +498,7 @@ class HouseFacadeGuardTests(unittest.TestCase):
                   "let a = Dictionary(uniqueKeysWithValues: HomeConfig.guestToggles.map { ($0.entityId, 1) })\n")
             write(root, "apple/Sources/HassUI/Quiet.swift", "let a = Dictionary(uniqueKeysWithValues: [(1, 2)])\n")
             report = guard.Report()
-            hits = guard.run_guards({"id": "weather", "guards": pattern["guards"]}, root, report)
+            hits = guard.run_guards({"id": "house-config-facade", "guards": pattern["guards"]}, root, report)
             flagged = {rel for gid, rel, _, kind in hits if gid.endswith("unique-keys-in-facade-files") and kind == "error"}
             self.assertEqual(flagged, {"apple/Sources/HassUI/Reads.swift"})
         self.assertIn("uniquingKeysWith", rule["message"])

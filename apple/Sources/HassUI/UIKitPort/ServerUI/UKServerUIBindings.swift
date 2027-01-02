@@ -24,7 +24,6 @@ final class UKServerUIBindings {
     typealias D = ServerUICompositionDocument
     let context: UKContext
     private(set) var definitions: [String: D.Source]
-    private(set) var weather: [String: UKServerUIWeatherSource] = [:]
     private(set) var climates: [String: ServerUIClimateAdapter]
     private var climateController: ClimateController?
     private(set) var devices: [String: ServerUIRoomDeviceSource]
@@ -37,7 +36,6 @@ final class UKServerUIBindings {
     private let vacuumEnvironment: UKServerUIVacuumEnvironment
     private(set) var cameras: [String: UKServerUIStreamSource]
     let cameraPool: StreamPool
-    private let weatherReader: ServerUIWeatherReader?
     /// The `app-state@1` values: window, clock, system, notifications and preferences (``UKServerUIAppStateSource``).
     let appState: UKServerUIAppStateSource
 
@@ -47,14 +45,13 @@ final class UKServerUIBindings {
          remoteProviders: [String: ServerUIRemoteSession] = [:],
          deviceProviders: ServerUIDeviceProviders? = nil,
          vacuums: UKServerUIVacuumEnvironment = .init(),
-         cameraPool: StreamPool = .shared, weatherReader: ServerUIWeatherReader? = nil) {
+         cameraPool: StreamPool = .shared) {
         self.context = context
         let tally = LogicCost.Tally()
         logicTally = tally
         sharedTodoWords = SharedLogic(tally: tally)
         sharedOperands = SharedLogic(tally: tally)
         appState = context.appState ?? UKServerUIAppStateSource(push: context.push)
-        self.weatherReader = weatherReader
         self.bedroomProviders = bedroomProviders
         self.bedroomRegistry = bedroomRegistry
         self.remoteProviders = remoteProviders
@@ -89,7 +86,6 @@ final class UKServerUIBindings {
             guard case .stream(_, let configuration) = $0 else { return nil }
             return ($0.id, UKServerUIStreamSource(configuration: configuration, sourceId: $0.id, context: context, pool: cameraPool))
         })
-        applyHomeSources(sources)
     }
 
     /// Retains action models on ordinary publications; a pending target cannot be rebound or removed.
@@ -140,7 +136,6 @@ final class UKServerUIBindings {
             let retained = definitions[source.id] == source ? cameras[source.id] : nil
             return (source.id, retained ?? UKServerUIStreamSource(configuration: configuration, sourceId: source.id, context: context, pool: cameraPool))
         })
-        applyHomeSources(sources)
         let targetsChanged = Self.climateTargets(sources) != Self.climateTargets(Array(definitions.values))
         if targetsChanged {
             climateController = context.caller.map { ClimateController(store: context.store, caller: $0,
@@ -156,13 +151,6 @@ final class UKServerUIBindings {
         definitions = next
     }
 
-    private func applyHomeSources(_ sources: [D.Source]) {
-        weather = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
-            guard case .homeWeather(_, let configuration) = source else { return nil }
-            let retained = definitions[source.id] == source ? weather[source.id] : nil
-            return (source.id, retained ?? UKServerUIWeatherSource(configuration: configuration, context: context, reader: weatherReader))
-        })
-    }
 
     /// What names a shared model-source value: the source, the publication's sources it was built from (a changed source is a new
     /// value, so a rebuilt node never reads the old one) and whether screenshots redact (read outside Observation, so it is part of the name).
@@ -328,26 +316,6 @@ final class UKServerUIBindings {
             case .unavailable: return .unavailable
             }
         }
-        if case .homeWeather(_, let configuration) = source {
-            if let projected = weather[read.sourceId]?.projectedValue(read.path) { return projected }
-            if context.valuesPending {
-                return read.path == ["phase"] ? .ready(.string("loading")) : .loading
-            }
-            guard let entity = context.store.entity(configuration.weatherEntityId).state,
-                  !entity.isUnavailable, !entity.state.isEmpty else {
-                return read.path == ["phase"] ? .ready(.string("unavailable")) : .unavailable
-            }
-            if read.path == ["phase"] { return .ready(.string("ready")) }
-            let current = WeatherCurrent(entity: entity)
-            switch read.path {
-            case ["conditionText"]: return .ready(.string(current.conditionLabel))
-            case ["temperature"]: return current.temperature.map { .ready(.number($0)) } ?? .unavailable
-            case ["degreeText"]:
-                let words = current.degreeText
-                return words == "--" ? .unavailable : .ready(.string(words))
-            default: return .unavailable
-            }
-        }
         if case .todoCounts(_, let configuration) = source {
             let key = SharedKey(sourceId: read.sourceId, generation: sourceGeneration, redacted: false)
             let words = sharedTodoWords.value(for: key) { [weak self] in
@@ -482,7 +450,6 @@ final class UKServerUIBindings {
         case .inventorySummary, .todoCounts, .roomDevice, .bedroom,
              .mediaRemote, .deviceProvider, .sprinklerState, .vacuum, .inventoryList, .todoCollection, .profileAccount, .stream, .settingsProvider, .appState, .pipeline:
             return .unavailable
-        case .homeWeather: return .unavailable
         }
     }
 

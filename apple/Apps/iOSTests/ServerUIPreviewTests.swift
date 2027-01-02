@@ -57,10 +57,10 @@ final class ServerUIPreviewTests: XCTestCase {
             variables: ["FENTON_GALLERY": "weather"], referenceTime: date.timeIntervalSince1970)
         try JSONEncoder().encode(configuration).write(to: directory.appendingPathComponent("bootstrap.json"))
         try GalleryFixtureLaunch.prepare(at: directory)
-        XCTAssertEqual(WeatherFixtures.states(condition: "rainy", night: false, airQuality: true).map(\.attributes),
-                       WeatherFixtures.states(condition: "rainy", night: false, airQuality: true, now: date).map(\.attributes))
-        XCTAssertEqual(WeatherFixtures.hourly(), WeatherFixtures.hourly(now: date))
-        XCTAssertEqual(WeatherFixtures.daily(), WeatherFixtures.daily(now: date))
+        XCTAssertEqual(UKPreviewForecastFixture.states(condition: "rainy", night: false, airQuality: true).map(\.attributes),
+                       UKPreviewForecastFixture.states(condition: "rainy", night: false, airQuality: true, now: date).map(\.attributes))
+        XCTAssertEqual(UKPreviewForecastFixture.hourly(), UKPreviewForecastFixture.hourly(now: date))
+        XCTAssertEqual(UKPreviewForecastFixture.daily(), UKPreviewForecastFixture.daily(now: date))
     }
 
     func testPreparedPreviewResolvesStagedArtworkForTheTile() async throws {
@@ -465,21 +465,7 @@ final class ServerUIPreviewTests: XCTestCase {
         XCTAssertEqual(live.connection.status, .disconnected, "The command path cannot open a socket")
     }
 
-    func testScopedLiveReadersDoNotExposeConnectionOrAcceptAnUnauthoredForecast() async throws {
-        let live = try UKServerUIPreviewLiveData(configuration: .init(server: "https://home.example.com", accountID: "demo"),
-                                               credential: "test-only-token", directory: directory, store: EntityStore())
-        let publication = try ServerUIRendererFixture.publication()
-        let weather = live.weatherReader(for: publication.document)
-        XCTAssertFalse(weather.isConnected)
-        do {
-            _ = try await weather.forecast(entityId: "weather.demo_not_in_publication", kind: .hourly)
-            XCTFail("An unauthored forecast reached the connection")
-        } catch { XCTAssertEqual(error as? ServerUIWeatherReader.Failure, .unapprovedEntity) }
-        XCTAssertNil(live.context.connection)
-        XCTAssertNil(live.context.session)
-        XCTAssertEqual(live.caller.blockedCommands, 0)
-        XCTAssertEqual(live.connection.status, .disconnected)
-    }
+
 
     func testMissingScopedReaderCannotReplaceThePreparedRendererOrDurableLastGood() async throws {
         var firstJSON = try ServerUIRendererFixture.json()

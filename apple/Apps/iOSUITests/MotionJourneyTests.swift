@@ -15,7 +15,7 @@ final class MotionJourneyTests: JourneyTestCase {
     /// `tools/tests/test_motion_gallery_journeys.py` fails when a gallery case or an id here lacks one.
     static let componentIDs = [
         "primaryButton", "floatingActionBar", "segmentedChoice", "modalTabBar", "modalTabBarIcons", "pageIndicator",
-        "percentSlider", "controllerToggle", "pagedRow", "scheduleFields",
+        "percentSlider", "controllerToggle", "scheduleFields",
     ]
 
     // MARK: - Helpers
@@ -109,7 +109,6 @@ final class MotionJourneyTests: JourneyTestCase {
     func testGalleryHasPageIndicator() { galleryHas("pageIndicator") }
     func testGalleryHasPercentSlider() { galleryHas("percentSlider") }
     func testGalleryHasControllerToggle() { galleryHas("controllerToggle") }
-    func testGalleryHasPagedRow() { galleryHas("pagedRow") }
     func testGalleryHasScheduleFields() { galleryHas("scheduleFields") }
 
     // MARK: - Every component toggles its state
@@ -122,7 +121,6 @@ final class MotionJourneyTests: JourneyTestCase {
     func testEveryComponentPageIndicatorTogglesItsState() { togglesItsState("pageIndicator", reduceMotion: false) }
     func testEveryComponentPercentSliderTogglesItsState() { togglesItsState("percentSlider", reduceMotion: false) }
     func testEveryComponentControllerToggleTogglesItsState() { togglesItsState("controllerToggle", reduceMotion: false) }
-    func testEveryComponentPagedRowTogglesItsState() { togglesItsState("pagedRow", reduceMotion: false) }
     func testEveryComponentScheduleFieldsTogglesItsState() { togglesItsState("scheduleFields", reduceMotion: false) }
 
     // MARK: - Every component toggles its state with Reduce Motion
@@ -135,7 +133,6 @@ final class MotionJourneyTests: JourneyTestCase {
     func testEveryComponentPageIndicatorTogglesItsStateWithReduceMotion() { togglesItsState("pageIndicator", reduceMotion: true) }
     func testEveryComponentPercentSliderTogglesItsStateWithReduceMotion() { togglesItsState("percentSlider", reduceMotion: true) }
     func testEveryComponentControllerToggleTogglesItsStateWithReduceMotion() { togglesItsState("controllerToggle", reduceMotion: true) }
-    func testEveryComponentPagedRowTogglesItsStateWithReduceMotion() { togglesItsState("pagedRow", reduceMotion: true) }
     func testEveryComponentScheduleFieldsTogglesItsStateWithReduceMotion() { togglesItsState("scheduleFields", reduceMotion: true) }
 
     /// Back to the top of the page, where the bar item is in the accessibility tree.

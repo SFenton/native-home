@@ -94,10 +94,12 @@ public enum ServerUIDialLayout {
         case tick
         /// The closed needle: a head, a tail and a dot.
         case needle
+        case arrow
     }
 
     /// The pointer as the arithmetic sees it: its kind, its reading and, for a tick, where it starts and ends.
     public struct Pointer: Equatable, Sendable {
+        public var from = false
         /// The kind.
         public var kind: PointerKind
         /// The reading in the dial's ``Scale``, or `nil` when it is not known.
@@ -108,11 +110,12 @@ public enum ServerUIDialLayout {
         public var outer: Double
 
         /// Creates a pointer.
-        public init(kind: PointerKind, value: Double?, inner: Double = 0, outer: Double = 0) {
+        public init(kind: PointerKind, value: Double?, inner: Double = 0, outer: Double = 0, from: Bool = false) {
             self.kind = kind
             self.value = value
             self.inner = inner
             self.outer = outer
+            self.from = from
         }
     }
 
@@ -120,13 +123,18 @@ public enum ServerUIDialLayout {
     /// points down, the tail the narrower quad above the centre, the dot sits on top.
     public enum Needle {
         /// The head's three corners.
-        public static let head: [(x: Double, y: Double)] = [(0.45, 0.5), (0.55, 0.5), (0.5, 0.74)]
+        public static let head: [(x: Double, y: Double)] = [(0.45, 0.5), (0.55, 0.5), (0.5, 0.26)]
         /// The tail's four corners.
-        public static let tail: [(x: Double, y: Double)] = [(0.45, 0.5), (0.55, 0.5), (0.52, 0.32), (0.48, 0.32)]
+        public static let tail: [(x: Double, y: Double)] = [(0.45, 0.5), (0.55, 0.5), (0.52, 0.68), (0.48, 0.68)]
         /// The dot's centre.
-        public static let dotAt: (x: Double, y: Double) = (0.5, 0.29)
+        public static let dotAt: (x: Double, y: Double) = (0.5, 0.71)
         /// The dot's diameter as a share of the square.
         public static let dotSize = 0.07
+    }
+
+    public enum Arrow {
+        public static let head: [(x: Double, y: Double)] = [(0.5, 0.2), (0.42, 0.38), (0.58, 0.38)]
+        public static let shaft: [(x: Double, y: Double)] = [(0.4825, 0.34), (0.5175, 0.34), (0.5175, 0.8), (0.4825, 0.8)]
     }
 
     /// How far from the centre a letter stands, as a share of the radius.
@@ -334,7 +342,7 @@ public enum ServerUIDialLayout {
             let angle = dialAngle(share: share, sweep: sweep, mirrored: mirrored)
             switch pointer.kind {
             case .tick: lit = segment(angle, pointer.inner, pointer.outer)
-            case .needle: needle = NeedleTurn(rotation: round4(angle + 90), angle: round4(angle))
+            case .needle, .arrow: needle = NeedleTurn(rotation: round4(angle + 90 + (pointer.from ? 180 : 0)), angle: round4(angle))
             }
         }
         let fontSize = labelFontSize(radius: radius)

@@ -93,7 +93,6 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.schedule-date-fields@1",
         "sh.presentation-providers@1", "sh.pinned-form-actions@1", "sh.section-grid@1", "sh.full-screen-modal@1", "sh.module-settings-rows@1",
         "sh.status-rail@1",
-        "sh.home-weather@1", "sh.weather-panel@1",
         "sh.climate-source@1", "sh.climate-dial@1",
         "sh.climate-toggle@1", "sh.climate-check@1", "sh.climate-mode@1", "sh.climate-link@1", "sh.climate-room-tile@1",
         "sh.climate-fan@1", "sh.climate-preset@1", "sh.climate-options@1",

@@ -13,13 +13,11 @@ extension ServerUICompositionCompiler {
     mutating func repeatComponent(_ c: Cursor, node: D.Node, props: Cursor, depth: Int) throws -> D.Component {
         require("repeat")
         if repeatScope != nil { add(.invalidCombination, c.path("type")) }
-        if props.value["recordSet"] != nil && props.value["layout"] != nil { add(.invalidCombination, props.path("recordSet")) }
         if let layout = props.value["layout"]?.string {
             if layout == "horizontal-carousel" { require("repeat-collection"); require("carousel") }
         }
         let providerId = try props.s("providerId")
         repeatConsumers[providerId, default: []].append(props.value["layout"] != nil)
-        let recordSet: ServerUIRepeat.RecordSet? = try props.value["recordSet"] == nil ? nil : props.e("recordSet")
         let axis: ServerUIRepeat.Axis = try props.e("axis")
         let loadMore = props.value["loadMore"] == nil ? nil : try props.field("loadMore")
         if loadMore != nil {
@@ -47,10 +45,8 @@ extension ServerUICompositionCompiler {
         // The selected source determines what `item` may read.
         var shape: ServerUIFlowShape?
         if let source = rawSources[providerId] {
-            if let recordSet, source["kind"] == .string("model"), source["model"] == .string("home-weather@1") {
-                weatherRecordRefs.append((recordSet, providerId, props.path("recordSet")))
-                shape = recordSet.itemShape
-            } else if recordSet == nil, source["kind"] == .string("model"), source["model"] == .string("pipeline@1") {
+            if false {
+            } else if source["kind"] == .string("model"), source["model"] == .string("pipeline@1") {
                 let flow = repeatFlow(providerId, source)
                 if let flow {
                     let provided = ServerUIFlowCompiler.checkRepeatProvider(flow, at: props.pointer)
@@ -78,7 +74,7 @@ extension ServerUICompositionCompiler {
             limit: props.value["limit"] == nil ? (collection == nil && loadMore != nil ? ServerUIRepeat.maximumPagedCells : defaultLimit) : props.i("limit"), placeholderCount: placeholderCount,
             words: .init(loading: props.s("loadingText"), empty: props.s("emptyText"), unavailable: props.s("unavailableText"),
                          error: props.s("errorText"), stale: props.s("staleText")),
-            children: children, recordSet: recordSet, presentation: presentation)
+            children: children, presentation: presentation)
         if let loadMore {
             if let flow = rawSources[providerId].flatMap({ $0["inputs"].flatMap { ServerUIFlowDecoder.decode($0, at: "").flow } }), flow.paging == nil {
                 add(.invalidCombination, props.path("loadMore"))

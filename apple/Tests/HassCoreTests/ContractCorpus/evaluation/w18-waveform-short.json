@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "name": "w18-waveform-short",
+  "note": "Shared-slope C1 continuity and neutral fallback for a generic horizon.",
+  "subject": {
+    "arc": {
+      "op": "waveform",
+      "input": {
+        "box": [
+          100,
+          48
+        ],
+        "horizon": 24,
+        "up": "2026-11-12T06:00:00Z",
+        "down": "2026-11-12T14:30:00Z",
+        "now": 1791784800
+      }
+    }
+  },
+  "env": {},
+  "expected": {
+    "arc": {
+      "day": 0.3541666666666667,
+      "samples": 64,
+      "marker": true
+    }
+  }
+}

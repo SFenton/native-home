@@ -19,6 +19,10 @@ final class UKArcTrackView: UIView, UKGridMeasuring, UKStackMeasuring {
     private(set) var arc: ServerUIArcTrack?
     /// The progress now drawn, in the arc's own scale.
     private(set) var progress: Double?
+    var waveform: (points: [ServerUIArcLayout.WavePoint], marker: ServerUIArcLayout.WavePoint?)?
+    var labelTexts: (up: String, down: String)?
+    private let upLabel = UILabel.uk(.caption1, ink: UKDesignInk.secondary, lines: 1)
+    private let downLabel = UILabel.uk(.caption1, ink: UKDesignInk.secondary, lines: 1)
     /// How many times a progress or an arc changed what was drawn.
     private(set) var drawCount = 0
     /// What was last placed, for tests.
@@ -29,6 +33,7 @@ final class UKArcTrackView: UIView, UKGridMeasuring, UKStackMeasuring {
         backgroundColor = .clear
         isOpaque = false
         isUserInteractionEnabled = false
+        addSubview(upLabel); addSubview(downLabel)
         registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) { (view: UKArcTrackView, _) in view.setNeedsDisplay() }
     }
 
@@ -41,7 +46,7 @@ final class UKArcTrackView: UIView, UKGridMeasuring, UKStackMeasuring {
     func apply(_ arc: ServerUIArcTrack, progress: Double?, speech: UKGaugeSpeech) {
         applySpeech(speech, progress: progress, arc: arc)
         let lookChanged = self.arc != arc
-        guard lookChanged || progress != self.progress else { return }
+        guard lookChanged || progress != self.progress || waveform != nil else { return }
         self.arc = arc
         self.progress = progress
         drawCount += 1
@@ -74,6 +79,15 @@ final class UKArcTrackView: UIView, UKGridMeasuring, UKStackMeasuring {
     func gridHeight(forWidth width: CGFloat) -> CGFloat {
         guard let arc else { return 0 }
         return drawWidth(forAvailable: width) * CGFloat(arc.box.height / arc.box.width)
+            + labelHeight(for: width)
+    }
+
+    private func labelHeight(for width: CGFloat) -> CGFloat {
+        guard let texts = labelTexts else { return 0 }
+        let up = (texts.up as NSString).size(withAttributes: [.font: upLabel.font!]).width
+        let down = (texts.down as NSString).size(withAttributes: [.font: downLabel.font!]).width
+        let height = max(upLabel.font.lineHeight, downLabel.font.lineHeight)
+        return up + down + 8 <= width ? height + 4 : height * 2 + 8
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize { CGSize(width: drawWidth(forAvailable: size.width), height: gridHeight(forWidth: size.width)) }
@@ -93,6 +107,19 @@ final class UKArcTrackView: UIView, UKGridMeasuring, UKStackMeasuring {
         guard let arc else { return }
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         let width = drawWidth(forAvailable: bounds.width)
+        if let texts = labelTexts {
+            let upWidth = (texts.up as NSString).size(withAttributes: [.font: upLabel.font!]).width
+            let downWidth = (texts.down as NSString).size(withAttributes: [.font: downLabel.font!]).width
+            let height = max(upLabel.font.lineHeight, downLabel.font.lineHeight), y = bounds.height - labelHeight(for: width)
+            upLabel.text = texts.up; downLabel.text = texts.down
+            if upWidth + downWidth + 8 <= width {
+                upLabel.frame = CGRect(x: 0, y: y, width: upWidth, height: height)
+                downLabel.frame = CGRect(x: width - downWidth, y: y, width: downWidth, height: height)
+            } else {
+                upLabel.frame = CGRect(x: 0, y: y, width: width, height: height)
+                downLabel.frame = CGRect(x: 0, y: y + height + 4, width: width, height: height)
+            }
+        } else { upLabel.text = nil; downLabel.text = nil }
         let layout = ServerUIArcLayout.layoutArc(arc.layoutInput(width: Double(width), value: progress, rtl: rtl))
         placed = layout
         // An arc that mirrors stands at the leading edge of the room it has; one that does not stands where a left-to-right layout puts it.
@@ -108,6 +135,20 @@ final class UKArcTrackView: UIView, UKGridMeasuring, UKStackMeasuring {
             path.lineCapStyle = .butt
             UKStyledText.color(horizon.ink).resolvedColor(with: traits).setStroke()
             path.stroke()
+        }
+        if case .waveform(let value) = arc.shape, let waveform {
+            let path = UIBezierPath(); let scale = width / CGFloat(arc.box.width)
+            for (index, point) in waveform.points.enumerated() { let at = CGPoint(x: origin + CGFloat(point.x) * scale, y: CGFloat(point.y) * scale); if index == 0 { path.move(to: at) } else { path.addLine(to: at) } }
+            let horizon = CGFloat(arc.horizon?.line.from.y ?? arc.box.height / 2) * scale
+            for (rect, ink) in [(CGRect(x: origin, y: 0, width: width, height: horizon), value.above.ink), (CGRect(x: origin, y: horizon, width: width, height: bounds.height - horizon), value.below.ink)] {
+                let context = UIGraphicsGetCurrentContext(); context?.saveGState(); context?.clip(to: rect); UKStyledText.color(ink).setStroke(); path.lineWidth = CGFloat(arc.width); path.stroke(); context?.restoreGState()
+            }
+            if let marker = arc.marker, let spot = waveform.marker {
+                let center = CGPoint(x: origin + CGFloat(spot.x) * scale, y: CGFloat(spot.y) * scale), size = CGFloat(marker.size)
+                if let glow = marker.glow { UKStyledText.color(glow.ink).withAlphaComponent(0.22).setFill(); UIBezierPath(ovalIn: CGRect(x: center.x - CGFloat(glow.radius), y: center.y - CGFloat(glow.radius), width: CGFloat(glow.radius * 2), height: CGFloat(glow.radius * 2))).fill() }
+                UKStyledText.color(marker.ink).setFill(); UIBezierPath(ovalIn: CGRect(x: center.x - size / 2, y: center.y - size / 2, width: size, height: size)).fill()
+            }
+            return
         }
         let curve = UIBezierPath()
         curve.move(to: point(layout.curve.from))

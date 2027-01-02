@@ -96,13 +96,6 @@ final class UKServerUIPreviewFixtures: UKServerUIAccountProvider {
         })
     }
 
-    func weatherReader(for document: ServerUICompositionDocument) -> ServerUIWeatherReader {
-        let ids = document.dataSources.compactMap { source -> String? in
-            guard case .homeWeather(_, let configuration) = source else { return nil }
-            return configuration.weatherEntityId
-        }
-        return ServerUIWeatherReader(entityIds: Set(ids), caller: WeatherFixtureCaller(mode: .normal), connected: { [flags] in flags.isConnected })
-    }
 
     /// Existing models own selections and drafts; each provider is retained for this preview's lifetime.
     func prepare(_ publication: ServerUICompositionPublication, backdrop: HouseBackdropStore) throws {

@@ -135,7 +135,7 @@ final class UKLinearGaugeView: UIView, UKGridMeasuring, UKStackMeasuring {
                 spanView.frame = spanFrame
                 CATransaction.begin()
                 CATransaction.setDisableActions(true)
-                gradient.frame = spanView.bounds
+                gradient.frame = gauge.gradient == .track ? CGRect(x: -spanFrame.minX, y: 0, width: bounds.width, height: height) : spanView.bounds
                 CATransaction.commit()
             }
             if let markerFrame { marker.frame = markerFrame }

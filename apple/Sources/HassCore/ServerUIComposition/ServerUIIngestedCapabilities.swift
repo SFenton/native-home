@@ -64,7 +64,7 @@ public enum ServerUIIngestedCapabilities {
 
     /// A picture's flip and corner buttons, and a sheet's Weather ground, forecast mode lifetime, subtitle and grouped reveal.
     public static let surface: [String] = [
-        "sh.surface-orientation@1", "sh.surface-controls@1", "sh.surface-ground@1", "sh.weather-mode-scope@1",
+        "sh.surface-orientation@1", "sh.surface-controls@1", "sh.surface-ground@1",
         "sh.sheet-subtitle@1", "sh.sheet-reveal@1"
     ]
 
@@ -87,7 +87,7 @@ public enum ServerUIIngestedCapabilities {
 
     /// The chart and the linear gauge (lane `ni-wgchart`): one series as bars, a line or an area on an axis, from points written in the document or from the
     /// records of a flow or a `repeat`; and a rail with a gradient, a span and a marker.
-    public static let dataParts: [String] = ["sh.chart@1", "sh.linear-gauge@1"]
+    public static let dataParts: [String] = ["sh.chart@1", "sh.linear-gauge@1", "sh.gauge-domain@1", "sh.chart-scale@1"]
 
     /// Swipe to adjust, the default tile ink and a grid grouped by state (lane `ni-tilecontract`).
     public static let tileSwipeOptions = "sh.tile-swipe-options@2"
@@ -97,7 +97,7 @@ public enum ServerUIIngestedCapabilities {
 
     /// The circular gauge and the arc with a marker (lane `ne-dial-arc`): ticks, letters, a flag and a pointer on a sweep with text in the middle, and
     /// a curve with a horizon and a marker; the weather panel's compass, barometer and sun arc draw through them.
-    public static let gaugeParts: [String] = ["sh.dial@1", "sh.arc-track@1"]
+    public static let gaugeParts: [String] = ["sh.dial@1", "sh.arc-track@1", "sh.dial-text-place@1", "sh.dial-marks@1", "sh.dial-pointer@1", "sh.arc-waveform@1"]
 
     /// The authored control, provider-owned bed target, and opt-in formatting, system ink and typed command extensions.
     public static let dialControl: [String] = [
@@ -114,12 +114,8 @@ public enum ServerUIIngestedCapabilities {
                              "sh.push-item@1", "sh.navigation-tile-values@1", "sh.status-pill-parts@1", "sh.tile-ink-rules@1"]
     /// A Video with an optional provider-owned control strip.
     public static let videoCameraSource: [String] = []
-    public static let weatherCurrentReads = ["sh.weather-current-reads@1"]
-    public static let weatherForecastReads = ["sh.weather-forecast-reads@1"]
     /// Generic reads of the frozen briefing and its ordered sentence records.
-    public static let weatherBriefingReads = ["sh.weather-briefing-reads@1"]
     /// Generic repeats over the existing hourly forecast (`home-weather@1`).
-    public static let weatherProjections = ["sh.weather-hourly-records@1", "sh.weather-summary-reads@1"]
     /// The edge-logic operands (lane `ne-operands`): when an entity's state last changed (`last-changed`), the seconds between two moments and the clock to the
     /// second (`seconds-between`, `now-second`), a duration drawn as `30m`, `05:00`, `4:30` or `3 days`, and a number truncated toward zero.
     public static let edgeOperands: [String] = ["sh.entity-time@1", "sh.countdown@1", "sh.duration-format@1", "sh.math-truncate@1"]
@@ -147,5 +143,5 @@ public enum ServerUIIngestedCapabilities {
     public static let formInputs = ["sh.form-flow-fields@1", "sh.form-attachments@1", "sh.schedule-editor-modes@1", "sh.bound-input@1"]
 
     /// Every ingested capability, in lane order.
-    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + genericTiles + navigationItemsGrid + videoCameraSource + weatherCurrentReads + weatherForecastReads + weatherBriefingReads + weatherProjections + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine + http + w04 + formInputs + w12 }
+    public static var all: [String] { grammar + components + layout + rules + flow + styleFills + appearance + tileInk + tileGround + tileBody + styleGlyphTint + surface + styleParts + tileContract + continuousCommit + continuousFollow + flowRepeat + flowAverage + textKeep + dataParts + gaugeParts + dialControl + climatePresentation + genericTiles + navigationItemsGrid + videoCameraSource + edgeOperands + counting + sheetLevels + [sheetModalPush] + foldSides + pageChrome + formFlow + scheduleEditor + actionEngine + http + w04 + formInputs + w12 }
 }

@@ -271,7 +271,6 @@ extension ServerUICompositionDocument.Component {
         case .form(let value): return value.success.map { [$0] } ?? []
         case .pinnedActions(let value): return value.items.map(\.action)
         case .statusPill(let value): return value.action.map { [$0] } ?? []
-        case .weatherPanel(let value): return value.action.map { [$0] } ?? []
         case .settingsLink(let value): return [value.action]
         case .settingsControl(let value): return value.destination.map { [$0] } ?? []
         case .roomDeviceControl(let value): return value.navigationAction.map { [$0] } ?? []

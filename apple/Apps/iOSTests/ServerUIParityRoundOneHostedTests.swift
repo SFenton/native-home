@@ -111,11 +111,8 @@ final class ServerUIParityRoundOneHostedTests: XCTestCase {
         let publication = try ServerUICompositionPublication.decode(JSONEncoder().encode(homeJSON(sidePadding: sidePadding)))
         let store = EntityStore()
         store.replaceAll([EntityState(entityId: "light.demo_study", state: "off")])
-        let reader = ServerUIWeatherReader(entityIds: ["weather.demo_forecast"]) { entity, _ in
-            .object([entity: .object(["forecast": .array([])])])
-        }
         let host = try UKServerUIRenderer(publication: publication, context: UKContext(store: store, caller: HostedCaller()),
-                                          backdrop: ServerUIRendererFixture.backdrop(), weatherReader: reader)
+                                          backdrop: ServerUIRendererFixture.backdrop())
         let window = HostedPage.show(host, size: size)
         defer { window.isHidden = true }
         let page = try XCTUnwrap(host.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
