@@ -176,7 +176,7 @@ extension UKSymbolPartView: UKGridMeasuring {
 
 // MARK: - Light multicolor ink
 
-/// Apple's multicolor clouds and smoke are white; only their near-white, low-chroma ink changes on a light surface.
+/// Apple's multicolor clouds and smoke are white and its highlights are bright yellow; only those inks change on a light surface.
 @MainActor
 private enum UKSymbolLightInk {
     private static var images: [String: UIImage] = [:]
@@ -193,10 +193,13 @@ private enum UKSymbolLightInk {
                 guard alpha > 0 else { continue }
                 let r = CGFloat(data[i]) / (255 * alpha), g = CGFloat(data[i + 1]) / (255 * alpha), b = CGFloat(data[i + 2]) / (255 * alpha)
                 let low = min(r, g, b), high = max(r, g, b)
-                guard low > 0.78, high - low < 0.16 else { continue }
-                data[i] = UInt8(min(255, Int((r * 0.64 * 255 * alpha).rounded())))
-                data[i + 1] = UInt8(min(255, Int((g * 0.70 * 255 * alpha).rounded())))
-                data[i + 2] = UInt8(min(255, Int((b * 0.78 * 255 * alpha).rounded())))
+                let factors: (CGFloat, CGFloat, CGFloat)
+                if low > 0.78, high - low < 0.16 { factors = (0.45, 0.52, 0.62) }
+                else if r > 0.88, g > 0.68, b < 0.28 { factors = (0.88, 0.55, 0.08) }
+                else { continue }
+                data[i] = UInt8(min(255, Int((r * factors.0 * 255 * alpha).rounded())))
+                data[i + 1] = UInt8(min(255, Int((g * factors.1 * 255 * alpha).rounded())))
+                data[i + 2] = UInt8(min(255, Int((b * factors.2 * 255 * alpha).rounded())))
             }
         }
         guard let cg = bitmap.context.makeImage() else { return image }

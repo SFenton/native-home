@@ -176,10 +176,12 @@ final class UKHostedCarouselAndWeatherSymbolTests: XCTestCase {
             XCTAssertFalse(lightPixels.isEmpty, name)
             if name == "cloud.fill" {
                 let mean = lightPixels.reduce(0) { $0 + 0.2126 * $1.r + 0.7152 * $1.g + 0.0722 * $1.b } / CGFloat(lightPixels.count)
-                XCTAssertLessThanOrEqual(mean, 0.78, name)
-                XCTAssertTrue(lightPixels.contains { $0.r < 0.70 && $0.g < 0.76 && $0.b < 0.84 }, name)
+                XCTAssertLessThanOrEqual(mean, 0.56, name)
+                XCTAssertTrue(lightPixels.contains { $0.r < 0.50 && $0.g < 0.57 && $0.b < 0.67 }, name)
             }
-            if name == "sun.max.fill" { XCTAssertTrue(lightPixels.contains { max($0.r, $0.g, $0.b) - min($0.r, $0.g, $0.b) > 0.25 }, name) }
+            if name == "sun.max.fill" {
+                XCTAssertTrue(lightPixels.contains { $0.r > 0.82 && $0.r < 0.95 && $0.g < 0.65 && $0.b < 0.15 }, name)
+            }
             if name == "cloud.rain.fill" { XCTAssertTrue(lightPixels.contains { $0.b - $0.r > 0.2 && $0.b - $0.g > 0.05 }, name) }
             if name == "wind" {
                 XCTAssertEqual(images[0].image?.renderingMode, .alwaysTemplate)
@@ -192,6 +194,10 @@ final class UKHostedCarouselAndWeatherSymbolTests: XCTestCase {
                 let opaque = pixels(dark).filter { $0.a > 0.94 }
                 let mean = opaque.reduce(0) { $0 + 0.2126 * $1.r + 0.7152 * $1.g + 0.0722 * $1.b } / CGFloat(opaque.count)
                 XCTAssertGreaterThan(mean, 0.95, name)
+            }
+            if name == "sun.max.fill" {
+                let dark = try XCTUnwrap(images[0].image)
+                XCTAssertTrue(pixels(dark).contains { $0.a > 0.94 && $0.r > 0.95 && $0.g > 0.65 && $0.b < 0.2 }, name)
             }
             if name == "wind" { XCTAssertEqual(images[0].tintColor?.resolvedColor(with: view.traitCollection), UIColor.label.resolvedColor(with: view.traitCollection)) }
             HostedPage.hideTracked()
