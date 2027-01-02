@@ -13,8 +13,9 @@ extension ServerUICompositionCompiler {
     mutating func repeatComponent(_ c: Cursor, node: D.Node, props: Cursor, depth: Int) throws -> D.Component {
         require("repeat")
         if repeatScope != nil { add(.invalidCombination, c.path("type")) }
+        if props.value["recordSet"] != nil && props.value["layout"] != nil { add(.invalidCombination, props.path("recordSet")) }
         if let layout = props.value["layout"]?.string {
-            if layout == "horizontal-carousel" { require("repeat-collection") }
+            if layout == "horizontal-carousel" { require("repeat-collection"); require("carousel") }
         }
         let providerId = try props.s("providerId")
         repeatConsumers[providerId, default: []].append(props.value["layout"] != nil)
@@ -26,32 +27,6 @@ extension ServerUICompositionCompiler {
             if axis != .vertical { add(.invalidCombination, props.path("loadMore")) }
         }
         if let limit = props.value["limit"]?.number, limit > Double(ServerUIRepeat.maximumCells), loadMore == nil, props.value["layout"] == nil { add(.limitExceeded, props.path("limit")) }
-        var paging: ServerUIRepeat.Paging?
-        if props.value["paging"] != nil {
-            let field = try props.field("paging")
-            let scale = try field.value["scaleByTextSize"] == nil ? nil : field.field("scaleByTextSize").array().map { item -> Double in
-                guard case .number(let factor) = item.value else { throw Issue(.invalidValue, item.pointer) }
-                return factor
-            }
-            let minimum = try field.value["minimum"] == nil ? nil : field.i("minimum")
-            let value = try ServerUIRepeat.Paging(
-                compact: field.i("compact"), regular: field.i("regular"), scaleByTextSize: scale, minimum: minimum,
-                indicator: field.value["indicator"] == nil ? false : field.b("indicator"),
-                buttons: field.value["buttons"] == nil ? .never : field.e("buttons"), label: field.optionalString("label"),
-                sizing: field.value["sizing"] == nil ? nil : field.e("sizing"),
-                buttonPlacement: field.value["buttonPlacement"] == nil ? nil : field.e("buttonPlacement"),
-                previousLabel: field.optionalString("previousLabel"), nextLabel: field.optionalString("nextLabel"))
-            if value.sizing != nil || value.buttonPlacement != nil || value.previousLabel != nil || value.nextLabel != nil {
-                require("repeat-paging-options")
-            }
-            if value.buttons == .never {
-                for key in ["buttonPlacement", "previousLabel", "nextLabel"] where field.value[key] != nil { add(.invalidCombination, field.path(key)) }
-            }
-            if axis != .horizontal { add(.invalidCombination, field.pointer) }
-            if let minimum, minimum > value.compact || minimum > value.regular { add(.invalidValue, field.path("minimum")) }
-            if let scale, scale.indices.contains(where: { $0 > 0 && scale[$0] > scale[$0 - 1] }) { add(.invalidValue, field.path("scaleByTextSize")) }
-            paging = value
-        }
         let placeholder = try props.value["placeholder"] == nil ? nil : props.field("placeholder")
         let placeholderCount = try placeholder?.i("count")
         let presentation = try ServerUIRepeat.Presentation(
@@ -100,7 +75,7 @@ extension ServerUICompositionCompiler {
         let defaultLimit = collection?.host == .page && loadMore != nil ? ServerUIRepeat.maximumPagedCells : ServerUIRepeat.maximumCells
         var repeatNode = try ServerUIRepeat(
             node: node, providerId: providerId, axis: axis, spacing: space(props.field("spacing")),
-            limit: props.value["limit"] == nil ? (collection == nil && loadMore != nil ? ServerUIRepeat.maximumPagedCells : defaultLimit) : props.i("limit"), paging: paging, placeholderCount: placeholderCount,
+            limit: props.value["limit"] == nil ? (collection == nil && loadMore != nil ? ServerUIRepeat.maximumPagedCells : defaultLimit) : props.i("limit"), placeholderCount: placeholderCount,
             words: .init(loading: props.s("loadingText"), empty: props.s("emptyText"), unavailable: props.s("unavailableText"),
                          error: props.s("errorText"), stale: props.s("staleText")),
             children: children, recordSet: recordSet, presentation: presentation)

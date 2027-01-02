@@ -35,7 +35,7 @@ public extension ServerUICompositionDocument {
         public let action: Action?
 
         /// The authored panel choices.
-        public enum Panel: String, Sendable { case summary, hero, briefing, hourly, daily, highlights }
+        public enum Panel: String, Sendable { case hero, briefing, hourly, daily, highlights }
         /// The authored mode choices.
         public enum Mode: String, Sendable { case condition, precipitation, wind }
         /// The highlight type.

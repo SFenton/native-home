@@ -89,7 +89,7 @@ public struct ServerUICompositionPublication: Equatable, Sendable {
         "sh.pinned-tabs@1",
         "sh.shell-header@1",
         "sh.collection-navigation@1",
-        "sh.info-box@1", "sh.status-pill@1", "sh.paged-row@1",
+        "sh.info-box@1", "sh.status-pill@1", "sh.carousel@1",
         "sh.schedule-date-fields@1",
         "sh.presentation-providers@1", "sh.pinned-form-actions@1", "sh.section-grid@1", "sh.full-screen-modal@1", "sh.module-settings-rows@1",
         "sh.status-rail@1",

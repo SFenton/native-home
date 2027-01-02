@@ -183,7 +183,7 @@ enum UKServerUIPreflight {
                 for (index, item) in value.items.enumerated() {
                     try symbol(item.icon, at: path + "/props/items/\(index)/icon")
                 }
-            case .grid, .section, .pagedRow:
+            case .grid, .section, .carousel:
                 try self.components(component.childComponents, at: path + "/children", collections: collections)
             case .infoBox: break
             case .localTabs(let tabs):
@@ -208,7 +208,11 @@ enum UKServerUIPreflight {
                 if case let .stopperValues(caption)? = dial.center.caption, let icon = caption.icon {
                     try symbol(icon, at: path + "/props/center/caption/icon")
                 }
-            case .symbol(let part): try symbol(part.symbol, at: path + "/props/name")
+            case .symbol(let part):
+                try symbol(part.symbol, at: path + "/props/name")
+                if case .conditional(let cases) = part.rule {
+                    for (index, item) in cases.enumerated() { try symbol(item.then, at: path + "/props/name/cases/\(index)/then") }
+                }
             case .row(let row):
                 if let icon = row.icon { try symbol(icon, at: path + "/props/icon") }
             case .statusPill(let pill):

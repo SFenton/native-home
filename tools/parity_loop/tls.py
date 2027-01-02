@@ -72,7 +72,7 @@ def make_certificate(folder: Path, runner: Runner = run) -> Bundle:
         curve = ["-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-sha256"]
         steps = [
             ["openssl", "req", "-x509", *curve, "-days", str(VALID_DAYS), "-config", config, "-extensions", "ca_ext",
-             "-keyout", ca_key, "-out", str(bundle.ca)],
+             "-subj", "/CN=parity-loop guard CA (throwaway)", "-keyout", ca_key, "-out", str(bundle.ca)],
             ["openssl", "req", "-new", *curve, "-config", config, "-keyout", str(bundle.key), "-out", csr],
             ["openssl", "x509", "-req", "-in", csr, "-CA", str(bundle.ca), "-CAkey", ca_key, "-set_serial", "1", "-sha256",
              "-days", str(VALID_DAYS), "-extfile", config, "-extensions", "leaf_ext", "-out", str(leaf)],

@@ -11,32 +11,33 @@ private final class Counter: @unchecked Sendable { var value = 0 }
 struct ServerUIRepeatTests {
     // MARK: Paging
 
-    private static let paging = ServerUIRepeat.Paging(compact: 4, regular: 7, scaleByTextSize: [1, 0.75, 0.5, 0.25], minimum: 2)
+    private static let paging = ServerUICarouselPresentation(sizing: .count(compact: 4, regular: 7, minimum: 2, scaleByTextSize: [1, 0.75, 0.5, 0.25]), snap: .page)
+    private func columns(_ presentation: ServerUICarouselPresentation, regular: Bool, step: Int) -> Int {
+        ServerUICarouselLayout(width: 338, gap: 0, itemCount: 24, isRegular: regular, textStep: step, presentation: presentation).columns
+    }
 
     @Test func aPageHoldsTheCountOfTheWindowScaledByTheTextSize() {
-        #expect(Self.paging.pageSize(isRegular: false, textStep: 0) == 4)
-        #expect(Self.paging.pageSize(isRegular: true, textStep: 0) == 7)
-        #expect(Self.paging.pageSize(isRegular: false, textStep: 1) == 3)
-        #expect(Self.paging.pageSize(isRegular: true, textStep: 1) == 5)
-        #expect(Self.paging.pageSize(isRegular: false, textStep: 2) == 2)
+        #expect(columns(Self.paging, regular: false, step: 0) == 4)
+        #expect(columns(Self.paging, regular: true, step: 0) == 7)
+        #expect(columns(Self.paging, regular: false, step: 1) == 3)
+        #expect(columns(Self.paging, regular: true, step: 1) == 5)
+        #expect(columns(Self.paging, regular: false, step: 2) == 2)
     }
 
     @Test func aPageNeverShrinksBelowTheMinimumOrOneAndNeverGrowsPastItsBase() {
-        #expect(Self.paging.pageSize(isRegular: false, textStep: 3) == 2)
-        let plain = ServerUIRepeat.Paging(compact: 3, regular: 3, scaleByTextSize: [1, 1, 1, 0.1])
-        #expect(plain.pageSize(isRegular: false, textStep: 3) == 1)
-        let grows = ServerUIRepeat.Paging(compact: 3, regular: 3, scaleByTextSize: [2, 1, 1, 1])
-        #expect(grows.pageSize(isRegular: false, textStep: 0) == 3)
-        #expect(Self.paging.pageSize(isRegular: false, textStep: 9) == 4, "a step with no factor keeps the count")
+        #expect(columns(Self.paging, regular: false, step: 3) == 2)
+        let plain = ServerUICarouselPresentation(sizing: .count(compact: 3, regular: 3, scaleByTextSize: [1, 1, 1, 0.1]), snap: .page)
+        #expect(columns(plain, regular: false, step: 3) == 1)
+        let grows = ServerUICarouselPresentation(sizing: .count(compact: 3, regular: 3, scaleByTextSize: [2, 1, 1, 1]), snap: .page)
+        #expect(columns(grows, regular: false, step: 0) == 3)
+        #expect(columns(Self.paging, regular: false, step: 9) == 4, "a step with no factor keeps the count")
     }
 
-    @Test func windowClassRoundsWhereOrdinaryRepeatStillFloors() {
+    @Test func windowClassRoundsForBothCountBases() {
         let factors = [1.0, 0.8, 0.5, 0.34]
-        let sized = ServerUIRepeat.Paging(compact: 6, regular: 9, scaleByTextSize: factors, minimum: 2, sizing: .windowClass)
-        let ordinary = ServerUIRepeat.Paging(compact: 6, regular: 9, scaleByTextSize: factors, minimum: 2)
-        #expect(factors.indices.map { sized.pageSize(isRegular: false, textStep: $0) } == [6, 5, 3, 2])
-        #expect(factors.indices.map { sized.pageSize(isRegular: true, textStep: $0) } == [9, 7, 5, 3])
-        #expect(factors.indices.map { ordinary.pageSize(isRegular: true, textStep: $0) } == [9, 7, 4, 3])
+        let sized = ServerUICarouselPresentation(sizing: .count(compact: 6, regular: 9, minimum: 2, scaleByTextSize: factors), snap: .page)
+        #expect(factors.indices.map { columns(sized, regular: false, step: $0) } == [6, 5, 3, 2])
+        #expect(factors.indices.map { columns(sized, regular: true, step: $0) } == [9, 7, 5, 3])
     }
 
     @Test func theTextStepFollowsTheScaleThresholds() {

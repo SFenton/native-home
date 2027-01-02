@@ -7,9 +7,10 @@
   "assetManifestSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
   "capabilities": [
     "sh.actions.navigation@1", "sh.backdrop@1", "sh.bindings@1", "sh.chrome@1", "sh.composition@1",
-    "sh.grid@1", "sh.home-status@1", "sh.home-weather@1",
-    "sh.page@1", "sh.room-overview-tile@1", "sh.sheet@1", "sh.shell@1", "sh.state-style@1", "sh.status-chip@1",
-    "sh.status-rail@1", "sh.symbols@1", "sh.tiles@1", "sh.weather-panel@1"
+    "sh.conditions@1", "sh.grid@1", "sh.home-weather@1", "sh.operands@1",
+    "sh.page@1", "sh.pipeline@1", "sh.rules@1", "sh.sheet@1", "sh.shell@1", "sh.state-style@1",
+    "sh.status-pill-parts@1", "sh.status-pill@1", "sh.status-rail@1", "sh.symbols@1",
+    "sh.tile-ink-default@1", "sh.tile-parts@1", "sh.tiles@1", "sh.weather-panel@1"
   ],
   "document": {
     "schemaVersion": "2.0", "id": "synthetic-home-primitives", "name": "Home primitive contract fixture",
@@ -28,17 +29,12 @@
         "layout": {"type": "column", "padding": {"top": {"type": "token", "name": "l"}, "leading": {"type": "token", "name": "zero"}, "bottom": {"type": "token", "name": "l"}, "trailing": {"type": "token", "name": "zero"}}, "spacing": {"type": "token", "name": "xl"}, "maxWidth": {"type": "unbounded"}, "scroll": "content-fit@1", "chrome": "canonical-page@1", "ground": "host"},
         "components": [
           {"id": "fixture-rail", "title": "Status", "type": "status-rail", "layout": {"span": 1}, "props": {}, "children": [
-            {"id": "fixture-chip", "title": "Study lights", "type": "status-chip", "layout": {"span": 1},
-              "props": {"sourceId": "fixture-status", "states": [
-                {"state": "active", "appearance": {"icon": {"type": "sf-symbol", "name": "lightbulb.fill", "rendering": "canonical", "unavailable": "reject"}, "fill": {"type": "solid-rgb", "red": 95, "green": 53, "blue": 16}, "glyph": {"type": "solid-rgb", "red": 255, "green": 255, "blue": 255}}}
-              ], "fallback": {"icon": {"type": "sf-symbol", "name": "lightbulb", "rendering": "canonical", "unavailable": "reject"}, "fill": {"type": "standard"}}, "announcement": "none"},
-              "action": {"type": "present", "modalId": "fixture-overview", "arguments": {}, "ifPresented": "reject"}}
+            {"id":"fixture-chip","title":"Study lights","type":"status-pill","layout":{"span":1},"props":{"value":{"type":"read","from":{"type":"source","sourceId":"fixture-status","path":["stateText"]},"as":"string","missing":"unavailable"},"detail":{"type":"literal","value":""},"tone":"neutral","unavailableText":"Unavailable","fill":{"type":"conditional","cases":[{"when":{"type":"compare","op":"eq","left":{"type":"read","from":{"type":"source","sourceId":"fixture-status","path":["state"]},"as":"string","missing":"unavailable"},"right":{"type":"literal","value":"active"}},"then":{"type":"solid-rgb","red":95,"green":53,"blue":16}}],"otherwise":{"type":"standard"}},"glyph":{"type":"conditional","cases":[{"when":{"type":"compare","op":"eq","left":{"type":"read","from":{"type":"source","sourceId":"fixture-status","path":["state"]},"as":"string","missing":"unavailable"},"right":{"type":"literal","value":"active"}},"then":{"type":"solid-rgb","red":255,"green":255,"blue":255}}],"otherwise":{"type":"solid-rgb","red":255,"green":255,"blue":255}},"announcement":"none"},"action":{"type":"present","modalId":"fixture-overview","arguments":{},"ifPresented":"reject"},"icon":{"type":"conditional","cases":[{"when":{"type":"compare","op":"eq","left":{"type":"read","from":{"type":"source","sourceId":"fixture-status","path":["state"]},"as":"string","missing":"unavailable"},"right":{"type":"literal","value":"active"}},"then":{"type":"sf-symbol","name":"lightbulb.fill","rendering":"canonical","unavailable":"fallback"}}],"otherwise":{"type":"sf-symbol","name":"lightbulb","rendering":"canonical","unavailable":"fallback"}}}
           ]},
           {"id": "fixture-summary", "title": "Weather", "type": "weather-panel", "layout": {"span": 1},
-            "props": {"sourceId": "fixture-weather", "panel": "summary", "modes": ["condition", "precipitation", "wind"], "initialMode": "condition",
+            "props": {"sourceId": "fixture-weather", "panel": "hero", "modes": ["condition", "precipitation", "wind"], "initialMode": "condition",
               "highlights": [], "compactHours": 6, "regularHours": 9,
-              "labels": {"loading": "Loading forecast", "empty": "No forecast", "stale": "Saved forecast - offline", "error": "Forecast unavailable", "open": "Open forecast."}},
-            "action": {"type": "present", "modalId": "fixture-forecast", "arguments": {}, "ifPresented": "reject"}}
+              "labels": {"loading": "Loading forecast", "empty": "No forecast", "stale": "Saved forecast - offline", "error": "Forecast unavailable", "open": "Open forecast."}}}
         ]
       },
       {
@@ -56,9 +52,7 @@
         "presentation": {"type": "sheet", "width": "page", "height": {"type": "full"}, "appearance": "dark", "placement": "canonical-sheet@1", "grabber": "canonical", "navigation": "local-stack@1", "close": {"type": "close", "visibility": "all-depths", "placement": "trailing", "rail": "automatic", "guard": {"type": "none"}}},
         "components": [{"id": "fixture-grid", "title": "Rooms", "type": "tile-grid", "layout": {"span": 1},
           "props": {"minimum": "tile@1", "maxColumns": 4, "spacing": {"type": "token", "name": "m"}, "equalRowHeights": true, "shortRow": "share", "fold": "container"},
-          "children": [{"id": "fixture-room", "title": "Study", "type": "room-overview-tile", "layout": {"span": 1},
-            "props": {"sourceId": "fixture-status", "states": [], "fallback": {"icon": {"type": "sf-symbol", "name": "lightbulb", "rendering": "canonical", "unavailable": "reject"}, "fill": {"type": "standard"}}, "announcement": "none"},
-            "action": {"type": "push", "pageId": "fixture-detail", "arguments": {}, "origin": "sender", "duplicate": "reuse-nearest"}}]
+          "children": [{"id":"fixture-room","title":"Study","type":"state-tile","layout":{"span":1},"props":{},"action":{"type":"push","pageId":"fixture-detail","arguments":{},"origin":"sender","duplicate":"reuse-nearest"},"icon":{"type":"sf-symbol","name":"lightbulb","rendering":"canonical","unavailable":"fallback"},"binding":{"entityId":"light.demo_study","styleId":"fixture-style"}}]
         }]
       },
       {
@@ -74,7 +68,7 @@
       }
     ],
     "dataSources": [
-      {"id": "fixture-status", "kind": "model", "model": "home-status@1", "inputs": {"projection": "lights", "format": "summary", "entityIds": [{"type": "literal", "value": "light.demo_study"}]}, "labels": {"idle": "All Off", "active": "On", "countSuffix": " On", "loading": "Loading", "unavailable": "Unavailable", "empty": "No lights", "hidden": "Hidden"}},
+      {"id":"fixture-status","kind":"model","model":"pipeline@1","inputs":{"title":"Lights","parameters":[],"request":{"type":"none","value":{"type":"literal","value":{"count":18,"total":24,"unavailableCount":0,"state":"active","stateText":"18 On","isActive":true,"phase":"ready"}}},"steps":[],"output":{"kind":"record"},"schema":{"kind":"object","fields":{"count":{"shape":{"kind":"number"}},"total":{"shape":{"kind":"number"}},"unavailableCount":{"shape":{"kind":"number"}},"state":{"shape":{"kind":"string"}},"stateText":{"shape":{"kind":"string"}},"isActive":{"shape":{"kind":"boolean"}},"phase":{"shape":{"kind":"string"}}}}}},
       {"id": "fixture-weather", "kind": "model", "model": "home-weather@1", "inputs": {"weatherEntityId": {"type": "literal", "value": "weather.demo_forecast"}, "sunEntityId": {"type": "literal", "value": "sun.demo_sun"}, "airQualityEntityId": {"type": "literal", "value": "sensor.demo_aqi"}, "units": "source@1"}},
       {"id": "fixture-light-source", "kind": "ha-entity", "entityId": {"type": "literal", "value": "light.demo_study"}}
     ],

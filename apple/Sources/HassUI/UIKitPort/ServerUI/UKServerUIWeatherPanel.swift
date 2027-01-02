@@ -35,10 +35,6 @@ final class UKServerUIWeatherPanel: UIView, UKGridMeasuring {
     init(_ definition: D.WeatherPanel) {
         self.definition = definition
         switch definition.panel {
-        case .summary:
-            let content = UKWeatherCardContentView(isNarrow: false, onOpen: nil)
-            child = content
-            fitting = content
         case .hourly:
             let panel = UKWeatherHourlyPanel()
             child = panel; fitting = UKFittingBox(panel)
@@ -87,7 +83,6 @@ final class UKServerUIWeatherPanel: UIView, UKGridMeasuring {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         source?.setVisible(forecastOwner, window != nil)
-        (child as? UKWeatherCardContentView)?.setSectionOnScreen(window != nil)
     }
 
     private func reload() {
@@ -108,15 +103,7 @@ final class UKServerUIWeatherPanel: UIView, UKGridMeasuring {
         // An ordinary publication must not rebuild unchanged hourly cells or highlight controls.
         guard last != snapshot else { return }
         last = snapshot
-        if let card = child as? UKWeatherCardContentView {
-            card.onOpen = action
-            card.openLabel = definition.labels.open
-            card.loadingLabel = definition.labels.loading
-            card.emptyLabel = definition.labels.empty
-            card.compactHours = definition.compactHours
-            card.regularHours = definition.regularHours
-            card.apply(current: current, night: sun?.isNight ?? false, feed: hourly, today: daily.forecasts.first, briefing: briefing)
-        } else if let panel = child as? UKWeatherHourlyPanel {
+        if let panel = child as? UKWeatherHourlyPanel {
             panel.configure(title: definition.node.title, modes: modes, compactHours: definition.compactHours,
                             regularHours: definition.regularHours, loading: definition.labels.loading, empty: definition.labels.empty)
             panel.update(feed: hourly, current: current, mode: selected)
@@ -137,9 +124,9 @@ final class UKServerUIWeatherPanel: UIView, UKGridMeasuring {
         }
         let panel = definition.panel
         let feeds = panel == .daily ? [daily] : panel == .hourly ? [hourly] : [hourly, daily]
-        let childShowsLoading = panel == .summary || panel == .hourly || panel == .daily
+        let childShowsLoading = panel == .hourly || panel == .daily
         let childShowsError = panel == .hourly || panel == .daily && daily.forecasts.isEmpty
-            || panel == .summary && hourly.forecasts.isEmpty && hourly.error != nil
+
         notice.text = switch WeatherForecastFeed.PresentationStatus(feeds, isStale: { source.isStale($0) }) {
         case .error where !childShowsError: definition.labels.error
         case .stale: definition.labels.stale

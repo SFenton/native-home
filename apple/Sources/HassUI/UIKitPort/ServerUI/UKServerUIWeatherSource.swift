@@ -121,7 +121,7 @@ final class UKServerUIWeatherSource {
             guard let today = daily.forecasts.first else { return .unavailable }
             return .ready(.string(WeatherCardContent.todayLabel(today)))
         case ["summaryBriefingLine"]:
-            guard let line = UKWeatherCardLogic.briefingLine(briefing) else { return .unavailable }
+            guard let line = WeatherCardContent.briefingLine(briefing) else { return .unavailable }
             return .ready(.string(line))
         case ["briefingHeadline"]:
             let headline = briefing.map(WeatherBriefingRenderer.headline)

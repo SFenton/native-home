@@ -50,7 +50,9 @@ final class UKHostedRepeatCollectionPerformanceTests: XCTestCase {
         let rows = (0..<500).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
         try! collection.apply(records: rows.map(\.row), phase: .ready); HostedPage.wait(0.2)
         XCTAssertTrue(page.nodes["w08-mixed-head"]?.view === lead); XCTAssertTrue(page.nodes["w08-mixed-tail"]?.view === trail)
-        let strip = UKServerUIRepeatStrip(); strip.configure(.init(layout: .horizontalCarousel)) { _ in UILabel() }
+        let strip = UKServerUIRepeatCarousel(); var props = ServerUIRepeatCollection(layout: .horizontalCarousel)
+        props.carousel = .init(sizing: .width(minItemWidth: 160, maxItemWidth: 240), snap: .page)
+        strip.configure(props) { _ in UILabel() }
         strip.apply(rows); host.view.addSubview(strip); strip.frame = .init(x: 0, y: 0, width: 390, height: 100); strip.layoutIfNeeded()
         HostedPage.wait(0.1)
         XCTAssertGreaterThan(strip.visibleCount, 0)

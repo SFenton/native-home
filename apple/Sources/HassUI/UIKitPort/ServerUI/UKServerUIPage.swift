@@ -594,7 +594,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         let visiblePresentation = presentedViewController?.isBeingDismissed == true ? nil : presentedViewController
         return isViewLoaded && (hasFocus(view) || visiblePresentation != nil && visiblePresentation !== presentation || nodes.values.contains {
             ($0.view as? UKServerUILocalTabs)?.isTransitioning == true ||
-            ($0.view as? UKServerUIPagedRow)?.blocksPublication == true || ($0.view as? UKRepeatView)?.blocksPublication == true ||
+            ($0.view as? UKCarouselView)?.blocksPublication == true || ($0.view as? UKRepeatView)?.blocksPublication == true ||
             ($0.view as? UKServerUIFormView)?.blocksPublication == true
                 || ($0.view as? UKServerUIDeviceAtom)?.hasActiveInteraction == true
                 || ($0.view as? UKGlassTileView)?.swipe?.isDragging == true
@@ -621,6 +621,12 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         var retainedScopes: [String: UKServerUICellScope] = [:]
         defer { cellScopes = retainedScopes }
         var containerChanges: [(clear: () -> Void, install: () -> Void)] = []
+        var building = true
+        defer { building = false }
+        func queueContainer(_ clear: @escaping () -> Void, _ install: @escaping () -> Void) {
+            if building { containerChanges.append((clear, install)) }
+            else { clear(); install() }
+        }
         var railChanges: [(UKChipRailView, [UIView])] = []
         var layoutBindings: [() -> Void] = []
         // The repeat cell being built, if any: its nodes are keyed by cell and read the cell's record.
@@ -872,7 +878,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     }
                     let items = arranged()
                     if view.items.map(\.view) != items.map(\.view) || view.items.map(\.span) != items.map(\.span) || view.items.map(\.automaticWidth) != items.map(\.automaticWidth) {
-                        containerChanges.append(({ view.setItems([]) }, { view.setItems(items) }))
+                        queueContainer({ view.setItems([]) }, { view.setItems(items) })
                     }
                     layoutBindings.append { [weak view, weak renderer, weak self] in
                         entry.bag.observe { [weak view, weak renderer, weak self] in
@@ -926,24 +932,24 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                         UKServerUIHomeViews.announce(view, policy: value.announcement, previousLabel: previousLabel, previousValue: previousValue)
                     }
                 }
-            case .pagedRow(let value):
-                if let view = entry.view as? UKServerUIPagedRow {
+            case .carousel(let value):
+                if let view = entry.view as? UKServerUICarousel {
                     let children = value.children.map { ($0, node($0)) }
-                    let reparent = view.needsReparent(children.filter { renderer.componentVisible($0.0) }.map(\.1))
-                    containerChanges.append(({ if reparent { view.clear() } }, {
+                    let reparent = view.needsReparent(children.map(\.1))
+                    queueContainer({ if reparent { view.clear() } }, {
                         entry.bag.observe { [weak view, weak renderer, weak self] in
                             guard let view, let renderer else { return }
-                            view.apply(value, children: children.filter { renderer.componentVisible($0.0) }.map(\.1))
+                            view.apply(value, children: children.map { ($0.0.node.id, $0.1, renderer.componentVisible($0.0)) })
                             self?.body?.contentChanged(animated: false)
                         }
-                    }))
+                    })
                 }
             case .section(let section):
                 if let view = entry.view as? UKServerUISection {
                     let children = section.children.map { ($0, node($0)) }
                     let views = children.filter { renderer.componentVisible($0.0) }.map(\.1)
                     let reparent = view.needsReparent(section, children: views)
-                    containerChanges.append(({ if reparent { view.clear() } }, {
+                    queueContainer({ if reparent { view.clear() } }, {
                         entry.bag.observe { [weak view, weak renderer, weak self] in
                             guard let view, let renderer, let self else { return }
                             let state = section.presentationProviderId.flatMap { renderer.records.sections[$0]?() } ?? .init()
@@ -951,7 +957,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                        surface: self.context.surface, state: state)
                             self.body?.contentChanged(animated: false)
                         }
-                    }))
+                    })
                 }
             case .row(let row):
                 if let view = entry.view as? UKServerUIRow {
@@ -967,8 +973,8 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
             case .overlay(let overlay):
                 if let view = entry.view as? UKServerUIOverlayView {
                     let children = overlay.children.map { ($0, node($0)) }
-                    let reparent = view.needsReparent(children.filter { renderer.componentVisible($0.0) }.map(\.1))
-                    containerChanges.append(({ if reparent { view.clear() } }, {
+                    let reparent = view.needsReparent(children.map(\.1))
+                    queueContainer({ if reparent { view.clear() } }, {
                         entry.bag.observe { [weak view, weak renderer, weak self] in
                             guard let view, let renderer else { return }
                             let shown = children.filter { renderer.componentVisible($0.0) }
@@ -978,20 +984,20 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                                 .map { ($0.0.node.id, $0.1) })
                             self?.body?.contentChanged(animated: false)
                         }
-                    }))
+                    })
                 }
             case .stack(let stack):
                 if let view = entry.view as? UKStackView {
                     let memories = entry.textMemories
                     let children = stack.children.map { ($0, node($0)) }
-                    let reparent = view.needsReparent(children.filter { renderer.componentVisible($0.0) }.map(\.1))
-                    containerChanges.append(({ if reparent { view.clear() } }, {
+                    let reparent = view.needsReparent(children.map(\.1))
+                    queueContainer({ if reparent { view.clear() } }, {
                         entry.bag.observe { [weak view, weak renderer, weak self] in
                             guard let view, let renderer, let self else { return }
                             UKServerUIStyleParts.apply(stack, to: view, children: children, page: self, renderer: renderer, memories: memories)
                             self.body?.contentChanged(animated: false)
                         }
-                    }))
+                    })
                 }
             case .repeatNode(let value):
                 if let view = entry.view as? UKRepeatView, let template = value.template {
@@ -1006,16 +1012,24 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }), phase: renderer.flowCollection(value.providerId, page: self)?.phase.rawValue ?? "ready")
                         host?.setState(words: value.words, truncated: value.truncatedText, limit: value.limit)
                         host?.setPhase(renderer.flowCollection(value.providerId, page: self)?.phase)
-                        if let placeholder = value.placeholder { host?.placeholder = { node(placeholder) } }
+                        if let placeholder = value.placeholder {
+                            host?.placeholder = { node(placeholder) }
+                            view.strip?.setPlaceholder { index in
+                                let scope = UKServerUICellScope(index: index)
+                                let outer = currentCell; currentCell = scope; defer { currentCell = outer }; return node(placeholder)
+                            }
+                        }
                         host?.apply(evaluation, word: evaluation.noMatch ? collection.noMatchText : evaluation.rows.isEmpty ? host?.stateWord(phase: renderer.flowCollection(value.providerId, page: self)?.phase, noMatch: false) : nil)
-                        view.collectionRows(evaluation.rows)
+                        view.collectionState(value, phase: renderer.flowCollection(value.providerId, page: self)?.phase, rows: evaluation.rows, noMatch: collection.noMatchText)
                         if host == nil {
+                            view.reportSheetWait(awaitsFirstRows, to: sheetReadiness)
                             entry.bag.observe { [weak view, weak renderer, weak self] in
                                 guard let view, let renderer, let self else { return }
-                                let (_, records, _) = renderer.repeatContent(value, page: self)
+                                let (_, records, waiting) = renderer.repeatContent(value, page: self)
                                 let evaluation = ServerUIRepeatCollectionEvaluator.evaluate(collection, records: records, environment: renderer.reader(page: self), limit: value.limit,
                                     local: renderer.localState.values.mapValues(\.json), initial: Dictionary(uniqueKeysWithValues: renderer.publication.document.localState.map { ($0.id, $0.initial.json) }))
-                                view.collectionRows(evaluation.rows)
+                                view.collectionState(value, phase: renderer.flowCollection(value.providerId, page: self)?.phase, rows: evaluation.rows, noMatch: collection.noMatchText)
+                                view.reportSheetWait(waiting, to: self.sheetReadiness)
                             }
                         }
                         if let host {
@@ -1237,7 +1251,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     let children = tabs.tabs.map { $0.children.map { ($0, node($0)) } }
                     let areaChildren = tabs.areas.map { $0.children.map { ($0, node($0)) } }
                     let reparent = view.needsReparent(tabs, children: children.map { $0.map(\.1) }, areaChildren: areaChildren.map { $0.map(\.1) })
-                    containerChanges.append(({ if reparent { view.clear() } }, {
+                    queueContainer({ if reparent { view.clear() } }, {
                         if let scope {
                             do { try view.prepareScope(scope, stateID: tabs.stateId, state: renderer.localState) }
                             catch { renderer.onError(.init(code: .unavailableSource, pointer: "/document/localState")); return }
@@ -1274,7 +1288,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                             }
                             view.ukRemeasureContainers()
                         }
-                    }))
+                    })
                 }
             case .localControl(let control):
                 if let view = entry.view as? UKServerUILocalControl {
@@ -1327,7 +1341,7 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
                     let children = value.children.map(node)
                     let reparent = entry.childViews != children
                     entry.childViews = children
-                    containerChanges.append(({ if reparent { view.releaseControls() } }, { view.bind(value, page: self, controls: children) }))
+                    queueContainer({ if reparent { view.releaseControls() } }, { view.bind(value, page: self, controls: children) })
                 }
             case .rowCollection(let collection):
                 if let view = entry.view as? UKServerUIRowCollection {
@@ -1775,7 +1789,7 @@ final class UKServerUINode {
         case button, rowCollection
         case scheduleEditor
         case remoteImage
-        case infoBox, statusPill, pagedRow
+        case infoBox, statusPill, carousel
         case collection, form, recipePart, pinnedActions
         case statusRail, weatherPanel
         case stateTile, stateTileWithFeedback, climate
@@ -1871,7 +1885,7 @@ final class UKServerUINode {
         case .infoBox: view = UKServerUIInfoBox()
         case .statusPill(let value):
             view = UKStatusPillView(label: value.node.title, value: "", symbol: value.icon.drawn, surface: surface == .sheet ? .groupedList : .page)
-        case .pagedRow: view = UKServerUIPagedRow()
+        case .carousel: view = UKServerUICarousel()
         case .row: view = UKServerUIRow()
         case .localTabs: view = UKServerUILocalTabs()
         case .localControl: view = UKServerUILocalControl()
@@ -1939,7 +1953,7 @@ final class UKServerUINode {
         case .section: .section
         case .infoBox: .infoBox
         case .statusPill: .statusPill
-        case .pagedRow: .pagedRow
+        case .carousel: .carousel
         case .row: .row
         case .localTabs: .localTabs
         case .localControl: .localControl

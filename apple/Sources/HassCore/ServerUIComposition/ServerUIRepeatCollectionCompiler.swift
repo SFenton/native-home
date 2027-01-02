@@ -19,7 +19,6 @@ extension ServerUICompositionCompiler {
         value.readsIndex = node["children"]?.array?.first.map(readsIndex) ?? false
         value.host = .resolve(raw, node: node, siblings: repeatSiblings)
         if raw["recordSet"] != nil { add(.invalidCombination, props.path("recordSet")) }
-        if raw["paging"] != nil { add(.invalidCombination, props.path("paging")) }
         if (layout == .horizontalCarousel) != (raw["axis"] == .string("horizontal")) { add(.invalidCombination, props.path("axis")) }
         for (key, matches) in [("list", layout == .list), ("grid", layout == .grid), ("carousel", layout == .horizontalCarousel)] {
             if raw[key] != nil && !matches { add(.invalidCombination, props.path(key)) }
@@ -37,18 +36,7 @@ extension ServerUICompositionCompiler {
             value.itemAspectRatio = grid["itemAspectRatio"]?.number
             if value.minColumns > value.maxColumns { add(.invalidValue, props.path("grid") + "/minColumns") }
         }
-        if let carousel = raw["carousel"] {
-            value.minItemWidth = carousel["minItemWidth"]?.number.map(Int.init) ?? 160
-            value.maxItemWidth = carousel["maxItemWidth"]?.number.map(Int.init) ?? 600
-            value.rows = carousel["rows"]?.number.map(Int.init) ?? 1
-            value.regularRows = carousel["regularRows"]?.number.map(Int.init)
-            value.snap = carousel["snap"]?.string ?? "item"; value.peek = carousel["peek"]?.number.map(Int.init) ?? 0
-            value.indicator = carousel["indicator"]?.string ?? "none"; value.buttons = carousel["buttons"]?.string ?? "never"
-            value.label = carousel["label"]?.string; value.previousLabel = carousel["previousLabel"]?.string; value.nextLabel = carousel["nextLabel"]?.string
-            if value.minItemWidth > value.maxItemWidth { add(.invalidValue, props.path("carousel") + "/minItemWidth") }
-            for key in ["rows", "regularRows"] where (carousel[key]?.number ?? 1) > 1 && value.snap == "item" { add(.invalidCombination, props.path("carousel") + "/" + key) }
-            for key in ["previousLabel", "nextLabel"] where carousel[key] != nil && value.buttons != "regular-width" { add(.invalidCombination, props.path("carousel") + "/" + key) }
-        }
+        if raw["carousel"] != nil { value.carousel = try carouselPresentation(props.field("carousel"), repeating: true) }
         if let key = raw["key"]?.array {
             value.key = key.compactMap(\.string)
             if let shape, shape != .any, let field = shape.shape(at: value.key ?? []) {

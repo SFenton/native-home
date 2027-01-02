@@ -4,8 +4,8 @@
     "props": { "message": { "type": "literal", "value": "Your changes are ready." }, "tone": "success", "unavailableText": "Unavailable" }
   },
   {
-    "id": "shell-pages", "title": "Status", "type": "paged-row", "layout": { "span": 1 },
-    "props": { "perPage": 2, "pageLabel": "Status page", "showsIndicator": true },
+    "id": "shell-pages", "title": "Status", "type": "carousel", "layout": { "span": 1 },
+    "props": { "sizing": { "type": "count", "compact": 2, "regular": 2, "minimum": 1, "scaleByTextSize": [1, 1, 1, 0.5] }, "snap": "page", "spacing": { "type": "token", "name": "s" }, "label": "Status page", "indicator": "dots" },
     "children": [
       {
         "id": "shell-pill-a", "title": "Controller", "type": "status-pill", "layout": { "span": 1 },

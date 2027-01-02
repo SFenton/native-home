@@ -50,15 +50,7 @@ public struct ServerUIRepeatCollection: Equatable, Sendable {
     public var minColumns = 1
     public var maxColumns = 8
     public var itemAspectRatio: Double?
-    public var rows = 1
-    public var regularRows: Int?
-    public var snap = "item"
-    public var peek = 0
-    public var indicator = "none"
-    public var buttons = "never"
-    public var label: String?
-    public var previousLabel: String?
-    public var nextLabel: String?
+    public var carousel: ServerUICarouselPresentation?
     public var `where`: ServerUIPredicate?
     public var order: [SortKey] = []
     public var sections: Sections?

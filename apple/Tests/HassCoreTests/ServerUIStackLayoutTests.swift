@@ -60,6 +60,28 @@ struct ServerUIStackLayoutTests {
         #expect(reflow.count == 19)
     }
 
+    @Test func aLeadingSymbolKeepsItsFollowingStackAdjacentWhenSpread() {
+        let layout = ServerUIStackLayout.arrange(.init(axis: .horizontal, spacing: .points(8),
+            children: [.init(id: "glyph", width: 40), .init(id: "range", width: 80), .init(id: "temperature", width: 70)],
+            width: 340, accessibilitySize: false))
+        let placed = ServerUIStackPlacement.place(layout, items: [
+            .init(id: "glyph", width: 40), .init(id: "range", width: 80, keepLeading: true), .init(id: "temperature", width: 70)
+        ], align: .center, distribution: .spread, dividerWidth: nil, width: 340) { _, _ in 40 }
+        #expect(placed.frames["range"]?.x == 48)
+        #expect(placed.frames["temperature"]?.x == 270)
+        let natural = ServerUIStackPlacement.place(layout, items: [
+            .init(id: "glyph", width: 40), .init(id: "range", width: 80, keepLeading: true), .init(id: "temperature", width: 70)
+        ], align: .center, distribution: .natural, dividerWidth: nil, width: 340) { _, _ in 40 }
+        #expect(natural.frames["range"]?.x == 48)
+        let phone = ServerUIStackLayout.arrange(.init(axis: .horizontal, spacing: .token(.m),
+            children: [.init(id: "glyph", width: 40), .init(id: "range", width: 80), .init(id: "temperature", width: 70)],
+            width: 340, accessibilitySize: false))
+        let phonePlaced = ServerUIStackPlacement.place(phone, items: [
+            .init(id: "glyph", width: 40), .init(id: "range", width: 80, keepLeading: true), .init(id: "temperature", width: 70)
+        ], align: .center, distribution: .spread, dividerWidth: nil, width: 340) { _, _ in 40 }
+        #expect(phonePlaced.frames["range"]?.x == 52)
+    }
+
     // MARK: Arrangement
 
     private let header = ServerUIStackLayout.Input(

@@ -1,0 +1,748 @@
+{
+  "format": 1,
+  "cases": [
+    {
+      "name": "370-page",
+      "width": 370,
+      "gap": 8,
+      "itemCount": 3,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "page"
+        },
+        "snap": "page",
+        "peek": 0
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 370,
+        "columns": 1,
+        "rows": 1,
+        "perPage": 1,
+        "pageCount": 3,
+        "itemWidth": 370,
+        "pageWidth": 370,
+        "stride": 378,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 1126,
+        "maxOffset": 756,
+        "pageStops": [
+          0,
+          378,
+          756
+        ],
+        "snapStops": [
+          0,
+          378,
+          756
+        ]
+      },
+      "currentAtMax": 2
+    },
+    {
+      "name": "370-peek-32",
+      "width": 370,
+      "gap": 8,
+      "itemCount": 3,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "page"
+        },
+        "snap": "page",
+        "peek": 32
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 370,
+        "columns": 1,
+        "rows": 1,
+        "perPage": 1,
+        "pageCount": 3,
+        "itemWidth": 330,
+        "pageWidth": 330,
+        "stride": 338,
+        "reserve": 40,
+        "trailingPad": 40,
+        "contentWidth": 1046,
+        "maxOffset": 676,
+        "pageStops": [
+          0,
+          338,
+          676
+        ],
+        "snapStops": [
+          0,
+          338,
+          676
+        ]
+      },
+      "currentAtMax": 2
+    },
+    {
+      "name": "370-peek-64",
+      "width": 370,
+      "gap": 8,
+      "itemCount": 3,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "page"
+        },
+        "snap": "page",
+        "peek": 64
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 370,
+        "columns": 1,
+        "rows": 1,
+        "perPage": 1,
+        "pageCount": 3,
+        "itemWidth": 298,
+        "pageWidth": 298,
+        "stride": 306,
+        "reserve": 72,
+        "trailingPad": 72,
+        "contentWidth": 982,
+        "maxOffset": 612,
+        "pageStops": [
+          0,
+          306,
+          612
+        ],
+        "snapStops": [
+          0,
+          306,
+          612
+        ]
+      },
+      "currentAtMax": 2
+    },
+    {
+      "name": "338-count",
+      "width": 338,
+      "gap": 0,
+      "itemCount": 24,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "count",
+          "compact": 6,
+          "regular": 9
+        },
+        "snap": "page"
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 338,
+        "columns": 6,
+        "rows": 1,
+        "perPage": 6,
+        "pageCount": 4,
+        "itemWidth": 56.333333333333336,
+        "pageWidth": 338,
+        "stride": 338,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 1352,
+        "maxOffset": 1014,
+        "pageStops": [
+          0,
+          338,
+          676,
+          1014
+        ],
+        "snapStops": [
+          0,
+          338,
+          676,
+          1014
+        ]
+      },
+      "currentAtMax": 3
+    },
+    {
+      "name": "744-edges",
+      "width": 744,
+      "gap": 0,
+      "itemCount": 24,
+      "regular": true,
+      "presentation": {
+        "sizing": {
+          "type": "count",
+          "compact": 6,
+          "regular": 9
+        },
+        "snap": "page",
+        "buttons": "regular-width",
+        "buttonPlacement": "edges"
+      },
+      "expected": {
+        "edgeInset": 52,
+        "viewport": 640,
+        "columns": 9,
+        "rows": 1,
+        "perPage": 9,
+        "pageCount": 3,
+        "itemWidth": 71.11111111111111,
+        "pageWidth": 640,
+        "stride": 640,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 1920,
+        "maxOffset": 1280,
+        "pageStops": [
+          0,
+          640,
+          1280
+        ],
+        "snapStops": [
+          0,
+          640,
+          1280
+        ]
+      },
+      "currentAtMax": 2
+    },
+    {
+      "name": "744-edges-boundary",
+      "width": 744,
+      "gap": 0,
+      "itemCount": 9,
+      "regular": true,
+      "presentation": {
+        "sizing": {
+          "type": "count",
+          "compact": 6,
+          "regular": 9
+        },
+        "snap": "page",
+        "buttons": "regular-width",
+        "buttonPlacement": "edges"
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 744,
+        "columns": 9,
+        "rows": 1,
+        "perPage": 9,
+        "pageCount": 1,
+        "itemWidth": 82.66666666666667,
+        "pageWidth": 744,
+        "stride": 744,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 744,
+        "maxOffset": 0,
+        "pageStops": [
+          0
+        ],
+        "snapStops": [
+          0
+        ]
+      },
+      "currentAtMax": 0
+    },
+    {
+      "name": "item-snap",
+      "width": 338,
+      "gap": 8,
+      "itemCount": 7,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "count",
+          "compact": 6,
+          "regular": 9
+        },
+        "snap": "item"
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 338,
+        "columns": 6,
+        "rows": 1,
+        "perPage": 6,
+        "pageCount": 2,
+        "itemWidth": 49.666666666666664,
+        "pageWidth": 338,
+        "stride": 346,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 395.66666666666663,
+        "maxOffset": 57.66666666666663,
+        "pageStops": [
+          0,
+          57.66666666666663
+        ],
+        "snapStops": [
+          0,
+          57.66666666666663,
+          57.66666666666663,
+          57.66666666666663,
+          57.66666666666663,
+          57.66666666666663,
+          57.66666666666663
+        ]
+      },
+      "currentAtMax": 1
+    },
+    {
+      "name": "item-snap-max-tie",
+      "width": 150,
+      "gap": 16,
+      "itemCount": 3,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "width",
+          "minItemWidth": 44,
+          "maxItemWidth": 44
+        },
+        "snap": "item",
+        "peek": 32
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 150,
+        "columns": 1,
+        "rows": 1,
+        "perPage": 1,
+        "pageCount": 3,
+        "itemWidth": 44,
+        "pageWidth": 44,
+        "stride": 60,
+        "reserve": 48,
+        "trailingPad": 0,
+        "contentWidth": 164,
+        "maxOffset": 14,
+        "pageStops": [
+          0,
+          14,
+          14
+        ],
+        "snapStops": [
+          0,
+          14,
+          14
+        ]
+      },
+      "currentAtMax": 2
+    },
+    {
+      "name": "item-snap-fit",
+      "width": 744,
+      "gap": 0,
+      "itemCount": 13,
+      "regular": true,
+      "presentation": {
+        "sizing": {
+          "type": "width",
+          "minItemWidth": 44,
+          "maxItemWidth": 44
+        },
+        "snap": "item"
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 744,
+        "columns": 12,
+        "rows": 1,
+        "perPage": 12,
+        "pageCount": 1,
+        "itemWidth": 44,
+        "pageWidth": 528,
+        "stride": 528,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 744,
+        "maxOffset": 0,
+        "pageStops": [
+          0
+        ],
+        "snapStops": [
+          0
+        ]
+      },
+      "currentAtMax": 0
+    },
+    {
+      "name": "width-cap",
+      "width": 500,
+      "gap": 8,
+      "itemCount": 3,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "width",
+          "minItemWidth": 100,
+          "maxItemWidth": 120
+        },
+        "snap": "page"
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 500,
+        "columns": 4,
+        "rows": 1,
+        "perPage": 4,
+        "pageCount": 1,
+        "itemWidth": 119,
+        "pageWidth": 500,
+        "stride": 508,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 500,
+        "maxOffset": 0,
+        "pageStops": [
+          0
+        ],
+        "snapStops": [
+          0
+        ]
+      },
+      "currentAtMax": 0
+    },
+    {
+      "name": "two-rows",
+      "width": 338,
+      "gap": 8,
+      "itemCount": 12,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "count",
+          "compact": 3,
+          "regular": 4
+        },
+        "snap": "page",
+        "rows": 2
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 338,
+        "columns": 3,
+        "rows": 2,
+        "perPage": 6,
+        "pageCount": 2,
+        "itemWidth": 107.33333333333333,
+        "pageWidth": 338,
+        "stride": 346,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 684,
+        "maxOffset": 346,
+        "pageStops": [
+          0,
+          346
+        ],
+        "snapStops": [
+          0,
+          346
+        ]
+      },
+      "currentAtMax": 1
+    },
+    {
+      "name": "text-0",
+      "width": 338,
+      "gap": 8,
+      "itemCount": 24,
+      "regular": false,
+      "textStep": 0,
+      "presentation": {
+        "sizing": {
+          "type": "count",
+          "compact": 6,
+          "regular": 9,
+          "minimum": 2,
+          "scaleByTextSize": [
+            1,
+            0.8,
+            0.5,
+            0.34
+          ]
+        },
+        "snap": "page"
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 338,
+        "columns": 6,
+        "rows": 1,
+        "perPage": 6,
+        "pageCount": 4,
+        "itemWidth": 49.666666666666664,
+        "pageWidth": 338,
+        "stride": 346,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 1376,
+        "maxOffset": 1038,
+        "pageStops": [
+          0,
+          346,
+          692,
+          1038
+        ],
+        "snapStops": [
+          0,
+          346,
+          692,
+          1038
+        ]
+      },
+      "currentAtMax": 3
+    },
+    {
+      "name": "text-1",
+      "width": 338,
+      "gap": 8,
+      "itemCount": 24,
+      "regular": false,
+      "textStep": 1,
+      "presentation": {
+        "sizing": {
+          "type": "count",
+          "compact": 6,
+          "regular": 9,
+          "minimum": 2,
+          "scaleByTextSize": [
+            1,
+            0.8,
+            0.5,
+            0.34
+          ]
+        },
+        "snap": "page"
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 338,
+        "columns": 5,
+        "rows": 1,
+        "perPage": 5,
+        "pageCount": 5,
+        "itemWidth": 61.2,
+        "pageWidth": 338,
+        "stride": 346,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 1722,
+        "maxOffset": 1384,
+        "pageStops": [
+          0,
+          346,
+          692,
+          1038,
+          1384
+        ],
+        "snapStops": [
+          0,
+          346,
+          692,
+          1038,
+          1384
+        ]
+      },
+      "currentAtMax": 4
+    },
+    {
+      "name": "text-2",
+      "width": 338,
+      "gap": 8,
+      "itemCount": 24,
+      "regular": false,
+      "textStep": 2,
+      "presentation": {
+        "sizing": {
+          "type": "count",
+          "compact": 6,
+          "regular": 9,
+          "minimum": 2,
+          "scaleByTextSize": [
+            1,
+            0.8,
+            0.5,
+            0.34
+          ]
+        },
+        "snap": "page"
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 338,
+        "columns": 3,
+        "rows": 1,
+        "perPage": 3,
+        "pageCount": 8,
+        "itemWidth": 107.33333333333333,
+        "pageWidth": 338,
+        "stride": 346,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 2760,
+        "maxOffset": 2422,
+        "pageStops": [
+          0,
+          346,
+          692,
+          1038,
+          1384,
+          1730,
+          2076,
+          2422
+        ],
+        "snapStops": [
+          0,
+          346,
+          692,
+          1038,
+          1384,
+          1730,
+          2076,
+          2422
+        ]
+      },
+      "currentAtMax": 7
+    },
+    {
+      "name": "text-3",
+      "width": 338,
+      "gap": 8,
+      "itemCount": 24,
+      "regular": false,
+      "textStep": 3,
+      "presentation": {
+        "sizing": {
+          "type": "count",
+          "compact": 6,
+          "regular": 9,
+          "minimum": 2,
+          "scaleByTextSize": [
+            1,
+            0.8,
+            0.5,
+            0.34
+          ]
+        },
+        "snap": "page"
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 338,
+        "columns": 2,
+        "rows": 1,
+        "perPage": 2,
+        "pageCount": 12,
+        "itemWidth": 165,
+        "pageWidth": 338,
+        "stride": 346,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 4144,
+        "maxOffset": 3806,
+        "pageStops": [
+          0,
+          346,
+          692,
+          1038,
+          1384,
+          1730,
+          2076,
+          2422,
+          2768,
+          3114,
+          3460,
+          3806
+        ],
+        "snapStops": [
+          0,
+          346,
+          692,
+          1038,
+          1384,
+          1730,
+          2076,
+          2422,
+          2768,
+          3114,
+          3460,
+          3806
+        ]
+      },
+      "currentAtMax": 11
+    },
+    {
+      "name": "one-page",
+      "width": 370,
+      "gap": 8,
+      "itemCount": 1,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "page"
+        },
+        "snap": "page",
+        "peek": 64
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 370,
+        "columns": 1,
+        "rows": 1,
+        "perPage": 1,
+        "pageCount": 1,
+        "itemWidth": 370,
+        "pageWidth": 370,
+        "stride": 378,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 370,
+        "maxOffset": 0,
+        "pageStops": [
+          0
+        ],
+        "snapStops": [
+          0
+        ]
+      },
+      "currentAtMax": 0
+    },
+    {
+      "name": "empty",
+      "width": 370,
+      "gap": 8,
+      "itemCount": 0,
+      "regular": false,
+      "presentation": {
+        "sizing": {
+          "type": "page"
+        },
+        "snap": "page",
+        "peek": 64
+      },
+      "expected": {
+        "edgeInset": 0,
+        "viewport": 370,
+        "columns": 1,
+        "rows": 1,
+        "perPage": 1,
+        "pageCount": 0,
+        "itemWidth": 370,
+        "pageWidth": 370,
+        "stride": 378,
+        "reserve": 0,
+        "trailingPad": 0,
+        "contentWidth": 370,
+        "maxOffset": 0,
+        "pageStops": [],
+        "snapStops": []
+      },
+      "currentAtMax": 0
+    }
+  ]
+}

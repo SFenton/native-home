@@ -387,7 +387,8 @@ class UserIdentityTests(Base):
 class CertificateTests(Base):
     def openssl(self, *argv: str) -> str:
         import subprocess
-        return subprocess.run(["openssl", *argv], capture_output=True, text=True).stdout
+        result = subprocess.run(["openssl", *argv], capture_output=True, text=True)
+        return result.stdout + result.stderr
 
     def test_a_certificate_is_made_at_run_time_with_a_private_key(self) -> None:
         bundle = tls.make_certificate(self.dir / "run")

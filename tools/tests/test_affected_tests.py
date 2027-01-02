@@ -584,7 +584,7 @@ class HostedSelectionTests(unittest.TestCase):
         self.assertIn("StreamVideoSurfaceHostedTests", affected_tests.area_hosted("Streams", self.CLASSES))  # declared in UKHostedCameraSurfaceTests.swift
 
     def test_an_explicit_rule_beats_the_convention(self):
-        home = self.hosted(self.UK + "Features/Home/UKWeatherCard.swift")
+        home = self.hosted(self.UK + "Features/Home/UKWeatherForecastDriver.swift")
         self.assertNotIn("UKHostedHomeAssistantTests", home)  # the convention would take it for Home; it tests Settings
         self.assertEqual(home, ["UKHostedGateAndOverviewTests", "UKHostedSharedWeatherViewsTests"])
         self.assertEqual(self.hosted(self.UK + "Features/Climate/UKClimateSheet.swift"), ["UKHostedServerUIClimateTests"])  # the convention finds none

@@ -315,8 +315,11 @@
                 "label": "Load More"
               },
               "carousel": {
-                "minItemWidth": 300,
-                "maxItemWidth": 240,
+                "sizing": {
+                  "type": "width",
+                  "minItemWidth": 300,
+                  "maxItemWidth": 240
+                },
                 "snap": "page"
               }
             },

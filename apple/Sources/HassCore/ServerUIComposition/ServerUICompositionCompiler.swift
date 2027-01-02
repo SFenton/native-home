@@ -168,7 +168,7 @@ struct ServerUICompositionCompiler {
         if let first = ServerUICompositionShape.first(ServerUIHttpComposition.issues(json)) { throw first }
         var compiler = Self()
         compiler.components = expansion
-        compiler.stackTapIssues = ServerUIStackTapCheck.issues(in: json) + ServerUIRepeatCheck.issues(in: json)
+        compiler.stackTapIssues = ServerUIStackTapCheck.issues(in: json) + ServerUIRepeatCheck.issues(in: json) + ServerUICarouselCheck.issues(in: json)
         return try compiler.compile(root, capabilities: capabilities, accepting: known, documentCanonical: documentCanonical)
     }
 
@@ -1175,7 +1175,7 @@ struct ServerUICompositionCompiler {
             let labels = try props.field("labels")
             let panel: D.WeatherPanel.Panel = try props.e("panel")
             let intent = try optionalHomeAction(c)
-            if intent != nil, panel != .summary { add(.invalidCombination, c.path("action")) }
+            if intent != nil { add(.invalidCombination, c.path("action")) }
             return try .weatherPanel(.init(
                 node: node, sourceId: source, panel: panel, modes: modes, initialMode: initial, highlights: highlights,
                 compactHours: props.i("compactHours"), regularHours: props.i("regularHours"),
@@ -1670,12 +1670,7 @@ struct ServerUICompositionCompiler {
     // Keep recursive container frames independent of the growing set of atomic controls.
     private mutating func containerComponent(_ c: Cursor, node: D.Node, props: Cursor, depth: Int) throws -> D.Component? {
         switch try c.s("type") {
-        case "paged-row":
-            require("paged-row")
-            let children = try components(c.field("children"), depth: depth + 1, gridChild: false)
-            forbidRules(in: children, at: c.path("children"))
-            return .pagedRow(.init(node: node, perPage: try props.i("perPage"), pageLabel: try props.s("pageLabel"),
-                showsIndicator: try props.b("showsIndicator"), children: children))
+        case "carousel": return try carouselComponent(c, node: node, props: props, depth: depth)
         case "section":
             require("section")
             let header = try props.s("header")

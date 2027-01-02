@@ -23,10 +23,13 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         XCTAssertLessThan(builds, rows.count)
     }
     func testStripUsesReusableCells() {
-        let strip = UKServerUIRepeatStrip()
-        strip.configure(.init(layout: .horizontalCarousel)) { _ in UILabel() }
+        let strip = UKServerUIRepeatCarousel()
+        var props = ServerUIRepeatCollection(layout: .horizontalCarousel)
+        props.carousel = .init(sizing: .width(minItemWidth: 160, maxItemWidth: 240), snap: .page)
+        strip.configure(props) { _ in UILabel() }
         strip.apply((0..<500).map { .init(row: .object([:]), key: "s:\($0)", index: $0, baseIndex: $0) })
-        XCTAssertEqual(strip.collectionView(UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout()), numberOfItemsInSection: 0), 500)
+        strip.frame = .init(x: 0, y: 0, width: 390, height: 100); strip.layoutIfNeeded()
+        XCTAssertGreaterThan(strip.visibleCount, 0)
     }
     func testStripDoesNotShareAHostWithAMountedCell() {
         let pool = UKServerUIRepeatSlotPool { _ in UILabel() }
@@ -42,24 +45,41 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
         let strip = try XCTUnwrap((page.nodes["w08-strip"]?.view as? UKRepeatView)?.strip)
         strip.scroll(to: 2); HostedPage.wait(0.8)
-        let cells = strip.scroller.visibleCells.compactMap { $0 as? UKRecordCardCell }
+        let cells = strip.scroller.subviews.compactMap { $0 as? UKServerUICellHost }
         XCTAssertGreaterThan(cells.count, 0)
         for cell in cells {
-            guard let host = cell.hosted as? UKServerUICellHost, let title = host.scope.record?["title"]?.string else { continue }
-            XCTAssertTrue(HostedPage.labels(in: host).contains(title), "visible \(title), drew \(HostedPage.labels(in: host))")
+            guard let title = cell.scope.record?["title"]?.string else { continue }
+            XCTAssertTrue(HostedPage.labels(in: cell).contains(title), "visible \(title), drew \(HostedPage.labels(in: cell))")
         }
     }
+    func testLateCarouselStackCellMountsItsChildren() throws {
+        var document = try storyDocument()
+        let child = try XCTUnwrap(document["pages"]?.array?[2]["components"]?.array?.first?["children"]?.array?.first)
+        let nested = try ServerUIRendererFixture.changing(child, path: "/id", to: .string("w08-stack-row"))
+        let stack = JSONValue.object(["id": .string("w08-strip-cell"), "title": .string("Cell"), "type": .string("stack"),
+            "layout": .object(["span": .number(1)]), "props": .object(["axis": .string("vertical"), "spacing": .object(["type": .string("token"), "name": .string("s")])]),
+            "children": .array([nested])])
+        document = try ServerUIRendererFixture.changing(document, path: "/pages/2/components/0/children/0", to: stack)
+        let (renderer, collection) = try story(page: "w08-carousel", document: document, caller: HostedCaller(), initial: nil)
+        let window = HostedPage.show(renderer, size: CGSize(width: 390, height: 844)); defer { window.isHidden = true }
+        let page = try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        let strip = try XCTUnwrap((page.nodes["w08-strip"]?.view as? UKRepeatView)?.strip)
+        try collection.apply(records: rows(0..<6), phase: .ready)
+        HostedPage.wait(0.3)
+        XCTAssertTrue(HostedPage.labels(in: strip).contains("Item 1"))
+        XCTAssertTrue(HostedPage.descendants(of: strip).contains { $0 is UKServerUIRow })
+    }
     func testStripGeometryMatchesStudioColumns() {
-        let strip = UKServerUIRepeatStrip()
+        let strip = UKServerUIRepeatCarousel()
         var props = ServerUIRepeatCollection(layout: .horizontalCarousel)
-        props.minItemWidth = 300; props.maxItemWidth = 600; props.peek = 0
+        props.carousel = .init(sizing: .width(minItemWidth: 300, maxItemWidth: 600), snap: .page)
         strip.configure(props) { _ in UILabel() }
         for (width, expected) in [(390.0, 1), (608.0, 2), (768.0, 2), (1024.0, 3)] {
             strip.frame = .init(x: 0, y: 0, width: width, height: 164); strip.layoutIfNeeded()
             XCTAssertEqual(strip.columns, expected)
             XCTAssertGreaterThanOrEqual(strip.itemWidth, 300)
         }
-        props.minItemWidth = 160; strip.configure(props) { _ in UILabel() }
+        props.carousel = .init(sizing: .width(minItemWidth: 160, maxItemWidth: 600), snap: .page); strip.configure(props) { _ in UILabel() }
         for (width, expected) in [(390.0, 2), (768.0, 4), (1024.0, 6)] {
             strip.frame = .init(x: 0, y: 0, width: width, height: 164); strip.layoutIfNeeded()
             XCTAssertEqual(strip.columns, expected)
@@ -277,7 +297,7 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
             }
             let rows = (0..<24).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
             if layout == .horizontalCarousel {
-                let strip = UKServerUIRepeatStrip(); strip.configure(props, build: build); strip.apply(rows); host.view.addSubview(strip); strip.frame = .init(x: 16, y: 100, width: host.view.bounds.width - 32, height: 180)
+                let strip = UKServerUIRepeatCarousel(); strip.configure(props, build: build); strip.apply(rows); host.view.addSubview(strip); strip.frame = .init(x: 16, y: 100, width: host.view.bounds.width - 32, height: 180)
             } else {
                 let list = UKServerUIRepeatCollection(layout: layout); list.configure(props, build: build); list.controls.configure(props, fields: [], values: [:])
                 if name == "search-active" { list.controls.search.text = "Item" }
@@ -302,7 +322,7 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
             let rows = (0..<24).map { ServerUIRepeatEvaluation.Row(row: .object(["id": .string("\($0)")]), key: "s:\($0)", index: $0, baseIndex: $0) }
             let build: (UKServerUICellScope) -> UIView = { scope in let label = UILabel(); label.text = "Item \(scope.index + 1)"; label.textColor = .label; return label }
             if layout == .horizontalCarousel {
-                let strip = UKServerUIRepeatStrip(); strip.configure(props, build: build); strip.apply(rows); host.view.addSubview(strip); strip.frame = .init(x: 16, y: 100, width: host.view.bounds.width - 32, height: 180)
+                let strip = UKServerUIRepeatCarousel(); strip.configure(props, build: build); strip.apply(rows); host.view.addSubview(strip); strip.frame = .init(x: 16, y: 100, width: host.view.bounds.width - 32, height: 180)
             } else {
                 let list = UKServerUIRepeatCollection(layout: layout); list.configure(props, build: build); list.controls.configure(props, fields: [], values: [:]); list.apply(.init(rows: name == "no-match" ? [] : rows), word: name == "no-match" ? "No match" : nil); host.view.addSubview(list); list.frame = host.view.bounds
             }
@@ -325,6 +345,7 @@ final class UKHostedRepeatCollectionTests: XCTestCase {
         let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("W08StoryCapabilities.json")
         var caps = try JSONDecoder().decode([String].self, from: Data(contentsOf: fixture))
         caps.removeAll { $0 == "sh.sheet@1" }
+        if let document, String(decoding: try JSONEncoder().encode(document), as: UTF8.self).contains("\"type\":\"stack\"") { caps += ["sh.stack@1", "sh.text-style@1"] }
         if document?["pages"]?.array?.last?["id"]?.string == "w08-mixed",
            document?["pages"]?.array?[4]["components"]?.array?.first?["props"]?["swipeActions"]?["leading"]?["actions"]?.array?.first?["id"]?.string == "yes" {
             caps.removeAll { $0 == "sh.actions.navigation@1" }

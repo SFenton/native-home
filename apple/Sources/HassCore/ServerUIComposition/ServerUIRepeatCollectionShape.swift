@@ -14,7 +14,7 @@ extension ServerUICompositionShape {
             "key": .optional(array(.text(64, blank: false), 8, minimum: 1)),
             "list": .optional(object(["style": .choice(["plain", "inset-grouped", "cards"]), "separators": .optional(.bool)])),
             "grid": .optional(object(["minItemWidth": integer(80, 600), "minColumns": .optional(integer(1, 4)), "maxColumns": integer(1, 8), "itemAspectRatio": .optional(.number(0.25, 4, integer: false))])),
-            "carousel": .optional(object(["minItemWidth": integer(80, 600), "maxItemWidth": integer(80, 600), "rows": .optional(integer(1, 3)), "regularRows": .optional(integer(1, 3)), "snap": .choice(["item", "page"]), "peek": .optional(integer(0, 64)), "indicator": .optional(.choice(["none", "dots", "pill-dots"])), "buttons": .optional(.choice(["never", "regular-width"])), "label": .optional(title), "previousLabel": .optional(title), "nextLabel": .optional(title)])),
+            "carousel": .optional(object(carouselPresentation)),
             "where": .optional(.predicate), "order": .optional(array(sort, 4, minimum: 1)),
             "sections": .optional(object(["by": .operand, "order": .variant("type", ["first-seen": object(["type": fixed("first-seen")]), "declared": object(["type": fixed("declared")]), "key": object(["type": fixed("key"), "kind": .choice(["text", "number", "date"]), "direction": .choice(["ascending", "descending"])])]), "values": .optional(array(object(["key": scalar, "title": title]), 32, minimum: 1)), "showEmpty": .optional(.trueOnly), "label": .optional(.operand), "noneText": .optional(title), "showCount": .optional(.bool), "header": .optional(.trueOnly)])),
             "search": .optional(object(["stateId": id, "placeholder": title, "clearLabel": .optional(title)])),

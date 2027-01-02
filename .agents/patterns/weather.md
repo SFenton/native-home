@@ -1,6 +1,6 @@
 # Weather card and sheet
 
-> **Superseded — do not extend; delete when domain migrates to Studio.**
+> The W18 modal and forecast driver remain; the Home Summary card is now generic Studio composition, not a UIKit weather card.
 
 > **What:** the Home weather card, its 24-hour carousel and the Weather sheet, plus the logic under them. **Read when:** changing anything in `HassUI/Features/Home/Weather` or `HassCore/Weather`.
 
@@ -14,7 +14,7 @@ Web source: `ha-sfenton-react-dash@f5a7bf9` `src/components/hass/WeatherSummary.
 | Disk snapshot | `WeatherForecastDiskCache` | Caches directory, keyed by server, cleared on sign-out. Restored in the store's `init`, so a cold launch draws the carousel before any network work. The restored copy is never treated as fresh. |
 | Presentation | `WeatherPresentation`, `WeatherFormat`, `WeatherCondition*`, `WeatherHighlights`, `WeatherRails` | Direct ports; thresholds and marker maths match the web tests. |
 | Today briefing | `WeatherDayBriefingGenerator`, `WeatherBriefingPlanner` | Structured copy references rendered by `WeatherBriefingRenderer`; frozen once per local day at or after 00:01 and stored in the disk snapshot. |
-| Card | `WeatherSummaryCard` (wiring) + `WeatherCardContent` | Wiring: appear/disappear, entity revision, websocket ready, scene phase, 30 s briefing check. The gallery injects `\.weatherForecastStore` and `\.weatherForecastCaller`. |
+| Forecast driver | `UKWeatherForecastDriver` | W18 shared wiring: appear/disappear, entity revision, websocket ready, scene phase, 30 s briefing check. Home Summary uses generic `pipeline@1` weather-forecast requests and `UKServerUIPreviewFlowFeed` in DemoHouse. |
 | Carousel | `WeatherPagedCarousel`, `WeatherCarouselPaging` | Whole hours per page from window size class and text size. Labels scale freely. Use the shared [page indicator](page-indicator.md) and a named system mode selector. |
 | Sheet | `WeatherSheet` and the `Weather*Panel` views | Dark appearance, condition gradient as the sheet background, panels as a darkening wash (no blur, so Reduce Transparency changes nothing). |
 | Highlights | `WeatherHighlightsPanel` on `DynamicGridLayout` | Wide tiles `gridSpan(2)`; the grid minimum cell width scales with text size so it reflows to one column at AX5. |
@@ -47,7 +47,7 @@ the server reason goes only to Telemetry.
 
 ## Configured UIKit consumers
 
-Compose Summary, Hero and Briefing from shared nodes bound to `home-weather@1`.
+Compose Hero and Briefing from shared nodes bound to `home-weather@1`; Summary is generic `pipeline@1` plus `symbol`, `stack`, `text` and `repeat` with `horizontal-carousel`.
 Current reads need no lease; forecast range, briefing and hourly conditions
 share one forecast demand per visible surface and source. Keep saved forecasts
 and the pager on refresh. Briefing glyphs are decorative; hourly `spoken`

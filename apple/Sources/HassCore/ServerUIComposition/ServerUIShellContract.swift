@@ -139,24 +139,6 @@ extension ServerUICompositionDocument {
         public enum Tone: String, Sendable { case neutral, ok, active, warning, danger, unavailable }
     }
 
-    /// The authored paged row.
-    public struct PagedRow: Equatable, Sendable {
-        public let node: Node
-        public let perPage: Int
-        public let pageLabel: String
-        public let showsIndicator: Bool
-        public internal(set) var children: [Component]
-
-        /// Creates a paged row (a `repeat` draws its pages through the same row).
-        public init(node: Node, perPage: Int, pageLabel: String, showsIndicator: Bool, children: [Component] = []) {
-            self.node = node
-            self.perPage = perPage
-            self.pageLabel = pageLabel
-            self.showsIndicator = showsIndicator
-            self.children = children
-        }
-    }
-
     /// The canonical row's slots. There is deliberately no feature/page discriminator.
     public struct Row: Equatable, Sendable {
         public let node: Node
@@ -252,7 +234,7 @@ extension ServerUICompositionDocument.Component {
         switch self {
         case .grid(let value): value.children
         case .section(let value): value.children
-        case .pagedRow(let value): value.children
+        case .carousel(let value): value.children
         case .pinnedActions(let value): value.children
         case .statusRail(let value): value.children
         case .localTabs(let value): value.tabs.flatMap(\.children) + value.areas.flatMap(\.children)
