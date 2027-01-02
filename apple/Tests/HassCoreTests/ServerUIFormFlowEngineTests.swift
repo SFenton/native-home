@@ -125,6 +125,25 @@ struct ServerUIFormFlowEngineTests {
         #expect(invalid.draft["choice"] == nil)
     }
 
+    @Test func dynamicInitialBuffersEvenWhenStaticOptionsAreVisible() {
+        let reader = ChoiceReading(); let host = ServerUIFormFlowManualHost()
+        let dynamic = ServerUIFormFlow.OptionsFrom(from: .records("choices"), valuePath: ["id"])
+        let key = ServerUIFormFlow.DraftKey(key: "choice", kind: .choice, options: [.init(value: "s1", label: "Static")], optionsFrom: dynamic)
+        var definition = flow(operations: [operation("op0")], draft: [key])
+        definition.initialValues["choice"] = .operand(.read(sourceId: "initial", path: ["value"], as: .string))
+        let engine = ServerUIFormFlowEngine(flow: definition, reader: reader, host: host)
+        #expect(engine.options("choice").map(\.value) == ["s1"])
+        reader.initial = .value(.string("d1")); engine.reconcile()
+        #expect(engine.draft["choice"] == nil)
+        #expect(!engine.choiceInvalid("choice"))
+        reader.state = "ready"; reader.records = [.object(["id": .string("d1")])]; engine.reconcile()
+        #expect(engine.draft["choice"] == .string("d1"))
+        #expect(!engine.choiceInvalid("choice"))
+        #expect(engine.options("choice").map(\.value) == ["s1", "d1"])
+        engine.set("choice", .string("missing"))
+        #expect(engine.choiceInvalid("choice"))
+    }
+
     @Test func uploadPathExtractsResponseAndRejectsMissing() throws {
         let op = operation("save", data: [.uploads(key: "files", field: "files", path: ["id"], when: nil)])
         let reading = UploadReading(value: .array([.object(["id": .string("one")])]))
