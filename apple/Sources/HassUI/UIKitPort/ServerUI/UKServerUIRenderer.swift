@@ -1347,7 +1347,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 guard let self, let page else { return }
                 self.activate(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
                               site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
-                              submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion)
+                              submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion, gestureScope: gestureScope)
             }
             return
         }
@@ -1362,7 +1362,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
                 self.activate(action, from: page, source: source, symbol: symbol, control: control,
                               controlValues: controlValues, site: site, confirmed: confirmed,
                               deferredConfirmation: deferredConfirmation, submission: submission,
-                              clearing: clearing, revertAfter: revertAfter, completion: completion)
+                              clearing: clearing, revertAfter: revertAfter, completion: completion, gestureScope: gestureScope)
             }
             return
         }
@@ -1395,7 +1395,7 @@ final class UKServerUIRenderer: UIViewController, UITabBarControllerDelegate, UI
         do {
             try perform(action, from: page, source: source, symbol: symbol, control: control, controlValues: controlValues,
                         site: site, confirmed: confirmed, deferredConfirmation: deferredConfirmation,
-                        submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion)
+                        submission: submission, clearing: clearing, revertAfter: revertAfter, completion: completion, gestureScope: gestureScope)
         }
         catch let error as UKServerUIRendererError {
             onError(error)

@@ -17,6 +17,20 @@ import XCTest
     }
     func testOverlappingScrollGatesRestoreOriginalState() throws { let scroll=UIScrollView(); scroll.isScrollEnabled=true; let v=try PictureSurfaceFixture.view(); scroll.addSubview(v); v.testScrollGate("drag",acquire:true); v.testScrollGate("pinch",acquire:true); XCTAssertFalse(scroll.isScrollEnabled); v.testScrollGate("drag",acquire:false); XCTAssertFalse(scroll.isScrollEnabled); v.testScrollGate("pinch",acquire:false); XCTAssertTrue(scroll.isScrollEnabled) }
     func testDisabledRegionBlocksTouchAndVoiceOver() throws { let v=try PictureSurfaceFixture.view("tap-disabled"); XCTAssertNil(v.hit(CGPoint(x:55,y:130))); let region=v.accessibilityElements?.compactMap { $0 as? UIAccessibilityElement }.first { $0.accessibilityLabel=="Entry" }; XCTAssertNotNil(region); XCTAssertFalse(region?.accessibilityActivate() ?? true) }
+    func testRendererRoutesRegionAndZoneActionsIntoRealLocalState() throws {
+        let publication=try PictureSurfaceFixture.publication()
+        let renderer=try UKServerUIRenderer(publication:publication,context:UKContext(store:EntityStore()),backdrop:ServerUIRendererFixture.backdrop())
+        var errors:[String]=[]; renderer.onError={ errors.append($0.description) }; let window=HostedPage.show(renderer,size:CGSize(width:393,height:852)); defer { window.isHidden=true }
+        let page=try XCTUnwrap(renderer.stacks[.initial]?.viewControllers.first as? UKServerUIPage)
+        let view=try XCTUnwrap(page.nodes["surface"]?.view as? UKServerUIPictureSurfaceView)
+        view.setImage(PictureSurfaceFixture.image()); view.setRecords("rooms",PictureSurfaceFixture.regions()); view.layoutIfNeeded()
+        let tap=try XCTUnwrap(view.gestureRecognizers?.compactMap { $0 as? UKSurfaceTapRecognizer }.first { $0.numberOfTapsRequired==1 })
+        let entry=try XCTUnwrap(view.accessibilityElements?.compactMap { $0 as? UIAccessibilityElement }.first { $0.accessibilityLabel=="Entry" }); let point=entry.accessibilityFrameInContainerSpace; XCTAssertNotNil(view.hit(CGPoint(x:point.midX,y:point.midY)),"bounds \(view.bounds), entry \(point)"); tap.recognize(at:CGPoint(x:point.midX,y:point.midY))
+        XCTAssertTrue(HostedPage.until(3) { if case .list(let values)?=renderer.localState.values["selected"] { return values.contains(.string("room-0")) }; return false }, "selected \(String(describing:renderer.localState.values["selected"])) errors \(errors), hit \(String(describing:view.hit(CGPoint(x:point.midX,y:point.midY))))")
+        view.testArmDraw(); drag(view,CGPoint(x:140,y:180),CGPoint(x:220,y:250))
+        XCTAssertTrue(HostedPage.until(3) { if case .list(let values)?=renderer.localState.values["zones"] { return values.count==1 }; return false })
+        XCTAssertTrue(HostedPage.until(3) { renderer.localState.values["last-change"] == .string("draw") })
+    }
     func testUnavailablePrecedesAspectAndImage() throws { let v=try PictureSurfaceFixture.view("unavailable"); XCTAssertFalse(v.gestureRecognizers?.contains { $0.isEnabled } ?? true); XCTAssertFalse(v.imageIsLoaded == false && v.gestureRecognizers?.contains { $0.isEnabled } == true) }
 }
 final class PictureRevisionProtocol:URLProtocol,@unchecked Sendable {

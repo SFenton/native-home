@@ -137,6 +137,7 @@ extension UKMapControlsView {
         let corner: MapControlCorner
         private let onPress: (String) -> Void
         private let glass = UKNavigationGlassView(shape: .capsule)
+        private let pill = UIView()
         /// The opaque plate Reduce Transparency and Increase Contrast give a group (`.agents/design/mockups`, vacuum-map-controls).
         private let plate = UIView()
         private let icons = UIStackView()
@@ -148,6 +149,7 @@ extension UKMapControlsView {
             self.corner = corner
             self.onPress = onPress
             super.init(frame: .zero)
+            pill.isUserInteractionEnabled = false; pill.layer.cornerCurve = .continuous; addSubview(pill); pill.ukPin(to:self)
             glass.isUserInteractionEnabled = false
             addSubview(glass)
             glass.ukPin(to: self)
@@ -176,6 +178,7 @@ extension UKMapControlsView {
         override func layoutSubviews() {
             super.layoutSubviews()
             plate.layer.cornerRadius = min(bounds.width, bounds.height) / 2
+            pill.layer.cornerRadius = min(bounds.width, bounds.height) / 2
         }
 
         /// Shows `result.shown` buttons of `group` and, when the rule says so, More with the rest.
@@ -207,6 +210,8 @@ extension UKMapControlsView {
             if #available(iOS 26, *) { hasGlass = true }
             // iOS 26's glass turns opaque by itself under Reduce Transparency; below it the thin material is replaced by an opaque fill.
             let opaque = (reduced && !hasGlass) || darker
+            let dark = traitCollection.userInterfaceStyle == .dark
+            pill.backgroundColor = UIColor(white:dark ? 1 : 0,alpha:0.08); pill.layer.borderColor = UIColor(white:dark ? 1 : 0,alpha:0.25).cgColor; pill.layer.borderWidth = 1; pill.isHidden = opaque
             plate.backgroundColor = opaque ? Self.plateFill : .clear
             plate.layer.borderWidth = darker ? 1 : 0
             plate.layer.borderColor = UKDesignInk.primary.resolvedColor(with: traitCollection).cgColor

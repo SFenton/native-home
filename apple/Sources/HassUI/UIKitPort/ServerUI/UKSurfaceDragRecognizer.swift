@@ -32,6 +32,7 @@ final class UKSurfaceTapRecognizer: UITapGestureRecognizer {
     private var point: CGPoint?
     var onRecognize: ((CGPoint)->Void)?
     override func location(in view: UIView?) -> CGPoint { point ?? super.location(in:view) }
+    override func touchesEnded(_ touches:Set<UITouch>,with event:UIEvent) { super.touchesEnded(touches,with:event); if state == .ended { onRecognize?(location(in:view)) } }
     func recognize(at point:CGPoint) { self.point=point; state = .ended; onRecognize?(point); self.point=nil }
 }
 #endif
