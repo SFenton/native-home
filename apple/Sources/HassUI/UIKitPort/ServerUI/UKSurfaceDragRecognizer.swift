@@ -27,4 +27,11 @@ final class UKSurfaceDragRecognizer: UIGestureRecognizer {
     }
     override func reset() { super.reset(); tracked = nil }
 }
+@MainActor
+final class UKSurfaceTapRecognizer: UITapGestureRecognizer {
+    private var point: CGPoint?
+    var onRecognize: ((CGPoint)->Void)?
+    override func location(in view: UIView?) -> CGPoint { point ?? super.location(in:view) }
+    func recognize(at point:CGPoint) { self.point=point; state = .ended; onRecognize?(point); self.point=nil }
+}
 #endif
