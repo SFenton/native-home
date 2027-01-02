@@ -30,11 +30,13 @@ public struct SceneClock: Equatable, Sendable {
     public var fading: Bool { mixing < 1 }
 
     public mutating func show(_ kind: Int32) {
+        if !pauses.isEmpty {
+            queued = nil
+            from = kind; to = kind; mixing = 1; elapsed = 0
+            return
+        }
         if fading { queued = kind; return }
         guard kind != to else { return }
-        if pauses.contains(.reduceMotion) || !pauses.isEmpty {
-            from = kind; to = kind; mixing = 1; queued = nil; return
-        }
         from = to; to = kind; mixing = 0; elapsed = 0
     }
 

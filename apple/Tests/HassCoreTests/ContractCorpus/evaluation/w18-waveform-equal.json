@@ -27,7 +27,9 @@
       "endpoints": [
         0,
         1
-      ]
+      ],
+      "endY": 43.2,
+      "equalEnds": true
     }
   }
 }

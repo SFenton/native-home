@@ -211,9 +211,12 @@ enum ServerUIDialCorpusAnswers {
             let up = moment("up"), down = moment("down"), now = input?["now"]?.number.map(Int.init)
             let result = ServerUIArcLayout.waveform(up: up, down: down, now: now, period: 86400, width: width, height: height, horizon: input?["horizon"]?.number ?? height / 2)
             let d = up != nil && down != nil ? ((down! - up! + 86400) % 86400) : 0
+            let firstY = result.points.first?.y ?? 0, lastY = result.points.last?.y ?? 0
             body = ["day": .number(d > 0 ? min(0.98, max(0.02, Double(d) / 86400)) : 0.5), "samples": .number(Double(result.points.count)), "marker": .bool(result.marker != nil),
                     "monotonic": .bool(zip(result.points, result.points.dropFirst()).allSatisfy { $0.x <= $1.x }),
-                    "endpoints": .array([.number((result.points.first?.x ?? 0) / width), .number((result.points.last?.x ?? 0) / width)])]
+                    "endpoints": .array([.number((result.points.first?.x ?? 0) / width), .number((result.points.last?.x ?? 0) / width)]),
+                    "endY": .number(ServerUIDialLayout.round4(firstY)),
+                    "equalEnds": .bool(ServerUIDialLayout.round4(firstY) == ServerUIDialLayout.round4(lastY))]
         case "progress":
             body = ["t": json(ServerUIArcLayout.progress(subject["value"]?.number, scale: ServerUIArcLayout.Scale(rawValue: subject["scale"]?.string ?? "") ?? .unit))]
         case "point":

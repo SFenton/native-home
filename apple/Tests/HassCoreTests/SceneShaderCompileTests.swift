@@ -53,7 +53,7 @@ struct SceneShaderCompileTests {
                 frames.append(bytes)
             }
             let difference = zip(frames[0], frames[3]).map { abs(Int($0) - Int($1)) }.max() ?? 0
-            #expect(difference <= 2)
+            #expect(difference <= 1)
         }
     }
 }

@@ -23,4 +23,31 @@ struct SceneClockTests {
         clock.advance(0.1)
         #expect(clock.time > 0)
     }
+
+    @Test func aPausedTargetClearsAnOlderQueuedTarget() {
+        var clock = SceneClock(kind: 0)
+        clock.show(4)
+        clock.advance(0.1)
+        clock.show(1)
+        clock.set(.hidden, true)
+        clock.show(5)
+        #expect(clock.to == 5 && !clock.fading)
+        clock.set(.hidden, false)
+        clock.show(2)
+        for _ in 0..<20 { clock.advance(0.1) }
+        #expect(clock.from == 2 && clock.to == 2 && !clock.fading)
+    }
+
+    @Test func aPausedTargetClearsAQueueEvenWhenTheFadeIsStillActive() {
+        var clock = SceneClock(kind: 0)
+        clock.show(4)
+        clock.advance(0.1)
+        clock.show(1)
+        clock.set(.scrolling, true)
+        clock.show(5)
+        #expect(clock.to == 5 && !clock.fading)
+        clock.set(.scrolling, false)
+        for _ in 0..<20 { clock.advance(0.1) }
+        #expect(clock.to == 5 && !clock.fading)
+    }
 }
