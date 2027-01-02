@@ -18,6 +18,61 @@ final class ServerUIChartHostedTests: XCTestCase {
     private static let widths: [CGFloat] = [390, 744, 1024]
     private typealias F = ServerUIChartFixture
 
+    func testThresholdLabelsArePooledAndFlipAtTheTopOnTheSideAwayFromTheAxis() throws {
+        let ink = JSONValue.object(["type": "solid-rgb", "red": .number(255), "green": .number(255), "blue": .number(255)])
+        let thresholds = JSONValue.array([
+            .object(["value": .object(["type": "literal", "value": .number(40)]), "ink": ink, "label": .object(["type": "literal", "value": "High"])]),
+            .object(["value": .object(["type": "literal", "value": .number(4)]), "ink": ink, "label": .object(["type": "literal", "value": "Low"])])
+        ])
+        for side in ["leading", "trailing"] {
+            let shown = try F.show("chart-bar-axis", width: 390, adding: ["sh.chart-scale@1", "sh.operands@1"]) { components in
+                var result = F.setting(["thresholds"], to: thresholds, in: components)
+                result = F.setting(["axis", "side"], to: .string(side), in: result)
+                return result
+            }
+            defer { shown.window.isHidden = true }
+            let view = try shown.chart()
+            let labels = view.thresholdLabels
+            XCTAssertEqual(labels.count, 2)
+            XCTAssertEqual(labels.map(\.text), ["High", "Low"])
+            XCTAssertTrue(labels.allSatisfy { !$0.isAccessibilityElement && !$0.isHidden })
+            XCTAssertEqual(labels[0].frame.minY >= 0, true)
+            XCTAssertEqual(labels[0].frame.minY > 0, true)
+            if side == "leading" { XCTAssertEqual(labels[1].frame.maxX, view.plotFrame.width - 2, accuracy: 0.5) }
+            else { XCTAssertEqual(labels[1].frame.minX, 2, accuracy: 0.5) }
+            view.setNeedsLayout(); view.layoutIfNeeded()
+            XCTAssertTrue(labels[0] === view.thresholdLabels[0])
+        }
+    }
+
+    func testChartAndGaugeFillTheAvailableVerticalStackWidth() throws {
+        let chart = try F.show("chart-bar-axis", width: 390)
+        let gauge = try F.show("linear-gauge-span", width: 390)
+        defer { chart.window.isHidden = true; gauge.window.isHidden = true }
+        let data = try Data(contentsOf: ServerUIRendererFixture.corpus("accept/stack-align-center.json"))
+        let publication = try ServerUICompositionPublication.decode(data)
+        var stack: ServerUIStack?
+        for page in publication.document.pages { for component in page.surface.components { if case .stack(let value) = component { stack = value } } }
+        var definition = try XCTUnwrap(stack)
+        definition.axis = .vertical
+        definition.groups = nil
+        definition.collapse = nil
+        definition.align = .start
+        let host = UKStackView()
+        let chartView = try chart.chart(), gaugeView = try gauge.gauge()
+        host.apply(definition, members: [.init(id: "chart", view: chartView), .init(id: "gauge", view: gaugeView)], label: nil, spokenValue: nil, isEnabled: true)
+        host.frame = CGRect(x: 0, y: 0, width: 340, height: 180)
+        host.layoutIfNeeded()
+        XCTAssertEqual(chartView.frame.width, 340, accuracy: 0.5)
+        XCTAssertEqual(gaugeView.frame.width, 340, accuracy: 0.5)
+        let outer = UKStackView()
+        outer.apply(definition, members: [.init(id: "inner", view: host)], label: nil, spokenValue: nil, isEnabled: true)
+        outer.frame = CGRect(x: 0, y: 0, width: 340, height: 180)
+        outer.layoutIfNeeded()
+        XCTAssertEqual(host.frame.width, 340, accuracy: 0.5)
+        XCTAssertEqual(chartView.frame.width, 340, accuracy: 0.5)
+    }
+
     override func tearDown() async throws {
         UKMotion.reduceMotionOverride = nil
         HostedPage.hideTracked()

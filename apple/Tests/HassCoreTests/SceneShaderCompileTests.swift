@@ -9,7 +9,12 @@ struct SceneShaderCompileTests {
         var fromTop: SIMD3<Float>; var fromBottom: SIMD3<Float>; var toTop: SIMD3<Float>; var toBottom: SIMD3<Float>
     }
     @Test func metalCompilesAllPresets() async throws {
-        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        guard let device = MTLCreateSystemDefaultDevice() else {
+            withKnownIssue("Metal is unavailable on this host; the scene shader render check cannot run.") {
+                Issue.record("No Metal device")
+            }
+            return
+        }
         let library = try await device.makeLibrary(source: SceneShaderSource.metal, options: nil)
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: "sceneVertex")
@@ -48,7 +53,7 @@ struct SceneShaderCompileTests {
                 frames.append(bytes)
             }
             let difference = zip(frames[0], frames[3]).map { abs(Int($0) - Int($1)) }.max() ?? 0
-            #expect(difference <= 3)
+            #expect(difference <= 2)
         }
     }
 }

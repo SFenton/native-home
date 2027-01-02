@@ -414,7 +414,7 @@
     {
       "file": "reject/home-node-action-replace.json",
       "outcome": "reject",
-      "note": "A status chip, room tile, weather panel or climate control may only reject a presented modal; replace is not in the app grammar.",
+      "note": "A surviving generic status pill may only reject a presented modal; replace is not in the app grammar.",
       "issue": {
         "code": "unknown_variant",
         "pointer": "/document/pages/0/components/0/children/0/action/ifPresented"

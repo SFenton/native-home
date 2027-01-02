@@ -11,6 +11,17 @@ import Testing
 @Suite(.timeLimit(.minutes(2)))
 @MainActor
 struct ServerUIDialTests {
+    @Test func waveformSamplesRunFromMidnightToMidnightWithoutWrappingBack() throws {
+        let up = 6 * 3600, down = 18 * 3600
+        let result = ServerUIArcLayout.waveform(up: up, down: down, now: 12 * 3600, period: 86400, width: 100, height: 48, horizon: 24)
+        #expect(result.points.count == 64)
+        #expect(result.points.first?.x == 0 && result.points.last?.x == 100)
+        #expect(zip(result.points, result.points.dropFirst()).allSatisfy { $0.x < $1.x })
+        #expect(try #require(result.marker).x == 50)
+        let missing = ServerUIArcLayout.waveform(up: up, down: up, now: 12 * 3600, period: 86400, width: 100, height: 48, horizon: 24)
+        #expect(missing.marker == nil)
+        #expect(missing.points.count == 64)
+    }
     /// The two shipped ids' publications. `dial-text-place-*` (`sh.dial-text-place@1`, the dial control lane) is a different, still pending id.
     nonisolated static let family: [ServerUIContractCorpusTests.Case] = ServerUIContractCorpusTests.cases.filter {
         let name = $0.file.split(separator: "/").last.map(String.init) ?? ""

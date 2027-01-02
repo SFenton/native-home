@@ -142,7 +142,7 @@ struct ServerUIContractCorpusTests {
         // The Studio's answer to an undeclared use of a pending id needs the id; until the app has it, `anUndeclaredUseOfAPendingIdIsStillRefused` holds the case.
         if Self.isHeldBackUntilIngested(item.file) { return }
         let bytes = try Data(contentsOf: Self.directory.appendingPathComponent(item.file))
-        let expected = item.file == "reject/home-node-action-replace.json" ? Case.Issue(code: "unsupported_capability", pointer: "/capabilities/6", capability: "sh.home-weather@1") : try Self.expectedIssue(for: item, bytes: bytes, supported: Self.supported)
+        let expected = try Self.expectedIssue(for: item, bytes: bytes, supported: Self.supported)
         let result: Result<ServerUICompositionPublication, any Error> = HouseConfigSource.$scoped.withValue(Self.house(for: item)) {
             Result { try ServerUICompositionPublication.decode(bytes) }
         }

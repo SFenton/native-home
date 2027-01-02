@@ -55,7 +55,11 @@ enum UKServerUIDataParts {
             case .source(let providerId, let limit, let label, let value):
                 points = ServerUIChart.sourcePoints(limit: limit, label: label, value: value, records: records(of: providerId, in: renderer), in: reader)
             }
-            let content = content(chart, points: points, reader: reader)
+            var content = content(chart, points: points, reader: reader)
+            content.value.thresholdLabels = chart.thresholds.enumerated().map { index, threshold in
+                guard let label = threshold.label else { return nil }
+                return words(label, name: "threshold.\(index)", memories: memories, in: renderer, fallback: nil)
+            }
             let pattern = chart.readout?.pattern ?? chart.axis?.pattern ?? "{value}"
             let digits = chart.readout?.digits ?? chart.axis?.digits ?? content.digits
             let speech = UKChartSpeech(

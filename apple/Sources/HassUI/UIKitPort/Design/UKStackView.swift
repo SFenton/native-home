@@ -46,8 +46,11 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
     var onActivate: (() -> Void)?
 
     private let surface = UIView()
-    private let ground: TileSurface
+    private var ground: TileSurface
     private var moduleSurface: UKModuleView?
+    var stackFillsColumn: Bool {
+        members.contains { $0.view is UKChartView || $0.view is UKLinearGaugeView || ($0.view as? UKStackView)?.stackFillsColumn == true }
+    }
     private var lines: [UIView] = []
     /// The surface drawn now, so an observation tick that changes nothing does not rebuild it.
     private var drawnSurface: ServerUIStack.Surface?
@@ -80,6 +83,12 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func setSurface(_ ground: TileSurface) {
+        guard self.ground != ground else { return }
+        self.ground = ground
+        moduleSurface?.surface = ground
+    }
 
     // MARK: Content
 
@@ -257,7 +266,8 @@ final class UKStackView: UIControl, UKGridMeasuring, UKStackMeasuring {
             let natural = Double(natural(member.view, within: width))
             let keepLeading = index > 0 && shown[index - 1].view is UKSymbolPartView && member.view is UKStackView
             return (.init(id: member.id, width: natural, shrinks: measuring?.stackShrinks ?? false),
-                    .init(id: member.id, width: natural, fillsWidth: measuring?.stackFillsWidth ?? false, shrinks: measuring?.stackShrinks ?? false, keepLeading: keepLeading))
+                    .init(id: member.id, width: natural, fillsWidth: measuring?.stackFillsWidth ?? false, shrinks: measuring?.stackShrinks ?? false, keepLeading: keepLeading,
+                          fillsColumn: member.view is UKChartView || member.view is UKLinearGaugeView || (member.view as? UKStackView)?.stackFillsColumn == true))
         }
         let layout = ServerUIStackLayout.arrange(.init(
             axis: definition.axis, spacing: definition.spacing, groups: definition.groups, collapse: definition.collapse, children: measured.map(\.0),

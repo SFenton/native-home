@@ -118,7 +118,9 @@ final class UKDialView: UIView, UKGridMeasuring, UKStackMeasuring {
             let text = UKServerUIText()
             text.isSectionTitle = line.style == .sectionTitle
             text.style = UKServerUIPreflight.textStyle(line.style)
-            text.look = line.look
+            var look = line.look
+            look.align = .center
+            text.look = look
             // A line in the middle of a ring must stay inside it: a single line shrinks to a share of its size before it is cut.
             text.shrinksToFit = line.look.lines == 1
             text.isAccessibilityElement = false
@@ -231,10 +233,10 @@ final class UKDialView: UIView, UKGridMeasuring, UKStackMeasuring {
 
     /// The lines stand one under the other, centred on the ring's centre (`centerY` down the height) unless the dial states a place for the text.
     private func placeLines(_ layout: ServerUIDialLayout.Layout, dial: ServerUIDial, in frame: CGRect) {
-        let heights = lines.map { ceil($0.gridHeight(forWidth: frame.width)) }
+        let heights = lines.map { ceil($0.gridHeight(forWidth: bounds.width)) }
         var top = frame.minY + CGFloat(dial.textBlockTop(height: layout.height, blockHeight: Double(heights.reduce(0, +))))
         for (view, height) in zip(lines, heights) {
-            view.frame = CGRect(x: frame.minX, y: top, width: frame.width, height: height)
+            view.frame = CGRect(x: 0, y: top, width: bounds.width, height: height)
             top += height
         }
     }

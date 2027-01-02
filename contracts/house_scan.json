@@ -179,6 +179,7 @@
       "vacuum.tabs",
       "vacuum.target",
       "vacuum.task_resume_pending",
+      "weather.demo",
       "weather.get_forecasts",
       "weather.md",
       "zone.home",

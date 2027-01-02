@@ -33,10 +33,13 @@ public enum ServerUIArcLayout {
             return WavePoint(width * (phase - 1.5) * night, horizon + b * sin(.pi * (phase - 1)))
         }
         var points: [WavePoint] = []
-        for index in 0...64 {
-            let share = Double(index) / 64
-            let phase = share <= night / 2 ? 1.5 + share / night : share <= night / 2 + day ? (share - night / 2) / day : 1 + (share - night / 2 - day) / night
-            points.append(point(phase))
+        for index in 0..<64 {
+            let share = Double(index) / 63
+            let y: Double
+            if share < night / 2 { y = horizon + b * sin(.pi * (0.5 + share / night)) }
+            else if share <= night / 2 + day { y = horizon - a * sin(.pi * (share - night / 2) / day) }
+            else { y = horizon + b * sin(.pi * (share - night / 2 - day) / night) }
+            points.append(WavePoint(width * share, y))
         }
         guard valid, let up, let now else { return (points, nil) }
         let t = mod(Double(now - up), p)

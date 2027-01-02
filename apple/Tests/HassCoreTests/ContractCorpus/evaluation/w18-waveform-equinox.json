@@ -22,7 +22,12 @@
     "arc": {
       "day": 0.5,
       "samples": 64,
-      "marker": true
+      "marker": true,
+      "monotonic": true,
+      "endpoints": [
+        0,
+        1
+      ]
     }
   }
 }

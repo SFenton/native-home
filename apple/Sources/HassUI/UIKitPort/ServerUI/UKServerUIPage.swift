@@ -269,6 +269,15 @@ final class UKServerUIPage: UKPageViewController, UKSheetFitting, UKColumnExitRe
         configureAuthoredSheetSubtitle(authoredSheetSubtitle)
         title = surface.title
         context.inkDefault = renderer.map { TileInkDefault($0.publication.inkDefault) } ?? .muted
+        if isViewLoaded {
+            syncSurfaceGround()
+            for node in nodes.values {
+                if let module = node.view as? UKModuleView { module.surface = contentSurface }
+                if let stack = node.view as? UKStackView { stack.setSurface(contentSurface) }
+            }
+            render()
+            refreshTitle()
+        }
     }
 
     private static func containsRecipePart(_ components: [D.Component]) -> Bool {
@@ -2011,6 +2020,7 @@ final class UKServerUIText: UIView, UKGridMeasuring {
     /// The ink and the font the text is drawn with now, for tests of the look.
     var drawnInk: UIColor { label.textColor }
     var drawnFont: UIFont { label.font }
+    var drawnAlignment: NSTextAlignment { label.textAlignment }
     var lineBreak: NSLineBreakMode { label.lineBreakMode }
 
     init() {

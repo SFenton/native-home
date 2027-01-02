@@ -36,6 +36,8 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
     private let lineLayer = CAShapeLayer()
     private let dotsLayer = CAShapeLayer()
     private var referenceLayers: [CAShapeLayer] = []
+    private var thresholdLabelViews: [UILabel] = []
+    var thresholdLabels: [UILabel] { thresholdLabelViews }
     private let emptyLabel = UILabel.uk(.body, ink: UKDesignInk.secondary, lines: 0, alignment: .natural)
     private var levelLabels: [UILabel] = []
     private var pointLabels: [UILabel] = []
@@ -173,6 +175,7 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
         emptyLabel.text = value.emptyText
         emptyLabel.isHidden = value.hasData
         plot.isHidden = !value.hasData
+        if !value.hasData { thresholdLabelViews.forEach { $0.isHidden = true } }
     }
 
     // MARK: Measuring
@@ -267,6 +270,16 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
         gridLayer.fillColor = cg(content.gridInk ?? UKDesignSurface.separator)
         referenceLayers.forEach { $0.removeFromSuperlayer() }
         referenceLayers = []
+        while thresholdLabelViews.count < content.thresholds.count {
+            let label = UILabel()
+            label.font = .systemFont(ofSize: 10)
+            label.numberOfLines = 1
+            label.isAccessibilityElement = false
+            plot.addSubview(label)
+            thresholdLabelViews.append(label)
+        }
+        while thresholdLabelViews.count > content.thresholds.count { thresholdLabelViews.removeLast().removeFromSuperview() }
+        thresholdLabelViews.forEach { $0.isHidden = true }
         func reference(_ value: Double, ink: ServerUIInk, width: Double, dash: [Double]?) {
             guard value >= content.base, value <= content.top, content.top > content.base else { return }
             let y = size.height * CGFloat(1 - (value - content.base) / (content.top - content.base))
@@ -277,8 +290,23 @@ final class UKChartView: UIView, UKGridMeasuring, UKStackMeasuring, @preconcurre
             plot.layer.addSublayer(layer); referenceLayers.append(layer)
         }
         if let zero = content.zeroLine { reference(0, ink: zero.ink, width: zero.width, dash: zero.dash) }
-        for (threshold, value) in zip(content.thresholds, content.thresholdValues) {
-            if let value { reference(value, ink: threshold.ink, width: threshold.width, dash: threshold.dash) }
+        for (index, threshold) in content.thresholds.enumerated() {
+            let value = content.thresholdValues.indices.contains(index) ? content.thresholdValues[index] : nil
+            guard let value else { continue }
+            reference(value, ink: threshold.ink, width: threshold.width, dash: threshold.dash)
+            let text = content.thresholdLabels.indices.contains(index) ? content.thresholdLabels[index] : nil
+            guard let text, !text.isEmpty, value >= content.base, value <= content.top, content.top > content.base else { continue }
+            let y = size.height * CGFloat(1 - (value - content.base) / (content.top - content.base))
+            let label = thresholdLabelViews[index]
+            label.text = text
+            label.textColor = UKStyledText.color(threshold.ink)
+            let measured = min(size.width - 4, ceil((text as NSString).size(withAttributes: [.font: label.font!]).width))
+            let height = ceil(label.font.lineHeight)
+            let axisOnRight = (content.axisSide == .trailing) != rtl
+            let x: CGFloat = axisOnRight ? 2 : max(2, size.width - measured - 2)
+            label.frame = CGRect(x: x, y: y < 14 ? y + 4 : max(0, y - height - 2), width: max(0, measured), height: height)
+            label.textAlignment = axisOnRight ? .left : .right
+            label.isHidden = false
         }
 
         let values = content.points.map(\.value)

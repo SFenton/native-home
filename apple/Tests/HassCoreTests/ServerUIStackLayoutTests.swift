@@ -10,6 +10,16 @@ import Testing
 struct ServerUIStackLayoutTests {
     typealias D = ServerUICompositionDocument
 
+    @Test func aWidthFillingChildTakesTheWholeColumnWithoutAnExplicitGrow() {
+        let layout = ServerUIStackLayout.arrange(.init(axis: .vertical, spacing: .points(8),
+            children: [.init(id: "chart", width: 120), .init(id: "gauge", width: 48)], width: 340, accessibilitySize: false))
+        let placed = ServerUIStackPlacement.place(layout, items: [
+            .init(id: "chart", width: 120, fillsWidth: true, fillsColumn: true), .init(id: "gauge", width: 48, fillsWidth: true, fillsColumn: true)
+        ], align: .start, distribution: .natural, dividerWidth: nil, width: 340) { _, _ in 76 }
+        #expect(placed.frames["chart"]?.width == 340)
+        #expect(placed.frames["gauge"]?.width == 340)
+    }
+
     // MARK: Corpus adapter
 
     private static func space(_ json: JSONValue?) throws -> D.Space {

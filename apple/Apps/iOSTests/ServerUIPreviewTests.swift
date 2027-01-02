@@ -480,20 +480,15 @@ final class ServerUIPreviewTests: XCTestCase {
         var json = firstJSON
         var sources = try XCTUnwrap(json["document"]?["dataSources"]?.array)
         sources.append(.object([
-            "id": "unprovided-weather", "kind": "model", "model": "home-weather@1",
-            "inputs": .object([
-                "weatherEntityId": .object(["type": "literal", "value": "weather.demo_unit"]),
-                "sunEntityId": .object(["type": "literal", "value": "sun.sun"]),
-                "airQualityEntityId": .object(["type": "literal", "value": "sensor.demo_aqi"]),
-                "units": "source@1",
-            ]),
+            "id": "unprovided-profile", "kind": "model", "model": "profile-account@1",
         ]))
         json = try ServerUIRendererFixture.changing(json, path: "/document/dataSources", to: .array(sources))
         json = try ServerUIRendererFixture.changing(json, path: "/revision", to: .number(Double(first.revision + 1)))
         json = try ServerUIRendererFixture.changing(json, path: "/capabilities", to: .array(
-            (first.capabilities + ["sh.home-weather@1"]).sorted().map(JSONValue.string)))
+            (first.capabilities + ["sh.profile-account@1"]).sorted().map(JSONValue.string)))
         let second = try ServerUIRendererFixture.publication(json)
-        XCTAssertNoThrow(try UKServerUIRenderer.preflight(second), "Static support is not scoped-provider readiness.")
+        XCTAssertNoThrow(try UKServerUIRenderer.preflight(second, accountProvider: UKServerUIAccountAdapter { .unavailable }),
+                         "Static support is not scoped-provider readiness.")
         let events = [try UKServerUIPreview.publishedEvent(envelope: JSONEncoder().encode(firstJSON)),
                       try UKServerUIPreview.publishedEvent(envelope: JSONEncoder().encode(json))]
         let server = HassServer(baseURL: URL(string: "https://preview.invalid")!)

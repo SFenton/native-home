@@ -32,6 +32,7 @@ struct UKChartContent: Equatable {
     var zeroLine: ServerUIChart.ZeroLine?
     var thresholds: [ServerUIChart.Threshold] = []
     var thresholdValues: [Double?] = []
+    var thresholdLabels: [String?] = []
     /// Which labels under the plot show.
     var labels: ServerUIChart.Labels
     /// The colour of the marks, and the optional inks of the grid, the labels and an unknown bar's stub.

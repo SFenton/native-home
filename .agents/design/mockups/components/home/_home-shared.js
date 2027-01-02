@@ -601,7 +601,7 @@
     else if (p.hourly === 'error') kids.push(h('div.msg', 'Unable to load Pirate Weather hourly forecast.'));
     else if (p.hourly === 'empty') kids.push(h('div.msg', 'No hourly forecast data returned by Pirate Weather.'));
     else kids.push(HW.carousel(ctx, { count: hrs.length, perPage: per, label: '24-hour weather forecast', id: 'card-hours', cell: function (i) { var x = hrs[i]; return h('div.hw-hc', { role: 'img', 'aria-label': x.t + ' ' + x.cond + ' ' + x.temp + '°F' }, h('span.t', x.t), K().WeatherGlyph({ kind: p.night && x.g === 'sunny' ? 'clear-night' : x.g }), h('span.d', x.temp + '°')); } }));
-    return h('section.ui-weather.hw-card', { role: 'region', 'aria-label': 'Weather', dataset: { header: p.header } }, kids);
+    return h('section.ui-home.hw-card', { role: 'region', 'aria-label': 'Weather', dataset: { header: p.header } }, kids);
   };
 
   /* ------------------------------------------------------------------ swatches for the component pages */

@@ -18,18 +18,21 @@ public enum ServerUIStackPlacement {
         public var width: Double
         /// Whether the child takes the width of its column (a text that wraps) instead of its natural width.
         public var fillsWidth: Bool
+        /// A visualization that takes its column's full width, even when the group is not marked to grow.
+        public var fillsColumn: Bool
         /// Whether the child can give room (a text cut with an ellipsis or slid as a ticker).
         public var shrinks: Bool
         /// Keep a stack immediately after a leading symbol; spread only the remaining gaps.
         public var keepLeading: Bool
 
         /// Creates an item.
-        public init(id: String, width: Double, fillsWidth: Bool = false, shrinks: Bool = false, keepLeading: Bool = false) {
+        public init(id: String, width: Double, fillsWidth: Bool = false, shrinks: Bool = false, keepLeading: Bool = false, fillsColumn: Bool = false) {
             self.id = id
             self.width = width
             self.fillsWidth = fillsWidth
             self.shrinks = shrinks
             self.keepLeading = keepLeading
+            self.fillsColumn = fillsColumn
         }
     }
 
@@ -90,7 +93,7 @@ public enum ServerUIStackPlacement {
         let between = layout.spacing + (dividerWidth.map { layout.spacing + $0 } ?? 0)
         return layout.axis == .horizontal
             ? columns(groups, between: between, spacing: layout.spacing, align: align, distribution: distribution, dividerWidth: dividerWidth,
-                      width: width, height: height)
+                      width: width, expandRows: expandRows, height: height)
             : rows(groups, between: between, spacing: layout.spacing, align: align, dividerWidth: dividerWidth, width: width,
                    expandRows: expandRows, height: height)
     }
@@ -99,8 +102,9 @@ public enum ServerUIStackPlacement {
 
     private static func columns(_ groups: [(ServerUIStackLayout.GroupLayout, [Item])], between: Double, spacing: Double,
                                 align: ServerUIStack.Align, distribution: ServerUIStack.Distribution, dividerWidth: Double?,
-                                width: Double, height: (String, Double) -> Double) -> Result {
+                                width: Double, expandRows: Bool, height: (String, Double) -> Double) -> Result {
         var widths = groups.map { $0.1.map(\.width).max() ?? 0 }
+        if expandRows, groups.count == 1, groups[0].1.count == 1, groups[0].1[0].fillsColumn { widths[0] = width }
         let growers = groups.indices.filter { groups[$0].0.grow }
         if growers.count > 1 { for index in growers { widths[index] = 0 } }
         let spreadGaps = groups.indices.dropLast().map { index in !groups[index + 1].1.contains(where: \.keepLeading) }
@@ -179,6 +183,7 @@ public enum ServerUIStackPlacement {
         var y = 0.0
         for (index, (group, members)) in groups.enumerated() {
             var widths = members.map(\.width)
+            if expandRows, members.count == 1, members[0].fillsColumn { widths[0] = width }
             let gaps = group.spacing * Double(members.count - 1)
             let remainder = width - widths.reduce(0, +) - gaps
             if expandRows, group.grow, remainder > 0 {

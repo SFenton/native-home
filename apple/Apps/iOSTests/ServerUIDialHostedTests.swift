@@ -101,6 +101,9 @@ final class ServerUIDialHostedTests: XCTestCase {
             XCTAssertEqual(lines.count, 2, "width \(width)")
             XCTAssertEqual(lines[0].accessibilityLabel, "1013", "a line reads its entity")
             XCTAssertEqual(lines[1].accessibilityLabel, "unit")
+            XCTAssertEqual(lines[0].drawnAlignment, .center)
+            XCTAssertEqual(lines[0].frame.width, view.bounds.width, accuracy: 0.5)
+            XCTAssertEqual(lines[0].frame.midX, view.bounds.midX, accuracy: 0.5)
             let top = lines[0].frame.minY, bottom = lines[1].frame.maxY
             let cy = view.dialFrame.minY + CGFloat(try XCTUnwrap(view.placed).cy)
             XCTAssertEqual((top + bottom) / 2, cy, accuracy: 1, "the block is centred on the ring")

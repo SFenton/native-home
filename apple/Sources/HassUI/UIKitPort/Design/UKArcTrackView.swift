@@ -140,8 +140,15 @@ final class UKArcTrackView: UIView, UKGridMeasuring, UKStackMeasuring {
             let path = UIBezierPath(); let scale = width / CGFloat(arc.box.width)
             for (index, point) in waveform.points.enumerated() { let at = CGPoint(x: origin + CGFloat(point.x) * scale, y: CGFloat(point.y) * scale); if index == 0 { path.move(to: at) } else { path.addLine(to: at) } }
             let horizon = CGFloat(arc.horizon?.line.from.y ?? arc.box.height / 2) * scale
-            for (rect, ink) in [(CGRect(x: origin, y: 0, width: width, height: horizon), value.above.ink), (CGRect(x: origin, y: horizon, width: width, height: bounds.height - horizon), value.below.ink)] {
-                let context = UIGraphicsGetCurrentContext(); context?.saveGState(); context?.clip(to: rect); UKStyledText.color(ink).setStroke(); path.lineWidth = CGFloat(arc.width); path.stroke(); context?.restoreGState()
+            let fill = UIBezierPath(cgPath: path.cgPath)
+            fill.addLine(to: CGPoint(x: origin + width, y: horizon))
+            fill.addLine(to: CGPoint(x: origin, y: horizon))
+            fill.close()
+            for (rect, band) in [(CGRect(x: origin, y: 0, width: width, height: horizon), value.above), (CGRect(x: origin, y: horizon, width: width, height: bounds.height - horizon), value.below)] {
+                let context = UIGraphicsGetCurrentContext(); context?.saveGState(); context?.clip(to: rect)
+                if let ink = band.fill { UKStyledText.color(ink).resolvedColor(with: traits).setFill(); fill.fill() }
+                UKStyledText.color(band.ink).resolvedColor(with: traits).setStroke(); path.lineWidth = CGFloat(arc.width); path.stroke()
+                context?.restoreGState()
             }
             if let marker = arc.marker, let spot = waveform.marker {
                 let center = CGPoint(x: origin + CGFloat(spot.x) * scale, y: CGFloat(spot.y) * scale), size = CGFloat(marker.size)
