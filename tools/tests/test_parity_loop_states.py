@@ -79,7 +79,8 @@ class CoverageTests(unittest.TestCase):
         counts = doc["counts"]["by_kind"]
         for kind in ("page", "modal", "flow"):
             self.assertEqual(counts[kind]["missing"] + counts[kind]["covered"] + counts[kind]["skipped"], counts[kind]["total"])
-        self.assertEqual(counts["component"]["covered"], 0)
+        self.assertEqual(counts["component"]["covered"], 3)
+        self.assertTrue(all(r["status"] == "covered" for r in doc["rows"] if r["id"] == "picture-surface"))
         self.assertGreater(counts["modal"]["covered"], 100)
 
     def test_markdown_lists_rows_of_one_status(self) -> None:

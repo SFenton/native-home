@@ -1248,8 +1248,6 @@
     "MediaRemote",
     "GrillController",
     "BathroomFan",
-    "Vacuum",
-    "ValetudoMap",
     "HouseConfig"
    ],
    "journeys": []
@@ -1815,8 +1813,7 @@
     "HouseholdSettings",
     "MediaRemote",
     "OptimisticActions",
-    "VacationConfig",
-    "VacuumController"
+    "VacationConfig"
    ],
    "journeys": []
   },
@@ -2924,6 +2921,14 @@
     "PictureSurfacePerformanceTests"
    ],
    "journeys": []
+  },
+  {
+   "prefix": "apple/Apps/iOSTests/PictureSurfaceFixture.swift",
+   "hosted": [
+    "UKHostedPictureSurfaceTests",
+    "UKHostedPictureSurfaceShotsTests",
+    "UKHostedPictureSurfacePerformanceTests"
+   ]
   },
   {
    "prefix": "apple/Sources/HassUI/UIKitPort/ServerUI/UKServerUIPictureSurface",

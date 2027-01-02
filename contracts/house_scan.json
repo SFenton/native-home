@@ -521,8 +521,7 @@
         "valetudo": {
           ".agents/": 2,
           ".agents/design/": 1,
-          ".agents/patterns/": 1,
-          "contracts/": 1
+          ".agents/patterns/": 1
         },
         "xbox": {
           ".agents/design/": 8,

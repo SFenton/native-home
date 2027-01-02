@@ -4945,6 +4945,11 @@
       "native_reachable": true,
       "gallery_page": "picture-surface",
       "capture_class": "static",
+      "routes": {"candidate": null, "reference": null},
+      "deep_link": {"candidate": null, "reference": null},
+      "reach": {"candidate": [], "reference": []},
+      "state_tags": [],
+      "masks": [],
       "writes_on_reach": false
     }
   ]

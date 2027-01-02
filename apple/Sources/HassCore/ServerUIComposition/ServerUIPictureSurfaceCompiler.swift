@@ -18,11 +18,10 @@ extension ServerUICompositionCompiler {
         if let found, scalar ? found == "structure" : found != expected { add(.bindingType, raw.pointer) }
         return value
     }
-    private mutating func surfaceInk(_ c: Cursor, _ key: String) throws -> ServerUIInk? {
+    private mutating func surfaceInk(_ c: Cursor, _ key: String) throws -> ServerUIRuledInk? {
         guard c.value[key] != nil else { return nil }
         let raw = try c.field(key)
-        if raw.value["type"] == .string("conditional") { let pair = try ruledInk(raw); return pair.ink }
-        return try ink(raw)
+        let pair = try ruledInk(raw); return .init(pair.ink,rule:pair.rule)
     }
     private mutating func surfaceStyle(_ c: Cursor) throws -> ServerUIPictureSurface.Style {
         var style = ServerUIPictureSurface.Style()
@@ -71,6 +70,7 @@ extension ServerUICompositionCompiler {
         for raw in try p.field("layers").array() {
             let id = try raw.s("id"); if !ids.insert(id).inserted { add(.duplicateID,raw.path("id")) }
             let kind = try raw.s("kind"), items = try surfaceOperand(raw,"items","structure")!
+            let outer=repeatScope; repeatScope = .cell(.any,placeholder:false); defer { repeatScope=outer }
             let style = try surfaceStyle(raw.field("style"))
             var layer = ServerUIPictureSurface.Layer(id:id,kind:kind == "regions" ? .regions : kind == "paths" ? .paths : .pins,items:items,style:style)
             layer.visibility = try visibility(raw)
@@ -94,7 +94,7 @@ extension ServerUICompositionCompiler {
                 if raw.value["style"]?["opacity"] != nil { layer.opacity = try raw.field("style").n("opacity") }
             } else {
                 let s = try raw.field("style"); layer.tint = try surfaceInk(s,"tint"); layer.disc = try surfaceInk(s,"disc"); layer.halo = try surfaceInk(s,"halo"); layer.size = try s.n("size")
-                if s.value["symbol"] != nil { layer.symbol = try disc(s,id:id,action:.back) }
+                if let raw=s.value["symbol"] { var decoder=ServerUIRuleDecoder(scope:repeatScope); let symbol=decoder.symbol(raw,at:s.path("symbol")); try absorb(decoder); guard let symbol else { throw Issue(.invalidValue,s.path("symbol")) }; layer.symbol = .init(symbol.0,rule:symbol.1) }
             }
             layers.append(layer)
         }
@@ -109,7 +109,7 @@ extension ServerUICompositionCompiler {
             } else { add(.bindingType,raw.path("stateId")) }
             selection = try .init(mode:mode,stateId:state,editable:surfaceOperand(raw,"editable","structure"),minimumSize:surfaceOperand(raw,"minimumSize","structure"),frameId:surfaceOperand(raw,"frameId","string",scalar:true))
             if case .list(_, let maximum)? = field?.rule { selection?.maxItems = maximum }
-            if raw.value["style"] != nil { selection?.style = try surfaceStyle(raw.field("style")) }
+            if raw.value["style"] != nil { let outer=repeatScope; repeatScope = .cell(.any,placeholder:false); defer { repeatScope=outer }; selection?.style = try surfaceStyle(raw.field("style")) }
             if raw.value["onZonesChange"] != nil {
                 if mode == .none { add(.invalidCombination,raw.path("onZonesChange")) }
                 let outer = repeatScope; repeatScope = .cell(.record(["change": .string(format:nil,values:["draw","edit","remove","clear"]),"index": .integer,"rect": .array(.float),"frameId": .text,"count": .integer]), placeholder: false); defer { repeatScope = outer }

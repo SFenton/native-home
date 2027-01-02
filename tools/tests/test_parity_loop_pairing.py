@@ -297,8 +297,8 @@ class IPadReachTests(unittest.TestCase):
         self.assertEqual(capture.plan_reach(BY_ID["chores"], "reference", "live", frozenset(), "ipad").steps, ["Chores"])
 
     def test_quick_links_surfaces_start_from_home_through_the_flyout(self) -> None:
-        plan = capture.plan_reach(BY_ID["vacuums"], "candidate", "live", frozenset(), "ipad")
-        self.assertEqual(plan.steps, ["Sections", "Home", "Quick Links", "Vacuums"])
+        plan = capture.plan_reach(BY_ID["media"], "candidate", "live", frozenset(), "ipad")
+        self.assertEqual(plan.steps, ["Sections", "Home", "Quick Links", "Media"])
 
     def test_the_flyout_button_is_pressed_first_by_perform_reach(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

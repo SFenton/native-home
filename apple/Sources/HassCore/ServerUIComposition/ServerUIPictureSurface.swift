@@ -16,9 +16,15 @@ public struct ServerUIPictureSurface: Equatable, Sendable {
     }
     public struct PanZoom: Equatable, Sendable { public var minScale: Double; public var maxScale: Double }
     public struct Style: Equatable, Sendable {
-        public var fill: ServerUIInk?; public var stroke: ServerUIInk?; public var strokeWidth: Double?
+        public var fill: ServerUIRuledInk?; public var stroke: ServerUIRuledInk?; public var strokeWidth: Double?
         public var dash: [Double]?; public var hatch: Hatch?
-        public struct Hatch: Equatable, Sendable { public var ink: ServerUIInk; public var spacing: Double }
+        public struct Hatch: Equatable, Sendable { public var ink: ServerUIRuledInk; public var spacing: Double }
+    }
+    public struct Symbol: Equatable, Sendable {
+        public let symbol: ServerUICompositionDocument.Symbol
+        public let rule: ServerUIDynamicLook<ServerUICompositionDocument.Symbol>?
+        public init(_ symbol: ServerUICompositionDocument.Symbol, rule: ServerUIDynamicLook<ServerUICompositionDocument.Symbol>? = nil) { self.symbol=symbol; self.rule=rule }
+        public func resolve(_ reader: (any ServerUIReading)?) -> String? { guard let rule,let reader else { return symbol.name }; if case .value(let resolved)=rule.resolve(base:symbol,in:reader) { return resolved.name }; return nil }
     }
     public enum Badge: Equatable, Sendable { case selectionOrder, value(ServerUIOperand) }
     public struct Layer: Equatable, Sendable {
@@ -27,8 +33,8 @@ public struct ServerUIPictureSurface: Equatable, Sendable {
         public var visibility: ServerUIVisibility?; public var style: Style; public var selected: ServerUIOperand?
         public var selectedStyle: Style?; public var badge: Badge?; public var showsLabel = false
         public var tapEnabledWhen: ServerUIPredicate?; public var onRegionTap: ServerUICompositionDocument.Action?
-        public var opacity: Double?; public var symbol: ServerUITileParts.Disc?; public var tint: ServerUIInk?
-        public var disc: ServerUIInk?; public var halo: ServerUIInk?; public var size: Double?
+        public var opacity: Double?; public var symbol: Symbol?; public var tint: ServerUIRuledInk?
+        public var disc: ServerUIRuledInk?; public var halo: ServerUIRuledInk?; public var size: Double?
     }
     public struct Selection: Equatable, Sendable {
         public enum Mode: String, Sendable { case none, single, multi }
@@ -41,7 +47,7 @@ public struct ServerUIPictureSurface: Equatable, Sendable {
     public var label: ServerUICompositionDocument.StringValue
     public var image: Image?
     public var contentAspect: ServerUIOperand?
-    public var background: ServerUIInk?
+    public var background: ServerUIRuledInk?
     public var corner: Corner = .card
     public var orientation = Orientation()
     public var panZoom: PanZoom?
