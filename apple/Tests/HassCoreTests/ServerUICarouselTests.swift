@@ -35,7 +35,7 @@ struct ServerUICarouselTests {
         }
         struct Expected: Decodable {
             let edgeInset: Double; let viewport: Double; let columns: Int; let rows: Int; let perPage: Int; let pageCount: Int
-            let itemWidth: Double; let pageWidth: Double; let stride: Double; let reserve: Double; let contentWidth: Double
+            let itemWidth: Double; let pageWidth: Double; let stride: Double; let reserve: Double; let trailingPad: Double; let contentWidth: Double
             let maxOffset: Double; let pageStops: [Double]; let snapStops: [Double]
         }
         let name: String; let width: Double; let gap: Double; let itemCount: Int; let regular: Bool; let textStep: Int?
@@ -61,6 +61,7 @@ struct ServerUICarouselTests {
             #expect(abs(value.pageWidth - e.pageWidth) < 0.00001, "\(vector.name) pageWidth")
             #expect(abs(value.stride - e.stride) < 0.00001, "\(vector.name) stride")
             #expect(abs(value.reserve - e.reserve) < 0.00001, "\(vector.name) reserve")
+            #expect(abs(value.trailingPad - e.trailingPad) < 0.00001, "\(vector.name) trailingPad")
             #expect(abs(value.contentWidth - e.contentWidth) < 0.00001, "\(vector.name) contentWidth")
             #expect(abs(value.maxOffset - e.maxOffset) < 0.00001, "\(vector.name) maxOffset")
             #expect(value.pageStops.count == e.pageStops.count && zip(value.pageStops, e.pageStops).allSatisfy { abs($0 - $1) < 0.00001 }, "\(vector.name) pageStops")

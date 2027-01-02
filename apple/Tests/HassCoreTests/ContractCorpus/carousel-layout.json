@@ -25,6 +25,7 @@
         "pageWidth": 370,
         "stride": 378,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 1126,
         "maxOffset": 756,
         "pageStops": [
@@ -64,6 +65,7 @@
         "pageWidth": 330,
         "stride": 338,
         "reserve": 40,
+        "trailingPad": 40,
         "contentWidth": 1046,
         "maxOffset": 676,
         "pageStops": [
@@ -103,6 +105,7 @@
         "pageWidth": 298,
         "stride": 306,
         "reserve": 72,
+        "trailingPad": 72,
         "contentWidth": 982,
         "maxOffset": 612,
         "pageStops": [
@@ -143,6 +146,7 @@
         "pageWidth": 338,
         "stride": 338,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 1352,
         "maxOffset": 1014,
         "pageStops": [
@@ -187,6 +191,7 @@
         "pageWidth": 640,
         "stride": 640,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 1920,
         "maxOffset": 1280,
         "pageStops": [
@@ -229,6 +234,7 @@
         "pageWidth": 744,
         "stride": 744,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 744,
         "maxOffset": 0,
         "pageStops": [
@@ -265,6 +271,7 @@
         "pageWidth": 338,
         "stride": 346,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 395.66666666666663,
         "maxOffset": 57.66666666666663,
         "pageStops": [
@@ -309,6 +316,7 @@
         "pageWidth": 44,
         "stride": 60,
         "reserve": 48,
+        "trailingPad": 0,
         "contentWidth": 164,
         "maxOffset": 14,
         "pageStops": [
@@ -349,6 +357,7 @@
         "pageWidth": 528,
         "stride": 528,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 744,
         "maxOffset": 0,
         "pageStops": [
@@ -385,6 +394,7 @@
         "pageWidth": 500,
         "stride": 508,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 500,
         "maxOffset": 0,
         "pageStops": [
@@ -422,6 +432,7 @@
         "pageWidth": 338,
         "stride": 346,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 684,
         "maxOffset": 346,
         "pageStops": [
@@ -468,6 +479,7 @@
         "pageWidth": 338,
         "stride": 346,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 1376,
         "maxOffset": 1038,
         "pageStops": [
@@ -518,6 +530,7 @@
         "pageWidth": 338,
         "stride": 346,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 1722,
         "maxOffset": 1384,
         "pageStops": [
@@ -570,6 +583,7 @@
         "pageWidth": 338,
         "stride": 346,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 2760,
         "maxOffset": 2422,
         "pageStops": [
@@ -628,6 +642,7 @@
         "pageWidth": 338,
         "stride": 346,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 4144,
         "maxOffset": 3806,
         "pageStops": [
@@ -685,6 +700,7 @@
         "pageWidth": 370,
         "stride": 378,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 370,
         "maxOffset": 0,
         "pageStops": [
@@ -720,6 +736,7 @@
         "pageWidth": 370,
         "stride": 378,
         "reserve": 0,
+        "trailingPad": 0,
         "contentWidth": 370,
         "maxOffset": 0,
         "pageStops": [],

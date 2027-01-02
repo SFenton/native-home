@@ -20,7 +20,7 @@ public enum ServerUIStackPlacement {
         public var fillsWidth: Bool
         /// Whether the child can give room (a text cut with an ellipsis or slid as a ticker).
         public var shrinks: Bool
-        /// Reserve the symbol-to-stack leading margin and spread only the remaining gaps.
+        /// Keep a stack immediately after a leading symbol; spread only the remaining gaps.
         public var keepLeading: Bool
 
         /// Creates an item.
@@ -105,10 +105,7 @@ public enum ServerUIStackPlacement {
         if growers.count > 1 { for index in growers { widths[index] = 0 } }
         let spreadGaps = groups.indices.dropLast().map { index in !groups[index + 1].1.contains(where: \.keepLeading) }
         let spreadCount = spreadGaps.filter { $0 }.count
-        let leadingMargins = groups.indices.dropLast().map { index in
-            distribution == .spread && !spreadGaps[index] ? 52.0 : 0.0
-        }
-        let gaps = between * Double(groups.count - 1) + leadingMargins.reduce(0, +)
+        let gaps = between * Double(groups.count - 1)
         let total = widths.reduce(0, +) + gaps
         var extraGap = 0.0
         if total > width {
@@ -165,9 +162,8 @@ public enum ServerUIStackPlacement {
             }
             x += widths[index]
             if index < groups.count - 1 {
-                let margin = leadingMargins[index]
-                if let dividerWidth { result.dividers.append(Frame(x: x + spacing + (margin + spreadGap(index)) / 2, y: 0, width: dividerWidth, height: rowHeight)) }
-                x += between + margin + spreadGap(index)
+                if let dividerWidth { result.dividers.append(Frame(x: x + spacing + spreadGap(index) / 2, y: 0, width: dividerWidth, height: rowHeight)) }
+                x += between + spreadGap(index)
             }
         }
         result.width = max(0, x)
