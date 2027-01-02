@@ -33,6 +33,21 @@ private final class Watcher {
 @MainActor
 private func settle() async { try? await Task.sleep(for: .milliseconds(80)) }
 
+/// The sole strong reference when the test releases its own copy; a detached task can drop it off the main thread.
+private final class DetachedReader: @unchecked Sendable {
+    private let lock = NSLock()
+    private var reader: DerivedReaders?
+
+    init(_ reader: DerivedReaders) { self.reader = reader }
+
+    func release() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        reader = nil
+        return Thread.isMainThread
+    }
+}
+
 // MARK: - DerivedValue
 
 @MainActor
@@ -193,6 +208,49 @@ struct DerivedValueTests {
         set(store, "light.demo_a", "on")
         await settle()
         #expect(runs == 1)
+    }
+
+    @Test func endActionsRunSynchronouslyOnTheMainThread() {
+        var reader: DerivedReaders? = DerivedReaders()
+        var calls: [String] = []
+        reader?.whenEnded(token: "first") { calls.append("first"); #expect(Thread.isMainThread) }
+        reader?.whenEnded(token: "second") { calls.append("second"); #expect(Thread.isMainThread) }
+        #expect(calls.isEmpty)
+        reader = nil
+        #expect(Set(calls) == ["first", "second"])
+    }
+
+    @Test func replacingAnEndActionRunsOnlyTheLatestSynchronously() {
+        var reader: DerivedReaders? = DerivedReaders()
+        var calls: [String] = []
+        reader?.whenEnded(token: "same") { calls.append("old") }
+        reader?.whenEnded(token: "same") { calls.append("new"); #expect(Thread.isMainThread) }
+        #expect(calls.isEmpty)
+        reader = nil
+        #expect(calls == ["new"])
+    }
+
+    @Test func offMainDeallocationRunsEndActionsOnTheMainActor() async {
+        var reader: DerivedReaders? = DerivedReaders()
+        weak var weakReader: DerivedReaders?
+        weakReader = reader
+        let holder = DetachedReader(reader!)
+        let (events, continuation) = AsyncStream<Bool>.makeStream()
+        reader?.whenEnded(token: "end") {
+            continuation.yield(Thread.isMainThread)
+            continuation.finish()
+        }
+        reader = nil
+        #expect(weakReader != nil)
+        let task = Task.detached { holder.release() }
+        #expect(await task.value == false)
+        #expect(weakReader == nil)
+        var calls = 0
+        for await onMain in events {
+            #expect(onMain)
+            calls += 1
+        }
+        #expect(calls == 1)
     }
 }
 
